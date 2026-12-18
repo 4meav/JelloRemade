@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.render;
 
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
-import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.atlas.data.ChunkSource;
 import org.jspecify.annotations.Nullable;
 
 import java.awt.image.BufferedImage;
@@ -38,7 +38,7 @@ public final class AtlasRaster {
     }
 
     /** {@code width × height} blocks starting at world ({@code x0}, {@code z0}) as ARGB, row by row. */
-    public static int[] blocks(TerrainStore store, Request request, int x0, int z0, int width, int height) {
+    public static int[] blocks(ChunkSource store, Request request, int x0, int z0, int width, int height) {
         int[] out = new int[width * height];
         // one block of margin to the north and west for the shading
         int mw = width + 2;
@@ -272,6 +272,29 @@ public final class AtlasRaster {
         return (argb >>> 24) == 0 ? fallback : argb;
     }
 
+    /**
+     * The zoomed-out pixel of an {@code n × n} block of {@code pixels}: the mean colour of its explored pixels, or
+     * transparent when fewer than half are explored. Level 1 and 2 map tiles and the stored overviews use this.
+     */
+    public static int average(int[] pixels, int stride, int x0, int z0, int n) {
+        int r = 0;
+        int g = 0;
+        int b = 0;
+        int count = 0;
+        for (int x = x0; x < x0 + n; x++) {
+            for (int z = z0; z < z0 + n; z++) {
+                int p = pixels[x + z * stride];
+                if (p >>> 24 != 0) {
+                    r += p >> 16 & 0xFF;
+                    g += p >> 8 & 0xFF;
+                    b += p & 0xFF;
+                    count++;
+                }
+            }
+        }
+        return count * 2 < n * n ? 0 : 0xFF000000 | r / count << 16 | g / count << 8 | b / count;
+    }
+
     public static BufferedImage image(int[] argb, int width, int height) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         image.setRGB(0, 0, width, height, argb, 0, width);
@@ -279,7 +302,7 @@ public final class AtlasRaster {
     }
 
     /** The surface height of a block, or null where unexplored. */
-    public static @Nullable Integer height(TerrainStore store, String dimension, int x, int z) {
+    public static @Nullable Integer height(ChunkSource store, String dimension, int x, int z) {
         ChunkData chunk = store.chunk(dimension, x >> 4, z >> 4);
         return chunk == null ? null : (int) chunk.height[(x & 15) + (z & 15) * 16];
     }

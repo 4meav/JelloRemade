@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
 import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
+import com.mentalfrostbyte.jello.atlas.hud.gfx.PingBadge;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
@@ -19,7 +21,7 @@ import java.util.List;
 import com.mentalfrostbyte.compat.MthCompat;
 
 /**
- * Waypoints and party members on the 1.16 compass (the Compass module), each at its bearing in a row under the strip's
+ * Waypoints, party members and Orbit pings on the 1.16 compass (the Compass module), each at its bearing in a row under the strip's
  * labels with its distance under it, the way the Atlas strip marked them. Sigma units, like the strip: 4 per degree.
  */
 public final class CompassMarks {
@@ -37,7 +39,7 @@ public final class CompassMarks {
     }
 
     /** One thing marked: {@code off} is its distance from the strip's middle. */
-    private record Mark(float off, double distance, Waypoint waypoint, PartySource.Member member) {
+    private record Mark(float off, double distance, Waypoint waypoint, PartySource.Member member, PartySource.Mark ping) {
     }
 
     /** Draws the marks for the strip centred on {@code centre} whose labels start at {@code top}; {@code yaw} as the strip's. */
@@ -61,6 +63,11 @@ public final class CompassMarks {
                 }
             }
         }
+        for (PartySource.Mark ping : party.marks()) {
+            if (ping.dimension().equals(level.dimension()) && ping.kind() != PingKind.OMW) {
+                add(marks, at, ping.pos().x, ping.pos().z, yaw, null, null, ping);
+            }
+        }
         if (marks.isEmpty()) {
             return;
         }
@@ -72,13 +79,31 @@ public final class CompassMarks {
                 placed.add(mark);
             }
         }
+        // a distance that would run into a nearer one's is left out
+        boolean[] says = new boolean[placed.size()];
+        List<float[]> spans = new ArrayList<>();
+        for (int i = 0; i < placed.size(); i++) {
+            Mark mark = placed.get(i);
+            float half = HudLook.text().width(W2Services.formatDistance(Math.round(mark.distance())), 14) / 2.0F + 3.0F;
+            float from = mark.off() - half;
+            float to = mark.off() + half;
+            says[i] = spans.stream().noneMatch(span -> from < span[1] && to > span[0]);
+            if (says[i]) {
+                spans.add(new float[]{from, to});
+            }
+        }
         for (int i = placed.size() - 1; i >= 0; i--) {
-            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW);
+            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW, says[i]);
         }
     }
 
     private static void add(List<Mark> marks, Vec3 at, double x, double z, float yaw, Waypoint waypoint,
                             PartySource.Member member) {
+        add(marks, at, x, z, yaw, waypoint, member, null);
+    }
+
+    private static void add(List<Mark> marks, Vec3 at, double x, double z, float yaw, Waypoint waypoint,
+                            PartySource.Member member, PartySource.Mark ping) {
         double dx = x - at.x;
         double dz = z - at.z;
         double distance = Math.hypot(dx, dz);
@@ -90,7 +115,7 @@ public final class CompassMarks {
         float toward = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float off = Mth.wrapDegrees(toward - yaw) * PER_DEGREE;
         if (Math.abs(off) < HALF - SIZE / 2.0F) {
-            marks.add(new Mark(off, distance, waypoint, member));
+            marks.add(new Mark(off, distance, waypoint, member, ping));
         }
     }
 
@@ -101,7 +126,7 @@ public final class CompassMarks {
         return Math.min(in, out);
     }
 
-    private static void mark(Ui6Canvas c, Mark mark, float x, float y) {
+    private static void mark(Ui6Canvas c, Mark mark, float x, float y, boolean distance) {
         float fade = fade(mark.off());
         if (fade <= 0.05F) {
             return;
@@ -109,7 +134,10 @@ public final class CompassMarks {
         float r = SIZE / 2.0F;
         c.push();
         c.opacity(fade);
-        if (mark.waypoint() != null) {
+        if (mark.ping() != null) {
+            c.opacity(mark.ping().alpha(System.currentTimeMillis()));
+            PingBadge.draw(c, x, y, SIZE, mark.ping().kind(), mark.ping().color(), 1.0F);
+        } else if (mark.waypoint() != null) {
             c.shadow(x - r, y - r, SIZE, SIZE, r, HudStyle.markerShadow());
             c.circle(x, y, r, 0xFFFFFFFF);
             c.circle(x, y, r - 1.5F, mark.waypoint().color() | 0xFF000000);
@@ -119,9 +147,11 @@ public final class CompassMarks {
             c.roundRect(x - r, y - r, SIZE, SIZE, 4.0F, 0xFFFFFFFF);
             Heads.draw(c, mark.member().uuid(), x - r + 1.5F, y - r + 1.5F, SIZE - 3.0F, 3.0F, 0xFFFFFFFF);
         }
-        String distance = W2Services.formatDistance(Math.round(mark.distance()));
-        c.text(HudLook.text(), distance, x, y + r + 4.0F, 14, 0x66000000, Ui6Canvas.Align.CENTER);
-        c.text(HudLook.text(), distance, x, y + r + 3.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        if (distance) {
+            String text = W2Services.formatDistance(Math.round(mark.distance()));
+            c.text(HudLook.text(), text, x, y + r + 4.0F, 14, 0x66000000, Ui6Canvas.Align.CENTER);
+            c.text(HudLook.text(), text, x, y + r + 3.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        }
         c.pop();
     }
 }

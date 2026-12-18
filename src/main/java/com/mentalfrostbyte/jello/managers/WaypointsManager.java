@@ -15,14 +15,20 @@ import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import com.mentalfrostbyte.jello.waypoint.impl.JsonWaypointStore;
 import com.mentalfrostbyte.jello.waypoint.impl.MapTiles;
+import com.mentalfrostbyte.jello.waypoint.impl.WorldKeys;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 import java.util.List;
@@ -105,17 +111,30 @@ public class WaypointsManager extends Manager {
 
 	/**
 	 * Upstream {@code method29998}: {@code "server/<ip>"} (with {@code /} replaced by {@code :}) on a server,
-	 * {@code "local/<world name>"} in singleplayer, {@code "local/local"} otherwise.
+	 * {@code "local/<save folder>"} in singleplayer (the world's name until beta 5; see {@link WorldKeys#local}),
+	 * {@code "local/local"} otherwise.
 	 */
 	public String getWorldKey() {
 		IntegratedServer integrated = MinecraftUtil.mc.getSingleplayerServer();
 		if (integrated != null) {
-			return "local/" + integrated.getWorldData().getLevelName();
+			Path save = integrated.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+			return WorldKeys.local(FabricLoader.getInstance().getGameDir(), save, integrated.getWorldData().getLevelName(),
+					WaypointsManager::levelName);
 		}
 		if (MinecraftUtil.mc.getCurrentServer() != null) {
 			return "server/" + MinecraftUtil.mc.getCurrentServer().ip.replace("/", ":");
 		}
 		return "local/local";
+	}
+
+	/** The name in a save folder's {@code level.dat}, or null when it can't be read. */
+	private static @Nullable String levelName(Path save) {
+		try {
+			CompoundTag root = NbtIo.readCompressed(save.resolve("level.dat"), NbtAccounter.defaultQuota());
+			return root.getCompoundOrEmpty("Data").getStringOr("LevelName", "");
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** Upstream {@code method29999}: {@code jello/maps/<world key>}, relative to the game directory. */

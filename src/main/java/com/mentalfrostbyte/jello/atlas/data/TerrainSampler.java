@@ -31,9 +31,14 @@ public final class TerrainSampler {
     }
 
     public static ChunkData sample(ClientLevel level, LevelChunk chunk, TerrainStore store) {
+        return sample(level, chunk, store, true);
+    }
+
+    /** As {@link #sample(ClientLevel, LevelChunk, TerrainStore)}; without {@code caves} the caves are not sampled (the stored ones stay). */
+    public static ChunkData sample(ClientLevel level, LevelChunk chunk, TerrainStore store, boolean caves) {
         boolean ceiling = level.dimensionType().hasCeiling();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        ChunkData data = new ChunkData(ceiling ? null : slices(level, chunk));
+        ChunkData data = new ChunkData(ceiling || !caves ? null : slices(level, chunk));
         int baseX = chunk.getPos().getMinBlockX();
         int baseZ = chunk.getPos().getMinBlockZ();
 

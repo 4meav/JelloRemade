@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -119,7 +120,7 @@ final class LayersView extends View {
             for (int dx = -13; dx <= 13; dx++) {
                 for (int dz = -9; dz <= 9; dz++) {
                     if (store.isLoaded(this.screen.dimensionId(), cx + dx, cz + dz)) {
-                        ChunkData chunk = store.chunk(this.screen.dimensionId(), cx + dx, cz + dz);
+                        ChunkData chunk = store.peek(this.screen.dimensionId(), cx + dx, cz + dz);
                         if (chunk != null) {
                             for (short biome : chunk.biome) {
                                 found.add(biome);
@@ -180,15 +181,18 @@ final class LayersView extends View {
         boolean over = this.screen.hits.hover("map");
         int bx = over ? (int) Math.floor(map.worldX(this.screen.hits.mouseX())) : mc.player == null ? 0 : mc.player.getBlockX();
         int bz = over ? (int) Math.floor(map.worldZ(this.screen.hits.mouseY())) : mc.player == null ? 0 : mc.player.getBlockZ();
-        String head = "Y " + AtlasScreen.number(slice) + " · ";
+        String head = JelloText.t("atlas.layers.atY", "Y {0} · ", AtlasScreen.number(slice));
         TerrainStore store = this.screen.store();
         String dimension = this.screen.dimensionId();
-        if (store == null || !store.isLoaded(dimension, bx >> 4, bz >> 4)) {
-            return head + "not explored";
+        if (store == null || !store.has(dimension, bx >> 4, bz >> 4)) {
+            return head + JelloText.t("atlas.layers.notExplored", "not explored");
         }
-        ChunkData chunk = store.chunk(dimension, bx >> 4, bz >> 4);
-        if (chunk == null || !chunk.hasSlices()) {
-            return head + "not explored";
+        ChunkData chunk = store.peekWithSlices(dimension, bx >> 4, bz >> 4);
+        if (chunk == null) {
+            return head + "…"; // the caves are loading
+        }
+        if (!chunk.hasSlices()) {
+            return head + JelloText.t("atlas.layers.notExplored", "not explored");
         }
         long now = System.currentTimeMillis();
         if (now - this.masksAt > 2000) {
@@ -198,15 +202,16 @@ final class LayersView extends View {
         long[] bits = this.masks.computeIfAbsent((long) (bx >> 4) << 32 | (bz >> 4) & 0xFFFFFFFFL, k -> chunk.unpackSlices());
         int column = (bx & 15) + (bz & 15) * 16;
         if (bits == null || chunk.height[column] < slice) {
-            return head + "open sky";
+            return head + JelloText.t("atlas.layers.openSky", "open sky");
         }
         if (ChunkData.sliceBit(bits, 2, slice, column)) {
-            return head + "built";
+            return head + JelloText.t("atlas.layers.built", "built");
         }
         if (ChunkData.sliceBit(bits, 1, slice, column)) {
-            return head + "water or lava";
+            return head + JelloText.t("atlas.layers.fluid", "water or lava");
         }
-        return head + (ChunkData.sliceBit(bits, 0, slice, column) ? "open space" : slice < 0 ? "deepslate" : "stone");
+        return head + (ChunkData.sliceBit(bits, 0, slice, column) ? JelloText.t("atlas.layers.openSpace", "open space")
+                : slice < 0 ? JelloText.t("atlas.layers.deepslate", "deepslate") : JelloText.t("atlas.layers.stone", "stone"));
     }
 
     private void slider(Paint p, float x, float y, float h) {

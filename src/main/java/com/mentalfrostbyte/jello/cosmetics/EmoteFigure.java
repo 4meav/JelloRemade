@@ -15,8 +15,33 @@ final class EmoteFigure {
     private EmoteFigure() {
     }
 
+    /** What the figure is drawn with: round-capped lines and dots. */
+    interface Pen {
+        void line(float x0, float y0, float x1, float y1, float width, int color);
+
+        void dot(float cx, float cy, float radius, int color);
+    }
+
+    /** The UX kit's pen (the emote wheel). */
+    private static final Pen UX = new Pen() {
+        @Override
+        public void line(float x0, float y0, float x1, float y1, float width, int color) {
+            UxRender.line(x0, y0, x1, y1, width, color, true);
+        }
+
+        @Override
+        public void dot(float cx, float cy, float radius, int color) {
+            UxRender.circle(cx, cy, radius, color);
+        }
+    };
+
     /** The figure {@code t} seconds into {@code emote}, centred on (cx, cy), about {@code size} tall. */
     static void draw(Emote emote, float t, float cx, float cy, float size, int color) {
+        draw(UX, emote, t, cx, cy, size, color);
+    }
+
+    /** The same, with {@code pen} (a UI 6 canvas, for the Wardrobe). */
+    static void draw(Pen pen, Emote emote, float t, float cx, float cy, float size, int color) {
         emote.frame(POSE, t);
         // The model runs from y -8 (top of the head) to 24 (the feet); 36 leaves room for raised arms.
         float k = size / 36.0F;
@@ -40,10 +65,10 @@ final class EmoteFigure {
             float[] leg = rot(part, 0.0F, 0.0F, 0.0F);
             Vector3f top = add(hip, new Vector3f(side * 1.9F, 0.0F, 0.0F));
             Vector3f foot = add(top, turn(leg, 0.0F, 12.0F, 0.0F));
-            line(top, foot, cx, originY, k, lift, spin, width, color);
+            line(pen, top, foot, cx, originY, k, lift, spin, width, color);
         }
         // Body.
-        line(neck, hip, cx, originY, k, lift, spin, width, color);
+        line(pen, neck, hip, cx, originY, k, lift, spin, width, color);
         // Arms from the shoulders.
         for (int side = -1; side <= 1; side += 2) {
             int part = side < 0 ? EmotePose.RIGHT_ARM : EmotePose.LEFT_ARM;
@@ -51,11 +76,11 @@ final class EmoteFigure {
             arm[0] += bend;
             Vector3f shoulder = add(neck, turn(body, side * 4.4F, 1.4F, 0.0F));
             Vector3f hand = add(shoulder, turn(arm, 0.0F, 10.0F, 0.0F));
-            line(shoulder, hand, cx, originY, k, lift, spin, width, color);
+            line(pen, shoulder, hand, cx, originY, k, lift, spin, width, color);
         }
         // Head.
         float[] h = project(headCentre, cx, originY, k, lift, spin);
-        UxRender.circle(h[0], h[1], 3.9F * k, color);
+        pen.dot(h[0], h[1], 3.9F * k, color);
     }
 
     private static float[] rot(int part, float x, float y, float z) {
@@ -81,9 +106,9 @@ final class EmoteFigure {
         return new float[]{cx + x * k, originY + (p.y + lift) * k};
     }
 
-    private static void line(Vector3f a, Vector3f b, float cx, float originY, float k, float lift, float spin, float width, int color) {
+    private static void line(Pen pen, Vector3f a, Vector3f b, float cx, float originY, float k, float lift, float spin, float width, int color) {
         float[] p = project(a, cx, originY, k, lift, spin);
         float[] q = project(b, cx, originY, k, lift, spin);
-        UxRender.line(p[0], p[1], q[0], q[1], width, color, true);
+        pen.line(p[0], p[1], q[0], q[1], width, color);
     }
 }

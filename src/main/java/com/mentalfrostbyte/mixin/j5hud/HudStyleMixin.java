@@ -14,6 +14,9 @@ import org.spongepowered.asm.mixin.Mixin;
  * ({@code HudElementRegistry.addLast}, so the Sigma HUD pass), from {@code Gui}, but also from inside the open screen's
  * background ({@code Screen.extractBackground}, the pause screen, the loading overlay), where a container screen or the
  * inventory used to let the HUD slip into the Jello 6 style. The screen around it keeps the chosen style.
+ * <p>
+ * World labels, drawn at the start of this pass, choose their look per label ({@code WorldLabels.Look}): labels Jello 5
+ * had keep this pin's look, labels for features new since Jello 6 draw in the Jello 6 look (user, 2026-12-18).
  */
 @Mixin(Hud.class)
 public abstract class HudStyleMixin {

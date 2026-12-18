@@ -138,8 +138,7 @@
     "TimeChanger",
     "MinimalBobbing",
     "Ambience",
-    "EntityToggles",
-    "EntityCulling"
+    "EntityToggles"
    ]
   },
   "G13": {
@@ -289,6 +288,12 @@
    "modules": [
     "QuickMove"
    ]
+  },
+  "G24": {
+   "name": "Performance",
+   "modules": [
+    "EntityCulling"
+   ]
   }
  },
  "servers": [
@@ -402,6 +407,10 @@
     "G23": {
      "v": "banned",
      "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -675,6 +684,10 @@
     "G23": {
      "v": "banned",
      "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -971,6 +984,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is on the allowed list"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1081,6 +1098,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay mod is listed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1241,6 +1262,10 @@
     "G18": {
      "v": "unclear",
      "why": "Only the general unfair-advantage rule"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {},
@@ -1338,6 +1363,10 @@
     "G18": {
      "v": "allowed",
      "why": "No combat advantage"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1498,6 +1527,10 @@
     "G23": {
      "v": "allowed",
      "why": "Anarchy: no rules on clients or mods"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1610,6 +1643,10 @@
     "G18": {
      "v": "unclear",
      "why": "Not named; unfair-advantage test"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1750,6 +1787,10 @@
     "G18": {
      "v": "unclear",
      "why": "Not named"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1890,6 +1931,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is named"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2046,6 +2091,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is allowed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2170,6 +2219,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is listed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2334,6 +2387,10 @@
     "G23": {
      "v": "unclear",
      "why": "Inventory tweaks are not named; it only speeds up clicks you make"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2539,6 +2596,10 @@
     "G18": {
      "v": "unclear",
      "why": "No mod list; player servers decide"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {},

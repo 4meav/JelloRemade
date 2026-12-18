@@ -1,0 +1,53 @@
+# b5 wardrobe screens: the Wardrobe on UI 6 as boards 01 (Jello 6) and 02 (Jello 5) draw it, in game with wings, a halo
+# and a cape on (a tile hovered, the Halos and Emotes tabs), then at the menu. Run at 1920x1080, GUI scale 2.
+# 'cosmetics ...' is CosmeticsCapture; 'screen wardrobe' opens it; 'ui6 key' takes SDL scancodes (81 down, 41 Escape).
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal creative
+cmd /weather clear
+cmd /time set 6000
+cmd /fill -8 99 -8 8 99 12 minecraft:grass_block
+cmd /fill -8 100 -8 8 108 12 minecraft:air
+cmd /tp @s 0.5 100 0.5 0 10
+hide-gui true
+run 1500
+cosmetics clear
+cosmetics wear feather gold jello_blue
+run 300
+screen wardrobe
+mouse 1339 431
+run 1500
+frames 2
+capture j6-wings-game
+ui6 key 81
+ui6 key 81
+mouse 0 0
+run 1200
+frames 2
+capture j6-halos-game
+ui6 style 5
+run 900
+frames 2
+capture j5-halos-game
+ui6 key 82
+ui6 key 82
+mouse 1133 431
+run 1200
+frames 2
+capture j5-wings-game
+ui6 key 81
+ui6 key 81
+ui6 key 81
+ui6 key 81
+mouse 0 0
+run 1500
+frames 2
+capture j5-emotes-game
+ui6 style 6
+run 900
+frames 2
+capture j6-emotes-game
+ui6 key 41
+cosmetics clear
+run 600

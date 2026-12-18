@@ -1,11 +1,16 @@
 package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Builds the {@link FlightView} snapshot from the pilot, once a tick (the module keeps it for every frame to read). */
+/**
+ * Builds the {@link FlightView} snapshot from the pilot, once a tick (the module keeps it for every frame to read), and
+ * the {@link FlightEstimate} for a place before take-off.
+ */
 final class FlightViews {
     /** The ground profile's spacing and reach: the cruise planner's own look-ahead. */
     static final int PROFILE_STEP = CruisePlanner.STEP;
@@ -20,9 +25,10 @@ final class FlightViews {
      * @param rockets       safe rockets on the player
      * @param rocketsKept   the Keep spare setting
      * @param elytraSeconds gliding seconds the worn elytra has left (the pilot's own count)
+     * @param rough         this flight's rough rocket points, kept from tick to tick
      */
     static FlightView of(FlightPilot pilot, TerrainView terrain, double x, double y, double z, String label, int rockets,
-                         int rocketsKept, int elytraSeconds) {
+                         int rocketsKept, int elytraSeconds, RoughRockets.Tracker rough) {
         FlightView.Phase phase = phase(pilot.phase());
         if (phase == FlightView.Phase.IDLE) {
             return FlightView.NONE;
@@ -46,38 +52,78 @@ final class FlightViews {
         int eta;
         int rocketsNeeded;
         int elytraNeeded;
+        double climbTo = y;
         if (phase == FlightView.Phase.LAND) {
             eta = TripEstimate.secondsToLand(TerrainView.known(landY) ? y - landY : y - 64.0);
             rocketsNeeded = 0;
             elytraNeeded = eta;
         } else {
             boolean rising = phase != FlightView.Phase.DESCEND && plan != null;
-            TripEstimate trip = TripEstimate.of(left, y, rising ? Math.max(y, cruiseY) : y, landY);
+            climbTo = rising ? Math.max(y, cruiseY) : y;
+            TripEstimate trip = TripEstimate.of(left, y, climbTo, landY);
             eta = trip.seconds();
-            rocketsNeeded = trip.rockets();
+            // the glide down to the spot sheds height on purpose: no rockets on it
+            rocketsNeeded = phase == FlightView.Phase.DESCEND ? 0 : trip.rockets();
             elytraNeeded = trip.usesNeeded();
         }
+        List<FlightView.RoughRocketPoint> roughPoints = rough.update(phase, x, y, z, toX, toZ, climbTo, landY, rocketsNeeded);
         return new FlightView(phase, note(pilot.note()), pilot.targetX(), pilot.targetZ(), label, landing, course, cruiseY,
                 highest, loaded, profile(terrain, x, z, toX, toZ), left, eta, rockets, rocketsKept, rocketsNeeded,
-                elytraSeconds, elytraNeeded);
+                elytraSeconds, elytraNeeded, roughPoints);
+    }
+
+    /**
+     * The trip to {@code (toX, toZ)} from the player at {@code (x, y, z)}, before take-off: cruising
+     * {@code cruiseHeight} above the highest ground loaded along the way, landing on the place's ground (or
+     * {@code knownY} when its chunk isn't loaded), with {@link TripEstimate}'s numbers.
+     *
+     * @param knownY        the place's height when the caller knows it, else {@link FlightView#UNKNOWN}
+     * @param elytraSeconds gliding seconds left, a spare it will swap in included
+     * @param refusal       why it wouldn't take off now, or null
+     */
+    static FlightEstimate estimate(TerrainView terrain, double x, double y, double z, double toX, double toZ, int knownY,
+                                   int cruiseHeight, int rockets, int rocketsKept, int elytraSeconds, @Nullable String refusal) {
+        double distance = Math.hypot(toX - x, toZ - z);
+        int step = Math.max(PROFILE_STEP, (int) Math.ceil(distance / (FlightEstimate.PROFILE_COLUMNS - 1)));
+        FlightView.Profile profile = profile(terrain, x, z, toX, toZ, step, distance);
+        int highest = FlightView.UNKNOWN;
+        for (int ground : profile.ground()) {
+            if (FlightView.known(ground)) {
+                highest = Math.max(highest, ground);
+            }
+        }
+        int cruiseY = highest == FlightView.UNKNOWN ? (int) Math.floor(y) : highest + cruiseHeight;
+        int landY = terrain.ground((int) Math.floor(toX), (int) Math.floor(toZ));
+        if (!TerrainView.known(landY)) {
+            landY = FlightView.known(knownY) ? knownY : TerrainView.UNKNOWN;
+        }
+        TripEstimate trip = TripEstimate.of(distance, y, cruiseY, landY);
+        return new FlightEstimate(true, refusal, distance, trip.seconds(), cruiseY, rockets, rocketsKept, trip.rockets(),
+                elytraSeconds, trip.usesNeeded(), profile,
+                RoughRockets.layout(x, y, z, toX, toZ, Math.max(y, cruiseY), landY, trip.rockets(), true));
     }
 
     /** The ground every {@link #PROFILE_STEP} blocks from {@code (x, z)} towards {@code (toX, toZ)}, up to the look-ahead. */
     static FlightView.Profile profile(TerrainView terrain, double x, double z, double toX, double toZ) {
+        return profile(terrain, x, z, toX, toZ, PROFILE_STEP, PROFILE_REACH);
+    }
+
+    /** The ground every {@code step} blocks from {@code (x, z)} towards {@code (toX, toZ)}, for up to {@code reach}. */
+    private static FlightView.Profile profile(TerrainView terrain, double x, double z, double toX, double toZ, int step, double reach) {
         double dx = toX - x;
         double dz = toZ - z;
         double distance = Math.hypot(dx, dz);
         if (distance < 1.0E-6) {
-            return new FlightView.Profile(x, z, 0.0, 0.0, PROFILE_STEP, List.of(ground(terrain, x, z)));
+            return new FlightView.Profile(x, z, 0.0, 0.0, step, List.of(ground(terrain, x, z)));
         }
         double ux = dx / distance;
         double uz = dz / distance;
-        int samples = (int) (Math.min(distance, PROFILE_REACH) / PROFILE_STEP);
+        int samples = (int) (Math.min(distance, reach) / step);
         List<Integer> ground = new ArrayList<>(samples + 1);
         for (int i = 0; i <= samples; i++) {
-            ground.add(ground(terrain, x + ux * PROFILE_STEP * i, z + uz * PROFILE_STEP * i));
+            ground.add(ground(terrain, x + ux * step * i, z + uz * step * i));
         }
-        return new FlightView.Profile(x, z, ux, uz, PROFILE_STEP, ground);
+        return new FlightView.Profile(x, z, ux, uz, step, ground);
     }
 
     private static int ground(TerrainView terrain, double x, double z) {

@@ -336,7 +336,7 @@ final class MapPane {
                     store.request(dimension, cx, cz);
                     continue;
                 }
-                ChunkData chunk = store.chunk(dimension, cx, cz);
+                ChunkData chunk = store.peek(dimension, cx, cz);
                 if (chunk == null) {
                     continue;
                 }
@@ -510,6 +510,7 @@ final class MapPane {
 
     /** Party pings: three rings spreading from the spot, and who sent it. */
     private void pings(Paint p) {
+        if (AtlasPings.draw(this.screen, this, p)) return; // Orbit pings with their kinds (b5-orbit)
         AtlasPartyFeed feed = AtlasParty.current();
         if (feed == null || !feed.connected()) {
             return;
@@ -822,7 +823,7 @@ final class MapPane {
             store.request(dimension, bx >> 4, bz >> 4);
             return "…";
         }
-        ChunkData chunk = store.chunk(dimension, bx >> 4, bz >> 4);
+        ChunkData chunk = store.peek(dimension, bx >> 4, bz >> 4);
         if (chunk == null) {
             return "Not explored";
         }

@@ -351,6 +351,10 @@ public class GuiManager {
         if (VANILLA_LOADING || !(overlay instanceof LoadingOverlay) || overlay instanceof LoadingScreen) {
             return overlay;
         }
+        // b5-splash, question U5-2 (switched off): a server pack's reload shows in the joining screen's bar instead
+        if (com.mentalfrostbyte.jello.gui.loading.LoadingScreens.applyInBar(overlay)) {
+            return overlay;
+        }
 
         LoadingOverlayAccessor vanilla = (LoadingOverlayAccessor) overlay;
         try {

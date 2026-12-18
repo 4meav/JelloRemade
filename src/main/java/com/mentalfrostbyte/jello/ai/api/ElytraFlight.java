@@ -58,6 +58,17 @@ public interface ElytraFlight {
         return FlightView.NONE;
     }
 
+    /**
+     * What a trip to {@code pos} would take from here, before take-off ({@link FlightEstimate}): air time, rockets,
+     * elytra and the ground on the way. Kept per place for about a second, so it is cheap to ask every frame for every
+     * row of a list; never null. {@link FlightEstimate#UNAVAILABLE} without the autopilot or for another dimension.
+     *
+     * @param yKnown whether {@code pos}'s y is the place's real height (used for the landing when its chunk isn't loaded)
+     */
+    default FlightEstimate estimate(BlockPos pos, boolean yKnown, ResourceKey<Level> dim) {
+        return FlightEstimate.UNAVAILABLE;
+    }
+
     /** {@link #IDLE}, and where {@link #install} keeps the autopilot. */
     final class Idle implements ElytraFlight {
         static volatile @Nullable ElytraFlight installed;

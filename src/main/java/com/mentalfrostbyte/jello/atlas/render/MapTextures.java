@@ -1,7 +1,10 @@
 package com.mentalfrostbyte.jello.atlas.render;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.atlas.data.ChunkSource;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.atlas.data.store.OverviewCodec;
+import com.mentalfrostbyte.jello.atlas.data.store.RegionCodec;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import org.jspecify.annotations.Nullable;
 
@@ -17,14 +20,16 @@ import java.util.concurrent.Executors;
 
 /**
  * Map tiles as textures, rasterised off the render thread. Level 0 tiles cover 128 blocks (sharpened 1..3 times),
- * level 1 512 blocks at half resolution and level 2 2048 blocks at an eighth. A tile keeps its old picture while a new
- * one renders. All methods are for the render thread.
+ * level 1 512 blocks at half resolution and level 2 2048 blocks at an eighth, put together from the store's per-region
+ * far-zoom pictures. A tile keeps its old picture while a new one renders. Textures are held to 96 MB. All methods are
+ * for the render thread.
  */
 public final class MapTextures implements TerrainStore.Listener {
     public static final int LEVELS = 3;
     private static final int[] SPAN = {128, 512, 2048};
     private static final int[] DOWN = {1, 2, 8};
-    private static final int MAX_TILES = 360;
+    /** What the textures may take, in bytes (4 a texel). */
+    private static final long MAX_BYTES = 96L << 20;
     private static final int UPLOADS_PER_FRAME = 4;
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2, r -> {
@@ -45,6 +50,7 @@ public final class MapTextures implements TerrainStore.Listener {
         boolean empty;
         long renderedAt;
         long usedAt;
+        long bytes;
     }
 
     private record Done(Key key, int scale, @Nullable BufferedImage image) {
@@ -54,7 +60,10 @@ public final class MapTextures implements TerrainStore.Listener {
     private final Map<Key, Tile> tiles = new HashMap<>();
     private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
     private long frame;
+    private long bytes;
     private volatile boolean closed;
+    /** Set when the store finished reading its file list: what rendered as unexplored may not be. */
+    private volatile boolean reload;
 
     public MapTextures(TerrainStore store) {
         this.store = store;
@@ -80,6 +89,10 @@ public final class MapTextures implements TerrainStore.Listener {
     /** Turns finished renders into textures; call once a frame before {@link #get}. */
     public void beginFrame() {
         this.frame++;
+        if (this.reload) {
+            this.reload = false;
+            this.tiles.values().forEach(t -> t.stale = true);
+        }
         for (int i = 0; i < UPLOADS_PER_FRAME; i++) {
             Done result = this.done.poll();
             if (result == null) {
@@ -92,26 +105,30 @@ public final class MapTextures implements TerrainStore.Listener {
             tile.pending = false;
             tile.scale = result.scale();
             tile.renderedAt = System.currentTimeMillis();
-            if (tile.texture != null) {
-                tile.texture.release();
-                tile.texture = null;
-            }
+            this.release(tile);
             tile.empty = result.image() == null;
             if (result.image() != null) {
                 tile.texture = Ui6Texture.of("atlas tile", result.image());
+                tile.bytes = (long) result.image().getWidth() * result.image().getHeight() * 4;
+                this.bytes += tile.bytes;
             }
         }
-        if (this.tiles.size() > MAX_TILES) {
+        if (this.bytes > MAX_BYTES) {
             List<Map.Entry<Key, Tile>> old = new ArrayList<>(this.tiles.entrySet());
             old.sort(Comparator.comparingLong(e -> e.getValue().usedAt));
-            for (int i = 0; i < old.size() - MAX_TILES; i++) {
+            for (int i = 0; i < old.size() && this.bytes > MAX_BYTES * 9 / 10; i++) {
                 if (old.get(i).getValue().usedAt >= this.frame - 1) {
                     break;
                 }
-                release(old.get(i).getValue());
+                this.release(old.get(i).getValue());
                 this.tiles.remove(old.get(i).getKey());
             }
         }
+    }
+
+    /** Bytes of the textures held now. */
+    public long bytes() {
+        return this.bytes;
     }
 
     /**
@@ -158,7 +175,7 @@ public final class MapTextures implements TerrainStore.Listener {
         this.done.add(new Done(key, scale, image));
     }
 
-    /** One tile's picture, or null when it has no explored chunk. */
+    /** One tile's picture, or null when it has no explored chunk. Worker threads (it may wait for the store). */
     public static @Nullable BufferedImage picture(TerrainStore store, AtlasRaster.Request request, int level, int scale, int tx, int tz) {
         int span = SPAN[level];
         int x0 = tx * span;
@@ -176,9 +193,13 @@ public final class MapTextures implements TerrainStore.Listener {
             return null;
         }
         int down = DOWN[level];
+        ChunkSource source = request.mode() == AtlasRaster.Mode.SLICE ? store.withSlices() : store;
         if (down == 1) {
-            int[] pixels = AtlasRaster.blocks(store, request, x0, z0, span, span);
+            int[] pixels = AtlasRaster.blocks(source, request, x0, z0, span, span);
             return AtlasRaster.image(AtlasRaster.upscale(pixels, span, span, scale), span * scale, span * scale);
+        }
+        if (down == OverviewCodec.SCALE && request.mode() == AtlasRaster.Mode.SURFACE) {
+            return overviews(store, request.dimension(), x0, z0, span);
         }
         // coarse levels: render in blocks of 128 and average down
         int size = span / down;
@@ -186,11 +207,11 @@ public final class MapTextures implements TerrainStore.Listener {
         int step = 128;
         for (int bx = 0; bx < span; bx += step) {
             for (int bz = 0; bz < span; bz += step) {
-                int[] pixels = AtlasRaster.blocks(store, request, x0 + bx, z0 + bz, step, step);
+                int[] pixels = AtlasRaster.blocks(source, request, x0 + bx, z0 + bz, step, step);
                 int cell = step / down;
                 for (int x = 0; x < cell; x++) {
                     for (int z = 0; z < cell; z++) {
-                        out[bx / down + x + (bz / down + z) * size] = average(pixels, step, x * down, z * down, down);
+                        out[bx / down + x + (bz / down + z) * size] = AtlasRaster.average(pixels, step, x * down, z * down, down);
                     }
                 }
             }
@@ -198,23 +219,33 @@ public final class MapTextures implements TerrainStore.Listener {
         return AtlasRaster.image(out, size, size);
     }
 
-    private static int average(int[] pixels, int stride, int x0, int z0, int n) {
-        int r = 0;
-        int g = 0;
-        int b = 0;
-        int count = 0;
-        for (int x = x0; x < x0 + n; x++) {
-            for (int z = z0; z < z0 + n; z++) {
-                int p = pixels[x + z * stride];
-                if (p >>> 24 != 0) {
-                    r += p >> 16 & 0xFF;
-                    g += p >> 8 & 0xFF;
-                    b += p & 0xFF;
-                    count++;
+    /** A level-2 tile put together from the far-zoom pictures of its 4×4 regions: no chunk is drawn. */
+    private static @Nullable BufferedImage overviews(TerrainStore store, String dimension, int x0, int z0, int span) {
+        int size = span / OverviewCodec.SCALE;
+        int[] out = new int[size * size];
+        int regionBlocks = RegionCodec.TILE_BLOCKS * RegionCodec.TILES_ACROSS;
+        int across = span / regionBlocks;
+        boolean any = false;
+        for (int rz = 0; rz < across; rz++) {
+            for (int rx = 0; rx < across; rx++) {
+                OverviewCodec.Overview overview = store.overview(dimension, Math.floorDiv(x0, regionBlocks) + rx,
+                        Math.floorDiv(z0, regionBlocks) + rz);
+                if (overview == null) {
+                    continue;
+                }
+                any = true;
+                for (int z = 0; z < OverviewCodec.SIZE; z++) {
+                    System.arraycopy(overview.argb(), z * OverviewCodec.SIZE, out,
+                            rx * OverviewCodec.SIZE + (rz * OverviewCodec.SIZE + z) * size, OverviewCodec.SIZE);
                 }
             }
         }
-        return count * 2 < n * n ? 0 : 0xFF000000 | r / count << 16 | g / count << 8 | b / count;
+        return any ? AtlasRaster.image(out, size, size) : null;
+    }
+
+    @Override
+    public void onReady() {
+        this.reload = true;
     }
 
     @Override
@@ -236,17 +267,19 @@ public final class MapTextures implements TerrainStore.Listener {
         }
     }
 
-    private static void release(Tile tile) {
+    private void release(Tile tile) {
         if (tile.texture != null) {
             tile.texture.release();
             tile.texture = null;
         }
+        this.bytes -= tile.bytes;
+        tile.bytes = 0;
     }
 
     public void close() {
         this.closed = true;
         this.store.removeListener(this);
-        this.tiles.values().forEach(MapTextures::release);
+        this.tiles.values().forEach(this::release);
         this.tiles.clear();
         this.done.clear();
     }

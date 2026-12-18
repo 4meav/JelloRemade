@@ -22,6 +22,10 @@ import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
+import com.mentalfrostbyte.jello.network.ping.PingBook;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingWire;
+import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.ui.Toasts;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -108,12 +112,17 @@ public final class NetworkClient {
     final Map<UUID, FriendProfile> profiles = new HashMap<>();
     final Map<UUID, Loadout> loadouts = new HashMap<>();
     final Map<UUID, RemoteEmote> emotes = new HashMap<>();
-    final List<PartyPing> pings = new ArrayList<>();
+    /** The party's live pings and the player's own; see {@link #pings()} for the ones to show here. */
+    final PingBook pings = new PingBook();
     /** Every shared folder this player is in; {@link #partyFolders} are the party's. */
     final List<WaypointFolder> folders = new ArrayList<>();
     /** The local id of each waypoint shared from this game, by the service's id, so it is not drawn twice. */
     private final Map<String, UUID> sharedFromHere = new HashMap<>();
-    private final ArrayDeque<Long> pingsSent = new ArrayDeque<>();
+    /** When new pings and light ones (updates, On my way, take-backs) went out, for the service's limits. */
+    private final ArrayDeque<Long> pingsNew = new ArrayDeque<>();
+    private final ArrayDeque<Long> pingsLight = new ArrayDeque<>();
+    /** The service's {@code pings} and {@code positions} switches are both on. */
+    private boolean pingsOn = true;
     int latency = -1;
     boolean mock;
     /** Mock only: what the friends list says about this player, in place of the world. */
@@ -610,11 +619,25 @@ public final class NetworkClient {
             case "cosmetics.update" -> onCosmetics(NetJson.obj(frame, "players"));
             case "waypoint.event" -> onWaypointEvent(event, frame);
             case "ping" -> {
-                UUID from = NetJson.uuid(frame, "from");
-                if (from != null && !isMe(from)) {
-                    Position at = Position.read(frame);
-                    this.pings.add(new PartyPing(UUID.randomUUID(), from, at.dimension(), at.x(), at.y(), at.z(), at.server(),
-                            System.currentTimeMillis()));
+                long now = System.currentTimeMillis();
+                PartyPing ping = PingWire.read(frame, now);
+                if (ping != null && !isMe(ping.from())) {
+                    boolean update = this.pings.get(ping.id()) != null;
+                    this.pings.put(ping, now);
+                    Pings.received(ping, update);
+                }
+            }
+            case "ping.clear" -> {
+                PingWire.Cleared cleared = PingWire.readClear(frame);
+                PartyPing ping = cleared == null ? null : this.pings.get(cleared.id());
+                if (ping != null && ping.from().equals(cleared.from()) && !ping.local()) {
+                    this.pings.clear(cleared.id());
+                }
+            }
+            case "features" -> readFeatures(NetJson.obj(frame, "features"));
+            case "error" -> {
+                if ("ping".equals(NetJson.str(frame, "for")) || "ping.clear".equals(NetJson.str(frame, "for"))) {
+                    Pings.refused(NetJson.str(frame, "code", ""));
                 }
             }
             case "me.updated" -> {
@@ -657,6 +680,29 @@ public final class NetworkClient {
                 }
             });
         }
+
+        // The party's live pings, the player's own included, for the time they have left.
+        this.pings.clearIf(ping -> !ping.local());
+        long now = System.currentTimeMillis();
+        long serverTime = NetJson.num(frame, "server_time", 0);
+        if (frame.get("pings") instanceof JsonArray list) {
+            list.forEach(entry -> {
+                PartyPing ping = entry.isJsonObject() ? PingWire.readLive(entry.getAsJsonObject(), now, serverTime) : null;
+                if (ping != null) {
+                    this.pings.restore(ping, now);
+                }
+            });
+        }
+        readFeatures(NetJson.obj(frame, "features"));
+    }
+
+    private void readFeatures(@Nullable JsonObject features) {
+        boolean on = features == null
+                || NetJson.bool(features, "pings", true) && NetJson.bool(features, "positions", true);
+        if (!on && this.pingsOn) {
+            this.pings.clearIf(ping -> !ping.local());
+        }
+        this.pingsOn = on;
     }
 
     private void onPresence(@Nullable UUID uuid, Presence presence) {
@@ -777,10 +823,11 @@ public final class NetworkClient {
         this.positionSent = null;
         if (updated == null) {
             this.positions.clear();
-            this.pings.clear();
+            // the service ends a party's pings with it; pings kept on this PC stay
+            this.pings.clearIf(ping -> !ping.local());
         } else {
             this.positions.keySet().removeIf(uuid -> updated.member(uuid) == null);
-            this.pings.removeIf(ping -> updated.member(ping.from()) == null);
+            this.pings.clearIf(ping -> !ping.local() && updated.member(ping.from()) == null);
             if (old == null || !old.id().equals(updated.id())) {
                 loadFolders();
             }
@@ -871,7 +918,7 @@ public final class NetworkClient {
         this.profiles.clear();
         this.loadouts.clear();
         this.emotes.clear();
-        this.pings.clear();
+        this.pings.clearAll();
         this.folders.clear();
         this.sharedFromHere.clear();
         this.latency = -1;
@@ -991,55 +1038,106 @@ public final class NetworkClient {
 
     // ------------------------------------------------------------------------------------------------ pings and waypoints
 
-    /** The "Ping here" marks still showing: the player's own, and members' in this world. */
+    /**
+     * The pings to show: the player's own (sent or kept here), and the party's from this world while party positions are
+     * allowed here.
+     */
     public List<PartyPing> pings() {
-        long now = System.currentTimeMillis();
-        this.pings.removeIf(ping -> now - ping.at() >= PartyPing.SHOW_MILLIS);
-        if (this.pings.isEmpty()) {
+        List<PartyPing> live = this.pings.live(System.currentTimeMillis());
+        if (live.isEmpty()) {
             return List.of();
         }
 
         boolean allowed = positionAllowedHere();
-        return this.pings.stream().filter(ping -> isMe(ping.from()) || allowed && sameWorld(ping.server())).toList();
+        return live.stream().filter(ping -> ping.local() || isMe(ping.from()) || allowed && sameWorld(ping.server())).toList();
     }
 
-    /** Pings a place for the party. Null when there is no party, maps are off here, or the last one was too recent. */
-    public @Nullable PartyPing ping(BlockPos pos, String dimension) {
-        if (this.party == null || this.me == null || !positionAllowedHere()) {
-            return null;
-        }
+    /** Every ping this client knows, the feed's included. */
+    public PingBook pingBook() {
+        return this.pings;
+    }
 
+    /** Run by {@code NetworkMock}: nothing goes out, everything is taken as sent. */
+    public boolean isMock() {
+        return this.mock;
+    }
+
+    /** The service takes pings: both its {@code pings} and {@code positions} switches are on. */
+    public boolean pingsOn() {
+        return this.pingsOn;
+    }
+
+    /** What became of a ping the player sent. */
+    public enum Sent {
+        PARTY,
+        /** Orbit went away: it stays on this PC. */
+        LOCAL,
+        /** Over the service's limit: not sent, not shown. */
+        SLOW_DOWN
+    }
+
+    /**
+     * Sends one of the player's pings to the party, or updates it (the same id), within the service's limits: new pings 3
+     * in 3 s and 20 a minute; updates and On my way 10 in 10 s. The player's own marker shows unless it is too soon.
+     */
+    public Sent sendPing(PartyPing ping) {
         long now = System.currentTimeMillis();
-        this.pingsSent.removeIf(at -> now - at >= 60_000);
-        Long last = this.pingsSent.peekLast();
-        // The service takes one every 2 seconds and 20 a minute.
-        if (this.pingsSent.size() >= 20 || last != null && now - last < 2_000) {
-            return null;
+        boolean light = ping.kind() == PingKind.OMW || this.pings.get(ping.id()) != null;
+        if (!this.pingRoom(light, now)) {
+            return Sent.SLOW_DOWN;
         }
 
-        ServerRef server = currentServer();
-        String address = server == null ? "" : server.address();
-        double x = pos.getX() + 0.5;
-        double z = pos.getZ() + 0.5;
+        NetworkSocket current = this.socket;
+        if (!this.mock && (this.status != Status.ONLINE || current == null)) {
+            this.pings.put(new PartyPing(ping.id(), ping.from(), ping.kind(), ping.dimension(), ping.x(), ping.y(), ping.z(),
+                    ping.server(), ping.target(), ping.far(), ping.at(), ping.showMillis(), true), now);
+            return Sent.LOCAL;
+        }
+
         if (!this.mock) {
-            NetworkSocket current = this.socket;
-            if (this.status != Status.ONLINE || current == null) {
-                return null;
-            }
-
-            current.send(NetJson.of("type", "ping", "dim", dimension, "x", x, "y", pos.getY(), "z", z,
-                    "server", address.isEmpty() ? null : address));
+            current.send(PingWire.send(ping));
         }
 
-        this.pingsSent.add(now);
-        PartyPing ping = new PartyPing(UUID.randomUUID(), this.me.uuid(), dimension, x, pos.getY(), z, address, now);
-        this.pings.add(ping);
-        return ping;
+        (light ? this.pingsLight : this.pingsNew).add(now);
+        this.pings.put(ping, now);
+        return Sent.PARTY;
     }
 
-    /** Drops one of the player's pings here; the service has no way to take it back from the others. */
+    private boolean pingRoom(boolean light, long now) {
+        this.pingsNew.removeIf(at -> now - at >= 60_000L);
+        this.pingsLight.removeIf(at -> now - at >= 10_000L);
+        if (light) {
+            return this.pingsLight.size() < 10;
+        }
+
+        long recent = this.pingsNew.stream().filter(at -> now - at < 3_000L).count();
+        return this.pingsNew.size() < 20 && recent < 3;
+    }
+
+    /** Keeps one of the player's pings on this PC only. */
+    public void keepPing(PartyPing ping) {
+        this.pings.put(ping, System.currentTimeMillis());
+    }
+
+    /** Pings a place for the party (Go here), as the Atlas and Spotlight do. Null when nothing could be pinged. */
+    public @Nullable PartyPing ping(BlockPos pos, String dimension) {
+        return Pings.placeAt(pos, dimension, PingKind.GO);
+    }
+
+    /** Takes back one of the player's pings, for everyone. */
     public void removePing(UUID id) {
-        this.pings.removeIf(ping -> ping.id().equals(id));
+        PartyPing ping = this.pings.get(id);
+        if (ping == null || !isMe(ping.from()) && !ping.local()) {
+            return;
+        }
+
+        this.pings.clear(id);
+        NetworkSocket current = this.socket;
+        long now = System.currentTimeMillis();
+        if (!ping.local() && !this.mock && this.status == Status.ONLINE && current != null && this.pingRoom(true, now)) {
+            current.send(PingWire.clear(id));
+            this.pingsLight.add(now);
+        }
     }
 
     public List<WaypointFolder> partyFolders() {

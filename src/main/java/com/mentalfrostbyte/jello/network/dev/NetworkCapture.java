@@ -55,6 +55,11 @@ public final class NetworkCapture {
             return;
         }
 
+        if (board.startsWith("pings")) {
+            pings(mc, board.substring(5).trim());
+            return;
+        }
+
         if (!board.equals("skins") && !board.equals("wardrobe-notjoined")) {
             NetworkMock.scene(board);
         }
@@ -76,17 +81,13 @@ public final class NetworkCapture {
             }
             case "wardrobe-notjoined" -> {
                 NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
-                UxScreens.open(WardrobeScreen::new);
+                WardrobeScreen.open();
             }
             case "hub" -> mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, mc.gui.screen()));
             case "profile" -> mc.gui.setScreen(new ProfileScreen(NetworkMock.profileFriend(), new FriendsScreen()));
             case "wardrobe" -> {
                 wearOutfit();
-                UxScreens.open(() -> {
-                    WardrobeScreen wardrobe = new WardrobeScreen();
-                    wardrobe.showCategory(CosmeticCategory.WINGS);
-                    return wardrobe;
-                });
+                WardrobeScreen.open().showCategory(CosmeticCategory.WINGS);
             }
             default -> mc.gui.setScreen(null);
         }
@@ -119,6 +120,12 @@ public final class NetworkCapture {
                     case "allow" -> {
                         if (here != null) {
                             LegitServers.set(here.address(), true, LegitServers.How.SWITCH);
+                            Toasts.closeAsk(here.address());
+                        }
+                    }
+                    case "quiet" -> {
+                        // close the ask without answering it, for shots it would cover
+                        if (here != null) {
                             Toasts.closeAsk(here.address());
                         }
                     }
@@ -162,6 +169,54 @@ public final class NetworkCapture {
     }
 
     /** Client-side stand-ins, so what the other members wear has someone to be drawn on. */
+    /**
+     * Orbit pings ({@code net pings <scene>}): the mock scenes (demo, near, far, walls, stack, edge, feed, local, solo),
+     * {@code wheel} (the wheel over the demo, Danger hovered), {@code settings} (Orbit › Pings), {@code key-wait} and
+     * {@code key-clash} (its key row's states), {@code opts reset|calm|large|cb|edge|nofeed} and {@code clear}; a scene
+     * with {@code keep} leaves the open screen.
+     */
+    private static void pings(Minecraft mc, String scene) {
+        String[] parts = scene.split("\\s+", 2);
+        switch (parts[0]) {
+            case "wheel" -> {
+                NetworkMock.pings("demo");
+                com.mentalfrostbyte.jello.network.ui.PingWheelScreen wheel = new com.mentalfrostbyte.jello.network.ui.PingWheelScreen(
+                        com.mentalfrostbyte.jello.network.ping.PingAim.aim(mc, true, 512), null);
+                wheel.demo(1);
+                mc.gui.setScreen(wheel);
+            }
+            case "settings" -> {
+                com.mentalfrostbyte.jello.network.ui.PingsPage.demoKey(null);
+                mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.PINGS, null));
+            }
+            case "key-wait", "key-clash" -> {
+                com.mentalfrostbyte.jello.network.ui.PingsPage.demoKey(parts[0].substring(4));
+                mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.PINGS, null));
+            }
+            case "opts" -> {
+                String what = parts.length > 1 ? parts[1] : "reset";
+                switch (what) {
+                    case "calm" -> com.mentalfrostbyte.jello.network.ping.PingOptions.setCalm(true);
+                    case "large" -> com.mentalfrostbyte.jello.network.ping.PingOptions.setSize(
+                            com.mentalfrostbyte.jello.network.ping.PingOptions.Size.LARGE);
+                    case "cb" -> com.mentalfrostbyte.jello.network.ping.PingOptions.setColourBlind(true);
+                    case "edge" -> com.mentalfrostbyte.jello.network.ping.PingOptions.setArrows(
+                            com.mentalfrostbyte.jello.network.ping.PingOptions.Arrows.EDGE);
+                    case "nofeed" -> com.mentalfrostbyte.jello.network.ping.PingOptions.setFeed(false);
+                    default -> com.mentalfrostbyte.jello.network.ping.PingOptions.reset();
+                }
+            }
+            case "clear" -> NetworkMock.scene("none");
+            default -> {
+                // "keep" leaves the open screen (the Atlas) as it is
+                NetworkMock.pings(parts[0]);
+                if (parts.length < 2 || !parts[1].equals("keep")) {
+                    mc.gui.setScreen(null);
+                }
+            }
+        }
+    }
+
     private static void puppets(Minecraft mc) {
         NetworkClient client = NetworkClient.get();
         NetModels.Party party = client.party();

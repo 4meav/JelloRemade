@@ -1,0 +1,158 @@
+# Atlas Storage (lane b5-mapstore, boards 01, 02 and 03) in the Jello 6 and Jello 5 looks, and a real move of an old map:
+# the explored map is written as beta 4 kept it, the new files are dropped, the map is moved over again on reopen and
+# shot from the same place before and after (the shots must be pixel-equal). A few other worlds' maps fill the list.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-storage.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 10000
+cmd /tp @s 390 140 -7.5
+sleep-real 11000
+cmd /tp @s -390 140 -7.5
+sleep-real 11000
+cmd /tp @s 6.5 140 300
+sleep-real 10000
+cmd /execute in minecraft:the_nether run tp @s 0 100 0
+sleep-real 14000
+cmd /execute in minecraft:overworld run tp @s 6.5 90 -7.5 135 8
+sleep-real 6000
+atlas waypoint-clear
+atlas waypoint Home 6 66 -8 3d99f6 home
+atlas waypoint Village 170 66 90 d9a21b flag
+# four snapshots, Day 3 to Day 41
+cmd /fill 14 72 -18 20 72 -12 oak_planks
+sleep-real 4000
+atlas snapshot 3
+atlas snapshot-wait
+cmd /fill -24 72 -6 -14 72 2 farmland
+sleep-real 4000
+atlas snapshot 12
+atlas snapshot-wait
+cmd /fill 16 72 4 28 72 14 spruce_planks
+sleep-real 4000
+atlas snapshot 27
+atlas snapshot-wait
+cmd /fill -4 72 24 0 82 28 stone_bricks
+sleep-real 4000
+atlas snapshot 41
+atlas snapshot-wait
+# the map from one place, before the move (no sampling until the after shot: the comparison is of the move alone)
+atlas storage hold-sampling on
+sleep-real 1000
+atlas storage checksum before
+atlas storage wait
+atlas open home
+run 1500
+atlas wait
+atlas center 360 40
+atlas zoom 1
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-convert-before
+atlas close
+# the map as beta 4 kept it, and nothing else: moved over again on reopen
+atlas storage make-old
+atlas storage reopen old-only
+atlas storage wait
+atlas storage checksum after
+atlas storage wait
+atlas open home
+run 1500
+atlas wait
+atlas center 360 40
+atlas zoom 1
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-convert-after
+atlas close
+atlas storage hold-sampling off
+# other worlds' maps for the list
+atlas storage fake-world server_smp.example.net Example_SMP 6 1
+atlas storage fake-world local_Old_Survival Old_Survival 3 21
+atlas storage fake-world server_build.example.org Build_Server 2 60
+atlas storage fake-world local_Skyblock Skyblock 1 150
+# Storage, Jello 6
+atlas open home
+run 1500
+atlas wait
+atlas zoom 2
+atlas board storage
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-storage
+# board 03: the three confirmations
+atlas storage sheet forget
+run 600
+frames 3
+capture atlas-storage-forget
+atlas storage close-sheet
+atlas storage sheet off
+run 600
+frames 3
+capture atlas-storage-off
+atlas storage close-sheet
+atlas storage sheet old
+run 600
+frames 3
+capture atlas-storage-old
+atlas storage close-sheet
+atlas board home
+atlas board storage
+atlas storage worlds
+run 1200
+frames 3
+capture atlas-storage-worlds
+atlas storage sheet clear local_Old_Survival
+run 600
+frames 3
+capture atlas-storage-clear
+# Storage, Jello 5
+ui6 style 5
+atlas board home
+atlas board storage
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-jello5-storage
+# board 03: the three confirmations
+atlas storage sheet forget
+run 600
+frames 3
+capture atlas-jello5-storage-forget
+atlas storage close-sheet
+atlas storage sheet off
+run 600
+frames 3
+capture atlas-jello5-storage-off
+atlas storage close-sheet
+atlas storage sheet old
+run 600
+frames 3
+capture atlas-jello5-storage-old
+atlas storage close-sheet
+atlas board home
+atlas board storage
+atlas storage worlds
+run 1200
+frames 3
+capture atlas-jello5-storage-worlds
+atlas storage sheet clear local_Old_Survival
+run 600
+frames 3
+capture atlas-jello5-storage-clear
+atlas close
+quit

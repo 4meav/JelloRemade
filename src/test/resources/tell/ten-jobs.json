@@ -1,0 +1,106 @@
+{
+  "id": "msg_fixture_09",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_10",
+      "name": "go_to",
+      "input": {
+        "x": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_11",
+      "name": "go_to",
+      "input": {
+        "x": 100,
+        "z": -100
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_12",
+      "name": "go_to",
+      "input": {
+        "x": 200,
+        "z": -200
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_13",
+      "name": "go_to",
+      "input": {
+        "x": 300,
+        "z": -300
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_14",
+      "name": "go_to",
+      "input": {
+        "x": 400,
+        "z": -400
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_15",
+      "name": "go_to",
+      "input": {
+        "x": 500,
+        "z": -500
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_16",
+      "name": "go_to",
+      "input": {
+        "x": 600,
+        "z": -600
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_17",
+      "name": "go_to",
+      "input": {
+        "x": 700,
+        "z": -700
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_18",
+      "name": "go_to",
+      "input": {
+        "x": 800,
+        "z": -800
+      }
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture_19",
+      "name": "go_to",
+      "input": {
+        "x": 900,
+        "z": -900
+      }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 190,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 2349,
+    "output_tokens": 420
+  }
+}

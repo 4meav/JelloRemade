@@ -159,6 +159,8 @@ pub struct Launcher {
     pub signin: signin::SignInState,
     /// The accounts popup above the sidebar's account card is open.
     pub accounts_open: bool,
+    /// The profile the sidebar last scrolled into view.
+    sidebar_shown: Option<String>,
     /// The toolbar's version menu is open.
     pub versions_open: bool,
     /// A profile moving to another Minecraft version (a copy or a backup), off the UI thread.
@@ -357,6 +359,7 @@ impl Launcher {
             logs: logs::LogsState::new(),
             signin: signin::SignInState::new(),
             accounts_open: false,
+            sidebar_shown: None,
             versions_open: false,
             version_switch: None,
             move_sheet: None,
@@ -991,7 +994,13 @@ impl Launcher {
     pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
         let data = self.sidebar_data();
         let mark = self.assets.as_ref().map(|a| a.mark(ui.scale()));
-        let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data, mark };
+        // a newly selected profile (at start, or a new copy at the end of the list) scrolls into view
+        let selected = &self.profiles.selected().id;
+        let reveal = self.sidebar_shown.as_ref() != Some(selected);
+        if reveal {
+            self.sidebar_shown = Some(selected.clone());
+        }
+        let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data, mark, reveal };
         // the account card's head is the real one once it is known
         let head = self.net.state.account.clone().map(|a| (a, self.net.state.name.clone()));
         let faces = &mut self.faces;
