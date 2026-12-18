@@ -46,9 +46,26 @@ final class TimelineView extends View {
     private long steppedAt;
     private float scroll;
 
-    private final Map<String, BufferedImage> pictures = new ConcurrentHashMap<>();
+    /** The last pictures looked at (each 1.5 MB): kept up to {@link #PICTURES}. */
+    private static final int PICTURES = 4;
+    private final Map<String, BufferedImage> pictures = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(8, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
+                    return this.size() > PICTURES;
+                }
+            });
     private final Set<String> loading = ConcurrentHashMap.newKeySet();
-    private final Map<String, Ui6Texture> textures = new HashMap<>();
+    private final Map<String, Ui6Texture> textures = new java.util.LinkedHashMap<>(8, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Ui6Texture> eldest) {
+            if (this.size() > PICTURES) {
+                eldest.getValue().release();
+                return true;
+            }
+            return false;
+        }
+    };
     private final Map<String, Ui6Texture> thumbnails = new HashMap<>();
 
     private volatile List<Snapshots.Feature> todayAdded = List.of();
@@ -146,34 +163,34 @@ final class TimelineView extends View {
     }
 
     private @Nullable BufferedImage picture(Snapshots.Snapshot snapshot) {
-        BufferedImage picture = this.pictures.get(snapshot.image());
+        BufferedImage picture = this.pictures.get(snapshot.key());
         Snapshots snapshots = this.screen.atlas.snapshots();
-        if (picture == null && snapshots != null && this.loading.add(snapshot.image())) {
+        if (picture == null && snapshots != null && this.loading.add(snapshot.key())) {
             WORKER.execute(() -> {
                 BufferedImage read = snapshots.image(snapshot);
                 if (read != null) {
-                    this.pictures.put(snapshot.image(), read);
+                    this.pictures.put(snapshot.key(), read);
                 }
-                this.loading.remove(snapshot.image());
+                this.loading.remove(snapshot.key());
             });
         }
         return picture;
     }
 
     private @Nullable Ui6Texture texture(Snapshots.Snapshot snapshot) {
-        Ui6Texture texture = this.textures.get(snapshot.image());
+        Ui6Texture texture = this.textures.get(snapshot.key());
         if (texture == null) {
             BufferedImage picture = this.picture(snapshot);
             if (picture != null) {
                 texture = Ui6Texture.of("atlas snapshot", picture);
-                this.textures.put(snapshot.image(), texture);
+                this.textures.put(snapshot.key(), texture);
             }
         }
         return texture;
     }
 
     private @Nullable Ui6Texture thumbnail(Snapshots.Snapshot snapshot) {
-        Ui6Texture texture = this.thumbnails.get(snapshot.image());
+        Ui6Texture texture = this.thumbnails.get(snapshot.key());
         if (texture == null) {
             BufferedImage picture = this.picture(snapshot);
             if (picture != null) {
@@ -186,7 +203,7 @@ final class TimelineView extends View {
                 g.drawImage(picture, 0, 0, 160, 108, cx - 160, cy - 108, cx + 160, cy + 108, null);
                 g.dispose();
                 texture = Ui6Texture.of("atlas thumbnail", small);
-                this.thumbnails.put(snapshot.image(), texture);
+                this.thumbnails.put(snapshot.key(), texture);
             }
         }
         return texture;

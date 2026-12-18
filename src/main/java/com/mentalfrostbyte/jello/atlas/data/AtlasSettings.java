@@ -19,6 +19,11 @@ public final class AtlasSettings {
         EXPLORED, SCREEN, HOME
     }
 
+    /** Which caves (underground slices) the Atlas keeps as it maps. */
+    public enum Caves {
+        EVERYWHERE, NEAR, OFF
+    }
+
     // layers
     public boolean waypoints = true;
     public boolean deaths = true;
@@ -45,6 +50,12 @@ public final class AtlasSettings {
     public boolean posterLabels = true;
     public boolean posterPins = true;
     public boolean posterTitle = true;
+    // storage
+    public Caves caves = Caves.EVERYWHERE;
+    /** "Tell me when maps pass 1 GB": a notice only; nothing is removed by itself. */
+    public boolean sizeNotice = true;
+    /** The notice was shown and the maps are still over 1 GB (so it isn't shown again). */
+    public boolean sizeNoticeShown;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -67,6 +78,9 @@ public final class AtlasSettings {
                     }
                     if (settings.area == null) {
                         settings.area = Area.EXPLORED;
+                    }
+                    if (settings.caves == null) {
+                        settings.caves = Caves.EVERYWHERE;
                     }
                     return settings;
                 }

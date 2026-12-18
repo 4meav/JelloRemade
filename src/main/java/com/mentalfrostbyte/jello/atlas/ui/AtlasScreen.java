@@ -42,7 +42,7 @@ import java.util.UUID;
 public final class AtlasScreen extends Screen {
     /** The boards. */
     public enum Board {
-        HOME, RELIEF, LAYERS, TIMELINE, ROUTE, PARTY, POSTER
+        HOME, RELIEF, LAYERS, TIMELINE, ROUTE, PARTY, POSTER, STORAGE
     }
 
     /** A menu item of a popup. */
@@ -155,6 +155,7 @@ public final class AtlasScreen extends Screen {
             case ROUTE -> this.route;
             case PARTY -> this.party;
             case POSTER -> this.poster;
+            case STORAGE -> StorageView.of(this);
         };
     }
 
@@ -354,7 +355,7 @@ public final class AtlasScreen extends Screen {
     int surfaceY(int x, int z, ResourceKey<Level> dimension) {
         TerrainStore store = this.store();
         if (store != null) {
-            var chunk = store.chunk(RouteSession.dimensionId(dimension), x >> 4, z >> 4);
+            var chunk = store.peek(RouteSession.dimensionId(dimension), x >> 4, z >> 4);
             if (chunk != null) {
                 return chunk.height[(x & 15) + (z & 15) * 16] + 1;
             }

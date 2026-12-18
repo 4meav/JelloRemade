@@ -5,14 +5,18 @@ import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.Snapshots;
 import com.mentalfrostbyte.jello.atlas.data.TerrainSampler;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.atlas.data.store.IoScheduler;
+import com.mentalfrostbyte.jello.atlas.data.store.WorldMaps;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.atlas.party.DemoPartyFeed;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.WorldKeys;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -29,6 +33,8 @@ import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The Atlas in the background: keeps the explored terrain of the current world, takes the timeline snapshots, walks the
@@ -36,6 +42,10 @@ import java.nio.file.Path;
  */
 public final class Atlas {
     private static final int PER_TICK = 4;
+    /** "Near my places": caves are kept within this many blocks of a waypoint. */
+    private static final int NEAR_BLOCKS = 256;
+    /** "Tell me when maps pass 1 GB". */
+    private static final long SIZE_NOTICE = 1_000_000_000L;
     private static final Atlas INSTANCE = new Atlas();
 
     private final RouteSession route = new RouteSession();
@@ -48,6 +58,13 @@ public final class Atlas {
     private int ticks;
     /** Screenshot scenarios take their own snapshots. */
     private boolean holdSnapshots;
+    /** Screenshot scenarios stop sampling to compare the map before and after a move. */
+    private volatile boolean holdSampling;
+    /** True while "Clear this map" removes the folder; no store is opened meanwhile. */
+    private volatile boolean clearing;
+    private @Nullable List<BlockPos> places;
+    private @Nullable Object placesDim;
+    private int placesAt;
 
     private Atlas() {
     }
@@ -59,6 +76,10 @@ public final class Atlas {
     /** Called once from the mod entry point. */
     public static void init() {
         EventBus.register(INSTANCE);
+        TerrainStore.watchGameThread(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc != null && mc.isSameThread();
+        }, FabricLoader.getInstance().isDevelopmentEnvironment());
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
             if (INSTANCE.store != null) {
                 INSTANCE.store.saveAndWait();
@@ -102,7 +123,7 @@ public final class Atlas {
 
     private void open() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || Client.getInstance().waypointsManager == null) {
+        if (mc.level == null || Client.getInstance().waypointsManager == null || this.clearing) {
             return;
         }
         String key = Client.getInstance().waypointsManager.getWorldKey();
@@ -110,14 +131,131 @@ public final class Atlas {
             return;
         }
         if (this.store != null) {
-            this.store.save();
+            this.store.close();
         }
         this.route.clear();
         this.worldKey = key;
-        Path world = directory().resolve(key.replaceAll("[^A-Za-z0-9._-]", "_"));
+        Path world = directory().resolve(WorldKeys.safe(key));
         this.store = TerrainStore.open(world);
-        this.snapshots = new Snapshots(world.resolve("snapshots"));
+        this.store.name(worldName());
+        this.snapshots = new Snapshots(world);
         this.sampled.clear();
+        this.checkSize();
+    }
+
+    /** Opens this world's map again from its folder after saving it, running {@code whileClosed} between (development scenarios). */
+    public void reopen(Runnable whileClosed) {
+        if (this.store != null) {
+            this.store.close();
+            this.store.saveAndWait();
+        }
+        this.store = null;
+        this.worldKey = "";
+        whileClosed.run();
+        this.open();
+    }
+
+    /** The world's name as the player knows it: the save's name, the server's name or address. */
+    public static String worldName() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getSingleplayerServer() != null) {
+            return mc.getSingleplayerServer().getWorldData().getLevelName();
+        }
+        if (mc.getCurrentServer() != null) {
+            String name = mc.getCurrentServer().name;
+            return name == null || name.isBlank() || name.equals("Minecraft Server") ? mc.getCurrentServer().ip : name;
+        }
+        return "World";
+    }
+
+    /** "Clear this map" for the world being played: removes its map and timeline, then starts an empty one. */
+    public void clearMap(Runnable done) {
+        TerrainStore old = this.store;
+        if (old == null || this.clearing) {
+            return;
+        }
+        Path world = old.dir();
+        this.clearing = true;
+        this.store = null;
+        this.snapshots = null;
+        old.clear(() -> Minecraft.getInstance().execute(() -> {
+            this.clearing = false;
+            this.store = TerrainStore.open(world);
+            this.store.name(worldName());
+            this.snapshots = new Snapshots(world);
+            this.sampled.clear();
+            done.run();
+        }));
+    }
+
+    /** "Clear map" for another world's map folder (never the one being played). */
+    public void clearWorld(Path dir, Runnable done) {
+        Path root = directory().toAbsolutePath().normalize();
+        Path target = dir.toAbsolutePath().normalize();
+        TerrainStore current = this.store;
+        if (!target.startsWith(root) || target.equals(root)
+                || current != null && current.dir().toAbsolutePath().normalize().equals(target)) {
+            return;
+        }
+        TerrainStore.deleteWorld(target, () -> Minecraft.getInstance().execute(done));
+    }
+
+    /** Looks at what every Atlas map takes and shows the 1 GB notice once when they pass it (Storage's switch). */
+    private void checkSize() {
+        IoScheduler.read(IoScheduler.Priority.PREFETCH, () -> {
+            long total = WorldMaps.total(directory());
+            Minecraft.getInstance().execute(() -> this.sizeChecked(total));
+        });
+    }
+
+    private void sizeChecked(long total) {
+        AtlasSettings settings = this.settings();
+        if (total < SIZE_NOTICE) {
+            if (settings.sizeNoticeShown) {
+                settings.sizeNoticeShown = false;
+                this.saveSettings();
+            }
+            return;
+        }
+        if (!settings.sizeNotice || settings.sizeNoticeShown || Client.getInstance().notificationManager == null) {
+            return;
+        }
+        settings.sizeNoticeShown = true;
+        this.saveSettings();
+        Client.getInstance().notificationManager.send(JelloText.t("atlas.storage.notice.title", "Atlas maps pass 1 GB"),
+                JelloText.t("atlas.storage.notice.body", "{0} on this computer. Storage in the Atlas shows each world.",
+                        String.format(java.util.Locale.ROOT, "%.1f GB", total / 1.0E9)));
+    }
+
+    /** Whether caves are kept at chunk ({@code x}, {@code z}): Storage's "Keep caves". */
+    private boolean keepCaves(ClientLevel level, int x, int z) {
+        return switch (this.settings().caves) {
+            case EVERYWHERE -> true;
+            case OFF -> false;
+            case NEAR -> {
+                if (this.places == null || this.placesDim != level.dimension() || this.ticks - this.placesAt >= 100) {
+                    List<BlockPos> near = new ArrayList<>();
+                    for (Waypoint waypoint : WaypointStore.current().all()) {
+                        if (waypoint.dim().equals(level.dimension())) {
+                            near.add(waypoint.pos());
+                        }
+                    }
+                    this.places = near;
+                    this.placesDim = level.dimension();
+                    this.placesAt = this.ticks;
+                }
+                int bx = x * 16 + 8;
+                int bz = z * 16 + 8;
+                for (BlockPos place : this.places) {
+                    long dx = place.getX() - bx;
+                    long dz = place.getZ() - bz;
+                    if (dx * dx + dz * dz <= NEAR_BLOCKS * NEAR_BLOCKS) {
+                        yield true;
+                    }
+                }
+                yield false;
+            }
+        };
     }
 
     @EventTarget
@@ -157,6 +295,10 @@ public final class Atlas {
         this.holdSnapshots = true;
     }
 
+    public void holdSampling(boolean hold) {
+        this.holdSampling = hold;
+    }
+
     /** The in-game day, counting from 1. */
     public static int day(ClientLevel level) {
         return (int) (level.getDefaultClockTime() / 24000L) + 1;
@@ -187,12 +329,16 @@ public final class Atlas {
     }
 
     private void sample(Minecraft mc, ClientLevel level) {
+        if (this.holdSampling) {
+            return;
+        }
         String dimension = RouteSession.dimensionId(level.dimension());
         if (!dimension.equals(this.sampledDimension)) {
             this.sampledDimension = dimension;
             this.sampled.clear();
         }
         ChunkPos centre = mc.player.chunkPosition();
+        this.store.focus(dimension, mc.player.getBlockX(), mc.player.getBlockZ());
         if (this.ticks % 100 == 0) {
             // what is near may have been built on since
             for (int dx = -2; dx <= 2; dx++) {
@@ -218,7 +364,7 @@ public final class Atlas {
                         continue;
                     }
                     this.sampled.add(key);
-                    this.store.put(dimension, x, z, TerrainSampler.sample(level, chunk, this.store));
+                    this.store.put(dimension, x, z, TerrainSampler.sample(level, chunk, this.store, this.keepCaves(level, x, z)));
                     if (++done >= PER_TICK) {
                         return;
                     }
