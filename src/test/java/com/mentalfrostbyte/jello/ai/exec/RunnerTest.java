@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.ai.exec;
 
+import com.mentalfrostbyte.jello.ai.mine.DigLeg;
+import com.mentalfrostbyte.jello.ai.mine.TunnelPattern;
 import com.mentalfrostbyte.jello.ai.plan.BreakTime;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
@@ -151,6 +153,37 @@ class RunnerTest {
 
     private static PathRunner runner(PathResult path) {
         return new PathRunner(path.steps(), new MoveSteer(true, Aim.REACH), true);
+    }
+
+    @Test
+    void digsAStripLegFromAPattern() {
+        TestWorld w = new TestWorld().floor(0).fill(1, 1, -1, 12, 3, 1, '#');
+        Sim sim = new Sim(w, 0, 1, 0);
+        DigLeg leg = TunnelPattern.strip(Pos.pack(0, 1, 0), 1, 0).next();
+        PathRunner runner = new PathRunner(leg.steps(), new MoveSteer(true, Aim.REACH), true);
+        assertEquals(PathRunner.State.DONE, run(sim, runner, 2000));
+        assertEquals(8, (int) Math.floor(sim.x));
+        for (int x = 1; x <= 8; x++) {
+            assertFalse(sim.solid(x, 1, 0));
+            assertFalse(sim.solid(x, 2, 0));
+            assertTrue(sim.solid(x, 3, 0), "only 2 high");
+        }
+        assertEquals(16, sim.acts.size());
+    }
+
+    @Test
+    void breaksBesideItWhereItStands() {
+        TestWorld w = new TestWorld().floor(0).set(1, 1, 0, 'o').set(0, 2, 1, 'o').set(3, 1, 0, '#');
+        Sim sim = new Sim(w, 0, 1, 0);
+        long at = Pos.pack(0, 1, 0);
+        long next = Pos.pack(1, 1, 0);
+        List<PathStep> steps = List.of(
+                new PathStep(at, at, MoveKind.WALK, new long[] {Pos.pack(1, 1, 0), Pos.pack(0, 2, 1)}, new long[0], 0),
+                new PathStep(at, next, MoveKind.WALK, new long[0], new long[0], 4.6));
+        PathRunner runner = new PathRunner(steps, new MoveSteer(true, Aim.REACH), true);
+        assertEquals(PathRunner.State.DONE, run(sim, runner, 400));
+        assertEquals(List.of("break 1 1 0", "break 0 2 1"), sim.acts);
+        assertEquals(1, (int) Math.floor(sim.x));
     }
 
     @Test
