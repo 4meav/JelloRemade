@@ -5,20 +5,38 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 
 /**
- * Settings › Look and path's switches that only the Jello AI screens and HUD read (the world-overlay switches are the
- * engine's {@code AiSettings}). Kept in the client config under {@code "jelloAiLook"}, written as they change; the file
- * itself is written when the client saves its data.
+ * Settings › Look and path's choices that only the Jello AI screens, HUD and world overlay read (the world-overlay
+ * switches are the engine's {@code AiSettings}). Kept in the client config under {@code "jelloAiLook"}, written as they
+ * change; the file itself is written when the client saves its data.
  */
 public final class AiLookPrefs {
     public static final String KEY = "jelloAiLook";
 
+    /** How the path shows on the ground. Elytra flights always show the ribbon. */
+    public enum PathLook {
+        WAYMARKS, RIBBON
+    }
+
     private static boolean loaded;
+    private static PathLook pathLook = PathLook.WAYMARKS;
     private static boolean previewFirst = true;
     private static boolean pathCard = true;
     private static boolean toasts = true;
     private static boolean chatLines;
 
     private AiLookPrefs() {
+    }
+
+    /** Waymarks on the ground (default) or a ribbon. */
+    public static PathLook pathLook() {
+        load();
+        return pathLook;
+    }
+
+    public static void setPathLook(PathLook look) {
+        load();
+        pathLook = look;
+        store();
     }
 
     /** The Go key shows the path first, and goes on the second press. Default on. */
@@ -91,6 +109,7 @@ public final class AiLookPrefs {
             pathCard = !json.has("pathCard") || json.get("pathCard").getAsBoolean();
             toasts = !json.has("toasts") || json.get("toasts").getAsBoolean();
             chatLines = json.has("chatLines") && json.get("chatLines").getAsBoolean();
+            pathLook = json.has("pathLook") && "ribbon".equals(json.get("pathLook").getAsString()) ? PathLook.RIBBON : PathLook.WAYMARKS;
         } catch (RuntimeException ignored) {
             // A hand-edited value of the wrong type: keep the defaults.
         }
@@ -107,6 +126,7 @@ public final class AiLookPrefs {
         json.addProperty("pathCard", pathCard);
         json.addProperty("toasts", toasts);
         json.addProperty("chatLines", chatLines);
+        json.addProperty("pathLook", pathLook == PathLook.RIBBON ? "ribbon" : "waymarks");
         client.config.add(KEY, json);
     }
 }

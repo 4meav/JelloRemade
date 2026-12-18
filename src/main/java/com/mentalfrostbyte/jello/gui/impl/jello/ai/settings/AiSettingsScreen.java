@@ -95,7 +95,7 @@ public final class AiSettingsScreen extends AiScreen {
             "movement break place blocks parkour jumps drop doors gates trapdoors swim sprint turning human quick",
             "safety low health eat hunger lava seal hostile mobs pause move damage tool containers",
             "mining rules full stash junk fortune silk torches when done",
-            "look path world beam break place preview card toasts chat",
+            "look path waymarks ribbon world beam break place preview card toasts chat",
             "keys commands bind hub go mine pause stop next chat .ai",
             "server rules allow ask bots auto walking mining"};
 
@@ -787,14 +787,32 @@ public final class AiSettingsScreen extends AiScreen {
     }
 
     /**
-     * "In the world": how the path shows. The path's look is being redesigned, so these rows are this one list; its
-     * picture (board m07's right half) comes with the new look.
+     * "In the world": how the path shows, Show the path then Path look, then these. The path's look is being redrawn
+     * (round 2), so the section is this one method and this one list; m07's picture of it comes with the new look.
      */
+    private static void pathRows(Ui6Context ui, AiSettings s, float x, float y, float w) {
+        boolean shown = s.showPath();
+        if (toggleRow(ui, "path", x, y, w, AiWords.t("ai.look.path", "Show the path"),
+                AiWords.t("ai.look.path_sub", "While a job runs, and when you preview one"), shown) != shown) {
+            s.setShowPath(!shown);
+        }
+
+        String[] looks = {AiWords.t("ai.look.waymarks", "Waymarks"), AiWords.t("ai.look.ribbon", "Ribbon")};
+        int look = AiLookPrefs.pathLook().ordinal();
+        row(ui, x, y + 58.0F, w, AiWords.t("ai.look.style", "Path look"),
+                AiWords.t("ai.look.style_sub", "Waymarks on the ground, or a ribbon; flights use the ribbon"));
+        float sw = AiKit.segWidth(ui, looks, 14.0F);
+        int picked = AiKit.seg(ui, "path_look", x + w - sw, y + 58.0F + 4.0F, looks, look, 14.0F, s.showPath());
+        if (picked != look) {
+            AiLookPrefs.setPathLook(AiLookPrefs.PathLook.values()[picked]);
+        }
+
+        switches(ui, pathSwitches(s), x, y + 116.0F, w);
+    }
+
     private static List<Switch> pathSwitches(AiSettings s) {
         String key = AiKeysText.go();
         return List.of(
-                new Switch("path", AiWords.t("ai.look.path", "Show the path"), AiWords.t("ai.look.path_sub", "A line on the ground while a job runs"),
-                        s::showPath, s::setShowPath),
                 new Switch("break_place", AiWords.t("ai.look.break_place", "Blocks to break and place"),
                         AiWords.t("ai.look.break_place_sub", "Outlined red and blue on the way"), s::showBreakPlace, s::setShowBreakPlace),
                 new Switch("beam", AiWords.t("ai.look.beam", "Goal beam"), AiWords.t("ai.look.beam_sub", "A light beam over the goal, seen from far"),
@@ -821,7 +839,7 @@ public final class AiSettingsScreen extends AiScreen {
         AiSettings s = JelloAi.get().settings();
         AiKit.h2(ui, names()[LOOK], x, y + 26.0F, Ui6Canvas.Align.LEFT);
         AiKit.sect(ui, AiWords.t("ai.look.world", "In the world"), x, y + 76.0F);
-        switches(ui, pathSwitches(s), x, y + 100.0F, 560.0F);
+        pathRows(ui, s, x, y + 100.0F, 560.0F);
         AiKit.divV(ui, x + 592.0F, y + 76.0F, 560.0F);
         AiKit.sect(ui, AiWords.t("ai.look.screen", "On screen"), x + 624.0F, y + 76.0F);
         switches(ui, screenSwitches(), x + 624.0F, y + 100.0F, 540.0F);
