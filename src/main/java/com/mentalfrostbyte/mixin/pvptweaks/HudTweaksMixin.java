@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * Scoreboard, BossBar, Titles and Overlays (vignette) tweaks. Every hook wraps a vanilla call, so with the modules off
- * the calls go through unchanged. The wraps sit around the {@code Hud} methods NoRender and BossBarStack already
+ * the calls go through unchanged. The wraps sit around the {@code Hud} methods NoRender and BossBar's Stacked style already
  * replace or cancel, so those keep working.
  */
 @Mixin(Hud.class)

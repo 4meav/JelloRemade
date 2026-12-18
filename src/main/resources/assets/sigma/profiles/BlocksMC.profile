@@ -2086,7 +2086,7 @@
         "options": [
           {
             "name": "Custom time",
-            "value": true
+            "value": false
           },
           {
             "name": "Time",

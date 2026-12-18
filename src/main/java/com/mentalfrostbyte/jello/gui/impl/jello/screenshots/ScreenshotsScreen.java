@@ -281,7 +281,7 @@ public class ScreenshotsScreen extends Screen {
         if (this.closed) {
             return;
         }
-        boolean ctrl = down(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL);
+        boolean ctrl = com.mentalfrostbyte.jello.util.client.Shortcuts.down();
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> {
                 if (confirming != null) {
@@ -377,7 +377,7 @@ public class ScreenshotsScreen extends Screen {
     }
 
     private void pick(String name) {
-        boolean ctrl = down(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL);
+        boolean ctrl = com.mentalfrostbyte.jello.util.client.Shortcuts.down();
         boolean shift = down(GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT);
         this.confirmDeleteUntil = 0;
         if (shift && anchor != null) {
@@ -450,7 +450,7 @@ public class ScreenshotsScreen extends Screen {
             case "copy" -> {
                 if (one != null) {
                     this.say("Copying…", GREY, 4000);
-                    ShotActions.copyImage(one.file(), ok -> this.say(ok ? "Image copied to the clipboard" : "Couldn't copy the image (no image clipboard tool)",
+                    ShotActions.copyImage(one.file(), ok -> this.say(ok ? "Image copied to the clipboard" : ShotActions.copyImageFailure(),
                             ok ? INK : RED, 3000));
                 }
             }

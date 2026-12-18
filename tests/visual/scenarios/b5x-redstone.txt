@@ -1,0 +1,60 @@
+# Beta 5 extra modules: a small redstone build for the Redstone Lens mockup (lane b5-module-fixes). Run at 960x1080 s2:
+# each half of the mockup board is 960 wide. Rows, near to far: lever, dust, a 3-tick repeater, dust, lit lamp;
+# composter (level 5), comparator, dust 5 to 1; observer, dust, a 1-tick repeater, dust, unlit lamp.
+# Then Redstone Lens on: in Jello 6 and Jello 5, with the HUD hidden (labels stay, the crosshair line goes) and
+# holding stone (nothing).
+mode jello
+mouse 0 0
+world capture
+tick-clock true
+cmd /gamemode survival
+cmd /difficulty peaceful
+cmd /time set 6000
+cmd /weather clear
+cmd /fill -12 79 -6 12 79 16 minecraft:smooth_stone
+cmd /fill -12 80 -6 12 88 16 minecraft:air
+cmd /setblock 0 83 -2 minecraft:barrier
+cmd /fill 2 80 2 0 80 2 minecraft:redstone_wire
+cmd /setblock -1 80 2 minecraft:repeater[facing=east,delay=3]
+cmd /setblock -2 80 2 minecraft:redstone_wire
+cmd /setblock -3 80 2 minecraft:redstone_lamp
+cmd /setblock 3 80 5 minecraft:composter[level=5]
+cmd /setblock 2 80 5 minecraft:comparator[facing=east]
+cmd /fill 1 80 5 -3 80 5 minecraft:redstone_wire
+cmd /setblock 3 80 8 minecraft:observer[facing=east]
+cmd /fill 2 80 8 1 80 8 minecraft:redstone_wire
+cmd /setblock 0 80 8 minecraft:repeater[facing=east,delay=1]
+cmd /fill -1 80 8 -2 80 8 minecraft:redstone_wire
+cmd /setblock -3 80 8 minecraft:redstone_lamp
+cmd /setblock 3 80 2 minecraft:lever[face=floor,facing=east,powered=true]
+cmd /item replace entity @s weapon.mainhand with minecraft:redstone 32
+cmd /tp @s 0.5 84 -1.5 0 40
+sleep-real 2500
+frames 2
+run 1000
+ticks 20
+frames 30
+capture redstone-scene
+hide-gui true
+frames 5
+capture redstone-scene-nohud
+hide-gui false
+frames 5
+enable RedstoneLens
+ui6 style 6
+ticks 5
+frames 10
+capture lens-j6
+hide-gui true
+frames 5
+capture lens-j6-nohud
+hide-gui false
+ui6 style 5
+frames 10
+capture lens-j5
+cmd /item replace entity @s weapon.mainhand with minecraft:stone 1
+ticks 5
+frames 5
+capture lens-stone
+ui6 style 6
+frames 2

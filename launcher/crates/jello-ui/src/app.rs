@@ -61,8 +61,18 @@ impl Default for Config {
 }
 
 pub fn default_platform() -> Platform {
-    if cfg!(target_os = "macos") { Platform::Mac } else { Platform::Windows }
+    if cfg!(target_os = "macos") {
+        Platform::Mac
+    } else if cfg!(target_os = "linux") {
+        Platform::Linux
+    } else {
+        Platform::Windows
+    }
 }
+
+/// The app id on Linux (Wayland `app_id`, X11 `WM_CLASS`): it matches `jello.desktop` and its `StartupWMClass`, so
+/// the dock and the top bar show Jello's name and icon.
+pub const LINUX_APP_ID: &str = "jello";
 
 const EDGE: f64 = 8.0;
 
@@ -146,17 +156,33 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
         if self.state.is_some() {
             return;
         }
-        let mut attrs = Window::default_attributes()
+        let attrs = Window::default_attributes()
             .with_title(self.cfg.title.clone())
             .with_inner_size(LogicalSize::new(self.cfg.size.0 as f64, self.cfg.size.1 as f64))
             .with_min_inner_size(LogicalSize::new(self.cfg.min_size.0 as f64, self.cfg.min_size.1 as f64))
-            .with_decorations(false)
             .with_visible(false);
+        // Windows and Linux: no system frame; Jello draws the buttons and resizes from its own edges
+        #[cfg(not(target_os = "macos"))]
+        let attrs = attrs.with_decorations(false);
         #[cfg(windows)]
-        {
+        let attrs = {
             use winit::platform::windows::WindowAttributesExtWindows;
-            attrs = attrs.with_undecorated_shadow(true);
-        }
+            attrs.with_undecorated_shadow(true)
+        };
+        // macOS: a titled window whose title bar is see-through, without its title or its buttons, with the content
+        // under it; macOS then gives the native corners, shadow, edge resizing and tiling, and Jello draws the traffic
+        // lights in the sidebar
+        #[cfg(target_os = "macos")]
+        let attrs = {
+            use winit::platform::macos::WindowAttributesExtMacOS;
+            attrs.with_titlebar_transparent(true).with_title_hidden(true).with_titlebar_buttons_hidden(true).with_fullsize_content_view(true)
+        };
+        #[cfg(target_os = "linux")]
+        let attrs = {
+            use winit::platform::{wayland::WindowAttributesExtWayland, x11::WindowAttributesExtX11};
+            let a = WindowAttributesExtWayland::with_name(attrs, LINUX_APP_ID, LINUX_APP_ID);
+            WindowAttributesExtX11::with_name(a, LINUX_APP_ID, LINUX_APP_ID)
+        };
         let window = Arc::new(el.create_window(attrs).expect("window"));
         #[cfg(windows)]
         if let Some(id) = self.cfg.icon_resource {
@@ -178,7 +204,12 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
                     crate::platform::round_corners(w.hwnd.get());
                 }
         }
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        // Linux: OpenGL (the fallback when Vulkan is missing) needs the display connection to present on Wayland
+        #[cfg(target_os = "linux")]
+        let desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(el.owned_display_handle()));
+        #[cfg(not(target_os = "linux"))]
+        let desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        let instance = wgpu::Instance::new(desc);
         let surface = instance.create_surface(window.clone()).expect("surface");
         let mut gfx = Gfx::new(&instance, Some(&surface)).expect("gpu");
         let ps = window.inner_size();
@@ -224,7 +255,8 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
                 s.input.mouse = vec2((position.x / scale) as f32, (position.y / scale) as f32);
                 s.input.mouse_inside = true;
                 let ps = s.window.inner_size();
-                s.edge = if s.window.is_maximized() { None } else { edge_dir(position, ps.width as f64, ps.height as f64, scale) };
+                // a Mac window has a frame of its own that resizes it
+                s.edge = if s.window.is_maximized() || cfg!(target_os = "macos") { None } else { edge_dir(position, ps.width as f64, ps.height as f64, scale) };
                 if let Some(d) = s.edge {
                     s.window.set_cursor(resize_cursor(d));
                     s.cursor = None;

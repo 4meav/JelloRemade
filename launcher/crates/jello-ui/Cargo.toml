@@ -15,5 +15,17 @@ pollster = "0.4"
 raw-window-handle = "0.6"
 anyhow = "1"
 
+# Linux: a window on Wayland or X11 (both loaded at run time, so building needs no system headers; Jello draws its own
+# window buttons, so no Adwaita frame) and a GPU through Vulkan with an OpenGL ES fallback. Approved for beta 5 (Q1).
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+wgpu = { version = "30", default-features = false, features = ["vulkan", "gles"] }
+
+# Mac and Linux clipboard: text and images (approved for beta 5, Q15). Windows keeps its own Win32 code.
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+arboard = "3"
+# local time offset (localtime_r) and process start time; already in the lock file
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Console", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_SystemInformation"] }

@@ -9,10 +9,12 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.dev.MusicTestHarness;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.MusicSources;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.music.hud.SpotifyCorner;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
@@ -164,6 +166,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         this.volume = Math.max(0, Math.min(100, GsonUtil.getIntOrDefault(music, "volume", this.volume)));
         this.spectrum = GsonUtil.getBooleanOrDefault(music, "spectrum", this.spectrum);
         this.repeat = AudioRepeatMode.parseRepeat(GsonUtil.getIntOrDefault(music, "repeat", this.repeat.type));
+        MusicSources.load(music);
     }
 
     /** Writes the settings into {@code Client.config}, which is saved with the rest of {@code config.json}. */
@@ -176,6 +179,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         music.addProperty("volume", this.volume);
         music.addProperty("spectrum", this.spectrum);
         music.addProperty("repeat", this.repeat.type);
+        MusicSources.save(music);
         config.add("music", music);
     }
 
@@ -218,13 +222,17 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     @EventTarget
     public void onRenderChat(EventRenderChat eventRenderChat) {
-        if (this.isPlayingSong()) {
+        if (this.isPlayingSong() || MusicSources.spotifyActive() && SpotifyCorner.showing()) {
             eventRenderChat.addOffset(-45);
         }
     }
 
     @EventTarget
     public void onRender2D(EventRender2DCustom event) {
+        if (MusicSources.spotifyActive()) {
+            SpotifyCorner.render(); // Spotify: art, text and logo only, never bars
+            return;
+        }
         if (this.playing && !this.visualizerData.isEmpty() && this.spectrum) {
             this.renderSpectrum();
         }
@@ -306,6 +314,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     /** The per-tick work of {@link #onTick}; the dev harness also calls it outside a world. */
     public void tick() {
+        MusicSources.sync();
         if (!this.playing) {
             this.visualizerData.clear();
             this.amplitudes.clear();
@@ -487,6 +496,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
             vidManager.videoList.add(videoData);
         }
 
+        MusicSources.jelloStarting(); // one source at a time: Spotify pauses
         this.videoManager = vidManager;
         this.playing = true;
         this.totalDuration = 0L;
