@@ -3,6 +3,7 @@
 //! No variant ever carries a token. Messages built from server replies only
 //! keep the HTTP status and short error codes.
 
+use jello_core::t;
 use thiserror::Error;
 
 /// Everything that can go wrong while signing in or refreshing.
@@ -65,73 +66,25 @@ pub enum AuthError {
 }
 
 impl AuthError {
-    /// Plain-language text for the sign-in screen. Safe to show to the user.
+    /// Plain-language text for the sign-in screen, in the launcher's language. Safe to show to the user.
     pub fn user_message(&self) -> String {
         match self {
-            AuthError::ClientIdNotConfigured => {
-                "Microsoft sign-in isn't set up in this build yet: there is no Microsoft app ID. \
-                 Set JELLO_MSA_CLIENT_ID to the ID of an approved app."
-                    .into()
-            }
-            AuthError::CodeExpired => {
-                "That code expired before sign-in finished. Start again to get a new one.".into()
-            }
-            AuthError::Declined => {
-                "Sign-in was cancelled on the Microsoft page. Start again whenever you're ready."
-                    .into()
-            }
-            AuthError::NoXboxProfile => {
-                "This Microsoft account doesn't have an Xbox profile yet. Sign in once at \
-                 xbox.com to create one, then try again."
-                    .into()
-            }
-            AuthError::ChildAccountNeedsConsent => {
-                "This is a child account. An adult has to add it to a Microsoft family group \
-                 (account.microsoft.com/family) and allow online play, then you can sign in."
-                    .into()
-            }
-            AuthError::XboxUnavailableInRegion => {
-                "Xbox Live isn't available in this account's country or region, so Minecraft \
-                 sign-in can't continue."
-                    .into()
-            }
-            AuthError::AdultVerificationRequired => {
-                "Xbox needs adult verification on this account. Finish it at xbox.com, then \
-                 try again."
-                    .into()
-            }
-            AuthError::Xsts(code) => {
-                format!("Xbox refused the sign-in (error {code}). Try again later.")
-            }
-            AuthError::DoesNotOwnMinecraft => {
-                "This Microsoft account doesn't own Minecraft: Java Edition. Sign in with the \
-                 account that does, or buy the game first."
-                    .into()
-            }
-            AuthError::NoMinecraftProfile => {
-                "This account owns Minecraft but has no Java profile yet. Start the official \
-                 Minecraft Launcher once and pick a player name, then try again."
-                    .into()
-            }
-            AuthError::AppNotApproved => {
-                "Minecraft's servers rejected Jello (HTTP 403). The Microsoft app Jello signs in \
-                 with hasn't been approved for the Minecraft API yet."
-                    .into()
-            }
-            AuthError::SignInRequired => "Your sign-in has expired. Please sign in again.".into(),
-            AuthError::Network(_) => {
-                "Couldn't reach Microsoft or Minecraft. Check your internet connection and try \
-                 again."
-                    .into()
-            }
-            AuthError::OAuth(_) | AuthError::Service { .. } | AuthError::Protocol(_) => {
-                "Microsoft sign-in failed unexpectedly. Try again in a moment.".into()
-            }
-            AuthError::Secrets(_) => {
-                "Jello couldn't use the Windows Credential Manager to keep your sign-in safe."
-                    .into()
-            }
-            AuthError::Store(_) => "Jello couldn't read or save its account list.".into(),
+            AuthError::ClientIdNotConfigured => t!("auth.error.client_id").into(),
+            AuthError::CodeExpired => t!("auth.error.code_expired").into(),
+            AuthError::Declined => t!("auth.error.declined").into(),
+            AuthError::NoXboxProfile => t!("auth.error.no_xbox_profile").into(),
+            AuthError::ChildAccountNeedsConsent => t!("auth.error.child_account").into(),
+            AuthError::XboxUnavailableInRegion => t!("auth.error.region").into(),
+            AuthError::AdultVerificationRequired => t!("auth.error.adult_verification").into(),
+            AuthError::Xsts(code) => t!("auth.error.xsts", code = *code),
+            AuthError::DoesNotOwnMinecraft => t!("auth.error.no_minecraft").into(),
+            AuthError::NoMinecraftProfile => t!("auth.error.no_java_profile").into(),
+            AuthError::AppNotApproved => t!("auth.error.app_not_approved").into(),
+            AuthError::SignInRequired => t!("auth.error.expired").into(),
+            AuthError::Network(_) => t!("auth.error.network").into(),
+            AuthError::OAuth(_) | AuthError::Service { .. } | AuthError::Protocol(_) => t!("auth.error.unexpected").into(),
+            AuthError::Secrets(_) => t!("auth.error.secrets").into(),
+            AuthError::Store(_) => t!("auth.error.store").into(),
         }
     }
 

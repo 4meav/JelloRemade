@@ -9,6 +9,7 @@ use crate::shell::{self, Wall};
 use crate::timefmt;
 use jello_ui::style::BoxStyle;
 use jello_ui::widgets;
+use jello_core::t;
 use jello_ui::{Color, Id, Rect, TextStyle, Ui};
 
 pub const NAV: usize = 7;
@@ -43,8 +44,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         paper::sheet(ui, r);
         let x = r.x + 28.0;
         let w = r.w - side_w - 56.0;
-        ui.text(Rect::new(x, r.y + 26.0, w, 36.0), "Party", &TextStyle::new(30.0, paper::ink()).weight(300));
-        ui.text(Rect::new(x, r.y + 66.0, w, 18.0), "Everyone launches the same profile and server.", &TextStyle::new(14.0, paper::muted()).ellipsis());
+        ui.text(Rect::new(x, r.y + 26.0, w, 36.0), t!("nav.party"), &TextStyle::new(30.0, paper::ink()).weight(300));
+        ui.text(Rect::new(x, r.y + 66.0, w, 18.0), t!("party.subtitle"), &TextStyle::new(14.0, paper::muted()).ellipsis());
         members(l, ui, Rect::new(x, r.y + 100.0, w, r.bottom() - 16.0 - (r.y + 100.0)), &s, &mut a);
         let side = Rect::new(r.right() - side_w, r.y, side_w, r.h);
         ui.rect(side, &BoxStyle::solid(paper::soft()).radius(20.0));
@@ -93,7 +94,7 @@ fn members(l: &mut Launcher, ui: &mut Ui, area: Rect, s: &NetState, a: &mut Acti
     widgets::scroll_view(ui, Id::new("party.list"), area, content, |ui, off| {
         let mut y = area.y - off;
         if let Some(p) = party {
-            paper::heading(ui, Rect::new(x, y, w, 16.0), &format!("PARTY · {} OF {PARTY_MAX}", p.members.len()));
+            paper::heading(ui, Rect::new(x, y, w, 16.0), &t!("party.members.heading", count = p.members.len(), max = PARTY_MAX));
             y += 26.0;
             for m in &p.members {
                 let leader = m.uuid == p.leader;
@@ -102,12 +103,12 @@ fn members(l: &mut Launcher, ui: &mut Ui, area: Rect, s: &NetState, a: &mut Acti
                 if leader {
                     ui.icon(&l.icons.crown, Rect::new(head.x - 7.0, head.y - 8.0, 16.0, 16.0), 16.0, Color::hex(0xe0a800));
                 }
-                let name = if m.uuid == me { format!("{} (you)", m.name) } else { m.name.clone() };
+                let name = if m.uuid == me { t!("party.member.you", name = m.name.as_str()) } else { m.name.clone() };
                 ui.text(Rect::new(x + 52.0, y + 8.0, w - 160.0, 19.0), &name, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
-                let sub = if leader { "Leader" } else if m.online { "Online" } else { "Away" };
+                let sub = if leader { t!("party.member.leader") } else if m.online { t!("party.member.online") } else { t!("party.member.away") };
                 ui.text(Rect::new(x + 52.0, y + 28.0, w - 160.0, 16.0), sub, &TextStyle::new(12.0, paper::muted()));
                 if !leader {
-                    let (label, bg, fg) = if m.ready { ("Ready", Color::hex(0xe3f4ea), paper::green()) } else { ("Not ready", paper::soft(), paper::muted()) };
+                    let (label, bg, fg) = if m.ready { (t!("party.member.ready"), Color::hex(0xe3f4ea), paper::green()) } else { (t!("party.member.not_ready"), paper::soft(), paper::muted()) };
                     let tw = ui.measure(label, &TextStyle::new(12.0, fg).weight(500)).ceil() + 16.0;
                     paper::tag(ui, x + w - tw - 8.0, y + 26.0, label, bg, fg);
                 }
@@ -116,26 +117,26 @@ fn members(l: &mut Launcher, ui: &mut Ui, area: Rect, s: &NetState, a: &mut Acti
             for i in &p.invites {
                 l.faces.draw(ui, Rect::new(x, y + 6.0, 40.0, 40.0), 10.0, &i.to.uuid, &i.to.name);
                 ui.text(Rect::new(x + 52.0, y + 8.0, w - 160.0, 19.0), &i.to.name, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
-                ui.text(Rect::new(x + 52.0, y + 28.0, w - 160.0, 16.0), "Invite sent · lasts 5 minutes", &TextStyle::new(12.0, paper::muted()));
+                ui.text(Rect::new(x + 52.0, y + 28.0, w - 160.0, 16.0), t!("party.invite.sent"), &TextStyle::new(12.0, paper::muted()));
                 y += 56.0;
             }
             y += 12.0;
         }
-        paper::heading(ui, Rect::new(x, y, w, 16.0), "INVITE FRIENDS");
+        paper::heading(ui, Rect::new(x, y, w, 16.0), t!("party.invite.heading"));
         y += 26.0;
         if free.is_empty() {
-            let why = if s.friends.friends.is_empty() { "Add friends on the Friends page first." } else { "Nobody else is online right now." };
+            let why = if s.friends.friends.is_empty() { t!("party.invite.no_friends") } else { t!("party.invite.nobody_online") };
             ui.text(Rect::new(x, y, w, 20.0), why, &TextStyle::new(13.0, paper::muted()).ellipsis());
         }
         for (i, f) in free.iter().enumerate() {
             let head = Rect::new(x, y + 6.0, 36.0, 36.0);
             l.faces.draw(ui, head, 9.0, &f.uuid, &f.name);
             friends::presence_dot(ui, head, f.presence.state, Color::WHITE);
-            let bw = paper::pill_width(ui, "Invite", 13.0, 14.0);
+            let bw = paper::pill_width(ui, t!("friends.invite"), 13.0, 14.0);
             let tw = w - 48.0 - bw - 16.0;
             ui.text(Rect::new(x + 48.0, y + 6.0, tw, 19.0), &f.name, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
             ui.text(Rect::new(x + 48.0, y + 26.0, tw, 16.0), &status_line(&f.presence, now), &TextStyle::new(12.0, paper::muted()).ellipsis());
-            if paper::pill(ui, Id::new("party.invite").with(i), Rect::new(x + w - bw - 8.0, y + 9.0, bw, 30.0), "Invite", 13.0, Pill::Outline, !full) {
+            if paper::pill(ui, Id::new("party.invite").with(i), Rect::new(x + w - bw - 8.0, y + 9.0, bw, 30.0), t!("friends.invite"), 13.0, Pill::Outline, !full) {
                 a.cmds.push(Cmd::Invite { uuid: f.uuid.clone(), profile: profile.clone() });
             }
             y += 52.0;
@@ -148,35 +149,35 @@ fn invites_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, a: &mut Ac
     let (x, w) = (c.x + 24.0, c.w - 48.0);
     let mut y = c.y + 26.0;
     if !s.invites.is_empty() {
-        paper::heading(ui, Rect::new(x, y, w, 16.0), "INVITES");
+        paper::heading(ui, Rect::new(x, y, w, 16.0), t!("party.invites.heading"));
         y += 26.0;
         for (i, v) in s.invites.iter().enumerate().take(3) {
             let b = Rect::new(x, y, w, 104.0);
             paper::fill(ui, b, Color::WHITE, 14.0);
             l.faces.draw(ui, Rect::new(x + 14.0, y + 14.0, 36.0, 36.0), 9.0, &v.from.uuid, &v.from.name);
             ui.text(Rect::new(x + 62.0, y + 14.0, w - 76.0, 19.0), &v.from.name, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
-            let where_to = v.server.as_ref().map_or_else(|| "invited you to their party".to_string(), |sv| format!("is going to {}", sv.label()));
+            let where_to = v.server.as_ref().map_or_else(|| t!("party.invites.party").to_string(), |sv| t!("party.invites.server", server = sv.label()));
             ui.text(Rect::new(x + 62.0, y + 34.0, w - 76.0, 16.0), &where_to, &TextStyle::new(12.0, paper::muted()).ellipsis());
-            let jw = paper::pill_width(ui, "Join party", 13.0, 16.0);
-            if paper::pill(ui, Id::new("invite.join").with(i), Rect::new(x + 14.0, y + 62.0, jw, 30.0), "Join party", 13.0, Pill::Primary, true) {
+            let jw = paper::pill_width(ui, t!("home.party.join"), 13.0, 16.0);
+            if paper::pill(ui, Id::new("invite.join").with(i), Rect::new(x + 14.0, y + 62.0, jw, 30.0), t!("home.party.join"), 13.0, Pill::Primary, true) {
                 a.cmds.push(Cmd::JoinParty(v.party_id.clone()));
             }
-            let dw = paper::pill_width(ui, "Decline", 13.0, 14.0);
-            if paper::pill(ui, Id::new("invite.decline").with(i), Rect::new(x + 22.0 + jw, y + 62.0, dw, 30.0), "Decline", 13.0, Pill::Outline, true) {
+            let dw = paper::pill_width(ui, t!("friends.request.decline"), 13.0, 14.0);
+            if paper::pill(ui, Id::new("invite.decline").with(i), Rect::new(x + 22.0 + jw, y + 62.0, dw, 30.0), t!("friends.request.decline"), 13.0, Pill::Outline, true) {
                 a.cmds.push(Cmd::DeclineInvite(v.party_id.clone()));
             }
             y += 114.0;
         }
         y += 12.0;
     }
-    paper::heading(ui, Rect::new(x, y, w, 16.0), "START A PARTY");
+    paper::heading(ui, Rect::new(x, y, w, 16.0), t!("party.start.heading"));
     y += 26.0;
-    let text = "Pick who comes, then launch together: everyone gets the same profile and server.";
+    let text = t!("party.start.text");
     let st = TextStyle::new(13.0, paper::ink2()).line(19.0).wrap().top();
     let h = ui.text_height(text, &st, w).1;
     ui.text(Rect::new(x, y, w, h), text, &st);
     y += h + 16.0;
-    if paper::pill(ui, Id::new("party.start"), Rect::new(x, y, w, 44.0), "Start a party", 15.0, Pill::Primary, true) {
+    if paper::pill(ui, Id::new("party.start"), Rect::new(x, y, w, 44.0), t!("home.party.start"), 15.0, Pill::Primary, true) {
         a.cmds.push(Cmd::SetupParty { profile: l.launch_profile(), server: None });
     }
 }
@@ -216,7 +217,7 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
     let mut y = c.y + 26.0;
     let leader = s.is_leader();
     let me = s.account.clone().unwrap_or_default();
-    paper::heading(ui, Rect::new(x, y, w, 16.0), "PROFILE");
+    paper::heading(ui, Rect::new(x, y, w, 16.0), t!("party.profile.heading"));
     y += 24.0;
     let foot = c.bottom() - 116.0;
     if leader {
@@ -240,13 +241,13 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
             y += 38.0;
         }
     } else {
-        let label = p.profile.as_ref().map_or_else(|| "The leader has not picked one".to_string(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
+        let label = p.profile.as_ref().map_or_else(|| t!("party.profile.not_picked").to_string(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
         ui.text(Rect::new(x, y, w, 19.0), &label, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
         y += 24.0;
         if let Some(q) = &p.profile {
             match l.party_profile_name(q) {
                 Some(mine) => {
-                    ui.text(Rect::new(x, y, w, 16.0), &format!("You will start your “{mine}” profile."), &TextStyle::new(12.0, paper::muted()).ellipsis());
+                    ui.text(Rect::new(x, y, w, 16.0), &t!("party.profile.yours", name = mine), &TextStyle::new(12.0, paper::muted()).ellipsis());
                     y += 20.0;
                 }
                 None => y = no_profile(l, ui, x, y, w, q, p, &me, a),
@@ -255,21 +256,21 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
     }
 
     y += 14.0;
-    paper::heading(ui, Rect::new(x, y, w, 16.0), "SERVER");
+    paper::heading(ui, Rect::new(x, y, w, 16.0), t!("party.server.heading"));
     y += 24.0;
     let server = p.server.as_ref().map(|sv| sv.label().to_string());
-    ui.text(Rect::new(x, y, w, 19.0), server.as_deref().unwrap_or("No server: everyone just starts the game"), &TextStyle::new(14.0, if server.is_some() { paper::ink() } else { paper::muted() }).ellipsis());
+    ui.text(Rect::new(x, y, w, 19.0), server.as_deref().unwrap_or(t!("party.server.none")), &TextStyle::new(14.0, if server.is_some() { paper::ink() } else { paper::muted() }).ellipsis());
     y += 28.0;
     if leader && y + 36.0 < foot {
-        let sw = paper::pill_width(ui, "Set", 13.0, 16.0);
+        let sw = paper::pill_width(ui, t!("party.server.set"), 13.0, 16.0);
         let field = Rect::new(x, y, w - sw - 8.0, 36.0);
         paper::fill(ui, field, Color::WHITE, 18.0);
         let id = Id::new("party.server");
         let entered = ui.input.keys.contains(&jello_ui::Key::Enter) && ui.focus == Some(id);
-        widgets::text_field_on(ui, id, Rect::new(field.x + 14.0, field.y, field.w - 28.0, field.h), &mut l.party_ui.server, "Server address", &TextStyle::new(13.0, paper::ink()), paper::muted(), paper::ink());
+        widgets::text_field_on(ui, id, Rect::new(field.x + 14.0, field.y, field.w - 28.0, field.h), &mut l.party_ui.server, t!("party.server.address"), &TextStyle::new(13.0, paper::ink()), paper::muted(), paper::ink());
         let typed = l.party_ui.server.trim().to_string();
         let ok = safe_address(&typed);
-        let set = paper::pill(ui, Id::new("party.setserver"), Rect::new(x + w - sw, y, sw, 36.0), "Set", 13.0, Pill::Outline, ok);
+        let set = paper::pill(ui, Id::new("party.setserver"), Rect::new(x + w - sw, y, sw, 36.0), t!("party.server.set"), 13.0, Pill::Outline, ok);
         if ok && (set || entered) {
             let profile = p.profile.clone().unwrap_or_else(|| l.launch_profile());
             a.cmds.push(Cmd::SetupParty { profile, server: Some(ServerRef { address: typed, name: None }) });
@@ -281,25 +282,25 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
     let playing = l.game_running();
     if !leader {
         let ready = p.members.iter().any(|m| m.uuid == me && m.ready);
-        ui.text(Rect::new(x, foot, w - 56.0, 19.0), "Start with the party", &TextStyle::new(14.0, paper::ink()).weight(500).ellipsis());
-        ui.text(Rect::new(x, foot + 20.0, w - 56.0, 16.0), "Your game opens when they launch", &TextStyle::new(12.0, paper::muted()).ellipsis());
+        ui.text(Rect::new(x, foot, w - 56.0, 19.0), t!("party.ready.title"), &TextStyle::new(14.0, paper::ink()).weight(500).ellipsis());
+        ui.text(Rect::new(x, foot + 20.0, w - 56.0, 16.0), t!("party.ready.sub"), &TextStyle::new(12.0, paper::muted()).ellipsis());
         if paper::switch(ui, Id::new("party.ready"), x + w - 46.0, foot + 4.0, ready) {
             a.cmds.push(Cmd::SetReady(!ready));
         }
     }
     let button = Rect::new(x, c.bottom() - 74.0, w, 44.0);
     if leader {
-        let label = if playing { "Minecraft is running" } else { "Launch together" };
+        let label = if playing { t!("home.party.running") } else { t!("home.party.launch") };
         if paper::pill(ui, Id::new("party.launch"), button, label, 15.0, Pill::Primary, !playing) {
             a.cmds.push(Cmd::LaunchTogether);
         }
     } else {
-        let label = if playing { "Minecraft is running" } else if s.launching { "Launch and join them" } else { "Waiting for the leader" };
+        let label = if playing { t!("home.party.running") } else if s.launching { t!("party.launch.join") } else { t!("party.launch.waiting") };
         if paper::pill(ui, Id::new("party.launch"), button, label, 15.0, Pill::Primary, s.launching && !playing) {
             a.launch = true;
         }
     }
-    let leave = "Leave party";
+    let leave = t!("party.leave");
     let lw = ui.measure(leave, &TextStyle::new(13.0, paper::red()).weight(500)).ceil();
     if paper::link(ui, Id::new("party.leave"), x + (w - lw) * 0.5, c.bottom() - 24.0, leave, 13.0, paper::red()) {
         a.cmds.push(Cmd::LeaveParty);

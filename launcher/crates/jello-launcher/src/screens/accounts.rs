@@ -2,6 +2,7 @@
 //! account actions Settings > Accounts shares with it.
 use crate::launcher::{Launcher, Notice, Screen};
 use jello_auth::Account;
+use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf, vec2};
 
@@ -51,13 +52,13 @@ struct Row {
 fn rows(l: &Launcher) -> Vec<Row> {
     let mut v = Vec::new();
     if let Some(n) = &l.dev_offline {
-        v.push(Row { account: None, name: n.clone(), uuid: n.clone(), sub: "Offline (development)", on: true });
+        v.push(Row { account: None, name: n.clone(), uuid: n.clone(), sub: t!("accounts.offline_dev"), on: true });
     }
     if let Some(a) = &l.accounts {
         let sel = a.selected().map(|s| s.id.clone());
         for acc in a.list() {
             let on = l.dev_offline.is_none() && sel.as_deref() == Some(acc.id.as_str());
-            v.push(Row { account: Some(acc.clone()), name: acc.name.clone(), uuid: acc.uuid.clone(), sub: "Signed in · Minecraft owned", on });
+            v.push(Row { account: Some(acc.clone()), name: acc.name.clone(), uuid: acc.uuid.clone(), sub: t!("accounts.signed_in"), on });
         }
     }
     v
@@ -89,13 +90,13 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let x = r.x + 10.0;
         let iw = w - 20.0;
         let mut y = r.y + 10.0;
-        ui.text(Rect::new(x + 10.0, y + 6.0, iw, 15.0), "ACCOUNTS", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+        ui.text(Rect::new(x + 10.0, y + 6.0, iw, 15.0), t!("accounts.title"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
         y += 29.0;
         if list.is_empty() {
             let row = Rect::new(x, y, iw, 50.0);
             ui.rect(Rect::new(row.x + 10.0, row.y + 8.0, 34.0, 34.0), &BoxStyle::solid(Color::white(0.14)).radius(8.0));
-            ui.text(Rect::new(row.x + 56.0, row.y + 8.0, iw - 90.0, 19.0), "Not signed in", &TextStyle::new(15.0, WHITE).weight(500));
-            ui.text(Rect::new(row.x + 56.0, row.y + 27.0, iw - 90.0, 16.0), "Sign in to play", &TextStyle::new(12.0, Color::white(0.72)));
+            ui.text(Rect::new(row.x + 56.0, row.y + 8.0, iw - 90.0, 19.0), t!("accounts.none.title"), &TextStyle::new(15.0, WHITE).weight(500).ellipsis());
+            ui.text(Rect::new(row.x + 56.0, row.y + 27.0, iw - 90.0, 16.0), t!("accounts.none.sub"), &TextStyle::new(12.0, Color::white(0.72)).ellipsis());
             y += 52.0;
         }
         for (i, a) in list.iter().enumerate() {
@@ -132,7 +133,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let plus = Rect::new(row.x + 10.0, row.y + 9.0, 34.0, 34.0);
         ui.rect(plus, &BoxStyle::solid(Color::white(0.16)).radius(17.0));
         ui.text(plus, "+", &TextStyle::new(18.0, WHITE).align(Align::Center));
-        ui.text(Rect::new(row.x + 56.0, row.y, iw - 66.0, row.h), "Add a Microsoft account", &TextStyle::new(14.0, WHITE));
+        ui.text(Rect::new(row.x + 56.0, row.y, iw - 66.0, row.h), t!("accounts.add"), &TextStyle::new(14.0, WHITE).ellipsis());
         add = resp.clicked;
         y += 52.0;
         let row = Rect::new(x, y, iw, 32.0);
@@ -140,7 +141,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let resp = ui.interact(id, row);
         let hv = ui.hover_t(id, resp.hovered);
         ui.rect(row, &BoxStyle::solid(Color::white(0.08 * hv)).radius(12.0));
-        ui.text(Rect::new(row.x + 10.0, row.y + 3.0, iw - 20.0, 24.0), "Manage accounts in Settings", &TextStyle::new(14.0, Color::white(0.85)));
+        ui.text(Rect::new(row.x + 10.0, row.y + 3.0, iw - 20.0, 24.0), t!("accounts.manage"), &TextStyle::new(14.0, Color::white(0.85)).ellipsis());
         manage = resp.clicked;
     });
     // pressing inside the popup must not count as "away": the rows above were drawn later, so they won the press

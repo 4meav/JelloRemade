@@ -231,6 +231,12 @@ pub struct Ui {
     pub(crate) image_frees: Vec<Tex>,
     next_virtual: Tex,
     last_time: f32,
+    /// [`Ui::tip`]: the label waiting to be drawn above everything, and the widget the pointer rests on.
+    tip: Option<(String, Rect, f32)>,
+    tip_hover: Option<(Id, f32)>,
+    /// `JELLO_TEXT_OVERFLOW=1`: report text that does not fit its box (see `check_overflow`).
+    overflow_check: bool,
+    overflow_seen: std::collections::HashSet<String>,
 }
 
 impl Ui {
@@ -267,6 +273,10 @@ impl Ui {
             image_frees: Vec::new(),
             next_virtual: TEX_VIRTUAL,
             last_time: 0.0,
+            tip: None,
+            tip_hover: None,
+            overflow_check: std::env::var_os("JELLO_TEXT_OVERFLOW").is_some_and(|v| v == "1"),
+            overflow_seen: std::collections::HashSet::new(),
         }
     }
 
@@ -315,6 +325,9 @@ impl Ui {
         self.clipboard_req.take()
     }
     pub(crate) fn take_frame(&mut self) -> FrameData {
+        if let Some((text, anchor, k)) = self.tip.take() {
+            self.draw_tip(&text, anchor, k);
+        }
         std::mem::take(&mut self.frame)
     }
 
@@ -639,6 +652,9 @@ impl Ui {
         }
         let k = self.scale;
         let (key, w, h) = self.text.layout(s, st, k, r.w);
+        if self.overflow_check {
+            self.check_overflow(r, s, st, w / k, h / k);
+        }
         let a = self.aff;
         let dx = match st.align {
             Align::Left => 0.0,
@@ -672,10 +688,91 @@ impl Ui {
         w / k
     }
 
+    /// Prints, once per run, each text that is wider than its box ("wide"), wraps taller than its box ("tall") or ends
+    /// in "…" ("cut"): the check that longer translations fit (plan §3.6). Snapshots with `JELLO_TEXT_OVERFLOW=1` list
+    /// them on stderr.
+    fn check_overflow(&mut self, r: Rect, s: &str, st: &TextStyle, w: f32, h: f32) {
+        if r.w <= 1.0 {
+            return;
+        }
+        let (what, need_w, need_h) = if st.ellipsis {
+            let full = self.measure(s, &TextStyle { ellipsis: false, ..*st });
+            ("cut", full, h)
+        } else if st.lines > 0 {
+            // the line limit hides some: reported as "cut"
+            let full = self.text_height(s, &TextStyle { lines: 0, ..*st }, r.w).1;
+            if full > h + 1.0 && self.overflow_seen.insert(format!("cut{s}")) {
+                eprintln!("text cut: {s:?} needs {full:.0} px, more than {} lines, box {:.0}x{:.0} at ({:.0}, {:.0})", st.lines, r.w, r.h, r.x, r.y);
+            }
+            return;
+        } else if st.wrap {
+            ("tall", w, h)
+        } else {
+            ("wide", w, h)
+        };
+        let over = match what {
+            "tall" => r.h > 1.0 && need_h > r.h + 1.0,
+            _ => need_w > r.w + 0.5,
+        };
+        if over {
+            let line = format!("text {what}: {s:?} needs {need_w:.0}x{need_h:.0}, box {:.0}x{:.0} at ({:.0}, {:.0})", r.w, r.h, r.x, r.y);
+            if self.overflow_seen.insert(format!("{what}{s}")) {
+                eprintln!("{line}");
+            }
+        }
+    }
+
     /// Width and height in logical px of `s` laid out in `max_w` (use with a wrapping style).
     pub fn text_height(&mut self, s: &str, st: &TextStyle, max_w: f32) -> (f32, f32) {
         let (_, w, h) = self.text.layout(s, st, self.scale, max_w);
         (w / self.scale, h / self.scale)
+    }
+
+    /// The whole text of a label that ends in "…", shown beside `anchor` once the pointer has rested on it for a
+    /// moment, above everything else (board L3: long translations in the sidebar).
+    pub fn tip(&mut self, id: Id, anchor: Rect, hovered: bool, text: &str) {
+        const DELAY: f32 = 0.45;
+        if !hovered {
+            if self.tip_hover.is_some_and(|(h, _)| h == id) {
+                self.tip_hover = None;
+            }
+            return;
+        }
+        let since = match self.tip_hover {
+            Some((h, t)) if h == id => t,
+            _ => {
+                self.tip_hover = Some((id, self.time));
+                self.time
+            }
+        };
+        let waited = self.time - since;
+        if waited < DELAY {
+            self.request_frame_in(DELAY - waited);
+            return;
+        }
+        let k = ((waited - DELAY) / 0.12).min(1.0);
+        if k < 1.0 {
+            self.animating = true;
+        }
+        let a = self.aff;
+        let g = Rect::new(anchor.x * a.s + a.tx, anchor.y * a.s + a.ty, anchor.w * a.s, anchor.h * a.s);
+        self.tip = Some((text.to_string(), g, k));
+    }
+
+    fn draw_tip(&mut self, text: &str, anchor: Rect, k: f32) {
+        self.layer();
+        self.aff = Aff { s: 1.0, tx: 0.0, ty: 0.0, a: k };
+        self.clips.truncate(1);
+        let ts = TextStyle::new(13.0, Color::WHITE).align(Align::Center);
+        let (w, h) = (self.measure(text, &ts).ceil() + 20.0, 28.0);
+        let mut x = anchor.right() + 8.0;
+        if x + w > self.size.x - 8.0 {
+            x = (anchor.x - 8.0 - w).max(8.0);
+        }
+        let y = (anchor.y + (anchor.h - h) * 0.5).clamp(8.0, (self.size.y - h - 8.0).max(8.0));
+        let r = Rect::new(x, y, w, h);
+        self.rect(r, &BoxStyle::solid(Color::rgba(22, 26, 34, 0.92)).radius(8.0).border(1.0, Color::white(0.14)));
+        self.text(r, text, &ts);
     }
 
     /// Width in logical px of single-line `s`.

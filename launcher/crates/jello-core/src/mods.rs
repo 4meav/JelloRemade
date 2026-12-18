@@ -9,6 +9,7 @@ use crate::error::{Error, IoContext, Result};
 use crate::paths::Paths;
 use crate::plugins::{self, PluginApi, PluginMeta};
 use crate::profile::Profile;
+use crate::t;
 
 /// A mod that ships inside Jello, as listed under "Built into Jello" on the Mods screen.
 #[derive(Debug, PartialEq, Eq)]
@@ -16,6 +17,7 @@ pub struct BuiltinMod {
     /// Fabric mod id; the key for on/off in [`Profile::builtin_mods`].
     pub key: &'static str,
     pub name: &'static str,
+    /// In English; [`BuiltinMod::describe`] gives it in the launcher's language.
     pub description: &'static str,
     /// Tile colour on the mock, `#rrggbb`.
     pub tile: &'static str,
@@ -38,6 +40,24 @@ pub const BUILTIN_MODS: [BuiltinMod; 9] = [
     // see EXCLUSIVE_MODS.
     BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join servers from 1.8 to 26.4", tile: "#084868", default_on: false, modrinth: "YlKdE5VK" },
 ];
+
+impl BuiltinMod {
+    /// The row's line under the name, in the launcher's language.
+    pub fn describe(&self) -> &'static str {
+        match self.key {
+            "sodium" => t!("mods.builtin.sodium"),
+            "lithium" => t!("mods.builtin.lithium"),
+            "ferritecore" => t!("mods.builtin.ferritecore"),
+            "immediatelyfast" => t!("mods.builtin.immediatelyfast"),
+            "continuity" => t!("mods.builtin.continuity"),
+            "entity_texture_features" => t!("mods.builtin.entity_texture_features"),
+            "nuit" => t!("mods.builtin.nuit"),
+            "viafabricplus" => t!("mods.builtin.viafabricplus"),
+            "viafabric" => t!("mods.builtin.viafabric"),
+            _ => self.description,
+        }
+    }
+}
 
 /// Built-in mods that refuse to load together (each one's `breaks` names the other): turning one on turns the other off.
 pub const EXCLUSIVE_MODS: [(&str, &str); 1] = [("viafabricplus", "viafabric")];
@@ -142,7 +162,7 @@ impl ModList {
         check_file_name(file_name)?;
         let from = dir.join(file_name);
         if !from.is_file() {
-            return Err(Error::NotFound(format!("mod file {file_name}")));
+            return Err(Error::Invalid(t!("mods.error.missing", file = file_name)));
         }
         let currently_on = !file_name.to_ascii_lowercase().ends_with(DISABLED_SUFFIX);
         if currently_on == enabled {
@@ -155,7 +175,7 @@ impl ModList {
         };
         let to = dir.join(&new_name);
         if to.exists() {
-            return Err(Error::Invalid(format!("{new_name} already exists")));
+            return Err(Error::Invalid(t!("mods.error.exists", file = new_name)));
         }
         fs::rename(&from, &to).at(&from)
     }
@@ -168,17 +188,17 @@ impl ModList {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         if !name.to_ascii_lowercase().ends_with(".jar") {
-            return Err(Error::Invalid("a mod file ends in .jar".into()));
+            return Err(Error::Invalid(t!("mods.error.not_jar").into()));
         }
         let file = File::open(src).at(src)?;
         if zip::ZipArchive::new(file).is_err() {
-            return Err(Error::Invalid(format!("{name} is not a valid jar")));
+            return Err(Error::Invalid(t!("mods.error.bad_jar", file = name)));
         }
         let dir = paths.mods_dir_for(profile);
         fs::create_dir_all(&dir).at(&dir)?;
         let dest = dir.join(&name);
         if dest.exists() || dir.join(format!("{name}{DISABLED_SUFFIX}")).exists() {
-            return Err(Error::Invalid(format!("{name} is already in the mods folder")));
+            return Err(Error::Invalid(t!("mods.error.already_added", file = name)));
         }
         fs::copy(src, &dest).at(&dest)?;
         Ok(dest)

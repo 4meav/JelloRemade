@@ -18,6 +18,7 @@
 //! Unknown keys are kept: every write re-reads the file, changes only its own fields and replaces the
 //! file atomically.
 use super::types::{Kind, Privacy, SyncPrefs};
+use jello_core::t;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -162,7 +163,7 @@ impl NetFile {
         if let Some(s) = self.servers().into_iter().find(|s| s.url == url && !s.name.is_empty()) {
             return s.name;
         }
-        if safety(&url) == Safety::ThisPc { "This PC".into() } else { host_of(&url) }
+        if safety(&url) == Safety::ThisPc { t!("common.this_pc").into() } else { host_of(&url) }
     }
 
     /// Save a server (or rename a saved one), and make it the one in use when `use_it`.
