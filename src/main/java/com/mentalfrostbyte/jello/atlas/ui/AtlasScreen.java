@@ -449,7 +449,8 @@ public final class AtlasScreen extends Screen {
     // ------------------------------------------------------------------------------------------------ drawing
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         TerrainStore store = this.store();
         if (store != this.texturesStore) {
             if (this.textures != null) {
@@ -473,7 +474,8 @@ public final class AtlasScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
     }
 
     private void draw(Paint p) {

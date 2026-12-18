@@ -318,7 +318,7 @@ public final class PreviewDevCheck {
             hoverGui(at[0], at[1]);
         },
                 () -> mc.gui.screen() instanceof PeekScreen, 10, true);
-        add("peek closes to inventory", () -> mc.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)),
+        add("peek closes to inventory", () -> mc.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)),
                 () -> mc.gui.screen() instanceof InventoryScreen, 20, true);
 
         // ItemHighlight.

@@ -22,6 +22,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Feedback on your jump reset: after a hit taken on the ground, was your jump on the same tick as the knockback
@@ -165,7 +166,7 @@ public class JumpReset extends Module {
         this.result = new Result(verdict, detail, new ArrayList<>(this.history), this.streak);
         this.resultAt = System.currentTimeMillis();
         if (this.getBooleanValueFromSettingName(SOUND)) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(
+            mc.getSoundManager().play(SoundCompat.ui(
                     verdict == Verdict.PERFECT ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASS.value(),
                     verdict == Verdict.PERFECT ? 1.6F : 0.8F));
         }

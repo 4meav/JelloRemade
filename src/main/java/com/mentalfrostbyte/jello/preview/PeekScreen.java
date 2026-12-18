@@ -93,11 +93,12 @@ public class PeekScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         if (this.minecraft.level != null) {
             this.extractBlurredBackground(graphics);
         } else {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.extractBackground(graphics);
         }
     }
 
@@ -135,7 +136,8 @@ public class PeekScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         this.layout();
         int hovered = this.slotAt(mouseX, mouseY);
         int stacks = (int) this.slots.stream().filter(item -> !item.isEmpty()).count();

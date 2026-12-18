@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Sigma's UI sounds. Upstream decoded MP3s with JLayer on a new thread per sound, outside the game's volume settings.
@@ -26,6 +27,6 @@ public class SoundManager extends Manager {
 			return;
 		}
 		SoundEvent event = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("sigma", "ui." + name));
-		MinecraftUtil.mc.getSoundManager().play(SimpleSoundInstance.forUI(event, 1.0F, 1.0F));
+		MinecraftUtil.mc.getSoundManager().play(SoundCompat.ui(event, 1.0F, 1.0F));
 	}
 }

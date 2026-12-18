@@ -11,7 +11,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -21,7 +21,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +29,8 @@ import org.joml.Vector4f;
 import org.slf4j.Logger;
 
 import java.util.Optional;
+import com.mentalfrostbyte.compat.MthCompat;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * Full-screen post effects of the PvP visuals: Motion Blur and Color Saturation. Both run on the finished world
@@ -149,7 +151,7 @@ public final class PvpPostProcess {
             double speed = (turn + move * 60.0) / dt;
             float motion = (float) Math.min(1.0, Math.sqrt(speed / 360.0));
             float at60 = Math.min(0.92F, strength * 0.92F) * motion;
-            weight = (float) Math.pow(at60, Mth.clamp(dt * 60.0, 0.25, 4.0));
+            weight = (float) Math.pow(at60, MthCompat.clamp(dt * 60.0, 0.25, 4.0));
         }
 
         haveLast = true;
@@ -174,8 +176,8 @@ public final class PvpPostProcess {
 
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Sigma PvP grade", destination, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(gradePipeline()));
+                .createRenderPass(() -> "Sigma PvP grade", RenderPassLayouts.COLOR_ONLY, destination, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(gradePipeline(), pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("InSampler", source, sampler);
             pass.setUniform("SigmaPvpGrade", ubo.currentBuffer());
@@ -197,8 +199,8 @@ public final class PvpPostProcess {
 
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Sigma PvP motion blur", destination, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(blurPipeline()));
+                .createRenderPass(() -> "Sigma PvP motion blur", RenderPassLayouts.COLOR_ONLY, destination, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(blurPipeline(), pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("InSampler", current, sampler);
             pass.setUniform("PrevSampler", previous, sampler);
@@ -213,7 +215,7 @@ public final class PvpPostProcess {
         if (gradePipeline == null) {
             gradePipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                     .withLocation(id("pipeline/pvp_color_grade"))
-                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                     .withFragmentShader(id("pvp/color_grade"))
                     .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
                     .withBindGroupLayout(GRADE_PARAMS)
@@ -229,7 +231,7 @@ public final class PvpPostProcess {
         if (blurPipeline == null) {
             blurPipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                     .withLocation(id("pipeline/pvp_motion_blur"))
-                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                     .withFragmentShader(id("pvp/motion_blur"))
                     .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
                     .withBindGroupLayout(PREV_SAMPLER)
