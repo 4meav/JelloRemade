@@ -55,7 +55,7 @@ class ScriptModuleEngineTest {
                             List.of(new Block.Value("6", "below", 13, 14))),
                     new Block(Block.Kind.WHEN, "Your health changes", 5, 0),
                     new Block(Block.Kind.IF, "Health is below 6 and no menu is open", 6, 0,
-                            List.of(new Block.Value("6", "below", 16, 17))),
+                            List.of(new Block.Value("6", "below", 16, 17)), List.of(new Block.Span(0, 17), new Block.Span(22, 37))),
                     new Block(Block.Kind.DO, "Eat a golden apple from your hotbar or inventory", 8, 0,
                             List.of(new Block.Value("golden apple", null, 6, 18))));
             return new Check(List.of(), "auto_apple", "Auto Apple", "Player",
@@ -177,20 +177,37 @@ class ScriptModuleEngineTest {
     }
 
     @Test
-    void anAndInsideAValueDoesNotSplitTheRow() {
-        String text = "The message contains “rock and roll” and health is below 6";
-        int song = text.indexOf("rock and roll");
+    void anIfRowSplitsWhereTheEngineSaysNotOnTheWord() {
+        String text = "Gesundheit ist unter 6 und kein Menü ist offen";
         int six = text.indexOf('6');
-        ScriptModules.Block row = new ScriptModules.Block(ScriptModules.Block.Kind.IF, text, 4, 0, List.of(
-                new ScriptModules.Block.Value("rock and roll", null, song, song + 13),
-                new ScriptModules.Block.Value("6", "below", six, six + 1)));
-        List<ModuleEngine.Block> b = ScriptModuleEngine.blocks(new ScriptModules.Check(List.of(), "songs", "Songs",
-                "Misc", List.of(), List.of(), List.of(), List.of(row), List.of()));
+        int und = text.indexOf(" und ");
+        ScriptModules.Block row = new ScriptModules.Block(ScriptModules.Block.Kind.IF, text, 6, 0,
+                List.of(new ScriptModules.Block.Value("6", "below", six, six + 1)),
+                List.of(new ScriptModules.Block.Span(0, und), new ScriptModules.Block.Span(und + 5, text.length())));
+        List<ModuleEngine.Block> b = blocks(row);
         assertEquals(2, b.size());
-        assertEquals("The message contains “rock and roll”", b.get(0).text());
+        assertEquals("Gesundheit ist unter 6", b.get(0).text());
+        assertEquals(List.of("6"), b.get(0).values());
+        assertEquals("Kein Menü ist offen", b.get(1).text());
+        assertEquals(List.of(), b.get(1).values());
+    }
+
+    @Test
+    void oneConditionIsOneBlockWhateverItsWords() {
+        String text = "The message contains “rock and roll”";
+        int song = text.indexOf("rock and roll");
+        ScriptModules.Block row = new ScriptModules.Block(ScriptModules.Block.Kind.IF, text, 4, 0,
+                List.of(new ScriptModules.Block.Value("rock and roll", null, song, song + 13)),
+                List.of(new ScriptModules.Block.Span(0, text.length())));
+        List<ModuleEngine.Block> b = blocks(row);
+        assertEquals(1, b.size());
+        assertEquals(text, b.get(0).text());
         assertEquals(List.of("rock and roll"), b.get(0).values());
-        assertEquals("Health is below 6", b.get(1).text());
-        assertEquals(List.of("6"), b.get(1).values());
+    }
+
+    private static List<ModuleEngine.Block> blocks(ScriptModules.Block row) {
+        return ScriptModuleEngine.blocks(new ScriptModules.Check(List.of(), "test", "Test", "Misc", List.of(), List.of(),
+                List.of(), List.of(row), List.of()));
     }
 
     @Test

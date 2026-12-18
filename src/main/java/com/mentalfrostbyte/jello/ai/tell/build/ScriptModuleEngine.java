@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Build a module's engine in the game: the script engine ({@link ScriptModules}) seen as a {@link ModuleEngine}. Every
@@ -33,7 +31,6 @@ public final class ScriptModuleEngine implements ModuleEngine {
               inventory.eat("golden_apple")
             }
             """;
-    private static final Pattern AND = Pattern.compile("\\s+and\\s+");
 
     /** Runs a call where the facade may be used. */
     public interface OnClient {
@@ -106,28 +103,25 @@ public final class ScriptModuleEngine implements ModuleEngine {
     }
 
     /**
-     * The engine's rows as the stage's blocks: an IF of conditions joined with "and" becomes one block each. The chips
-     * are the engine's own values; an "and" inside one ("rock and roll") doesn't split the row.
+     * The engine's rows as the stage's blocks: an IF row becomes one block per condition, where the engine says each one
+     * is ({@code conditions}), so it splits the same way in every language. The chips are the engine's own values.
      */
     static List<Block> blocks(ScriptModules.Check c) {
         List<Block> out = new ArrayList<>();
         for (ScriptModules.Block b : c.blocks()) {
-            String text = b.text();
+            int length = b.text().length();
             switch (b.kind()) {
-                case WHEN -> out.add(part(Kind.WHEN, b, 0, text.length()));
-                case DO -> out.add(part(Kind.DO, b, 0, text.length()));
-                case ELSE -> out.add(part(Kind.IF, b, 0, text.length()));
-                case SETTING -> out.add(part(Kind.SETTING, b, 0, text.length()));
+                case WHEN -> out.add(part(Kind.WHEN, b, 0, length));
+                case DO -> out.add(part(Kind.DO, b, 0, length));
+                case ELSE -> out.add(part(Kind.IF, b, 0, length));
+                case SETTING -> out.add(part(Kind.SETTING, b, 0, length));
                 case IF -> {
-                    int from = 0;
-                    Matcher and = AND.matcher(text);
-                    while (and.find()) {
-                        if (!inValue(b, and.start())) {
-                            out.add(part(Kind.IF, b, from, and.start()));
-                            from = and.end();
-                        }
+                    if (b.conditions().isEmpty()) {
+                        out.add(part(Kind.IF, b, 0, length));
                     }
-                    out.add(part(Kind.IF, b, from, text.length()));
+                    for (ScriptModules.Block.Span span : b.conditions()) {
+                        out.add(part(Kind.IF, b, span.start(), span.end()));
+                    }
                 }
             }
         }
@@ -147,15 +141,6 @@ public final class ScriptModuleEngine implements ModuleEngine {
             }
         }
         return new Block(kind, text, text, values);
-    }
-
-    private static boolean inValue(ScriptModules.Block b, int at) {
-        for (ScriptModules.Block.Value v : b.values()) {
-            if (at >= v.start() && at < v.end()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static String capital(String text) {
