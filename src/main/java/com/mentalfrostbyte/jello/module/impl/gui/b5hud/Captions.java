@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.gui.legit.LegitHud;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.blaze3d.audio.ListenerTransform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -31,8 +32,10 @@ import java.util.Locale;
 /**
  * Captions (beta 5, board 01): the game's sound subtitles in the Jello 5 HUD look, bigger and clearer, a coloured dot per
  * kind of sound and filters by kind. It keeps vanilla's detail: an arrow to the left or right when the sound is out of
- * view. While it is on, vanilla's own subtitles are not drawn (mixin {@code b5hud.SubtitleOverlayMixin}); the module
- * listens to the sound manager itself, so the vanilla "Show Subtitles" option is not needed.
+ * view. In Jello mode (board 01b) the arrows become a small ring with a notch toward the sound in one of 8 directions,
+ * and the distance shows on the right. While it is on, vanilla's own subtitles are not drawn (mixin
+ * {@code b5hud.SubtitleOverlayMixin}); the module listens to the sound manager itself, so the vanilla "Show Subtitles"
+ * option is not needed.
  */
 public class Captions extends Module {
     static final String PLAYERS = "Players";
@@ -182,6 +185,27 @@ public class Captions extends Module {
         return rightness > 0.0 ? Side.RIGHT : rightness < 0.0 ? Side.LEFT : Side.NONE;
     }
 
+    /**
+     * Where a sound is from where you look, in one of 8 directions: 0 ahead, 45 ahead-right, 90 right, ... 315
+     * ahead-left (board 01b). {@code delta} is the vector from the listener to the sound; up and down are ignored, and a
+     * sound straight above or below counts as ahead.
+     */
+    static int directionOf(Vec3 delta, Vec3 forward, Vec3 right) {
+        double ahead = forward.dot(delta);
+        double side = right.dot(delta);
+        if (Math.abs(ahead) < 1.0E-6 && Math.abs(side) < 1.0E-6) {
+            return 0;
+        }
+        double degrees = Math.toDegrees(Math.atan2(side, ahead));
+        return Math.floorMod((int) Math.round(degrees / 45.0) * 45, 360);
+    }
+
+    /** True while the lines show the ring and the distance: Jello mode. Jello Legit keeps vanilla's arrows. */
+    static boolean ring() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode == ClientMode.JELLO;
+    }
+
     /** How bright a line is, as vanilla: full when heard, down to 30 % at the end of its time. Looping sounds hold 0.5 s. */
     static float brightness(long age, boolean looping, double timeScale) {
         long hold = looping ? 500L : 0L;
@@ -209,8 +233,8 @@ public class Captions extends Module {
         return String.join(" · ", on);
     }
 
-    /** A caption ready to draw. */
-    record Shown(String text, Kind kind, Side side, float brightness) {
+    /** A caption ready to draw; {@code direction} and {@code metres} are for the ring (board 01b). */
+    record Shown(String text, Kind kind, Side side, int direction, int metres, float brightness) {
     }
 
     /** The captions to draw now, newest at the bottom, and drops the ones that have run out. */
@@ -231,8 +255,11 @@ public class Captions extends Module {
                 continue;
             }
             Vec3 delta = line.at.subtract(position);
-            Side side = delta.lengthSqr() < 1.0E-6 ? Side.NONE : sideOf(delta.normalize(), listener.forward(), listener.right());
-            out.add(new Shown(line.text.getString(), line.kind, side, brightness(now - line.heardAt, line.looping, scale)));
+            boolean here = delta.lengthSqr() < 1.0E-6;
+            Side side = here ? Side.NONE : sideOf(delta.normalize(), listener.forward(), listener.right());
+            int direction = here ? 0 : directionOf(delta, listener.forward(), listener.right());
+            out.add(new Shown(line.text.getString(), line.kind, side, direction, (int) Math.round(delta.length()),
+                    brightness(now - line.heardAt, line.looping, scale)));
         }
         if (out.size() > max) {
             out = new ArrayList<>(out.subList(out.size() - max, out.size()));
@@ -269,11 +296,11 @@ public class Captions extends Module {
     }
 
     private static final List<Shown> SAMPLE = List.of(
-            new Shown("Arrow shot", Kind.COMBAT, Side.LEFT, 1.0F),
-            new Shown("End crystal hums", Kind.COMBAT, Side.RIGHT, 1.0F),
-            new Shown("Footsteps", Kind.PLAYERS, Side.LEFT, 1.0F),
-            new Shown("Chest opens", Kind.BLOCKS, Side.RIGHT, 0.75F),
-            new Shown("Water flows", Kind.AMBIENT, Side.LEFT, 0.5F));
+            new Shown("Arrow shot", Kind.COMBAT, Side.LEFT, 225, 9, 1.0F),
+            new Shown("End crystal hums", Kind.COMBAT, Side.RIGHT, 90, 14, 1.0F),
+            new Shown("Footsteps", Kind.PLAYERS, Side.LEFT, 180, 3, 1.0F),
+            new Shown("Chest opens", Kind.BLOCKS, Side.RIGHT, 45, 6, 0.75F),
+            new Shown("Water flows", Kind.AMBIENT, Side.LEFT, 270, 11, 0.5F));
 
     /** The panel at the bottom right: a header, then one row per caption. */
     private static final class Panel implements SigmaHudElement {
@@ -356,6 +383,7 @@ public class Captions extends Module {
                 HudUx.text(HudUx.LIGHT14, WIDTH - 2 - HudUx.width(HudUx.LIGHT14, filters), top + 2, filters, 0xBFFFFFFF);
                 float y = top + HEADER;
                 boolean background = this.owner.getBooleanValueFromSettingName(BACKGROUND);
+                boolean ring = ring();
                 for (Shown line : shown) {
                     y += GAP;
                     float alpha = line.brightness();
@@ -363,19 +391,49 @@ public class Captions extends Module {
                         HudUx.rect(0, y, WIDTH, ROW, HudUx.alpha(0x6B121212, alpha));
                     }
                     int white = HudUx.alpha(0xFFFFFFFF, alpha);
-                    if (line.side() == Side.LEFT) {
+                    float x = 12 + 22;
+                    float textRight = WIDTH - 34;
+                    if (ring) {
+                        drawRing(12 + 11, y + ROW / 2.0F, line.direction(), alpha);
+                        x += 6;
+                        String metres = JelloText.t("b5hud.captions.metres", "{0} m", line.metres());
+                        float metresY = y + (ROW - HudUx.height(HudUx.LIGHT14)) / 2.0F;
+                        HudUx.text(HudUx.LIGHT14, WIDTH - 12 - HudUx.width(HudUx.LIGHT14, metres), metresY, metres,
+                                HudUx.alpha(0xB8FFFFFF, alpha));
+                        textRight = WIDTH - 12 - 48;
+                    } else if (line.side() == Side.LEFT) {
                         HudUx.convex(new float[]{14, y + 9, 14, y + 21, 5, y + 15}, white);
                     } else if (line.side() == Side.RIGHT) {
                         HudUx.convex(new float[]{WIDTH - 14, y + 9, WIDTH - 5, y + 15, WIDTH - 14, y + 21}, white);
                     }
-                    float x = 12 + 22;
                     HudUx.circle(x + 4, y + ROW / 2.0F, 4, HudUx.alpha(line.kind().color, alpha));
                     x += 8 + 10;
                     float textY = y + (ROW - HudUx.height(HudUx.LIGHT18)) / 2.0F;
-                    HudUx.textFit(HudUx.LIGHT18, x, textY, line.text(), (int) (WIDTH - x - 34), white);
+                    HudUx.textFit(HudUx.LIGHT18, x, textY, line.text(), (int) (textRight - x), white);
                     y += ROW;
                 }
             });
+        }
+
+        /**
+         * Board 01b's ring, 22 px: a thin circle of radius 8 with 8 faint marks, and a white notch pointing at
+         * {@code direction} (0 up = ahead, clockwise).
+         */
+        private static void drawRing(float cx, float cy, int direction, float alpha) {
+            float r = 8.0F;
+            HudUx.arc(cx, cy, r, 1.5F, 0.0F, 360.0F, HudUx.alpha(0x8CFFFFFF, alpha));
+            for (int i = 0; i < 8; i++) {
+                double b = i * Math.PI / 4.0;
+                HudUx.circle(cx + (float) Math.cos(b) * r, cy + (float) Math.sin(b) * r, 0.9F, HudUx.alpha(0x73FFFFFF, alpha));
+            }
+            double a = Math.toRadians(direction - 90);
+            float tip = r + 2.5F;
+            float base = r - 3.5F;
+            HudUx.convex(new float[]{
+                    cx + (float) (Math.cos(a) * tip), cy + (float) (Math.sin(a) * tip),
+                    cx + (float) (Math.cos(a + 0.5) * base), cy + (float) (Math.sin(a + 0.5) * base),
+                    cx + (float) (Math.cos(a - 0.5) * base), cy + (float) (Math.sin(a - 0.5) * base)
+            }, HudUx.alpha(0xFFFFFFFF, alpha));
         }
     }
 }

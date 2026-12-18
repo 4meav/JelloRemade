@@ -64,6 +64,19 @@ class B5HudLogicTest {
     }
 
     @Test
+    void captionRingPointsInEightDirections() {
+        Vec3 forward = new Vec3(0, 0, 1);
+        Vec3 right = new Vec3(-1, 0, 0);
+        assertEquals(0, Captions.directionOf(new Vec3(0, 0, 5), forward, right));
+        assertEquals(90, Captions.directionOf(new Vec3(-3, 0, 0), forward, right));
+        assertEquals(180, Captions.directionOf(new Vec3(0, 2, -4), forward, right));
+        assertEquals(270, Captions.directionOf(new Vec3(7, 0, 0), forward, right));
+        assertEquals(45, Captions.directionOf(new Vec3(-1, 0, 1), forward, right));
+        assertEquals(225, Captions.directionOf(new Vec3(1, 0, -1), forward, right));
+        assertEquals(0, Captions.directionOf(new Vec3(0, 6, 0), forward, right));
+    }
+
+    @Test
     void captionsFadeOverTheirTime() {
         assertEquals(1.0F, Captions.brightness(0, false, 1.0));
         assertEquals(0.3F, Captions.brightness(3000, false, 1.0), 1.0E-4);
