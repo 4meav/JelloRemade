@@ -72,7 +72,7 @@ public abstract class ChatComponentTabsMixin implements ChatView {
     }
 
     @ModifyVariable(
-            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
             at = @At("HEAD"), argsOnly = true
     )
     private ChatComponent.DisplayMode sigma$peek(ChatComponent.DisplayMode mode) {

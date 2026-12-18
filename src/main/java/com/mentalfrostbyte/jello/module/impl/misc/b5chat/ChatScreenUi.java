@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * What Chat Tabs and Coord Guard draw on the chat screen (board 05): the tabs with unread counts and the search above
@@ -125,7 +127,7 @@ public final class ChatScreenUi {
         installed = true;
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof ChatScreen chat) {
-                ScreenEvents.afterExtract(chat).register((s, graphics, mouseX, mouseY, delta) -> draw(chat, graphics, mouseX, mouseY));
+                ScreenCompat.afterExtract(chat).register((s, graphics, mouseX, mouseY, delta) -> draw(chat, graphics, mouseX, mouseY));
                 ScreenEvents.remove(chat).register(s -> closed());
             }
         });
@@ -263,7 +265,7 @@ public final class ChatScreenUi {
         float lineH = c.lineHeight(st.face(), ITEM_TEXT);
         p.itemH = ITEM_PAD_Y * 2.0F + lineH;
         float h = POP_PAD * 2.0F + p.itemH * p.items.size();
-        p.x = Mth.clamp(p.clickX - 12.0F * K, 2.0F, screen.width - POP_W - 2.0F);
+        p.x = MthCompat.clamp(p.clickX - 12.0F * K, 2.0F, screen.width - POP_W - 2.0F);
         p.y = p.clickY + h > screen.height - 16.0F ? p.clickY - h - 12.0F : p.clickY;
         int hover = p.itemAt(mouseX, mouseY);
         if (hover >= 0 && p.items.get(hover).enabled()) {

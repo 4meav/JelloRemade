@@ -21,6 +21,9 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ScrollableLayout;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
@@ -52,6 +55,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * Trade Finder beside vanilla's trade screen (board 06, Jello 6 and Jello 5): a search field, this villager's trades,
@@ -185,7 +189,7 @@ public final class TradeFinderPanel {
         float w = panelWidth(width);
         Panel panel = new Panel(panelState, Math.round(x), Math.round(w));
         Screens.getWidgets(screen).add(panel);
-        ScreenEvents.afterExtract(screen).register((s2, graphics, mouseX, mouseY, delta) -> outlineVanillaRows(panelState, view, graphics));
+        ScreenCompat.afterExtract(screen).register((s2, graphics, mouseX, mouseY, delta) -> outlineVanillaRows(panelState, view, graphics));
         ScreenMouseEvents.allowMouseScroll(screen).register((s2, mouseX, mouseY, scrollX, scrollY) -> {
             if (mouseX >= panel.getX() && mouseX < panel.getX() + panel.getWidth() && mouseY >= panelState.listTop
                     && mouseY < panelState.listBottom) {
@@ -415,7 +419,8 @@ public final class TradeFinderPanel {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float delta = graphics.partialTicks();
             rebuildIfChanged(this.s);
             Screen screen = this.s.screen;
             float listHeight = 0.0F;
@@ -710,18 +715,35 @@ public final class TradeFinderPanel {
                 s.matches[i] = matches(query, offer.getResult());
             }
         }
-        int xo = (screen.width - 2 * view.sigma$shift() - VANILLA_W) / 2;
-        int yo = (screen.height - 166) / 2;
-        int top = view.sigma$scrollOff();
+        ScrollableLayout area = view.sigma$tradeArea();
+        if (area == null) {
+            return;
+        }
+        // The rows are the list's buttons, one per offer in order, where they are drawn (scrolled by the pixel).
+        List<AbstractWidget> rows = new ArrayList<>();
+        area.visitWidgets(list -> {
+            if (list instanceof ContainerEventHandler container) {
+                for (GuiEventListener child : container.children()) {
+                    if (child instanceof AbstractWidget row) {
+                        rows.add(row);
+                    }
+                }
+            }
+        });
         int accent = GuiUx.accent();
         VanillaUi.draw(graphics, c -> {
-            for (int i = 0; i < 7 && top + i < offers.size(); i++) {
-                float rx = xo + 5;
-                float ry = yo + 18 + i * 20;
-                if (s.matches[top + i]) {
-                    c.roundRect(rx - 0.5F, ry - 0.5F, 89.0F, 21.0F, 0.0F, 0, 1.75F, accent);
+            // Rows scrolled half out of the list are cut at its edges, as vanilla cuts them; the outline may reach 2 past.
+            c.clip(0.0F, area.getY() - 2.0F, screen.width, area.getHeight() + 4.0F);
+            for (int i = 0; i < rows.size() && i < s.matches.length; i++) {
+                AbstractWidget row = rows.get(i);
+                if (row.getY() + row.getHeight() <= area.getY() || row.getY() >= area.getY() + area.getHeight()) {
+                    continue;
+                }
+                float rx = row.getX(), ry = row.getY(), rw = row.getWidth(), rh = row.getHeight();
+                if (s.matches[i]) {
+                    c.roundRect(rx - 0.5F, ry - 0.5F, rw + 1.0F, rh + 1.0F, 0.0F, 0, 1.75F, accent);
                 } else {
-                    c.rect(rx, ry, 88.0F, 20.0F, 0x8CC6C6C6);
+                    c.rect(rx, ry, rw, rh, 0x8CC6C6C6);
                 }
             }
         });

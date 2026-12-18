@@ -84,7 +84,8 @@ public final class PlayerMenuScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float a = graphics.partialTicks();
         // the world stays sharp behind the ring, as on the board
         this.minecraft.gui.hud.extractDeferredSubtitles();
     }
@@ -97,8 +98,9 @@ public final class PlayerMenuScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float a = graphics.partialTicks();
+        super.extractRenderState(graphics);
         Style st = Style.now();
         int n = this.actions.size();
         float grow = Math.max(1.0F, n / 7.0F);

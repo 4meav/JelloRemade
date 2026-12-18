@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.Locale;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Flight HUD (beta 5, board 02): only while you glide with an elytra. Speed and height on either side of the crosshair,
@@ -282,8 +283,8 @@ public class FlightHud extends Module {
                     HudUx.unclip();
                 }
                 if (this.owner.getBooleanValueFromSettingName(MARKER)) {
-                    float mx = Mth.clamp(cx + headingYaw * PX_PER_DEGREE, cx - 180, cx + 180);
-                    float my = Mth.clamp(ladderY(cy, viewUp, headingUp), 20, MAIN_HEIGHT - 20);
+                    float mx = MthCompat.clamp(cx + headingYaw * PX_PER_DEGREE, cx - 180, cx + 180);
+                    float my = MthCompat.clamp(ladderY(cy, viewUp, headingUp), 20, MAIN_HEIGHT - 20);
                     HudUx.canvas().ring(mx, my, 10.25F, 2.5F, white);
                     HudUx.line(mx - 18, my, mx - 9, my, 2.5F, white, false);
                     HudUx.line(mx + 9, my, mx + 18, my, 2.5F, white, false);

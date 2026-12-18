@@ -272,7 +272,7 @@ public class Captions extends Module {
         final List<Line> lines = new ArrayList<>();
 
         @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
+        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range, boolean unused) {
             Component text = events.getSubtitle();
             if (text == null) {
                 return;

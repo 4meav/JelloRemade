@@ -23,7 +23,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+import net.minecraft.client.gui.GuiPipeline;
 
 /**
  * Death Recap on vanilla's death screen (board 04, Jello 6 and Jello 5): the title and score in the Jello face, the card
@@ -197,7 +198,7 @@ public final class DeathRecapScreen {
         copy.label = () -> System.currentTimeMillis() - copiedAt[0] < 1500L ? JelloText.t("b5screens.recap.copied", "Copied") : copyLabel;
         widgets.add(copy);
         widgets.add(atlas);
-        ScreenEvents.afterBackground(screen).register((s2, graphics, mouseX, mouseY, delta) -> {
+        ScreenEvents.afterBackground(screen).register((s2, graphics) -> {
             DeathRecap.Recap live = DeathRecap.shown();
             if (live != null && covering == screen) {
                 draw(graphics, screen, live, layout);
@@ -329,7 +330,7 @@ public final class DeathRecapScreen {
             graphics.pose().pushMatrix();
             graphics.pose().translate(x0 + w - PAD * s - 8.0F * s, mid - 4.0F * s);
             graphics.pose().scale(8.0F * s / 9.0F, 8.0F * s / 9.0F);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART, 0, 0, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, HEART, 0, 0, 9, 9);
             graphics.pose().popMatrix();
             rowY += ROW * s;
         }
@@ -346,7 +347,7 @@ public final class DeathRecapScreen {
     private static void drawButton(GuiGraphicsExtractor graphics, AbstractWidget widget, String label, boolean primary, float s,
                                    float x, float y, float w, float h, float fontSize) {
         Style style = Style.now();
-        boolean lit = widget.active && widget.isHoveredOrFocused();
+        boolean lit = widget.active && (widget.isHovered() || widget.isFocused());
         VanillaUi.draw(graphics, c -> {
             c.push();
             c.opacity(widget.active ? 1.0F : 0.45F);
@@ -390,7 +391,8 @@ public final class DeathRecapScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
             this.active = this.vanilla.active;
             this.setMessage(this.vanilla.getMessage());
             drawButton(graphics, this, this.getMessage().getString(), this.primary, this.s, this.getX(), this.getY(), this.getWidth(),
@@ -424,7 +426,8 @@ public final class DeathRecapScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
             String text = this.label != null ? this.label.get() : this.getMessage().getString();
             drawButton(graphics, this, text, this.primary, this.s, this.fx, this.fy, this.fw, this.fh, 8.0F * this.s);
         }

@@ -47,7 +47,7 @@ public final class ChatLinks {
             return message;
         }
         List<Run> runs = new ArrayList<>();
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             if (!part.isEmpty()) {
                 runs.add(new Run(part, style));
             }
