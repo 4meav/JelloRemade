@@ -1,17 +1,26 @@
 package com.mentalfrostbyte.jello.atlas;
 
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
+import com.mentalfrostbyte.jello.atlas.data.Snapshots;
+import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.atlas.data.store.IoScheduler;
 import com.mentalfrostbyte.jello.atlas.data.store.OverviewCodec;
 import com.mentalfrostbyte.jello.atlas.data.store.RegionBuilder;
 import com.mentalfrostbyte.jello.atlas.data.store.RegionCodec;
 import com.mentalfrostbyte.jello.atlas.data.store.RegionFile;
 import com.mentalfrostbyte.jello.atlas.data.store.SliceCodec;
+import com.mentalfrostbyte.jello.atlas.data.store.StoreStats;
 import com.mentalfrostbyte.jello.atlas.data.store.TestTerrain;
 import com.mentalfrostbyte.jello.atlas.data.store.V1Reader;
 import com.mentalfrostbyte.jello.atlas.render.AtlasRaster;
 import com.mentalfrostbyte.jello.atlas.render.OverviewRaster;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import javax.imageio.ImageIO;
+import java.io.ByteArrayOutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
@@ -39,6 +48,7 @@ import java.util.zip.DeflaterOutputStream;
  */
 public final class AtlasStoreBench {
     private static final int RUNS = 3;
+    private static boolean warm;
 
     @Test
     @EnabledIfEnvironmentVariable(named = "ATLAS_BENCH", matches = ".+")
@@ -64,6 +74,7 @@ public final class AtlasStoreBench {
                 Path world = work.resolve("synthetic");
                 synthetic(world);
                 bench("synthetic 4 km²", world, work, out);
+                engine("synthetic 4 km²", world, work, out);
             }
             for (String w : worlds) {
                 if (w.equals("synthetic")) {
@@ -71,6 +82,7 @@ public final class AtlasStoreBench {
                 }
                 Path world = Path.of(w);
                 bench(world.getFileName().toString(), world, work, out);
+                engine(world.getFileName().toString(), world, work, out);
             }
         } finally {
             try (Stream<Path> files = Files.walk(work)) {
@@ -387,6 +399,144 @@ public final class AtlasStoreBench {
             }
         }
         return out;
+    }
+
+    private static double ms(long since) {
+        return (System.nanoTime() - since) / 1e6;
+    }
+
+    private static void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static long usedHeap() {
+        Runtime rt = Runtime.getRuntime();
+        for (int i = 0; i < 3; i++) {
+            System.gc();
+            pause(50);
+        }
+        return rt.totalMemory() - rt.freeMemory();
+    }
+
+    /**
+     * The beta 5 store on a copy of a beta 4 world: open, conversion, reading everything under the memory budget, a
+     * second open, and three timeline snapshots of an unchanged base.
+     */
+    private static void engine(String label, Path world, Path work, PrintStream out) throws IOException {
+        Path copy = work.resolve("engine-" + label.replaceAll("[^A-Za-z0-9]", "_"));
+        try (Stream<Path> files = Files.walk(world)) {
+            for (Path f : files.toList()) {
+                Path to = copy.resolve(world.relativize(f).toString());
+                if (Files.isDirectory(f)) {
+                    Files.createDirectories(to);
+                } else {
+                    Files.copy(f, to);
+                }
+            }
+        }
+        out.printf("%n== %s · store engine (beta 5, first open converts)%n", label);
+        if (!warm) {
+            // the first open in a JVM loads the store's classes (and, in a test run, starts logging): not part of open()
+            Path empty = Files.createDirectories(work.resolve("empty"));
+            long tw = System.nanoTime();
+            TerrainStore.open(empty).close();
+            out.printf("  (first open in this JVM, class loading: %.0f ms)%n", ms(tw));
+            IoScheduler.awaitWrites(60, TimeUnit.SECONDS);
+            warm = true;
+        }
+        long heap0 = usedHeap();
+        long t0 = System.nanoTime();
+        TerrainStore store = TerrainStore.open(copy);
+        double open = ms(t0);
+        while (!store.ready()) {
+            pause(1);
+        }
+        double ready = ms(t0);
+        while (store.converting()) {
+            pause(5);
+        }
+        IoScheduler.awaitWrites(60, TimeUnit.SECONDS);
+        double converted = ms(t0);
+        store.refreshStats();
+        StoreStats stats = store.stats();
+        out.printf("  open() returned in %.2f ms; file list ready in %.1f ms; every old file converted and checked in %.0f ms%n",
+                open, ready, converted);
+        out.printf("  %d chunks, %.2f km²: map %.2f MB, caves %.2f MB, overviews %.2f MB; old files kept %.2f MB%n",
+                stats.chunks(), stats.km2(), stats.map() / 1e6, stats.caves() / 1e6,
+                stats.dimensions().stream().mapToLong(StoreStats.Dimension::overview).sum() / 1e6, stats.old() / 1e6);
+
+        // read every chunk, with caves, as the slice view and the sampler would: the cache stays in its budget
+        long t1 = System.nanoTime();
+        int read = 0;
+        for (StoreStats.Dimension d : stats.dimensions()) {
+            int[] b = store.bounds(d.id());
+            if (b == null) {
+                continue;
+            }
+            for (int x = b[0]; x <= b[2]; x++) {
+                for (int z = b[1]; z <= b[3]; z++) {
+                    if (store.has(d.id(), x, z) && store.chunkWithSlices(d.id(), x, z) != null) {
+                        read++;
+                    }
+                }
+            }
+        }
+        double readAll = ms(t1);
+        long heap = usedHeap() - heap0;
+        out.printf("  read all %d chunks with caves: %.0f ms (%.3f ms/chunk); cache %.1f of %.1f MB budget; heap +%.1f MB%n",
+                read, readAll, readAll / Math.max(1, read), store.memoryBytes() / 1e6, store.memoryBudget() / 1e6, heap / 1e6);
+
+        // three snapshots of an unchanged base: the second and third add only the index lines
+        String overworld = stats.dimensions().isEmpty() ? null : stats.dimensions().get(0).id();
+        if (overworld != null) {
+            int[] b = store.bounds(overworld);
+            int hx = (b[0] + b[2]) * 8;
+            int hz = (b[1] + b[3]) * 8;
+            Snapshots snapshots = new Snapshots(copy);
+            while (!snapshots.loaded()) {
+                pause(1);
+            }
+            long[] sizes = new long[3];
+            double[] took = new double[3];
+            for (int i = 0; i < 3; i++) {
+                CountDownLatch done = new CountDownLatch(1);
+                long t2 = System.nanoTime();
+                snapshots.take(store, overworld, 1000 + i * Snapshots.EVERY_DAYS, hx, hz, System.currentTimeMillis(), done::countDown);
+                try {
+                    done.await(60, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                took[i] = ms(t2);
+                sizes[i] = snapshots.bytes();
+            }
+            Snapshots.Snapshot last = snapshots.latest();
+            long t3 = System.nanoTime();
+            java.awt.image.BufferedImage picture = snapshots.image(last);
+            double draw = ms(t3);
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(picture, "png", png);
+            out.printf("  timeline: 3 snapshots take %.0f / %.0f / %.0f ms; on disk %.1f / %.1f / %.1f KB "
+                            + "(a beta 4 snapshot is one %.1f KB PNG each); picture drawn from tiles in %.0f ms%n",
+                    took[0], took[1], took[2], sizes[0] / 1e3, sizes[1] / 1e3, sizes[2] / 1e3, png.size() / 1e3, draw);
+        }
+        store.close();
+        IoScheduler.awaitWrites(60, TimeUnit.SECONDS);
+
+        // a second open: already converted, nothing to write
+        long t4 = System.nanoTime();
+        TerrainStore again = TerrainStore.open(copy);
+        double open2 = ms(t4);
+        while (!again.ready()) {
+            pause(1);
+        }
+        out.printf("  second open: open() %.2f ms, file list ready in %.1f ms%n", open2, ms(t4));
+        again.close();
+        IoScheduler.awaitWrites(60, TimeUnit.SECONDS);
     }
 
     /** Beta 4's region save: every chunk re-deflated into one stream. */
