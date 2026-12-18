@@ -123,6 +123,12 @@ final class Trip {
         this.planMillis = result.millis();
         this.ai.notePlan(result.millis(), result.path().length());
         PathResult path = result.path();
+        if (path.status() == PathResult.Status.NO_AIR) {
+            // Refused before starting: the only way swims a sealed stretch longer than a bar of air. Trying again,
+            // another way or breaking won't change the water, so no ladder.
+            this.fail(JelloAiEngine.noAirReason());
+            return;
+        }
         if (!path.usable() || path.steps().isEmpty()) {
             this.climb(path.status() == PathResult.Status.NO_PATH
                     ? (this.walkOnly

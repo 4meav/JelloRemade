@@ -2,6 +2,8 @@
 # a 51-block water tunnel under a barrier ridge, with open pools at both ends, and a dry way round the ridge about
 # 140 blocks long. Priced as a swim alone the tunnel is cheaper; its middle is more than half a bar of air from either
 # pool, so Go to walks round instead (PlannerTest.goesRoundASealedSwimLongerThanABar is the same world).
+# 2: the way round walled off with barrier, Go to back is refused before starting: "No way there with air to breathe"
+# (PlannerTest.refusesASealedSwimLongerThanABarWhenThereIsNoOtherWay).
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-sealed-swim.txt 1920 1080 2 <out>
 mode jello
 mouse 0 0
@@ -14,12 +16,13 @@ sleep-real 10000
 cmd /difficulty peaceful
 cmd /tp @s 1 170 12
 sleep-real 3000
-# Ground (feet at Y 153), the ridge (barrier, Y 153..156, Z 0..52), the pools and the tunnel at Z 12 (Y 151..152).
-cmd /fill 0 150 0 64 152 64 stone
+# Ground (bedrock, so no way digs through it; feet at Y 153), the ridge (barrier, Y 153..156, Z 0..52), the pools and
+# the tunnel at Z 12 (Y 151..152).
+cmd /fill 0 150 0 64 152 64 bedrock
 cmd /fill 7 153 0 57 156 52 barrier
 cmd /fill 2 151 10 62 152 14 water
-cmd /fill 7 151 10 57 152 11 stone
-cmd /fill 7 151 13 57 152 14 stone
+cmd /fill 7 151 10 57 152 11 bedrock
+cmd /fill 7 151 13 57 152 14 bedrock
 cmd /tp @s 1 153 12 90 0
 sleep-real 2000
 cmd /gamemode survival
@@ -42,5 +45,17 @@ sleep-real 10000
 ai engine status
 frames 2
 capture sealed_03_there
+log step 2 refused
+cmd /fill 0 153 53 64 156 64 barrier
+sleep-real 1000
+ai engine goto 1 153 12
+sleep-real 3000
+ai engine status
+frames 2
+capture sealed_04_refused
+log step 3 refused walk
+ai engine walk 1 153 12
+sleep-real 3000
+ai engine status
 log step end
 quit

@@ -113,6 +113,11 @@ public interface PathingBackend {
         return null;
     }
 
+    /** The last stop is one no retry changes ({@link #stopReason()} says why): the goto fails at once with it. */
+    default boolean stopIsFinal() {
+        return false;
+    }
+
     /** The client is stopping: release anything that would keep the JVM alive. */
     default void shutdown() {
     }

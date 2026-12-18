@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * The moves of plan 3.2 over one {@link NavReader}: which feet positions follow from one, at what cost, and (when
@@ -42,6 +43,8 @@ final class Moves {
     private final int airReach;
     /** {@link #airDistance} by head block, for this plan. */
     private final Long2IntOpenHashMap airSeen = new Long2IntOpenHashMap();
+    /** Steps on a stretch longer than a bar of air can't be taken at all (the planner's second look). */
+    private final boolean noAirless;
 
     private boolean record;
     private final LongList breaks = new LongList();
@@ -55,7 +58,12 @@ final class Moves {
     private boolean srcFloorPlaced;
 
     Moves(NavReader reader, PlanOptions options) {
+        this(reader, options, false);
+    }
+
+    Moves(NavReader reader, PlanOptions options, boolean noAirless) {
         this.r = reader;
+        this.noAirless = noAirless;
         this.o = options;
         this.flat = options.sprint() ? Costs.SPRINT : Costs.WALK;
         this.swim = options.sprint() ? Costs.SWIM_SPRINT : Costs.SWIM;
@@ -424,7 +432,24 @@ final class Moves {
             d = this.airDistance(x, hy, z);
             this.airSeen.put(key, d);
         }
-        return d > this.airReach ? Costs.NO_AIR : 0;
+        return d <= this.airReach ? 0 : this.noAirless ? INF : Costs.NO_AIR;
+    }
+
+    /**
+     * A step of this path leaves the head on a sealed stretch longer than one bar of air, and the start isn't on one
+     * already (there, getting out comes first).
+     */
+    boolean airless(List<PathStep> steps, long start) {
+        if (this.underWater(Pos.x(start), Pos.y(start) + 1, Pos.z(start)) > 0) {
+            return false;
+        }
+        for (PathStep step : steps) {
+            long to = step.to();
+            if (this.underWater(Pos.x(to), Pos.y(to) + 1, Pos.z(to)) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Water blocks one search may visit before it gives up (and counts the air as near). */

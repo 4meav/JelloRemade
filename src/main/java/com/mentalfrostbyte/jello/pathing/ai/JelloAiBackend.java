@@ -45,6 +45,8 @@ public final class JelloAiBackend implements PathingBackend {
     private boolean quiet;
     private String process = "";
     private @Nullable String stopReason;
+    /** {@link #stopReason} is Jello AI's refusal before starting (no way there with air to breathe). */
+    private boolean stopFinal;
     /** The goal of {@link #own} when it is a goto leg. */
     private @Nullable GoalSpec goal;
 
@@ -105,6 +107,7 @@ public final class JelloAiBackend implements PathingBackend {
         if (status.phase() == AiStatus.Phase.STUCK && this.goto_ && !this.blockGoto) {
             // The goto has its own retries (wider, any height) and a clear failure; let it drive.
             this.stopReason = status.stuck() != null ? status.stuck().reason() : null;
+            this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason);
             this.stopOwn();
             if (this.events != null) {
                 this.events.onCalcFailed();
@@ -124,6 +127,7 @@ public final class JelloAiBackend implements PathingBackend {
         this.goal = null;
         this.process = "";
         this.stopReason = record.reason();
+        this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason);
         if (!wasGoto || this.events == null) {
             return;
         }
@@ -162,6 +166,7 @@ public final class JelloAiBackend implements PathingBackend {
         this.blockGoto = isBlock;
         this.startedFired = false;
         this.stopReason = null;
+        this.stopFinal = false;
         this.process = processName;
         return true;
     }
@@ -307,6 +312,11 @@ public final class JelloAiBackend implements PathingBackend {
         return this.stopReason;
     }
 
+    @Override
+    public boolean stopIsFinal() {
+        return this.stopFinal;
+    }
+
     /** "Safety stop: …" while our job is held by one; null otherwise (plan 3.6: PAUSED, no new states). */
     public @Nullable String safetyStop() {
         if (!this.ours()) {
@@ -414,6 +424,7 @@ public final class JelloAiBackend implements PathingBackend {
             this.blockGoto = false;
             this.startedFired = false;
             this.stopReason = null;
+            this.stopFinal = false;
             this.process = JelloAiEngine.NAME;
         }
         return ok;

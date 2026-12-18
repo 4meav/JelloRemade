@@ -310,6 +310,12 @@ final class GotoSession implements GotoHandle {
             this.message = why == null ? "Auto-walk stopped" : "Auto-walk stopped: " + why;
             return; // guide mode keeps guiding; the arrow still points at the target
         }
+        String refused = this.backend.stopIsFinal() ? this.backend.stopReason() : null;
+        if (refused != null) {
+            // Refused before starting (Jello AI: no way there with air to breathe): wider goals swim the same water.
+            this.fail(refused);
+            return;
+        }
         this.idleTicks = 0;
         this.calcRetries++;
         boolean portalLeg = !this.legs.isEmpty() && this.currentLeg().kind() == WaypointRouter.LegKind.PORTAL;

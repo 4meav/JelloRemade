@@ -50,11 +50,29 @@ public final class Planner {
     }
 
     public PathResult plan(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled) {
+        PathResult first = this.search(world, start, goal, options, cancelled, false);
+        if (!first.usable() || !this.moves.airless(first.steps(), start)) {
+            return first;
+        }
+        // The way found swims a sealed stretch longer than one bar of air (only when nothing cheaper went round it):
+        // look again without such stretches. With no way in the budget, refuse rather than swim in and leave it to
+        // the safety stop under a ceiling.
+        PathResult strict = this.search(world, start, goal, options, cancelled, true);
+        if (strict.status() == PathResult.Status.FOUND || strict.status() == PathResult.Status.CANCELLED
+                || first.status() == PathResult.Status.PARTIAL && strict.usable()) {
+            return strict;
+        }
+        return new PathResult(PathResult.Status.NO_AIR, start, List.of(), first.cost(), first.nodes() + strict.nodes(),
+                first.micros() + strict.micros());
+    }
+
+    private PathResult search(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled,
+                              boolean noAirless) {
         long t0 = System.nanoTime();
         long deadline = t0 + options.budgetMs() * 1_000_000L;
         this.reset();
         NavReader reader = new NavReader(world);
-        this.moves = new Moves(reader, options);
+        this.moves = new Moves(reader, options, noAirless);
         this.goal = goal;
         this.perBlock = this.moves.flatCost();
         this.weightScale = 1.0 / FAR_BLOCKS;

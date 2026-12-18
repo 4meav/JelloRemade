@@ -197,12 +197,16 @@ class PlannerTest {
     }
 
     @Test
-    void swimsASealedStretchWhenThereIsNoOtherWay() {
+    void refusesASealedSwimLongerThanABarWhenThereIsNoOtherWay() {
         TestWorld w = sealedSwim();
         w.fill(-32, 3, 21, 32, 6, 32, 'B');
         PathResult r = plan(w, -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
-        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
-        assertTrue(r.steps().stream().anyMatch(s -> Pos.y(s.to()) == 1 && Pos.x(s.to()) == 0), r.steps().toString());
+        assertEquals(PathResult.Status.NO_AIR, r.status(), r.steps().toString());
+        assertFalse(r.usable());
+        assertTrue(r.steps().isEmpty());
+        // Already in the tunnel, past the middle: it swims out (getting out comes first).
+        PathResult out = plan(w, 3, 1, -20, Goals.block(31, 3, -20), WALK_ONLY);
+        assertEquals(PathResult.Status.FOUND, out.status(), out.steps().toString());
     }
 
     @Test
@@ -214,6 +218,10 @@ class PlannerTest {
         PathResult r = plan(w, -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
         assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
         assertTrue(r.steps().stream().anyMatch(s -> Pos.y(s.to()) == 1 && Pos.x(s.to()) == 10), r.steps().toString());
+        // With the way round walled off too, it still swims: no stretch is longer than a bar.
+        w.fill(-32, 3, 21, 32, 6, 32, 'B');
+        PathResult walled = plan(w, -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
+        assertEquals(PathResult.Status.FOUND, walled.status(), walled.steps().toString());
     }
 
     @Test
