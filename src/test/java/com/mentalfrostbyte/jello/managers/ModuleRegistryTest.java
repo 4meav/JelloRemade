@@ -39,7 +39,7 @@ class ModuleRegistryTest {
 	@Test
 	void modeSpecificModules() {
 		int shared = ModuleRegistry.create(ClientMode.NOADDONS).size();
-		assertEquals(shared + 176, ModuleRegistry.create(ClientMode.JELLO).size()); // 205 less the 29 Legit-only GUI modules
+		assertEquals(shared + 177, ModuleRegistry.create(ClientMode.JELLO).size()); // 206 less the 29 Legit-only GUI modules
 		assertEquals(shared + 3, ModuleRegistry.create(ClientMode.CLASSIC).size());
 	}
 

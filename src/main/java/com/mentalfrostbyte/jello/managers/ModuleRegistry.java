@@ -238,6 +238,9 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoAnvil());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AnchorAura());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.BedAura());
+			// B5-ELYTRA begin (beta 5 elytra lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.elytra.ElytraAutopilot());
+			// B5-ELYTRA end
 			// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
 			// B5-HUD end
 			// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
