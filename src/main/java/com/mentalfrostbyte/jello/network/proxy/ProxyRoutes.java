@@ -204,6 +204,13 @@ public final class ProxyRoutes {
         ResolvedServerAddress resolved = unresolved(target.getHost(), target.getPort());
         InetAddress literal = ProxyHandshake.Target.literal(target.getHost());
         if (literal != null) {
+            // Named after the text typed, so nothing asks for its host name later: an address without one makes
+            // getHostName() do a reverse DNS lookup on this PC (Minecraft's connection details call it).
+            try {
+                literal = InetAddress.getByAddress(target.getHost(), literal.getAddress());
+            } catch (java.net.UnknownHostException impossible) {
+                // only for a wrong address length, which a parsed literal never has
+            }
             resolved = ResolvedServerAddress.from(new InetSocketAddress(literal, target.getPort()));
             if (!check.isAllowed(resolved)) {
                 return Optional.empty();
