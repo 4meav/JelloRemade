@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -56,6 +57,11 @@ public record Cosmetic(String id, String name, CosmeticCategory category, String
 
     private static void add(String id, String name, CosmeticCategory category, String model, int light, int dark, int accent) {
         BY_CATEGORY.computeIfAbsent(category, c -> new ArrayList<>()).add(new Cosmetic(id, name, category, model, light, dark, accent));
+    }
+
+    /** The name shown to players, in the current language; {@code name} stays the English fallback. */
+    public String label() {
+        return JelloText.t("wardrobe.item." + this.id, this.name);
     }
 
     /** The cosmetics of a category in Wardrobe order (empty for {@link CosmeticCategory#EMOTES}: see {@link Emote}). */

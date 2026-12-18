@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -116,20 +117,20 @@ public final class AtlasHudPanelScreen extends Ui6Screen {
             x += ui.textMiddle(medium, String.valueOf(letter), x, 115, section, HudStyle.inkMuted()) + 0.99F;
         }
         float name = ui.textMiddle(light, "MiniMap 2", LEFT, 138, title, HudStyle.ink());
-        Ui6Widgets.badge(ui, "New", LEFT + name + 10, 138, Ui6Theme.accentPressed());
+        Ui6Widgets.badge(ui, JelloText.t("atlas.hud.panel.new", "New"), LEFT + name + 10, 138, Ui6Theme.accentPressed());
 
-        ui.textMiddle(medium, "Shape", LEFT, 168, caption, HudStyle.inkMuted());
+        ui.textMiddle(medium, JelloText.t("atlas.hud.panel.shape", "Shape"), LEFT, 168, caption, HudStyle.inkMuted());
         int shape = settings.round() ? 1 : 0;
-        int chosen = Ui6Controls.segmented(ui, "shape", new String[]{"Square", "Round"}, shape, LEFT, 181,
+        int chosen = Ui6Controls.segmented(ui, "shape", new String[]{JelloText.t("atlas.hud.panel.square", "Square"), JelloText.t("atlas.hud.panel.round", "Round")}, shape, LEFT, 181,
                 RIGHT - LEFT, 34);
         if (chosen != shape) {
             settings.shape.setModeByIndex(chosen);
         }
 
-        row(ui, "Rotate with view", 239, settings.rotate);
+        row(ui, JelloText.t("atlas.hud.panel.rotate", "Rotate with view"), 239, settings.rotate);
 
         // zoom: a slider in steps of .25
-        ui.textMiddle(light, "Zoom", LEFT + 4, 274, body, HudStyle.ink());
+        ui.textMiddle(light, JelloText.t("atlas.hud.panel.zoom", "Zoom"), LEFT + 4, 274, body, HudStyle.ink());
         float min = settings.zoom.getMin();
         float max = settings.zoom.getMax();
         float value = settings.zoom.getCurrentValue();
@@ -145,11 +146,11 @@ public final class AtlasHudPanelScreen extends Ui6Screen {
 
         Ui6Widgets.divider(ui, LEFT, 297, RIGHT - LEFT);
 
-        row(ui, "Route line", 320, settings.route);
-        row(ui, "Waypoint edge arrows", 356, settings.arrows);
-        row(ui, "Party members", 392, settings.party);
-        row(ui, "Coordinates", 428, settings.coordinates);
-        row(ui, "North marker", 464, settings.north);
+        row(ui, JelloText.t("atlas.hud.panel.route", "Route line"), 320, settings.route);
+        row(ui, JelloText.t("atlas.hud.panel.arrows", "Waypoint edge arrows"), 356, settings.arrows);
+        row(ui, JelloText.t("atlas.hud.panel.party", "Party members"), 392, settings.party);
+        row(ui, JelloText.t("atlas.hud.panel.coordinates", "Coordinates"), 428, settings.coordinates);
+        row(ui, JelloText.t("atlas.hud.panel.north", "North marker"), 464, settings.north);
     }
 
     /** A label and its switch; a click anywhere in the row flips it. */

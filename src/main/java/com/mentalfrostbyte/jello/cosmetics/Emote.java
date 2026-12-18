@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
@@ -186,6 +187,11 @@ public enum Emote {
 
     public boolean loops() {
         return this.seconds <= 0.0F;
+    }
+
+    /** The name shown to players, in the current language; {@code title} stays the English fallback. */
+    public String label() {
+        return JelloText.t("wardrobe.item." + this.key(), this.title);
     }
 
     public String key() {

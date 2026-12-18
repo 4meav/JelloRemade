@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
@@ -105,12 +106,12 @@ final class LookCard {
 
     private static String goLabel(Waypoint waypoint) {
         if (W2Services.isActiveGoal(waypoint)) {
-            return "Stop";
+            return JelloText.t("atlas.look.stop", "Stop");
         }
         if (waypoint.type() == Waypoint.Type.DEATH) {
-            return "Go back";
+            return JelloText.t("atlas.look.goBack", "Go back");
         }
-        return W2Services.hasBaritone() ? "Go here" : "Guide me here";
+        return W2Services.hasBaritone() ? JelloText.t("atlas.look.goHere", "Go here") : JelloText.t("atlas.look.guideHere", "Guide me here");
     }
 
     void draw(HudPainter p, HudProjection projection, List<HudWaypoints.Marked> marked) {
@@ -158,11 +159,13 @@ final class LookCard {
         String coordinates = "X " + waypoint.pos().getX() + "  "
                 + (waypoint.yKnown() ? "Y " + waypoint.pos().getY() + "  " : "") + "Z " + waypoint.pos().getZ();
         int seconds = (int) Math.ceil(distance / WALK_PER_SECOND);
-        String time = W2Services.formatDistance((int) Math.round(distance)) + "  ·  about "
-                + (seconds < 90 ? seconds + " s" : Math.round(seconds / 60.0) + " min") + " on foot";
+        String time = JelloText.t("atlas.look.onFoot", "{0}  ·  about {1} on foot",
+                W2Services.formatDistance((int) Math.round(distance)),
+                seconds < 90 ? seconds + " s" : Math.round(seconds / 60.0) + " min");
+        String hide = JelloText.t("atlas.look.hide", "Hide");
         float key = HudStyle.small(), size = HudStyle.text(), large = HudStyle.large();
         float goWidth = 14 + light.width("Enter", key) + 8 + medium.width(go, size) + 14;
-        float hideWidth = 14 + light.width("Backspace", key) + 8 + medium.width("Hide", size) + 14;
+        float hideWidth = 14 + light.width("Backspace", key) + 8 + medium.width(hide, size) + 14;
         float width = Math.max(Math.max(50 + medium.width(waypoint.name(), large), light.width(time, size) + 32),
                 Math.max(goWidth + hideWidth + 40, light.width(coordinates, size) + 32));
         this.width = width;
@@ -183,7 +186,7 @@ final class LookCard {
         p.text(light, coordinates, x + 16, y + 40, size, HudStyle.onDark(0.85F));
         p.text(light, time, x + 16, y + 58, size, HudStyle.onDark(0.85F));
         button(p, x + 16, y + 84, goWidth, "Enter", go, HudStyle.accent());
-        button(p, x + 24 + goWidth, y + 84, hideWidth, "Backspace", "Hide", HudStyle.onDark(0.16F));
+        button(p, x + 24 + goWidth, y + 84, hideWidth, "Backspace", hide, HudStyle.onDark(0.16F));
         p.pop();
     }
 
@@ -210,8 +213,9 @@ final class LookCard {
             String failure = W2Services.gotoOrStop(waypoint);
             this.messageError = failure != null;
             this.message = failure != null ? failure
-                    : wasGoal ? "Stopped"
-                    : W2Services.hasBaritone() ? "Going to " + waypoint.name() : "Follow the arrow to " + waypoint.name();
+                    : wasGoal ? JelloText.t("atlas.look.stopped", "Stopped")
+                    : W2Services.hasBaritone() ? JelloText.t("atlas.look.goingTo", "Going to {0}", waypoint.name())
+                    : JelloText.t("atlas.look.followArrow", "Follow the arrow to {0}", waypoint.name());
             this.messageUntil = System.currentTimeMillis() + MESSAGE_MS;
             return true;
         }

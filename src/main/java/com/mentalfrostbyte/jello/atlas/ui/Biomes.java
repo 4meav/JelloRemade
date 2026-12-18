@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
+
 /** Names and tints of biomes for the map. */
 final class Biomes {
     private Biomes() {
@@ -14,7 +16,7 @@ final class Biomes {
                 out.append(out.length() == 0 ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
             }
         }
-        return out.length() == 0 ? "Unknown" : out.toString();
+        return out.length() == 0 ? JelloText.t("atlas.biomes.unknown", "Unknown") : out.toString();
     }
 
     static int color(String id) {

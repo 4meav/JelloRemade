@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.route;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -242,14 +243,14 @@ public final class RouteSession {
                 for (int i = 1; i < snapshot.size(); i++) {
                     Leg leg = leg(store, portals, snapshot.get(i - 1), snapshot.get(i), direct);
                     if (leg == null) {
-                        issue = "No portal pair to reach " + snapshot.get(i).name();
+                        issue = JelloText.t("atlas.routeSession.noPortalPair", "No portal pair to reach {0}", snapshot.get(i).name());
                         break;
                     }
                     planned.add(leg);
                 }
             } catch (RuntimeException e) {
                 Client.logger.warn("Atlas: route planning failed", e);
-                issue = "Could not plan this route";
+                issue = JelloText.t("atlas.routeSession.cannotPlan", "Could not plan this route");
             }
             String result = issue;
             Minecraft.getInstance().execute(() -> {
@@ -274,7 +275,7 @@ public final class RouteSession {
     private static @Nullable Leg leg(TerrainStore store, List<Portal> portals, Stop from, Stop to, double[] direct) {
         boolean sameDimension = from.dim().equals(to.dim());
         if (sameDimension) {
-            Segment segment = walk(store, from.dim(), from.pos(), to.pos(), "Walk to " + to.name(), null);
+            Segment segment = walk(store, from.dim(), from.pos(), to.pos(), JelloText.t("atlas.routeSession.walkTo", "Walk to {0}", to.name()), null);
             return new Leg(List.of(segment), segment.distance(), segment.seconds(), to.pos().getY());
         }
         if (!DimensionMath.isPortalLinked(from.dim(), to.dim())) {
@@ -298,10 +299,11 @@ public final class RouteSession {
         }
         BlockPos entry = toNether ? best.overworld() : best.nether();
         BlockPos exit = toNether ? best.nether() : best.overworld();
-        Segment first = walk(store, from.dim(), from.pos(), entry, "Walk to " + best.name().replace("Portal to Nether", "the portal"), null);
-        Segment through = new Segment(true, to.dim(), List.of(), List.of(), 0, 4, "Enter the portal",
+        Segment first = walk(store, from.dim(), from.pos(), entry, JelloText.t("atlas.routeSession.walkTo", "Walk to {0}",
+                best.name().replace("Portal to Nether", JelloText.t("atlas.routeSession.thePortal", "the portal"))), null);
+        Segment through = new Segment(true, to.dim(), List.of(), List.of(), 0, 4, JelloText.t("atlas.routeSession.enterPortal", "Enter the portal"),
                 DimensionMath.displayName(from.dim()) + " → " + DimensionMath.displayName(to.dim()) + ", " + (toNether ? "÷ 8" : "× 8"));
-        Segment last = walk(store, to.dim(), exit, to.pos(), "Walk to " + to.name(), null);
+        Segment last = walk(store, to.dim(), exit, to.pos(), JelloText.t("atlas.routeSession.walkTo", "Walk to {0}", to.name()), null);
         BlockPos overworldTarget = DimensionMath.convert(to.pos(), to.dim(), from.dim()).orElse(to.pos());
         direct[0] += Math.hypot(overworldTarget.getX() - from.pos().getX(), overworldTarget.getZ() - from.pos().getZ()) / RoutePlanner.WALK;
         return new Leg(List.of(first, through, last), first.distance() + last.distance(),
@@ -321,7 +323,7 @@ public final class RouteSession {
         }
         PathingService pathing = PathingService.get();
         if (!pathing.isAvailable()) {
-            this.problem = "Baritone is not installed";
+            this.problem = JelloText.t("atlas.routeSession.noBaritone", "Baritone is not installed");
             return false;
         }
         Stop target = this.stops.get(this.next);

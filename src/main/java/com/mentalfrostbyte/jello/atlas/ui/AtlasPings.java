@@ -258,7 +258,7 @@ final class AtlasPings {
         List<AtlasPartyFeed.LivePing> live = feed.livePings();
         if (live.isEmpty()) {
             boolean pinged = feed.pings().stream().anyMatch(ping -> member.id().equals(ping.by()));
-            return pinged ? "pinged the map" : member.status();
+            return pinged ? JelloText.t("atlas.pings.pingedMap", "pinged the map") : member.status();
         }
         AtlasPartyFeed.LivePing newest = null;
         for (AtlasPartyFeed.LivePing ping : live) {

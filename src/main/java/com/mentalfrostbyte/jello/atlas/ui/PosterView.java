@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.Atlas;
@@ -32,7 +33,10 @@ final class PosterView extends View {
         thread.setPriority(Thread.NORM_PRIORITY - 1);
         return thread;
     });
-    private static final String[] STYLE_NAMES = {"Classic", "Paper", "Blueprint", "Night"};
+    private static String[] styleNames() {
+        return new String[] {JelloText.t("atlas.poster.styleClassic", "Classic"), JelloText.t("atlas.poster.stylePaper", "Paper"),
+                JelloText.t("atlas.poster.styleBlueprint", "Blueprint"), JelloText.t("atlas.poster.styleNight", "Night")};
+    }
     private static final int PRINT_WIDTH = 4961;
     private static final int PRINT_HEIGHT = 3508;
     private static final int SCREEN_WIDTH = 3840;
@@ -57,7 +61,7 @@ final class PosterView extends View {
 
     @Override
     String subtitle() {
-        return "Poster export";
+        return JelloText.t("atlas.poster.subtitle", "Poster export");
     }
 
     @Override
@@ -154,9 +158,10 @@ final class PosterView extends View {
         BlockPos home = this.home();
         boolean showsHome = home.getX() >= area[0] && home.getX() <= area[0] + area[2]
                 && home.getZ() >= area[1] && home.getZ() <= area[1] + area[3];
-        String caption = (showsHome ? "Home base" : com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(this.screen.dim))
-                + (mc.level == null ? "" : " · Day " + Atlas.day(mc.level))
-                + " · " + SideParts.area(store.chunkCount(this.screen.dimensionId()) * 256.0 / 1.0E6) + " explored";
+        String caption = (showsHome ? JelloText.t("atlas.poster.homeBase", "Home base") : com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(this.screen.dim))
+                + (mc.level == null ? "" : " · " + JelloText.t("atlas.poster.day", "Day {0}", Atlas.day(mc.level)))
+                + " · " + JelloText.t("atlas.poster.explored", "{0} explored",
+                        SideParts.area(store.chunkCount(this.screen.dimensionId()) * 256.0 / 1.0E6));
         return new PosterRenderer.Spec(store, this.screen.dimensionId(), area[0], area[1], area[2], area[3], style,
                 overlays && settings.posterGrid, overlays && settings.posterLabels, overlays && settings.posterPins,
                 overlays && settings.posterTitle, this.screen.worldLabel(), caption, places);
@@ -237,10 +242,10 @@ final class PosterView extends View {
     @Override
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
-        SideParts.title(p, x, y, "Poster", null);
-        p.mid("Turn the Atlas into a print or a wallpaper.", x + 20, y + 61, 13, Style.ink3(), Paint.Weight.LIGHT);
+        SideParts.title(p, x, y, JelloText.t("atlas.poster.title", "Poster"), null);
+        p.mid(JelloText.t("atlas.poster.lead", "Turn the Atlas into a print or a wallpaper."), x + 20, y + 61, 13, Style.ink3(), Paint.Weight.LIGHT);
 
-        this.screen.widgets.section(p, "Style", x + 20, y + 91);
+        this.screen.widgets.section(p, JelloText.t("atlas.poster.style", "Style"), x + 20, y + 91);
         AtlasSettings.Style[] styles = AtlasSettings.Style.values();
         for (int i = 0; i < styles.length; i++) {
             AtlasSettings.Style style = styles[i];
@@ -255,44 +260,48 @@ final class PosterView extends View {
             if (this.thumbs[i] != null) {
                 p.image(this.thumbs[i], tx, y + 104, 79, 58, 10, Ui6Canvas.Fit.COVER, 1);
             }
-            p.mid(STYLE_NAMES[i], tx + 39.5F, y + 174, 12, on ? Style.accentText() : Style.ink2(),
+            p.mid(styleNames()[i], tx + 39.5F, y + 174, 12, on ? Style.accentText() : Style.ink2(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             this.screen.hits.add(id, tx, y + 104, 79, 78).click(() -> settings.style = style);
         }
 
-        this.screen.widgets.section(p, "Area", x + 20, y + 203);
-        this.screen.widgets.segmented(p, "poster-area", x + 20, y + 216, w - 40, 34, new String[] {"Explored", "On screen", "Around Home"},
+        this.screen.widgets.section(p, JelloText.t("atlas.poster.area", "Area"), x + 20, y + 203);
+        this.screen.widgets.segmented(p, "poster-area", x + 20, y + 216, w - 40, 34, new String[] {JelloText.t("atlas.poster.areaExplored", "Explored"), JelloText.t("atlas.poster.areaScreen", "On screen"),
+                JelloText.t("atlas.poster.areaHome", "Around Home")},
                 settings.area.ordinal(), i -> settings.area = AtlasSettings.Area.values()[i]);
         double[] area = this.area(settings);
+        String size = Math.round(area[2]) + " × " + Math.round(area[3]);
         String what = switch (settings.area) {
-            case EXPLORED -> "Everything you have explored: ";
-            case SCREEN -> "What is on screen right now: ";
-            case HOME -> "Home base and its farms: ";
+            case EXPLORED -> JelloText.t("atlas.poster.whatExplored", "Everything you have explored: {0} blocks", size);
+            case SCREEN -> JelloText.t("atlas.poster.whatScreen", "What is on screen right now: {0} blocks", size);
+            case HOME -> JelloText.t("atlas.poster.whatHome", "Home base and its farms: {0} blocks", size);
         };
-        p.mid(what + Math.round(area[2]) + " × " + Math.round(area[3]) + " blocks", x + 21, y + 264, 12, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(what, x + 21, y + 264, 12, Style.ink3(), Paint.Weight.LIGHT);
 
-        this.screen.widgets.section(p, "Size", x + 20, y + 292);
-        this.screen.widgets.segmented(p, "poster-size", x + 20, y + 306, w - 40, 34, new String[] {"A3 print", "4K wallpaper"},
+        this.screen.widgets.section(p, JelloText.t("atlas.poster.size", "Size"), x + 20, y + 292);
+        this.screen.widgets.segmented(p, "poster-size", x + 20, y + 306, w - 40, 34, new String[] {JelloText.t("atlas.poster.sizeA3", "A3 print"), JelloText.t("atlas.poster.size4k", "4K wallpaper")},
                 settings.print ? 0 : 1, i -> settings.print = i == 0);
 
-        this.screen.widgets.section(p, "Show", x + 20, y + 360);
-        this.show(p, "grid", x + 20, y + 373, "Grid", settings.posterGrid, () -> settings.posterGrid = !settings.posterGrid);
-        this.show(p, "labels", x + 192, y + 373, "Labels", settings.posterLabels, () -> settings.posterLabels = !settings.posterLabels);
-        this.show(p, "pins", x + 20, y + 415, "Pins", settings.posterPins, () -> settings.posterPins = !settings.posterPins);
-        this.show(p, "title", x + 192, y + 415, "Title block", settings.posterTitle, () -> settings.posterTitle = !settings.posterTitle);
+        this.screen.widgets.section(p, JelloText.t("atlas.poster.show", "Show"), x + 20, y + 360);
+        this.show(p, "grid", x + 20, y + 373, JelloText.t("atlas.poster.grid", "Grid"), settings.posterGrid, () -> settings.posterGrid = !settings.posterGrid);
+        this.show(p, "labels", x + 192, y + 373, JelloText.t("atlas.poster.labels", "Labels"), settings.posterLabels, () -> settings.posterLabels = !settings.posterLabels);
+        this.show(p, "pins", x + 20, y + 415, JelloText.t("atlas.poster.pins", "Pins"), settings.posterPins, () -> settings.posterPins = !settings.posterPins);
+        this.show(p, "title", x + 192, y + 415, JelloText.t("atlas.poster.titleBlock", "Title block"), settings.posterTitle, () -> settings.posterTitle = !settings.posterTitle);
 
         float foot = y + h - 92;
         p.rect(x, foot, w, 1, Style.divider());
         int pw = settings.print ? PRINT_WIDTH : SCREEN_WIDTH;
         int ph = settings.print ? PRINT_HEIGHT : SCREEN_HEIGHT;
         float lead = p.mid(pw + " × " + ph + " px", x + 20, foot + 21, 13, Style.ink(), Paint.Weight.MEDIUM);
-        String about = (settings.print ? "PNG · 300 dpi" : "PNG") + " · about " + Math.max(1, Math.round(pw * (long) ph * 0.75 / 1.0E6)) + " MB";
+        String about = (settings.print ? "PNG · 300 dpi" : "PNG") + " · "
+                + JelloText.t("atlas.poster.about", "about {0} MB", Math.max(1, Math.round(pw * (long) ph * 0.75 / 1.0E6)));
         p.mid(about, x + 33 + lead, foot + 21.5F, 13, Style.ink3(), Paint.Weight.LIGHT);
 
-        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", "Copy", Ui6Widgets.ButtonKind.TONAL, this::copy);
+        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", JelloText.t("atlas.poster.copy", "Copy"), Ui6Widgets.ButtonKind.TONAL, this::copy);
         String key = this.exportKey();
         boolean done = this.saved != null && key.equals(this.savedKey);
-        String label = this.exporting ? "Drawing…" : done ? "Saved · show file" : "Save poster";
+        String label = this.exporting ? JelloText.t("atlas.poster.drawing", "Drawing…")
+                : done ? JelloText.t("atlas.poster.savedShow", "Saved · show file") : JelloText.t("atlas.poster.save", "Save poster");
         p.push();
         if (this.exporting) {
             p.alpha(0.6F);
@@ -303,7 +312,7 @@ final class PosterView extends View {
                     if (done && file != null) {
                         ShotActions.showInFolder(file, ok -> {
                             if (!ok) {
-                                this.screen.toast("Could not open the folder");
+                                this.screen.toast(JelloText.t("atlas.poster.folderFailed", "Could not open the folder"));
                             }
                         });
                     } else {
@@ -331,15 +340,15 @@ final class PosterView extends View {
         float sh = settings.print ? sw * PRINT_HEIGHT / PRINT_WIDTH : sw * SCREEN_HEIGHT / SCREEN_WIDTH;
         float sx = x + 38;
         float sy = y + 35 + Math.max(0, (h - 70 - sh) / 2);
-        float lead = p.mid("Preview · ", sx, sy - 16, 13, Style.onDark(0.65F), Paint.Weight.LIGHT);
-        p.mid(settings.print ? "A3 print, landscape" : "4K wallpaper, 16:9", sx + lead, sy - 16, 13, Style.onAccent(), Paint.Weight.MEDIUM);
+        float lead = p.mid(JelloText.t("atlas.poster.preview", "Preview · "), sx, sy - 16, 13, Style.onDark(0.65F), Paint.Weight.LIGHT);
+        p.mid(settings.print ? JelloText.t("atlas.poster.previewA3", "A3 print, landscape") : JelloText.t("atlas.poster.preview4k", "4K wallpaper, 16:9"), sx + lead, sy - 16, 13, Style.onAccent(), Paint.Weight.MEDIUM);
         this.refresh(Math.round(sw * p.pixels()), Math.round(sh * p.pixels()));
         p.shadow(sx, sy, sw, sh, 3, Style.Elevation.POPOVER);
         p.round(sx, sy, sw, sh, 3, Style.onDark(0.08F));
         if (this.preview != null) {
             p.image(this.preview, sx, sy, sw, sh, 3, Ui6Canvas.Fit.STRETCH, 1);
         } else {
-            p.mid(this.screen.store() == null ? "Nothing explored yet" : "Drawing the preview…", sx + sw / 2, sy + sh / 2, 15,
+            p.mid(this.screen.store() == null ? JelloText.t("atlas.footer.nothing", "Nothing explored yet") : JelloText.t("atlas.poster.drawingPreview", "Drawing the preview…"), sx + sw / 2, sy + sh / 2, 15,
                     Style.onDark(0.8F), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
         }
     }
@@ -384,11 +393,11 @@ final class PosterView extends View {
         String key = this.exportKey();
         this.export(file, result -> {
             if (result == null) {
-                this.screen.toast("Could not save the poster");
+                this.screen.toast(JelloText.t("atlas.poster.saveFailed", "Could not save the poster"));
             } else {
                 this.saved = result;
                 this.savedKey = key;
-                this.screen.toast("Poster saved to your screenshots");
+                this.screen.toast(JelloText.t("atlas.poster.saved", "Poster saved to your screenshots"));
             }
         });
     }
@@ -398,9 +407,9 @@ final class PosterView extends View {
         Path temp = Path.of(System.getProperty("java.io.tmpdir"), "jello-atlas-clipboard.png");
         this.export(temp, result -> {
             if (result == null) {
-                this.screen.toast("Could not draw the poster");
+                this.screen.toast(JelloText.t("atlas.poster.drawFailed", "Could not draw the poster"));
             } else {
-                ShotActions.copyImage(result, ok -> this.screen.toast(ok ? "Poster copied" : "Could not copy the image"));
+                ShotActions.copyImage(result, ok -> this.screen.toast(ok ? JelloText.t("atlas.poster.copied", "Poster copied") : JelloText.t("atlas.poster.copyFailed", "Could not copy the image")));
             }
         });
     }

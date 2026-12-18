@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
@@ -319,12 +320,12 @@ final class AiGoToView extends View {
                 this.leaving(() -> this.screen.addWaypoint(pos, dim.dim()))));
         // the Atlas's own entries stay, after Jello AI's
         RouteSession route = this.screen.atlas.route();
-        items.add(new Item("route", route.isEmpty() ? "Route here" : "Add stop here", null, false, false, this.leaving(() ->
-                this.screen.addStop(new RouteSession.Stop("Stop " + Math.max(1, route.stops().size()), dim.dim(), pos, Style.accent())))));
+        items.add(new Item("route", route.isEmpty() ? t("atlas.menu.routeHere", "Route here") : t("atlas.menu.addStopHere", "Add stop here"), null, false, false, this.leaving(() ->
+                this.screen.addStop(new RouteSession.Stop(t("atlas.map.stopN", "Stop {0}", Math.max(1, route.stops().size())), dim.dim(), pos, Style.accent())))));
         if (AtlasParty.active()) {
-            items.add(new Item("ping", "Ping here", null, false, false, this.leaving(() -> this.screen.ping(pos, dim.dim()))));
-            items.add(new Item("share", "Share with party", null, false, false, this.leaving(() -> this.screen.share(
-                    Waypoint.create("Shared spot", pos, dim.dim(), Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL)))));
+            items.add(new Item("ping", t("atlas.menu.pingHere", "Ping here"), null, false, false, this.leaving(() -> this.screen.ping(pos, dim.dim()))));
+            items.add(new Item("share", t("atlas.menu.shareWithParty", "Share with party"), null, false, false, this.leaving(() -> this.screen.share(
+                    Waypoint.create(t("atlas.map.sharedSpot", "Shared spot"), pos, dim.dim(), Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL)))));
         }
 
         items.add(new Item("copy", t("ai.atlas.copy", "Copy coordinates"), null, false, false,

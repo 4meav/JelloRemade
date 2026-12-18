@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.data.TerrainSampler;
 import com.mentalfrostbyte.jello.atlas.render.AtlasRaster;
@@ -24,19 +25,19 @@ final class NetherView extends View {
 
     @Override
     String subtitle() {
-        return "Nether";
+        return JelloText.t("atlas.dimension.nether", "Nether");
     }
 
     @Override
     void side(Paint p, float x, float y, float w, float h) {
-        SideParts.title(p, x, y, "Nether", "Below the roof", Style.portal(0.14F), Style.portalText());
+        SideParts.title(p, x, y, JelloText.t("atlas.dimension.nether", "Nether"), JelloText.t("atlas.nether.belowRoof", "Below the roof"), Style.portal(0.14F), Style.portalText());
         SideParts.dimensionChips(this.screen, p, x, y + 66);
         List<RouteSession.Portal> portals = RouteSession.portals();
         p.icon("portal", x + 20, y + 101, 13, Style.ink3(), 2);
-        this.screen.widgets.section(p, "Linked portals · " + portals.size(), x + 40, y + 108);
+        this.screen.widgets.section(p, JelloText.t("atlas.nether.linkedPortals", "Linked portals · {0}", portals.size()), x + 40, y + 108);
         float at = y + 119;
         if (portals.isEmpty()) {
-            p.mid("Walk through a portal and it shows up here.", x + 20, at + 14, 12, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.nether.walkThrough", "Walk through a portal and it shows up here."), x + 20, at + 14, 12, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         for (int i = 0; i < Math.min(3, portals.size()); i++) {
@@ -72,7 +73,7 @@ final class NetherView extends View {
     /** With no route planned, the Nether's waypoints. */
     private void waypoints(Paint p, float x, float top, float w, float h) {
         List<Waypoint> waypoints = this.screen.waypoints(Level.NETHER);
-        this.screen.widgets.section(p, "Waypoints · " + waypoints.size(), x + 20, top + 10);
+        this.screen.widgets.section(p, JelloText.t("atlas.nether.waypoints", "Waypoints · {0}", waypoints.size()), x + 20, top + 10);
         float at = top + 22;
         for (Waypoint waypoint : waypoints) {
             if (at + 40 > top + h) {
@@ -91,7 +92,7 @@ final class NetherView extends View {
             at += 40;
         }
         if (waypoints.isEmpty()) {
-            p.mid("Right-click the map to add one.", x + 20, at + 10, 12, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.home.rightClickAdd", "Right-click the map to add one."), x + 20, at + 10, 12, Style.ink3(), Paint.Weight.LIGHT);
         }
     }
 
@@ -100,7 +101,7 @@ final class NetherView extends View {
         p.round(x, y, w, h, 14, Style.card());
         RouteSession.Stop target = route.stops().get(route.stops().size() - 1);
         p.mid(p.fit(target.name(), 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 26, 17, Style.ink(), Paint.Weight.LIGHT);
-        String eta = "ETA " + AtlasScreen.clock(route.totalSeconds());
+        String eta = JelloText.t("atlas.nether.eta", "ETA {0}", AtlasScreen.clock(route.totalSeconds()));
         float ew = p.textWidth(eta, 12, Paint.Weight.MEDIUM) + 22;
         p.round(x + w - 14 - ew, y + 14, ew, 24, 12, Style.accent(0.12F));
         p.mid(eta, x + w - 14 - ew / 2, y + 26, 12, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
@@ -126,24 +127,25 @@ final class NetherView extends View {
             float bottom = y + h;
             p.rect(x + 14, bottom - 50, w - 28, 1, Style.divider());
             p.icon("bolt", x + 14, bottom - 36, 13, Style.success(), 2);
-            String amount = saved >= 90 ? Math.round(saved / 60) + " min" : Math.round(saved) + " s";
-            float lead = p.mid("Saves about ", x + 36, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
+            String amount = saved >= 90 ? JelloText.t("atlas.nether.minutes", "{0} min", Math.round(saved / 60))
+                    : JelloText.t("atlas.nether.seconds", "{0} s", Math.round(saved));
+            float lead = p.mid(JelloText.t("atlas.nether.savesAbout", "Saves about "), x + 36, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
             float bold = p.mid(amount, x + 36 + lead, bottom - 34, 12, Style.ink(), Paint.Weight.MEDIUM);
-            p.mid(" against walking it", x + 36 + lead + bold, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
-            p.mid("in the Overworld", x + 36, bottom - 18, 12, Style.ink2(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.nether.againstWalking", " against walking it"), x + 36 + lead + bold, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.nether.inOverworld", "in the Overworld"), x + 36, bottom - 18, 12, Style.ink2(), Paint.Weight.LIGHT);
         }
     }
 
     private void footer(Paint p, RouteSession route, float x, float y, float w) {
         boolean baritone = W2Services.hasBaritone();
-        String text = baritone ? "Baritone ready" : "Guide only";
+        String text = baritone ? JelloText.t("atlas.nether.baritoneReady", "Baritone ready") : JelloText.t("atlas.nether.guideOnly", "Guide only");
         float cw = p.textWidth(text, 13, Paint.Weight.LIGHT) + 34;
         p.round(x + 14, y + 3, cw, 28, 14, baritone ? Style.success(0.16F) : Style.wash(0.08F));
         p.circle(x + 28, y + 17, 3.5F, baritone ? Style.success() : Style.ink3());
         p.mid(text, x + 37, y + 17, 13, baritone ? Style.successText() : Style.ink2(), Paint.Weight.LIGHT);
         if (!route.isEmpty()) {
             this.screen.widgets.button(p, "nether-go", x + w - 89, y, 75, 34, route.isGoing() ? "stop" : "play",
-                    route.isGoing() ? "Stop" : "Go", route.isGoing() ? Ui6Widgets.ButtonKind.DANGER : Ui6Widgets.ButtonKind.PRIMARY, () -> {
+                    route.isGoing() ? JelloText.t("atlas.screen.stop", "Stop") : JelloText.t("atlas.nether.go", "Go"), route.isGoing() ? Ui6Widgets.ButtonKind.DANGER : Ui6Widgets.ButtonKind.PRIMARY, () -> {
                         if (route.isGoing()) {
                             route.stop();
                         } else if (!route.go() && route.problem() != null) {
@@ -162,8 +164,8 @@ final class NetherView extends View {
         map.draw(p, x, y, w, h, options);
 
         // the band the Nether is mapped in
-        String lead = "Slice Y " + TerrainSampler.NETHER_BOTTOM + "–" + TerrainSampler.NETHER_TOP;
-        String rest = "· mapped below the roof";
+        String lead = JelloText.t("atlas.nether.sliceBand", "Slice Y {0}–{1}", TerrainSampler.NETHER_BOTTOM, TerrainSampler.NETHER_TOP);
+        String rest = JelloText.t("atlas.nether.mappedBelowRoof", "· mapped below the roof");
         float lw = p.textWidth(lead, 13, Paint.Weight.MEDIUM);
         float total = 36 + lw + 6 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         float left = x + (w - total) / 2;
@@ -242,7 +244,7 @@ final class NetherView extends View {
         }
         p.pop();
         p.round(x + 10, y + 10, 100, 22, 11, Style.card(0.93F));
-        p.mid("Overworld · ×8", x + 60, y + 21, 12, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.mid(JelloText.t("atlas.nether.overworldX8", "Overworld · ×8"), x + 60, y + 21, 12, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         for (RouteSession.Portal portal : portals) {
             float ox = (float) (x + INSET_W / 2 + (portal.overworld().getX() - cx) * zoom);
             float oy = (float) (y + INSET_H / 2 + (portal.overworld().getZ() - cz) * zoom);
@@ -294,8 +296,8 @@ final class NetherView extends View {
             bx = (int) Math.floor(this.screen.camera.x);
             bz = (int) Math.floor(this.screen.camera.z);
         }
-        String nether = "Nether X " + AtlasScreen.number(bx) + "   Z " + AtlasScreen.number(bz);
-        String overworld = "= Overworld " + AtlasScreen.number(bx * 8) + ", " + AtlasScreen.number(bz * 8);
+        String nether = JelloText.t("atlas.nether.netherXZ", "Nether X {0}   Z {1}", AtlasScreen.number(bx), AtlasScreen.number(bz));
+        String overworld = JelloText.t("atlas.nether.overworldEq", "= Overworld {0}, {1}", AtlasScreen.number(bx * 8), AtlasScreen.number(bz * 8));
         float nw = p.textWidth(nether, 13, Paint.Weight.LIGHT);
         float ow = p.textWidth(overworld, 13, Paint.Weight.LIGHT);
         this.screen.widgets.pill(p, left, bottom - 28, nw + ow + 43, 28);

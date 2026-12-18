@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
@@ -31,7 +32,7 @@ final class PartyView extends View {
 
     @Override
     String subtitle() {
-        return "Party";
+        return JelloText.t("atlas.party.title", "Party");
     }
 
     @Override
@@ -54,12 +55,12 @@ final class PartyView extends View {
     void ping(BlockPos pos, ResourceKey<Level> dimension) {
         AtlasPartyFeed feed = feed();
         if (feed == null) {
-            this.screen.toast("Join a party to ping the map");
+            this.screen.toast(JelloText.t("atlas.party.joinToPing", "Join a party to ping the map"));
             return;
         }
         AtlasPartyFeed.Ping ping = feed.ping(pos, dimension, AtlasPings.kind());
         if (ping == null) {
-            this.screen.toast("Could not ping right now");
+            this.screen.toast(JelloText.t("atlas.party.pingFailed", "Could not ping right now"));
             return;
         }
         this.mine = ping;
@@ -73,31 +74,31 @@ final class PartyView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         AtlasPartyFeed feed = feed();
         if (feed == null) {
-            SideParts.title(p, x, y, "Party", "Offline", Style.wash(0.08F), Style.ink2());
-            p.mid("You are not in a party.", x + 20, y + 80, 15, Style.ink(), Paint.Weight.MEDIUM);
-            p.mid("In a party you see each other on the", x + 20, y + 104, 13, Style.ink3(), Paint.Weight.LIGHT);
-            p.mid("Atlas, share pins and ping places.", x + 20, y + 121, 13, Style.ink3(), Paint.Weight.LIGHT);
+            SideParts.title(p, x, y, JelloText.t("atlas.party.title", "Party"), JelloText.t("atlas.party.offline", "Offline"), Style.wash(0.08F), Style.ink2());
+            p.mid(JelloText.t("atlas.party.notIn", "You are not in a party."), x + 20, y + 80, 15, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid(JelloText.t("atlas.party.notIn2", "In a party you see each other on the"), x + 20, y + 104, 13, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.party.notIn3", "Atlas, share pins and ping places."), x + 20, y + 121, 13, Style.ink3(), Paint.Weight.LIGHT);
             AtlasPartyFeed idle = AtlasParty.current();
             if (idle != null) {
-                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", "Invite", Ui6Widgets.ButtonKind.PRIMARY,
+                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", JelloText.t("atlas.party.invite", "Invite"), Ui6Widgets.ButtonKind.PRIMARY,
                         idle::invite);
             }
             SideParts.footer(this.screen, p, x, y, w, h);
             return;
         }
         List<AtlasPartyFeed.Member> members = online(feed);
-        SideParts.title(p, x, y, "Party", members.size() + " online", Style.success(0.14F), Style.successText());
-        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", "Invite", Ui6Widgets.ButtonKind.PRIMARY,
+        SideParts.title(p, x, y, JelloText.t("atlas.party.title", "Party"), JelloText.t("atlas.party.online", "{0} online", members.size()), Style.success(0.14F), Style.successText());
+        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", JelloText.t("atlas.party.invite", "Invite"), Ui6Widgets.ButtonKind.PRIMARY,
                 feed::invite);
 
         int overworld = (int) members.stream().filter(m -> m.dimension().equals(Level.OVERWORLD)).count();
         int nether = (int) members.stream().filter(m -> m.dimension().equals(Level.NETHER)).count();
         float cx = x + 20;
-        cx += this.screen.widgets.chip(p, "party-all", cx, y + 66, 26, "Everyone", Integer.toString(members.size()), this.filter == null,
+        cx += this.screen.widgets.chip(p, "party-all", cx, y + 66, 26, JelloText.t("atlas.party.everyone", "Everyone"), Integer.toString(members.size()), this.filter == null,
                 Style.accent(), Style.card(), () -> this.filter = null) + 6;
-        cx += this.screen.widgets.chip(p, "party-ow", cx, y + 66, 26, "Overworld", Integer.toString(overworld),
+        cx += this.screen.widgets.chip(p, "party-ow", cx, y + 66, 26, JelloText.t("atlas.dimension.overworld", "Overworld"), Integer.toString(overworld),
                 Level.OVERWORLD.equals(this.filter), Style.accent(), Style.card(), () -> this.filter = Level.OVERWORLD) + 6;
-        this.screen.widgets.chip(p, "party-nether", cx, y + 66, 26, "Nether", Integer.toString(nether), Level.NETHER.equals(this.filter),
+        this.screen.widgets.chip(p, "party-nether", cx, y + 66, 26, JelloText.t("atlas.dimension.nether", "Nether"), Integer.toString(nether), Level.NETHER.equals(this.filter),
                 Style.portal(), Style.card(), () -> this.filter = Level.NETHER);
 
         List<AtlasPartyFeed.Member> listed = members.stream()
@@ -120,13 +121,13 @@ final class PartyView extends View {
             at += ROW;
         }
         if (listed.isEmpty()) {
-            p.mid("Nobody here right now.", x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.party.nobody", "Nobody here right now."), x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         at = AtlasPings.list(this.screen, p, feed, members, x, at, w, top, height, amount -> this.scroll -= (float) amount * ROW);
         if (!shared.isEmpty()) {
             p.icon("folder", x + 21, at + 11, 13, Style.ink3(), 2);
-            this.screen.widgets.section(p, "Shared with party · " + shared.size(), x + 40, at + 18);
+            this.screen.widgets.section(p, JelloText.t("atlas.home.sharedWithParty", "Shared with party · {0}", shared.size()), x + 40, at + 18);
             float hx = x + w - 21 - 12;
             for (int i = Math.min(3, members.size()) - 1; i >= 0; i--) {
                 this.smallHead(p, members.get(i), hx - 16, at + 10, 16);
@@ -144,9 +145,9 @@ final class PartyView extends View {
         p.rect(x, footer, w, 1, Style.divider());
         p.round(x + 20, footer + 13, 30, 30, 9, Style.accent(0.14F));
         p.icon("share", x + 27, footer + 20, 16, Style.accentText(), 2);
-        float lead = p.mid("Live party", x + 61, footer + 21, 12.5F, Style.ink(), Paint.Weight.MEDIUM);
-        p.mid(" via " + feed.providerName(), x + 61 + lead, footer + 21, 12.5F, Style.ink(), Paint.Weight.LIGHT);
-        p.mid("Only members see pings and shared pins", x + 61, footer + 37, 11, Style.ink3(), Paint.Weight.LIGHT);
+        float lead = p.mid(JelloText.t("atlas.party.live", "Live party"), x + 61, footer + 21, 12.5F, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(JelloText.t("atlas.party.via", " via {0}", feed.providerName()), x + 61 + lead, footer + 21, 12.5F, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.party.onlyMembers", "Only members see pings and shared pins"), x + 61, footer + 37, 11, Style.ink3(), Paint.Weight.LIGHT);
     }
 
     private void smallHead(Paint p, AtlasPartyFeed.Member member, float x, float y, float size) {
@@ -169,7 +170,7 @@ final class PartyView extends View {
         p.mid(p.fit(line, 12, Paint.Weight.LIGHT, w - 130), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
         if (member.dimension().equals(Level.NETHER)) {
             p.round(x + w - 68, y + 13, 48, 20, 10, Style.portal(0.16F));
-            p.mid("Nether", x + w - 44, y + 23, 11.5F, Style.portalText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            p.mid(JelloText.t("atlas.dimension.nether", "Nether"), x + w - 44, y + 23, 11.5F, Style.portalText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         } else {
             Double distance = this.screen.distanceTo(member.pos(), member.dimension());
             if (distance != null) {
@@ -198,7 +199,7 @@ final class PartyView extends View {
             this.smallHead(p, owner, x + 38, y + 26, 15);
         }
         p.mid(p.fit(waypoint.name(), 15, Paint.Weight.MEDIUM, w - 130), x + 61, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
-        p.mid("by " + entry.ownerName(), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.home.by", "by {0}", entry.ownerName()), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
         Double distance = this.screen.distanceTo(waypoint.pos(), waypoint.dim());
         if (distance != null) {
             p.mid(AtlasScreen.meters(distance), x + w - 20, y + ROW / 2, 13, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
@@ -234,7 +235,7 @@ final class PartyView extends View {
         this.partyPill(p, members, x + 16, y + 16);
         this.sentPill(p, feed, x, y, w);
         this.pingCard(p, feed, x + w - 28, y + h - 62);
-        map.coords(p, x + 16, y + h - 16, "Ping target");
+        map.coords(p, x + 16, y + h - 16, JelloText.t("atlas.party.pingTarget", "Ping target"));
     }
 
     /** A little face on each shared pin. */
@@ -317,15 +318,16 @@ final class PartyView extends View {
     private void partyPill(Paint p, List<AtlasPartyFeed.Member> members, float x, float y) {
         int heads = Math.min(4, members.size());
         float stack = heads == 0 ? 0 : 20 + (heads - 1) * 15;
-        String note = "· " + members.size() + " online";
-        float pw = p.textWidth("Party", 14, Paint.Weight.MEDIUM);
+        String note = "· " + JelloText.t("atlas.party.online", "{0} online", members.size());
+        String partyText = JelloText.t("atlas.party.title", "Party");
+        float pw = p.textWidth(partyText, 14, Paint.Weight.MEDIUM);
         float w = stack + pw + p.textWidth(note, 13, Paint.Weight.LIGHT) + 42;
         this.screen.widgets.pill(p, x, y, w, 34);
         for (int i = 0; i < heads; i++) {
             this.smallHead(p, members.get(i), x + 9 + i * 15, y + 7, 20);
         }
         float left = x + 9 + stack + 9;
-        p.mid("Party", left, y + 17, 14, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(partyText, left, y + 17, 14, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(note, left + pw + 8, y + 17.5F, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 
@@ -341,13 +343,15 @@ final class PartyView extends View {
             return;
         }
         long left = Math.max(0, (live.expiresAtMillis() - System.currentTimeMillis() + 999) / 1000);
-        String text = "Pinged for " + this.minePlayers + (this.minePlayers == 1 ? " player" : " players") + " · fades in " + left + " s";
+        String text = this.minePlayers == 1
+                ? JelloText.t("atlas.party.pingedForOne", "Pinged for {0} player · fades in {1} s", this.minePlayers, left)
+                : JelloText.t("atlas.party.pingedForMany", "Pinged for {0} players · fades in {1} s", this.minePlayers, left);
         float tw = p.textWidth(text, 13, Paint.Weight.LIGHT);
         float total = tw + 92;
         float at = x + (w - total) / 2;
         this.screen.widgets.pill(p, at, y + 58, total, 36);
         p.mid(text, at + 15, y + 76, 13, Style.ink(), Paint.Weight.LIGHT);
-        this.screen.widgets.tinted(p, "party-undo", at + total - 66, y + 62, 58, 28, null, "Undo", Style.accent(0.12F), Style.accentText(),
+        this.screen.widgets.tinted(p, "party-undo", at + total - 66, y + 62, 58, 28, null, JelloText.t("atlas.party.undo", "Undo"), Style.accent(0.12F), Style.accentText(),
                 () -> {
                     feed.undoPing(id);
                     this.mine = null;
@@ -362,9 +366,9 @@ final class PartyView extends View {
         float x = right - 382;
         this.screen.hits.block("party-card", x, y, 382, 46);
         this.screen.widgets.pill(p, x, y, 382, 46);
-        p.mid("Right-click the map to ping.", x + 19, y + 15, 12.5F, Style.ink(), Paint.Weight.LIGHT);
-        p.mid("Party members see it for 10 s.", x + 19, y + 31, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
-        this.screen.widgets.tinted(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(),
+        p.mid(JelloText.t("atlas.party.rightClickPing", "Right-click the map to ping."), x + 19, y + 15, 12.5F, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.party.seeIt", "Party members see it for 10 s."), x + 19, y + 31, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
+        this.screen.widgets.tinted(p, "party-ping", x + 258, y + 6, 121, 34, "ping", JelloText.t("atlas.menu.pingHere", "Ping here"), Style.accent(), Style.onAccent(),
                 this::pingHere);
     }
 
