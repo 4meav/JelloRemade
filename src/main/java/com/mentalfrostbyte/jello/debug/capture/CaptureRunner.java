@@ -753,6 +753,11 @@ public final class CaptureRunner {
                 LOGGER.info("[capture] {}", arg);
                 return false;
             }
+            case "language" -> {
+                // language <tag>|same|settings <Category>|list|cuts <shot>: translation overflow checks (LanguageCapture)
+                LanguageCapture.run(arg);
+                return false;
+            }
             case "ui6" -> {
                 // ui6 hud on|off | ui6 sample open|close | ui6 scale <units per px, 0 = follow GUI scale> (Jello UI 6 proof)
                 // ui6 style 5|6 (the player's choice, saved) | ui6 glass clear|tinted | ui6 editor (the HUD editor)

@@ -167,8 +167,8 @@ final class StorageView extends View {
     private static List<String> wrap(Paint p, String text, float size, Paint.Weight weight, float width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (!line.isEmpty() && p.textWidth(next, size, weight) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

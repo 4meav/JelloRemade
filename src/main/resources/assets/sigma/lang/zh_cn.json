@@ -1,0 +1,17 @@
+{
+	"key.category.sigma.jello": "Jello",
+	"key.category.sigma.studio": "Jello Studio",
+	"key.category.sigma.jello_ai": "Jello AI",
+	"key.sigma.emote_wheel": "表情轮盘",
+	"key.sigma.ai.hub": "打开 Jello AI",
+	"key.sigma.ai.go": "前往我看着的地方",
+	"key.sigma.ai.mine": "挖掘这种方块",
+	"key.sigma.ai.pause": "暂停或继续",
+	"key.sigma.ai.stop": "停止",
+	"key.sigma.ai.path": "在世界中显示路径",
+	"key.sigma.ai.next": "下一个任务",
+	"key.sigma.studio_save": "保存即时回放",
+	"key.sigma.studio_open": "打开 Jello Studio",
+	"key.sigma.jello_friends": "Jello 好友",
+	"key.sigma.orbit_ping": "Orbit 标记"
+}

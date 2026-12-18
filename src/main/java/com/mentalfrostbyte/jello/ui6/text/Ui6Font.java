@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.ui6.text;
 
+import com.mentalfrostbyte.jello.i18n.FallbackFonts;
+import com.mentalfrostbyte.jello.i18n.MinecraftGlyphs;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Gc;
@@ -17,6 +19,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
@@ -42,6 +45,10 @@ import java.util.Map;
  *
  * <p>Layout is advance widths with kerning from the font. Measuring ({@link #width}) does not touch the GPU, so layout
  * can run anywhere.
+ *
+ * <p>Letters the TTF lacks (Chinese, Japanese, some Polish and Cyrillic in the medium face) come from
+ * {@link FallbackFonts}, the system font closest to it for that script and weight, or Minecraft's own unifont when the
+ * system has none. A language change that moves Japanese first or last drops the atlases ({@link Atlas#generation}).
  */
 public final class Ui6Font {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -57,10 +64,11 @@ public final class Ui6Font {
 
     private final String key;
     private final Font base;
-    private final Font fallback = new Font(Font.DIALOG, Font.PLAIN, 1);
+    private final FallbackFonts.Weight weight;
 
     private Ui6Font(Ui6Tokens.FontSpec spec) {
         this.key = spec.file();
+        this.weight = FallbackFonts.weightOf(spec.weight());
         Font loaded;
         try (InputStream in = Ui6Font.class.getClassLoader().getResourceAsStream("assets/sigma/gui/font/" + spec.file())) {
             if (in == null) {
@@ -149,8 +157,8 @@ public final class Ui6Font {
         List<String> lines = new ArrayList<>();
         for (String paragraph : text.split("\n", -1)) {
             String line = "";
-            for (String word : paragraph.split(" ")) {
-                String longer = line.isEmpty() ? word : line + " " + word;
+            for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(paragraph)) {
+                String longer = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
                 if (this.width(longer, size, unit) <= maxWidth) {
                     line = longer;
                     continue;
@@ -188,6 +196,7 @@ public final class Ui6Font {
 
     /** The glyphs of {@code text} at {@code px} pixels, uploading what is missing. Render thread. */
     public Run layout(String text, int px) {
+        com.mentalfrostbyte.jello.i18n.CutText.drawn(text);
         return this.atlas(px).run(text);
     }
 
@@ -195,6 +204,11 @@ public final class Ui6Font {
         String atlasKey = this.key + "@" + px;
         synchronized (ATLASES) {
             Atlas atlas = ATLASES.get(atlasKey);
+            if (atlas != null && atlas.generation != FallbackFonts.generation()) {
+                ATLASES.remove(atlasKey);
+                atlas.retire();
+                atlas = null;
+            }
             if (atlas == null) {
                 atlas = new Atlas(this, px);
                 ATLASES.put(atlasKey, atlas);
@@ -273,6 +287,9 @@ public final class Ui6Font {
         private final Ui6Font owner;
         private final int px;
         private final Font font;
+        /** {@link FallbackFonts#generation()} when made: its fallback glyphs are from that language's fonts. */
+        final int generation = FallbackFonts.generation();
+        private final Map<Font, Font> fallbacks = new HashMap<>();
         private final int ascent;
         private final int lineHeight;
         private final Map<Integer, Float> advances = new HashMap<>();
@@ -293,12 +310,14 @@ public final class Ui6Font {
             this.lineHeight = this.ascent + (int) Math.ceil(lm.getDescent());
         }
 
-        private Font fontFor(int cp) {
+        /** The font that draws {@code cp} at this size: the TTF, a system font, or null for Minecraft's own glyph. */
+        private @Nullable Font fontFor(int cp) {
             if (this.font.canDisplay(cp)) {
                 return this.font;
             }
 
-            return this.owner.fallback.deriveFont((float) this.px);
+            Font fallback = FallbackFonts.forCodePoint(cp, this.owner.weight);
+            return fallback == null ? null : this.fallbacks.computeIfAbsent(fallback, f -> f.deriveFont((float) this.px));
         }
 
         float advance(int cp) {
@@ -309,7 +328,13 @@ public final class Ui6Font {
 
             float advance;
             try {
-                GlyphVector gv = this.fontFor(cp).createGlyphVector(FRC, new String(Character.toChars(cp)));
+                Font font = this.fontFor(cp);
+                if (font == null) {
+                    advance = MinecraftGlyphs.advance(cp, this.px);
+                    this.advances.put(cp, advance);
+                    return advance;
+                }
+                GlyphVector gv = font.createGlyphVector(FRC, new String(Character.toChars(cp)));
                 advance = gv.getNumGlyphs() > 0 ? gv.getGlyphMetrics(0).getAdvanceX() : this.px * 0.5F;
             } catch (RuntimeException e) {
                 advance = this.px * 0.5F;
@@ -436,8 +461,17 @@ public final class Ui6Font {
         }
 
         private Glyph rasterise(int cp) {
-            GlyphVector gv = this.fontFor(cp).createGlyphVector(FRC, new String(Character.toChars(cp)));
-            Rectangle bounds = gv.getPixelBounds(FRC, 0.0F, 0.0F);
+            Font font = this.fontFor(cp);
+            GlyphVector gv = null;
+            Shape minecraft = null;
+            Rectangle bounds;
+            if (font != null) {
+                gv = font.createGlyphVector(FRC, new String(Character.toChars(cp)));
+                bounds = gv.getPixelBounds(FRC, 0.0F, 0.0F);
+            } else {
+                minecraft = MinecraftGlyphs.outline(cp, this.px);
+                bounds = minecraft == null ? new Rectangle() : minecraft.getBounds();
+            }
             if (bounds.width <= 0 || bounds.height <= 0) {
                 return Glyph.EMPTY;
             }
@@ -453,7 +487,12 @@ public final class Ui6Font {
                 g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
                 g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 g.setColor(Color.WHITE);
-                g.drawGlyphVector(gv, pad - bounds.x, pad - bounds.y);
+                if (gv != null) {
+                    g.drawGlyphVector(gv, pad - bounds.x, pad - bounds.y);
+                } else {
+                    g.translate(pad - bounds.x, pad - bounds.y);
+                    g.fill(minecraft);
+                }
             } finally {
                 g.dispose();
             }

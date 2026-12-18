@@ -41,8 +41,22 @@ class JelloTextTest {
     @Test
     void aLanguageWithoutAFileShowsEnglish() {
         JelloText.reset("pl");
+        JelloText.useTable(JelloLanguage.POLISH, Map.of());
         assertEquals("Settings", JelloText.t("settings.title", "Settings"));
         assertEquals(0.0F, JelloText.translated(JelloLanguage.POLISH));
+    }
+
+    @Test
+    void aReviewGoesStaleWhenTheEnglishChanges() {
+        JelloText.reset("de");
+        JelloText.useTable(JelloLanguage.ENGLISH, Map.of("a", "Play", "b", "Settings", "c", "Close", "d", "Open"));
+        JelloText.useReviews(JelloLanguage.GERMAN, Map.of("a", JelloText.englishHash("Play"), "b", JelloText.englishHash("Old settings"),
+                "gone", JelloText.englishHash("Gone")));
+        // "a" still matches; "b" was checked against older English; "gone" is no longer a key.
+        assertEquals(0.25F, JelloText.reviewed(JelloLanguage.GERMAN));
+        assertEquals(1.0F, JelloText.reviewed(JelloLanguage.ENGLISH));
+        // The launcher's hash, so one review workflow fits both.
+        assertEquals("811c9dc5", JelloText.englishHash(""));
     }
 
     @Test

@@ -671,6 +671,12 @@ public class JelloSettingsScreen extends Screen {
         return JelloText.t("settings.language.sameAs", "Same as Minecraft · {0}", shown.nativeName());
     }
 
+    /** Dev (capture runner): this screen on Interface with the language choice open. */
+    public void devOpenLanguages() {
+        this.showCategory(this.categoryIndex("Interface"));
+        this.openLanguages(false);
+    }
+
     /** Shows the language choice in place of Interface's rows; {@code fade}: with the category fade. */
     private void openLanguages(boolean fade) {
         this.interfaceCategory.sub = this.languages;

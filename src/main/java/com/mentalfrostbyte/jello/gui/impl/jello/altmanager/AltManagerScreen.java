@@ -388,8 +388,8 @@ public class AltManagerScreen extends Screen {
     private static List<String> wrap(String text, int width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String candidate = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (!line.isEmpty() && ResourceRegistry.JelloLightFont20.getWidth(candidate) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

@@ -1,0 +1,17 @@
+{
+	"key.category.sigma.jello": "Jello",
+	"key.category.sigma.studio": "Jello Studio",
+	"key.category.sigma.jello_ai": "Jello AI",
+	"key.sigma.emote_wheel": "エモートホイール",
+	"key.sigma.ai.hub": "Jello AI を開く",
+	"key.sigma.ai.go": "見ている場所へ移動",
+	"key.sigma.ai.mine": "この種類のブロックを採掘",
+	"key.sigma.ai.pause": "一時停止／再開",
+	"key.sigma.ai.stop": "停止",
+	"key.sigma.ai.path": "ワールドに経路を表示",
+	"key.sigma.ai.next": "次の作業",
+	"key.sigma.studio_save": "インスタントリプレイを保存",
+	"key.sigma.studio_open": "Jello Studio を開く",
+	"key.sigma.jello_friends": "Jello フレンド",
+	"key.sigma.orbit_ping": "Orbit ピン"
+}

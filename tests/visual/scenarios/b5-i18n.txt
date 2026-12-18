@@ -1,0 +1,1071 @@
+# Translations (lane b5-l-i18n): Jello's main screens in each of its nine languages, Jello 6 style. After each shot
+# "language cuts <shot>" logs every text drawn cut short with an ellipsis since the shot before, as
+# "[capture] cut <shot>: <text>" in client.log. Run at 1920x1080 GUI scale 2 and at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+language en
+language cuts start
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 9000
+enable TabGUI
+enable ActiveMods
+language cuts setup
+# ---- en
+language en
+open none
+frames 5
+capture-on ProgressScreen 8 en-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 en-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts en-loading
+open switch
+run 1200
+frames 2
+capture en-mode
+language cuts en-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture en-clickgui
+language cuts en-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture en-settings-screens
+language cuts en-settings-screens
+language settings Interface
+run 900
+frames 2
+capture en-settings-interface
+language cuts en-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture en-settings-notifications
+language cuts en-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture en-settings-performance
+language cuts en-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture en-settings-visuals
+language cuts en-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture en-settings-plugins
+language cuts en-settings-plugins
+language settings About
+run 900
+frames 2
+capture en-settings-about
+language cuts en-settings-about
+language list
+run 900
+frames 2
+capture en-settings-language
+language cuts en-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture en-ai-hub
+language cuts en-ai-hub
+ai fake mining
+frames 30
+capture en-ai-hub-mining
+language cuts en-ai-hub-mining
+ai open goto
+frames 30
+capture en-ai-goto
+language cuts en-ai-goto
+ai open mine
+frames 30
+capture en-ai-mine
+language cuts en-ai-mine
+ai open settings 0
+frames 30
+capture en-ai-settings
+language cuts en-ai-settings
+open none
+ai fake goto
+frames 30
+capture en-hud-card
+language cuts en-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture en-toast
+language cuts en-toast
+ai fake idle
+atlas open home
+frames 40
+capture en-atlas
+language cuts en-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture en-wardrobe
+language cuts en-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture en-spotlight
+language cuts en-spotlight
+open none
+frames 5
+# ---- de
+language de
+open none
+frames 5
+capture-on ProgressScreen 8 de-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 de-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts de-loading
+open switch
+run 1200
+frames 2
+capture de-mode
+language cuts de-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture de-clickgui
+language cuts de-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture de-settings-screens
+language cuts de-settings-screens
+language settings Interface
+run 900
+frames 2
+capture de-settings-interface
+language cuts de-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture de-settings-notifications
+language cuts de-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture de-settings-performance
+language cuts de-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture de-settings-visuals
+language cuts de-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture de-settings-plugins
+language cuts de-settings-plugins
+language settings About
+run 900
+frames 2
+capture de-settings-about
+language cuts de-settings-about
+language list
+run 900
+frames 2
+capture de-settings-language
+language cuts de-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture de-ai-hub
+language cuts de-ai-hub
+ai fake mining
+frames 30
+capture de-ai-hub-mining
+language cuts de-ai-hub-mining
+ai open goto
+frames 30
+capture de-ai-goto
+language cuts de-ai-goto
+ai open mine
+frames 30
+capture de-ai-mine
+language cuts de-ai-mine
+ai open settings 0
+frames 30
+capture de-ai-settings
+language cuts de-ai-settings
+open none
+ai fake goto
+frames 30
+capture de-hud-card
+language cuts de-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture de-toast
+language cuts de-toast
+ai fake idle
+atlas open home
+frames 40
+capture de-atlas
+language cuts de-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture de-wardrobe
+language cuts de-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture de-spotlight
+language cuts de-spotlight
+open none
+frames 5
+# ---- es
+language es
+open none
+frames 5
+capture-on ProgressScreen 8 es-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 es-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts es-loading
+open switch
+run 1200
+frames 2
+capture es-mode
+language cuts es-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture es-clickgui
+language cuts es-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture es-settings-screens
+language cuts es-settings-screens
+language settings Interface
+run 900
+frames 2
+capture es-settings-interface
+language cuts es-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture es-settings-notifications
+language cuts es-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture es-settings-performance
+language cuts es-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture es-settings-visuals
+language cuts es-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture es-settings-plugins
+language cuts es-settings-plugins
+language settings About
+run 900
+frames 2
+capture es-settings-about
+language cuts es-settings-about
+language list
+run 900
+frames 2
+capture es-settings-language
+language cuts es-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture es-ai-hub
+language cuts es-ai-hub
+ai fake mining
+frames 30
+capture es-ai-hub-mining
+language cuts es-ai-hub-mining
+ai open goto
+frames 30
+capture es-ai-goto
+language cuts es-ai-goto
+ai open mine
+frames 30
+capture es-ai-mine
+language cuts es-ai-mine
+ai open settings 0
+frames 30
+capture es-ai-settings
+language cuts es-ai-settings
+open none
+ai fake goto
+frames 30
+capture es-hud-card
+language cuts es-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture es-toast
+language cuts es-toast
+ai fake idle
+atlas open home
+frames 40
+capture es-atlas
+language cuts es-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture es-wardrobe
+language cuts es-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture es-spotlight
+language cuts es-spotlight
+open none
+frames 5
+# ---- fr
+language fr
+open none
+frames 5
+capture-on ProgressScreen 8 fr-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 fr-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts fr-loading
+open switch
+run 1200
+frames 2
+capture fr-mode
+language cuts fr-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture fr-clickgui
+language cuts fr-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture fr-settings-screens
+language cuts fr-settings-screens
+language settings Interface
+run 900
+frames 2
+capture fr-settings-interface
+language cuts fr-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture fr-settings-notifications
+language cuts fr-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture fr-settings-performance
+language cuts fr-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture fr-settings-visuals
+language cuts fr-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture fr-settings-plugins
+language cuts fr-settings-plugins
+language settings About
+run 900
+frames 2
+capture fr-settings-about
+language cuts fr-settings-about
+language list
+run 900
+frames 2
+capture fr-settings-language
+language cuts fr-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture fr-ai-hub
+language cuts fr-ai-hub
+ai fake mining
+frames 30
+capture fr-ai-hub-mining
+language cuts fr-ai-hub-mining
+ai open goto
+frames 30
+capture fr-ai-goto
+language cuts fr-ai-goto
+ai open mine
+frames 30
+capture fr-ai-mine
+language cuts fr-ai-mine
+ai open settings 0
+frames 30
+capture fr-ai-settings
+language cuts fr-ai-settings
+open none
+ai fake goto
+frames 30
+capture fr-hud-card
+language cuts fr-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture fr-toast
+language cuts fr-toast
+ai fake idle
+atlas open home
+frames 40
+capture fr-atlas
+language cuts fr-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture fr-wardrobe
+language cuts fr-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture fr-spotlight
+language cuts fr-spotlight
+open none
+frames 5
+# ---- pt-BR
+language pt-BR
+open none
+frames 5
+capture-on ProgressScreen 8 pt-BR-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 pt-BR-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts pt-BR-loading
+open switch
+run 1200
+frames 2
+capture pt-BR-mode
+language cuts pt-BR-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture pt-BR-clickgui
+language cuts pt-BR-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture pt-BR-settings-screens
+language cuts pt-BR-settings-screens
+language settings Interface
+run 900
+frames 2
+capture pt-BR-settings-interface
+language cuts pt-BR-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture pt-BR-settings-notifications
+language cuts pt-BR-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture pt-BR-settings-performance
+language cuts pt-BR-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture pt-BR-settings-visuals
+language cuts pt-BR-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture pt-BR-settings-plugins
+language cuts pt-BR-settings-plugins
+language settings About
+run 900
+frames 2
+capture pt-BR-settings-about
+language cuts pt-BR-settings-about
+language list
+run 900
+frames 2
+capture pt-BR-settings-language
+language cuts pt-BR-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture pt-BR-ai-hub
+language cuts pt-BR-ai-hub
+ai fake mining
+frames 30
+capture pt-BR-ai-hub-mining
+language cuts pt-BR-ai-hub-mining
+ai open goto
+frames 30
+capture pt-BR-ai-goto
+language cuts pt-BR-ai-goto
+ai open mine
+frames 30
+capture pt-BR-ai-mine
+language cuts pt-BR-ai-mine
+ai open settings 0
+frames 30
+capture pt-BR-ai-settings
+language cuts pt-BR-ai-settings
+open none
+ai fake goto
+frames 30
+capture pt-BR-hud-card
+language cuts pt-BR-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture pt-BR-toast
+language cuts pt-BR-toast
+ai fake idle
+atlas open home
+frames 40
+capture pt-BR-atlas
+language cuts pt-BR-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture pt-BR-wardrobe
+language cuts pt-BR-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture pt-BR-spotlight
+language cuts pt-BR-spotlight
+open none
+frames 5
+# ---- pl
+language pl
+open none
+frames 5
+capture-on ProgressScreen 8 pl-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 pl-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts pl-loading
+open switch
+run 1200
+frames 2
+capture pl-mode
+language cuts pl-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture pl-clickgui
+language cuts pl-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture pl-settings-screens
+language cuts pl-settings-screens
+language settings Interface
+run 900
+frames 2
+capture pl-settings-interface
+language cuts pl-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture pl-settings-notifications
+language cuts pl-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture pl-settings-performance
+language cuts pl-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture pl-settings-visuals
+language cuts pl-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture pl-settings-plugins
+language cuts pl-settings-plugins
+language settings About
+run 900
+frames 2
+capture pl-settings-about
+language cuts pl-settings-about
+language list
+run 900
+frames 2
+capture pl-settings-language
+language cuts pl-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture pl-ai-hub
+language cuts pl-ai-hub
+ai fake mining
+frames 30
+capture pl-ai-hub-mining
+language cuts pl-ai-hub-mining
+ai open goto
+frames 30
+capture pl-ai-goto
+language cuts pl-ai-goto
+ai open mine
+frames 30
+capture pl-ai-mine
+language cuts pl-ai-mine
+ai open settings 0
+frames 30
+capture pl-ai-settings
+language cuts pl-ai-settings
+open none
+ai fake goto
+frames 30
+capture pl-hud-card
+language cuts pl-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture pl-toast
+language cuts pl-toast
+ai fake idle
+atlas open home
+frames 40
+capture pl-atlas
+language cuts pl-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture pl-wardrobe
+language cuts pl-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture pl-spotlight
+language cuts pl-spotlight
+open none
+frames 5
+# ---- ru
+language ru
+open none
+frames 5
+capture-on ProgressScreen 8 ru-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 ru-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts ru-loading
+open switch
+run 1200
+frames 2
+capture ru-mode
+language cuts ru-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture ru-clickgui
+language cuts ru-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture ru-settings-screens
+language cuts ru-settings-screens
+language settings Interface
+run 900
+frames 2
+capture ru-settings-interface
+language cuts ru-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture ru-settings-notifications
+language cuts ru-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture ru-settings-performance
+language cuts ru-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture ru-settings-visuals
+language cuts ru-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture ru-settings-plugins
+language cuts ru-settings-plugins
+language settings About
+run 900
+frames 2
+capture ru-settings-about
+language cuts ru-settings-about
+language list
+run 900
+frames 2
+capture ru-settings-language
+language cuts ru-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture ru-ai-hub
+language cuts ru-ai-hub
+ai fake mining
+frames 30
+capture ru-ai-hub-mining
+language cuts ru-ai-hub-mining
+ai open goto
+frames 30
+capture ru-ai-goto
+language cuts ru-ai-goto
+ai open mine
+frames 30
+capture ru-ai-mine
+language cuts ru-ai-mine
+ai open settings 0
+frames 30
+capture ru-ai-settings
+language cuts ru-ai-settings
+open none
+ai fake goto
+frames 30
+capture ru-hud-card
+language cuts ru-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture ru-toast
+language cuts ru-toast
+ai fake idle
+atlas open home
+frames 40
+capture ru-atlas
+language cuts ru-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture ru-wardrobe
+language cuts ru-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture ru-spotlight
+language cuts ru-spotlight
+open none
+frames 5
+# ---- zh-Hans
+language zh-Hans
+open none
+frames 5
+capture-on ProgressScreen 8 zh-Hans-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 zh-Hans-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts zh-Hans-loading
+open switch
+run 1200
+frames 2
+capture zh-Hans-mode
+language cuts zh-Hans-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture zh-Hans-clickgui
+language cuts zh-Hans-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture zh-Hans-settings-screens
+language cuts zh-Hans-settings-screens
+language settings Interface
+run 900
+frames 2
+capture zh-Hans-settings-interface
+language cuts zh-Hans-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture zh-Hans-settings-notifications
+language cuts zh-Hans-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture zh-Hans-settings-performance
+language cuts zh-Hans-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture zh-Hans-settings-visuals
+language cuts zh-Hans-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture zh-Hans-settings-plugins
+language cuts zh-Hans-settings-plugins
+language settings About
+run 900
+frames 2
+capture zh-Hans-settings-about
+language cuts zh-Hans-settings-about
+language list
+run 900
+frames 2
+capture zh-Hans-settings-language
+language cuts zh-Hans-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture zh-Hans-ai-hub
+language cuts zh-Hans-ai-hub
+ai fake mining
+frames 30
+capture zh-Hans-ai-hub-mining
+language cuts zh-Hans-ai-hub-mining
+ai open goto
+frames 30
+capture zh-Hans-ai-goto
+language cuts zh-Hans-ai-goto
+ai open mine
+frames 30
+capture zh-Hans-ai-mine
+language cuts zh-Hans-ai-mine
+ai open settings 0
+frames 30
+capture zh-Hans-ai-settings
+language cuts zh-Hans-ai-settings
+open none
+ai fake goto
+frames 30
+capture zh-Hans-hud-card
+language cuts zh-Hans-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture zh-Hans-toast
+language cuts zh-Hans-toast
+ai fake idle
+atlas open home
+frames 40
+capture zh-Hans-atlas
+language cuts zh-Hans-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture zh-Hans-wardrobe
+language cuts zh-Hans-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture zh-Hans-spotlight
+language cuts zh-Hans-spotlight
+open none
+frames 5
+# ---- ja
+language ja
+open none
+frames 5
+capture-on ProgressScreen 8 ja-leaving
+quit-world
+sleep-real 3000
+capture-on LevelLoadingScreen 6 ja-loading
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 5000
+language cuts ja-loading
+open switch
+run 1200
+frames 2
+capture ja-mode
+language cuts ja-mode
+open none
+open clickgui
+run 1200
+frames 2
+capture ja-clickgui
+language cuts ja-clickgui
+open none
+language settings Screens
+run 900
+frames 2
+capture ja-settings-screens
+language cuts ja-settings-screens
+language settings Interface
+run 900
+frames 2
+capture ja-settings-interface
+language cuts ja-settings-interface
+language settings Notifications
+run 900
+frames 2
+capture ja-settings-notifications
+language cuts ja-settings-notifications
+language settings Performance
+run 900
+frames 2
+capture ja-settings-performance
+language cuts ja-settings-performance
+language settings Visuals
+run 900
+frames 2
+capture ja-settings-visuals
+language cuts ja-settings-visuals
+language settings Plugins
+run 900
+frames 2
+capture ja-settings-plugins
+language cuts ja-settings-plugins
+language settings About
+run 900
+frames 2
+capture ja-settings-about
+language cuts ja-settings-about
+language list
+run 900
+frames 2
+capture ja-settings-language
+language cuts ja-settings-language
+open none
+ai fake idle
+ai open hub
+frames 40
+capture ja-ai-hub
+language cuts ja-ai-hub
+ai fake mining
+frames 30
+capture ja-ai-hub-mining
+language cuts ja-ai-hub-mining
+ai open goto
+frames 30
+capture ja-ai-goto
+language cuts ja-ai-goto
+ai open mine
+frames 30
+capture ja-ai-mine
+language cuts ja-ai-mine
+ai open settings 0
+frames 30
+capture ja-ai-settings
+language cuts ja-ai-settings
+open none
+ai fake goto
+frames 30
+capture ja-hud-card
+language cuts ja-hud-card
+ai fake done
+frames 8
+ai toast arrive
+frames 20
+capture ja-toast
+language cuts ja-toast
+ai fake idle
+atlas open home
+frames 40
+capture ja-atlas
+language cuts ja-atlas
+open none
+screen wardrobe
+mouse 0 0
+run 1500
+frames 2
+capture ja-wardrobe
+language cuts ja-wardrobe
+open none
+open spotlight
+run 1500
+frames 5
+capture ja-spotlight
+language cuts ja-spotlight
+open none
+frames 5
+language en
+quit

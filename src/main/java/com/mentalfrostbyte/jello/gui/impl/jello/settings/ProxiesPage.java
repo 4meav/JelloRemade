@@ -294,8 +294,8 @@ public final class ProxiesPage implements SettingsPage {
     static List<String> wrap(TrueTypeFont font, String text, int width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (GuiUx.width(font, next) > width && !line.isEmpty()) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);
