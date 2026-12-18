@@ -23,10 +23,10 @@ final class ScriptLexer {
 
         String shown() {
             return switch (this.kind) {
-                case NEWLINE -> "the end of the line";
-                case END -> "the end of the script";
-                case TEXT -> "\"" + this.text + "\"";
-                default -> "'" + this.text + "'";
+                case NEWLINE -> ScriptText.tokenEndOfLine();
+                case END -> ScriptText.tokenEndOfScript();
+                case TEXT -> ScriptText.tokenText(this.text);
+                default -> ScriptText.tokenSymbol(this.text);
             };
         }
     }

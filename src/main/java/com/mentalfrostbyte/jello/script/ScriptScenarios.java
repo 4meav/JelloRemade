@@ -335,7 +335,7 @@ final class ScriptScenarios {
                 default -> c.read() + " " + b;
             };
         }
-        String v = ScriptValues.text(value);
+        String v = ScriptValues.display(value);
         if (value instanceof Double d) {
             String read = c.read();
             if ((read.equals("player.health") || read.equals("event.new")) && !event.equals("hunger.changed")) {
@@ -365,10 +365,11 @@ final class ScriptScenarios {
         return switch (c.read()) {
             case "player.dimension", "event.dimension" -> JelloText.t("script.scn.dimension", "in the {0}", v);
             case "player.held_item" -> v.isEmpty() ? JelloText.t("script.scn.emptyHand", "empty hand")
-                    : JelloText.t("script.scn.holding", "holding {0}", ScriptValues.withArticle(ScriptValues.itemName(v)));
+                    : ScriptValues.an(ScriptValues.itemName(v)) ? JelloText.t("script.scn.holdingAn", "holding an {0}", ScriptValues.itemName(v))
+                    : JelloText.t("script.scn.holding", "holding a {0}", ScriptValues.itemName(v));
             case "event.message" -> JelloText.t("script.scn.message", "chat says “{0}”", v);
             case "event.screen" -> JelloText.t("script.scn.screen", "{0} opens", v);
-            default -> c.read() + " “" + v + "”";
+            default -> JelloText.t("script.scn.textValue", "{0} {1}", c.read(), ScriptText.quoted(v));
         };
     }
 }

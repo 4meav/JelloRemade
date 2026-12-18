@@ -205,9 +205,11 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
             case "inventory.eat" -> this.eat(ScriptValues.itemId(text));
             case "inventory.use" -> {
                 String id = ScriptValues.itemId(text);
-                String item = ScriptValues.withArticle(ScriptValues.itemName(id));
+                String item = ScriptValues.itemName(id);
+                boolean an = ScriptValues.an(item);
                 if (Boolean.TRUE.equals(this.values.get("screen.open"))) {
-                    this.lines.add(JelloText.t("script.test.menuUse", "Couldn't use {0} with a menu open", item));
+                    this.lines.add(an ? JelloText.t("script.test.menuUseAn", "Couldn't use an {0} with a menu open", item)
+                            : JelloText.t("script.test.menuUse", "Couldn't use a {0} with a menu open", item));
                     return;
                 }
                 String key = "inventory.count(" + id + ")";
@@ -217,14 +219,14 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
                     return;
                 }
                 this.values.put(key, count - 1);
-                this.lines.add(JelloText.t("script.test.used", "Used {0}", item));
+                this.lines.add(an ? JelloText.t("script.test.usedAn", "Used an {0}", item) : JelloText.t("script.test.used", "Used a {0}", item));
             }
             case "hotbar.select" -> {
                 double slot = args.get(0) instanceof Double d ? d : 0;
                 if (slot < 1 || slot > 9 || slot != Math.rint(slot)) {
-                    this.lines.add(JelloText.t("script.test.noSlot", "There is no hotbar slot {0}: slots are 1 to 9", ScriptValues.show(slot)));
+                    this.lines.add(JelloText.t("script.test.noSlot", "There is no hotbar slot {0}: slots are 1 to 9", ScriptValues.display(slot)));
                 } else {
-                    this.lines.add(JelloText.t("script.test.selected", "Selected hotbar slot {0}", ScriptValues.show(slot)));
+                    this.lines.add(JelloText.t("script.test.selected", "Selected hotbar slot {0}", ScriptValues.display(slot)));
                 }
             }
             case "chat.local" -> this.lines.add(JelloText.t("script.test.chatLocal", "Showed “{0}” in your chat", text));
@@ -234,7 +236,7 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
             case "module.on" -> this.lines.add(JelloText.t("script.test.moduleOn", "Switched {0} on", text));
             case "module.off" -> this.lines.add(JelloText.t("script.test.moduleOff", "Switched {0} off", text));
             case "ai.go_to" -> this.lines.add(JelloText.t("script.test.goTo", "Asked Jello AI to walk to {0} {1} {2}",
-                    ScriptValues.text(args.get(0)), ScriptValues.text(args.get(1)), ScriptValues.text(args.get(2))));
+                    ScriptValues.display(args.get(0)), ScriptValues.display(args.get(1)), ScriptValues.display(args.get(2))));
             case "ai.stop" -> this.lines.add(JelloText.t("script.test.aiStop", "Stopped Jello AI"));
             case "chat.send" -> this.lines.add(JelloText.t("script.test.chatSend", "Sent “{0}” in chat", text));
             default -> this.lines.add(name);
@@ -242,9 +244,11 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
     }
 
     private void eat(String id) {
-        String item = ScriptValues.withArticle(ScriptValues.itemName(id));
+        String item = ScriptValues.itemName(id);
+        boolean an = ScriptValues.an(item);
         if (Boolean.TRUE.equals(this.values.get("screen.open"))) {
-            this.lines.add(JelloText.t("script.test.menuEat", "Couldn't eat {0} with a menu open", item));
+            this.lines.add(an ? JelloText.t("script.test.menuEatAn", "Couldn't eat an {0} with a menu open", item)
+                    : JelloText.t("script.test.menuEat", "Couldn't eat a {0} with a menu open", item));
             return;
         }
         String key = "inventory.count(" + id + ")";
@@ -256,12 +260,13 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
         Food food = FOOD.get(id);
         double hunger = this.number("player.hunger", "player.hunger");
         if (food != null && !food.always() && hunger >= 20) {
-            this.lines.add(JelloText.t("script.test.notHungry", "Wasn't hungry enough to eat {0}", item));
+            this.lines.add(an ? JelloText.t("script.test.notHungryAn", "Wasn't hungry enough to eat an {0}", item)
+                    : JelloText.t("script.test.notHungry", "Wasn't hungry enough to eat a {0}", item));
             return;
         }
         this.values.put(key, count - 1);
         if (food == null) {
-            this.lines.add(JelloText.t("script.test.ate", "Ate {0}", item));
+            this.lines.add(ate(item, an));
             return;
         }
         double health = this.number("player.health", "player.health");
@@ -270,13 +275,25 @@ final class ScriptSandbox implements ScriptInterpreter.Host {
         double newHunger = Math.min(20, hunger + food.hunger());
         this.values.put("player.health", newHealth);
         this.values.put("player.hunger", newHunger);
+        String was;
+        String now;
         if (newHealth != health) {
-            this.lines.add(JelloText.t("script.test.ateHealth", "Ate {0} · health {1} → {2}", item, ScriptValues.show(health), ScriptValues.show(newHealth)));
+            was = ScriptValues.display(health);
+            now = ScriptValues.display(newHealth);
+            this.lines.add(an ? JelloText.t("script.test.ateHealthAn", "Ate an {0} · health {1} → {2}", item, was, now)
+                    : JelloText.t("script.test.ateHealth", "Ate a {0} · health {1} → {2}", item, was, now));
         } else if (newHunger != hunger) {
-            this.lines.add(JelloText.t("script.test.ateHunger", "Ate {0} · hunger {1} → {2}", item, ScriptValues.show(hunger), ScriptValues.show(newHunger)));
+            was = ScriptValues.display(hunger);
+            now = ScriptValues.display(newHunger);
+            this.lines.add(an ? JelloText.t("script.test.ateHungerAn", "Ate an {0} · hunger {1} → {2}", item, was, now)
+                    : JelloText.t("script.test.ateHunger", "Ate a {0} · hunger {1} → {2}", item, was, now));
         } else {
-            this.lines.add(JelloText.t("script.test.ate", "Ate {0}", item));
+            this.lines.add(ate(item, an));
         }
+    }
+
+    private static String ate(String item, boolean an) {
+        return an ? JelloText.t("script.test.ateAn", "Ate an {0}", item) : JelloText.t("script.test.ate", "Ate a {0}", item);
     }
 
     /** For tests: a value after the run. */

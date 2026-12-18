@@ -129,6 +129,86 @@ class ScriptEngineTest {
         }
     }
 
+    private static List<String> conditionTexts(ScriptModules.Block b) {
+        return b.conditions().stream().map(c -> b.text().substring(c.start(), c.end())).toList();
+    }
+
+    /** An IF row says where each condition is, from the script's own and/or/not: never from the words. */
+    @Test
+    void ifRowsSayWhereEachConditionIs() throws Exception {
+        ScriptModules.Check apple = this.engine.check(AUTO_APPLE);
+        assertEquals(List.of(new ScriptModules.Block.Span(0, 17), new ScriptModules.Block.Span(22, 37)), apple.blocks().get(2).conditions());
+        assertEquals(List.of(), apple.blocks().get(1).conditions());
+        assertEquals(List.of(), apple.blocks().get(3).conditions());
+
+        ScriptModules.Check check = this.engine.check("""
+                module "Splits" in Misc
+                on chat.received {
+                  if contains(event.message, "rock and roll"): stop
+                  if screen.open or player.sneaking: stop
+                  if player.health < 5 and player.hunger < 5 or player.armor > 10 {
+                    toast("Low")
+                  } else if not (player.health > 2 or player.hunger > 2) {
+                    toast("Very low")
+                  }
+                }
+                """);
+        assertTrue(check.ok(), check.problems().toString());
+        List<ScriptModules.Block> rows = check.blocks();
+        // "and" inside text is a value, not a join; "or" keeps one condition; not (a or b) is two.
+        assertEquals(List.of("The message doesn't contain “rock and roll”", "no menu is open", "you're not sneaking"), conditionTexts(rows.get(1)));
+        assertEquals(List.of("Health is below 5 and hunger is below 5 or armour is above 10"), conditionTexts(rows.get(2)));
+        assertEquals(List.of("Otherwise, if health is 2 or less", "hunger is 2 or less"), conditionTexts(rows.get(4)));
+
+        // The same in German: the join is German's "and", and the split is still where the script's conditions are.
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "de");
+            ScriptModules.Block row = this.engine.check(AUTO_APPLE).blocks().get(2);
+            assertEquals(2, row.conditions().size());
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.words.and", " and "),
+                    row.text().substring(row.conditions().get(0).end(), row.conditions().get(1).start()));
+            assertFalse(row.text().contains(" and "), row.text());
+        } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
+    /** Words and numbers follow Jello's language: English picks a or an; others get the item alone, and their decimals. */
+    @Test
+    void wordsAndNumbersFollowTheLanguage() throws Exception {
+        String source = """
+                module "Pearls" in Item
+                setting high = slider(0.5, 0, 2)
+                on key.pressed("p") {
+                  if player.y > high: stop
+                  inventory.use("ender_pearl")
+                }
+                """;
+        List<ScriptModules.Block> english = this.engine.check(source).blocks();
+        assertEquals("Use an ender pearl from your hotbar or inventory", english.get(3).text());
+        assertTrue(rows(english).contains("0.5"), rows(english));
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "de");
+            List<ScriptModules.Block> german = this.engine.check(source).blocks();
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", "ender pearl"),
+                    german.get(3).text());
+            assertFalse(rows(german).contains("0.5"), rows(german));
+            assertTrue(rows(german).contains("0,5"), rows(german));
+            assertEquals("""
+                    SETTING 0,5 = high
+                    WHEN P
+                    IF 0,5 = high
+                    DO ender pearl
+                    """, chips(german));
+        } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
     @Test
     void autoAppleTestsAsTheMockupShowsIt() {
         List<ScriptModules.Scenario> scenarios = this.engine.defaultScenarios(AUTO_APPLE);
@@ -451,6 +531,55 @@ class ScriptEngineTest {
                   toast("a");
                 }
                 """).message());
+    }
+
+    private static ScriptChecker.Program program(String source) {
+        List<ScriptModules.Problem> problems = new java.util.ArrayList<>();
+        ScriptChecker.Program program = ScriptChecker.check(source, problems);
+        assertNotNull(program, problems.toString());
+        return program;
+    }
+
+    private static float value(ScriptModule module, String id) {
+        return ((Number) module.settingsById.get(id).getCurrentValue()).floatValue();
+    }
+
+    /** Configs keep a script's settings by id: switching Jello's language renames them, and their values stay. */
+    @Test
+    void settingValuesSurviveALanguageChange() throws Exception {
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "en");
+            ScriptModule english = ScriptSlots.create(0, program(AUTO_APPLE));
+            assertEquals("Health below", english.settingsById.get("below").getName());
+            @SuppressWarnings("unchecked")
+            com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<Float> below =
+                    (com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<Float>) english.settingsById.get("below");
+            below.setCurrentValue(8f);
+            com.google.gson.JsonObject saved = english.buildUpModuleData(new com.google.gson.JsonObject());
+            assertEquals("below", saved.getAsJsonArray("options").get(0).getAsJsonObject().get("name").getAsString());
+
+            language.invoke(null, "de");
+            ScriptModule german = ScriptSlots.create(0, program(AUTO_APPLE));
+            assertEquals("Gesundheit unter", german.settingsById.get("below").getName());
+            german.initialize(saved);
+            assertEquals(8f, value(german, "below"));
+
+            // Saved before settings were kept by id: under the English label, read once.
+            ScriptModule old = ScriptSlots.create(0, program(AUTO_APPLE));
+            old.initialize(com.google.gson.JsonParser.parseString(
+                    "{\"name\":\"Auto Apple\",\"options\":[{\"name\":\"Health below\",\"value\":9.0}]}").getAsJsonObject());
+            assertEquals(9f, value(old, "below"));
+            // ...unless the config has it by id as well: the id wins.
+            ScriptModule both = ScriptSlots.create(0, program(AUTO_APPLE));
+            both.initialize(com.google.gson.JsonParser.parseString(
+                    "{\"name\":\"Auto Apple\",\"options\":[{\"name\":\"Health below\",\"value\":9.0},{\"name\":\"below\",\"value\":4.0}]}")
+                    .getAsJsonObject());
+            assertEquals(4f, value(both, "below"));
+        } finally {
+            language.invoke(null, (Object) null);
+        }
     }
 
     /** "module" is a keyword, but module.on and module.off are actions: a statement may start with them. */

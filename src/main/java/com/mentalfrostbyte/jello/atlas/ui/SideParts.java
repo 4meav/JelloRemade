@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -102,7 +103,7 @@ final class SideParts {
     }
 
     static String area(double km2) {
-        return String.format(java.util.Locale.ROOT, km2 < 1 ? "%.2f km²" : "%.1f km²", km2);
+        return JelloNumbers.decimal(km2, km2 < 1 ? 2 : 1) + " km²";
     }
 
     /** A hover-highlighted list row. */

@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiPlaces;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings.BaritoneSettingsScreen;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -302,7 +303,7 @@ public final class AiSettingsScreen extends AiScreen {
         String[] lines;
         if (e.builtIn()) {
             String plan = e.lastPlanMs() >= 0L && e.lastPlanBlocks() > 0
-                    ? AiWords.t("ai.engine.plans", "Plans on its own thread · {0} s for {1} m", String.format(Locale.ROOT, "%.2f", e.lastPlanMs() / 1000.0),
+                    ? AiWords.t("ai.engine.plans", "Plans on its own thread · {0} s for {1} m", JelloNumbers.decimal(e.lastPlanMs() / 1000.0, 2),
                     AiWords.num(e.lastPlanBlocks()))
                     : AiWords.t("ai.engine.plans_none", "Plans on its own thread");
             String memory = AiWords.t("ai.engine.memory", "Path memory {0} MB · {1} chunks", Math.max(1L, Math.round(e.memoryBytes() / 1048576.0)),
