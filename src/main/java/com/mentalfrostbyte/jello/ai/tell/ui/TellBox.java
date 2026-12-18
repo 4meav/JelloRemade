@@ -149,6 +149,13 @@ public final class TellBox implements AiHooks.HubBox {
         if (typed.isEmpty()) {
             return;
         }
+        if (com.mentalfrostbyte.jello.ai.tell.build.BuildAsk.isRequest(typed)) {
+            // "Make a module that…" is Build a module's to write, not a plan for Jello AI to run.
+            this.model.setText("");
+            this.sheet.clear();
+            BuildScreen.open(typed);
+            return;
+        }
 
         this.model.setText(typed);
         this.lastSent = typed;

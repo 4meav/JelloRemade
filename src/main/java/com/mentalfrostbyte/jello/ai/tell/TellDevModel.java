@@ -80,4 +80,47 @@ public final class TellDevModel implements TellModel {
     private static ModelReply.ToolCall call(String name, String input) {
         return new ModelReply.ToolCall("dev_" + name, name, JsonParser.parseString(input).getAsJsonObject());
     }
+
+    /**
+     * Build a module's canned answers: a plan for Auto Apple (board mb01), then its script, typed out in small pieces.
+     * "aim" plans a module with a part Jello has no hook for (board mb02, frame 1); "fly" writes one this server's
+     * rules block (frame 2).
+     */
+    @Override
+    public ModelReply call(@Nullable String key, String model, ModelCall call) {
+        String asked = call.turns().get(call.turns().size() - 1).text().toLowerCase(Locale.ROOT);
+        String first = call.turns().get(0).text().toLowerCase(Locale.ROOT);
+        ModelReply.Usage usage = new ModelReply.Usage(1200, 260, 2400, 0);
+        if (call.tools().stream().anyMatch(t -> t.name().equals(com.mentalfrostbyte.jello.ai.tell.build.ModulePrompt.PLAN_TOOL))) {
+            String plan;
+            if (asked.contains("aim") || asked.contains("face")) {
+                plan = "{\"name\":\"Face Nearby Players\",\"category\":\"Combat\",\"words\":[\"player\",\"near\",\"face them\"],"
+                        + "\"hooks\":[\"Player comes near\"],\"when\":[\"A player comes near\"],\"if\":[],\"do\":[\"Face them\"],"
+                        + "\"missing\":{\"part\":\"Turning your view\",\"reason\":\"Jello can't aim yet\"},\"tests\":[]}";
+            } else if (asked.contains("fly")) {
+                plan = "{\"name\":\"Double Jump Fly\",\"category\":\"Movement\",\"words\":[\"double jump\",\"fly\"],"
+                        + "\"hooks\":[\"Double-tap jump\",\"Start flying\"],\"when\":[\"You double-tap jump\"],\"if\":[],"
+                        + "\"do\":[\"Start flying\"],\"tests\":[]}";
+            } else {
+                plan = "{\"name\":\"Auto Apple\",\"category\":\"Player\","
+                        + "\"words\":[\"health\",\"below 6\",\"golden apple\",\"Not while a menu is open\"],"
+                        + "\"hooks\":[\"Health changes\",\"Screen open\",\"Eat item\"],\"when\":[\"Health changes\"],"
+                        + "\"if\":[\"Health below 6\",\"No menu open\"],\"do\":[\"Eat a golden apple\"],\"tests\":[]}";
+            }
+            return new ModelReply("tool_use", List.of(call(com.mentalfrostbyte.jello.ai.tell.build.ModulePrompt.PLAN_TOOL, plan)), "",
+                    usage, model);
+        }
+        String script = first.contains("double jump fly") || first.contains("\"fly\"") || first.contains(" fly")
+                ? "module \"Double Jump Fly\" in Movement\n\non jump.double {\n  player.fly()\n}"
+                : "module \"Auto Apple\" in Player\n\nsetting below = slider(6, 1, 19)\n\non health.changed {\n"
+                + "  if player.health >= below: stop\n  if screen.open: stop\n  inventory.eat(\"golden_apple\")\n}";
+        String text = "```jello\n" + script + "\n```";
+        if (call.onText() != null) {
+            for (int at = 12; at < text.length(); at += 12) {
+                call.onText().accept(text.substring(0, at));
+            }
+            call.onText().accept(text);
+        }
+        return new ModelReply("end_turn", List.of(), text, usage, model);
+    }
 }

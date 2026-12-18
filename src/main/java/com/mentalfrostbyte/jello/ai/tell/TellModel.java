@@ -22,6 +22,14 @@ public interface TellModel {
      */
     ModelReply ask(@Nullable String key, String model, String userMessage) throws TellFailure, InterruptedException;
 
+    /**
+     * Sends {@code call} with its own instructions, tools and turns (Build a module). Same retries and failures as
+     * {@link #ask}. Providers without it turn the request down.
+     */
+    default ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure, InterruptedException {
+        throw TellFailure.badRequest(this.serviceName(), "");
+    }
+
     /** True when the service accepts {@code key}; costs nothing. */
     boolean checkKey(@Nullable String key) throws TellFailure, InterruptedException;
 }

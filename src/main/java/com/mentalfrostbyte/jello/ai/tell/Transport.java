@@ -32,6 +32,20 @@ public interface Transport {
         return this.send(method, uri, headers, body, DEFAULT_TIMEOUT);
     }
 
+    /**
+     * Sends one request whose answer streams (server-sent events): each line of a 200 answer goes to {@code lines} as
+     * it arrives; any other status comes back whole, for the error. The returned body holds every line either way.
+     * Fakes that don't stream hand the whole answer over line by line.
+     */
+    default Response stream(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout,
+                            java.util.function.Consumer<String> lines) throws IOException, InterruptedException {
+        Response response = this.send(method, uri, headers, body, timeout);
+        if (response.status() == 200) {
+            response.body().lines().forEach(lines);
+        }
+        return response;
+    }
+
     /** Status, headers (names in lower case) and body. */
     record Response(int status, Map<String, String> headers, String body) {
         public Response {

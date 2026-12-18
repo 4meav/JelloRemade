@@ -3,7 +3,7 @@ package com.mentalfrostbyte.jello.ai.tell;
 import org.jspecify.annotations.Nullable;
 
 /** Text clean-up for what is sent and what the model says back. */
-final class TellText {
+public final class TellText {
     private TellText() {
     }
 
@@ -11,7 +11,7 @@ final class TellText {
      * One line of plain text at most {@code max} characters: line breaks and tabs become spaces, control characters
      * and Minecraft formatting codes (§x) are dropped, runs of spaces become one, and a cut ends in "…".
      */
-    static String oneLine(@Nullable String text, int max) {
+    public static String oneLine(@Nullable String text, int max) {
         if (text == null || text.isEmpty()) {
             return "";
         }
@@ -47,7 +47,7 @@ final class TellText {
     }
 
     /** {@link #oneLine} cut without the "…" (place names: the cut name is still the name sent). */
-    static String cut(@Nullable String text, int max) {
+    public static String cut(@Nullable String text, int max) {
         String line = oneLine(text, Integer.MAX_VALUE);
         if (line.length() <= max) {
             return line;
