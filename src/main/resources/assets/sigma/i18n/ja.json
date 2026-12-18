@@ -1131,7 +1131,7 @@
   "plugins.builtIn.orbit.adds": "フレンド、パーティー、メッセージ · パーティーリスト · メニューボタン · J キー · Spotlight の項目",
   "plugins.builtIn.safeMode": "今回の起動ではオフ",
   "plugins.builtIn.spotify.adds": "音楽プレーヤーの Spotify · 再生中の曲、操作、プレイリスト",
-  "plugins.builtIn.studio.adds": "インスタントリプレイ、ライブラリ、エディター、書き出し · バッファー表示 · ポーズメニューのボタン · Spotlight の項目",
+  "plugins.builtIn.studio.adds": "インスタントリプレイ、ライブラリ、編集、書き出し · バッファー · ポーズボタン · Spotlight",
   "plugins.byOthers": "ほかの人が作成 · {0}",
   "plugins.copied": "コピーしました",
   "plugins.copyError": "エラーをコピー",

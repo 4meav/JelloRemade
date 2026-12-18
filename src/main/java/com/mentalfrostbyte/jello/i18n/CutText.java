@@ -8,8 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Text drawn cut short, for the overflow checks of the translations (dev only: the capture runner's {@code language
- * cuts} turns it on). Both text renderers report every string they draw; one that ends in "…" without being a whole
- * text of the language files was cut to fit its box.
+ * cuts} turns it on). Both text renderers report every string they draw; one that ends in "…" (or "...", which some
+ * older screens use) without being a whole text of the language files was cut to fit its box.
  */
 public final class CutText {
     /** Off in play: then {@link #drawn} returns at once. */
@@ -21,7 +21,7 @@ public final class CutText {
 
     /** A renderer drew {@code text}. */
     public static void drawn(String text) {
-        if (!watching || text.isEmpty() || text.charAt(text.length() - 1) != '…' || JelloText.isWholeText(text)) {
+        if (!watching || !(text.endsWith("…") || text.endsWith("...")) || JelloText.isWholeText(text)) {
             return;
         }
         SEEN.add(text);

@@ -71,6 +71,8 @@ final class LanguagePage implements SettingsPage {
     private int check;
     private int gap;
     private int noteGap;
+    /** The note under the list, wrapped to the page: some languages need two lines. */
+    private List<String> note = List.of();
 
     /** {@code back}: close the page; {@code choose}: the player picked a language (null: Same as Minecraft). */
     LanguagePage(Runnable back, Consumer<@Nullable JelloLanguage> choose) {
@@ -124,7 +126,10 @@ final class LanguagePage implements SettingsPage {
         this.check = this.m(24, 34);
         this.gap = this.m(14, 22);
         this.noteGap = this.m(10, 14);
-        return this.listTop + this.sameH + JelloLanguage.values().length * this.rowH + this.noteGap + this.smallFont.getHeight() + this.m(2, 4);
+        this.note = this.wrap(this.smallFont, JelloText.t("settings.language.note",
+                "Words not translated yet show in English. Module names and settings stay English in every language."), width, 2);
+        return this.listTop + this.sameH + JelloLanguage.values().length * this.rowH + this.noteGap
+                + this.note.size() * this.noteLine() + this.m(2, 4);
     }
 
     @Override
@@ -211,9 +216,32 @@ final class LanguagePage implements SettingsPage {
             y += this.rowH;
         }
 
-        GuiUx.text(this.smallFont, x, y + this.noteGap, GuiUx.fit(this.smallFont,
-                JelloText.t("settings.language.note", "Words not translated yet show in English. Module names and settings stay English in every language."),
-                this.width), UxRender.alpha(SUB, alpha));
+        for (int i = 0; i < this.note.size(); i++) {
+            GuiUx.text(this.smallFont, x, y + this.noteGap + i * this.noteLine(), this.note.get(i), UxRender.alpha(SUB, alpha));
+        }
+    }
+
+    private int noteLine() {
+        return this.smallFont.getHeight() + this.m(2, 4);
+    }
+
+    /** {@code text} in at most {@code maxLines} lines of {@code width}, the last cut with an ellipsis if it must be. */
+    private List<String> wrap(TrueTypeFont font, String text, int width, int maxLines) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String longer = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
+            if (line.isEmpty() || GuiUx.width(font, longer.stripTrailing()) <= width) {
+                line = longer;
+            } else if (lines.size() == maxLines - 1) {
+                line = longer;
+            } else {
+                lines.add(line.stripTrailing());
+                line = word;
+            }
+        }
+        lines.add(GuiUx.fit(font, line.stripTrailing(), width));
+        return lines;
     }
 
     /** The note at a language's right: "" when it is English or checked, else how far its translation is. */
