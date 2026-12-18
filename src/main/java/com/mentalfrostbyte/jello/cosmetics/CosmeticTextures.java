@@ -2,13 +2,14 @@ package com.mentalfrostbyte.jello.cosmetics;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.mentalfrostbyte.compat.MthCompat;
+import com.mentalfrostbyte.compat.DynamicTextures;
 
 /**
  * Textures drawn in code at first use (no image files): a plain white one that the vertex-coloured models
@@ -31,7 +32,7 @@ public final class CosmeticTextures {
             white = true;
             NativeImage image = new NativeImage(16, 16, false);
             image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
-            Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(() -> "sigma cosmetics white", image));
+            DynamicTextures.register(WHITE, () -> "sigma cosmetics white", image);
         }
         return WHITE;
     }
@@ -43,7 +44,7 @@ public final class CosmeticTextures {
         }
         return CAPES.computeIfAbsent(cape.id(), id -> {
             Identifier location = Identifier.fromNamespaceAndPath("sigma", "dynamic/cosmetics/cape_" + id);
-            Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(() -> "sigma cape " + id, drawCape(cape)));
+            DynamicTextures.register(location, () -> "sigma cape " + id, drawCape(cape));
             return location;
         });
     }
@@ -92,14 +93,14 @@ public final class CosmeticTextures {
                 float dx = (u - 0.5F) / 0.26F;
                 float dy = (v - 0.42F) / 0.2F;
                 float r = dx * dx + dy * dy - Math.max(0.0F, -dy) * 0.35F * Math.abs(dx);
-                float a = Mth.clamp((1.0F - r) * 3.0F, 0.0F, 1.0F) * 0.55F;
+                float a = MthCompat.clamp((1.0F - r) * 3.0F, 0.0F, 1.0F) * 0.55F;
                 return mix(color, cape.accent(), a);
             }
             case "sunset" -> {
                 // A low sun and two thin bands across it.
                 float dx = (u - 0.5F) / 0.32F;
                 float dy = (v - 0.72F) / 0.2F;
-                float sun = Mth.clamp((1.0F - (dx * dx + dy * dy)) * 4.0F, 0.0F, 1.0F);
+                float sun = MthCompat.clamp((1.0F - (dx * dx + dy * dy)) * 4.0F, 0.0F, 1.0F);
                 boolean band = Math.abs(v - 0.74F) < 0.012F || Math.abs(v - 0.8F) < 0.01F;
                 return mix(color, cape.accent(), band ? sun * 0.25F : sun * 0.7F);
             }
@@ -144,7 +145,7 @@ public final class CosmeticTextures {
     }
 
     static int mix(int a, int b, float t) {
-        float k = Mth.clamp(t, 0.0F, 1.0F);
+        float k = MthCompat.clamp(t, 0.0F, 1.0F);
         int aa = a >>> 24, ar = a >> 16 & 0xFF, ag = a >> 8 & 0xFF, ab = a & 0xFF;
         int ba = b >>> 24, br = b >> 16 & 0xFF, bg = b >> 8 & 0xFF, bb = b & 0xFF;
         return Math.round(aa + (ba - aa) * k) << 24 | Math.round(ar + (br - ar) * k) << 16 | Math.round(ag + (bg - ag) * k) << 8

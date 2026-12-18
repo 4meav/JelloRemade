@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * AFK Camera (Jello Legit): after a while without input the camera swings out to third person and slowly circles
@@ -149,7 +150,7 @@ public class AfkCamera extends Module {
         this.lastFrameNanos = now;
         this.orbitSeconds += seconds;
 
-        float ease = Mth.clamp(this.orbitSeconds / EASE_SECONDS, 0.0F, 1.0F);
+        float ease = MthCompat.clamp(this.orbitSeconds / EASE_SECONDS, 0.0F, 1.0F);
         ease = ease * ease * (3.0F - 2.0F * ease);
         float yaw = Mth.wrapDegrees(orbit.yaw() + this.speed.getCurrentValue() * seconds * ease);
         float pitch = Mth.lerp(ease, this.startPitch, this.pitch.getCurrentValue());

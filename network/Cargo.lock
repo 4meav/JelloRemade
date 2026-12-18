@@ -829,6 +829,7 @@ name = "jello-network-proto"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "sha1",
  "uuid",
 ]

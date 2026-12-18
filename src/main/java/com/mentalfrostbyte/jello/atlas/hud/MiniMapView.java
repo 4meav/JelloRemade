@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * MiniMap 2 as on the Hud board: a map turned with the view, round or square, with a white ring, the route, waypoints
@@ -275,7 +276,7 @@ final class MiniMapView {
             }
             if (count >= 2 && seen) {
                 float age = (float) (now - points.get((from + to) / 2).t()) / span;
-                p.stroke(xy, count, 2.0F, HudStyle.surface((0.2F + 0.7F * (1.0F - Mth.clamp(age, 0.0F, 1.0F))) * 0.9F),
+                p.stroke(xy, count, 2.0F, HudStyle.surface((0.2F + 0.7F * (1.0F - MthCompat.clamp(age, 0.0F, 1.0F))) * 0.9F),
                         false);
             }
             from = Math.max(to, from + 1);

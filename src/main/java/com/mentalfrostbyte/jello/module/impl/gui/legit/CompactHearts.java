@@ -8,8 +8,9 @@ import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -154,8 +155,8 @@ public class CompactHearts extends Module {
     public void drawMount(GuiGraphicsExtractor graphics, LivingEntity mount, int right, int y) {
         String text = Integer.toString((int) Math.ceil(mount.getHealth()));
         int x = right - 9;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/vehicle_container"), x, y, 9, 9);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/vehicle_full"), x, y, 9, 9);
+        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/heart/vehicle_container"), x, y, 9, 9);
+        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/heart/vehicle_full"), x, y, 9, 9);
         text(graphics, text, x - 2 - Minecraft.getInstance().font.width(text), y + 1, WHITE_TEXT);
     }
 
@@ -183,12 +184,12 @@ public class CompactHearts extends Module {
         if (tinted == null) {
             sprite(graphics, name(type, hardcore, half), x, y);
         } else {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, tinted, x, y, 0.0F, 0.0F, 9, 9, 9, 9);
+            graphics.blit(GuiPipeline.TEXTURED, tinted, x, y, 0.0F, 0.0F, 9, 9, 9, 9);
         }
     }
 
     private static void sprite(GuiGraphicsExtractor graphics, String name, int x, int y) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/" + name), x, y, 9, 9);
+        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/heart/" + name), x, y, 9, 9);
     }
 
     private static void text(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
@@ -210,8 +211,7 @@ public class CompactHearts extends Module {
         if (resource.isEmpty()) {
             return null;
         }
-        try (InputStream in = resource.get().open()) {
-            NativeImage image = NativeImage.read(in);
+        try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
             for (int x = 0; x < image.getWidth(); x++) {
                 for (int y = 0; y < image.getHeight(); y++) {
                     int argb = image.getPixel(x, y);
@@ -225,7 +225,9 @@ public class CompactHearts extends Module {
                 }
             }
             id = Identifier.fromNamespaceAndPath("sigma", "compact_hearts/" + key);
-            mc.getTextureManager().register(id, new DynamicTexture(() -> "compact heart " + key, image));
+            // 26.4 has no DynamicTexture: the pixels are uploaded once and the image freed, as vanilla's favicons do.
+            TextureResources texture = TextureResources.from2dImage(() -> "compact heart " + key, image);
+            mc.getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
             TINTED.put(key, id);
             return id;
         } catch (IOException e) {

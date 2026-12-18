@@ -136,6 +136,17 @@ pub async fn blocked(db: &PgPool, a: Uuid, b: Uuid) -> Result<bool> {
     .await?)
 }
 
+/// The blocks between the players, as (blocker, blocked).
+pub async fn blocks_among(db: &PgPool, players: &[Uuid]) -> Result<Vec<(Uuid, Uuid)>> {
+    if players.len() < 2 {
+        return Ok(Vec::new());
+    }
+    Ok(sqlx::query_as("SELECT blocker, blocked FROM blocks WHERE blocker = ANY($1) AND blocked = ANY($1)")
+        .bind(players)
+        .fetch_all(db)
+        .await?)
+}
+
 /// Everyone in a block with `uuid`, whichever way round.
 pub async fn block_set(db: &PgPool, uuid: Uuid) -> Result<std::collections::HashSet<Uuid>> {
     let ids: Vec<Uuid> = sqlx::query_scalar(

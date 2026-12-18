@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.mixin.combat;
 
 import com.mentalfrostbyte.jello.module.impl.gui.info.InfoHooks;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.world.scores.Objective;
@@ -30,7 +29,7 @@ public abstract class HudRestyleMixin {
     }
 
     @Inject(method = "extractTitle", at = @At("HEAD"), cancellable = true)
-    private void sigmaInfo$title(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void sigmaInfo$title(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (InfoHooks.restylesTitles()) {
             ci.cancel();
         }

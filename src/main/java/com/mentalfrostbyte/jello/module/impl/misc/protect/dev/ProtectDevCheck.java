@@ -34,6 +34,7 @@ import net.minecraft.network.protocol.PacketType;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
@@ -84,6 +85,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * TODO(release-remove): in-game check of NoResourcePack, SoundBlocker, PacketCanceller and AntiCrash (pattern:
@@ -267,14 +269,18 @@ public final class ProtectDevCheck {
                 () -> antiCrash.count("invalid particles") >= 1, 40, false);
 
         add("anticrash explosion: radius 1e9 and Integer.MAX_VALUE blocks clamped", () ->
-                send(new ClientboundExplodePacket(mc.player.position().add(4, 0, 4), 1.0E9F, Integer.MAX_VALUE, Optional.empty(),
-                        ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), false)),
+                send(new ClientboundExplodePacket(mc.player.position().add(4, 0, 4), 1.0E9F, Integer.MAX_VALUE,
+                        Optional.of(ParticleTypes.EXPLOSION_EMITTER), Optional.empty(), WeightedList.of())),
                 () -> antiCrash.count("huge explosion") >= 1, 40, true);
 
-        add("anticrash explosion: NaN knockback dropped", () ->
-                send(new ClientboundExplodePacket(mc.player.position(), 2.0F, 0, Optional.of(new Vec3(Double.NaN, 0, 0)),
-                        ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), false)),
-                () -> antiCrash.count("invalid explosion") >= 1 && finite(mc.player.getDeltaMovement()), 40, false);
+        // 26.4: the player's explosion knockback comes in its own packet, aimed at the player's id. Its codec (LpVec3)
+        // writes NaN as 0, even in singleplayer, so a NaN knockback never reaches the client: only the size is left to
+        // check. Straight down, so the floor stops the player and the later steps keep their positions.
+        int[] hugeBefore = new int[1];
+        add("anticrash explosion: 1e6 knockback clamped", () -> {
+            hugeBefore[0] = antiCrash.count("huge explosion");
+            send(new ClientboundAddEntityMotionPacket(mc.player.getId(), new Vec3(0, -1.0E6, 0)));
+        }, () -> antiCrash.count("huge explosion") > hugeBefore[0] && finite(mc.player.getDeltaMovement()), 40, false);
 
         add("anticrash entity velocity: 1e6 blocks/tick clamped to 100", () ->
                 send(new ClientboundSetEntityMotionPacket(armorStandId, new Vec3(0, 1.0E6, 0))),
@@ -410,8 +416,8 @@ public final class ProtectDevCheck {
             enable(SoundBlocker.class);
             setting(SoundBlocker.class, "Explosions", true);
             soundsBlockedBefore = SoundBlocker.BLOCKED.get();
-            var explode = mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.0F));
-            var click = mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            var explode = mc.getSoundManager().play(SoundCompat.ui(SoundEvents.GENERIC_EXPLODE, 1.0F));
+            var click = mc.getSoundManager().play(SoundCompat.ui(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             uiClick = click.name().startsWith("STARTED") ? SoundEngineResult.STARTED : SoundEngineResult.NOT_STARTED;
             LOGGER.info("[PROTECTTEST] explode -> {}, click -> {}", explode, click);
         }, () -> SoundBlocker.BLOCKED.get() == soundsBlockedBefore + 1, 20, false);
@@ -425,8 +431,8 @@ public final class ProtectDevCheck {
             setting(SoundBlocker.class, "Other sounds", new ArrayList<>(List.of("block.note_block.b*")));
             setting(SoundBlocker.class, "Sounds", new ArrayList<>(List.of(SoundEvents.NOTE_BLOCK_HARP.value())));
             soundsBlockedBefore = SoundBlocker.BLOCKED.get();
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 1.0F));
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HARP, 1.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_BASS, 1.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_HARP, 1.0F));
         }, () -> SoundBlocker.BLOCKED.get() == soundsBlockedBefore + 2, 20, false);
 
         add("soundblocker settings panel", () -> openSettings(mc, SoundBlocker.class), () -> stepTicks >= 25, 40, true);

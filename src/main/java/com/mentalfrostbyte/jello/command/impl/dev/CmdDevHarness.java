@@ -256,13 +256,13 @@ public final class CmdDevHarness {
         add("inventory screen", () -> type(".inventory cmddummy"), () -> mc.gui.screen() instanceof EquipmentScreen screen
                 && screen.shown().stream().map(stack -> stack.getItem()).toList().equals(List.of(Items.DIAMOND_HELMET,
                 Items.IRON_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.LEATHER_BOOTS, Items.DIAMOND_SWORD, Items.SHIELD)), 40, true);
-        add("inventory closes on esc", () -> mc.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)),
+        add("inventory closes on esc", () -> mc.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)),
                 () -> mc.gui.screen() == null, 20, false);
         add("inventory unknown player", () -> type(".inventory nobody"), () -> chatHas("Player nobody is not loaded"), 20, true);
 
         // .spectate
         add("spectate", () -> type(".spectate cmddummy"), () -> mc.getCameraEntity() == dummy && Spectate.isSpectating(), 40, true);
-        add("spectate stops on esc", () -> mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)),
+        add("spectate stops on esc", () -> mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false)),
                 () -> mc.getCameraEntity() == mc.player && !Spectate.isSpectating() && mc.gui.screen() == null && chatHas("Stopped spectating"), 20, true);
         add("spectate again", () -> type(".spectate CmdDummy"), () -> mc.getCameraEntity() == dummy, 20, false);
         add("spectate toggles off", () -> type(".spectate"), () -> mc.getCameraEntity() == mc.player && !Spectate.isSpectating(), 20, false);
@@ -311,10 +311,10 @@ public final class CmdDevHarness {
         }, () -> chatHas("Created macro cmdtest to g") && chatHas("\"wait\" needs a delay") && macroLines("cmdtest") == 4
                 && savedFileHas("\"/say macro slash line\""), 20, true);
         add("macro list", () -> type(".macro list cmdtest"), () -> chatHas("cmdtest [g] 4 lines") && chatHas("4. hello  from a macro"), 20, true);
-        add("macro key press", () -> mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, new KeyEvent(InputConstants.KEY_G, 0, 0)),
+        add("macro key press", () -> mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, new KeyEvent(InputConstants.KEY_G, 0, 0, false)),
                 () -> chatHas("macro slash line") && chatHas("Brand:") && chatHas("hello from a macro") && !MacroManager.get().isRunning("cmdtest"), 80, true);
         add("macro waits", () -> {
-            mc.keyboardHandler.keyPress(mc.getWindow().handle(), 0, new KeyEvent(InputConstants.KEY_G, 0, 0));
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), 0, new KeyEvent(InputConstants.KEY_G, 0, 0, false));
             type(".macro run cmdtest");
         }, () -> {
             // Before 400 ms only the /say line has run; after it, the rest.

@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 public class AltManagerButton extends AnimatedIconPanel {
     public int color;
@@ -17,7 +18,7 @@ public class AltManagerButton extends AnimatedIconPanel {
     public AltManagerButton(CustomGuiScreen screen, String id, int x, int y, int width, int height, String text, int color) {
         super(screen, id, x, y, width, height, false);
         this.setText(text);
-        this.onClick((sc, i) -> Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)));
+        this.onClick((sc, i) -> Minecraft.getInstance().getSoundManager().play(SoundCompat.ui(SoundEvents.UI_BUTTON_CLICK, 1.0F)));
         this.color = color;
     }
 
