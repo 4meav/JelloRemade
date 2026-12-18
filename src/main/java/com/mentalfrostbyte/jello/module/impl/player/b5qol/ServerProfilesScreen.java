@@ -46,12 +46,17 @@ public final class ServerProfilesScreen extends Ui6Screen {
     private static final int AMBER = 0xFFC77700;
     private static final int AMBER_SOFT = 0xFFFFF1D6;
     private static final int CHIP = 0xFFEEF0F3;
+    private static final int GREEN = 0xFF1E9E54;
     private static final int[] TILES = {0xFFF5A623, 0xFF8B5CF6, 0xFF22C55E, 0xFF3B82F6, 0xFFEF4444, 0xFF14B8A6};
 
     private final ServerProfiles module;
     private final Ui6TextModel address = new Ui6TextModel().maxLength(64);
     private boolean adding;
     private float height = MIN_H;
+    /** The profile Share a profile copies; the current one until another is picked. */
+    private @Nullable Profile sharing;
+    private @Nullable String copied;
+    private long copiedAt;
 
     private ServerProfilesScreen(ServerProfiles module) {
         super(Component.literal("Profiles"));
@@ -128,7 +133,75 @@ public final class ServerProfilesScreen extends Ui6Screen {
             this.module.tellMe.setCurrentValue(wanted);
         }
 
-        this.height = Math.max(MIN_H, tellY - y + 60.0F);
+        float bottom = tellY + 20.0F;
+        if (profiles != null && ConfigCodes.mode() != null) {
+            bottom = this.share(ui, profiles, x + 30.0F, tellY + 44.0F, W - 60.0F);
+        }
+        this.height = Math.max(MIN_H, bottom - y + 40.0F);
+    }
+
+    // ------------------------------------------------------------------------------------------------ share (config codes)
+
+    /** "Share a profile" (board 16): a profile, Include keybinds, Copy code and Paste code. Returns the y below it. */
+    private float share(Ui6Context ui, ProfileManager profiles, float x, float top, float w) {
+        Ui6Canvas c = ui.canvas();
+        String caption = JelloText.t("serverprofiles.share", "Share a profile");
+        this.caption(ui, caption, x, top);
+        float captionW = ui.textWidth(Ui6Context.medium(), caption.toUpperCase(Locale.ROOT), Ui6Tokens.type("caption").size() - 1.0F);
+        Ui6Widgets.badge(ui, JelloText.t("serverprofiles.new", "New"), x + captionW + 10.0F, top, Ui6Theme.accent());
+
+        Profile sharing = this.sharing != null && profiles.getAllConfigs().contains(this.sharing) ? this.sharing : profiles.getCurrentConfig();
+        float mid = top + 36.0F;
+        ui.textMiddle(Ui6Context.regular(), JelloText.t("serverprofiles.share.profile", "Profile"), x, mid, this.body() + 4.0F, Ui6Theme.ink());
+        float pw = 200.0F;
+        float px = x + w - pw;
+        Ui6Input.State picker = ui.input.widget("share picker", px, mid - 14.0F, pw, 28.0F, true);
+        c.roundRect(px, mid - 14.0F, pw, 28.0F, Ui6Tokens.radius("control"), picker.hovered() ? Ui6Theme.accentSoft() : CHIP);
+        String chosen = sharing != null ? sharing.profileName : "";
+        ui.textMiddle(Ui6Context.medium(), c.fit(Ui6Context.medium(), chosen, this.body(), pw - 34.0F), px + 10.0F, mid, this.body(), Ui6Theme.ink());
+        ui.textMiddle(Ui6Context.regular(), "›", px + pw - 12.0F, mid, this.body(), Ui6Theme.inkMuted(), Ui6Canvas.Align.RIGHT);
+        if (picker.clicked()) {
+            List<Ui6MenuItem> items = new ArrayList<>();
+            for (Profile profile : profiles.getAllConfigs()) {
+                items.add(Ui6MenuItem.of(profile.profileName, () -> this.sharing = profile).asChecked(profile == sharing));
+            }
+            ui.menu().open(px, mid + 18.0F, pw, items);
+        }
+        c.rect(x, mid + 24.5F, w, 1.0F, Ui6Theme.divider());
+
+        mid += 50.0F;
+        boolean onRow = ui.input.widget("share keys row", x, mid - 16.0F, w - 40.0F, 32.0F, false).clicked();
+        ui.textMiddle(Ui6Context.regular(), JelloText.t("serverprofiles.share.keybinds", "Include keybinds"), x, mid, this.body() + 4.0F, Ui6Theme.ink());
+        boolean keys = ConfigCodes.includeKeybinds();
+        boolean wantedKeys = Ui6Controls.checkbox(ui, "share keys", keys != onRow, x + w - 20.0F, mid - 10.0F);
+        if (wantedKeys != keys) {
+            ConfigCodes.setIncludeKeybinds(wantedKeys);
+        }
+        c.rect(x, mid + 24.5F, w, 1.0F, Ui6Theme.divider());
+
+        float by = mid + 44.0F;
+        String copy = JelloText.t("serverprofiles.share.copy", "Copy code");
+        String paste = JelloText.t("serverprofiles.share.paste", "Paste code");
+        float copyW = ui.textWidth(Ui6Context.medium(), copy, Ui6Tokens.type("control").size()) + 36.0F;
+        float pasteW = ui.textWidth(Ui6Context.medium(), paste, Ui6Tokens.type("control").size()) + 36.0F;
+        if (Ui6Widgets.button(ui, "share copy", copy, x, by, copyW, 36.0F, Ui6Widgets.ButtonKind.PRIMARY) && sharing != null) {
+            int length = ConfigCodes.copy(sharing, wantedKeys);
+            this.copied = length < 0 ? null : JelloText.t("serverprofiles.share.copied", "Copied the code for {0} · {1} characters",
+                    sharing.profileName, length);
+            this.copiedAt = System.currentTimeMillis();
+        }
+        if (Ui6Widgets.button(ui, "share paste", paste, x + copyW + 10.0F, by, pasteW, 36.0F, Ui6Widgets.ButtonKind.SECONDARY)) {
+            ConfigCodes.paste(this);
+        }
+
+        float ny = by + 50.0F;
+        ny += ui.paragraph(Ui6Context.regular(), JelloText.t("serverprofiles.share.note",
+                "A code holds modules, their settings and, if you tick it, keybinds. Never accounts, waypoints, coordinates, friends or server addresses."),
+                x, ny, w, this.body(), Ui6Theme.inkMuted(), 3);
+        if (this.copied != null && System.currentTimeMillis() - this.copiedAt < 6000L) {
+            ui.textMiddle(Ui6Context.regular(), "✓ " + this.copied, x, ny + 16.0F, this.body(), GREEN);
+        }
+        return ny + 32.0F;
     }
 
     private float body() {
