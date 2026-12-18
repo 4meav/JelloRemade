@@ -38,6 +38,7 @@ import java.util.Map;
  *   <li>{@code tell text <words>}: the words in the box with the caret after them (board t01).</li>
  *   <li>{@code tell send <words>}: the words sent as if Enter was pressed (boards t02 and t03).</li>
  *   <li>{@code tell real}: back to the game's own Tell Jello.</li>
+ *   <li>{@code tell open <words>}: {@link TellJello#openWith}, as another screen's "Tell Jello: “…”" row calls it.</li>
  *   <li>{@code tell nokey}: the Anthropic key taken out again.</li>
  *   <li>{@code tell provider anthropic|openai|ollama}: that provider, filled in as boards t05b–d show it.</li>
  *   <li>{@code tell noprices}: the OpenAI-compatible service's prices taken out (cost unknown).</li>
@@ -68,6 +69,7 @@ public final class TellDev {
             case "on" -> TellJello.get().settings().setEnabled(true);
             case "text" -> TellBox.get().type(rest);
             case "send" -> TellBox.get().send(rest);
+            case "open" -> TellJello.openWith(rest);
             case "real" -> TellJello.install(null);
             case "nokey" -> TellJello.get().removeKey(TellProvider.ANTHROPIC);
             case "provider" -> provider(rest.trim());

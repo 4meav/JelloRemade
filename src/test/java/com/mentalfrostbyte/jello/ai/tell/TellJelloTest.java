@@ -476,4 +476,19 @@ class TellJelloTest {
         assertNull(again.openaiPriceOut());
         assertEquals(OllamaModel.DEFAULT_BASE, again.ollamaBase());
     }
+
+    @Test
+    void openWithHandsTheWordsToTheBoxAndDoesNothingBeforeTheClientStarts() {
+        TellJello.setOpener(null);
+        TellJello.openWith("mine 20 iron"); // no UI yet: nothing happens, nothing throws
+
+        List<String> opened = new ArrayList<>();
+        TellJello.setOpener(opened::add);
+        try {
+            TellJello.openWith("  mine 20 iron then go home \n");
+            assertEquals(List.of("mine 20 iron then go home"), opened);
+        } finally {
+            TellJello.setOpener(null);
+        }
+    }
 }
