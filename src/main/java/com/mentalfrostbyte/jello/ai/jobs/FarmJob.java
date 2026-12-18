@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.exec.Aim;
 import com.mentalfrostbyte.jello.ai.exec.Intent;
 import com.mentalfrostbyte.jello.ai.exec.InvOps;
@@ -34,7 +36,7 @@ import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -82,7 +84,7 @@ final class FarmJob extends WalkJobs.TripJob {
 
     /** One thing to do with the hands: on {@code block}, with {@code item} held (null: any). */
     private record Work(Kind kind, BlockPos block, @Nullable Direction face, @Nullable Item item,
-                        FarmCrops.@Nullable Harvest harvest, FarmCrops.@Nullable Replant replant) {
+                        FarmCrops.@Nullable Harvest harvest, FarmCrops.@Nullable Replant replant, JobSpec.@Nullable Crop crop) {
     }
 
     private final JobSpec.Farm farm;
@@ -104,11 +106,32 @@ final class FarmJob extends WalkJobs.TripJob {
     private final List<BlockPos> chests = new ArrayList<>();
     /** Harvested and not planted back yet, by the crop's block. */
     private final Map<BlockPos, FarmCrops.Replant> replants = new LinkedHashMap<>();
-    /** Targets given up on this round (can't reach, can't aim, nothing to plant). */
+    /** Targets given up on since the last look (can't reach, something in the way): tried again on the next. */
     private final Set<BlockPos> skipped = new HashSet<>();
+    /** Targets the crosshair never got on (out of sight, behind something): not tried again this job. */
+    private final Set<BlockPos> unseen = new HashSet<>();
+    /** Where this job harvested: once round, bone meal doesn't grow those again. */
+    private final Set<BlockPos> harvestedAt = new HashSet<>();
     private final Set<Integer> skippedDrops = new HashSet<>();
-    private final Set<JobSpec.Crop> noSeeds = EnumSet.noneOf(JobSpec.Crop.class);
     private final Map<String, Integer> loot = new LinkedHashMap<>();
+    /** Crops harvested, by crop (the status' counts). */
+    private final Map<JobSpec.Crop, Integer> byCrop = new EnumMap<>(JobSpec.Crop.class);
+    /** Grown crops found by the looks of this round. */
+    private final Set<BlockPos> roundRipe = new HashSet<>();
+    /** 1-based; keep farming starts another after each wait that ends with something grown. */
+    private int round = 1;
+    /** From the last look: about how many ticks until the next crop is grown, -1 when none is growing. */
+    private double waitTicks = -1;
+    private JobSpec.@Nullable Crop waitCrop;
+    /** The look under way: the soonest crop to grow so far. */
+    private double scanWait;
+    private JobSpec.@Nullable Crop scanWaitCrop;
+    /** The chest the harvest is going to, while storing. */
+    private @Nullable BlockPos storeChest;
+    /** Crops and spots given up on this round: out of reach, or the crosshair couldn't get on them. */
+    private final Set<BlockPos> roundSkipped = new HashSet<>();
+    /** The crop it has no seeds for while it asks (NO_SEEDS), else null. */
+    private JobSpec.@Nullable Crop seedsOut;
 
     private Step step = Step.SCAN;
     private int scanX;
@@ -126,6 +149,10 @@ final class FarmJob extends WalkJobs.TripJob {
     private boolean scannedOnce;
     /** The farm was looked at again since the last thing done: nothing found then ends the round. */
     private boolean lookedSinceWork;
+    /** The last round ended with a spot bare for want of seeds. */
+    private boolean seedsShort;
+    /** Keep farming: waiting for regrowth, looks between waits included, until there is something to do. */
+    private boolean waitingRound;
     /** An item swap into the hotbar this job started is under way. */
     private boolean swapping;
 
@@ -175,6 +202,10 @@ final class FarmJob extends WalkJobs.TripJob {
 
     // ---- scanning ----
 
+    /**
+     * Looks at the farm again, and tries again what was given up on. Only work done leads to another look, so a target
+     * that keeps failing is tried once per look, not forever.
+     */
     private void startScan() {
         this.scanX = this.x0;
         this.scanZ = this.z0;
@@ -184,10 +215,12 @@ final class FarmJob extends WalkJobs.TripJob {
         this.chests.clear();
         this.skipped.clear();
         this.skippedDrops.clear();
+        this.scanWait = Double.MAX_VALUE;
+        this.scanWaitCrop = null;
         this.step = Step.SCAN;
     }
 
-    /** Looks at the box a slice at a time: farmland, grown crops, growing ones, chests. Legit: seen blocks only. */
+    /** Looks at the box a slice at a time: farmland, grown crops, growing ones, chests. Legit: seen crops and chests only. */
     private Tick scan(ClientLevel level) {
         SeenMap seen = this.ai.seenOrNull();
         int height = this.y1 - this.y0 + 1;
@@ -196,15 +229,15 @@ final class FarmJob extends WalkJobs.TripJob {
         while (budget-- > 0 && this.scanX <= this.x1) {
             for (int y = this.y0; y <= this.y1; y++) {
                 p.set(this.scanX, y, this.scanZ);
-                if (seen != null && !seen.seen(this.scanX, y, this.scanZ)) {
-                    continue;
-                }
                 BlockState state = level.getBlockState(p);
                 if (state.isAir()) {
                     continue;
                 }
                 if (FarmCrops.soft(state)) {
+                    // Seen or not: it is only ever kept off, never acted on.
                     this.soft.add(Pos.pack(this.scanX, y, this.scanZ));
+                } else if (seen != null && !seen.seen(this.scanX, y, this.scanZ)) {
+                    continue;
                 } else if (FarmCrops.chest(state)) {
                     this.chests.add(p.immutable());
                 } else if (FarmCrops.crop(state) != null || FarmCrops.growing(state, this.wanted)) {
@@ -212,8 +245,18 @@ final class FarmJob extends WalkJobs.TripJob {
                     FarmCrops.Harvest h = FarmCrops.harvest(level::getBlockState, at, this.wanted);
                     if (h != null) {
                         this.ripe.add(h);
-                    } else if (this.farm.boneMeal() && FarmCrops.growing(state, this.wanted)) {
-                        this.growing.add(at);
+                    } else {
+                        if (this.farm.boneMeal() && FarmCrops.growing(state, this.wanted)) {
+                            this.growing.add(at);
+                        }
+                        JobSpec.Crop plant = FarmCrops.plantOf(state);
+                        if (plant != null && this.farm.farms(plant)) {
+                            double t = FarmCrops.ticksToGrown(level::getBlockState, at);
+                            if (t > 0 && t < this.scanWait) {
+                                this.scanWait = t;
+                                this.scanWaitCrop = plant;
+                            }
+                        }
                     }
                 }
             }
@@ -224,6 +267,18 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         if (this.scanX > this.x1) {
             this.scannedOnce = true;
+            this.waitTicks = this.scanWait == Double.MAX_VALUE ? -1 : this.scanWait;
+            this.waitCrop = this.scanWaitCrop;
+            if (this.waitingRound && !this.ripe.isEmpty()) {
+                // Grown back after a wait: a new round.
+                this.round++;
+                this.roundRipe.clear();
+                this.roundSkipped.clear();
+                this.waitingRound = false;
+            }
+            for (FarmCrops.Harvest h : this.ripe) {
+                this.roundRipe.add(h.pos());
+            }
             this.step = Step.NEXT;
         }
         return Tick.RUNNING;
@@ -254,7 +309,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 it.remove();
                 continue;
             }
-            if (this.skipped.contains(r.pos()) || this.slotOf(inventory, r.item()) < 0) {
+            if (this.skipped.contains(r.pos()) || this.unseen.contains(r.pos()) || this.slotOf(inventory, r.item()) < 0) {
                 continue;
             }
             double d = dist(feet, r.pos());
@@ -264,7 +319,7 @@ final class FarmJob extends WalkJobs.TripJob {
             }
         }
         if (plant != null) {
-            this.start(new Work(Kind.REPLANT, plant.click(), plant.face(), plant.item(), null, plant));
+            this.start(new Work(Kind.REPLANT, plant.click(), plant.face(), plant.item(), null, plant, plant.crop()));
             return Tick.RUNNING;
         }
         // 2. Drops close by.
@@ -278,7 +333,8 @@ final class FarmJob extends WalkJobs.TripJob {
         best = Double.MAX_VALUE;
         for (var it = this.ripe.iterator(); it.hasNext(); ) {
             FarmCrops.Harvest h = it.next();
-            if (this.skipped.contains(h.pos()) || FarmCrops.harvest(level::getBlockState, h.pos(), this.wanted) == null) {
+            if (this.skipped.contains(h.pos()) || this.unseen.contains(h.pos())
+                    || FarmCrops.harvest(level::getBlockState, h.pos(), this.wanted) == null) {
                 it.remove();
                 continue;
             }
@@ -290,7 +346,7 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         if (crop != null) {
             this.ripe.remove(crop);
-            this.start(new Work(Kind.HARVEST, crop.pos(), null, null, crop, null));
+            this.start(new Work(Kind.HARVEST, crop.pos(), null, null, crop, null, crop.crop()));
             return Tick.RUNNING;
         }
         // 4. Drops anywhere in the farm.
@@ -304,8 +360,10 @@ final class FarmJob extends WalkJobs.TripJob {
             for (var it = this.growing.iterator(); it.hasNext(); ) {
                 BlockPos g = it.next();
                 it.remove();
-                if (!this.skipped.contains(g) && FarmCrops.growing(level.getBlockState(g), this.wanted)) {
-                    this.start(new Work(Kind.BONE_MEAL, g, null, Items.BONE_MEAL, null, null));
+                // One bone meal per crop per look; once round, not on what this job already harvested and planted back.
+                if (!this.skipped.contains(g) && !this.unseen.contains(g) && (this.farm.keep() || !this.harvestedAt.contains(g))
+                        && FarmCrops.growing(level.getBlockState(g), this.wanted)) {
+                    this.start(new Work(Kind.BONE_MEAL, g, null, Items.BONE_MEAL, null, null, FarmCrops.plantOf(level.getBlockState(g))));
                     return Tick.RUNNING;
                 }
             }
@@ -314,32 +372,25 @@ final class FarmJob extends WalkJobs.TripJob {
         if (this.settling(level)) {
             return Tick.RUNNING;
         }
-        if (!this.replants.isEmpty()) {
-            // Harvested but nothing to plant back with.
-            this.noteNoSeeds();
-        }
         if (this.scannedOnce && !this.lookedSinceWork) {
             this.lookedSinceWork = true;
             this.startScan();
             return Tick.RUNNING;
         }
+        // The round is over: a spot harvested and still bare, with nothing in the bag to plant it with.
+        this.seedsShort = this.replants.values().stream().anyMatch(r -> this.slotOf(inventory, r.item()) < 0);
         if (this.farm.keep()) {
             this.step = Step.WAIT;
             this.waited = 0;
+            this.waitingRound = true;
             return Tick.RUNNING;
         }
         return Tick.done(this.summary());
     }
 
-    private void noteNoSeeds() {
-        for (FarmCrops.Replant r : this.replants.values()) {
-            this.noSeeds.add(r.crop());
-        }
-    }
-
     private String summary() {
         String done = JelloText.t("ai.farm.summary", "Harvested {0}, replanted {1}", this.harvested, this.replanted);
-        if (this.noSeeds.isEmpty()) {
+        if (!this.seedsShort) {
             return done;
         }
         return done + " · " + JelloText.t("ai.farm.noSeeds", "No seeds left for some crops");
@@ -378,7 +429,7 @@ final class FarmJob extends WalkJobs.TripJob {
 
     private void start(Work work) {
         this.work = work;
-        this.lookedSinceWork = false;
+        this.waitingRound = false;
         this.aiming = 0;
         this.acting = 0;
         this.breaking = false;
@@ -391,7 +442,7 @@ final class FarmJob extends WalkJobs.TripJob {
 
     private void startPickup(ItemEntity item) {
         this.drop = item;
-        this.lookedSinceWork = false;
+        this.waitingRound = false;
         BlockPos at = item.blockPosition();
         this.trip = new Trip(this.ai, (radius, column) -> Goals.near(at.getX(), at.getY(), at.getZ(), 1 + radius),
                 true, true, true, false).soft(this.soft::contains);
@@ -420,12 +471,16 @@ final class FarmJob extends WalkJobs.TripJob {
     private Tick pickup() {
         ItemEntity item = this.drop;
         if (item == null || item.isRemoved()) {
+            this.lookedSinceWork = false;
             this.endTrip();
             this.step = Step.NEXT;
             return Tick.RUNNING;
         }
         Tick walk = this.walk();
         if (walk == null || walk == Tick.STUCK) {
+            if (walk == null) {
+                this.lookedSinceWork = false;
+            }
             // There (picked up in a moment) or no way: either way not this drop again.
             this.skippedDrops.add(item.getId());
             this.endTrip();
@@ -448,9 +503,17 @@ final class FarmJob extends WalkJobs.TripJob {
         this.endTrip();
         this.ai.executor().input().release();
         this.stopBreaking();
-        this.skipped.add(w.kind() == Kind.REPLANT && w.replant() != null ? w.replant().pos() : w.block());
+        this.skipped.add(this.target(w));
+        if (w.kind() != Kind.BONE_MEAL) {
+            this.roundSkipped.add(this.target(w));
+        }
         this.work = null;
         this.step = Step.NEXT;
+    }
+
+    /** The block a piece of work is about: the crop, or where a replant goes. */
+    private BlockPos target(Work w) {
+        return w.kind() == Kind.REPLANT && w.replant() != null ? w.replant().pos() : w.block();
     }
 
     // ---- hands ----
@@ -474,10 +537,10 @@ final class FarmJob extends WalkJobs.TripJob {
         if (!this.hold(inventory, w, level)) {
             return Tick.RUNNING;
         }
-        // Aim at the middle of the face to click, or of the crop.
+        // Aim at the middle of the face to click, or of the crop's own outline (a sprout is low, a grown crop taller).
         BlockPos b = w.block();
         double tx = b.getX() + 0.5;
-        double ty = b.getY() + (w.kind() == Kind.REPLANT ? 0.5 : 0.3);
+        double ty = b.getY() + (w.kind() == Kind.REPLANT ? 0.5 : this.middle(level, b));
         double tz = b.getZ() + 0.5;
         if (w.face() != null) {
             tx += w.face().getStepX() * 0.5;
@@ -491,12 +554,21 @@ final class FarmJob extends WalkJobs.TripJob {
         this.still.clear();
         this.ai.executor().input().drive(player, this.still, this.turner.yaw(), this.turner.pitch());
         HitResult hit = mc.hitResult;
-        boolean onIt = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
-                && block.getBlockPos().equals(b) && (w.face() == null || block.getDirection() == w.face());
+        BlockPos other = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? block.getBlockPos() : null;
+        boolean onIt = other != null && other.equals(b) && (w.face() == null || ((BlockHitResult) hit).getDirection() == w.face());
         if (!onIt) {
             this.stopBreaking();
+            // The time to aim counts across a switch, so the crosshair can't trade targets for ever.
             if (++this.aiming > AIM_TICKS) {
+                BlockPos at = this.target(w);
+                if (other != null && !this.plant(level.getBlockState(other))) {
+                    // Something solid in the way, or out of sight: not again this job.
+                    this.unseen.add(at);
+                    this.replants.remove(at);
+                }
                 this.giveUp(w);
+            } else if (other != null) {
+                this.retarget(w, other, level);
             }
             return Tick.RUNNING;
         }
@@ -524,13 +596,49 @@ final class FarmJob extends WalkJobs.TripJob {
         return Tick.RUNNING;
     }
 
+    /**
+     * The crosshair is on another crop in front of the one aimed at that wants the same (grown: harvest; growing: bone
+     * meal): that one first, as a player would. The one aimed at goes back on its list.
+     */
+    private void retarget(Work w, BlockPos at, ClientLevel level) {
+        if (this.unseen.contains(at) || this.skipped.contains(at)) {
+            return;
+        }
+        if (w.kind() == Kind.HARVEST && w.harvest() != null) {
+            FarmCrops.Harvest first = FarmCrops.harvest(level::getBlockState, at, this.wanted);
+            if (first == null || first.act() != w.harvest().act()) {
+                return;
+            }
+            this.ripe.removeIf(r -> r.pos().equals(at));
+            this.ripe.add(w.harvest());
+            this.work = new Work(Kind.HARVEST, at, null, null, first, null, first.crop());
+        } else if (w.kind() == Kind.BONE_MEAL && FarmCrops.growing(level.getBlockState(at), this.wanted)
+                && (this.farm.keep() || !this.harvestedAt.contains(at))) {
+            this.growing.remove(at);
+            this.growing.add(w.block());
+            this.work = new Work(Kind.BONE_MEAL, at, null, w.item(), null, null, FarmCrops.plantOf(level.getBlockState(at)));
+        }
+    }
+
+    /** Half the height of the block's outline: where the crosshair meets a crop of any size. */
+    private double middle(ClientLevel level, BlockPos at) {
+        var shape = level.getBlockState(at).getShape(level, at);
+        return shape.isEmpty() ? 0.3 : Math.max(0.05, shape.max(Direction.Axis.Y) * 0.5);
+    }
+
+    /** A plant or farmland: in the way of the crosshair now, not hiding the target for good. */
+    private boolean plant(BlockState state) {
+        return FarmCrops.crop(state) != null || FarmCrops.growing(state, Set.of()) || FarmCrops.soft(state) || state.canBeReplaced();
+    }
+
     /** The work shows as done in the world: the crop gone, the seed planted, the bone meal used. */
     private boolean finished(Work w, ClientLevel level) {
         return switch (w.kind()) {
             case HARVEST -> w.harvest() != null && FarmCrops.harvest(level::getBlockState, w.harvest().pos(), this.wanted) == null
                     && (this.breaking || this.clicked);
             case REPLANT -> w.replant() != null && FarmCrops.crop(level.getBlockState(w.replant().pos())) == w.replant().crop();
-            case BONE_MEAL -> this.clicked && this.acting >= ACT_TICKS;
+            // Done once it took (the crop grew up) or after a short wait (it grew a stage or two).
+            case BONE_MEAL -> this.clicked && (this.acting >= ACT_TICKS || !FarmCrops.growing(level.getBlockState(w.block()), this.wanted));
         };
     }
 
@@ -544,6 +652,7 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     private void done(Work w) {
+        this.lookedSinceWork = false;
         this.stopBreaking();
         this.ai.executor().input().release();
         switch (w.kind()) {
@@ -551,6 +660,9 @@ final class FarmJob extends WalkJobs.TripJob {
                 FarmCrops.Harvest h = w.harvest();
                 if (h != null) {
                     this.harvested++;
+                    this.harvestedAt.add(h.pos());
+                    this.roundSkipped.remove(h.pos());
+                    this.byCrop.merge(h.crop(), 1, Integer::sum);
                     String id = BuiltInRegistries.ITEM.getKey(yieldOf(h.crop())).toString();
                     this.loot.merge(id, 1, Integer::sum);
                     if (h.replant() != null) {
@@ -561,10 +673,13 @@ final class FarmJob extends WalkJobs.TripJob {
             case REPLANT -> {
                 if (w.replant() != null) {
                     this.replants.remove(w.replant().pos());
+                    this.roundSkipped.remove(w.replant().pos());
                     this.replanted++;
                 }
             }
-            case BONE_MEAL -> this.skipped.add(w.block());
+            case BONE_MEAL -> {
+                // Grown or not, the next look decides.
+            }
         }
         this.work = null;
         this.step = Step.NEXT;
@@ -583,9 +698,6 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         int slot = this.slotOf(inventory, item);
         if (slot < 0) {
-            if (w.replant() != null) {
-                this.noSeeds.add(w.replant().crop());
-            }
             this.giveUp(w);
             return false;
         }
@@ -653,7 +765,9 @@ final class FarmJob extends WalkJobs.TripJob {
         this.store = new ChestTrip(this.ai, new JobSpec.Place("chest", chest, dim != null ? dim : Level.OVERWORLD),
                 stack -> !FarmCrops.yield(stack) || this.keptSeed(inventory, stack));
         this.ai.message(JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"));
+        this.storeChest = chest;
         this.step = Step.STORE;
+        this.waitingRound = false;
         return null;
     }
 
@@ -698,6 +812,8 @@ final class FarmJob extends WalkJobs.TripJob {
         return switch (store.tick()) {
             case DONE -> {
                 this.store = null;
+                this.storeChest = null;
+                this.lookedSinceWork = false;
                 if (store.moved() == 0) {
                     // Nothing went in: the chest is full, or the bag is full of what the farm keeps or doesn't grow.
                     yield Tick.done((store.full() ? JelloText.t("ai.farm.chestFull", "The chest is full")
@@ -709,6 +825,7 @@ final class FarmJob extends WalkJobs.TripJob {
             case FAILED -> {
                 String why = store.failure();
                 this.store = null;
+                this.storeChest = null;
                 yield Tick.failed(why != null ? why : JelloText.t("ai.stash.closed", "The stash closed"));
             }
             default -> Tick.RUNNING;
@@ -723,7 +840,8 @@ final class FarmJob extends WalkJobs.TripJob {
             this.ai.message(JelloText.t("ai.farm.waiting", "Waiting for crops to grow"));
         }
         if (++this.waited >= WAIT_TICKS) {
-            this.lookedSinceWork = false;
+            // A fresh look: finding nothing goes straight back to waiting.
+            this.lookedSinceWork = true;
             this.startScan();
         }
         return Tick.RUNNING;
@@ -761,14 +879,74 @@ final class FarmJob extends WalkJobs.TripJob {
         return this.trip;
     }
 
+    /** The first look at the farm, and keep farming's wait for regrowth (the card shows the waiting words). */
     @Override
     boolean planning() {
-        return this.step == Step.SCAN && !this.scannedOnce;
+        return this.step == Step.SCAN && !this.scannedOnce || this.waitingRound;
     }
 
     @Override
     boolean usesSupplies() {
         return true;
+    }
+
+    @Override
+    AiStatus.Farming farming() {
+        AiStatus.Farming.Stage stage = this.step == Step.STORE ? AiStatus.Farming.Stage.STORING
+                : this.waitingRound ? AiStatus.Farming.Stage.WAITING
+                : this.work != null && this.work.kind() == Kind.REPLANT ? AiStatus.Farming.Stage.REPLANTING
+                : AiStatus.Farming.Stage.HARVESTING;
+        Work w = this.work;
+        BlockPos chest = this.step == Step.STORE ? this.storeChest : null;
+        LocalPlayer player = Minecraft.getInstance().player;
+        double chestDistance = chest != null && player != null ? Math.sqrt(chest.distToCenterSqr(player.position())) : -1;
+        return new AiStatus.Farming(stage, this.harvested, this.replanted, this.roundRipe.size(), this.replants.size(),
+                w != null ? w.crop() : null, this.round, this.waitTicks, this.waitCrop, chest, chestDistance, Map.copyOf(this.byCrop),
+                this.seedsOut, this.roundSkipped.size());
+    }
+
+    /** At most this many crops and spots are marked in the world. */
+    private static final int MARKS = 32;
+
+    /**
+     * The trip's route, with the farm's marks for the world (CR-B5-AI-FARM): {@code toBreak} the grown crops next in
+     * line (the one in hand first, then the nearest), {@code toPlace} the spots waiting to be planted back. Between
+     * walks the state is NONE with only the marks.
+     */
+    @Override
+    RouteView route() {
+        RouteView v = super.route();
+        List<BlockPos> cut = new ArrayList<>();
+        Work w = this.work;
+        if (w != null && w.kind() == Kind.HARVEST) {
+            cut.add(w.block());
+        }
+        long feet = this.ai.feet();
+        List<FarmCrops.Harvest> next = new ArrayList<>(this.ripe);
+        next.removeIf(h -> this.skipped.contains(h.pos()) || this.unseen.contains(h.pos()) || cut.contains(h.pos()));
+        if (next.size() > MARKS) {
+            next.sort(java.util.Comparator.comparingDouble(h -> dist(feet, h.pos())));
+        }
+        for (FarmCrops.Harvest h : next) {
+            if (cut.size() >= MARKS) {
+                break;
+            }
+            cut.add(h.pos());
+        }
+        List<BlockPos> plant = new ArrayList<>();
+        for (BlockPos p : this.replants.keySet()) {
+            if (plant.size() >= MARKS) {
+                break;
+            }
+            plant.add(p);
+        }
+        if (cut.isEmpty() && plant.isEmpty()) {
+            return v;
+        }
+        return new RouteView(v.state(), v.dimension() != null ? v.dimension() : this.ai.dimension(), v.path(), v.rough(),
+                v.index(), List.copyOf(cut), List.copyOf(plant), v.goal(), v.nextDig(), v.seenOres(), v.blockedAt(),
+                v.withBreaking(), v.distance(), v.etaTicks(), v.climb(), v.maxDrop(), v.swims(), v.lavaNear(), v.planMillis(),
+                v.note(), v.failure(), v.detail());
     }
 
     @Override

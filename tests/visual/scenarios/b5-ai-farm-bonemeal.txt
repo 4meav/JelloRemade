@@ -1,0 +1,119 @@
+# Jello AI farms with bone meal (b5-ai-engine, CR-B5-AI-FARM): a row of wheat just planted and one of young carrots,
+# bone meal in the hotbar, ".ai farm … bonemeal", once round. Bone meal grows them, they are harvested and replanted.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-bonemeal.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+# A platform at Y 149 (feet at 150), clear above.
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+# Farmland rows (z 2, 3, 4) with water beside them (z 5).
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=0]
+cmd /fill 2 150 3 10 150 3 carrots[age=3]
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:bone_meal 48
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 before
+ai engine blocks 0 149 0 18 153 18
+log step 2 farm
+ai engine exec farm 0 149 0 18 153 18 bonemeal
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+frames 2
+capture bone_01_farming
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+log step 3 after
+ai engine blocks 0 149 0 18 153 18
+frames 2
+capture bone_02_after
+log step end
+quit
