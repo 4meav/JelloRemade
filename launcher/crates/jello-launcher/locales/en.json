@@ -245,6 +245,8 @@
   "language.built_in": "Built in",
   "language.cjk_fonts": "Needs a CJK font: install fonts-noto-cjk (Fedora: google-noto-sans-cjk-fonts).",
   "language.draft": "Draft · {{percent}}% reviewed",
+  "language.font.downloading": "Downloading font…",
+  "language.font.failed": "Couldn't download the font. Using system fonts.",
   "language.footer": "Words not translated yet show in English.",
   "language.from.linux": "From your system",
   "language.from.mac": "From macOS",

@@ -1,9 +1,11 @@
 //! Text: system font loading, shaped-buffer cache, measuring and caret helpers.
 use crate::geom::Color;
-use glyphon::cosmic_text::{Ellipsize, EllipsizeHeightLimit};
+use glyphon::cosmic_text::{Ellipsize, EllipsizeHeightLimit, PlatformFallback};
 use glyphon::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap, fontdb};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
+use unicode_script::Script;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Align {
@@ -112,6 +114,82 @@ pub struct TextSys {
     cjk: bool,
     /// Which [`Cjk`] font sets were looked for (each is loaded once, the first time its script is drawn).
     cjk_tried: [bool; 3],
+    /// Which [`FontRole`]s have a font from [`TextSys::add_font`] (by [`FontRole::slot`]).
+    added: [bool; 4],
+}
+
+/// What a font the app adds at run time is for ([`TextSys::add_font`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FontRole {
+    /// Draws this set's scripts (kana, Han for the UI language's set, Hangul) before the system's font for it.
+    Cjk(Cjk),
+    /// A last fallback: after the UI font and the system's own fallback fonts.
+    Fallback,
+}
+
+impl FontRole {
+    fn slot(self) -> usize {
+        match self {
+            FontRole::Cjk(c) => c.index(),
+            FontRole::Fallback => 3,
+        }
+    }
+    /// A family name only the added font answers to, so a system font of the same name never stands in for it.
+    fn alias(self) -> &'static str {
+        ["Jello Added Japanese", "Jello Added Chinese", "Jello Added Korean", "Jello Added Fallback"][self.slot()]
+    }
+}
+
+/// The platform's fallback lists with the added fonts in front: a set's font goes first for its scripts (Han follows
+/// the UI language, as the platform's own list does: Japanese for "ja", Korean for "ko", Chinese otherwise) and
+/// the fallback font last in the common list. With nothing added it is the platform's list unchanged.
+struct Fallbacks {
+    platform: PlatformFallback,
+    han: Vec<&'static str>,
+    kana: Vec<&'static str>,
+    hangul: Vec<&'static str>,
+    common: Vec<&'static str>,
+}
+
+impl Fallbacks {
+    fn new(locale: &str, added: [bool; 4]) -> Self {
+        use glyphon::cosmic_text::Fallback as _;
+        let platform = PlatformFallback;
+        let with = |role: FontRole, list: &[&'static str]| -> Vec<&'static str> {
+            let mut v = Vec::with_capacity(list.len() + 1);
+            if added[role.slot()] {
+                v.push(role.alias());
+            }
+            v.extend_from_slice(list);
+            v
+        };
+        let han_set = Cjk::for_locale(locale).unwrap_or(Cjk::Chinese);
+        let han = with(FontRole::Cjk(han_set), platform.script_fallback(Script::Han, locale));
+        let kana = with(FontRole::Cjk(Cjk::Japanese), platform.script_fallback(Script::Hiragana, locale));
+        let hangul = with(FontRole::Cjk(Cjk::Korean), platform.script_fallback(Script::Hangul, locale));
+        let mut common = platform.common_fallback().to_vec();
+        if added[FontRole::Fallback.slot()] {
+            common.push(FontRole::Fallback.alias());
+        }
+        Fallbacks { platform, han, kana, hangul, common }
+    }
+}
+
+impl glyphon::cosmic_text::Fallback for Fallbacks {
+    fn common_fallback(&self) -> &[&'static str] {
+        &self.common
+    }
+    fn forbidden_fallback(&self) -> &[&'static str] {
+        self.platform.forbidden_fallback()
+    }
+    fn script_fallback(&self, script: Script, locale: &str) -> &[&'static str] {
+        match script {
+            Script::Han => &self.han,
+            Script::Hiragana | Script::Katakana => &self.kana,
+            Script::Hangul => &self.hangul,
+            _ => self.platform.script_fallback(script, locale),
+        }
+    }
 }
 
 /// The CJK font sets, loaded lazily (board L4): no CJK font is loaded until a CJK character is drawn.
@@ -166,8 +244,9 @@ impl TextSys {
             .unwrap_or_else(|| "Courier New".into());
         db.set_sans_serif_family(sans.clone());
         db.set_monospace_family(mono.clone());
-        let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), db);
-        TextSys { font_system, swash: SwashCache::new(), cache: HashMap::new(), frame: 0, sans_name: sans, mono_name: mono, locale: "en-US".into(), cjk: false, cjk_tried: [false; 3] }
+        let added = [false; 4];
+        let font_system = FontSystem::new_with_locale_and_db_and_fallback("en-US".to_string(), db, Fallbacks::new("en-US", added));
+        TextSys { font_system, swash: SwashCache::new(), cache: HashMap::new(), frame: 0, sans_name: sans, mono_name: mono, locale: "en-US".into(), cjk: false, cjk_tried: [false; 3], added }
     }
 
     /// Use the UI language's locale ("en-US", "ja", "zh-CN", "ko"): it decides which shapes shared Han
@@ -180,12 +259,41 @@ impl TextSys {
         if let Some(c) = wants {
             self.load_cjk(c);
         }
+        self.locale = locale.to_string();
+        self.rebuild();
+        self.cjk = wants.is_some();
+    }
+
+    /// A new font system over the same fonts, for the locale and the added fonts (the fallback lists are fixed when
+    /// a font system is made). Shaped text is dropped.
+    fn rebuild(&mut self) {
         let empty = FontSystem::new_with_locale_and_db(String::new(), fontdb::Database::new());
         let (_, db) = std::mem::replace(&mut self.font_system, empty).into_locale_and_db();
-        self.font_system = FontSystem::new_with_locale_and_db(locale.to_string(), db);
-        self.locale = locale.to_string();
-        self.cjk = wants.is_some();
+        self.font_system = FontSystem::new_with_locale_and_db_and_fallback(self.locale.clone(), db, Fallbacks::new(&self.locale, self.added));
         self.cache.clear();
+    }
+
+    /// Use the font in `data` for `role` from now on (one font per role; later ones are ignored). A variable font is
+    /// drawn at the weight each text asks for: its `wght` axis is set for shaping and drawing alike, so a font whose
+    /// default is Thin still draws 400 as Regular. False when the data is no font or the role has one already.
+    pub fn add_font(&mut self, role: FontRole, data: Vec<u8>) -> bool {
+        if self.added[role.slot()] {
+            return false;
+        }
+        let db = self.font_system.db_mut();
+        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data)));
+        if ids.is_empty() {
+            return false;
+        }
+        for id in ids {
+            let Some(mut face) = db.face(id).cloned() else { continue };
+            db.remove_face(id);
+            face.families.push((role.alias().to_string(), fontdb::Language::English_UnitedStates));
+            db.push_face_info(face);
+        }
+        self.added[role.slot()] = true;
+        self.rebuild();
+        true
     }
 
     /// True when a font for `c` is loaded (Linux without Noto Sans CJK has none: the picker says which package).
@@ -420,6 +528,144 @@ fn answer_as(db: &mut fontdb::Database, ui: &str, name: &str) {
     for mut f in cut {
         f.families = vec![(name.to_string(), fontdb::Language::English_UnitedStates)];
         db.push_face_info(f);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glyphon::cosmic_text::Fallback as _;
+
+    const JP: &str = "Jello Added Japanese";
+    const SC: &str = "Jello Added Chinese";
+
+    #[test]
+    fn nothing_added_keeps_the_platform_lists() {
+        let p = PlatformFallback;
+        for locale in ["en-US", "ja", "zh-CN", "pl-PL"] {
+            let f = Fallbacks::new(locale, [false; 4]);
+            for s in [Script::Han, Script::Hiragana, Script::Katakana, Script::Hangul, Script::Cyrillic, Script::Latin, Script::Thai] {
+                assert_eq!(f.script_fallback(s, locale), p.script_fallback(s, locale), "{locale} {s:?}");
+            }
+            assert_eq!(f.common_fallback(), p.common_fallback());
+            assert_eq!(f.forbidden_fallback(), p.forbidden_fallback());
+        }
+    }
+
+    #[test]
+    fn an_added_set_goes_first_for_its_scripts_and_the_ui_language_keeps_han() {
+        let p = PlatformFallback;
+        let both = [true, true, false, false];
+        let ja = Fallbacks::new("ja", both);
+        // Japanese UI: the Japanese font first for Han and kana, then the system's
+        assert_eq!(ja.script_fallback(Script::Han, "ja")[0], JP);
+        assert_eq!(&ja.script_fallback(Script::Han, "ja")[1..], p.script_fallback(Script::Han, "ja"));
+        assert_eq!(ja.script_fallback(Script::Katakana, "ja")[0], JP);
+        let zh = Fallbacks::new("zh-CN", both);
+        // Chinese UI: the Chinese font first for Han; kana still Japanese
+        assert_eq!(zh.script_fallback(Script::Han, "zh-CN")[0], SC);
+        assert!(!zh.script_fallback(Script::Han, "zh-CN").contains(&JP));
+        assert_eq!(zh.script_fallback(Script::Hiragana, "zh-CN")[0], JP);
+        // Hangul has nothing added
+        assert_eq!(zh.script_fallback(Script::Hangul, "zh-CN"), p.script_fallback(Script::Hangul, "zh-CN"));
+        // only the Japanese font: a Chinese UI's Han stays with the system
+        let only_jp = Fallbacks::new("zh-CN", [true, false, false, false]);
+        assert_eq!(only_jp.script_fallback(Script::Han, "zh-CN"), p.script_fallback(Script::Han, "zh-CN"));
+    }
+
+    #[test]
+    fn the_fallback_font_comes_after_the_platforms_own() {
+        let p = PlatformFallback;
+        let f = Fallbacks::new("ru-RU", [false, false, false, true]);
+        let common = f.common_fallback();
+        assert_eq!(common.last(), Some(&"Jello Added Fallback"));
+        assert_eq!(&common[..common.len() - 1], p.common_fallback());
+        assert_eq!(f.script_fallback(Script::Cyrillic, "ru-RU"), p.script_fallback(Script::Cyrillic, "ru-RU"));
+    }
+
+    #[test]
+    fn data_that_is_no_font_is_refused() {
+        let mut t = TextSys::new();
+        assert!(!t.add_font(FontRole::Cjk(Cjk::Japanese), b"not a font".to_vec()));
+        assert!(!t.added.iter().any(|a| *a));
+    }
+
+    /// The upstream font files, from `JELLO_TEST_FONT_DIR` (a folder holding `NotoSansJP[wght].ttf`,
+    /// `NotoSansSC[wght].ttf` and `Inter[opsz,wght].ttf`). Without it the render checks are skipped.
+    fn font(file: &str) -> Option<Vec<u8>> {
+        let dir = std::env::var_os("JELLO_TEST_FONT_DIR")?;
+        Some(std::fs::read(std::path::Path::new(&dir).join(file)).unwrap_or_else(|e| panic!("{file}: {e}")))
+    }
+
+    /// Shapes and draws `text` like a frame does: (the family of each glyph's face, the ink, the width).
+    fn draw(t: &mut TextSys, text: &str, weight: u16) -> (Vec<String>, f32, f32) {
+        let st = TextStyle::new(24.0, Color::WHITE).weight(weight);
+        let (key, w, _) = t.layout(text, &st, 1.0, 0.0);
+        let glyphs: Vec<_> = t.cache[&key].buffer.layout_runs().flat_map(|r| r.glyphs.to_vec()).collect();
+        let (mut families, mut ink) = (Vec::new(), 0.0f32);
+        for g in glyphs {
+            let face = t.font_system.db().face(g.font_id).expect("face");
+            families.push(face.families[0].0.clone());
+            let img = t.swash.get_image_uncached(&mut t.font_system, g.physical((0.0, 0.0), 1.0).cache_key).expect("glyph image");
+            ink += img.data.iter().map(|&a| a as f32 / 255.0).sum::<f32>();
+        }
+        (families, ink, w)
+    }
+
+    #[test]
+    fn an_added_cjk_font_draws_at_the_weight_asked_for() {
+        let (Some(jp), Some(sc)) = (font("NotoSansJP[wght].ttf"), font("NotoSansSC[wght].ttf")) else {
+            eprintln!("skipped: JELLO_TEST_FONT_DIR is not set");
+            return;
+        };
+        let mut t = TextSys::new();
+        t.set_locale("ja");
+        assert!(t.add_font(FontRole::Cjk(Cjk::Japanese), jp.clone()));
+        assert!(!t.add_font(FontRole::Cjk(Cjk::Japanese), jp), "one font per role");
+        let text = "日本語のテキスト";
+        let (fams, thin, w100) = draw(&mut t, text, 100);
+        assert!(fams.iter().all(|f| f == "Noto Sans JP"), "{fams:?}");
+        let (_, regular, w400) = draw(&mut t, text, 400);
+        let (_, semibold, _) = draw(&mut t, text, 600);
+        let (_, bold, _) = draw(&mut t, text, 700);
+        eprintln!("Noto Sans JP ink for {text:?}: 100 → {thin:.0}, 400 → {regular:.0}, 600 → {semibold:.0}, 700 → {bold:.0}; width {w100} / {w400}");
+        // the file's default is Thin (100): 400 must not come out Thin
+        assert!(regular > thin * 1.5, "{thin} {regular}");
+        assert!(semibold > regular * 1.15 && bold > semibold, "{regular} {semibold} {bold}");
+
+        // Chinese next to it: the Japanese UI keeps Japanese first for Han, the Chinese UI Chinese
+        assert!(t.add_font(FontRole::Cjk(Cjk::Chinese), sc));
+        let (fams, _, _) = draw(&mut t, "日本", 400);
+        assert!(fams.iter().all(|f| f == "Noto Sans JP"), "{fams:?}");
+        t.set_locale("zh-CN");
+        let (fams, thin, _) = draw(&mut t, "简体中文", 100);
+        assert!(fams.iter().all(|f| f == "Noto Sans SC"), "{fams:?}");
+        let (_, regular, _) = draw(&mut t, "简体中文", 400);
+        eprintln!("Noto Sans SC ink for \"简体中文\": 100 → {thin:.0}, 400 → {regular:.0}");
+        assert!(regular > thin * 1.5, "{thin} {regular}");
+    }
+
+    #[test]
+    fn a_variable_latin_font_gets_its_advances_at_the_weight_asked_for() {
+        let Some(inter) = font("Inter[opsz,wght].ttf") else {
+            eprintln!("skipped: JELLO_TEST_FONT_DIR is not set");
+            return;
+        };
+        // Inter alone, so every glyph is Inter's
+        let mut db = fontdb::Database::new();
+        db.load_font_data(inter);
+        db.set_sans_serif_family("Inter");
+        let mut t = TextSys::new();
+        t.font_system = FontSystem::new_with_locale_and_db_and_fallback("pl-PL".into(), db, Fallbacks::new("pl-PL", [false; 4]));
+        let text = "Zażółć gęślą jaźń. Съешь же ещё";
+        let (fams, ink400, w400) = draw(&mut t, text, 400);
+        assert!(fams.iter().all(|f| f == "Inter"), "{fams:?}");
+        let (_, ink700, w700) = draw(&mut t, text, 700);
+        let (_, _, w900) = draw(&mut t, text, 900);
+        eprintln!("Inter: width 400 → {w400:.1}, 700 → {w700:.1}, 900 → {w900:.1}; ink {ink400:.0} → {ink700:.0}");
+        // with the default instance's advances the widths would be equal
+        assert!(w700 > w400 + 2.0 && w900 > w700 + 2.0, "bold advances are wider: {w400} {w700} {w900}");
+        assert!(ink700 > ink400 * 1.3, "{ink400} {ink700}");
     }
 }
 

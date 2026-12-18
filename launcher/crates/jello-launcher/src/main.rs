@@ -10,6 +10,7 @@ mod data;
 #[cfg(feature = "mock")]
 mod devmock;
 mod firststart;
+mod fonts;
 mod icons;
 mod launcher;
 mod mojang;
@@ -38,6 +39,7 @@ jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|war
   --snapshot install <out.png>: the first-start \"Where should Jello live?\" window.
   --lang <tag>: show the launcher in that language (en, de, es, fr, pt-BR, pl, ru, ja, zh-Hans) without saving it. JELLO_SYSTEM_LANG=<tag> stands in for the computer's language.
   --demo storage-move|storage-remove|one-folder: the Move, Remove and \"one folder\" dialogs with sample folders.
+  --demo font-downloading|font-failed (with --lang pl|ru|ja|zh-Hans): the Language sheet's line for that language's font. JELLO_FONT_CACHE=<folder> moves the font cache; JELLO_FONT_BASE_URL=http://127.0.0.1:<port> fetches the fonts from a local server (<dir>/<file>).
   JELLO_DEFAULT_HOME, JELLO_LEGACY_HOME, JELLO_START_MENU, JELLO_DESKTOP, JELLO_DOCUMENTS, JELLO_SECRETS_SERVICE: move every place outside the Jello folder (tests). JELLO_DEV_PICK=<folder> answers the folder picker. JELLO_DEV_POSTED_INPUT=1 keeps posted mouse messages inside the window.
   --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting|play-running|play-safe (sample update and game states); blocked: with --platform mac|linux, a launcher that can't replace itself
   JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
