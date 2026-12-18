@@ -1,6 +1,6 @@
 # Elytra Autopilot (beta 5 elytra lane): a real trip in survival over generated terrain. The player stands on the
-# ground at 0 0 with an elytra, 64 plain rockets and a spare elytra, types ".fly 1300 400" (about 1360 blocks) in
-# chat, and the autopilot takes off, cruises, lands. The sidebar shows damage taken (tenths of a heart, regeneration
+# ground at 0 0 with an elytra, 64 plain rockets and a spare elytra, and flies to 1300 400 (about 1360 blocks): the
+# autopilot takes off, cruises, lands. The sidebar shows damage taken (tenths of a heart, regeneration
 # off), so a hard landing or a wall hit shows on every frame; the last frames show F3 and the distance flown.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-elytra.txt 1920 1080 2 <out>
 mode jello
@@ -21,16 +21,17 @@ cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
 cmd /item replace entity @s hotbar.8 with minecraft:elytra
 cmd /scoreboard objectives add damage minecraft.custom:minecraft.damage_taken "Damage taken"
 cmd /scoreboard objectives add flown minecraft.custom:minecraft.aviate_one_cm "Flown (cm)"
+cmd /scoreboard players set @s damage 0
+cmd /scoreboard players set @s flown 0
 cmd /scoreboard objectives setdisplay sidebar damage
 sleep-real 3000
 frames 2
 capture fly_00_ready
-ui6 chat
-frames 2
-ui6 type .fly 1300 400
-frames 2
-ui6 key 257
-log fly sent
+# started through the module (the Target setting), the same start as ".fly 1300 400": the capture profile's chat
+# doesn't send typed lines
+setting Elytra Autopilot|Target|1300 400
+enable Elytra Autopilot
+log fly started
 sleep-real 2500
 frames 2
 capture fly_01_takeoff

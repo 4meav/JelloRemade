@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -21,6 +22,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -72,7 +74,8 @@ public class ElytraAutopilot extends Module {
         final FlightPilot pilot;
         final WorldTerrain terrain;
         final Destination to;
-        final ResourceKey<Level> dimension;
+        /** The world the trip started in: another one (a dimension change, a new server) ends it. */
+        final ClientLevel level;
         final boolean pausedElytraFly;
         /** The look the pilot asked for this tick and the last, for the per-frame turn in between. */
         float yaw;
@@ -84,12 +87,11 @@ public class ElytraAutopilot extends Module {
         boolean toldOutOfRockets;
         boolean toldWaiting;
 
-        Flight(FlightPilot pilot, WorldTerrain terrain, Destination to, ResourceKey<Level> dimension, boolean pausedElytraFly,
-               float yaw, float pitch) {
+        Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
             this.pilot = pilot;
-            this.terrain = terrain;
+            this.terrain = new WorldTerrain(level);
+            this.level = level;
             this.to = to;
-            this.dimension = dimension;
             this.pausedElytraFly = pausedElytraFly;
             this.yaw = this.lastYaw = yaw;
             this.pitch = this.lastPitch = pitch;
@@ -116,6 +118,8 @@ public class ElytraAutopilot extends Module {
         this.registerSetting(this.nether = new ModeSetting("Nether",
                 JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), 1, "Refuse", "Above roof only"));
         registerCommand();
+        // "Fly there" on Jello AI's Go to; the adapter finds this module on each call, so one install is enough
+        ElytraFlight.install(AutopilotFlight.INSTANCE);
     }
 
     /** {@code .fly} lives with this module, registered once per session from here (CommandManager stays untouched). */
@@ -148,7 +152,7 @@ public class ElytraAutopilot extends Module {
         this.pending = to;
         this.setEnabled(true);
         String why = this.lastRefusal;
-        return this.isEnabled() ? null : why;
+        return this.isEnabled() ? null : why != null ? why : JelloText.t("elytra.refuse.other", "Elytra Autopilot didn't start");
     }
 
     private @Nullable String lastRefusal;
@@ -239,9 +243,8 @@ public class ElytraAutopilot extends Module {
         }
         FlightPilot.Config config = new FlightPilot.Config(this.cruiseHeight.getCurrentValue().intValue(), this.fireworks.getCurrentValue(),
                 this.keepSpare.getCurrentValue().intValue(), this.landBelow.getCurrentValue().intValue());
-        WorldTerrain terrain = new WorldTerrain(mc.level);
-        this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), terrain, to, player.level().dimension(), paused,
-                player.getYRot(), player.getXRot());
+        this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), mc.level, to, paused, player.getYRot(), player.getXRot());
+        WorldTerrain terrain = this.flight.terrain;
 
         int distance = (int) Math.round(Math.hypot(to.x() - player.getX(), to.z() - player.getZ()));
         this.tell(JelloText.t("elytra.start", "Flying to {0}, {1} blocks", to.label(), distance));
@@ -293,8 +296,7 @@ public class ElytraAutopilot extends Module {
         if (flight == null) {
             return;
         }
-        if (player == null || mc.level == null || !player.isAlive() || player.isPassenger()
-                || player.level().dimension() != flight.dimension) {
+        if (player == null || mc.level != flight.level || !player.isAlive() || player.isPassenger()) {
             this.stopQuietly();
             return;
         }
@@ -413,9 +415,16 @@ public class ElytraAutopilot extends Module {
         switch (flight.pilot.result()) {
             case LANDED -> {
                 int off = (int) Math.round(Math.hypot(flight.to.x() - player.getX(), flight.to.z() - player.getZ()));
-                this.tell(off <= 2
-                        ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
-                        : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label()));
+                if (player.isInWater()) {
+                    // no land near the target: you sink unless you swim
+                    this.tell(off <= 2
+                            ? JelloText.t("elytra.done.water", "Landed in water at {0}: swim up", flight.to.label())
+                            : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: swim up", off, flight.to.label()));
+                } else {
+                    this.tell(off <= 2
+                            ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
+                            : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label()));
+                }
             }
             case CANT_OPEN_WINGS -> this.tell(JelloText.t("elytra.done.wings", "Couldn't open the elytra"));
             case NO_LANDING -> this.tell(JelloText.t("elytra.done.noSpot", "No safe place to land nearby: you're flying"));

@@ -407,7 +407,9 @@ public final class FlightPilot {
                     fire = canFire;
                 } else {
                     pitch = speed < 1.0 ? 10.0F : 0.0F;
-                    if (this.note == Note.NONE) {
+                    // not between two rockets (the one just fired reaches the client a tick or two later): only when
+                    // the rockets above the spares are gone
+                    if (this.note == Note.NONE && this.config.rockets() && !this.hasRockets(in, false)) {
                         this.note = Note.OUT_OF_ROCKETS;
                     }
                 }

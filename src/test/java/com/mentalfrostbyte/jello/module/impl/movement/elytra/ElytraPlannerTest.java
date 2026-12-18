@@ -226,6 +226,28 @@ class ElytraPlannerTest {
     }
 
     @Test
+    void theShoreBeatsTheLake() {
+        // the target is in a lake (x < 20, water at 62); the shore is a block higher
+        TerrainView lake = new TerrainView() {
+            @Override
+            public int ground(int x, int z) {
+                return x < 20 ? 62 : 63;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return x < 20 ? Surface.WATER : Surface.SOLID;
+            }
+        };
+        LandingFinder.Spot spot = LandingFinder.find(lake, 0, 0, 32);
+        assertNotNull(spot);
+        assertEquals(TerrainView.Surface.SOLID, spot.surface());
+        assertTrue(spot.x() >= 20 && spot.x() <= 21, "shore at x " + spot.x());
+        // with no shore in reach it lands in the water
+        assertEquals(TerrainView.Surface.WATER, LandingFinder.find(lake, 0, 0, 16).surface());
+    }
+
+    @Test
     void treesAreAvoided() {
         // a 4x4 tree clump 6 high at the target: leaves on top
         TerrainView terrain = new TerrainView() {

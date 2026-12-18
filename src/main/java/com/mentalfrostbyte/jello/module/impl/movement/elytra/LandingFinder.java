@@ -3,8 +3,8 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Finds where to come down near a point: the nearest column, ring by ring outwards, that is solid or still water, with
- * no higher column in the 3×3 around it, nothing more than a block higher or {@link #WALL} lower within {@link #CLEAR}, and nothing within
+ * Finds where to come down near a point: the nearest column, ring by ring outwards, that is solid (or, when there is no
+ * land within the radius, still water: you'd sink there and have to swim), with no higher column in the 3×3 around it, nothing more than a block higher or {@link #WALL} lower within {@link #CLEAR}, and nothing within
  * {@link #OPEN} blocks that sticks up more than {@link #WALL}, so the slow landing circle meets no tree or wall. When no
  * such spot exists it settles for {@link #CLEAR} blocks of room. Only loaded columns count.
  */
@@ -26,14 +26,23 @@ public final class LandingFinder {
         }
     }
 
-    /** The nearest good spot within {@code radius} of {@code (cx, cz)}, or null. */
+    /** The nearest good spot within {@code radius} of {@code (cx, cz)}, land before water, or null. */
     public static @Nullable Spot find(TerrainView terrain, int cx, int cz, int radius) {
         Cache cache = new Cache(terrain, cx, cz, radius + OPEN);
-        Spot open = find(terrain, cache, cx, cz, radius, OPEN);
-        return open != null ? open : find(terrain, cache, cx, cz, radius, CLEAR);
+        for (TerrainView.Surface surface : LANDING_SURFACES) {
+            Spot open = find(terrain, cache, cx, cz, radius, OPEN, surface);
+            Spot spot = open != null ? open : find(terrain, cache, cx, cz, radius, CLEAR, surface);
+            if (spot != null) {
+                return spot;
+            }
+        }
+        return null;
     }
 
-    private static @Nullable Spot find(TerrainView terrain, Cache cache, int cx, int cz, int radius, int room) {
+    private static final TerrainView.Surface[] LANDING_SURFACES = {TerrainView.Surface.SOLID, TerrainView.Surface.WATER};
+
+    private static @Nullable Spot find(TerrainView terrain, Cache cache, int cx, int cz, int radius, int room,
+                                       TerrainView.Surface surface) {
         for (int r = 0; r <= radius; r++) {
             Spot best = null;
             double bestDistance = Double.MAX_VALUE;
@@ -47,7 +56,7 @@ public final class LandingFinder {
                         continue;
                     }
                     Spot spot = check(terrain, cache, cx + dx, cz + dz, room);
-                    if (spot != null) {
+                    if (spot != null && spot.surface() == surface) {
                         best = spot;
                         bestDistance = distance;
                     }
