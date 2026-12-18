@@ -217,6 +217,10 @@ impl TextSys {
                 break;
             }
         }
+        #[cfg(windows)]
+        if c == Cjk::Japanese {
+            answer_as(db, "Yu Gothic UI", "Yu Gothic");
+        }
     }
 
     /// The CJK sets `text` needs: kana is Japanese, Hangul Korean, and Han the UI language's set, with the
@@ -396,6 +400,26 @@ fn cjk_font_files(c: Cjk) -> Vec<Vec<String>> {
     {
         let _ = c;
         Vec::new()
+    }
+}
+
+/// Windows falls back to "Yu Gothic" for Japanese. Its UI cut in the same files, "Yu Gothic UI", is closer to
+/// the Jello font (Helvetica Neue): heavier strokes at the same weight and tighter kana. The UI cut's faces
+/// answer to the name the fallback asks for, and the other cut's faces go.
+#[cfg(windows)]
+fn answer_as(db: &mut fontdb::Database, ui: &str, name: &str) {
+    let named = |f: &fontdb::FaceInfo, n: &str| f.families.iter().any(|(x, _)| x == n);
+    let cut: Vec<fontdb::FaceInfo> = db.faces().filter(|f| named(f, ui)).cloned().collect();
+    if cut.is_empty() {
+        return;
+    }
+    let old: Vec<fontdb::ID> = db.faces().filter(|f| named(f, name)).map(|f| f.id).collect();
+    for id in old {
+        db.remove_face(id);
+    }
+    for mut f in cut {
+        f.families = vec![(name.to_string(), fontdb::Language::English_UnitedStates)];
+        db.push_face_info(f);
     }
 }
 
