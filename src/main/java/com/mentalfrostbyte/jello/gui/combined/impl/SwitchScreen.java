@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.gui.combined.impl;
 
 import com.mentalfrostbyte.Client;
 
-import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.VersionRange;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
@@ -232,8 +231,8 @@ public class SwitchScreen extends Screen {
         return switch (mode) {
             case NOADDONS -> ViaCompat.isLoaded()
                     ? JelloText.t("switch.desc.noaddons.addon", "Plain Minecraft {0}: Jello adds nothing in game. Other versions through the add-on’s own button.",
-                    VersionRange.shortName(TargetVersion.NATIVE))
-                    : JelloText.t("switch.desc.noaddons", "Plain Minecraft {0}: Jello adds nothing in game.", VersionRange.shortName(TargetVersion.NATIVE));
+                    VersionRange.ownVersion())
+                    : JelloText.t("switch.desc.noaddons", "Plain Minecraft {0}: Jello adds nothing in game.", VersionRange.ownVersion());
             case LEGIT -> JelloText.t("switch.desc.legit", "Jello’s PvP, HUD and quality-of-life modules. Each server’s rules turn off what it bans.");
             default -> JelloText.t("switch.desc.jello", "The full Jello client with every module. Use it only where the server allows it.");
         };
@@ -276,7 +275,7 @@ public class SwitchScreen extends Screen {
             drawMarked(text, centerX, y2, size2, GuiUx.alpha(WHITE, 0.62F), light, medium);
         } else if (this.hint == VersionRange.Hint.NATIVE) {
             String text = JelloText.t("switch.addon.native", "{0} is set to {1}. Pick Auto-detect in the server list’s version menu to join the rest.",
-                    MARK + ViaCompat.modName() + MARK, VersionRange.shortName(TargetVersion.NATIVE));
+                    MARK + ViaCompat.modName() + MARK, VersionRange.ownVersion());
             drawMarked(text, centerX, y2, size2, GuiUx.alpha(WHITE, 0.62F), light, medium);
         }
     }

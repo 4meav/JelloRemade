@@ -1,10 +1,17 @@
 package com.mentalfrostbyte.jello.compat.via;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
  * The Minecraft versions this install can join, as the mode-select screen shows them (lane b5-splash): "1.8 – 26.4"
- * with the ViaFabric add-on, "1.8 – 26.3" with ViaFabricPlus, "26.3" alone without either. Worked out from
+ * with the ViaFabric add-on, "1.8 – 26.3" with ViaFabricPlus, the game's own version ("26.4.1") alone without either. Worked out from
  * {@link ViaCompat#availableVersions()}, never written by hand, so it follows the add-on that is on and the game's own
  * version.
  * <p>On a client, ViaVersion is what joins older servers and ViaBackwards what joins newer ones (26.4 from 26.3);
@@ -17,12 +24,15 @@ public final class VersionRange {
     /** The lowest version the screen names: older ones (ViaFabricPlus reaches classic) still read "1.8", as Jello did. */
     private static final String FLOOR = "1.8";
     private static final String DASH = " – ";
+    /** The add-ons this release ships, as the launcher's Mods page lists them (written by the build; absent in dev runs). */
+    private static final String SHIPPED = "/META-INF/jello/bundled-mods.json";
+    private static volatile Boolean viaFabricShips;
 
     /** A line the screen adds under the range. */
     public enum Hint {
         /** Nothing to add. */
         NONE,
-        /** No multi-version add-on is on: only the game's own version joins. */
+        /** No multi-version add-on is on, and this release ships ViaFabric: the line says how to turn it on. */
         OFF,
         /**
          * An add-on is on but set to the game's own version, so the others need a pick first (ViaFabric's default:
@@ -59,8 +69,9 @@ public final class VersionRange {
                 newest = version;
             }
         }
-        if (newest == null) {
-            String own = shortName(TargetVersion.NATIVE);
+        if (newest == null || (oldest.compareTo(newest) == 0 && newest.isNative())) {
+            // nothing but the game's own version
+            String own = ownVersion();
             return new VersionRange(own, own);
         }
         String low = oldest.olderThanOrEqualTo(TargetVersion.V1_8) ? FLOOR : shortName(oldest);
@@ -85,6 +96,14 @@ public final class VersionRange {
         return second > 0 ? name.substring(0, second) : name;
     }
 
+    /**
+     * The game's own version in full ("26.4.1"): alone, it is exactly what joins, and a patch release can speak a protocol
+     * of its own (26.4 and 26.4.1 do).
+     */
+    public static String ownVersion() {
+        return TargetVersion.NATIVE.name();
+    }
+
     public String low() {
         return this.low;
     }
@@ -98,7 +117,7 @@ public final class VersionRange {
         return !this.low.equals(this.high);
     }
 
-    /** "1.8 – 26.4", or the one version ("26.3"). */
+    /** "1.8 – 26.4", or the one version ("26.4.1"). */
     public String label() {
         return this.multi() ? this.low + DASH + this.high : this.high;
     }
@@ -107,22 +126,52 @@ public final class VersionRange {
     public static Hint currentHint() {
         boolean loaded = ViaCompat.isLoaded();
         boolean usable = loaded && ViaCompat.isPresent();
-        return hint(loaded, usable, usable ? ViaCompat.targetVersion() : TargetVersion.NATIVE);
+        return hint(loaded, usable, usable ? ViaCompat.targetVersion() : TargetVersion.NATIVE, viaFabricShips());
     }
 
     /**
-     * @param loaded       a multi-version add-on is installed (Fabric loaded it)
-     * @param usable       Jello can talk to it (it is set up and compatible)
-     * @param globalChoice its version for new connections, as its menus show it
+     * @param loaded         a multi-version add-on is installed (Fabric loaded it)
+     * @param usable         Jello can talk to it (it is set up and compatible)
+     * @param globalChoice   its version for new connections, as its menus show it
+     * @param viaFabricShips this release ships ViaFabric, so the launcher's Mods page can turn it on (not on 26.4.1 yet)
      */
-    public static Hint hint(boolean loaded, boolean usable, TargetVersion globalChoice) {
+    public static Hint hint(boolean loaded, boolean usable, TargetVersion globalChoice, boolean viaFabricShips) {
         if (!loaded) {
-            return Hint.OFF;
+            return viaFabricShips ? Hint.OFF : Hint.NONE;
         }
         if (usable && globalChoice.isNative() && !globalChoice.isAutoDetect()) {
             return Hint.NATIVE;
         }
         return Hint.NONE;
+    }
+
+    /** True when this release's add-on list has ViaFabric; false in dev runs, which have no list. */
+    static boolean viaFabricShips() {
+        Boolean ships = viaFabricShips;
+        if (ships == null) {
+            ships = false;
+            try (InputStream in = VersionRange.class.getResourceAsStream(SHIPPED)) {
+                if (in != null) {
+                    ships = lists(in, "viafabric");
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // no list, or one that cannot be read: say nothing about ViaFabric
+            }
+            viaFabricShips = ships;
+        }
+        return ships;
+    }
+
+    /** True when the add-on list {@code manifest} has a mod with id {@code modId}. */
+    static boolean lists(InputStream manifest, String modId) throws IOException {
+        try (InputStreamReader reader = new InputStreamReader(manifest, StandardCharsets.UTF_8)) {
+            for (JsonElement mod : JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("mods")) {
+                if (modId.equals(mod.getAsJsonObject().get("id").getAsString())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

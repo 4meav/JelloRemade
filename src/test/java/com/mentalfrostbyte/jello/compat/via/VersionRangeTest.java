@@ -4,6 +4,9 @@ import net.minecraft.SharedConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The mode-select screen's version range (lane b5-splash) from version lists like the add-ons report. */
 class VersionRangeTest {
-    private static final TargetVersion V26_4_1 = TargetVersion.release(TargetVersion.NATIVE.protocol() + 3, "26.4.1");
     private static final TargetVersion AUTO = TargetVersion.autoDetect(-2, "Auto Detect");
     private static final TargetVersion APRIL = TargetVersion.special(1, "3D Shareware", TargetVersion.V1_13_2, 1);
     private static final TargetVersion CLASSIC = TargetVersion.of(TargetVersion.Era.CLASSIC, 7, "c0.28-c0.30");
@@ -26,7 +28,7 @@ class VersionRangeTest {
     @Test
     void viaFabricReachesOneEightToTwentySixFour() {
         // ViaFabric lists newest first, with auto-detect; ViaBackwards adds 26.4.1
-        VersionRange range = VersionRange.of(List.of(AUTO, V26_4_1, TargetVersion.NATIVE, TargetVersion.V1_21_9,
+        VersionRange range = VersionRange.of(List.of(AUTO, TargetVersion.V26_4_1, TargetVersion.V26_4, TargetVersion.V1_21_9,
                 TargetVersion.V1_16_4, TargetVersion.V1_12_2, TargetVersion.V1_9, TargetVersion.V1_8));
         assertTrue(range.multi());
         assertEquals("1.8", range.low());
@@ -39,14 +41,16 @@ class VersionRangeTest {
         VersionRange range = VersionRange.of(List.of(CLASSIC, LEGACY_1_6_4, TargetVersion.V1_7_2, TargetVersion.V1_8,
                 APRIL, TargetVersion.V26_2, TargetVersion.NATIVE, AUTO));
         assertEquals("1.8", range.low());
-        assertEquals(VersionRange.shortName(TargetVersion.NATIVE), range.high());
+        assertEquals("26.4", range.high());
     }
 
     @Test
     void withoutAnAddOnOnlyTheGamesOwnVersion() {
         VersionRange range = VersionRange.of(List.of(TargetVersion.NATIVE));
         assertFalse(range.multi());
-        assertEquals(VersionRange.shortName(TargetVersion.NATIVE), range.label());
+        // in full: 26.4.1 speaks a protocol of its own, so "26.4" would claim 26.4 servers it cannot join
+        assertEquals("26.4.1", range.label());
+        assertEquals("26.4.1", VersionRange.ownVersion());
         assertEquals(range.label(), VersionRange.of(List.of()).label());
         assertEquals(range.label(), VersionRange.of(List.of(AUTO, APRIL)).label());
     }
@@ -64,16 +68,32 @@ class VersionRangeTest {
         assertEquals("1.21", VersionRange.shortName(TargetVersion.V1_21));
         assertEquals("26.1", VersionRange.shortName(TargetVersion.V26_1));
         assertEquals("26.2", VersionRange.shortName(TargetVersion.V26_2));
-        assertEquals("26.4", VersionRange.shortName(V26_4_1));
+        assertEquals("26.4", VersionRange.shortName(TargetVersion.V26_4_1));
     }
 
     @Test
     void hints() {
-        assertEquals(VersionRange.Hint.OFF, VersionRange.hint(false, false, TargetVersion.NATIVE));
-        assertEquals(VersionRange.Hint.NATIVE, VersionRange.hint(true, true, TargetVersion.NATIVE));
-        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, true, AUTO));
-        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, true, TargetVersion.V1_8));
+        assertEquals(VersionRange.Hint.OFF, VersionRange.hint(false, false, TargetVersion.NATIVE, true));
+        assertEquals(VersionRange.Hint.NATIVE, VersionRange.hint(true, true, TargetVersion.NATIVE, true));
+        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, true, AUTO, true));
+        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, true, TargetVersion.V1_8, true));
         // installed but Jello cannot reach it: no advice it could get wrong
-        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, false, TargetVersion.NATIVE));
+        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(true, false, TargetVersion.NATIVE, true));
+    }
+
+    @Test
+    void noTurnItOnLineWhenThisReleaseHasNoViaFabric() {
+        // 26.4.1: no ViaFabric build yet, so the launcher's Mods page has nothing to turn on
+        assertEquals(VersionRange.Hint.NONE, VersionRange.hint(false, false, TargetVersion.NATIVE, false));
+        // a dev run has no add-on list at all
+        assertFalse(VersionRange.viaFabricShips());
+    }
+
+    @Test
+    void readsTheShippedAddOnList() throws IOException {
+        String with = "{\"schema\":1,\"mods\":[{\"id\":\"sodium\"},{\"id\":\"viafabric\"}]}";
+        String without = "{\"schema\":1,\"mods\":[{\"id\":\"sodium\"},{\"id\":\"lithium\"}]}";
+        assertTrue(VersionRange.lists(new ByteArrayInputStream(with.getBytes(StandardCharsets.UTF_8)), "viafabric"));
+        assertFalse(VersionRange.lists(new ByteArrayInputStream(without.getBytes(StandardCharsets.UTF_8)), "viafabric"));
     }
 }
