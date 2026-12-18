@@ -132,7 +132,8 @@
     "TimeChanger",
     "MinimalBobbing",
     "Ambience",
-    "EntityToggles"
+    "EntityToggles",
+    "EntityCulling"
    ]
   },
   "G13": {
