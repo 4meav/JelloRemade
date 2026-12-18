@@ -1,0 +1,25 @@
+# Lane b5-settings, board S01 in Jello Legit: Made by Jello first and its switches work as in Jello (Orbit turned off by
+# its real switch), then the Legit banner and sections for the plugin by other people. With the example plugin:
+# ORG_GRADLE_PROJECT_withExamplePlugin=true bash tests/visual/new-client-run.sh tests/visual/scenarios/b5-settings-legit.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 0 0
+mode legit
+run 1500
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture legit-plugins-6
+mouse 1553 523
+click
+run 700
+mouse 0 0
+frames 2
+capture legit-orbit-off-6
+ui6 style 5
+frames 3
+capture legit-orbit-off-5
+quit
