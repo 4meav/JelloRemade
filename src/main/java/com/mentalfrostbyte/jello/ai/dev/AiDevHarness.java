@@ -120,7 +120,7 @@ public final class AiDevHarness {
                 int index = path.size() * 38 / 100;
                 f.route = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), index,
                         List.of(path.get(index + 20), path.get(index + 21)), List.of(), goal, List.of(), List.of(), null, List.of(),
-                        412, 1440, 6, 3, false, false, 40, null);
+                        412, 1440, 6, 3, false, false, 40, "Crosses the river at the ford; no drops over 3, no lava within 4.", null);
                 f.status = new AiStatus(AiStatus.Phase.RUNNING, 7, village, "Jello AI 1.0", AiStatus.StepKind.SEGMENT, 2, 4, 1440, 287,
                         2, 0, now - 61_000L,
                         "Planned 412 m in 0.04 s. Two leaves block the path at the river; Jello breaks them with your axe. No water, no drops over 3.",
@@ -160,7 +160,7 @@ public final class AiDevHarness {
                 List<BlockPos> path = AiFakeEngine.line(me.offset(40, 0, -10), at, 8.0F, 2);
                 List<BlockPos> around = AiFakeEngine.line(at, goal, 10.0F, 5);
                 f.route = new RouteView(RouteView.State.FAILED, AiFakeEngine.OVERWORLD, path, List.of(), path.size() - 1, List.of(),
-                        List.of(), goal, List.of(), List.of(), at, around, -1, -1, 0, 0, false, false, 60, "No way in");
+                        List.of(), goal, List.of(), List.of(), at, around, -1, -1, 0, 0, false, false, 60, null, "No way in");
                 AiStatus.Stuck stuck = new AiStatus.Stuck("There is no way in without breaking blocks: the mine’s entrance is closed by stone.",
                         true, List.of(new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.AGAIN, 2),
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.WIDER, 4),

@@ -328,7 +328,8 @@ public final class AiFakeEngine implements JelloAi {
             List<BlockPos> path = line(this.origin, g.pos(), 30.0F, 3);
             this.preview = new RouteView(RouteView.State.READY, g.dimension(), path, List.of(), 0,
                     List.of(path.get(path.size() / 3), path.get(path.size() / 3 + 1)), List.of(), g.pos(), List.of(), List.of(), null,
-                    List.of(), path.size() * 1.08, path.size() * 6.1, 18, 3, false, false, 40, null);
+                    List.of(), path.size() * 1.08, path.size() * 6.1, 18, 3, false, false, 40,
+                    "Crosses the river at the ford; no drops over 3 blocks, no lava within 4.", null);
         } else {
             this.preview = RouteView.NONE;
         }

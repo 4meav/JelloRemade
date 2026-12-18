@@ -437,6 +437,11 @@ public final class AiGoToScreen extends AiScreen {
     private String noteFor(RouteView route) {
         List<String> parts = new ArrayList<>();
         parts.add(AiWords.t("ai.goto.planned", "Planned on your device in {0} s", String.format(Locale.ROOT, "%.2f", route.planMillis() / 1000.0)));
+        if (route.note() != null && !route.note().isBlank()) {
+            String n = route.note().strip();
+            return parts.getFirst() + ". " + capitalize(n) + (n.endsWith(".") ? "" : ".");
+        }
+
         parts.add(route.maxDrop() > 0 ? AiWords.t("ai.goto.drops", "no drops over {0} blocks", route.maxDrop())
                 : AiWords.t("ai.goto.no_drops", "no drops"));
         parts.add(route.lavaNear() ? AiWords.t("ai.goto.lava_near", "passes near lava") : AiWords.t("ai.goto.no_lava", "no lava within 4"));
