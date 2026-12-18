@@ -15,18 +15,20 @@ public final class TellPlan {
     private final TellParser.StartMode mode;
     private final @Nullable String notUnderstood;
     private final int leftOut;
-    private final TellModels.Model model;
+    private final TellProvider provider;
+    private final String model;
     private final ModelReply.Usage usage;
-    private final double cost;
+    private final TellModels.Cost cost;
     private final StartResult[] results;
 
     TellPlan(String text, List<TellCard> cards, TellParser.StartMode mode, @Nullable String notUnderstood, int leftOut,
-             TellModels.Model model, ModelReply.Usage usage, double cost) {
+             TellProvider provider, String model, ModelReply.Usage usage, TellModels.Cost cost) {
         this.text = text;
         this.cards = List.copyOf(cards);
         this.mode = mode;
         this.notUnderstood = notUnderstood;
         this.leftOut = leftOut;
+        this.provider = provider;
         this.model = model;
         this.usage = usage;
         this.cost = cost;
@@ -65,17 +67,29 @@ public final class TellPlan {
         return this.cards.stream().anyMatch(TellCard::ready);
     }
 
-    /** The model that answered (prices come from it). */
-    public TellModels.Model model() {
+    public TellProvider provider() {
+        return this.provider;
+    }
+
+    /** The id of the model that answered ("claude-haiku-5-5", "llama3.1:8b"). */
+    public String model() {
         return this.model;
+    }
+
+    /** "Haiku 5.5", or the id as the service gave it. */
+    public String modelName() {
+        return TellModels.displayName(this.provider, this.model);
     }
 
     public ModelReply.Usage usage() {
         return this.usage;
     }
 
-    /** Dollars, from the answer's usage at {@link TellModels}' list prices; "about" on screen. */
-    public double cost() {
+    /**
+     * What it cost: Anthropic's list prices, the player's prices for an OpenAI-compatible service ("about" on
+     * screen), free for Ollama, or unknown when the player gave no prices.
+     */
+    public TellModels.Cost cost() {
         return this.cost;
     }
 

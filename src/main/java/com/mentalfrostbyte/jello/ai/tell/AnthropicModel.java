@@ -22,6 +22,7 @@ import java.util.function.BooleanSupplier;
  * 500 / 504 / 529 after 1.5 s, and once on 400 without the refusal fallback when it was asked for.
  */
 public final class AnthropicModel implements TellModel {
+    static final String SERVICE = "Anthropic";
     static final URI MESSAGES = URI.create("https://api.anthropic.com/v1/messages");
     static final URI MODELS = URI.create("https://api.anthropic.com/v1/models?limit=1");
     static final String API_VERSION = "2026-10-21";
@@ -52,12 +53,21 @@ public final class AnthropicModel implements TellModel {
     }
 
     @Override
-    public String provider() {
-        return "Anthropic";
+    public TellProvider provider() {
+        return TellProvider.ANTHROPIC;
     }
 
     @Override
-    public ModelReply ask(String key, TellModels.Model model, String userMessage) throws TellFailure, InterruptedException {
+    public String serviceName() {
+        return SERVICE;
+    }
+
+    @Override
+    public ModelReply ask(@Nullable String key, String modelId, String userMessage) throws TellFailure, InterruptedException {
+        if (key == null || key.isEmpty()) {
+            throw TellFailure.noKey();
+        }
+        TellModels.Model model = TellModels.orDefault(modelId);
         boolean withFallback = this.fallback.getAsBoolean() && model.refusalFallback();
         boolean retried = false;
         while (true) {
@@ -92,7 +102,10 @@ public final class AnthropicModel implements TellModel {
     }
 
     @Override
-    public boolean checkKey(String key) throws TellFailure, InterruptedException {
+    public boolean checkKey(@Nullable String key) throws TellFailure, InterruptedException {
+        if (key == null || key.isEmpty()) {
+            return false;
+        }
         Transport.Response response = this.exchange("GET", MODELS, headers(key, false), null);
         return switch (response.status()) {
             case 200 -> true;
@@ -106,9 +119,9 @@ public final class AnthropicModel implements TellModel {
         try {
             return this.transport.send(method, uri, headers, body);
         } catch (HttpTimeoutException e) {
-            throw TellFailure.timeout();
+            throw TellFailure.timeout(SERVICE);
         } catch (IOException e) {
-            throw TellFailure.offline();
+            throw TellFailure.offline(SERVICE);
         }
     }
 
@@ -140,20 +153,27 @@ public final class AnthropicModel implements TellModel {
     /** Branches on the status only; the provider's message is shown (cut) for a 400, never parsed. */
     static TellFailure failure(Transport.Response response, TellModels.Model model) {
         return switch (response.status()) {
-            case 401 -> TellFailure.badKey();
-            case 402 -> TellFailure.billing();
+            case 401 -> TellFailure.badKey(SERVICE);
+            case 402 -> TellFailure.billing(SERVICE);
             case 403, 404 -> TellFailure.notAllowed(model.name());
             case 429 -> TellFailure.rateLimit(retryAfter(response));
-            case 500, 502, 503, 504, 529 -> TellFailure.busy();
-            default -> TellFailure.badRequest(errorMessage(response.body()));
+            case 500, 502, 503, 504, 529 -> TellFailure.busy(SERVICE);
+            default -> TellFailure.badRequest(SERVICE, errorMessage(response.body()));
         };
     }
 
+    /** {"error":{"message":"…"}} (Anthropic, OpenAI) or {"error":"…"} (Ollama); "" when neither. Shown, never parsed. */
     static String errorMessage(String body) {
         try {
-            JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-            JsonObject error = root.getAsJsonObject("error");
-            JsonElement message = error == null ? null : error.get("message");
+            JsonElement parsed = JsonParser.parseString(body);
+            if (!parsed.isJsonObject()) {
+                return "";
+            }
+            JsonElement error = parsed.getAsJsonObject().get("error");
+            if (error != null && error.isJsonPrimitive()) {
+                return error.getAsString();
+            }
+            JsonElement message = error != null && error.isJsonObject() ? error.getAsJsonObject().get("message") : null;
             return message != null && message.isJsonPrimitive() ? message.getAsString() : "";
         } catch (RuntimeException e) {
             return "";

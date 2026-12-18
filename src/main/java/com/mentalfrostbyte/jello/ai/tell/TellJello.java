@@ -10,7 +10,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,7 +21,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Tell Jello: typed words to Jello AI jobs through the player's own AI key (PLAN.md). One request at a time on the
+ * Tell Jello: typed words to Jello AI jobs through the player's own model: Anthropic, an OpenAI-compatible service or
+ * Ollama on this computer (PLAN.md section 15). One request at a time on the
  * "Jello Tell" thread; everything else (reading the world, parsing, checking, starting jobs) on the client thread.
  * Nothing starts without a click: {@link #send} only makes cards, and {@link #run}, {@link #enqueue}, {@link #runAll}
  * and {@link #enqueueAll} are the clicks.
@@ -31,8 +35,12 @@ public final class TellJello {
     public enum State {
         /** Switched off (default): "Tell Jello is off" with Turn on…. */
         OFF,
-        /** No key saved: "Add your Anthropic API key" with Set up…. */
+        /** Anthropic with no key saved: "Add your Anthropic API key" with Set up…. */
         NO_KEY,
+        /** No model picked (OpenAI-compatible, Ollama): "Pick a model" with Settings…. */
+        NOT_SET_UP,
+        /** This session's spending cap is reached: "You've reached this session's $1.00 cap" with Raise cap. */
+        CAP_REACHED,
         /** Jello AI can't take jobs: {@link #unavailableReason()}. */
         NOT_AVAILABLE,
         READY,
@@ -48,9 +56,16 @@ public final class TellJello {
     public record KeyCheck(boolean accepted, @Nullable TellFailure failure) {
     }
 
+    /** What came of {@link #refreshOllamaModels}: the installed models, or why there are none. */
+    public record ModelList(List<String> models, @Nullable TellFailure failure) {
+        public ModelList {
+            models = List.copyOf(models);
+        }
+    }
+
     private final TellSettings settings;
     private final SecretStore secrets;
-    private final TellModel model;
+    private final Map<TellProvider, TellModel> models;
     private final TellWorld world;
     private final Supplier<JelloAi> ai;
     private final Executor worker;
@@ -58,13 +73,22 @@ public final class TellJello {
 
     private boolean sending;
     private int sessionRequests;
+    private int sessionUnpriced;
     private double sessionCost;
+    private List<String> ollamaModels = List.of();
 
+    /** One provider (tests). */
     public TellJello(TellSettings settings, SecretStore secrets, TellModel model, TellWorld world, Supplier<JelloAi> ai,
                      Executor worker, Executor client) {
+        this(settings, secrets, Map.of(model.provider(), model), world, ai, worker, client);
+    }
+
+    public TellJello(TellSettings settings, SecretStore secrets, Map<TellProvider, TellModel> models, TellWorld world,
+                     Supplier<JelloAi> ai, Executor worker, Executor client) {
         this.settings = settings;
         this.secrets = secrets;
-        this.model = model;
+        this.models = new EnumMap<>(TellProvider.class);
+        this.models.putAll(models);
         this.world = world;
         this.ai = ai;
         this.worker = worker;
@@ -81,10 +105,14 @@ public final class TellJello {
                 thread.setDaemon(true);
                 return thread;
             });
-            // The OS credential store arrives with b5-spotify's vault (PLAN.md section 9); memory until then.
-            instance = new TellJello(settings, new MemorySecretStore(),
-                    new AnthropicModel(new HttpTransport(), settings::refusalFallback),
-                    new GameTellWorld(), JelloAi::get, worker, Minecraft.getInstance()::execute);
+            Transport transport = new HttpTransport();
+            Map<TellProvider, TellModel> models = new EnumMap<>(TellProvider.class);
+            models.put(TellProvider.ANTHROPIC, new AnthropicModel(transport, settings::refusalFallback));
+            models.put(TellProvider.OPENAI, new OpenAiModel(transport, settings::openaiBase));
+            models.put(TellProvider.OLLAMA, new OllamaModel(transport, settings::ollamaBase));
+            // The OS credential store arrives with the shared vault (PLAN.md section 9); memory until then.
+            instance = new TellJello(settings, new MemorySecretStore(), models, new GameTellWorld(), JelloAi::get,
+                    worker, Minecraft.getInstance()::execute);
         }
         return instance;
     }
@@ -93,8 +121,20 @@ public final class TellJello {
         return this.settings;
     }
 
-    public String provider() {
-        return this.model.provider();
+    public TellProvider provider() {
+        return this.settings.provider();
+    }
+
+    /** "Anthropic", "openrouter.ai", "Ollama": how lines name the service. */
+    public String serviceName() {
+        TellModel model = this.models.get(this.provider());
+        return model != null ? model.serviceName() : this.provider().displayName();
+    }
+
+    /** "Haiku 5.5", "llama3.1:8b", or "" when none is picked. */
+    public String modelName() {
+        String id = this.settings.modelId();
+        return id.isEmpty() ? "" : TellModels.displayName(this.provider(), id);
     }
 
     // ---- State -------------------------------------------------------------------------------------------------
@@ -102,10 +142,14 @@ public final class TellJello {
     public State state() {
         if (!this.settings.enabled()) {
             return State.OFF;
-        } else if (!this.hasKey()) {
+        } else if (this.provider().needsKey() && !this.hasKey()) {
             return State.NO_KEY;
+        } else if (this.settings.modelId().isBlank() || !this.models.containsKey(this.provider())) {
+            return State.NOT_SET_UP;
         } else if (this.sending) {
             return State.SENDING;
+        } else if (this.capReached()) {
+            return State.CAP_REACHED;
         } else if (!this.ai.get().available()) {
             return State.NOT_AVAILABLE;
         }
@@ -131,17 +175,33 @@ public final class TellJello {
         return this.sessionRequests;
     }
 
-    /** Dollars this session, at list prices ("about"). */
+    /** Requests this session whose cost is unknown (an OpenAI-compatible service without prices). */
+    public int sessionUnpriced() {
+        return this.sessionUnpriced;
+    }
+
+    /** Dollars this game session ("about"); what the spending cap counts. Unknown costs count 0. */
     public double sessionCost() {
         return this.sessionCost;
+    }
+
+    /** True when the provider costs money, there is a cap, and this session has reached it (PLAN.md 15.4). */
+    public boolean capReached() {
+        Double cap = this.settings.spendCap();
+        return this.provider().paid() && cap != null && this.sessionCost >= cap;
+    }
+
+    /** "$1.00", or "No cap". */
+    public static String capText(@Nullable Double cap) {
+        return cap == null ? JelloText.t("ai.tell.cap.none", "No cap") : String.format(Locale.ROOT, "$%.2f", cap);
     }
 
     // ---- Sending -----------------------------------------------------------------------------------------------
 
     /**
-     * Sends what the player typed. Returns why nothing was sent (off, no key, Jello AI not available, a request
-     * already out, nothing typed), or null when the request went out; then {@code done} gets the answer on the client
-     * thread. Client thread.
+     * Sends what the player typed. Returns why nothing was sent (off, not set up, the cap, Jello AI not available, a
+     * request already out, nothing typed), or null when the request went out; then {@code done} gets the answer on the
+     * client thread. Client thread.
      */
     public @Nullable TellFailure send(String typed, Consumer<Answer> done) {
         String text = TellRequest.cleanText(typed == null ? "" : typed);
@@ -154,63 +214,76 @@ public final class TellJello {
         if (this.sending) {
             return TellFailure.sending();
         }
+        TellProvider provider = this.provider();
+        TellModel model = this.models.get(provider);
+        String key = this.key(provider);
+        if (provider.needsKey() && key == null) {
+            return TellFailure.noKey();
+        }
+        String modelId = this.settings.modelId();
+        if (model == null || modelId.isBlank()) {
+            return TellFailure.noModel();
+        }
+        if (this.capReached()) {
+            return TellFailure.capReached(capText(this.settings.spendCap()));
+        }
         JelloAi ai = this.ai.get();
         if (!ai.available()) {
             String reason = ai.unavailableReason();
             return TellFailure.notAvailable(reason != null ? reason : JelloText.t("ai.engine.notRunning", "Jello AI is not running"));
         }
-        String key = this.secrets.read(TellKey.TARGET);
-        if (key == null || key.isEmpty()) {
-            return TellFailure.noKey();
-        }
-        TellModels.Model chosen = this.settings.model();
         String message = TellRequest.userMessage(text, GameFacts.of(this.world, this.settings.inventory()));
         this.sending = true;
         try {
             this.worker.execute(() -> {
-                Answer answer;
                 ModelReply reply = null;
                 TellFailure failure = null;
                 try {
-                    reply = this.model.ask(key, chosen, message);
+                    reply = model.ask(key, modelId, message);
                 } catch (TellFailure e) {
                     failure = e;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    failure = TellFailure.timeout();
+                    failure = TellFailure.timeout(model.serviceName());
                 } catch (RuntimeException e) {
                     LOG.warn("Tell Jello request failed: {}", e.getClass().getSimpleName());
                     failure = TellFailure.unreadable();
                 }
                 ModelReply finalReply = reply;
                 TellFailure finalFailure = failure;
-                this.client.execute(() -> this.finish(text, chosen, finalReply, finalFailure, done));
+                this.client.execute(() -> this.finish(text, provider, modelId, finalReply, finalFailure, done));
             });
         } catch (RuntimeException e) {
             this.sending = false;
-            return TellFailure.busy();
+            return TellFailure.busy(model.serviceName());
         }
         return null;
     }
 
-    private void finish(String text, TellModels.Model asked, @Nullable ModelReply reply, @Nullable TellFailure failure,
-                        Consumer<Answer> done) {
+    private void finish(String text, TellProvider provider, String asked, @Nullable ModelReply reply,
+                        @Nullable TellFailure failure, Consumer<Answer> done) {
         this.sending = false;
         if (reply == null) {
             done.accept(new Answer(null, failure != null ? failure : TellFailure.unreadable()));
             return;
         }
-        TellModels.Model served = TellModels.byId(reply.model());
-        TellModels.Model priced = served != null ? served : asked;
-        double cost = TellModels.cost(priced, reply.usage());
+        TellModels.Cost cost = TellModels.cost(provider, reply.model(), asked, reply.usage(), this.settings);
+        String served = reply.model().isBlank() ? asked : reply.model();
+        if (provider == TellProvider.ANTHROPIC) {
+            TellModels.Model known = TellModels.byId(served);
+            served = (known != null ? known : TellModels.orDefault(asked)).id();
+        }
         this.sessionRequests++;
-        this.sessionCost += cost;
+        this.sessionCost += cost.dollars();
+        if (!cost.known()) {
+            this.sessionUnpriced++;
+        }
 
         JelloAi ai = this.ai.get();
         TellParser.Result parsed = new TellParser(this.world, ai).parse(reply);
         List<TellCard> cards = TellChecker.check(parsed.drafts(), ai);
         done.accept(new Answer(new TellPlan(text, cards, parsed.mode(), parsed.notUnderstood(), parsed.leftOut(),
-                priced, reply.usage(), cost), null));
+                provider, served, reply.usage(), cost), null));
     }
 
     // ---- Clicks ------------------------------------------------------------------------------------------------
@@ -293,40 +366,69 @@ public final class TellJello {
         }
     }
 
-    // ---- The key -----------------------------------------------------------------------------------------------
+    // ---- Keys --------------------------------------------------------------------------------------------------
 
+    /** True when the current provider has a key saved. */
     public boolean hasKey() {
-        String key = this.secrets.read(TellKey.TARGET);
-        return key != null && !key.isEmpty();
+        return this.hasKey(this.provider());
+    }
+
+    public boolean hasKey(TellProvider provider) {
+        return this.key(provider) != null;
     }
 
     /** "sk-ant-…7e21", or "" with no key. */
     public String maskedKey() {
-        return TellKey.mask(this.secrets.read(TellKey.TARGET));
+        return this.maskedKey(this.provider());
     }
 
-    /** True when the key is kept across restarts. */
+    public String maskedKey(TellProvider provider) {
+        return TellKey.mask(this.key(provider));
+    }
+
+    /** True when keys are kept across restarts. */
     public boolean keyPersistent() {
         return this.secrets.persistent();
     }
 
-    /** Saves a pasted key after the local format check; false when it doesn't look right or the store refused it. */
+    /** Saves a pasted key for the current provider; false when it doesn't look right or the store refused it. */
     public boolean setKey(String pasted) {
+        return this.setKey(this.provider(), pasted);
+    }
+
+    public boolean setKey(TellProvider provider, String pasted) {
+        String target = TellKey.target(provider);
         String key = TellKey.clean(pasted);
-        return TellKey.looksRight(key) && this.secrets.write(TellKey.TARGET, key);
+        return target != null && TellKey.looksRight(provider, key) && this.secrets.write(target, key);
     }
 
     public void removeKey() {
-        this.secrets.delete(TellKey.TARGET);
+        this.removeKey(this.provider());
+    }
+
+    public void removeKey(TellProvider provider) {
+        String target = TellKey.target(provider);
+        if (target != null) {
+            this.secrets.delete(target);
+        }
+    }
+
+    private @Nullable String key(TellProvider provider) {
+        String target = TellKey.target(provider);
+        String key = target == null ? null : this.secrets.read(target);
+        return key == null || key.isEmpty() ? null : key;
     }
 
     /**
-     * "Check key": asks the provider whether it takes the saved key (free). {@code done} gets the answer on the
-     * client thread. False when there is no key or a request is out.
+     * "Check key" (Ollama: "Check"): asks the current provider whether it takes the saved key, or for Ollama whether it
+     * is running. Free. {@code done} gets the answer on the client thread. False when Anthropic has no key or a request
+     * is out.
      */
     public boolean checkKey(Consumer<KeyCheck> done) {
-        String key = this.secrets.read(TellKey.TARGET);
-        if (key == null || key.isEmpty() || this.sending) {
+        TellProvider provider = this.provider();
+        TellModel model = this.models.get(provider);
+        String key = this.key(provider);
+        if (model == null || (provider.needsKey() && key == null) || this.sending) {
             return false;
         }
         this.sending = true;
@@ -334,12 +436,12 @@ public final class TellJello {
             Boolean ok = null;
             TellFailure failure = null;
             try {
-                ok = this.model.checkKey(key);
+                ok = model.checkKey(key);
             } catch (TellFailure e) {
                 failure = e;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                failure = TellFailure.timeout();
+                failure = TellFailure.timeout(model.serviceName());
             } catch (RuntimeException e) {
                 failure = TellFailure.unreadable();
             }
@@ -348,6 +450,53 @@ public final class TellJello {
             this.client.execute(() -> {
                 this.sending = false;
                 done.accept(new KeyCheck(finalOk != null && finalOk, finalOk != null ? null : finalFailure));
+            });
+        });
+        return true;
+    }
+
+    // ---- Ollama's models ---------------------------------------------------------------------------------------
+
+    /** The models Ollama listed at the last Refresh. */
+    public List<String> ollamaModels() {
+        return this.ollamaModels;
+    }
+
+    /**
+     * Refresh: asks Ollama which models are installed ({@code GET /api/tags}); never pulls one. When none is picked
+     * yet, the first installed model is picked. With none installed, the failure says how to get one. False when a
+     * request is out.
+     */
+    public boolean refreshOllamaModels(Consumer<ModelList> done) {
+        if (!(this.models.get(TellProvider.OLLAMA) instanceof OllamaModel ollama) || this.sending) {
+            return false;
+        }
+        this.sending = true;
+        this.worker.execute(() -> {
+            List<String> found = List.of();
+            TellFailure failure = null;
+            try {
+                found = ollama.installedModels();
+                if (found.isEmpty()) {
+                    failure = TellFailure.noOllamaModels();
+                }
+            } catch (TellFailure e) {
+                failure = e;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                failure = TellFailure.timeout(OllamaModel.SERVICE);
+            } catch (RuntimeException e) {
+                failure = TellFailure.unreadable();
+            }
+            List<String> finalFound = found;
+            TellFailure finalFailure = failure;
+            this.client.execute(() -> {
+                this.sending = false;
+                this.ollamaModels = List.copyOf(finalFound);
+                if (!finalFound.isEmpty() && this.settings.ollamaModel().isBlank()) {
+                    this.settings.setOllamaModel(finalFound.get(0));
+                }
+                done.accept(new ModelList(finalFound, finalFailure));
             });
         });
         return true;

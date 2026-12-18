@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -15,13 +16,13 @@ import java.util.Map;
 
 /** Plays back answers in order and keeps every request. No network. */
 final class FakeTransport implements Transport {
-    record Sent(String method, URI uri, Map<String, String> headers, @Nullable String body) {
+    record Sent(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout) {
     }
 
     private final Deque<Object> answers = new ArrayDeque<>();
     final List<Sent> sent = new ArrayList<>();
 
-    /** A recorded Anthropic answer from {@code src/test/resources/tell/<name>.json}. */
+    /** A recorded answer (Anthropic, Chat Completions or Ollama's shape) from {@code src/test/resources/tell/<name>.json}. */
     static String fixture(String name) {
         try (InputStream in = FakeTransport.class.getResourceAsStream("/tell/" + name + ".json")) {
             if (in == null) {
@@ -53,8 +54,9 @@ final class FakeTransport implements Transport {
     }
 
     @Override
-    public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body) throws IOException {
-        this.sent.add(new Sent(method, uri, Map.copyOf(headers), body));
+    public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout)
+            throws IOException {
+        this.sent.add(new Sent(method, uri, Map.copyOf(headers), body, timeout));
         Object next = this.answers.poll();
         if (next == null) {
             throw new AssertionError("no answer left for request " + this.sent.size());

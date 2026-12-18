@@ -128,7 +128,10 @@ class TellJelloTest {
         assertEquals(TellParser.StartMode.NOW, plan.mode());
         JobSpec.Mine mine = assertInstanceOf(JobSpec.Mine.class, plan.cards().get(0).spec());
         assertEquals(MineRules.WhenDone.NEXT_IN_QUEUE, mine.rules().whenDone());
-        assertSame(TellModels.OPUS, plan.model());
+        JsonObject body = JsonParser.parseString(this.transport.sent.get(0).body()).getAsJsonObject();
+        assertEquals("claude-haiku-5-5", body.get("model").getAsString(), "Haiku 5.5 by default");
+        assertEquals("claude-opus-5-5", plan.model(), "the model that answered");
+        assertEquals("Opus 5.5", plan.modelName());
 
         // Nothing starts without a click.
         assertTrue(this.ai.started.isEmpty());
@@ -155,10 +158,12 @@ class TellJelloTest {
         this.transport.ok("mine-iron-go-home").ok("follow-steve");
         TellPlan first = this.send("mine 20 iron then go home");
         double expected = (182 * 4.00 + 212 * 20.00 + 2349 * 0.20) / 1_000_000.0;
-        assertEquals(expected, first.cost(), 1e-12);
+        assertEquals(expected, first.cost().dollars(), 1e-12);
+        assertTrue(first.cost().known());
         TellPlan second = this.send("follow steve");
         assertEquals(2, this.tell().sessionRequests());
-        assertEquals(first.cost() + second.cost(), this.tell().sessionCost(), 1e-12);
+        assertEquals(0, this.tell().sessionUnpriced());
+        assertEquals(first.cost().dollars() + second.cost().dollars(), this.tell().sessionCost(), 1e-12);
     }
 
     @Test
@@ -167,7 +172,7 @@ class TellJelloTest {
         this.transport.ok("after-current-explore");
         TellPlan plan = this.send("after this explore north 500 blocks then stash at home");
         assertEquals(TellParser.StartMode.AFTER_CURRENT_JOB, plan.mode());
-        assertSame(TellModels.SONNET, plan.model(), "priced at the model that answered");
+        assertEquals("claude-sonnet-5-5", plan.model(), "priced at the model that answered");
         assertNull(this.tell().runAll(plan));
         assertTrue(this.ai.started.isEmpty());
         assertEquals(2, this.ai.queued.size());
@@ -271,17 +276,17 @@ class TellJelloTest {
         assertEquals("sk-ant-…TKEY", this.tell().maskedKey());
         assertFalse(this.tell().keyPersistent());
 
-        this.settings.setModel(TellModels.HAIKU);
-        this.settings.setInventory(true);
+        this.settings.setAnthropicModel(TellModels.SONNET);
+        this.settings.setInventory(false);
         String saved = Files.readString(file);
         assertFalse(saved.contains("sk-ant"), "the key is never in the settings file");
         assertFalse(saved.contains("TESTKEY"));
         JsonObject json = JsonParser.parseString(saved).getAsJsonObject();
-        assertEquals("claude-haiku-5-5", json.get("model").getAsString());
+        assertEquals("claude-sonnet-5-5", json.get("model").getAsString());
         assertTrue(json.get("enabled").getAsBoolean());
         TellSettings again = TellSettings.load(file);
-        assertSame(TellModels.HAIKU, again.model());
-        assertTrue(again.inventory());
+        assertSame(TellModels.SONNET, again.anthropicModel());
+        assertFalse(again.inventory());
 
         this.transport.reply(200, "{\"data\":[]}");
         TellJello.KeyCheck[] check = new TellJello.KeyCheck[1];
@@ -296,13 +301,171 @@ class TellJelloTest {
     }
 
     @Test
-    void inventoryIsSentOnlyWhenSwitchedOn() {
+    void inventoryIsSentUnlessSwitchedOff() {
+        assertTrue(new TellSettings(null).inventory(), "on by default");
         this.turnOn();
         this.transport.ok("follow-steve").ok("follow-steve");
         this.send("follow steve");
-        assertFalse(this.sentMessage(0).contains("pickaxe"));
-        this.settings.setInventory(true);
+        assertTrue(this.sentMessage(0).contains("\"inventory\":\"pickaxe: iron"));
+        this.settings.setInventory(false);
         this.send("follow steve");
-        assertTrue(this.sentMessage(1).contains("\"inventory\":\"pickaxe: iron"));
+        assertFalse(this.sentMessage(1).contains("pickaxe"));
+    }
+
+    // ---- Spending cap (PLAN.md 15.4) -------------------------------------------------------------------------------
+
+    /** An Opus answer billed for 250,000 input tokens: $1.00 at list prices. */
+    private static String dollarAnswer() {
+        return FakeTransport.fixture("follow-steve")
+                .replace("\"input_tokens\": 170", "\"input_tokens\": 250000")
+                .replace("\"cache_creation_input_tokens\": 2349", "\"cache_creation_input_tokens\": 0")
+                .replace("\"output_tokens\": 96", "\"output_tokens\": 0");
+    }
+
+    @Test
+    void capIsOneDollarPerSessionByDefault() {
+        assertEquals(1.00, this.settings.spendCap());
+        this.turnOn();
+        this.transport.reply(200, dollarAnswer());
+        TellPlan plan = this.send("follow steve");
+        assertEquals(1.00, plan.cost().dollars(), 1e-9);
+        assertTrue(this.tell().capReached());
+        assertEquals(TellJello.State.CAP_REACHED, this.tell().state());
+        TellFailure failure = this.tell().send("follow steve", a -> {
+            throw new AssertionError("nothing is sent past the cap");
+        });
+        assertEquals(TellFailure.Kind.CAP_REACHED, failure.kind());
+        assertEquals("You've reached this session's $1.00 spending cap", failure.getMessage());
+        assertEquals(1, this.transport.sent.size());
+
+        // Raise cap.
+        this.settings.setSpendCap(2.00);
+        assertEquals(TellJello.State.READY, this.tell().state());
+        this.transport.ok("follow-steve");
+        this.send("follow steve");
+
+        // No cap.
+        this.settings.setSpendCap(null);
+        this.transport.reply(200, dollarAnswer()).ok("follow-steve");
+        this.send("follow steve");
+        assertTrue(this.tell().sessionCost() > 2.00);
+        assertFalse(this.tell().capReached());
+        this.send("follow steve");
+        assertEquals("No cap", TellJello.capText(null));
+    }
+
+    @Test
+    void capChoicesAreSavedAndKeptInRange(@TempDir Path dir) {
+        Path file = dir.resolve("tell.json");
+        TellSettings saved = new TellSettings(file);
+        saved.setSpendCap(null);
+        assertNull(TellSettings.load(file).spendCap(), "No cap survives a restart");
+        saved.setSpendCap(0.001);
+        assertEquals(0.05, TellSettings.load(file).spendCap(), 1e-9);
+        saved.setSpendCap(5000.0);
+        assertEquals(100.00, TellSettings.load(file).spendCap(), 1e-9);
+        assertEquals(1.00, TellSettings.load(dir.resolve("missing.json")).spendCap(), 1e-9);
+    }
+
+    // ---- Other providers (PLAN.md 15.1) ----------------------------------------------------------------------------
+
+    private TellJello threeProviders() {
+        this.tell = new TellJello(this.settings, this.secrets, java.util.Map.of(
+                TellProvider.ANTHROPIC, new AnthropicModel(this.transport, this.settings::refusalFallback, millis -> {
+                }),
+                TellProvider.OPENAI, new OpenAiModel(this.transport, this.settings::openaiBase, millis -> {
+                }),
+                TellProvider.OLLAMA, new OllamaModel(this.transport, this.settings::ollamaBase, millis -> {
+                })),
+                this.world, () -> this.ai, Runnable::run, Runnable::run);
+        return this.tell;
+    }
+
+    @Test
+    void ollamaNeedsNoKeyCostsNothingAndHasNoCap() {
+        TellJello tell = this.threeProviders();
+        this.settings.setEnabled(true);
+        this.settings.setProvider(TellProvider.OLLAMA);
+        assertEquals(TellJello.State.NOT_SET_UP, tell.state(), "no model picked yet");
+        assertEquals(TellFailure.Kind.NOT_SET_UP, tell.send("follow steve", a -> {
+        }).kind());
+
+        this.transport.ok("ollama-tags");
+        TellJello.ModelList[] list = new TellJello.ModelList[1];
+        assertTrue(tell.refreshOllamaModels(l -> list[0] = l));
+        assertNull(list[0].failure());
+        assertEquals(List.of("llama3.1:8b", "qwen3:8b"), tell.ollamaModels());
+        assertEquals("llama3.1:8b", this.settings.ollamaModel(), "the first installed model is picked");
+        assertEquals(TellJello.State.READY, tell.state());
+
+        this.settings.setSpendCap(0.05);
+        this.transport.ok("ollama-follow-steve").ok("ollama-follow-steve");
+        TellPlan plan = this.send("follow steve");
+        assertEquals(TellModels.Cost.FREE, plan.cost());
+        assertEquals("llama3.1:8b", plan.modelName());
+        assertTrue(plan.cards().get(0).ready());
+        assertEquals(0, tell.sessionCost());
+        this.send("follow steve");
+        assertFalse(tell.capReached());
+        assertTrue(this.transport.sent.stream().noneMatch(sent -> sent.uri().getPath().contains("pull")), "never pulls");
+    }
+
+    @Test
+    void ollamaWithNoModelsSaysHowToGetOne() {
+        TellJello tell = this.threeProviders();
+        this.settings.setProvider(TellProvider.OLLAMA);
+        this.transport.reply(200, "{\"models\":[]}");
+        TellJello.ModelList[] list = new TellJello.ModelList[1];
+        assertTrue(tell.refreshOllamaModels(l -> list[0] = l));
+        assertEquals(TellFailure.Kind.NOT_SET_UP, list[0].failure().kind());
+        assertTrue(list[0].failure().getMessage().contains("ollama pull"));
+        assertEquals("", this.settings.ollamaModel());
+    }
+
+    @Test
+    void openAiCompatibleWithoutPricesCountsZero() {
+        TellJello tell = this.threeProviders();
+        this.settings.setEnabled(true);
+        this.settings.setProvider(TellProvider.OPENAI);
+        this.settings.setOpenaiModel("gpt-fixture-mini");
+        assertEquals(TellJello.State.READY, tell.state(), "a key is optional");
+        assertTrue(tell.setKey(OpenAiModelTest.KEY));
+        assertFalse(this.tell().hasKey(TellProvider.ANTHROPIC), "keys are kept per provider");
+        assertEquals("sk-…NKEY", tell.maskedKey());
+
+        this.transport.ok("openai-mine-go-home").ok("openai-mine-go-home");
+        TellPlan unpriced = this.send("mine 20 iron then go home");
+        assertFalse(unpriced.cost().known());
+        assertEquals(0, tell.sessionCost());
+        assertEquals(1, tell.sessionUnpriced());
+        assertEquals("Bearer " + OpenAiModelTest.KEY, this.transport.sent.get(0).headers().get("authorization"));
+        assertEquals(2, unpriced.cards().size());
+
+        assertTrue(this.settings.setOpenaiPrices(0.50, 2.00));
+        TellPlan priced = this.send("mine 20 iron then go home");
+        assertTrue(priced.cost().known());
+        assertEquals((3000 * 0.50 + 100 * 2.00) / 1_000_000.0, priced.cost().dollars(), 1e-12);
+        assertFalse(this.settings.setOpenaiPrices(-1.0, 2.00));
+        assertFalse(this.settings.setOpenaiBase("http://example.com/v1"));
+        assertEquals("https://api.openai.com/v1", this.settings.openaiBase());
+    }
+
+    @Test
+    void providerSettingsSurviveARestart(@TempDir Path dir) {
+        Path file = dir.resolve("tell.json");
+        TellSettings saved = new TellSettings(file);
+        saved.setProvider(TellProvider.OLLAMA);
+        saved.setOllamaModel("qwen3:8b");
+        assertTrue(saved.setOpenaiBase("http://localhost:1234/v1/"));
+        saved.setOpenaiModel("local-model");
+        saved.setOpenaiPrices(0.25, null);
+        TellSettings again = TellSettings.load(file);
+        assertEquals(TellProvider.OLLAMA, again.provider());
+        assertEquals("qwen3:8b", again.modelId());
+        assertEquals("http://localhost:1234/v1", again.openaiBase());
+        assertEquals("local-model", again.openaiModel());
+        assertEquals(0.25, again.openaiPriceIn());
+        assertNull(again.openaiPriceOut());
+        assertEquals(OllamaModel.DEFAULT_BASE, again.ollamaBase());
     }
 }

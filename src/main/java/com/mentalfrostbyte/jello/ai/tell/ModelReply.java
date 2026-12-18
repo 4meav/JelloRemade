@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.ai.tell;
 
 import com.google.gson.JsonObject;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -18,8 +19,8 @@ public record ModelReply(String stopReason, List<ToolCall> calls, String text, U
         calls = List.copyOf(calls);
     }
 
-    /** One tool call: the tool's name and its arguments as the model sent them. */
-    public record ToolCall(String id, String name, JsonObject input) {
+    /** One tool call: the tool's name and its arguments as the model sent them (null when they weren't JSON). */
+    public record ToolCall(String id, String name, @Nullable JsonObject input) {
     }
 
     /** Tokens for one answer. */

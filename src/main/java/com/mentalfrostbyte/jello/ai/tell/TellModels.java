@@ -33,8 +33,8 @@ public final class TellModels {
 
     public static final List<Model> ALL = List.of(OPUS, SONNET, HAIKU);
 
-    /** Until the user picks a default (PLAN.md question 2). */
-    public static final Model DEFAULT = OPUS;
+    /** The user's choice (PLAN.md section 15.2). */
+    public static final Model DEFAULT = HAIKU;
 
     private TellModels() {
     }
@@ -56,6 +56,45 @@ public final class TellModels {
     public static Model orDefault(@Nullable String id) {
         Model model = byId(id);
         return model != null ? model : DEFAULT;
+    }
+
+    /**
+     * What one answer cost.
+     *
+     * @param dollars at list prices (Anthropic) or the player's prices (OpenAI-compatible); 0 when unknown
+     * @param known   false for an OpenAI-compatible service without prices: shown as unknown, counted as $0
+     */
+    public record Cost(double dollars, boolean known) {
+        public static final Cost FREE = new Cost(0, true);
+        public static final Cost UNKNOWN = new Cost(0, false);
+    }
+
+    /** The cost of one answer from {@code provider} (PLAN.md section 15.4). */
+    public static Cost cost(TellProvider provider, String servedModel, String askedModel, ModelReply.Usage usage,
+                            TellSettings settings) {
+        return switch (provider) {
+            case ANTHROPIC -> {
+                Model served = byId(servedModel);
+                yield new Cost(cost(served != null ? served : orDefault(askedModel), usage), true);
+            }
+            case OPENAI -> {
+                Double in = settings.openaiPriceIn();
+                Double out = settings.openaiPriceOut();
+                if (in == null || out == null) {
+                    yield Cost.UNKNOWN;
+                }
+                yield new Cost((usage.allInput() * in + usage.outputTokens() * out) / 1_000_000.0, true);
+            }
+            case OLLAMA -> Cost.FREE;
+        };
+    }
+
+    /** "Haiku 5.5", or the id as typed for other providers. */
+    public static String displayName(TellProvider provider, String modelId) {
+        if (provider == TellProvider.ANTHROPIC) {
+            return orDefault(modelId).name();
+        }
+        return TellText.oneLine(modelId, 40);
     }
 
     /** Dollars for one answer's usage at {@code model}'s prices. */

@@ -14,10 +14,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** {@link Transport} over {@code java.net.http}: HTTPS only, connect 10 s, whole request 30 s, no redirects. */
+/**
+ * {@link Transport} over {@code java.net.http}: HTTPS, or plain HTTP to this computer only ({@link TellAddress});
+ * connect 10 s; no redirects, so a key is never carried to another address.
+ */
 public final class HttpTransport implements Transport {
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
@@ -25,12 +27,12 @@ public final class HttpTransport implements Transport {
             .build();
 
     @Override
-    public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body)
+    public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout)
             throws IOException, InterruptedException {
-        if (!"https".equals(uri.getScheme())) {
-            throw new IOException("HTTPS only");
+        if (!TellAddress.allowed(uri)) {
+            throw new IOException("Address not allowed");
         }
-        HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT);
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout);
         headers.forEach(request::header);
         request.method(method, body == null
                 ? HttpRequest.BodyPublishers.noBody()

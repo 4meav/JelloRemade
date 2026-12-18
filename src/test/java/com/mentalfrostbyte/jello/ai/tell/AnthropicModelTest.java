@@ -30,7 +30,7 @@ class AnthropicModelTest {
     }
 
     private ModelReply ask(boolean fallback, TellModels.Model model) throws Exception {
-        return this.model(fallback).ask(KEY, model, "<game>\n{}\n</game>\n<request>x</request>");
+        return this.model(fallback).ask(KEY, model.id(), "<game>\n{}\n</game>\n<request>x</request>");
     }
 
     private TellFailure failure(boolean fallback, TellModels.Model model) {

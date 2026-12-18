@@ -60,6 +60,27 @@ public final class TellPrompt {
         return TOOLS.deepCopy();
     }
 
+    /**
+     * The same tools in the Chat Completions shape ({@code {"type":"function","function":{...}}}) for OpenAI-compatible
+     * services and Ollama. Without {@code strict}: OpenAI's strict mode needs every field required, and Jello's own
+     * parser checks every argument anyway.
+     */
+    public static JsonArray functionTools() {
+        JsonArray out = new JsonArray();
+        for (com.google.gson.JsonElement element : TOOLS) {
+            JsonObject tool = element.getAsJsonObject();
+            JsonObject function = new JsonObject();
+            function.add("name", tool.get("name"));
+            function.add("description", tool.get("description"));
+            function.add("parameters", tool.get("input_schema").deepCopy());
+            JsonObject wrapped = new JsonObject();
+            wrapped.addProperty("type", "function");
+            wrapped.add("function", function);
+            out.add(wrapped);
+        }
+        return out;
+    }
+
     private static JsonArray buildTools() {
         JsonArray tools = new JsonArray();
 

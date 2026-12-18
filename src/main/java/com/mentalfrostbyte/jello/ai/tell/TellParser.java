@@ -119,15 +119,16 @@ public final class TellParser {
         StartMode mode = StartMode.NOW;
         String cannotDo = null;
         for (ModelReply.ToolCall call : reply.calls()) {
+            JsonObject input = call.input() != null ? call.input() : new JsonObject();
             switch (call.name()) {
                 case TellPrompt.QUEUE_OPTIONS -> {
-                    if ("after_current_job".equalsIgnoreCase(loose(call.input(), "start"))) {
+                    if ("after_current_job".equalsIgnoreCase(loose(input, "start"))) {
                         mode = StartMode.AFTER_CURRENT_JOB;
                     }
                 }
                 case TellPrompt.CANNOT_DO -> {
                     if (cannotDo == null) {
-                        cannotDo = TellText.oneLine(loose(call.input(), "message"), MESSAGE_MAX);
+                        cannotDo = TellText.oneLine(loose(input, "message"), MESSAGE_MAX);
                     }
                 }
                 default -> drafts.add(this.draft(call));
@@ -169,16 +170,24 @@ public final class TellParser {
         }
     }
 
-    private Draft draft(ModelReply.ToolCall call) {
+    /**
+     * One tool call as a draft, without the rest of the answer (no "when done: next job" chaining). The agent
+     * control server (milestone 3) uses this for its job tools, so agents get the same checks as Tell Jello.
+     */
+    public Draft draft(ModelReply.ToolCall call) {
         try {
+            JsonObject input = call.input();
+            if (input == null) {
+                throw new BadInput();
+            }
             return switch (call.name()) {
-                case TellPrompt.GO_TO -> this.goTo(call.input());
-                case TellPrompt.GO_TO_BLOCK -> this.goToBlock(call.input());
-                case TellPrompt.FOLLOW -> this.follow(call.input());
-                case TellPrompt.EXPLORE -> this.explore(call.input());
-                case TellPrompt.MINE -> this.mine(call.input());
-                case TellPrompt.CLEAR_AREA -> this.clearArea(call.input());
-                case TellPrompt.STASH -> this.stash(call.input());
+                case TellPrompt.GO_TO -> this.goTo(input);
+                case TellPrompt.GO_TO_BLOCK -> this.goToBlock(input);
+                case TellPrompt.FOLLOW -> this.follow(input);
+                case TellPrompt.EXPLORE -> this.explore(input);
+                case TellPrompt.MINE -> this.mine(input);
+                case TellPrompt.CLEAR_AREA -> this.clearArea(input);
+                case TellPrompt.STASH -> this.stash(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
                         JelloText.t("ai.tell.refuse.unknownTool", "Jello AI has no job like that"));
             };

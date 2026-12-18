@@ -52,7 +52,7 @@ class TellKeyTest {
 
     @Test
     void modelsAndPrices() {
-        assertSame(TellModels.OPUS, TellModels.DEFAULT);
+        assertSame(TellModels.HAIKU, TellModels.DEFAULT, "Haiku 5.5 by default");
         assertSame(TellModels.SONNET, TellModels.byId("claude-sonnet-5-5"));
         assertNull(TellModels.byId("claude-sonnet-5"));
         assertSame(TellModels.DEFAULT, TellModels.orDefault("gpt-something"));
@@ -68,5 +68,27 @@ class TellKeyTest {
         assertEquals("a b c", TellText.oneLine(" a\n\nb\tc ", 10));
         assertEquals("abcd…", TellText.oneLine("abcdefgh", 5));
         assertEquals("abcde", TellText.cut("abcdefgh", 5));
+    }
+
+    @Test
+    void otherProvidersKeys() {
+        String key = OpenAiModelTest.KEY;
+        assertTrue(TellKey.looksRight(TellProvider.OPENAI, key));
+        assertFalse(TellKey.looksRight(TellProvider.OPENAI, "short"));
+        assertFalse(TellKey.looksRight(TellProvider.OPENAI, "has a space in it"));
+        assertFalse(TellKey.looksRight(TellProvider.ANTHROPIC, key), "Anthropic keeps its own check");
+        assertEquals("sk-…NKEY", TellKey.mask(key));
+        assertEquals(TellKey.TARGET, TellKey.target(TellProvider.ANTHROPIC));
+        assertEquals("Jello/tell-jello/openai", TellKey.target(TellProvider.OPENAI));
+        assertNull(TellKey.target(TellProvider.OLLAMA));
+    }
+
+    @Test
+    void redactsOtherKeyShapes() {
+        String said = TellKey.redact("bad key sk-or-v1-abcdef0123456789 and gsk_abcdefghijkl and Bearer abc.def.ghi-jkl");
+        assertFalse(said.contains("abcdef0123456789"));
+        assertFalse(said.contains("gsk_abcdefghijkl"));
+        assertFalse(said.contains("abc.def.ghi-jkl"));
+        assertEquals("key … here", TellKey.redact("key plainsecret123 here", "plainsecret123"));
     }
 }

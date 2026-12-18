@@ -5,7 +5,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 /**
- * The Anthropic Messages request body (PLAN.md section 2). The key is never in here: it goes in a header.
+ * Request bodies: Anthropic's Messages API (PLAN.md section 2) and Chat Completions (section 15.1). The key is never in
+ * here: it goes in a header.
  */
 public final class TellRequest {
     /** What the player typed is cut to this many characters. */
@@ -79,6 +80,26 @@ public final class TellRequest {
         if (fallback && model.refusalFallback()) {
             body.addProperty("fallbacks", "default");
         }
+        return body;
+    }
+
+    /** The Chat Completions body for OpenAI-compatible services and Ollama: same prompt, same tools, not streamed. */
+    public static JsonObject chatBody(String model, String userMessage) {
+        JsonObject body = new JsonObject();
+        body.addProperty("model", model);
+        JsonArray messages = new JsonArray();
+        JsonObject system = new JsonObject();
+        system.addProperty("role", "system");
+        system.addProperty("content", TellPrompt.SYSTEM);
+        messages.add(system);
+        JsonObject user = new JsonObject();
+        user.addProperty("role", "user");
+        user.addProperty("content", userMessage);
+        messages.add(user);
+        body.add("messages", messages);
+        body.add("tools", TellPrompt.functionTools());
+        body.addProperty("tool_choice", "auto");
+        body.addProperty("stream", false);
         return body;
     }
 

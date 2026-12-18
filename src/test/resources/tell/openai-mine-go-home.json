@@ -1,0 +1,21 @@
+{
+  "id": "chatcmpl-fixture-01",
+  "object": "chat.completion",
+  "created": 1797465600,
+  "model": "gpt-fixture-mini",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {"id": "call_fixture_01", "type": "function", "function": {"name": "mine", "arguments": "{\"blocks\":[\"iron\"],\"count\":20}"}},
+          {"id": "call_fixture_02", "type": "function", "function": {"name": "go_to", "arguments": "{\"place\":\"home\"}"}}
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {"prompt_tokens": 3000, "completion_tokens": 100, "total_tokens": 3100, "prompt_tokens_details": {"cached_tokens": 1000}}
+}
