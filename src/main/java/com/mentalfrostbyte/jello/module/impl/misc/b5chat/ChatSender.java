@@ -52,13 +52,15 @@ public final class ChatSender {
         signed = sender;
     }
 
-    /** The tab-list entry of whoever said {@code line}, or null when that is not sure. */
-    public static @Nullable PlayerInfo of(Component line) {
+    /**
+     * The tab-list entry of whoever said {@code line}, or null when that is not sure. {@code text} is the line's plain
+     * text, or a start of it that holds the speaker (Chat passes the line before its " (x2)").
+     */
+    public static @Nullable PlayerInfo of(Component line, String text) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
             return null;
         }
-        String text = line.getString();
         int end = ChatRules.speakerEnd(text);
         List<String> names = new ArrayList<>();
         for (PlayerInfo info : connection.getOnlinePlayers()) {
