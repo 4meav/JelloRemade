@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.studio.media.AudioTrack;
 import com.mentalfrostbyte.jello.studio.media.Library;
 import com.mentalfrostbyte.jello.studio.model.CameraPath;
@@ -99,7 +100,7 @@ final class EditorInspector {
 						this.editor.edit(() -> apply.accept(value));
 					}
 				} catch (NumberFormatException e) {
-					this.editor.say("That is not a number");
+					this.editor.say(JelloText.t("studio.inspector.thatIsNotANumber", "That is not a number"));
 				}
 			});
 		}
@@ -184,38 +185,38 @@ final class EditorInspector {
 		StudioProject project = this.editor.project;
 		int n = this.editor.keyNumber(k);
 		boolean last = n >= project.camera.size();
-		y = this.header(ui, y, "Keyframe " + n, last ? "Camera 1 · last key of the path" : "Camera 1 · moves on to K" + (n + 1));
+		y = this.header(ui, y, JelloText.t("studio.inspector.keyframe", "Keyframe {0}", n), last ? JelloText.t("studio.inspector.lastKey", "Camera 1 · last key of the path") : JelloText.t("studio.inspector.movesOn", "Camera 1 · moves on to K{0}", n + 1));
 		StudioProject.Music music = project.music;
 		if (music != null && !music.file.isEmpty()) {
 			double[] beats = AudioTrack.of(Library.resolve(music.file)).beats();
 			for (double beat : beats) {
 				if (Math.abs(beat - music.offset - k.t) < 0.02) {
-					ui.tag(this.x + this.w - 62.0F, y - 52.0F, "On beat", StudioStyle.camera());
+					ui.tag(this.x + this.w - 62.0F, y - 52.0F, JelloText.t("studio.inspector.onBeat", "On beat"), StudioStyle.camera());
 					break;
 				}
 			}
 		}
-		y = this.section(ui, y, "TIME");
-		y = this.numbers(ui, y, new String[]{"Time (s)", "Hold (s)", "Frame"},
+		y = this.section(ui, y, JelloText.t("studio.inspector.time", "TIME"));
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.timeS", "Time (s)"), JelloText.t("studio.inspector.holdS", "Hold (s)"), JelloText.t("studio.inspector.frame", "Frame")},
 				new double[]{k.t, k.hold, Math.round(k.t * 60.0)}, "%.2f", new DoubleConsumer[]{
 						v -> k.t = Math.max(0.0, Math.min(project.duration(), v)),
 						v -> k.hold = Math.max(0.0, v),
 						v -> k.t = Math.max(0.0, Math.min(project.duration(), v / 60.0))});
-		y = this.section(ui, y, "POSITION");
+		y = this.section(ui, y, JelloText.t("studio.inspector.position", "POSITION"));
 		y = this.numbers(ui, y, new String[]{"X", "Y", "Z"}, new double[]{k.x, k.y, k.z}, "%.2f",
 				new DoubleConsumer[]{v -> k.x = v, v -> k.y = v, v -> k.z = v});
-		y = this.section(ui, y, "ROTATION");
-		y = this.numbers(ui, y, new String[]{"Yaw", "Pitch", "Roll · dutch"}, new double[]{k.yaw, k.pitch, k.roll}, "%.1f",
+		y = this.section(ui, y, JelloText.t("studio.inspector.rotation", "ROTATION"));
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.yaw", "Yaw"), JelloText.t("studio.inspector.pitch", "Pitch"), JelloText.t("studio.inspector.rollDutch", "Roll · dutch")}, new double[]{k.yaw, k.pitch, k.roll}, "%.1f",
 				new DoubleConsumer[]{v -> k.yaw = (float) v, v -> k.pitch = (float) Math.max(-90.0, Math.min(90.0, v)),
 						v -> k.roll = (float) Math.max(-180.0, Math.min(180.0, v))});
-		y = this.buttons(ui, y, new String[]{"Set from view", "Level roll"}, new Runnable[]{
+		y = this.buttons(ui, y, new String[]{JelloText.t("studio.inspector.setFromView", "Set from view"), JelloText.t("studio.inspector.levelRoll", "Level roll")}, new Runnable[]{
 				() -> this.editor.setFromView(k), () -> this.editor.edit(() -> k.roll = 0.0F)});
-		y = this.section(ui, y, "LENS");
+		y = this.section(ui, y, JelloText.t("studio.inspector.lens", "LENS"));
 		long equivalent = Math.round(12.0 / Math.tan(Math.toRadians(k.fov) / 2.0));
-		y = this.slider(ui, y, "FOV", Math.round(k.fov) + "° · " + equivalent + " mm eq.", k.fov, 20.0, 110.0,
+		y = this.slider(ui, y, JelloText.t("studio.inspector.fov", "FOV"), JelloText.t("studio.inspector.fovEq", "{0}° · {1} mm eq.", Math.round(k.fov), equivalent), k.fov, 20.0, 110.0,
 				v -> k.fov = Math.round(v));
 
-		y = this.section(ui, y, "EASING TO NEXT KEY");
+		y = this.section(ui, y, JelloText.t("studio.inspector.easingToNextKey", "EASING TO NEXT KEY"));
 		ui.box(this.x, y, this.w, 90.0F, 8.0F, StudioStyle.darkBack(), 1.0F, StudioStyle.darkEdge());
 		float px = this.x + 10.0F;
 		float py = y + 80.0F;
@@ -235,27 +236,27 @@ final class EditorInspector {
 				at = i;
 			}
 		}
-		y = this.chips(ui, y, new String[]{"Linear", "In", "Out", "Out soft", "In-out", "In-out³"}, at,
+		y = this.chips(ui, y, new String[]{JelloText.t("studio.inspector.linear", "Linear"), JelloText.t("studio.inspector.in", "In"), JelloText.t("studio.inspector.out", "Out"), JelloText.t("studio.inspector.outSoft", "Out soft"), JelloText.t("studio.inspector.inOut", "In-out"), JelloText.t("studio.inspector.inOut2", "In-out³")}, at,
 				i -> this.editor.edit(() -> k.easing = kinds[i]));
 
-		y = this.section(ui, y, "DEPTH OF FIELD");
-		y = this.toggle(ui, y, "Blur away from focus", "Sharp at one distance", k.focus, () -> k.focus = !k.focus);
+		y = this.section(ui, y, JelloText.t("studio.inspector.depthOfField", "DEPTH OF FIELD"));
+		y = this.toggle(ui, y, JelloText.t("studio.inspector.blurAwayFromFocus", "Blur away from focus"), JelloText.t("studio.inspector.sharpAtOneDistance", "Sharp at one distance"), k.focus, () -> k.focus = !k.focus);
 		if (k.focus) {
-			y = this.numbers(ui, y, new String[]{"Focus distance (m)"}, new double[]{k.focusDistance}, "%.1f",
+			y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.focusDistanceM", "Focus distance (m)")}, new double[]{k.focusDistance}, "%.1f",
 					new DoubleConsumer[]{v -> k.focusDistance = Math.max(0.5, v)});
-			y = this.buttons(ui, y, new String[]{"Focus on what is centred"}, new Runnable[]{() -> {
+			y = this.buttons(ui, y, new String[]{JelloText.t("studio.inspector.focusOnWhatIsCentred", "Focus on what is centred")}, new Runnable[]{() -> {
 				double distance = this.distanceAhead();
 				if (distance > 0.0) {
 					this.editor.edit(() -> k.focusDistance = distance);
 				} else {
-					this.editor.say("Nothing within 128 blocks in the middle of the view");
+					this.editor.say(JelloText.t("studio.inspector.nothingWithin128BlocksIn", "Nothing within 128 blocks in the middle of the view"));
 				}
 			}});
-			y = this.slider(ui, y, "Aperture", "f/" + String.format(Locale.ROOT, "%.1f", k.aperture), k.aperture, 1.4, 16.0,
+			y = this.slider(ui, y, JelloText.t("studio.inspector.aperture", "Aperture"), "f/" + String.format(Locale.ROOT, "%.1f", k.aperture), k.aperture, 1.4, 16.0,
 					v -> k.aperture = (float) (Math.round(v * 10.0) / 10.0));
 		}
 		y += 6.0F;
-		return this.buttons(ui, y, new String[]{"Go to key", "Delete key"}, new Runnable[]{
+		return this.buttons(ui, y, new String[]{JelloText.t("studio.inspector.goToKey", "Go to key"), JelloText.t("studio.inspector.deleteKey", "Delete key")}, new Runnable[]{
 				() -> this.editor.seek(k.t), () -> this.editor.delete(k)});
 	}
 
@@ -277,9 +278,9 @@ final class EditorInspector {
 
 	private float speed(Ui ui, float y, StudioProject.SpeedKey k) {
 		StudioProject project = this.editor.project;
-		y = this.header(ui, y, "Speed key", "The speed ramps smoothly between keys");
-		y = this.section(ui, y, "TIME");
-		y = this.numbers(ui, y, new String[]{"Time (s)", "Speed (×)"}, new double[]{k.t, k.speed}, "%.2f",
+		y = this.header(ui, y, JelloText.t("studio.inspector.speedKey", "Speed key"), JelloText.t("studio.inspector.theSpeedRampsSmoothlyBetween", "The speed ramps smoothly between keys"));
+		y = this.section(ui, y, JelloText.t("studio.inspector.time", "TIME"));
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.timeS", "Time (s)"), JelloText.t("studio.inspector.speed", "Speed (×)")}, new double[]{k.t, k.speed}, "%.2f",
 				new DoubleConsumer[]{v -> k.t = Math.max(0.0, Math.min(project.duration(), v)),
 						v -> k.speed = Math.max(0.1, Math.min(8.0, v))});
 		double[] presets = {0.25, 0.3, 0.5, 1.0, 2.0, 4.0};
@@ -291,22 +292,21 @@ final class EditorInspector {
 		}
 		y = this.chips(ui, y, new String[]{"0.25×", "0.3×", "0.5×", "1×", "2×", "4×"}, at,
 				i -> this.editor.edit(() -> k.speed = presets[i]));
-		return this.buttons(ui, y + 6.0F, new String[]{"Delete key"}, new Runnable[]{() -> this.editor.delete(k)});
+		return this.buttons(ui, y + 6.0F, new String[]{JelloText.t("studio.inspector.deleteKey", "Delete key")}, new Runnable[]{() -> this.editor.delete(k)});
 	}
 
 	private float clip(Ui ui, float y, StudioProject.Clip clip) {
 		StudioProject project = this.editor.project;
 		int index = project.clips.indexOf(clip);
-		y = this.header(ui, y, clip.name, "Clip " + (index + 1) + " of " + project.clips.size() + " · from "
-				+ EditorScreen.timecode(project.clipStart(index)));
-		y = this.text(ui, y, "Name", clip.name, v -> clip.name = v);
-		y = this.numbers(ui, y, new String[]{"Starts in replay (s)", "Length (s)"},
+		y = this.header(ui, y, clip.name, JelloText.t("studio.inspector.clipOf", "Clip {0} of {1} · from {2}", index + 1, project.clips.size(), EditorScreen.timecode(project.clipStart(index))));
+		y = this.text(ui, y, JelloText.t("studio.inspector.name", "Name"), clip.name, v -> clip.name = v);
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.startsInReplayS", "Starts in replay (s)"), JelloText.t("studio.inspector.lengthS", "Length (s)")},
 				new double[]{clip.inMs / 1000.0, clip.length}, "%.2f",
 				new DoubleConsumer[]{v -> clip.inMs = (int) Math.round(Math.max(0.0, v) * 1000.0),
 						v -> clip.length = Math.max(0.3, Math.min(600.0, v))});
-		y = this.buttons(ui, y, new String[]{"Move earlier", "Move later"}, new Runnable[]{
+		y = this.buttons(ui, y, new String[]{JelloText.t("studio.inspector.moveEarlier", "Move earlier"), JelloText.t("studio.inspector.moveLater", "Move later")}, new Runnable[]{
 				() -> this.move(clip, -1), () -> this.move(clip, 1)});
-		return this.buttons(ui, y, new String[]{"Cut at playhead", "Remove clip"}, new Runnable[]{
+		return this.buttons(ui, y, new String[]{JelloText.t("studio.inspector.cutAtPlayhead", "Cut at playhead"), JelloText.t("studio.inspector.removeClip", "Remove clip")}, new Runnable[]{
 				this.editor::split, () -> this.editor.delete(clip)});
 	}
 
@@ -322,68 +322,68 @@ final class EditorInspector {
 	private float timing(Ui ui, float y, double start, double end, double fade, DoubleConsumer setStart, DoubleConsumer setEnd,
 						 DoubleConsumer setFade) {
 		double duration = this.editor.project.duration();
-		y = this.section(ui, y, "TIMING");
-		return this.numbers(ui, y, new String[]{"Show (s)", "Hide (s)", "Fade (s)"}, new double[]{start, end, fade}, "%.2f",
+		y = this.section(ui, y, JelloText.t("studio.inspector.timing", "TIMING"));
+		return this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.showS", "Show (s)"), JelloText.t("studio.inspector.hideS", "Hide (s)"), JelloText.t("studio.inspector.fadeS", "Fade (s)")}, new double[]{start, end, fade}, "%.2f",
 				new DoubleConsumer[]{v -> setStart.accept(Math.max(0.0, Math.min(end - 0.1, v))),
 						v -> setEnd.accept(Math.max(start + 0.1, Math.min(duration, v))),
 						v -> setFade.accept(Math.max(0.0, Math.min(3.0, v)))});
 	}
 
 	private float title(Ui ui, float y, StudioProject.Title t) {
-		y = this.header(ui, y, t.kind.equals("beat") ? "Beat word" : t.kind.equals("lower") ? "Lower third" : "Title",
-				"Drawn into the video · " + EditorScreen.timecode(t.start) + " to " + EditorScreen.timecode(t.end));
+		y = this.header(ui, y, t.kind.equals("beat") ? JelloText.t("studio.inspector.beatWord", "Beat word") : t.kind.equals("lower") ? JelloText.t("studio.inspector.lowerThird", "Lower third") : JelloText.t("studio.inspector.title", "Title"),
+				JelloText.t("studio.inspector.drawnInto", "Drawn into the video · {0} to {1}", EditorScreen.timecode(t.start), EditorScreen.timecode(t.end)));
 		String[] kinds = {"title", "beat", "lower"};
 		int at = t.kind.equals("beat") ? 1 : t.kind.equals("lower") ? 2 : 0;
-		y = this.chips(ui, y, new String[]{"Title", "Beat word", "Lower third"}, at, i -> this.editor.edit(() -> t.kind = kinds[i]));
-		y = this.text(ui, y, "Text", t.text, v -> t.text = v);
+		y = this.chips(ui, y, new String[]{JelloText.t("studio.inspector.title", "Title"), JelloText.t("studio.inspector.beatWord", "Beat word"), JelloText.t("studio.inspector.lowerThird", "Lower third")}, at, i -> this.editor.edit(() -> t.kind = kinds[i]));
+		y = this.text(ui, y, JelloText.t("studio.inspector.text", "Text"), t.text, v -> t.text = v);
 		if (t.kind.equals("lower")) {
-			y = this.text(ui, y, "Second line", t.sub, v -> t.sub = v);
+			y = this.text(ui, y, JelloText.t("studio.inspector.secondLine", "Second line"), t.sub, v -> t.sub = v);
 		}
-		y = this.section(ui, y, "PLACE");
-		y = this.slider(ui, y, "Size", Math.round(t.size * 100.0) + "%", t.size, 0.02, 0.3, v -> t.size = v);
-		y = this.slider(ui, y, "Across", Math.round(t.x * 100.0) + "%", t.x, 0.0, 1.0, v -> t.x = v);
-		y = this.slider(ui, y, "Down", Math.round(t.y * 100.0) + "%", t.y, 0.0, 1.0, v -> t.y = v);
+		y = this.section(ui, y, JelloText.t("studio.inspector.place", "PLACE"));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.size", "Size"), Math.round(t.size * 100.0) + "%", t.size, 0.02, 0.3, v -> t.size = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.across", "Across"), Math.round(t.x * 100.0) + "%", t.x, 0.0, 1.0, v -> t.x = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.down", "Down"), Math.round(t.y * 100.0) + "%", t.y, 0.0, 1.0, v -> t.y = v);
 		y = this.timing(ui, y, t.start, t.end, t.fade, v -> t.start = v, v -> t.end = v, v -> t.fade = v);
-		return this.buttons(ui, y + 6.0F, new String[]{"Delete"}, new Runnable[]{() -> this.editor.delete(t)});
+		return this.buttons(ui, y + 6.0F, new String[]{JelloText.t("studio.inspector.delete", "Delete")}, new Runnable[]{() -> this.editor.delete(t)});
 	}
 
 	private float plane(Ui ui, float y, StudioProject.Plane p) {
-		y = this.header(ui, y, p.label, "UI plane · " + EditorScreen.timecode(p.start) + " to " + EditorScreen.timecode(p.end));
+		y = this.header(ui, y, EditorScreen.planeName(p.label), JelloText.t("studio.inspector.uiPlane", "UI plane · {0} to {1}", EditorScreen.timecode(p.start), EditorScreen.timecode(p.end)));
 		Ui6Texture picture = this.editor.pictures.get(com.mentalfrostbyte.jello.studio.StudioPaths.root().resolve(p.image));
 		ui.image(picture, this.x, y, 112.0F, 63.0F, 7.0F);
-		ui.text("Visible", this.x + 124.0F, y + 6.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+		ui.text(JelloText.t("studio.inspector.visible", "Visible"), this.x + 124.0F, y + 6.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		ui.toggle(this.key + "visible", this.x + this.w - 38.0F, y + 4.0F, p.visible, () -> this.editor.edit(() -> p.visible = !p.visible));
-		ui.button(this.key + "retake", "Retake picture", this.x + 124.0F, y + 32.0F, this.w - 124.0F, 30.0F, Ui.Button.DARK,
+		ui.button(this.key + "retake", JelloText.t("studio.inspector.retakePicture", "Retake picture"), this.x + 124.0F, y + 32.0F, this.w - 124.0F, 30.0F, Ui.Button.DARK,
 				() -> {
 					if (!PlaneCapture.busy()) {
 						this.editor.capturePlane(p.screen, () -> p.image = PlaneCapture.imageOf(p.screen));
 					}
 				});
 		y += 76.0F;
-		y = this.section(ui, y, "POSITION AND DEPTH");
-		y = this.slider(ui, y, "Size", Math.round(p.size * 100.0) + "%", p.size, 0.1, 1.2, v -> p.size = v);
-		y = this.slider(ui, y, "Offset X", signed(p.offsetX * 100.0) + "%", p.offsetX, -0.7, 0.7, v -> p.offsetX = v);
-		y = this.slider(ui, y, "Offset Y", signed(p.offsetY * 100.0) + "%", p.offsetY, -0.7, 0.7, v -> p.offsetY = v);
-		y = this.slider(ui, y, "Depth", signed(p.depth), p.depth, -600.0, 600.0, v -> p.depth = Math.round(v));
-		y = this.section(ui, y, "TILT");
-		y = this.slider(ui, y, "Yaw", signed(p.yaw) + "°", p.yaw, -60.0, 60.0, v -> p.yaw = Math.round(v));
-		y = this.slider(ui, y, "Pitch", signed(p.pitch) + "°", p.pitch, -45.0, 45.0, v -> p.pitch = Math.round(v));
-		y = this.slider(ui, y, "Roll", signed(p.roll) + "°", p.roll, -45.0, 45.0, v -> p.roll = Math.round(v));
-		y = this.section(ui, y, "LOOK");
-		y = this.slider(ui, y, "Shadow", String.format(Locale.ROOT, "%.2f", p.shadow), p.shadow, 0.0, 1.0, v -> p.shadow = v);
-		y = this.slider(ui, y, "Focus blur", String.format(Locale.ROOT, "%.2f", p.focusBlur), p.focusBlur, 0.0, 1.0,
+		y = this.section(ui, y, JelloText.t("studio.inspector.positionAndDepth", "POSITION AND DEPTH"));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.size", "Size"), Math.round(p.size * 100.0) + "%", p.size, 0.1, 1.2, v -> p.size = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.offsetX", "Offset X"), signed(p.offsetX * 100.0) + "%", p.offsetX, -0.7, 0.7, v -> p.offsetX = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.offsetY", "Offset Y"), signed(p.offsetY * 100.0) + "%", p.offsetY, -0.7, 0.7, v -> p.offsetY = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.depth", "Depth"), signed(p.depth), p.depth, -600.0, 600.0, v -> p.depth = Math.round(v));
+		y = this.section(ui, y, JelloText.t("studio.inspector.tilt", "TILT"));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.yaw", "Yaw"), signed(p.yaw) + "°", p.yaw, -60.0, 60.0, v -> p.yaw = Math.round(v));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.pitch", "Pitch"), signed(p.pitch) + "°", p.pitch, -45.0, 45.0, v -> p.pitch = Math.round(v));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.roll", "Roll"), signed(p.roll) + "°", p.roll, -45.0, 45.0, v -> p.roll = Math.round(v));
+		y = this.section(ui, y, JelloText.t("studio.inspector.look", "LOOK"));
+		y = this.slider(ui, y, JelloText.t("studio.inspector.shadow", "Shadow"), String.format(Locale.ROOT, "%.2f", p.shadow), p.shadow, 0.0, 1.0, v -> p.shadow = v);
+		y = this.slider(ui, y, JelloText.t("studio.inspector.focusBlur", "Focus blur"), String.format(Locale.ROOT, "%.2f", p.focusBlur), p.focusBlur, 0.0, 1.0,
 				v -> p.focusBlur = v);
 		y = this.timing(ui, y, p.start, p.end, p.fade, v -> p.start = v, v -> p.end = v, v -> p.fade = v);
-		y = this.toggle(ui, y, "Orbit the camera around this plane", "Fixes it in the world where it appears", p.orbit,
+		y = this.toggle(ui, y, JelloText.t("studio.inspector.orbitTheCameraAroundThis", "Orbit the camera around this plane"), JelloText.t("studio.inspector.fixesItInTheWorld", "Fixes it in the world where it appears"), p.orbit,
 				() -> {
 					p.orbit = !p.orbit;
 					p.anchor = null;
 				});
 		if (p.orbit && this.editor.project.camera.size() < 2) {
-			y += ui.paragraph("Add camera keys first: the plane only moves when the camera does.", this.x, y, this.w, 12.0F, 17.0F,
+			y += ui.paragraph(JelloText.t("studio.inspector.addCameraKeysFirstThe", "Add camera keys first: the plane only moves when the camera does."), this.x, y, this.w, 12.0F, 17.0F,
 					StudioStyle.camera());
 		}
-		return this.buttons(ui, y + 8.0F, new String[]{"Delete plane"}, new Runnable[]{() -> this.editor.delete(p)});
+		return this.buttons(ui, y + 8.0F, new String[]{JelloText.t("studio.inspector.deletePlane", "Delete plane")}, new Runnable[]{() -> this.editor.delete(p)});
 	}
 
 	private static String signed(double value) {
@@ -393,69 +393,67 @@ final class EditorInspector {
 
 	private float fx(Ui ui, float y, StudioProject.Fx fx) {
 		double duration = this.editor.project.duration();
-		y = this.header(ui, y, EditorTimeline.fxName(fx), "Effect · " + EditorScreen.timecode(fx.start) + " to "
-				+ EditorScreen.timecode(fx.end));
-		y = this.numbers(ui, y, new String[]{"Start (s)", "End (s)"}, new double[]{fx.start, fx.end}, "%.2f",
+		y = this.header(ui, y, EditorTimeline.fxName(fx), JelloText.t("studio.inspector.effect", "Effect · {0} to {1}", EditorScreen.timecode(fx.start), EditorScreen.timecode(fx.end)));
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.startS", "Start (s)"), JelloText.t("studio.inspector.endS", "End (s)")}, new double[]{fx.start, fx.end}, "%.2f",
 				new DoubleConsumer[]{v -> fx.start = Math.max(0.0, Math.min(fx.end - 0.1, v)),
 						v -> fx.end = Math.max(fx.start + 0.1, Math.min(duration, v))});
 		if (fx.type.equals("dof")) {
-			y = this.numbers(ui, y, new String[]{"Focus distance (m)", "Aperture f/"}, new double[]{fx.a, fx.b}, "%.1f",
+			y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.focusDistanceM", "Focus distance (m)"), JelloText.t("studio.inspector.apertureF", "Aperture f/")}, new double[]{fx.a, fx.b}, "%.1f",
 					new DoubleConsumer[]{v -> fx.a = Math.max(0.5, v), v -> fx.b = Math.max(1.4, Math.min(16.0, v))});
 		} else if (fx.type.equals("roll")) {
-			y = this.numbers(ui, y, new String[]{"From (°)", "To (°)"}, new double[]{fx.a, fx.b}, "%.1f",
+			y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.from", "From (°)"), JelloText.t("studio.inspector.to", "To (°)")}, new double[]{fx.a, fx.b}, "%.1f",
 					new DoubleConsumer[]{v -> fx.a = v, v -> fx.b = v});
 			if (this.editor.project.camera.isEmpty()) {
-				y += ui.paragraph("Dutch roll turns the path camera: add a camera key first.", this.x, y, this.w, 12.0F, 17.0F,
+				y += ui.paragraph(JelloText.t("studio.inspector.dutchRollTurnsThePath", "Dutch roll turns the path camera: add a camera key first."), this.x, y, this.w, 12.0F, 17.0F,
 						StudioStyle.camera());
 			}
 		}
-		return this.buttons(ui, y + 6.0F, new String[]{"Delete effect"}, new Runnable[]{() -> this.editor.delete(fx)});
+		return this.buttons(ui, y + 6.0F, new String[]{JelloText.t("studio.inspector.deleteEffect", "Delete effect")}, new Runnable[]{() -> this.editor.delete(fx)});
 	}
 
 	private float music(Ui ui, float y, StudioProject.Music music) {
 		StudioProject project = this.editor.project;
 		AudioTrack track = AudioTrack.of(Library.resolve(music.file));
-		String found = track.ready() ? track.beats().length + " beats · " + Math.round(track.bpm()) + " BPM · "
-				+ LibraryScreen.clock((int) (track.duration() * 1000.0))
-				: track.failed() ? "ffmpeg is needed to read this file" : "Reading the song…";
-		y = this.header(ui, y, "Music", found);
-		y = this.text(ui, y, "Title", music.title, v -> music.title = v);
-		y = this.text(ui, y, "Artist", music.artist, v -> music.artist = v);
-		y = this.numbers(ui, y, new String[]{"Video starts this far into the song (s)"}, new double[]{music.offset}, "%.2f",
+		String found = track.ready() ? JelloText.t("studio.inspector.beatsInfo", "{0} beats · {1} BPM · {2}", track.beats().length, Math.round(track.bpm()), LibraryScreen.clock((int) (track.duration() * 1000.0)))
+				: track.failed() ? JelloText.t("studio.inspector.ffmpegIsNeededToRead", "ffmpeg is needed to read this file") : JelloText.t("studio.inspector.readingTheSong", "Reading the song…");
+		y = this.header(ui, y, JelloText.t("studio.inspector.music", "Music"), found);
+		y = this.text(ui, y, JelloText.t("studio.inspector.title", "Title"), music.title, v -> music.title = v);
+		y = this.text(ui, y, JelloText.t("studio.inspector.artist", "Artist"), music.artist, v -> music.artist = v);
+		y = this.numbers(ui, y, new String[]{JelloText.t("studio.inspector.videoStartsThisFarInto", "Video starts this far into the song (s)")}, new double[]{music.offset}, "%.2f",
 				new DoubleConsumer[]{v -> music.offset = Math.max(0.0, v)});
-		y = this.toggle(ui, y, "Visualizer", "Spectrum, title and artist in the video", music.visualizer,
+		y = this.toggle(ui, y, JelloText.t("studio.inspector.visualizer", "Visualizer"), JelloText.t("studio.inspector.spectrumTitleAndArtistIn", "Spectrum, title and artist in the video"), music.visualizer,
 				() -> music.visualizer = !music.visualizer);
-		y = this.toggle(ui, y, "Snap to beat", "Keys and cuts land on the beats", project.snapToBeat,
+		y = this.toggle(ui, y, JelloText.t("studio.inspector.snapToBeat", "Snap to beat"), JelloText.t("studio.inspector.keysAndCutsLandOn", "Keys and cuts land on the beats"), project.snapToBeat,
 				() -> project.snapToBeat = !project.snapToBeat);
-		return this.buttons(ui, y + 6.0F, new String[]{"Remove music"}, new Runnable[]{() -> this.editor.delete(EditorScreen.MUSIC)});
+		return this.buttons(ui, y + 6.0F, new String[]{JelloText.t("studio.inspector.removeMusic", "Remove music")}, new Runnable[]{() -> this.editor.delete(EditorScreen.MUSIC)});
 	}
 
 	private float summary(Ui ui, float y) {
 		StudioProject project = this.editor.project;
-		y = this.header(ui, y, "Project", "Click something on the timeline to edit it");
-		y = this.text(ui, y, "Name", project.name, v -> {
+		y = this.header(ui, y, JelloText.t("studio.inspector.project", "Project"), JelloText.t("studio.inspector.clickSomethingOnTheTimeline", "Click something on the timeline to edit it"));
+		y = this.text(ui, y, JelloText.t("studio.inspector.name", "Name"), project.name, v -> {
 			if (!v.isBlank()) {
 				project.name = v.trim();
 			}
 		});
 		String[][] rows = {
-				{"Length", LibraryScreen.clock((int) (project.duration() * 1000.0))},
-				{"Clips", String.valueOf(project.clips.size())},
-				{"Camera keys", String.valueOf(project.camera.size())},
-				{"Speed keys", String.valueOf(project.speed.size())},
-				{"Titles · planes", project.titles.size() + " · " + project.planes.size()},
-				{"Effects", String.valueOf(project.fx.size())}
+				{JelloText.t("studio.inspector.length", "Length"), LibraryScreen.clock((int) (project.duration() * 1000.0))},
+				{JelloText.t("studio.inspector.clips", "Clips"), String.valueOf(project.clips.size())},
+				{JelloText.t("studio.inspector.cameraKeys", "Camera keys"), String.valueOf(project.camera.size())},
+				{JelloText.t("studio.inspector.speedKeys", "Speed keys"), String.valueOf(project.speed.size())},
+				{JelloText.t("studio.inspector.titlesPlanes", "Titles · planes"), project.titles.size() + " · " + project.planes.size()},
+				{JelloText.t("studio.inspector.effects", "Effects"), String.valueOf(project.fx.size())}
 		};
 		for (String[] row : rows) {
 			ui.text(row[0], this.x, y, 13.0F, StudioStyle.darkMuted());
 			ui.right(row[1], this.x + this.w, y + 8.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 			y += 24.0F;
 		}
-		y = this.section(ui, y + 8.0F, "ASPECT");
+		y = this.section(ui, y + 8.0F, JelloText.t("studio.inspector.aspect", "ASPECT"));
 		String[] aspects = {"16:9", "9:16", "1:1"};
 		int at = project.aspect.equals("9:16") ? 1 : project.aspect.equals("1:1") ? 2 : 0;
 		y = this.chips(ui, y, aspects, at, i -> this.editor.edit(() -> project.aspect = aspects[i]));
-		ui.button(this.key + "add-key", "Add camera key here (K)", this.x, y + 6.0F, this.w, 34.0F, Ui.Button.DARK,
+		ui.button(this.key + "add-key", JelloText.t("studio.inspector.addCameraKeyHereK", "Add camera key here (K)"), this.x, y + 6.0F, this.w, 34.0F, Ui.Button.DARK,
 				this.editor::addCameraKey);
 		ui.icon(Icons.VIDEO, this.x + 14.0F, y + 16.0F, 14.0F, StudioStyle.darkMuted());
 		return y + 48.0F;

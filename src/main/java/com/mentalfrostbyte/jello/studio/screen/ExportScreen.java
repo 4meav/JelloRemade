@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.studio.StudioPrefs;
 import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
 import com.mentalfrostbyte.jello.studio.export.Exporter;
@@ -92,7 +93,7 @@ final class ExportScreen extends StudioScreen {
 	public void onClose() {
 		// Leaving while it renders would pull the replay out from under it.
 		if (this.export != null && this.export.running()) {
-			this.problem = "Cancel the export first";
+			this.problem = JelloText.t("studio.export.cancelTheExportFirst", "Cancel the export first");
 			return;
 		}
 		super.onClose();
@@ -167,7 +168,7 @@ final class ExportScreen extends StudioScreen {
 	void start() {
 		Director director = this.editor.director;
 		if (director == null || !director.ready()) {
-			this.problem = "Wait for the replay to load";
+			this.problem = JelloText.t("studio.export.waitForTheReplayTo", "Wait for the replay to load");
 			return;
 		}
 		this.problem = null;
@@ -177,7 +178,7 @@ final class ExportScreen extends StudioScreen {
 			folder = this.prefs.exportFolder();
 			Files.createDirectories(folder);
 		} catch (IOException | InvalidPathException e) {
-			this.problem = "Cannot use that output folder";
+			this.problem = JelloText.t("studio.export.cannotUseThatOutputFolder", "Cannot use that output folder");
 			return;
 		}
 		String file = this.fileName();
@@ -216,13 +217,13 @@ final class ExportScreen extends StudioScreen {
 		Backdrop.draw(ui, this.dw, this.dh);
 		float ox = (this.dw - 1440.0F) / 2.0F;
 		float oy = (this.dh - 900.0F) / 2.0F;
-		ui.text("Export", ox + 60.0F, oy + 36.0F, 40.0F, StudioStyle.onDark(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.export.export", "Export"), ox + 60.0F, oy + 36.0F, 40.0F, StudioStyle.onDark(), Ui.Weight.BOLD);
 		Exporter e = this.export;
-		String sub = e == null ? (this.pictures() ? "Numbered pictures you can turn into any video."
-				: "Make an MP4 you can share anywhere.")
-				: this.editor.project.name + " · " + this.prefs.resolution + " · " + this.prefs.fps + " fps";
+		String sub = e == null ? (this.pictures() ? JelloText.t("studio.export.numberedPicturesYouCanTurn", "Numbered pictures you can turn into any video.")
+				: JelloText.t("studio.export.makeAnMp4YouCan", "Make an MP4 you can share anywhere."))
+				: JelloText.t("studio.export.subLine", "{0} · {1} · {2} fps", this.editor.project.name, this.prefs.resolution, this.prefs.fps);
 		ui.text(sub, ox + 60.0F, oy + 92.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.8F));
-		ui.right(e != null && e.running() ? "Esc does not stop it" : "Esc to close", ox + 1380.0F, oy + 101.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.8F),
+		ui.right(e != null && e.running() ? JelloText.t("studio.export.escDoesNotStopIt", "Esc does not stop it") : JelloText.t("studio.export.escToClose", "Esc to close"), ox + 1380.0F, oy + 101.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.8F),
 				Ui.Weight.LIGHT);
 
 		if (e == null || e.phase() == Exporter.Phase.CANCELLED) {
@@ -258,42 +259,40 @@ final class ExportScreen extends StudioScreen {
 		double seconds = project.duration();
 		int frames = (int) Math.round(seconds * this.prefs.fps);
 		ui.text(ui.fit(project.name, 20.0F, Ui.Weight.MEDIUM, 368.0F), lx, y + 26.0F, 20.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
-		ui.text("Project · " + LibraryScreen.clock((int) (seconds * 1000.0)) + " · " + String.format(Locale.ROOT, "%,d", frames)
-				+ " frames at " + this.prefs.fps + " fps", lx, y + 54.0F, 13.0F, StudioStyle.muted());
+		ui.text(JelloText.t("studio.export.projectInfo", "Project · {0} · {1} frames at {2} fps", LibraryScreen.clock((int) (seconds * 1000.0)), String.format(Locale.ROOT, "%,d", frames), this.prefs.fps), lx, y + 54.0F, 13.0F, StudioStyle.muted());
 		StudioRender.requestPreview();
 		ui.frame(StudioRender.previewView(), StudioRender.previewWidth(), StudioRender.previewHeight(), lx, y + 85.0F, 368.0F, 207.0F);
 		float bx = lx + 8.0F;
 		bx += ui.badge(bx, y + 94.0F, this.prefs.resolution, StudioStyle.tag(0.8F), StudioStyle.tagInk()) + 6.0F;
-		bx += ui.badge(bx, y + 94.0F, this.prefs.fps + " fps", StudioStyle.tag(0.8F), StudioStyle.tagInk()) + 6.0F;
+		bx += ui.badge(bx, y + 94.0F, JelloText.t("studio.export.fpsBadge", "{0} fps", this.prefs.fps), StudioStyle.tag(0.8F), StudioStyle.tagInk()) + 6.0F;
 		ui.badge(bx, y + 94.0F, this.pictures() ? "PNG" : this.prefs.format.startsWith("webm") ? "WebM" : "MP4", StudioStyle.tag(0.8F), StudioStyle.tagInk());
 		if (project.music != null && project.music.visualizer) {
-			float w = ui.width("Spectrum burned in", 11.0F, Ui.Weight.MEDIUM) + 14.0F;
-			ui.badge(lx + 360.0F - w, y + 94.0F, "Spectrum burned in", StudioStyle.tag(0.8F), StudioStyle.tagInk());
+			float w = ui.width(JelloText.t("studio.export.spectrumBurnedIn", "Spectrum burned in"), 11.0F, Ui.Weight.MEDIUM) + 14.0F;
+			ui.badge(lx + 360.0F - w, y + 94.0F, JelloText.t("studio.export.spectrumBurnedIn", "Spectrum burned in"), StudioStyle.tag(0.8F), StudioStyle.tagInk());
 		}
 
 		List<Double> moves = this.prefs.beatSync ? Exporter.nudgeCuts(StudioProject.fromJson(project.toJson())) : List.of();
 		float row = y + 312.0F;
 		int cuts = Math.max(0, project.clips.size() - 1);
-		row = this.summary(ui, lx, row, Icons.FILM, count(project.clips.size(), "clip") + ", " + count(cuts, "cut"),
-				moves.isEmpty() ? "Cut where you put them" : count(moves.size(), "cut") + " will move onto a beat");
+		row = this.summary(ui, lx, row, Icons.FILM, JelloText.t("studio.export.pair", "{0}, {1}", count(project.clips.size(), "clip"), count(cuts, "cut")),
+				moves.isEmpty() ? JelloText.t("studio.export.cutWhereYouPutThem", "Cut where you put them") : JelloText.t("studio.export.willMove", "{0} will move onto a beat", count(moves.size(), "cut")));
 		row = project.music == null
-				? this.summary(ui, lx, row, Icons.MUSIC, "No music", "The video has no sound")
-				: this.summary(ui, lx, row, Icons.MUSIC, project.music.title.isEmpty() ? "Music" : project.music.title,
-				project.music.artist.isEmpty() ? "Added to the video" : project.music.artist);
+				? this.summary(ui, lx, row, Icons.MUSIC, JelloText.t("studio.export.noMusic", "No music"), JelloText.t("studio.export.theVideoHasNoSound", "The video has no sound"))
+				: this.summary(ui, lx, row, Icons.MUSIC, project.music.title.isEmpty() ? JelloText.t("studio.export.music", "Music") : project.music.title,
+				project.music.artist.isEmpty() ? JelloText.t("studio.export.addedToTheVideo", "Added to the video") : project.music.artist);
 		StringBuilder planes = new StringBuilder();
 		for (StudioProject.Plane plane : project.planes) {
-			planes.append(planes.isEmpty() ? "" : ", ").append(plane.label);
+			planes.append(planes.isEmpty() ? "" : ", ").append(EditorScreen.planeName(plane.label));
 		}
-		row = this.summary(ui, lx, row, Icons.LAYERS, count(project.titles.size(), "title") + ", " + count(project.planes.size(), "UI plane"),
-				planes.isEmpty() ? "Nothing over the footage" : planes.toString());
-		StringBuilder looks = new StringBuilder(project.camera.isEmpty() ? "Through the player's eyes" : "Path camera");
+		row = this.summary(ui, lx, row, Icons.LAYERS, JelloText.t("studio.export.pair", "{0}, {1}", count(project.titles.size(), "title"), count(project.planes.size(), "UI plane")),
+				planes.isEmpty() ? JelloText.t("studio.export.nothingOverTheFootage", "Nothing over the footage") : planes.toString());
+		StringBuilder looks = new StringBuilder(project.camera.isEmpty() ? JelloText.t("studio.export.throughThePlayerSEyes", "Through the player's eyes") : JelloText.t("studio.export.pathCamera", "Path camera"));
 		for (StudioProject.Fx fx : project.fx) {
 			if (fx.type.equals("dof") || fx.type.equals("roll")) {
-				looks.append(fx.type.equals("dof") ? ", depth of field" : ", dutch roll");
+				looks.append(fx.type.equals("dof") ? JelloText.t("studio.export.lookDof", ", depth of field") : JelloText.t("studio.export.lookRoll", ", dutch roll"));
 			}
 		}
-		row = this.summary(ui, lx, row, Icons.VIDEO, count(project.camera.size(), "camera key") + ", "
-				+ count(project.speed.size(), "speed key"), looks.toString());
+		row = this.summary(ui, lx, row, Icons.VIDEO, JelloText.t("studio.export.pair", "{0}, {1}", count(project.camera.size(), "camera key"), count(project.speed.size(), "speed key")), looks.toString());
 		if (project.music != null && !project.music.file.isEmpty() && cuts > 0) {
 			this.beatStrip(ui, lx, row + 6.0F, moves);
 		}
@@ -301,23 +300,23 @@ final class ExportScreen extends StudioScreen {
 		// Right: the choices.
 		float rx = x + 454.0F;
 		float right = x + 1106.0F;
-		ui.text("Export video", rx, y + 26.0F, 30.0F, StudioStyle.ink());
-		ui.text("Rendered inside the game from the replay data, so any resolution is sharp.", rx, y + 66.0F, 14.0F, StudioStyle.muted());
-		ui.text("OUTPUT", rx, y + 96.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.export.exportVideo", "Export video"), rx, y + 26.0F, 30.0F, StudioStyle.ink());
+		ui.text(JelloText.t("studio.export.renderedInsideTheGameFrom", "Rendered inside the game from the replay data, so any resolution is sharp."), rx, y + 66.0F, 14.0F, StudioStyle.muted());
+		ui.text(JelloText.t("studio.export.output", "OUTPUT"), rx, y + 96.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
 		float at = y + 138.0F;
-		ui.mid("Resolution", rx, at, 16.0F, StudioStyle.ink());
+		ui.mid(JelloText.t("studio.export.resolution", "Resolution"), rx, at, 16.0F, StudioStyle.ink());
 		String[] resolutions = {"1080p", "1440p", "4K"};
 		int chosen = this.prefs.resolution.equals("4K") ? 2 : this.prefs.resolution.equals("1440p") ? 1 : 0;
 		ui.segmented("resolution", right - ui.segmentedWidth(resolutions), at - 14.0F, resolutions, chosen, false,
 				i -> this.prefs.resolution = resolutions[i]);
 		line(ui, rx, at + 25.0F);
 		at += 50.0F;
-		this.label(ui, rx, at, "Frame rate", "Replays run at 20 ticks a second, Studio interpolates between them");
+		this.label(ui, rx, at, JelloText.t("studio.export.frameRate", "Frame rate"), JelloText.t("studio.export.replaysRunAt20Ticks", "Replays run at 20 ticks a second, Studio interpolates between them"));
 		ui.segmented("fps", right - ui.segmentedWidth(new String[]{"30", "60"}), at - 14.0F, new String[]{"30", "60"},
 				this.prefs.fps == 30 ? 0 : 1, false, i -> this.prefs.fps = i == 0 ? 30 : 60);
 		line(ui, rx, at + 25.0F);
 		at += 55.0F;
-		ui.mid("Format", rx, at, 16.0F, StudioStyle.ink());
+		ui.mid(JelloText.t("studio.export.format", "Format"), rx, at, 16.0F, StudioStyle.ink());
 		String format = this.formatName();
 		float fw = ui.width(format, 13.0F, Ui.Weight.LIGHT) + 40.0F;
 		ui.round(right - fw, at - 14.0F, fw, 28.0F, 14.0F, ui.hovered("format") ? StudioStyle.track() : StudioStyle.panel());
@@ -327,16 +326,15 @@ final class ExportScreen extends StudioScreen {
 		float formatY = at;
 		line(ui, rx, at + 25.0F);
 
-		ui.text("MUSIC AND LOOK", rx, at + 36.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.export.musicAndLook", "MUSIC AND LOOK"), rx, at + 36.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
 		at += 80.0F;
 		boolean hasMusic = project.music != null;
-		this.label(ui, rx, at, "Include music", hasMusic ? "Trimmed to " + LibraryScreen.clock((int) (seconds * 1000.0))
-				+ " with a 1.5 s fade out" : "Add a song to the timeline first");
+		this.label(ui, rx, at, JelloText.t("studio.export.includeMusic", "Include music"), hasMusic ? JelloText.t("studio.export.trimmed", "Trimmed to {0} with a 1.5 s fade out", LibraryScreen.clock((int) (seconds * 1000.0))) : JelloText.t("studio.export.addASongToThe", "Add a song to the timeline first"));
 		ui.toggle("music", right - 38.0F, at - 11.0F, hasMusic && this.prefs.includeMusic,
 				() -> this.prefs.includeMusic = !this.prefs.includeMusic);
 		line(ui, rx, at + 26.0F);
 		at += 52.0F;
-		this.label(ui, rx, at, "Burn in the visualizer", "Jello spectrum along the bottom, with the song's name");
+		this.label(ui, rx, at, JelloText.t("studio.export.burnInTheVisualizer", "Burn in the visualizer"), JelloText.t("studio.export.jelloSpectrumAlongTheBottom", "Jello spectrum along the bottom, with the song's name"));
 		// The project's own switch, as on the editor's Visualizer track, so the export shows what the preview shows.
 		StudioProject.Music song = this.editor.project.music;
 		ui.toggle("visualizer", right - 38.0F, at - 11.0F, hasMusic && song.visualizer, () -> {
@@ -346,16 +344,15 @@ final class ExportScreen extends StudioScreen {
 		});
 		line(ui, rx, at + 26.0F);
 		at += 52.0F;
-		this.label(ui, rx, at, "Beat-sync cuts", "Nudges cuts onto the nearest beat, never more than "
-				+ Exporter.BEAT_SNAP + " s");
+		this.label(ui, rx, at, JelloText.t("studio.export.beatSyncCuts", "Beat-sync cuts"), JelloText.t("studio.export.nudges", "Nudges cuts onto the nearest beat, never more than {0} s", Exporter.BEAT_SNAP));
 		ui.toggle("beats", right - 38.0F, at - 11.0F, hasMusic && this.prefs.beatSync, () -> this.prefs.beatSync = !this.prefs.beatSync);
 		line(ui, rx, at + 26.0F);
 
-		ui.text("SAVE", rx, at + 36.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.export.save", "SAVE"), rx, at + 36.0F, 12.0F, StudioStyle.faint(), Ui.Weight.BOLD);
 		at += 76.0F;
-		ui.mid("Output folder", rx, at, 16.0F, StudioStyle.ink());
+		ui.mid(JelloText.t("studio.export.outputFolder", "Output folder"), rx, at, 16.0F, StudioStyle.ink());
 		if (this.editingFolder) {
-			ui.field("folder", rx + 130.0F, at - 15.0F, right - rx - 200.0F, 30.0F, this.folderShown(), "Folder", false, false, v -> {
+			ui.field("folder", rx + 130.0F, at - 15.0F, right - rx - 200.0F, 30.0F, this.folderShown(), JelloText.t("studio.export.folder", "Folder"), false, false, v -> {
 				this.prefs.exportDir = v.trim();
 				this.prefs.save();
 			});
@@ -363,11 +360,11 @@ final class ExportScreen extends StudioScreen {
 			ui.right(ui.fit(shorten(this.folderShown()), 13.0F, Ui.Weight.LIGHT, 420.0F), right - 70.0F, at, 13.0F, StudioStyle.muted(),
 					Ui.Weight.LIGHT);
 		}
-		ui.button("folder-change", this.editingFolder ? "Done" : "Change", right - 56.0F, at - 14.0F, 56.0F, 28.0F, Ui.Button.LINK,
+		ui.button("folder-change", this.editingFolder ? JelloText.t("studio.export.done", "Done") : JelloText.t("studio.export.change", "Change"), right - 56.0F, at - 14.0F, 56.0F, 28.0F, Ui.Button.LINK,
 				() -> this.editingFolder = !this.editingFolder);
 		line(ui, rx, at + 20.0F);
 		at += 42.0F;
-		ui.mid("File name", rx, at, 16.0F, StudioStyle.ink());
+		ui.mid(JelloText.t("studio.export.fileName", "File name"), rx, at, 16.0F, StudioStyle.ink());
 		ui.right(ui.fit(this.fileName(), 13.0F, Ui.Weight.LIGHT, 420.0F), right, at, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 		line(ui, rx, at + 20.0F);
 
@@ -376,28 +373,28 @@ final class ExportScreen extends StudioScreen {
 		ui.rect(x, foot, 1140.0F, 1.0F, StudioStyle.field());
 		boolean missing = Ffmpeg.find() == null;
 		if (missing) {
-			ui.text("ffmpeg was not found, so this exports numbered PNG pictures without sound.", x + 26.0F, foot + 18.0F, 14.0F, StudioStyle.warning(),
+			ui.text(JelloText.t("studio.export.ffmpegWasNotFoundSo", "ffmpeg was not found, so this exports numbered PNG pictures without sound."), x + 26.0F, foot + 18.0F, 14.0F, StudioStyle.warning(),
 					Ui.Weight.MEDIUM);
 			if (this.editingFfmpeg) {
-				ui.field("ffmpeg", x + 26.0F, foot + 40.0F, 420.0F, 28.0F, this.prefs.ffmpegPath, "Path to ffmpeg", false, false, v -> {
+				ui.field("ffmpeg", x + 26.0F, foot + 40.0F, 420.0F, 28.0F, this.prefs.ffmpegPath, JelloText.t("studio.export.pathToFfmpeg", "Path to ffmpeg"), false, false, v -> {
 					this.prefs.ffmpegPath = v.trim();
 					this.prefs.save();
 					this.editingFfmpeg = false;
 				});
 			} else {
-				ui.button("ffmpeg-set", "Set the ffmpeg path", x + 18.0F, foot + 40.0F, 150.0F, 28.0F, Ui.Button.LINK,
+				ui.button("ffmpeg-set", JelloText.t("studio.export.setTheFfmpegPath", "Set the ffmpeg path"), x + 18.0F, foot + 40.0F, 150.0F, 28.0F, Ui.Button.LINK,
 						() -> this.editingFfmpeg = true);
 			}
 		} else {
 			double render = frames * (double) this.size()[0] * this.size()[1] / 1.0E6 / speed;
-			ui.text("About " + BufferHud.megabytes(this.estimateBytes(seconds)) + " · roughly " + duration(render) + " to render",
+			ui.text(JelloText.t("studio.export.aboutSize", "About {0} · roughly {1} to render", BufferHud.megabytes(this.estimateBytes(seconds)), duration(render)),
 					x + 26.0F, foot + 18.0F, 15.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
-			ui.text("The game shows the render while it works, so it cannot be played meanwhile.", x + 26.0F, foot + 42.0F, 12.0F,
+			ui.text(JelloText.t("studio.export.theGameShowsTheRender", "The game shows the render while it works, so it cannot be played meanwhile."), x + 26.0F, foot + 42.0F, 12.0F,
 					StudioStyle.muted());
 		}
-		ui.button("cancel", "Cancel", x + 773.0F, foot + 17.0F, 91.0F, 44.0F, Ui.Button.OUTLINE, this::onClose);
+		ui.button("cancel", JelloText.t("studio.export.cancel", "Cancel"), x + 773.0F, foot + 17.0F, 91.0F, 44.0F, Ui.Button.OUTLINE, this::onClose);
 		Director d = this.editor.director;
-		String go = d != null && d.ready() ? "Export " + this.prefs.resolution + " · " + this.prefs.fps + " fps" : "Loading the replay…";
+		String go = d != null && d.ready() ? JelloText.t("studio.export.goButton", "Export {0} · {1} fps", this.prefs.resolution, this.prefs.fps) : JelloText.t("studio.export.loadingTheReplay", "Loading the replay…");
 		ui.button("go", go, x + 876.0F, foot + 17.0F, 230.0F, 44.0F, Ui.Button.PRIMARY, this::start);
 
 		if (this.formatMenu) {
@@ -439,7 +436,16 @@ final class ExportScreen extends StudioScreen {
 	}
 
 	private static String count(int n, String noun) {
-		return n + " " + noun + (n == 1 ? "" : "s");
+		boolean one = n == 1;
+		return switch (noun) {
+			case "clip" -> one ? JelloText.t("studio.export.count.clip.one", "{0} clip", n) : JelloText.t("studio.export.count.clip.many", "{0} clips", n);
+			case "cut" -> one ? JelloText.t("studio.export.count.cut.one", "{0} cut", n) : JelloText.t("studio.export.count.cut.many", "{0} cuts", n);
+			case "title" -> one ? JelloText.t("studio.export.count.title.one", "{0} title", n) : JelloText.t("studio.export.count.title.many", "{0} titles", n);
+			case "UI plane" -> one ? JelloText.t("studio.export.count.plane.one", "{0} UI plane", n) : JelloText.t("studio.export.count.plane.many", "{0} UI planes", n);
+			case "camera key" -> one ? JelloText.t("studio.export.count.camera.one", "{0} camera key", n) : JelloText.t("studio.export.count.camera.many", "{0} camera keys", n);
+			case "speed key" -> one ? JelloText.t("studio.export.count.speed.one", "{0} speed key", n) : JelloText.t("studio.export.count.speed.many", "{0} speed keys", n);
+			default -> n + " " + noun + (one ? "" : "s");
+		};
 	}
 
 	private static void line(Ui ui, float x, float y) {
@@ -461,9 +467,9 @@ final class ExportScreen extends StudioScreen {
 
 	private void beatStrip(Ui ui, float x, float y, List<Double> moves) {
 		StudioProject project = this.editor.project;
-		ui.text("Cuts land on the beat", x, y, 12.0F, StudioStyle.muted());
+		ui.text(JelloText.t("studio.export.cutsLandOnTheBeat", "Cuts land on the beat"), x, y, 12.0F, StudioStyle.muted());
 		if (!moves.isEmpty()) {
-			StringBuilder moved = new StringBuilder("moved ");
+			StringBuilder moved = new StringBuilder(JelloText.t("studio.export.moved", "moved "));
 			for (int i = 0; i < Math.min(3, moves.size()); i++) {
 				moved.append(i == 0 ? "" : ", ").append(String.format(Locale.ROOT, "%.2f s", Math.abs(moves.get(i))));
 			}
@@ -492,17 +498,17 @@ final class ExportScreen extends StudioScreen {
 		float y = oy + 132.0F;
 		this.card(ui, x, y, 830.0F, 690.0F);
 		float lx = x + 30.0F;
-		ui.text(e.phase() == Exporter.Phase.PREPARING ? "Preparing" : e.phase() == Exporter.Phase.FINISHING ? "Finishing"
-				: "Rendering", lx, y + 26.0F, 30.0F, StudioStyle.ink());
-		ui.text(ui.fit(this.editor.project.name + " · " + this.prefs.resolution + " · " + this.prefs.fps + " fps · "
-				+ (e.writingPictures() ? "PNG" : "video"), 14.0F, Ui.Weight.LIGHT, 500.0F), lx, y + 68.0F, 14.0F, StudioStyle.muted());
+		ui.text(e.phase() == Exporter.Phase.PREPARING ? JelloText.t("studio.export.preparing", "Preparing") : e.phase() == Exporter.Phase.FINISHING ? JelloText.t("studio.export.finishing", "Finishing")
+				: JelloText.t("studio.export.rendering", "Rendering"), lx, y + 26.0F, 30.0F, StudioStyle.ink());
+		ui.text(ui.fit(JelloText.t("studio.export.progressLine", "{0} · {1} · {2} fps · {3}", this.editor.project.name, this.prefs.resolution, this.prefs.fps,
+				e.writingPictures() ? "PNG" : JelloText.t("studio.export.videoWord", "video")), 14.0F, Ui.Weight.LIGHT, 500.0F), lx, y + 68.0F, 14.0F, StudioStyle.muted());
 		float done = e.frames() == 0 ? 0.0F : e.framesDone() / (float) e.frames();
 		ui.right((int) Math.floor(done * 100.0F) + "%", x + 800.0F, y + 61.0F, 46.0F, StudioStyle.link(), Ui.Weight.LIGHT);
 
 		this.latest(e);
 		ui.image(this.picture, lx, y + 98.0F, 560.0F, 315.0F, 10.0F);
 		double at = e.framesDone() / (double) e.settings().fps();
-		ui.badge(lx + 10.0F, y + 108.0F, String.format(Locale.ROOT, "● %d:%04.1f · rendering", (int) at / 60, at % 60.0),
+		ui.badge(lx + 10.0F, y + 108.0F, JelloText.t("studio.export.renderingBadge", "● {0} · rendering", String.format(Locale.ROOT, "%d:%04.1f", (int) at / 60, at % 60.0)),
 				StudioStyle.tag(0.85F), StudioStyle.tagInk());
 		double elapsed = e.elapsedSeconds();
 		double rate = elapsed > 0.5 ? e.framesDone() / elapsed : 0.0;
@@ -510,11 +516,11 @@ final class ExportScreen extends StudioScreen {
 			speed = rate * e.settings().width() * e.settings().height() / 1.0E6;
 		}
 		String[][] stats = {
-				{"Frame", String.format(Locale.ROOT, "%,d / %,d", e.framesDone(), e.frames())},
-				{"Elapsed", duration(elapsed)},
-				{"Left", rate > 0.5 ? "about " + duration((e.frames() - e.framesDone()) / rate) : "—"},
-				{"Speed", rate > 0.5 ? String.format(Locale.ROOT, "%.1f fps", rate) : "—"},
-				{"Length", LibraryScreen.clock((int) (e.frames() * 1000.0 / e.settings().fps()))}
+				{JelloText.t("studio.export.frame", "Frame"), String.format(Locale.ROOT, "%,d / %,d", e.framesDone(), e.frames())},
+				{JelloText.t("studio.export.elapsed", "Elapsed"), duration(elapsed)},
+				{JelloText.t("studio.export.left", "Left"), rate > 0.5 ? JelloText.t("studio.export.aboutLeft", "about {0}", duration((e.frames() - e.framesDone()) / rate)) : "—"},
+				{JelloText.t("studio.export.speed", "Speed"), rate > 0.5 ? JelloText.t("studio.export.fpsRate", "{0} fps", String.format(Locale.ROOT, "%.1f", rate)) : "—"},
+				{JelloText.t("studio.export.length", "Length"), LibraryScreen.clock((int) (e.frames() * 1000.0 / e.settings().fps()))}
 		};
 		float sy = y + 128.0F;
 		for (String[] stat : stats) {
@@ -523,8 +529,8 @@ final class ExportScreen extends StudioScreen {
 			sy += 54.0F;
 		}
 		ui.progress(lx, y + 429.0F, 770.0F, 8.0F, (float) done);
-		ui.text("Frames written so far", lx, y + 453.0F, 12.0F, StudioStyle.muted());
-		ui.right(String.format(Locale.ROOT, "%.1f of %.1f s", at, e.frames() / (double) e.settings().fps()), x + 800.0F, y + 461.0F, 12.0F,
+		ui.text(JelloText.t("studio.export.framesWrittenSoFar", "Frames written so far"), lx, y + 453.0F, 12.0F, StudioStyle.muted());
+		ui.right(JelloText.t("studio.export.ofSeconds", "{0} of {1} s", String.format(Locale.ROOT, "%.1f", at), String.format(Locale.ROOT, "%.1f", e.frames() / (double) e.settings().fps())), x + 800.0F, y + 461.0F, 12.0F,
 				StudioStyle.muted(), Ui.Weight.LIGHT);
 		for (int i = 0; i < 8; i++) {
 			float cx = lx + i * 97.0F;
@@ -538,11 +544,11 @@ final class ExportScreen extends StudioScreen {
 		boolean loading = e.phase() == Exporter.Phase.PREPARING && e.framesDone() == 0;
 		boolean finishing = e.phase() == Exporter.Phase.FINISHING;
 		boolean music = e.settings().music() && !e.writingPictures();
-		List<String> steps = new ArrayList<>(List.of("Load replay", "Render camera, planes, DoF", "Encode video"));
+		List<String> steps = new ArrayList<>(List.of(JelloText.t("studio.export.loadReplay", "Load replay"), JelloText.t("studio.export.renderCameraPlanesDof", "Render camera, planes, DoF"), JelloText.t("studio.export.encodeVideo", "Encode video")));
 		if (music) {
-			steps.add("Mix music");
+			steps.add(JelloText.t("studio.export.mixMusic", "Mix music"));
 		}
-		steps.add("Finish file");
+		steps.add(JelloText.t("studio.export.finishFile", "Finish file"));
 		// Encoding and mixing happen while frames are rendered; the file is only finished at the end.
 		float stepX = lx;
 		for (int i = 0; i < steps.size(); i++) {
@@ -561,9 +567,9 @@ final class ExportScreen extends StudioScreen {
 			ui.mid(steps.get(i), stepX + 28.0F, cy, 13.0F, ticked || now ? StudioStyle.ink() : StudioStyle.muted());
 			stepX += ui.width(steps.get(i), 13.0F) + 62.0F;
 		}
-		ui.text("The game is drawing your video. Keep this window open;", lx, y + 634.0F, 13.0F, StudioStyle.muted());
-		ui.text("you are told here when the file is ready.", lx, y + 652.0F, 13.0F, StudioStyle.muted());
-		ui.button("stop", "Cancel export", x + 660.0F, y + 628.0F, 140.0F, 40.0F, Ui.Button.OUTLINE, () -> {
+		ui.text(JelloText.t("studio.export.theGameIsDrawingYour", "The game is drawing your video. Keep this window open;"), lx, y + 634.0F, 13.0F, StudioStyle.muted());
+		ui.text(JelloText.t("studio.export.youAreToldHereWhen", "you are told here when the file is ready."), lx, y + 652.0F, 13.0F, StudioStyle.muted());
+		ui.button("stop", JelloText.t("studio.export.cancelExport", "Cancel export"), x + 660.0F, y + 628.0F, 140.0F, 40.0F, Ui.Button.OUTLINE, () -> {
 			e.cancel();
 			this.problem = null;
 		});
@@ -596,8 +602,8 @@ final class ExportScreen extends StudioScreen {
 		float lx = x + 28.0F;
 		ui.circle(lx + 15.0F, y + 48.0F, 15.0F, StudioStyle.success());
 		ui.icon(Icons.CHECK, lx + 7.0F, y + 40.0F, 16.0F, StudioStyle.onAccent());
-		ui.text("Ready", lx + 40.0F, y + 27.0F, 24.0F, StudioStyle.ink());
-		ui.text("Rendered in " + duration(e.elapsedSeconds()), lx + 40.0F, y + 58.0F, 12.0F, StudioStyle.muted());
+		ui.text(JelloText.t("studio.export.ready", "Ready"), lx + 40.0F, y + 27.0F, 24.0F, StudioStyle.ink());
+		ui.text(JelloText.t("studio.export.renderedIn", "Rendered in {0}", duration(e.elapsedSeconds())), lx + 40.0F, y + 58.0F, 12.0F, StudioStyle.muted());
 		Path out = e.output();
 		int ms = (int) (e.frames() * 1000.0 / e.settings().fps());
 		ui.image(this.picture, lx, y + 84.0F, 404.0F, 227.0F, 10.0F);
@@ -606,20 +612,19 @@ final class ExportScreen extends StudioScreen {
 		ui.badge(lx + 358.0F, y + 282.0F, LibraryScreen.clock(ms), StudioStyle.tag(0.85F), StudioStyle.tagInk());
 		ui.click("watch", lx, y + 84.0F, 404.0F, 227.0F, () -> Blaze3D.openPath(out));
 		ui.text(ui.fit(this.editor.project.name, 18.0F, Ui.Weight.MEDIUM, 404.0F), lx, y + 324.0F, 18.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
-		String container = e.writingPictures() ? "PNG frames" : e.settings().format().startsWith("webm") ? "WebM" : "MP4";
-		ui.text(container + " · " + this.prefs.resolution + " · " + e.settings().fps() + " fps · " + LibraryScreen.clock(ms) + " · "
-				+ BufferHud.megabytes(e.outputBytes()), lx, y + 350.0F, 13.0F, StudioStyle.muted());
+		String container = e.writingPictures() ? JelloText.t("studio.export.pngFrames", "PNG frames") : e.settings().format().startsWith("webm") ? "WebM" : "MP4";
+		ui.text(JelloText.t("studio.export.doneLine", "{0} · {1} · {2} fps · {3} · {4}", container, this.prefs.resolution, e.settings().fps(), LibraryScreen.clock(ms), BufferHud.megabytes(e.outputBytes())), lx, y + 350.0F, 13.0F, StudioStyle.muted());
 		ui.round(lx, y + 379.0F, 404.0F, 34.0F, 17.0F, StudioStyle.panel());
 		ui.icon(Icons.FOLDER, lx + 13.0F, y + 390.0F, 12.0F, StudioStyle.muted());
 		ui.mid(ui.fit(shorten(out.toAbsolutePath().toString()), 12.0F, Ui.Weight.LIGHT, 360.0F), lx + 34.0F, y + 396.0F, 12.0F, StudioStyle.muted());
 
 		StudioProject.Music music = this.editor.project.music;
-		String look = e.settings().visualizer() ? "Spectrum burned in" : "No visualizer";
+		String look = e.settings().visualizer() ? JelloText.t("studio.export.spectrumBurned", "Spectrum burned in") : JelloText.t("studio.export.noVisualizer", "No visualizer");
 		String[][] rows = {
-				{"Video", container + " · " + this.prefs.resolution + " · " + e.settings().fps() + " fps"},
-				{"Audio", e.settings().music() && !e.writingPictures() && music != null
-						? (music.title.isEmpty() ? "Music" : music.title) : "No sound"},
-				{"Look", look}
+				{JelloText.t("studio.export.video", "Video"), JelloText.t("studio.export.videoLine", "{0} · {1} · {2} fps", container, this.prefs.resolution, e.settings().fps())},
+				{JelloText.t("studio.export.audio", "Audio"), e.settings().music() && !e.writingPictures() && music != null
+						? (music.title.isEmpty() ? JelloText.t("studio.export.music", "Music") : music.title) : JelloText.t("studio.export.noSound", "No sound")},
+				{JelloText.t("studio.export.look", "Look"), look}
 		};
 		float row = y + 424.0F;
 		for (String[] pair : rows) {
@@ -628,25 +633,25 @@ final class ExportScreen extends StudioScreen {
 			ui.right(ui.fit(pair[1], 13.0F, Ui.Weight.LIGHT, 320.0F), lx + 404.0F, row + 16.0F, 13.0F, StudioStyle.ink(), Ui.Weight.LIGHT);
 			row += 30.0F;
 		}
-		ui.button("share", this.shared ? "Shared to Media" : "Share to Media", lx, y + 532.0F, 404.0F, 46.0F, Ui.Button.PRIMARY, () -> {
+		ui.button("share", this.shared ? JelloText.t("studio.export.sharedToMedia", "Shared to Media") : JelloText.t("studio.export.shareToMedia", "Share to Media"), lx, y + 532.0F, 404.0F, 46.0F, Ui.Button.PRIMARY, () -> {
 			Library.setShared(Library.idOf(out), true);
 			Library.scan();
 			this.shared = true;
 		});
-		ui.button("show", "Show in folder", lx, y + 588.0F, 197.0F, 40.0F, Ui.Button.OUTLINE,
+		ui.button("show", JelloText.t("studio.export.showInFolder", "Show in folder"), lx, y + 588.0F, 197.0F, 40.0F, Ui.Button.OUTLINE,
 				() -> Blaze3D.openPath(out.toAbsolutePath().getParent()));
-		ui.button("play", "Play", lx + 207.0F, y + 588.0F, 197.0F, 40.0F, Ui.Button.OUTLINE, () -> Blaze3D.openPath(out));
-		ui.center("Share to Media puts it in the launcher's Media tab.", x + 230.0F, y + 648.0F, 12.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
-		ui.button("again", "Export again", lx + 122.0F, y + 658.0F, 160.0F, 26.0F, Ui.Button.LINK, () -> this.export = null);
+		ui.button("play", JelloText.t("studio.export.play", "Play"), lx + 207.0F, y + 588.0F, 197.0F, 40.0F, Ui.Button.OUTLINE, () -> Blaze3D.openPath(out));
+		ui.center(JelloText.t("studio.export.shareToMediaPutsIt", "Share to Media puts it in the launcher's Media tab."), x + 230.0F, y + 648.0F, 12.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
+		ui.button("again", JelloText.t("studio.export.exportAgain", "Export again"), lx + 122.0F, y + 658.0F, 160.0F, 26.0F, Ui.Button.LINK, () -> this.export = null);
 	}
 
 	private void failed(Ui ui, float ox, float oy, Exporter e) {
 		float x = ox + 440.0F;
 		float y = oy + 300.0F;
 		this.card(ui, x, y, 560.0F, 220.0F);
-		ui.text("The export failed", x + 30.0F, y + 28.0F, 24.0F, StudioStyle.ink());
-		ui.paragraph(e.error() == null ? "No more is known." : e.error(), x + 30.0F, y + 74.0F, 500.0F, 14.0F, 21.0F, StudioStyle.muted());
-		ui.button("back", "Back to the settings", x + 340.0F, y + 158.0F, 190.0F, 40.0F, Ui.Button.PRIMARY, () -> this.export = null);
+		ui.text(JelloText.t("studio.export.theExportFailed", "The export failed"), x + 30.0F, y + 28.0F, 24.0F, StudioStyle.ink());
+		ui.paragraph(e.error() == null ? JelloText.t("studio.export.noMore", "No more is known.") : e.error(), x + 30.0F, y + 74.0F, 500.0F, 14.0F, 21.0F, StudioStyle.muted());
+		ui.button("back", JelloText.t("studio.export.backToTheSettings", "Back to the settings"), x + 340.0F, y + 158.0F, 190.0F, 40.0F, Ui.Button.PRIMARY, () -> this.export = null);
 	}
 
 	private static String duration(double seconds) {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.studio.StudioPrefs;
@@ -51,12 +52,15 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private enum Tab {
-		MEDIA("Media"), TITLES("Titles"), PLANES("Planes"), PRESETS("Presets");
+		MEDIA, TITLES, PLANES, PRESETS;
 
-		final String label;
-
-		Tab(String label) {
-			this.label = label;
+		String label() {
+			return switch (this) {
+				case MEDIA -> JelloText.t("studio.editor.media", "Media");
+				case TITLES -> JelloText.t("studio.editor.titles", "Titles");
+				case PLANES -> JelloText.t("studio.editor.planes", "Planes");
+				case PRESETS -> JelloText.t("studio.editor.presets", "Presets");
+			};
 		}
 	}
 
@@ -196,7 +200,7 @@ public final class EditorScreen extends StudioScreen {
 			this.project.save();
 			this.savedAt = System.currentTimeMillis();
 		} catch (IOException e) {
-			this.say("Could not save the project");
+			this.say(JelloText.t("studio.editor.couldNotSaveTheProject", "Could not save the project"));
 			Client.logger.warn("Studio: cannot save the project", e);
 		}
 	}
@@ -308,7 +312,7 @@ public final class EditorScreen extends StudioScreen {
 
 	void setFromView(StudioProject.CameraKey key) {
 		if (this.director == null || !this.director.freeView()) {
-			this.say("Switch to free view, fly to the shot, then set the key from it");
+			this.say(JelloText.t("studio.editor.switchToFreeViewFly", "Switch to free view, fly to the shot, then set the key from it"));
 			return;
 		}
 		CameraPath.Pose pose = this.viewPose();
@@ -321,7 +325,7 @@ public final class EditorScreen extends StudioScreen {
 		if (this.project.splitAt(t)) {
 			this.changed();
 		} else {
-			this.say("Move the playhead further into a clip to cut there");
+			this.say(JelloText.t("studio.editor.moveThePlayheadFurtherInto", "Move the playhead further into a clip to cut there"));
 		}
 	}
 
@@ -333,7 +337,7 @@ public final class EditorScreen extends StudioScreen {
 				if (this.project.clips.size() > 1) {
 					this.project.clips.remove(clip);
 				} else {
-					this.say("A project needs at least one clip");
+					this.say(JelloText.t("studio.editor.aProjectNeedsAtLeast", "A project needs at least one clip"));
 				}
 			} else {
 				this.project.camera.remove(what);
@@ -391,6 +395,17 @@ public final class EditorScreen extends StudioScreen {
 		this.selected = fx;
 	}
 
+	/** The shown name of a plane's screen; the project keeps the English label as data. */
+	static String planeName(String label) {
+		return switch (label) {
+			case "Click GUI" -> JelloText.t("studio.editor.planeClickGui", "Click GUI");
+			case "Atlas map" -> JelloText.t("studio.editor.planeAtlasMap", "Atlas map");
+			case "Keybinds" -> JelloText.t("studio.editor.planeKeybinds", "Keybinds");
+			case "Multiplayer" -> JelloText.t("studio.editor.planeMultiplayer", "Multiplayer");
+			default -> label;
+		};
+	}
+
 	private static final String[][] PLANES = {
 			{"clickgui", "Click GUI"}, {"atlas", "Atlas map"}, {"keyboard", "Keybinds"}, {"multiplayer", "Multiplayer"}
 	};
@@ -416,7 +431,7 @@ public final class EditorScreen extends StudioScreen {
 
 	void capturePlane(String screen, Runnable then) {
 		if (this.director == null || !this.director.ready()) {
-			this.say("Wait for the replay to load first");
+			this.say(JelloText.t("studio.editor.waitForTheReplayTo", "Wait for the replay to load first"));
 			return;
 		}
 		PlaneCapture.capture(screen, this, path -> {
@@ -514,11 +529,11 @@ public final class EditorScreen extends StudioScreen {
 			Minecraft.getInstance().gui.setScreen(null);
 		};
 		ui.dialog("leave-world", true, 500.0F, 200.0F, stay, (x, y) -> {
-			ui.text("Opening Studio leaves this world", x + 28.0F, y + 26.0F, 22.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
-			ui.paragraph("The editor plays the replay in its own copy of the world, so you will be disconnected from the one you are in.",
+			ui.text(JelloText.t("studio.editor.openingStudioLeavesThisWorld", "Opening Studio leaves this world"), x + 28.0F, y + 26.0F, 22.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.paragraph(JelloText.t("studio.editor.theEditorPlaysTheReplay", "The editor plays the replay in its own copy of the world, so you will be disconnected from the one you are in."),
 					x + 28.0F, y + 66.0F, 444.0F, 14.0F, 21.0F, StudioStyle.darkMuted());
-			ui.button("leave", "Leave and edit", x + 322.0F, y + 144.0F, 150.0F, 36.0F, Ui.Button.PRIMARY, () -> this.leaveAgreed = true);
-			ui.button("stay", "Stay", x + 212.0F, y + 144.0F, 100.0F, 36.0F, Ui.Button.DARK, stay);
+			ui.button("leave", JelloText.t("studio.editor.leaveAndEdit", "Leave and edit"), x + 322.0F, y + 144.0F, 150.0F, 36.0F, Ui.Button.PRIMARY, () -> this.leaveAgreed = true);
+			ui.button("stay", JelloText.t("studio.editor.stay", "Stay"), x + 212.0F, y + 144.0F, 100.0F, 36.0F, Ui.Button.DARK, stay);
 		});
 	}
 
@@ -530,18 +545,18 @@ public final class EditorScreen extends StudioScreen {
 		ui.round(70.0F, 18.0F, 52.0F, 18.0F, 6.0F, Ui.accent());
 		ui.center("Studio", 96.0F, 27.0F, 11.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
 		ui.rect(134.0F, 14.0F, 1.0F, 24.0F, StudioStyle.darkEdge());
-		ui.bareField("name", 150.0F, 8.0F, 250.0F, 20.0F, this.project.name, "Name this project", true, false, value -> {
+		ui.bareField("name", 150.0F, 8.0F, 250.0F, 20.0F, this.project.name, JelloText.t("studio.editor.nameThisProject", "Name this project"), true, false, value -> {
 			if (!value.isBlank() && !value.equals(this.project.name)) {
 				this.edit(() -> this.project.name = value.trim());
 			}
 		});
 		int seconds = (int) Math.round(this.project.duration());
-		ui.text(ui.fit("Project · " + LibraryScreen.clock(seconds * 1000)
-						+ (this.project.server.isEmpty() ? "" : " · " + this.project.server)
-						+ (this.dirty ? " · saving" : " · saved"), 11.0F, Ui.Weight.LIGHT, 280.0F),
+		ui.text(ui.fit(JelloText.t("studio.editor.projectLine", "Project · {0}{1}{2}", LibraryScreen.clock(seconds * 1000),
+						this.project.server.isEmpty() ? "" : " · " + this.project.server,
+						this.dirty ? JelloText.t("studio.editor.savingTail", " · saving") : JelloText.t("studio.editor.savedTail", " · saved")), 11.0F, Ui.Weight.LIGHT, 280.0F),
 				148.0F, 30.0F, 11.0F, StudioStyle.darkFaint());
 
-		String[] tabs = {"Edit", "Camera path", "Titles & planes", "Export"};
+		String[] tabs = {JelloText.t("studio.editor.edit", "Edit"), JelloText.t("studio.editor.cameraPath", "Camera path"), JelloText.t("studio.editor.titlesPlanes", "Titles & planes"), JelloText.t("studio.editor.export", "Export")};
 		float total = 8.0F;
 		float[] widths = new float[tabs.length];
 		for (int i = 0; i < tabs.length; i++) {
@@ -572,10 +587,10 @@ public final class EditorScreen extends StudioScreen {
 		float right = this.dw - 16.0F;
 		ui.round(right - 112.0F, 9.0F, 112.0F, 34.0F, 17.0F, ui.hovered("export") ? Ui6Theme.accentHover() : Ui.accent());
 		ui.icon(Icons.EXPORT, right - 90.0F, 19.0F, 14.0F, StudioStyle.darkInkOnAccent());
-		ui.mid("Export", right - 68.0F, 26.0F, 14.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
+		ui.mid(JelloText.t("studio.editor.export", "Export"), right - 68.0F, 26.0F, 14.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
 		ui.click("export", right - 112.0F, 9.0F, 112.0F, 34.0F, this::openExport);
 		boolean half = StudioRender.previewScale() < 0.75F;
-		String label = half ? "Preview · Half res" : "Preview · Full res";
+		String label = half ? JelloText.t("studio.editor.previewHalfRes", "Preview · Half res") : JelloText.t("studio.editor.previewFullRes", "Preview · Full res");
 		float lw = ui.width(label, 12.0F, Ui.Weight.LIGHT) + 28.0F;
 		float lx = right - 124.0F - lw;
 		ui.round(lx, 11.0F, lw, 30.0F, 15.0F, ui.hovered("res") ? StudioStyle.darkTrack() : StudioStyle.darkField());
@@ -616,7 +631,7 @@ public final class EditorScreen extends StudioScreen {
 		}
 	}
 
-	/** Opens the export dialog as soon as the editor is up (the Spotlight's "Export"). */
+	/** Opens the export dialog as soon as the editor is up (the Spotlight's JelloText.t("studio.editor.export", "Export")). */
 	public void exportWhenReady() {
 		this.wantsExport = true;
 	}
@@ -638,12 +653,12 @@ public final class EditorScreen extends StudioScreen {
 		ui.rect(width - 1.0F, 52.0F, 1.0F, bottom - 52.0F, StudioStyle.darkEdge());
 		float x = 10.0F;
 		for (Tab each : Tab.values()) {
-			float w = ui.width(each.label, 13.0F, Ui.Weight.MEDIUM) + 20.0F;
+			float w = ui.width(each.label(), 13.0F, Ui.Weight.MEDIUM) + 20.0F;
 			boolean on = each == this.tab;
 			if (on) {
 				ui.round(x, 60.0F, w, 28.0F, 7.0F, StudioStyle.darkField());
 			}
-			ui.center(each.label, x + w / 2.0F, 74.0F, 13.0F, on || ui.hovered("tab:" + each) ? StudioStyle.onDark() : StudioStyle.darkMuted(),
+			ui.center(each.label(), x + w / 2.0F, 74.0F, 13.0F, on || ui.hovered("tab:" + each) ? StudioStyle.onDark() : StudioStyle.darkMuted(),
 					on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 			ui.click("tab:" + each, x, 60.0F, w, 28.0F, () -> {
 				this.tab = each;
@@ -673,13 +688,13 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private float mediaTab(Ui ui, float width, float y) {
-		ui.search("media-search", 14.0F, y, width - 28.0F, 30.0F, this.search, "Search clips and music", true,
+		ui.search("media-search", 14.0F, y, width - 28.0F, 30.0F, this.search, JelloText.t("studio.editor.searchClipsAndMusic", "Search clips and music"), true,
 				value -> this.search = value);
 		y += 40.0F;
 		String needle = this.search.trim().toLowerCase(Locale.ROOT);
 		List<Library.Item> clips = this.replays.stream()
 				.filter(i -> needle.isEmpty() || i.title.toLowerCase(Locale.ROOT).contains(needle)).toList();
-		y = this.heading(ui, "REPLAYS", String.valueOf(clips.size()), width, y);
+		y = this.heading(ui, JelloText.t("studio.editor.replays", "REPLAYS"), String.valueOf(clips.size()), width, y);
 		for (Library.Item item : clips) {
 			Object id = "media:" + item.id;
 			if (ui.hovered(id)) {
@@ -688,13 +703,13 @@ public final class EditorScreen extends StudioScreen {
 			}
 			ui.image(this.pictures.get(item.poster()), 14.0F, y + 5.0F, 72.0F, 40.0F, 6.0F);
 			ui.mid(ui.fit(item.title, 13.0F, Ui.Weight.MEDIUM, width - 132.0F), 96.0F, y + 17.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
-			ui.mid(LibraryScreen.clock(item.durationMs) + " · click to add", 96.0F, y + 34.0F, 11.0F, StudioStyle.darkFaint());
+			ui.mid(JelloText.t("studio.editor.clickToAdd", "{0} · click to add", LibraryScreen.clock(item.durationMs)), 96.0F, y + 34.0F, 11.0F, StudioStyle.darkFaint());
 			ui.click(id, 8.0F, y, width - 16.0F, 50.0F, () -> this.appendClip(item));
 			y += 52.0F;
 		}
-		y = this.heading(ui, "MUSIC", String.valueOf(this.songs.size()), width, y + 8.0F);
+		y = this.heading(ui, JelloText.t("studio.editor.music", "MUSIC"), String.valueOf(this.songs.size()), width, y + 8.0F);
 		if (this.songs.isEmpty()) {
-			y += ui.paragraph("Add songs with Import in the library, or drop audio files onto it.", 14.0F, y, width - 28.0F,
+			y += ui.paragraph(JelloText.t("studio.editor.addSongsWithImportIn", "Add songs with Import in the library, or drop audio files onto it."), 14.0F, y, width - 28.0F,
 					12.0F, 17.0F, StudioStyle.darkFaint()) + 6.0F;
 		}
 		for (Path song : this.songs) {
@@ -714,9 +729,9 @@ public final class EditorScreen extends StudioScreen {
 			ui.click(id, 8.0F, y, width - 16.0F, 42.0F, () -> this.setMusic(song));
 			y += 44.0F;
 		}
-		y = this.heading(ui, "WAYPOINTS · FROM ATLAS", String.valueOf(this.waypoints.size()), width, y + 8.0F);
+		y = this.heading(ui, JelloText.t("studio.editor.waypointsFromAtlas", "WAYPOINTS · FROM ATLAS"), String.valueOf(this.waypoints.size()), width, y + 8.0F);
 		if (this.waypoints.isEmpty()) {
-			y += ui.paragraph("No waypoints saved for this server.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint()) + 6.0F;
+			y += ui.paragraph(JelloText.t("studio.editor.noWaypointsSavedForThis", "No waypoints saved for this server."), 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint()) + 6.0F;
 		}
 		for (Waypoint point : this.waypoints) {
 			Object id = "way:" + point.id();
@@ -736,9 +751,9 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private float titlesTab(Ui ui, float width, float y) {
-		y = this.heading(ui, "TITLES", "", width, y);
-		String[][] kinds = {{"title", "Title", "Big white title"}, {"beat", "Beat word", "Pops on every beat"},
-				{"lower", "Lower third", "Name and detail"}};
+		y = this.heading(ui, JelloText.t("studio.editor.titlesHeading", "TITLES"), "", width, y);
+		String[][] kinds = {{"title", JelloText.t("studio.editor.title", "Title"), JelloText.t("studio.editor.bigWhiteTitle", "Big white title")}, {"beat", JelloText.t("studio.editor.beatWord", "Beat word"), JelloText.t("studio.editor.popsOnEveryBeat", "Pops on every beat")},
+				{"lower", JelloText.t("studio.editor.lowerThird", "Lower third"), JelloText.t("studio.editor.nameAndDetail", "Name and detail")}};
 		for (String[] kind : kinds) {
 			Object id = "add-title:" + kind[0];
 			if (ui.hovered(id)) {
@@ -756,7 +771,7 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private float planesTab(Ui ui, float width, float y) {
-		y = this.heading(ui, "UI PLANES · REAL JELLO SCREENS", String.valueOf(PLANES.length), width, y);
+		y = this.heading(ui, JelloText.t("studio.editor.uiPlanesRealJelloScreens", "UI PLANES · REAL JELLO SCREENS"), String.valueOf(PLANES.length), width, y);
 		float cell = (width - 36.0F) / 2.0F;
 		for (int i = 0; i < PLANES.length; i++) {
 			String[] plane = PLANES[i];
@@ -775,33 +790,33 @@ public final class EditorScreen extends StudioScreen {
 			if (ui.hovered(id) || used) {
 				ui.box(x, top, cell, cell * 0.62F, 7.0F, 0, 2.0F, ui.hovered(id) ? StudioStyle.onDark() : Ui.accent());
 			}
-			ui.text(plane[1], x, top + cell * 0.62F + 6.0F, 12.0F, StudioStyle.darkInk());
+			ui.text(planeName(plane[1]), x, top + cell * 0.62F + 6.0F, 12.0F, StudioStyle.darkInk());
 			ui.click(id, x, top, cell, cell * 0.62F + 24.0F, () -> this.addPlane(plane[0], plane[1]));
 		}
 		y += 2.0F * (cell * 0.62F + 30.0F) + 4.0F;
-		y += ui.paragraph("Click a screen to float it over the footage at the playhead.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint());
+		y += ui.paragraph(JelloText.t("studio.editor.clickAScreenToFloat", "Click a screen to float it over the footage at the playhead."), 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint());
 		return y + 12.0F;
 	}
 
 	private float presetsTab(Ui ui, float width, float y) {
-		y = this.heading(ui, "CAMERA MOVES", "", width, y);
+		y = this.heading(ui, JelloText.t("studio.editor.cameraMoves", "CAMERA MOVES"), "", width, y);
 		for (String[] move : PathView.PRESETS) {
 			Object id = "preset-tab:" + move[0];
 			if (ui.hovered(id)) {
 				ui.round(8.0F, y, width - 16.0F, 30.0F, 6.0F, StudioStyle.darkField());
 			}
 			ui.icon(Icons.RING, 16.0F, y + 9.0F, 12.0F, Ui.accent());
-			ui.mid(move[1], 36.0F, y + 15.0F, 13.0F, StudioStyle.darkInk());
-			ui.right(move[2], width - 14.0F, y + 15.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
+			ui.mid(PathView.presetLabel(move[0]), 36.0F, y + 15.0F, 13.0F, StudioStyle.darkInk());
+			ui.right(PathView.presetHint(move[0]), width - 14.0F, y + 15.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 			ui.click(id, 8.0F, y, width - 16.0F, 30.0F, () -> {
 				this.pathView.preset(move[0]);
 				this.setMode(Mode.PATH);
 			});
 			y += 32.0F;
 		}
-		y = this.heading(ui, "EFFECTS", "", width, y + 10.0F);
-		String[][] effects = {{"fadein", "Fade in"}, {"fadeout", "Fade out"}, {"flash", "Flash"}, {"dof", "Depth of field"},
-				{"roll", "Dutch roll"}};
+		y = this.heading(ui, JelloText.t("studio.editor.effects", "EFFECTS"), "", width, y + 10.0F);
+		String[][] effects = {{"fadein", JelloText.t("studio.editor.fadeIn", "Fade in")}, {"fadeout", JelloText.t("studio.editor.fadeOut", "Fade out")}, {"flash", JelloText.t("studio.editor.flash", "Flash")}, {"dof", JelloText.t("studio.editor.depthOfField", "Depth of field")},
+				{"roll", JelloText.t("studio.editor.dutchRoll", "Dutch roll")}};
 		for (String[] effect : effects) {
 			Object id = "add-fx:" + effect[0];
 			if (ui.hovered(id)) {
@@ -826,17 +841,17 @@ public final class EditorScreen extends StudioScreen {
 		float x = left + 14.0F;
 		float free = d.freeView() ? 1.0F : 0.0F;
 		ui.round(x, 60.0F, 232.0F, 30.0F, 9.0F, StudioStyle.darkPanel());
-		this.viewTab(ui, "cam", Icons.EYE, "Camera view", x + 3.0F, 120.0F, free < 0.5F, () -> d.setFreeView(false));
-		this.viewTab(ui, "free", Icons.GRID, "Free view", x + 126.0F, 103.0F, free > 0.5F, () -> d.setFreeView(true));
+		this.viewTab(ui, "cam", Icons.EYE, JelloText.t("studio.editor.cameraView", "Camera view"), x + 3.0F, 120.0F, free < 0.5F, () -> d.setFreeView(false));
+		this.viewTab(ui, "free", Icons.GRID, JelloText.t("studio.editor.freeView", "Free view"), x + 126.0F, 103.0F, free > 0.5F, () -> d.setFreeView(true));
 
 		float at = right - 14.0F;
 		String aspect = this.project.aspect;
 		at = this.toggleText(ui, "aspect", aspect, at, true, () -> this.edit(() -> this.project.aspect =
 				aspect.equals("16:9") ? "9:16" : aspect.equals("9:16") ? "1:1" : "16:9"));
-		at = this.toggleText(ui, "focus-guide", "Focus", at, this.focusGuide, () -> this.focusGuide = !this.focusGuide);
-		at = this.toggleText(ui, "thirds", "Thirds", at, this.thirds, () -> this.thirds = !this.thirds);
-		at = this.toggleText(ui, "safe", "Safe frame", at, this.safeFrame, () -> this.safeFrame = !this.safeFrame);
-		this.toggleText(ui, "path", "Path", at, this.showPath, () -> this.showPath = !this.showPath);
+		at = this.toggleText(ui, "focus-guide", JelloText.t("studio.editor.focus", "Focus"), at, this.focusGuide, () -> this.focusGuide = !this.focusGuide);
+		at = this.toggleText(ui, "thirds", JelloText.t("studio.editor.thirds", "Thirds"), at, this.thirds, () -> this.thirds = !this.thirds);
+		at = this.toggleText(ui, "safe", JelloText.t("studio.editor.safeFrame", "Safe frame"), at, this.safeFrame, () -> this.safeFrame = !this.safeFrame);
+		this.toggleText(ui, "path", JelloText.t("studio.editor.path", "Path"), at, this.showPath, () -> this.showPath = !this.showPath);
 
 		float transportY = timelineTop - (edit ? 24.0F : 24.0F);
 		float areaTop = 96.0F;
@@ -892,7 +907,7 @@ public final class EditorScreen extends StudioScreen {
 			ui.center(ui.fit(d.error(), 16.0F, Ui.Weight.MEDIUM, w - 40.0F), x + w / 2.0F, y + h / 2.0F, 16.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		} else if (d.loading()) {
 			ui.rect(x, y, w, h, StudioStyle.shade(0.6F));
-			ui.center("Loading the replay…", x + w / 2.0F, y + h / 2.0F, 16.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.center(JelloText.t("studio.editor.loadingTheReplay", "Loading the replay…"), x + w / 2.0F, y + h / 2.0F, 16.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		}
 
 		ui.drag("view", x, y, w, h, this.viewDrag(x, y, w, h));
@@ -921,7 +936,7 @@ public final class EditorScreen extends StudioScreen {
 				ui.ring(cx, cy, 18.0F, 1.5F, StudioStyle.focus());
 				ui.rect(cx - 26.0F, cy - 0.5F, 12.0F, 1.0F, StudioStyle.focus());
 				ui.rect(cx + 14.0F, cy - 0.5F, 12.0F, 1.0F, StudioStyle.focus());
-				this.tag(ui, "Focus · " + Math.round(lens[0]) + " m", cx + 30.0F, cy - 12.0F, StudioStyle.focus());
+				this.tag(ui, JelloText.t("studio.editor.focusAt", "Focus · {0} m", Math.round(lens[0])), cx + 30.0F, cy - 12.0F, StudioStyle.focus());
 			}
 			if (this.selected instanceof StudioProject.Plane plane && !d.freeView() && t >= plane.start && t < plane.end) {
 				this.planeOutline(ui, plane, x, y, w, h, t);
@@ -930,18 +945,18 @@ public final class EditorScreen extends StudioScreen {
 
 		CameraPath.Pose pose = d.pose();
 		float tag = x + 14.0F;
-		tag += this.tag(ui, d.freeView() ? "Free view · drag to look, WASD to fly" : pose == null ? "The recording player's eyes"
-				: "Camera 1 · from the path", tag, y + 14.0F, StudioStyle.darkInk()) + 8.0F;
+		tag += this.tag(ui, d.freeView() ? JelloText.t("studio.editor.freeViewDragToLook", "Free view · drag to look, WASD to fly") : pose == null ? JelloText.t("studio.editor.theRecordingPlayerSEyes", "The recording player's eyes")
+				: JelloText.t("studio.editor.camera1FromThePath", "Camera 1 · from the path"), tag, y + 14.0F, StudioStyle.darkInk()) + 8.0F;
 		if (pose != null && !d.freeView()) {
-			this.tag(ui, "Path on", tag, y + 14.0F, StudioStyle.camera());
+			this.tag(ui, JelloText.t("studio.editor.pathOn", "Path on"), tag, y + 14.0F, StudioStyle.camera());
 		}
 		if (pose != null) {
 			float at = x + w - 14.0F;
-			at = this.tagRight(ui, "Roll " + String.format(Locale.ROOT, "%.1f", pose.roll()) + "°", at, y + 14.0F) - 8.0F;
-			this.tagRight(ui, Math.round(pose.fov()) + "° FOV", at, y + 14.0F);
+			at = this.tagRight(ui, JelloText.t("studio.editor.roll", "Roll {0}°", String.format(Locale.ROOT, "%.1f", pose.roll())), at, y + 14.0F) - 8.0F;
+			this.tagRight(ui, JelloText.t("studio.editor.fovTag", "{0}° FOV", Math.round(pose.fov())), at, y + 14.0F);
 		}
 		StudioPrefs prefs = StudioPrefs.get();
-		float size = this.tagRight(ui, prefs.resolution + " · " + prefs.fps + " fps", x + w - 14.0F, y + h - 38.0F);
+		float size = this.tagRight(ui, JelloText.t("studio.editor.resFps", "{0} · {1} fps", prefs.resolution, prefs.fps), x + w - 14.0F, y + h - 38.0F);
 		// The burned-in visualizer writes the song's name bottom left: the clock moves out of its way.
 		if (this.project.music != null && this.project.music.visualizer) {
 			this.tagRight(ui, timecode(t), size - 8.0F, y + h - 38.0F);
@@ -1086,16 +1101,16 @@ public final class EditorScreen extends StudioScreen {
 				13.0F, StudioStyle.darkFaint());
 
 		float at = right - 20.0F;
-		String speed = "Speed " + String.format(Locale.ROOT, "%.1f", this.project.speedAt(d.time())) + "×";
+		String speed = JelloText.t("studio.editor.speedTag", "Speed {0}×", String.format(Locale.ROOT, "%.1f", this.project.speedAt(d.time())));
 		float sw = ui.width(speed, 13.0F, Ui.Weight.LIGHT) + 26.0F;
 		ui.round(at - sw, y - 15.0F, sw, 30.0F, 15.0F, StudioStyle.darkField());
 		ui.center(speed, at - sw / 2.0F, y, 13.0F, StudioStyle.darkMuted(), Ui.Weight.LIGHT);
 		at -= sw + 12.0F;
 		boolean snap = this.project.snapToBeat;
-		float bw = ui.width("Snap to beat", 13.0F, Ui.Weight.MEDIUM) + 28.0F;
+		float bw = ui.width(JelloText.t("studio.editor.snapToBeat", "Snap to beat"), 13.0F, Ui.Weight.MEDIUM) + 28.0F;
 		ui.box(at - bw, y - 15.0F, bw, 30.0F, 15.0F, snap ? Ui.alpha(StudioStyle.camera(), 0.14F) : StudioStyle.darkField(), 1.0F,
 				snap ? Ui.alpha(StudioStyle.camera(), 0.55F) : StudioStyle.darkEdge());
-		ui.center("Snap to beat", at - bw / 2.0F, y, 13.0F, snap ? StudioStyle.camera() : StudioStyle.darkFaint(), Ui.Weight.MEDIUM);
+		ui.center(JelloText.t("studio.editor.snapToBeat", "Snap to beat"), at - bw / 2.0F, y, 13.0F, snap ? StudioStyle.camera() : StudioStyle.darkFaint(), Ui.Weight.MEDIUM);
 		ui.click("snap", at - bw, y - 15.0F, bw, 30.0F, () -> this.edit(() -> this.project.snapToBeat = !snap));
 	}
 

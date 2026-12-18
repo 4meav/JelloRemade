@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.buffer;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.DebugOverlayLines;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -51,7 +52,7 @@ public final class BufferHud {
 	public static void show(InstantReplay.@Nullable Saved result, @Nullable String problem) {
 		release();
 		saved = result;
-		error = result == null ? problem == null ? "Could not save the replay" : problem : null;
+		error = result == null ? problem == null ? JelloText.t("studio.hud.saveFailed", "Could not save the replay") : problem : null;
 		thumb = result == null || result.thumb() == null ? null : Ui6Texture.of("studio toast", result.thumb());
 		left = TOAST_MS;
 		shownAt = System.currentTimeMillis();
@@ -129,11 +130,11 @@ public final class BufferHud {
 	private static void pill(Ui ui) {
 		String label;
 		if (InstantReplay.isSaving()) {
-			label = "Saving the replay";
+			label = JelloText.t("studio.hud.saving", "Saving the replay");
 		} else if (!InstantReplay.isBuffering()) {
-			label = "Replay buffer · from the next join";
+			label = JelloText.t("studio.hud.bufferNextJoin", "Replay buffer · from the next join");
 		} else {
-			label = "Replay buffer · " + seconds((int) Math.round(InstantReplay.bufferedSeconds()));
+			label = JelloText.t("studio.hud.buffer", "Replay buffer · {0}", seconds((int) Math.round(InstantReplay.bufferedSeconds())));
 		}
 		String key = StudioEntry.saveKeyName();
 		float text = ui.width(label, 14.0F, Ui.Weight.MEDIUM);
@@ -187,32 +188,32 @@ public final class BufferHud {
 
 			float cx = tx + 150.0F;
 			float room = x + w - 14.0F - cx;
-			ui.text("Saved last " + seconds(Math.round(result.durationMs() / 1000.0F)), cx, ty - 1.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
-			String sub = result.title() + " · " + megabytes(result.bytes()) + " · pressed " + StudioEntry.saveKeyName();
+			ui.text(JelloText.t("studio.hud.savedLast", "Saved last {0}", seconds(Math.round(result.durationMs() / 1000.0F))), cx, ty - 1.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			String sub = JelloText.t("studio.hud.savedDetail", "{0} · {1} · pressed {2}", result.title(), megabytes(result.bytes()), StudioEntry.saveKeyName());
 			ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, room), cx, ty + 24.0F, 12.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
 
 			openX = cx;
 			openY = ty + 46.0F;
-			openW = ui.width("Open in Studio", 13.0F, Ui.Weight.MEDIUM) + 48.0F;
+			openW = ui.width(JelloText.t("studio.hud.openInStudio", "Open in Studio"), 13.0F, Ui.Weight.MEDIUM) + 48.0F;
 			boolean overOpen = inside(mx, my, openX, openY, openW);
 			ui.round(openX, openY, openW, 30.0F, 15.0F, overOpen ? Ui6Theme.accentHover() : Ui.accent());
 			ui.icon(Icons.FILM, openX + 15.0F, openY + 8.0F, 14.0F, StudioStyle.darkInkOnAccent());
-			ui.center("Open in Studio", openX + openW / 2.0F + 9.0F, openY + 15.0F, 13.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.MEDIUM);
+			ui.center(JelloText.t("studio.hud.openInStudio", "Open in Studio"), openX + openW / 2.0F + 9.0F, openY + 15.0F, 13.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.MEDIUM);
 			dismissX = openX + openW + 6.0F;
-			dismissW = ui.width("Dismiss", 13.0F, Ui.Weight.MEDIUM) + 24.0F;
+			dismissW = ui.width(JelloText.t("studio.hud.dismiss", "Dismiss"), 13.0F, Ui.Weight.MEDIUM) + 24.0F;
 			if (inside(mx, my, dismissX, openY, dismissW)) {
 				ui.round(dismissX, openY, dismissW, 30.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.14F));
 			}
-			ui.center("Dismiss", dismissX + dismissW / 2.0F, openY + 15.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.center(JelloText.t("studio.hud.dismiss", "Dismiss"), dismissX + dismissW / 2.0F, openY + 15.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		} else {
 			openW = 0.0F;
-			ui.text("Replay not saved", tx + 4.0F, ty + 8.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.text(JelloText.t("studio.hud.notSaved", "Replay not saved"), tx + 4.0F, ty + 8.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 			ui.text(ui.fit(problem, 12.0F, Ui.Weight.LIGHT, w - 36.0F), tx + 4.0F, ty + 36.0F, 12.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
 			dismissX = tx + 4.0F;
 			dismissW = 80.0F;
 			openY = ty + 58.0F;
 			ui.round(dismissX, openY, dismissW, 28.0F, 14.0F, Ui.alpha(StudioStyle.onDark(), 0.14F));
-			ui.center("Dismiss", dismissX + 40.0F, openY + 14.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.center(JelloText.t("studio.hud.dismiss", "Dismiss"), dismissX + 40.0F, openY + 14.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		}
 		ui.round(x + 16.0F, y + h - 7.0F, (w - 32.0F) * Math.min(1.0F, left / (float) TOAST_MS), 3.0F, 1.5F, Ui.accent());
 	}

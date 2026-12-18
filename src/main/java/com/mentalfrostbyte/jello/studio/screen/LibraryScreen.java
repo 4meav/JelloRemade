@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.studio.StudioEntry;
 import com.mentalfrostbyte.jello.studio.StudioPaths;
@@ -37,27 +38,43 @@ import java.util.stream.Stream;
 /** Board 2: the Studio library of saved replays, clips, projects, exported videos and music. */
 public final class LibraryScreen extends StudioScreen {
 	private enum Section {
-		LIBRARY("Library", Icons.TILES, null),
-		REPLAYS("Replays", Icons.CLOCK, Library.Kind.REPLAY),
-		CLIPS("Clips", Icons.SCISSORS, Library.Kind.CLIP),
-		PROJECTS("Projects", Icons.FILM, Library.Kind.PROJECT),
-		EXPORTS("Exports", Icons.IMPORT, Library.Kind.EXPORT),
-		MUSIC("Music", Icons.MUSIC, null);
+		LIBRARY(Icons.TILES, null),
+		REPLAYS(Icons.CLOCK, Library.Kind.REPLAY),
+		CLIPS(Icons.SCISSORS, Library.Kind.CLIP),
+		PROJECTS(Icons.FILM, Library.Kind.PROJECT),
+		EXPORTS(Icons.IMPORT, Library.Kind.EXPORT),
+		MUSIC(Icons.MUSIC, null);
 
-		final String label;
 		final Icons icon;
 		final Library.@Nullable Kind kind;
 
-		Section(String label, Icons icon, Library.@Nullable Kind kind) {
-			this.label = label;
+		Section(Icons icon, Library.@Nullable Kind kind) {
 			this.icon = icon;
 			this.kind = kind;
 		}
+
+		String label() {
+			return switch (this) {
+				case LIBRARY -> JelloText.t("studio.library.sectionLibrary", "Library");
+				case REPLAYS -> JelloText.t("studio.library.sectionReplays", "Replays");
+				case CLIPS -> JelloText.t("studio.library.sectionClips", "Clips");
+				case PROJECTS -> JelloText.t("studio.library.sectionProjects", "Projects");
+				case EXPORTS -> JelloText.t("studio.library.sectionExports", "Exports");
+				case MUSIC -> JelloText.t("studio.library.sectionMusic", "Music");
+			};
+		}
 	}
 
-	private static final String[] RANGES = {"Any time", "Today", "Last 7 days", "Last 30 days"};
+	private static String[] ranges() {
+		return new String[]{JelloText.t("studio.library.anyTime", "Any time"), JelloText.t("studio.library.today", "Today"),
+				JelloText.t("studio.library.last7", "Last 7 days"), JelloText.t("studio.library.last30", "Last 30 days")};
+	}
+
 	private static final long[] RANGE_MS = {0L, 86_400_000L, 7L * 86_400_000L, 30L * 86_400_000L};
-	private static final String[] SORTS = {"Newest", "Oldest", "Longest", "Largest", "Name"};
+	private static String[] sorts() {
+		return new String[]{JelloText.t("studio.library.sortNewest", "Newest"), JelloText.t("studio.library.sortOldest", "Oldest"),
+				JelloText.t("studio.library.sortLongest", "Longest"), JelloText.t("studio.library.sortLargest", "Largest"), JelloText.t("studio.library.sortName", "Name")};
+	}
 	/** The soft budget the storage bar is measured against. */
 	private static final long BUDGET = 10L * 1024L * 1024L * 1024L;
 	private static final long OLD_MS = 30L * 86_400_000L;
@@ -160,8 +177,8 @@ public final class LibraryScreen extends StudioScreen {
 		float cardH = this.dh - 160.0F;
 
 		ui.text("Jello Studio", cardX, 36.0F, 40.0F, StudioStyle.onDark(), Ui.Weight.BOLD);
-		ui.text("Make something from the last session. Replays stay on this computer.", cardX, 92.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
-		ui.right("Esc to close", cardX + cardW, 101.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.75F), Ui.Weight.LIGHT);
+		ui.text(JelloText.t("studio.library.makeSomethingFromTheLast", "Make something from the last session. Replays stay on this computer."), cardX, 92.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
+		ui.right(JelloText.t("studio.library.escToClose", "Esc to close"), cardX + cardW, 101.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.75F), Ui.Weight.LIGHT);
 
 		ui.shadow(cardX, cardY, cardW, cardH, 14.0F, "glass");
 		ui.round(cardX, cardY, cardW, cardH, 14.0F, StudioStyle.surface());
@@ -198,7 +215,7 @@ public final class LibraryScreen extends StudioScreen {
 			}
 			int ink = on ? StudioStyle.onAccent() : StudioStyle.ink();
 			ui.icon(each.icon, x + 24.0F, at + 14.0F, 17.0F, ink);
-			ui.mid(each.label, x + 54.0F, at + 22.0F, 17.0F, ink);
+			ui.mid(each.label(), x + 54.0F, at + 22.0F, 17.0F, ink);
 			ui.right(String.valueOf(this.count(each)), x + 196.0F, at + 22.0F, 13.0F, on ? StudioStyle.onAccent() : StudioStyle.faint(), Ui.Weight.LIGHT);
 			ui.click(id, x, at, 220.0F, 44.0F, () -> {
 				this.section = each;
@@ -209,12 +226,12 @@ public final class LibraryScreen extends StudioScreen {
 
 		long used = Library.totalBytes(this.items);
 		float base = y + h - 92.0F;
-		ui.text("Storage", x + 24.0F, base, 13.0F, StudioStyle.ink());
-		ui.right(BufferHud.megabytes(used) + " of 10 GB", x + 196.0F, base + 8.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
+		ui.text(JelloText.t("studio.library.storage", "Storage"), x + 24.0F, base, 13.0F, StudioStyle.ink());
+		ui.right(JelloText.t("studio.library.ofBudget", "{0} of 10 GB", BufferHud.megabytes(used)), x + 196.0F, base + 8.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 		ui.round(x + 24.0F, base + 22.0F, 172.0F, 6.0F, 3.0F, StudioStyle.track());
 		ui.round(x + 24.0F, base + 22.0F, Math.max(6.0F, 172.0F * Math.min(1.0F, used / (float) BUDGET)), 6.0F, 3.0F, Ui.accent());
-		ui.text("Clean up old replays and", x + 24.0F, base + 38.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
-		ui.text("exports in one click.", x + 24.0F, base + 55.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
+		ui.text(JelloText.t("studio.library.cleanUpOldReplaysAnd", "Clean up old replays and"), x + 24.0F, base + 38.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
+		ui.text(JelloText.t("studio.library.exportsInOneClick", "exports in one click."), x + 24.0F, base + 55.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
 		ui.click("clean", x + 24.0F, base + 36.0F, 172.0F, 36.0F, this::askCleanUp);
 	}
 
@@ -235,25 +252,25 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	private void header(Ui ui, float x0, float x1, float cardY) {
-		ui.text(this.section.label, x0, cardY + 24.0F, 30.0F, StudioStyle.ink());
-		String sub = this.section == Section.MUSIC ? "Songs you can put under a video. Drop audio files onto this window to add them."
-				: "Replays and clips you saved, projects you are editing, and the videos you exported.";
+		ui.text(this.section.label(), x0, cardY + 24.0F, 30.0F, StudioStyle.ink());
+		String sub = this.section == Section.MUSIC ? JelloText.t("studio.library.songsYouCanPutUnder", "Songs you can put under a video. Drop audio files onto this window to add them.")
+				: JelloText.t("studio.library.replaysAndClipsYouSaved", "Replays and clips you saved, projects you are editing, and the videos you exported.");
 		ui.text(sub, x0, cardY + 66.0F, 14.0F, StudioStyle.muted());
 
 		float newX = x1 - 136.0F;
-		this.iconButton(ui, "new", Icons.PLUS, "New project", newX, cardY + 45.0F, 136.0F, true, () -> {
+		this.iconButton(ui, "new", Icons.PLUS, JelloText.t("studio.library.newProject", "New project"), newX, cardY + 45.0F, 136.0F, true, () -> {
 			this.picking = true;
 			this.pickerScroll = 0.0F;
 		});
 		float importX = newX - 109.0F;
-		this.iconButton(ui, "import", Icons.FOLDER, "Import", importX, cardY + 45.0F, 99.0F, false, () -> {
+		this.iconButton(ui, "import", Icons.FOLDER, JelloText.t("studio.library.import", "Import"), importX, cardY + 45.0F, 99.0F, false, () -> {
 			StudioPaths.ensure();
 			Blaze3D.openPath(this.section == Section.MUSIC ? StudioPaths.music() : StudioPaths.replays());
-			this.say("Drop .sreplay or music files into this folder, or onto this window");
+			this.say(JelloText.t("studio.library.dropSreplayOrMusicFiles", "Drop .sreplay or music files into this folder, or onto this window"));
 		});
 		if (this.section != Section.MUSIC) {
 			float searchX = importX - 210.0F;
-			ui.search("search", searchX, cardY + 45.0F, 200.0F, 36.0F, this.query, "Search clips and tags", false, value -> {
+			ui.search("search", searchX, cardY + 45.0F, 200.0F, 36.0F, this.query, JelloText.t("studio.library.searchClipsAndTags", "Search clips and tags"), false, value -> {
 				this.query = value;
 				this.scroll = 0.0F;
 			});
@@ -282,7 +299,7 @@ public final class LibraryScreen extends StudioScreen {
 		float total = 4.0F;
 		float[] widths = new float[sections.length];
 		for (int i = 0; i < sections.length; i++) {
-			labels[i] = (i == 0 ? "All" : sections[i].label) + " " + this.count(sections[i]);
+			labels[i] = (i == 0 ? JelloText.t("studio.library.all", "All") : sections[i].label()) + " " + this.count(sections[i]);
 			widths[i] = ui.width(labels[i], 13.0F, Ui.Weight.MEDIUM) + 24.0F;
 			total += widths[i];
 		}
@@ -307,17 +324,17 @@ public final class LibraryScreen extends StudioScreen {
 
 		at += 12.0F;
 		List<String> servers = this.servers();
-		at += this.dropdown(ui, "server", at, y, "Server  " + (this.server == null ? "All" : ui.fit(this.server, 13.0F, Ui.Weight.LIGHT, 110.0F)), () -> {
+		at += this.dropdown(ui, "server", at, y, JelloText.t("studio.library.serverFilter", "Server  {0}", this.server == null ? JelloText.t("studio.library.all", "All") : ui.fit(this.server, 13.0F, Ui.Weight.LIGHT, 110.0F)), () -> {
 			int next = this.server == null ? 0 : servers.indexOf(this.server) + 1;
 			this.server = next >= servers.size() ? null : servers.get(next);
 			this.scroll = 0.0F;
 		}) + 10.0F;
-		at += this.dropdown(ui, "range", at, y, RANGES[this.range], () -> {
-			this.range = (this.range + 1) % RANGES.length;
+		at += this.dropdown(ui, "range", at, y, ranges()[this.range], () -> {
+			this.range = (this.range + 1) % ranges().length;
 			this.scroll = 0.0F;
 		}) + 24.0F;
 
-		float sortWidth = ui.width(SORTS[this.sort], 13.0F, Ui.Weight.LIGHT) + 22.0F;
+		float sortWidth = ui.width(sorts()[this.sort], 13.0F, Ui.Weight.LIGHT) + 22.0F;
 		float limit = x1 - sortWidth - 16.0F;
 		for (String each : this.topTags()) {
 			String label = "#" + each;
@@ -335,9 +352,9 @@ public final class LibraryScreen extends StudioScreen {
 			});
 			at += w + 10.0F;
 		}
-		ui.mid(SORTS[this.sort], x1 - sortWidth, y + 16.0F, 13.0F, ui.hovered("sort") ? StudioStyle.ink() : StudioStyle.muted());
+		ui.mid(sorts()[this.sort], x1 - sortWidth, y + 16.0F, 13.0F, ui.hovered("sort") ? StudioStyle.ink() : StudioStyle.muted());
 		ui.icon(Icons.DOWN, x1 - 12.0F, y + 11.0F, 11.0F, StudioStyle.muted());
-		ui.click("sort", x1 - sortWidth, y, sortWidth, 32.0F, () -> this.sort = (this.sort + 1) % SORTS.length);
+		ui.click("sort", x1 - sortWidth, y, sortWidth, 32.0F, () -> this.sort = (this.sort + 1) % sorts().length);
 	}
 
 	private float dropdown(Ui ui, Object id, float x, float y, String label, Runnable action) {
@@ -413,9 +430,9 @@ public final class LibraryScreen extends StudioScreen {
 	private void grid(Ui ui, float x0, float x1, float top, float bottom) {
 		this.filter();
 		if (this.shown.isEmpty()) {
-			String text = this.loading ? "Reading the library" : this.items.isEmpty()
-					? "Nothing here yet. Press " + StudioEntry.saveKeyName() + " in game to keep the last minute."
-					: "Nothing matches these filters.";
+			String text = this.loading ? JelloText.t("studio.library.readingTheLibrary", "Reading the library") : this.items.isEmpty()
+					? JelloText.t("studio.library.nothingYet", "Nothing here yet. Press {0} in game to keep the last minute.", StudioEntry.saveKeyName())
+					: JelloText.t("studio.library.nothingMatchesTheseFilters", "Nothing matches these filters.");
 			ui.center(text, (x0 + x1) / 2.0F, (top + bottom) / 2.0F, 15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 			return;
 		}
@@ -487,10 +504,10 @@ public final class LibraryScreen extends StudioScreen {
 		}
 
 		String kind = switch (item.kind) {
-			case REPLAY -> "Replay";
-			case CLIP -> "Clip";
-			case PROJECT -> "Project";
-			case EXPORT -> "Export";
+			case REPLAY -> JelloText.t("studio.library.replay", "Replay");
+			case CLIP -> JelloText.t("studio.library.clip", "Clip");
+			case PROJECT -> JelloText.t("studio.library.project", "Project");
+			case EXPORT -> JelloText.t("studio.library.export", "Export");
 		};
 		Icons icon = switch (item.kind) {
 			case REPLAY -> Icons.CLOCK;
@@ -505,13 +522,13 @@ public final class LibraryScreen extends StudioScreen {
 
 		long age = System.currentTimeMillis() - item.createdAt;
 		if (item.recording) {
-			this.rightBadge(ui, "Recording", x + w - 8.0F, y + 9.0F, StudioStyle.danger());
+			this.rightBadge(ui, JelloText.t("studio.library.recording", "Recording"), x + w - 8.0F, y + 9.0F, StudioStyle.danger());
 		} else if (hover) {
 			ui.round(x + w - 36.0F, y + 8.0F, 28.0F, 28.0F, 14.0F, ui.hovered(folderId) ? Ui.accent() : StudioStyle.tag(0.7F));
 			ui.icon(Icons.FOLDER, x + w - 29.0F, y + 15.0F, 14.0F, StudioStyle.tagInk());
 			ui.click(folderId, x + w - 36.0F, y + 8.0F, 28.0F, 28.0F, () -> Blaze3D.openPath(item.file.getParent()));
 		} else if (age < 3_600_000L && item.kind != Library.Kind.PROJECT) {
-			this.rightBadge(ui, "New · " + Math.max(1, age / 60_000L) + " min ago", x + w - 8.0F, y + 9.0F, Ui.accent());
+			this.rightBadge(ui, JelloText.t("studio.library.newAgo", "New · {0} min ago", Math.max(1, age / 60_000L)), x + w - 8.0F, y + 9.0F, Ui.accent());
 		} else if (item.favourite) {
 			ui.icon(Icons.HEART_FULL, x + w - 26.0F, y + 11.0F, 15.0F, StudioStyle.tagInk());
 		}
@@ -526,7 +543,7 @@ public final class LibraryScreen extends StudioScreen {
 		if (hover) {
 			ui.circle(x + w / 2.0F, y + h / 2.0F, 22.0F, Ui.alpha(StudioStyle.surface(), 0.92F));
 			ui.icon(Icons.PLAY, x + w / 2.0F - 8.0F, y + h / 2.0F - 9.0F, 18.0F, StudioStyle.ink());
-			String action = item.kind == Library.Kind.EXPORT ? "Play video" : "Open in Studio";
+			String action = item.kind == Library.Kind.EXPORT ? JelloText.t("studio.library.playVideo", "Play video") : JelloText.t("studio.library.openInStudio", "Open in Studio");
 			float aw = ui.width(action, 12.0F, Ui.Weight.MEDIUM) + 40.0F;
 			ui.round(x + 8.0F, y + h - 34.0F, aw, 26.0F, 13.0F, Ui.accent());
 			ui.icon(Icons.FILM, x + 18.0F, y + h - 27.5F, 12.0F, StudioStyle.darkInkOnAccent());
@@ -573,32 +590,32 @@ public final class LibraryScreen extends StudioScreen {
 		Date date = new Date(at);
 		SimpleDateFormat day = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
 		if (day.format(date).equals(day.format(new Date()))) {
-			return "Today";
+			return JelloText.t("studio.library.today", "Today");
 		}
 		return new SimpleDateFormat("MMM d", Locale.ENGLISH).format(date);
 	}
 
 	private static String subtitle(Library.Item item) {
 		if (item.broken) {
-			return "This file cannot be read";
+			return JelloText.t("studio.library.thisFileCannotBeRead", "This file cannot be read");
 		}
 		if (item.kind == Library.Kind.EXPORT) {
 			StringBuilder out = new StringBuilder();
 			String name = item.file.getFileName().toString();
-			out.append(Files.isDirectory(item.file) ? "PNG frames" : name.substring(name.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT));
+			out.append(Files.isDirectory(item.file) ? JelloText.t("studio.library.pngFrames", "PNG frames") : name.substring(name.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT));
 			if (item.height > 0) {
 				out.append(" · ").append(item.height >= 2160 ? "4K" : item.height + "p").append(" · ").append(item.fps).append(" fps");
 			}
 			return out.append(" · ").append(date(item.createdAt)).append(" · ").append(BufferHud.megabytes(item.size)).toString();
 		}
-		return (item.server.isEmpty() ? "Replay" : item.server) + " · " + date(item.createdAt);
+		return (item.server.isEmpty() ? JelloText.t("studio.library.replay", "Replay") : item.server) + " · " + date(item.createdAt);
 	}
 
 	private void open(Library.Item item) {
 		if (item.broken) {
-			this.say("This file cannot be read");
+			this.say(JelloText.t("studio.library.thisFileCannotBeRead", "This file cannot be read"));
 		} else if (item.recording) {
-			this.say("Still being recorded");
+			this.say(JelloText.t("studio.library.stillBeingRecorded", "Still being recorded"));
 		} else {
 			StudioEntry.openItem(item);
 		}
@@ -608,7 +625,7 @@ public final class LibraryScreen extends StudioScreen {
 
 	private void musicList(Ui ui, float x0, float x1, float top, float bottom) {
 		if (this.music.isEmpty()) {
-			ui.center("No songs yet. Press Import, or drop audio files onto this window.", (x0 + x1) / 2.0F, (top + bottom) / 2.0F,
+			ui.center(JelloText.t("studio.library.noSongsYetPressImport", "No songs yet. Press Import, or drop audio files onto this window."), (x0 + x1) / 2.0F, (top + bottom) / 2.0F,
 					15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 			return;
 		}
@@ -631,11 +648,11 @@ public final class LibraryScreen extends StudioScreen {
 				ui.right(BufferHud.megabytes(size), x1 - 50.0F, y + 26.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 				Object id = "delete:" + name;
 				ui.icon(Icons.TRASH, x1 - 30.0F, y + 18.0F, 16.0F, ui.hovered(id) ? StudioStyle.danger() : StudioStyle.faint());
-				ui.click(id, x1 - 36.0F, y + 12.0F, 28.0F, 28.0F, () -> this.confirm("Delete the song “" + name + "”?", () -> {
+				ui.click(id, x1 - 36.0F, y + 12.0F, 28.0F, 28.0F, () -> this.confirm(JelloText.t("studio.library.deleteSong", "Delete the song “{0}”?", name), () -> {
 					try {
 						Files.deleteIfExists(song);
 					} catch (IOException e) {
-						this.say("Could not delete it");
+						this.say(JelloText.t("studio.library.couldNotDeleteIt", "Could not delete it"));
 					}
 					this.refresh();
 				}));
@@ -657,16 +674,16 @@ public final class LibraryScreen extends StudioScreen {
 		}
 		ui.circle(x0 + 20.0F, cy, 4.5F, prefs.buffer ? Ui.accent() : StudioStyle.track());
 		float at = x0 + 33.0F;
-		at += ui.mid(prefs.buffer ? "Replay buffer on · " + BufferHud.seconds(prefs.bufferSeconds) : "Replay buffer off",
+		at += ui.mid(prefs.buffer ? JelloText.t("studio.library.bufferOn", "Replay buffer on · {0}", BufferHud.seconds(prefs.bufferSeconds)) : JelloText.t("studio.library.replayBufferOff", "Replay buffer off"),
 				at, cy, 13.0F, StudioStyle.ink(), Ui.Weight.MEDIUM) + 14.0F;
 		if (prefs.buffer) {
-			at += ui.mid("Press", at, cy, 13.0F, StudioStyle.muted()) + 12.0F;
+			at += ui.mid(JelloText.t("studio.library.press", "Press"), at, cy, 13.0F, StudioStyle.muted()) + 12.0F;
 			at += ui.keycap(at, y + 8.0F, StudioEntry.saveKeyName()) + 12.0F;
-			ui.mid("in game to save the last " + (prefs.bufferSeconds == 60 ? "minute" : BufferHud.seconds(prefs.bufferSeconds)),
+			ui.mid(JelloText.t("studio.library.saveLast", "in game to save the last {0}", prefs.bufferSeconds == 60 ? JelloText.t("studio.library.minute", "minute") : BufferHud.seconds(prefs.bufferSeconds)),
 					at, cy, 13.0F, StudioStyle.muted());
 		}
-		float w = ui.width("Replay settings", 13.0F, Ui.Weight.MEDIUM);
-		ui.mid("Replay settings", x1 - w - 34.0F, cy, 13.0F, ui.hovered("settings") ? StudioStyle.ink() : StudioStyle.link(), Ui.Weight.MEDIUM);
+		float w = ui.width(JelloText.t("studio.library.replaySettings", "Replay settings"), 13.0F, Ui.Weight.MEDIUM);
+		ui.mid(JelloText.t("studio.library.replaySettings", "Replay settings"), x1 - w - 34.0F, cy, 13.0F, ui.hovered("settings") ? StudioStyle.ink() : StudioStyle.link(), Ui.Weight.MEDIUM);
 		ui.icon(Icons.FORWARD, x1 - 28.0F, cy - 6.0F, 12.0F, StudioStyle.link());
 		ui.click("settings", x1 - w - 40.0F, y + 8.0F, w + 34.0F, 28.0F, StudioEntry::openSettings);
 	}
@@ -694,21 +711,21 @@ public final class LibraryScreen extends StudioScreen {
 
 	private void openMenu(Library.Item item, float x, float y) {
 		List<Ui6MenuItem> rows = new ArrayList<>();
-		rows.add(this.row(item.kind == Library.Kind.EXPORT ? "Play video" : "Open in Studio", () -> this.open(item)));
-		rows.add(this.row("Rename", () -> this.edit(item, false)));
-		rows.add(this.row("Edit tags", () -> this.edit(item, true)));
-		rows.add(this.row(item.favourite ? "Remove from favourites" : "Add to favourites", () -> {
+		rows.add(this.row(item.kind == Library.Kind.EXPORT ? JelloText.t("studio.library.playVideo", "Play video") : JelloText.t("studio.library.openInStudio", "Open in Studio"), () -> this.open(item)));
+		rows.add(this.row(JelloText.t("studio.library.rename", "Rename"), () -> this.edit(item, false)));
+		rows.add(this.row(JelloText.t("studio.library.editTags", "Edit tags"), () -> this.edit(item, true)));
+		rows.add(this.row(item.favourite ? JelloText.t("studio.library.removeFromFavourites", "Remove from favourites") : JelloText.t("studio.library.addToFavourites", "Add to favourites"), () -> {
 			Library.setFavourite(item, !item.favourite);
 			this.refresh();
 		}));
-		rows.add(this.row("Show in folder", () -> Blaze3D.openPath(item.file.getParent())));
+		rows.add(this.row(JelloText.t("studio.library.showInFolder", "Show in folder"), () -> Blaze3D.openPath(item.file.getParent())));
 		if (!item.recording) {
-			rows.add(this.row("Delete", () -> this.confirm("Delete “" + item.title + "”? This cannot be undone.", () -> {
+			rows.add(this.row(JelloText.t("studio.library.delete", "Delete"), () -> this.confirm(JelloText.t("studio.library.deleteItem", "Delete “{0}”? This cannot be undone.", item.title), () -> {
 				try {
 					this.pictures.forget(item.poster());
 					Library.delete(item);
 				} catch (IOException e) {
-					this.say("Could not delete it: " + e.getClass().getSimpleName());
+					this.say(JelloText.t("studio.library.deleteFailedWhy", "Could not delete it: {0}", e.getClass().getSimpleName()));
 				}
 				this.refresh();
 			})).asDanger());
@@ -765,11 +782,10 @@ public final class LibraryScreen extends StudioScreen {
 			}
 		}
 		if (old.isEmpty()) {
-			this.say("Nothing older than 30 days to clean up");
+			this.say(JelloText.t("studio.library.nothingOlderThan30Days", "Nothing older than 30 days to clean up"));
 			return;
 		}
-		this.confirm("Delete " + old.size() + " replays and exports older than 30 days (" + BufferHud.megabytes(Library.totalBytes(old))
-				+ ")? Favourites and replays used by a project stay. This cannot be undone.", () -> {
+		this.confirm(JelloText.t("studio.library.cleanConfirm", "Delete {0} replays and exports older than 30 days ({1})? Favourites and replays used by a project stay. This cannot be undone.", old.size(), BufferHud.megabytes(Library.totalBytes(old))), () -> {
 			int failed = 0;
 			for (Library.Item item : old) {
 				try {
@@ -778,7 +794,7 @@ public final class LibraryScreen extends StudioScreen {
 					failed++;
 				}
 			}
-			this.say(failed == 0 ? "Cleaned up" : failed + " could not be deleted");
+			this.say(failed == 0 ? JelloText.t("studio.library.cleanedUp", "Cleaned up") : JelloText.t("studio.library.someNotDeleted", "{0} could not be deleted", failed));
 			this.refresh();
 		});
 	}
@@ -812,23 +828,23 @@ public final class LibraryScreen extends StudioScreen {
 	/** All three are drawn every frame, so the one that closes can animate out. */
 	private void overlays(Ui ui) {
 		ui.dialog("rename", this.renaming != null, 440.0F, 170.0F, this::closeDialogs, (x, y) -> {
-			ui.text(this.editingTags ? "Tags" : "Rename", x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
-			ui.field("entry", x + 24.0F, y + 60.0F, 392.0F, 36.0F, this.entry, this.editingTags ? "pvp build funny" : "Name",
+			ui.text(this.editingTags ? JelloText.t("studio.library.tags", "Tags") : JelloText.t("studio.library.rename", "Rename"), x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
+			ui.field("entry", x + 24.0F, y + 60.0F, 392.0F, 36.0F, this.entry, this.editingTags ? JelloText.t("studio.library.pvpBuildFunny", "pvp build funny") : JelloText.t("studio.library.name", "Name"),
 					false, true, value -> this.entry = value);
-			ui.button("save", "Save", x + 324.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, this::commitEdit);
-			ui.button("cancel", "Cancel", x + 224.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
+			ui.button("save", JelloText.t("studio.library.save", "Save"), x + 324.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, this::commitEdit);
+			ui.button("cancel", JelloText.t("studio.library.cancel", "Cancel"), x + 224.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
 		});
 		ui.dialog("confirm", this.confirming, 460.0F, 180.0F, this::closeDialogs, (x, y) -> {
-			ui.text("Are you sure?", x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
+			ui.text(JelloText.t("studio.library.areYouSure", "Are you sure?"), x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
 			ui.paragraph(this.confirmText == null ? "" : this.confirmText, x + 24.0F, y + 58.0F, 412.0F, 14.0F, 20.0F, StudioStyle.ink());
-			ui.button("yes", "Delete", x + 344.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, () -> {
+			ui.button("yes", JelloText.t("studio.library.delete", "Delete"), x + 344.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, () -> {
 				Runnable action = this.confirmed;
 				this.closeDialogs();
 				if (action != null) {
 					action.run();
 				}
 			});
-			ui.button("no", "Keep", x + 244.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
+			ui.button("no", JelloText.t("studio.library.keep", "Keep"), x + 244.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
 		});
 		ui.dialog("picker", this.picking, 520.0F, 460.0F, this::closeDialogs, (x, y) -> this.picker(ui, x, y));
 	}
@@ -840,11 +856,11 @@ public final class LibraryScreen extends StudioScreen {
 				replays.add(item);
 			}
 		}
-		ui.text("Start a project from a replay", left + 24.0F, above + 20.0F, 20.0F, StudioStyle.ink());
+		ui.text(JelloText.t("studio.library.startAProjectFromA", "Start a project from a replay"), left + 24.0F, above + 20.0F, 20.0F, StudioStyle.ink());
 		float x = left + 24.0F;
 		float top = above + 62.0F;
 		if (replays.isEmpty()) {
-			ui.paragraph("There are no replays yet. Press " + StudioEntry.saveKeyName() + " in game to keep the last minute.",
+			ui.paragraph(JelloText.t("studio.library.noReplays", "There are no replays yet. Press {0} in game to keep the last minute.", StudioEntry.saveKeyName()),
 					x, top + 20.0F, 470.0F, 14.0F, 20.0F, StudioStyle.muted());
 		}
 		float max = Math.max(0.0F, replays.size() * 46.0F - 330.0F);
@@ -871,7 +887,7 @@ public final class LibraryScreen extends StudioScreen {
 				});
 			}
 		});
-		ui.button("pick-cancel", "Cancel", left + 404.0F, above + 408.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
+		ui.button("pick-cancel", JelloText.t("studio.library.cancel", "Cancel"), left + 404.0F, above + 408.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
 	}
 
 	// ---- import ----
@@ -891,13 +907,13 @@ public final class LibraryScreen extends StudioScreen {
 				Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES);
 				added++;
 			} catch (java.nio.file.FileAlreadyExistsException e) {
-				this.say("“" + name + "” is already there");
+				this.say(JelloText.t("studio.library.alreadyThere", "“{0}” is already there", name));
 			} catch (IOException e) {
-				this.say("Could not import “" + name + "”");
+				this.say(JelloText.t("studio.library.importFailed", "Could not import “{0}”", name));
 			}
 		}
 		if (added > 0) {
-			this.say(added == 1 ? "Imported one file" : "Imported " + added + " files");
+			this.say(added == 1 ? JelloText.t("studio.library.importedOneFile", "Imported one file") : JelloText.t("studio.library.importedMany", "Imported {0} files", added));
 			this.refresh();
 		}
 	}

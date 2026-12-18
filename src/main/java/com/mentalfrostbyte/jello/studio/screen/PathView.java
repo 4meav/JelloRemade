@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.studio.export.Overlay;
 import com.mentalfrostbyte.jello.studio.model.CameraPath;
@@ -29,6 +30,39 @@ final class PathView {
 			{"orbit", "Orbit", "around a point"}, {"dolly", "Dolly", "push in or out"}, {"dutch", "Dutch roll", "tilt the horizon"},
 			{"crane", "Crane", "rise or drop"}, {"reveal", "Reveal", "pull back and tilt"}, {"fly", "Fly-through", "through the keys"}
 	};
+
+	static String presetLabel(String id) {
+		return switch (id) {
+			case "orbit" -> JelloText.t("studio.path.presetOrbit", "Orbit");
+			case "dolly" -> JelloText.t("studio.path.presetDolly", "Dolly");
+			case "dutch" -> JelloText.t("studio.path.presetDutch", "Dutch roll");
+			case "crane" -> JelloText.t("studio.path.presetCrane", "Crane");
+			case "reveal" -> JelloText.t("studio.path.presetReveal", "Reveal");
+			case "fly" -> JelloText.t("studio.path.presetFly", "Fly-through");
+			default -> id;
+		};
+	}
+
+	static String presetHint(String id) {
+		return switch (id) {
+			case "orbit" -> JelloText.t("studio.path.hintOrbit", "around a point");
+			case "dolly" -> JelloText.t("studio.path.hintDolly", "push in or out");
+			case "dutch" -> JelloText.t("studio.path.hintDutch", "tilt the horizon");
+			case "crane" -> JelloText.t("studio.path.hintCrane", "rise or drop");
+			case "reveal" -> JelloText.t("studio.path.hintReveal", "pull back and tilt");
+			case "fly" -> JelloText.t("studio.path.hintFly", "through the keys");
+			default -> "";
+		};
+	}
+
+	/** The centre's name for showing; the field itself keeps the English id. */
+	private String centerLabel() {
+		return switch (this.centerName) {
+			case "In front of the camera" -> JelloText.t("studio.path.centerAhead", "In front of the camera");
+			case "The recording player" -> JelloText.t("studio.path.centerPlayer", "The recording player");
+			default -> this.centerName;
+		};
+	}
 
 	/** The pose a frame was seen from, and where that frame is on screen. */
 	private record View(CameraPath.Pose pose, double[][] basis, float x, float y, float w, float h, double focal) {
@@ -175,8 +209,8 @@ final class PathView {
 		this.stopPreview();
 		List<StudioProject.CameraKey> keys = this.draft(from);
 		if (keys.size() < 2) {
-			this.editor.say(this.preset.equals("fly") ? "Fly-through needs at least two camera keys after the playhead"
-					: "Move the playhead earlier: there is no room for the move here");
+			this.editor.say(this.preset.equals("fly") ? JelloText.t("studio.path.flyThroughNeedsAtLeast", "Fly-through needs at least two camera keys after the playhead")
+					: JelloText.t("studio.path.moveThePlayheadEarlierThere", "Move the playhead earlier: there is no room for the move here"));
 			return;
 		}
 		double to = keys.get(keys.size() - 1).t;
@@ -334,7 +368,7 @@ final class PathView {
 			}
 			float[] at = view.at(c[0], c[1] + 3.0, c[2]);
 			if (at != null) {
-				this.editor.tag(ui, this.centerName + " · x " + Math.round(c[0]) + " y " + Math.round(c[1]) + " z " + Math.round(c[2]),
+				this.editor.tag(ui, this.centerLabel() + " · x " + Math.round(c[0]) + " y " + Math.round(c[1]) + " z " + Math.round(c[2]),
 						at[0] + 12.0F, at[1] - 12.0F, StudioStyle.path());
 			}
 		}
@@ -349,7 +383,7 @@ final class PathView {
 		if (avatar != null) {
 			float[] at = view.at(avatar.getX(), avatar.getY() + 2.4, avatar.getZ());
 			if (at != null) {
-				this.editor.tag(ui, avatar.getName().getString() + " · player route", at[0] - 40.0F, at[1] - 24.0F, StudioStyle.camera());
+				this.editor.tag(ui, JelloText.t("studio.path.playerRoute", "{0} · player route", avatar.getName().getString()), at[0] - 40.0F, at[1] - 24.0F, StudioStyle.camera());
 			}
 		}
 	}
@@ -384,7 +418,7 @@ final class PathView {
 		float[] at = view.at(apex[0], apex[1], apex[2]);
 		if (at != null) {
 			ui.circle(at[0], at[1], 5.0F, StudioStyle.onDark());
-			this.editor.tag(ui, "Camera · " + EditorScreen.timecode(d.time()), at[0] - 50.0F, at[1] + 14.0F, StudioStyle.onDark());
+			this.editor.tag(ui, JelloText.t("studio.path.cameraAt", "Camera · {0}", EditorScreen.timecode(d.time())), at[0] - 50.0F, at[1] + 14.0F, StudioStyle.onDark());
 		}
 	}
 
@@ -443,7 +477,7 @@ final class PathView {
 			}
 		}
 		if (d.loading()) {
-			ui.center("Loading the replay…", dw / 2.0F, dh / 2.0F, 18.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.center(JelloText.t("studio.path.loadingTheReplay", "Loading the replay…"), dw / 2.0F, dh / 2.0F, 18.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		} else if (d.error() != null) {
 			ui.center(d.error(), dw / 2.0F, dh / 2.0F, 18.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		}
@@ -457,11 +491,11 @@ final class PathView {
 
 	private void chips(Ui ui, Director d) {
 		float x = 341.0F;
-		x = this.chip(ui, "free", x, Icons.GRID, d.freeView() ? "Free view" : "Camera view", d.freeView(),
+		x = this.chip(ui, "free", x, Icons.GRID, d.freeView() ? JelloText.t("studio.path.freeView", "Free view") : JelloText.t("studio.path.cameraView", "Camera view"), d.freeView(),
 				() -> d.setFreeView(!d.freeView()));
-		x = this.chip(ui, "handles", x, Icons.DOT, this.handles ? "Path handles on" : "Path handles off", this.handles,
+		x = this.chip(ui, "handles", x, Icons.DOT, this.handles ? JelloText.t("studio.path.pathHandlesOn", "Path handles on") : JelloText.t("studio.path.pathHandlesOff", "Path handles off"), this.handles,
 				() -> this.handles = !this.handles);
-		this.chip(ui, "grid", x, Icons.TILES, "Grid", this.grid, () -> this.grid = !this.grid);
+		this.chip(ui, "grid", x, Icons.TILES, JelloText.t("studio.path.grid", "Grid"), this.grid, () -> this.grid = !this.grid);
 	}
 
 	private float chip(Ui ui, String id, float x, Icons icon, String label, boolean on, Runnable action) {
@@ -478,7 +512,7 @@ final class PathView {
 		float h = Math.min(715.0F, dh - 90.0F);
 		ui.block("path-left", 20.0F, 70.0F, 300.0F, h);
 		ui.box(20.0F, 70.0F, 300.0F, h, 12.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, StudioStyle.darkEdge());
-		ui.text("PATH PRESETS", 37.0F, 88.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.path.pathPresets", "PATH PRESETS"), 37.0F, 88.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		for (int i = 0; i < PRESETS.length; i++) {
 			String[] preset = PRESETS[i];
 			float x = 37.0F + (i % 2) * 137.0F;
@@ -488,17 +522,17 @@ final class PathView {
 			ui.box(x, y, 129.0F, 92.0F, 9.0F, on ? Ui.alpha(Ui.accent(), 0.2F) : ui.hovered(id) ? Ui.alpha(StudioStyle.onDark(), 0.12F) : Ui.alpha(StudioStyle.onDark(), 0.05F), 1.0F,
 					on ? Ui.accent() : StudioStyle.darkEdge());
 			sketch(ui, preset[0], x + 10.0F, y + 8.0F);
-			ui.text(preset[1], x + 10.0F, y + 52.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
-			ui.text(preset[2], x + 10.0F, y + 70.0F, 11.0F, StudioStyle.darkFaint());
+			ui.text(presetLabel(preset[0]), x + 10.0F, y + 52.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.text(presetHint(preset[0]), x + 10.0F, y + 70.0F, 11.0F, StudioStyle.darkFaint());
 			ui.click(id, x, y, 129.0F, 92.0F, () -> {
 				this.stopPreview();
 				this.preset(preset[0]);
 			});
 		}
 		float y = 420.0F;
-		ui.text("AIM THE CAMERA", 37.0F, y, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.path.aimTheCamera", "AIM THE CAMERA"), 37.0F, y, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		String[] aims = {"free", "player", "point"};
-		String[] labels = {"Free", "Follow player", "Look at"};
+		String[] labels = {JelloText.t("studio.path.free", "Free"), JelloText.t("studio.path.followPlayer", "Follow player"), JelloText.t("studio.path.lookAt", "Look at")};
 		int at = project.aim.equals("player") ? 1 : project.aim.equals("point") ? 2 : 0;
 		ui.segmented("aim", 37.0F, y + 22.0F, labels, at, true, i -> {
 			if (this.center == null) {
@@ -511,8 +545,8 @@ final class PathView {
 			});
 		});
 		y += 66.0F;
-		ui.text("Waypoints from Jello Atlas", 37.0F, y, 11.0F, StudioStyle.darkFaint());
-		ui.right("distance", 303.0F, y + 7.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
+		ui.text(JelloText.t("studio.path.waypointsFromJelloAtlas", "Waypoints from Jello Atlas"), 37.0F, y, 11.0F, StudioStyle.darkFaint());
+		ui.right(JelloText.t("studio.path.distance", "distance"), 303.0F, y + 7.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		y += 22.0F;
 		Entity avatar = avatar();
 		float bottom = 70.0F + h - 70.0F;
@@ -539,12 +573,12 @@ final class PathView {
 				row += 38.0F;
 			}
 			if (points.isEmpty()) {
-				ui.paragraph("None saved for this server. The centre is in front of the camera, or the player.", 37.0F, row, 266.0F,
+				ui.paragraph(JelloText.t("studio.path.noneSavedForThisServer", "None saved for this server. The centre is in front of the camera, or the player."), 37.0F, row, 266.0F,
 						12.0F, 17.0F, StudioStyle.darkMuted());
 			}
 		});
 		ui.rect(37.0F, bottom + 6.0F, 266.0F, 1.0F, StudioStyle.darkEdge());
-		ui.paragraph("Pick a waypoint as the centre, then apply a move. Drag a numbered key to bend the path.", 37.0F,
+		ui.paragraph(JelloText.t("studio.path.pickAWaypointAsThe", "Pick a waypoint as the centre, then apply a move. Drag a numbered key to bend the path."), 37.0F,
 				bottom + 18.0F, 266.0F, 12.0F, 18.0F, StudioStyle.darkMuted());
 	}
 
@@ -617,10 +651,10 @@ final class PathView {
 		ui.block("path-right", x, 70.0F, 330.0F, 552.0F);
 		ui.box(x, 70.0F, 330.0F, 552.0F, 12.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, StudioStyle.darkEdge());
 		float left = x + 17.0F;
-		String name = "Orbit";
+		String name = presetLabel("orbit");
 		for (String[] preset : PRESETS) {
 			if (preset[0].equals(this.preset)) {
-				name = preset[1];
+				name = presetLabel(preset[0]);
 			}
 		}
 		ui.round(left, 88.0F, 32.0F, 32.0F, 8.0F, Ui.alpha(Ui.accent(), 0.2F));
@@ -628,38 +662,38 @@ final class PathView {
 		ui.text(name, left + 42.0F, 87.0F, 16.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		double from = this.previewFrom >= 0.0 ? this.previewFrom : d.time();
 		double to = Math.min(from + this.length, this.editor.project.duration());
-		ui.text("From " + EditorScreen.timecode(from) + " · " + String.format(Locale.ROOT, "%.1f s", to - from), left + 42.0F, 108.0F,
+		ui.text(JelloText.t("studio.path.fromTo", "From {0} · {1}", EditorScreen.timecode(from), String.format(Locale.ROOT, "%.1f s", to - from)), left + 42.0F, 108.0F,
 				11.0F, StudioStyle.darkFaint());
 
-		ui.text("CENTER", left, 136.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.path.center", "CENTER"), left, 136.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		ui.box(left, 158.0F, 296.0F, 36.0F, 8.0F, Ui.alpha(StudioStyle.path(), 0.1F), 1.0F, Ui.alpha(StudioStyle.path(), 0.4F));
 		ui.icon(Icons.PIN, left + 12.0F, 169.0F, 14.0F, StudioStyle.path());
-		ui.mid(ui.fit(this.centerName, 13.0F, Ui.Weight.MEDIUM, 190.0F), left + 34.0F, 176.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
-		ui.right("change", left + 284.0F, 176.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
+		ui.mid(ui.fit(this.centerLabel(), 13.0F, Ui.Weight.MEDIUM, 190.0F), left + 34.0F, 176.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+		ui.right(JelloText.t("studio.path.change", "change"), left + 284.0F, 176.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		ui.click("center", left, 158.0F, 296.0F, 36.0F, this::nextCenter);
 
 		ui.rect(left, 208.0F, 296.0F, 1.0F, StudioStyle.darkEdge());
-		ui.text("SHAPE", left, 222.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.text(JelloText.t("studio.path.shape", "SHAPE"), left, 222.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		float y = 260.0F;
-		y = this.shape(ui, left, y, "Radius", Math.round(this.radius) + " m", this.radius, 4.0, 80.0, v -> this.radius = Math.round(v));
-		y = this.shape(ui, left, y, "Height", signed(this.height) + " m", this.height, -10.0, 40.0, v -> this.height = Math.round(v));
-		y = this.shape(ui, left, y, "Wobble", "±" + String.format(Locale.ROOT, "%.1f m", this.wobble), this.wobble, 0.0, 6.0,
+		y = this.shape(ui, left, y, JelloText.t("studio.path.radius", "Radius"), Math.round(this.radius) + " m", this.radius, 4.0, 80.0, v -> this.radius = Math.round(v));
+		y = this.shape(ui, left, y, JelloText.t("studio.path.height", "Height"), signed(this.height) + " m", this.height, -10.0, 40.0, v -> this.height = Math.round(v));
+		y = this.shape(ui, left, y, JelloText.t("studio.path.wobble", "Wobble"), "±" + String.format(Locale.ROOT, "%.1f m", this.wobble), this.wobble, 0.0, 6.0,
 				v -> this.wobble = v);
-		y = this.shape(ui, left, y, "Sweep", Math.round(this.sweep) + "°", this.sweep, 30.0, 720.0,
+		y = this.shape(ui, left, y, JelloText.t("studio.path.sweep", "Sweep"), Math.round(this.sweep) + "°", this.sweep, 30.0, 720.0,
 				v -> this.sweep = Math.round(v / 15.0) * 15.0);
-		y = this.shape(ui, left, y, "Length", String.format(Locale.ROOT, "%.0f s", this.length), this.length, 2.0, 30.0,
+		y = this.shape(ui, left, y, JelloText.t("studio.path.length", "Length"), String.format(Locale.ROOT, "%.0f s", this.length), this.length, 2.0, 30.0,
 				v -> this.length = Math.round(v));
-		ui.mid("Direction", left, y + 4.0F, 12.0F, StudioStyle.darkMuted());
-		ui.segmented("direction", left + 76.0F, y - 10.0F, new String[]{"Clockwise", "Counter"}, this.clockwise ? 0 : 1, true,
+		ui.mid(JelloText.t("studio.path.direction", "Direction"), left, y + 4.0F, 12.0F, StudioStyle.darkMuted());
+		ui.segmented("direction", left + 76.0F, y - 10.0F, new String[]{JelloText.t("studio.path.clockwise", "Clockwise"), JelloText.t("studio.path.counter", "Counter")}, this.clockwise ? 0 : 1, true,
 				i -> this.clockwise = i == 0);
 		y += 34.0F;
 		ui.rect(left, y, 296.0F, 1.0F, StudioStyle.darkEdge());
-		ui.text("DUTCH ROLL", left, y + 14.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
-		ui.right("start → end", left + 296.0F, y + 21.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
-		this.shape(ui, left, y + 48.0F, "Roll", (this.preset.equals("dutch") ? Math.round(-this.roll) : 0) + "→" + Math.round(this.roll) + "°",
+		ui.text(JelloText.t("studio.path.dutchRoll", "DUTCH ROLL"), left, y + 14.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.right(JelloText.t("studio.path.startEnd", "start → end"), left + 296.0F, y + 21.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
+		this.shape(ui, left, y + 48.0F, JelloText.t("studio.path.roll", "Roll"), (this.preset.equals("dutch") ? Math.round(-this.roll) : 0) + "→" + Math.round(this.roll) + "°",
 				this.roll, 0.0, 45.0, v -> this.roll = Math.round(v));
 		boolean previewing = this.previewFrom >= 0.0;
-		ui.button("path-preview", previewing ? "Stop" : "Preview", left, 570.0F, 124.0F, 36.0F, Ui.Button.DARK, () -> {
+		ui.button("path-preview", previewing ? JelloText.t("studio.path.stop", "Stop") : JelloText.t("studio.path.preview", "Preview"), left, 570.0F, 124.0F, 36.0F, Ui.Button.DARK, () -> {
 			if (previewing) {
 				this.stopPreview();
 				return;
@@ -667,7 +701,7 @@ final class PathView {
 			double start = d.time();
 			List<StudioProject.CameraKey> keys = this.draft(start);
 			if (keys.size() < 2) {
-				this.editor.say("There is no room for the move here");
+				this.editor.say(JelloText.t("studio.path.thereIsNoRoomFor", "There is no room for the move here"));
 				return;
 			}
 			this.armed = true;
@@ -677,7 +711,7 @@ final class PathView {
 			d.setFreeView(false);
 			d.setPlaying(true);
 		});
-		ui.button("path-apply", "Apply to timeline", left + 132.0F, 570.0F, 164.0F, 36.0F, Ui.Button.PRIMARY, this::apply);
+		ui.button("path-apply", JelloText.t("studio.path.applyToTimeline", "Apply to timeline"), left + 132.0F, 570.0F, 164.0F, 36.0F, Ui.Button.PRIMARY, this::apply);
 	}
 
 	private static String signed(double v) {
@@ -715,12 +749,12 @@ final class PathView {
 		ui.block("inset", x, y, 330.0F, h);
 		ui.frame(StudioRender.insetView(), 480, 270, x, y, 330.0F, h);
 		ui.box(x, y, 330.0F, h, 0.0F, 0, 1.0F, Ui.alpha(StudioStyle.onDark(), 0.25F));
-		this.editor.tag(ui, "Camera view", x + 10.0F, y + 10.0F, StudioStyle.onDark());
+		this.editor.tag(ui, JelloText.t("studio.path.cameraView", "Camera view"), x + 10.0F, y + 10.0F, StudioStyle.onDark());
 		d.peek(true);
 		CameraPath.Pose pose = d.pose();
 		d.peek(false);
 		if (pose != null) {
-			this.editor.tag(ui, "Roll " + Math.round(pose.roll()) + "°", x + 244.0F, y + h - 34.0F, StudioStyle.focus());
+			this.editor.tag(ui, JelloText.t("studio.editor.roll", "Roll {0}°", Math.round(pose.roll())), x + 244.0F, y + h - 34.0F, StudioStyle.focus());
 		}
 	}
 
@@ -736,7 +770,7 @@ final class PathView {
 		ui.click("path-play", x + 16.0F, mid - 18.0F, 36.0F, 36.0F, () -> d.setPlaying(!d.playing()));
 		double duration = Math.max(0.1, this.editor.project.duration());
 		ui.mid(seconds(d.time()), x + 62.0F, mid - 7.0F, 19.0F, StudioStyle.onDark());
-		ui.mid("of " + seconds(duration), x + 62.0F, mid + 14.0F, 11.0F, StudioStyle.darkFaint());
+		ui.mid(JelloText.t("studio.path.ofLength", "of {0}", seconds(duration)), x + 62.0F, mid + 14.0F, 11.0F, StudioStyle.darkFaint());
 		float from = x + 150.0F;
 		float to = x + w - 130.0F;
 		ui.rect(from, mid - 1.5F, to - from, 3.0F, Ui.alpha(StudioStyle.onDark(), 0.2F));
@@ -775,7 +809,7 @@ final class PathView {
 		float lx = x + w - 112.0F;
 		ui.round(lx, mid - 14.0F, 96.0F, 28.0F, 14.0F, d.loop() ? Ui.alpha(Ui.accent(), 0.3F) : Ui.alpha(StudioStyle.onDark(), 0.08F));
 		ui.icon(Icons.LOOP, lx + 10.0F, mid - 6.0F, 12.0F, StudioStyle.onDark());
-		ui.mid("Loop path", lx + 28.0F, mid, 12.0F, StudioStyle.onDark());
+		ui.mid(JelloText.t("studio.path.loopPath", "Loop path"), lx + 28.0F, mid, 12.0F, StudioStyle.onDark());
 		ui.click("path-loop", lx, mid - 14.0F, 96.0F, 28.0F, d::toggleLoop);
 	}
 

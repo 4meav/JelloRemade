@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.export;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.studio.media.AudioTrack;
@@ -311,7 +312,7 @@ public final class Exporter {
 			}
 			// Room was checked before the readback was asked for.
 			if (!this.queue.offer(new Frame(pixels, t))) {
-				this.fail("The encoder fell behind");
+				this.fail(JelloText.t("studio.export.encoderBehind", "The encoder fell behind"));
 			}
 		}
 	}
@@ -357,7 +358,7 @@ public final class Exporter {
 		this.director.exportAt(t);
 		ReplayPlayback.setPaused(true);
 		if (++this.preparing > 60_000) {
-			this.fail("The replay never finished loading");
+			this.fail(JelloText.t("studio.export.neverLoaded", "The replay never finished loading"));
 			return;
 		}
 		if (this.director.loading()) {
@@ -366,7 +367,7 @@ public final class Exporter {
 		}
 		ReplayPlayback.Session s = ReplayPlayback.current();
 		if (s == null) {
-			this.fail("The replay stopped");
+			this.fail(JelloText.t("studio.export.replayStopped", "The replay stopped"));
 			return;
 		}
 		if (!mc.levelRenderer.hasRenderedAllSections() && this.preparing < CHUNK_WAIT_FRAMES * 4) {
@@ -420,7 +421,7 @@ public final class Exporter {
 		}
 		if (!this.captureTaken) {
 			if (++this.chunkWait > CHUNK_WAIT_FRAMES * 2) {
-				this.fail("The world could not be drawn");
+				this.fail(JelloText.t("studio.export.worldNotDrawn", "The world could not be drawn"));
 			}
 			return;
 		}
@@ -573,7 +574,7 @@ public final class Exporter {
 		} catch (IOException e) {
 			if (!this.cancelled) {
 				String detail = log == null ? "" : lastLine(log);
-				this.error = detail.isEmpty() ? "Cannot write the video: " + e.getMessage() : "ffmpeg: " + detail;
+				this.error = detail.isEmpty() ? JelloText.t("studio.export.cannotWrite", "Cannot write the video: {0}", e.getMessage()) : "ffmpeg: " + detail;
 				Client.logger.warn("Studio: export failed", e);
 				this.fail(this.error);
 			}

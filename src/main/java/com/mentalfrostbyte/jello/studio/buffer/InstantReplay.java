@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.buffer;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayFile;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
@@ -445,7 +446,7 @@ public final class InstantReplay {
 		String name;
 		synchronized (LOCK) {
 			if (!sawPlay || config.isEmpty()) {
-				listener.done(null, StudioPrefs.get().buffer ? "Nothing buffered yet: it starts when you join a world" : "Instant replay is off");
+				listener.done(null, StudioPrefs.get().buffer ? JelloText.t("studio.replay.nothingBuffered", "Nothing buffered yet: it starts when you join a world") : JelloText.t("studio.replay.off", "Instant replay is off"));
 				return;
 			}
 			evict();
@@ -475,7 +476,7 @@ public final class InstantReplay {
 				writeStrip(Library.idOf(saved.file()), strip);
 			} catch (IOException | RuntimeException e) {
 				Client.logger.warn("Studio: cannot save the instant replay", e);
-				error = "Could not write the file";
+				error = JelloText.t("studio.replay.writeFailed", "Could not write the file");
 			}
 			Saved result = saved;
 			String problem = error;
