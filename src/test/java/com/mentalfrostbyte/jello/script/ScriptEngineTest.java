@@ -385,6 +385,23 @@ class ScriptEngineTest {
                 """).message());
     }
 
+    /** "module" is a keyword, but module.on and module.off are actions: a statement may start with them. */
+    @Test
+    void moduleOnAndOffAreStatements() {
+        ScriptModules.Check check = this.engine.check("""
+                module "Sprint In Water" in Movement
+                on tick {
+                  if player.in_water {
+                    module.off("Sprint")
+                  } else {
+                    module.on("Sprint")
+                  }
+                }
+                """);
+        assertTrue(check.ok(), check.problems().toString());
+        assertEquals(List.of("module.off", "module.on"), check.actions());
+    }
+
     /** The event bus reads only a class's own methods: every slot class must declare the module's three handlers. */
     @Test
     void everySlotClassDeclaresTheHandlersTheEventBusLooksFor() {

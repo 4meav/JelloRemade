@@ -188,7 +188,7 @@ final class ScriptParser {
                 this.next();
                 return body;
             }
-            if (t.kind() == Kind.END || t.is("on") || t.is("every") || t.is("setting") || t.is("module")) {
+            if (t.kind() == Kind.END || t.is("on") || t.is("every") || t.is("setting") || t.is("module") && !this.startsName()) {
                 this.problem(open, ScriptText.missingBrace());
                 return body;
             }
@@ -227,7 +227,7 @@ final class ScriptParser {
         if (t.is("else")) {
             throw this.fail(t, ScriptText.elseWithoutIf());
         }
-        if (t.kind() == Kind.NAME) {
+        if (t.kind() == Kind.NAME || this.startsName()) {
             ScriptAst.Expr e = this.expression();
             if (e instanceof ScriptAst.Call call) {
                 this.endOfStatement();
@@ -383,6 +383,9 @@ final class ScriptParser {
 
     private ScriptAst.Expr primary() {
         Token t = this.peek();
+        if (t.kind() == Kind.KEYWORD && this.startsName()) {
+            return this.nameOrCall(t);
+        }
         switch (t.kind()) {
             case NUMBER -> {
                 this.next();
@@ -393,15 +396,7 @@ final class ScriptParser {
                 return new ScriptAst.Text(t.text(), this.pos(t, t));
             }
             case NAME -> {
-                String name = this.qualifiedName();
-                Token last = this.tokens.get(this.at - 1);
-                if (this.peek().is("(")) {
-                    this.next();
-                    List<ScriptAst.Expr> args = this.args(")");
-                    Token close = this.expect(")");
-                    return new ScriptAst.Call(name, args, this.pos(t, close));
-                }
-                return new ScriptAst.Name(name, this.pos(t, last));
+                return this.nameOrCall(t);
             }
             default -> {
             }
@@ -417,6 +412,23 @@ final class ScriptParser {
             return inner;
         }
         throw this.fail(t, ScriptText.expectedValue(t.shown()));
+    }
+
+    private ScriptAst.Expr nameOrCall(Token t) {
+        String name = this.qualifiedName();
+        Token last = this.tokens.get(this.at - 1);
+        if (this.peek().is("(")) {
+            this.next();
+            List<ScriptAst.Expr> args = this.args(")");
+            Token close = this.expect(")");
+            return new ScriptAst.Call(name, args, this.pos(t, close));
+        }
+        return new ScriptAst.Name(name, this.pos(t, last));
+    }
+
+    /** A keyword with a dot after it starts a name ({@code module.on}), not its own line. */
+    private boolean startsName() {
+        return this.peek().kind() == Kind.KEYWORD && this.at + 1 < this.tokens.size() && this.tokens.get(this.at + 1).is(".");
     }
 
     /** {@code a.b.c}: names and keywords may follow a dot ({@code key.pressed}, {@code world.time}). */
