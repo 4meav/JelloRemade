@@ -53,6 +53,9 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "preview" -> engine0(mc).previewMode = a.length > 1 ? a[1] : "";
+            case "elytra" -> elytra(a.length > 1 && a[1].equals("off") ? arg.trim().split("\\s+", 3).length > 2
+                    ? arg.trim().split("\\s+", 3)[2] : "Not ready" : null);
             case "answers" -> { // Settings › Server rules (m08): the board's three example answers
                 AiSettings set = JelloAi.get().settings();
                 set.setServerAnswer("play.example.net", true);
@@ -105,8 +108,15 @@ public final class AiDevHarness {
             case "goto" -> {
                 AiScreens.goTo(AiScreens.hub(null), false);
                 if (pick != null && Minecraft.getInstance().gui.screen() instanceof AiGoToScreen screen) {
-                    screen.pick(pick);
+                    for (String part : pick.split("\\|")) {
+                        screen.pick(part.trim());
+                    }
                 }
+            }
+            case "spotgo" -> { // Spotlight Go to (r2-g7/g8): "ai open spotgo vill|0" types "vill", selects row 0
+                String[] parts = pick == null ? new String[]{""} : pick.split("\\|");
+                com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToSpotlight.open(parts[0].equals("-") ? "" : parts[0],
+                        parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0);
             }
             default -> throw new UnsupportedOperationException("ai open " + what);
         }
@@ -180,6 +190,64 @@ public final class AiDevHarness {
                 v.seenOres(), v.blockedAt(), v.withBreaking(), v.distance(), v.etaTicks(), v.climb(), v.maxDrop(), v.swims(), v.lavaNear(),
                 v.planMillis(), v.note(), v.failure(),
                 com.mentalfrostbyte.jello.ai.api.RouteDetail.of(moves, ticks, List.of(), List.of()));
+    }
+
+    private static com.mentalfrostbyte.jello.ai.api.@org.jspecify.annotations.Nullable ElytraFlight realFlight;
+
+    /**
+     * Go to's "Fly there isn't ready" (r2-g3): stands in an autopilot that refuses with {@code reason}; null puts the
+     * real one back.
+     */
+    private static void elytra(@org.jspecify.annotations.Nullable String reason) {
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight now = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
+        if (reason == null) {
+            if (realFlight != null) {
+                com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(realFlight);
+                realFlight = null;
+            }
+
+            return;
+        }
+
+        if (realFlight == null) {
+            realFlight = now;
+        }
+
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(new com.mentalfrostbyte.jello.ai.api.ElytraFlight() {
+            @Override
+            public boolean ready() {
+                return false;
+            }
+
+            @Override
+            public String unavailableReason() {
+                return reason;
+            }
+
+            @Override
+            public com.mentalfrostbyte.jello.ai.api.StartResult flyTo(BlockPos pos, boolean yKnown, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,
+                                     String label) {
+                return com.mentalfrostbyte.jello.ai.api.StartResult.refused(reason);
+            }
+
+            @Override
+            public boolean flying() {
+                return false;
+            }
+
+            @Override
+            public void stop() {
+            }
+        });
+    }
+
+    /** The fake engine as it is (no reset), installing it first if needed. */
+    private static AiFakeEngine engine0(Minecraft mc) {
+        if (fake == null) {
+            return engine(mc);
+        }
+
+        return fake;
     }
 
     private static AiFakeEngine engine(Minecraft mc) {
