@@ -28,7 +28,14 @@ pub fn nav_item(ui: &mut Ui, id: Id, r: Rect, icon: &Icon, label: &str, active: 
     let bg = if active { Color::white(0.24) } else { Color::white(0.14 * h) };
     ui.rect(r, &BoxStyle::solid(bg).radius(11.0));
     ui.icon(icon, Rect::new(r.x + 12.0, r.y, 18.0, r.h), 18.0, WHITE);
-    ui.text(Rect::new(r.x + 12.0 + 18.0 + 11.0, r.y, r.w - 41.0, r.h), label, &TextStyle::new(15.0, WHITE).weight(if active { 500 } else { 400 }));
+    // long translations end in "…" and show the whole label on hover (board L3)
+    let ts = TextStyle::new(15.0, WHITE).weight(if active { 500 } else { 400 });
+    let lr = Rect::new(r.x + 12.0 + 18.0 + 11.0, r.y, r.w - 41.0, r.h);
+    let cut = ui.measure(label, &ts) > lr.w;
+    ui.text(lr, label, &if cut { ts.ellipsis() } else { ts });
+    if cut {
+        ui.tip(id.with("tip"), r, resp.hovered, label);
+    }
     resp.clicked
 }
 
