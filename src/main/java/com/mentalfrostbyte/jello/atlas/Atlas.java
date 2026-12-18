@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.WorldKeys;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -118,7 +119,7 @@ public final class Atlas {
         }
         this.route.clear();
         this.worldKey = key;
-        Path world = directory().resolve(key.replaceAll("[^A-Za-z0-9._-]", "_"));
+        Path world = directory().resolve(WorldKeys.safe(key));
         this.store = TerrainStore.open(world);
         this.snapshots = new Snapshots(world);
         this.sampled.clear();
