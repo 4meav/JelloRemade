@@ -1,0 +1,45 @@
+# Spotify's approved extras (ideas I1 and I4), demo account: the "Stop Minecraft's music while Spotify plays" row on
+# Jello Settings > Music in both styles, whether the game's music is held (logged, "spotify gamemusic: ..."), the
+# Spotlight's Spotify rows, the typed "Search Spotify for ..." row and the Click GUI search it opens.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/spotify-extras.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+run 4000
+spotify gamemusic
+spotify demo
+sleep-real 1500
+run 1500
+spotify gamemusic
+spotify settings
+run 900
+frames 2
+capture music-game-music-6
+ui6 style 5
+run 300
+frames 2
+capture music-game-music-5
+ui6 style 6
+open none
+frames 5
+open spotlight
+run 1500
+spotlight query spotify
+run 800
+frames 3
+capture spotlight-rows
+spotlight query spotify night drive
+run 800
+frames 3
+capture spotlight-search-typed
+ui6 key 40
+run 2500
+frames 3
+capture spotlight-opened-search
+open none
+frames 5
+spotify paused
+run 6000
+spotify gamemusic
+log spotify-extras: done
+quit

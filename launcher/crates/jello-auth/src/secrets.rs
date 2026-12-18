@@ -46,14 +46,15 @@ impl SecretStore for MemorySecretStore {
     }
 }
 
-/// The operating system's credential vault: Windows Credential Manager (macOS Keychain later).
-#[cfg(any(windows, target_os = "macos"))]
+/// The operating system's credential vault: Windows Credential Manager, the macOS login Keychain, or the Linux
+/// Secret Service (GNOME Keyring, KWallet).
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 #[derive(Debug, Clone)]
 pub struct KeyringSecretStore {
     service: String,
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 impl KeyringSecretStore {
     /// Credential Manager's blob limit (CRED_MAX_CREDENTIAL_BLOB_SIZE).
     const MAX_BYTES: usize = 2560;
@@ -71,20 +72,20 @@ impl KeyringSecretStore {
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 impl Default for KeyringSecretStore {
     fn default() -> Self {
         Self::new()
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn map_err(e: keyring::Error) -> AuthError {
     // keyring errors carry no secret material.
     AuthError::Secrets(e.to_string())
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 impl SecretStore for KeyringSecretStore {
     fn get(&self, key: &str) -> Result<Option<String>> {
         match self.entry(key)?.get_secret() {

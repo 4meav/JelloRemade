@@ -287,6 +287,11 @@ public final class SpotlightSearch {
                 }
             }
         }
+        List<PaletteItem> typedRows = PaletteIndex.typed(typed);
+        for (PaletteItem item : typedRows) {
+            this.header(item.kind, item.header != null ? item.header : item.kind.header);
+            this.item(item, 0, NONE);
+        }
         Map<String, Integer> recentRank = new HashMap<>();
         for (int i = 0; i < recents.size(); i++) {
             recentRank.putIfAbsent(recents.get(i), i);
@@ -364,7 +369,7 @@ public final class SpotlightSearch {
         if (quick != null) {
             this.header(PaletteItem.Kind.QUICK, "ALSO TRY");
             this.chips(quick.tries());
-        } else if (order.isEmpty()) {
+        } else if (order.isEmpty() && typedRows.isEmpty()) {
             this.nothing(typed, all);
         }
     }

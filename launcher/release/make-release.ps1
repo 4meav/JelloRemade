@@ -9,6 +9,11 @@
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.1 -ClientJar build/libs/sigma-6.0.0.jar -ModsDir build/libs/mods
 
 .EXAMPLE
+  pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.5 -ClientJar build/libs/sigma-6.0.0.jar -ModsDir build/libs/mods -WithCi
+  Also the Mac and Linux launchers (dmg, zip, AppImage, tar.gz) from the CI run of this commit that was started by
+  hand with this version: gh workflow run launcher.yml --ref <branch> -f version=6.0.0-beta.5
+
+.EXAMPLE
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.2.1 -LauncherOnly
   A launcher update on its own: only launcher-v<version>/ (and only notes/launcher-<version>.md is needed). The
   client stays at its last release.
@@ -16,6 +21,10 @@
 .NOTES
   - The launcher is built with JELLO_VERSION=<version> in its own target folder (target/dist), with every local
     path remapped (--remap-path-prefix) so no folder of the build machine ends up in the exe.
+  - launcher-v<version>/ also gets jello-launcher.json (schema jello-launcher/1): which file is for which system,
+    chip and kind of install. With -WithCi the Mac and Linux files are downloaded with the GitHub CLI from the
+    newest successful hand-started run of .github/workflows/launcher.yml for this commit (or -CiRun), and each must
+    match the SHA-256 the run wrote and be built as this version.
   - jello-release.json (schema jello-release/2) names the jar (installed as jello.jar), the Minecraft version
     (-Minecraft, 26.4.1 by default), the oldest launcher that can install this client (-LauncherMin, by default this
     version) and compatible-mods.json with its SHA-256. One client release is for one Minecraft version: launchers
@@ -51,7 +60,11 @@ param(
     [string] $LauncherExe,
     [switch] $SkipAddonCheck,
     # package the launcher alone (no client release)
-    [switch] $LauncherOnly
+    [switch] $LauncherOnly,
+    # add the Mac and Linux launchers from CI (needs gh, signed in)
+    [switch] $WithCi,
+    # the CI run to take them from (its number); by default the newest fitting one
+    [string] $CiRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -278,6 +291,40 @@ if (-not $LauncherExe) {
 }
 if (-not (Test-Path -LiteralPath $LauncherExe)) { Fail "no launcher exe at $LauncherExe" }
 
+# ---- the Mac and Linux launchers from CI ----------------------------------------------------------------------------
+$ciFiles = @{}
+if ($WithCi) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail '-WithCi needs the GitHub CLI (gh)' }
+    $commit = (git -C $repoRoot rev-parse HEAD).Trim()
+    if (-not $CiRun) {
+        $runs = @(gh run list --workflow launcher.yml --commit $commit --status success --event workflow_dispatch --json databaseId --limit 10 | ConvertFrom-Json)
+        if ($LASTEXITCODE -ne 0) { Fail 'gh could not list the CI runs' }
+        if ($runs.Count -eq 0) { Fail "no successful hand-started launcher.yml run of $commit. Push it, then: gh workflow run launcher.yml --ref <branch> -f version=$Version" }
+        $CiRun = [string]$runs[0].databaseId
+    }
+    $ciDir = Join-Path ([IO.Path]::GetTempPath()) "jello-ci-$PID"
+    if (Test-Path -LiteralPath $ciDir) { Remove-Item -LiteralPath $ciDir -Recurse -Force }
+    Write-Host "make-release: downloading the Mac and Linux launchers of CI run $CiRun"
+    & gh run download $CiRun --dir $ciDir --name jello-launcher-macos --name jello-launcher-linux
+    if ($LASTEXITCODE -ne 0) { Fail "could not download the files of CI run $CiRun" }
+    foreach ($os in 'macos', 'linux') {
+        $d = Join-Path $ciDir "jello-launcher-$os"
+        $built = (Get-Content -LiteralPath (Join-Path $d 'VERSION') -Raw).Trim()
+        if ($built -ne $Version) { Fail "CI run $CiRun built the $os launcher as $built, not $Version" }
+        foreach ($line in Get-Content -LiteralPath (Join-Path $d 'SHA256SUMS')) {
+            if (-not $line.Trim()) { continue }
+            $hash, $name = $line.Trim() -split '\s+', 2
+            $name = $name.TrimStart('*')
+            $p = Join-Path $d $name
+            if (-not (Test-Path -LiteralPath $p) -or (Sha256 $p) -ne $hash.ToLowerInvariant()) { Fail "$name from CI run $CiRun does not match its SHA-256" }
+            $ciFiles[$name] = $p
+        }
+    }
+    foreach ($want in "macos-universal.dmg", "macos-universal.zip", "linux-x86_64.AppImage", "linux-x86_64.tar.gz") {
+        if (-not $ciFiles.ContainsKey("jello-launcher-$Version-$want")) { Fail "CI run $CiRun has no jello-launcher-$Version-$want" }
+    }
+}
+
 # ---- assemble ------------------------------------------------------------------------------------------------------
 $exeName = "jello-launcher-$Version-windows-x64.exe"
 $launcherOut = Join-Path $OutRoot "launcher-v$Version"
@@ -293,6 +340,16 @@ if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force
 
 Copy-Item -LiteralPath $LauncherExe -Destination (Join-Path $launcherOut $exeName)
 Copy-Item -LiteralPath $notes.launcher -Destination (Join-Path $launcherOut 'release-notes.md')
+foreach ($name in $ciFiles.Keys) { Copy-Item -LiteralPath $ciFiles[$name] -Destination (Join-Path $launcherOut $name) }
+# which file updates which build (the launcher's selfbuild.rs reads it; the .dmg is for people, not the updater)
+$builds = [System.Collections.Generic.List[object]]::new()
+$builds.Add([ordered]@{ os = 'windows'; arch = 'x86_64'; kind = 'exe'; asset = $exeName; min = $null })
+if ($WithCi) {
+    $builds.Add([ordered]@{ os = 'macos'; arch = 'universal'; kind = 'app-zip'; asset = "jello-launcher-$Version-macos-universal.zip"; min = '11.0' })
+    $builds.Add([ordered]@{ os = 'linux'; arch = 'x86_64'; kind = 'appimage'; asset = "jello-launcher-$Version-linux-x86_64.AppImage"; min = 'glibc 2.31' })
+    $builds.Add([ordered]@{ os = 'linux'; arch = 'x86_64'; kind = 'tar'; asset = "jello-launcher-$Version-linux-x86_64.tar.gz"; min = 'glibc 2.31' })
+}
+Write-Json ([ordered]@{ schema = 'jello-launcher/1'; version = $Version; builds = $builds }) (Join-Path $launcherOut 'jello-launcher.json')
 
 if (-not $LauncherOnly) {
     $jarAsset = "jello-$Version.jar"
@@ -336,3 +393,4 @@ foreach ($d in $outDirs) {
     Write-Host (Split-Path -Leaf $d)
     Get-ChildItem -LiteralPath $d -File | Sort-Object Name | ForEach-Object { '  {0,-46} {1,12:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
 }
+if ($WithCi) { Remove-Item -LiteralPath $ciDir -Recurse -Force -ErrorAction SilentlyContinue }

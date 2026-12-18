@@ -1,6 +1,7 @@
 //! Jello's own updates. The launcher and the Jello client are released apart, on the project's GitHub releases
 //! page, each with its own number:
-//! - a **launcher release**, tag `launcher-v6.0.0`: `jello-launcher-6.0.0-windows-x64.exe` (and `...-mac...`);
+//! - a **launcher release**, tag `launcher-v6.0.0`: `jello-launcher-6.0.0-windows-x64.exe` (and the Mac and Linux builds
+//!   with `jello-launcher.json`, see [`crate::selfbuild`]);
 //! - a **client release**, tag `client-v6.0.0`: the Jello jar, `jello-release.json` ([`Manifest`]: the jar's
 //!   SHA-256, the Minecraft version and the oldest launcher that can install it) and `compatible-mods.json`
 //!   ([`AddonList`]: optional add-ons by other authors, each with its official download address and SHA-256;
@@ -25,6 +26,7 @@
 //!   game's classpath (`jello_game::LIBRARY_RECORD`); one that can't be fetched is left out the same way.
 //!
 //! Snapshots and `JELLO_FAKE_UPDATE` use [`FakeSource`] and never touch the network.
+use crate::selfbuild::{self, LauncherManifest};
 use jello_core::UpdateChannel;
 use jello_ui::Waker;
 use std::collections::BTreeMap;
@@ -691,13 +693,10 @@ fn assets_from_json(v: &serde_json::Value) -> Vec<Asset> {
     }).collect()
 }
 
-/// The launcher build for this computer: `jello-launcher-<version>-windows-x64.exe` or `...-mac...`.
+/// The launcher build for this computer, by name (`jello-launcher-<version>-windows-x64.exe`, `...-macos-...zip`,
+/// `...-linux-x86_64.AppImage`); [`GithubReleases::resolve`] reads `jello-launcher.json` first.
 pub fn launcher_asset(assets: &[Asset]) -> Option<&Asset> {
-    let os = if cfg!(target_os = "macos") { "mac" } else { "windows" };
-    assets.iter().find(|a| {
-        let n = a.name.to_ascii_lowercase();
-        n.starts_with("jello-launcher") && n.contains(os) && !n.ends_with(".sha256")
-    })
+    selfbuild::pick(None, assets, selfbuild::this())
 }
 
 /// `launcher-v6.0.0` with prefix `launcher-v` -> "6.0.0".
@@ -741,7 +740,10 @@ impl GithubReleases {
     /// A launcher release from the list, with its launcher's SHA-256 resolved.
     async fn resolve(&self, version: String, r: &serde_json::Value) -> Result<Release, UpdateError> {
         let assets = assets_from_json(r);
-        let mut launcher = launcher_asset(&assets).cloned().ok_or_else(|| UpdateError::BadData("The release has no launcher for this computer.".into()))?;
+        let manifest = self.launcher_manifest(&version, &assets).await?;
+        let mut launcher = selfbuild::pick(manifest.as_ref(), &assets, selfbuild::this())
+            .cloned()
+            .ok_or_else(|| UpdateError::BadData("The release has no launcher for this computer.".into()))?;
         launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
         Ok(Release {
             version,
@@ -749,6 +751,20 @@ impl GithubReleases {
             prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
             launcher,
         })
+    }
+
+    /// `jello-launcher.json` when the release has one. One in a newer format is left alone (names decide then).
+    async fn launcher_manifest(&self, version: &str, assets: &[Asset]) -> Result<Option<LauncherManifest>, UpdateError> {
+        let Some(a) = assets.iter().find(|a| a.name == selfbuild::MANIFEST_ASSET) else { return Ok(None) };
+        let bytes = match self.resolve_sha(a, assets).await? {
+            Some(want) => self.get_checked(a, &want).await?,
+            None => self.get_small(&a.url).await?,
+        };
+        let m = LauncherManifest::parse(&bytes);
+        if m.as_ref().is_some_and(|m| m.version != version) {
+            return Err(UpdateError::BadData("The launcher release's file list is for another version.".into()));
+        }
+        Ok(m)
     }
 
     /// A client release's file list, fetched and checked: it says which Minecraft version the release is for.
@@ -995,7 +1011,13 @@ impl FakeSource {
     }
 
     pub fn release() -> Release {
-        let launcher = Self::asset("launcher-v6.0.0", if cfg!(target_os = "macos") { "jello-launcher-6.0.0-mac.zip" } else { "jello-launcher-6.0.0-windows-x64.exe" }, 16);
+        let name = match selfbuild::this().install.kind() {
+            Some(selfbuild::Kind::AppZip) => "jello-launcher-6.0.0-macos-universal.zip",
+            Some(selfbuild::Kind::AppImage) => "jello-launcher-6.0.0-linux-x86_64.AppImage",
+            Some(selfbuild::Kind::Tar) => "jello-launcher-6.0.0-linux-x86_64.tar.gz",
+            _ => "jello-launcher-6.0.0-windows-x64.exe",
+        };
+        let launcher = Self::asset("launcher-v6.0.0", name, 16);
         Release { version: "6.0.0".into(), notes: jello6_notes(), prerelease: false, launcher }
     }
 
@@ -1669,9 +1691,14 @@ impl UpdateState {
         }));
     }
 
+    /// False for a copy that can't replace itself (disk image, read-only folder, Flatpak): it never downloads one.
+    pub fn can_replace_itself(&self) -> bool {
+        selfbuild::blocked().is_none() || self.source.is_demo()
+    }
+
     /// Fetch the launcher into `updates/<version>/`.
     pub fn download(&mut self, release: Release) {
-        if self.busy() {
+        if self.busy() || !self.can_replace_itself() {
             return;
         }
         let dir = self.release_dir(&release.version);
@@ -1734,6 +1761,8 @@ impl UpdateState {
                 Ok(_) => Err("The downloaded launcher changed on disk.".to_string()),
                 Err(e) => Err(format!("The downloaded launcher could not be read ({e}).")),
             };
+            // a Mac zip or a .tar.gz is unpacked and checked now, so a bad one fails before anything changes
+            let r = r.and_then(|()| if demo { Ok(()) } else { crate::selfupdate::prepare(&file).map(|_| ()) });
             Self::send(&tx, &waker, Ev::Verified(r));
         });
     }
@@ -1777,7 +1806,7 @@ impl UpdateState {
                     self.phase = match result {
                         Ok(Some(rel)) if is_newer(&rel.version, &self.current) && (manual || skipped != Some(rel.version.as_str())) => {
                             eprintln!("update: launcher {} is available", rel.version);
-                            if auto {
+                            if auto && self.can_replace_itself() {
                                 self.phase = Phase::Idle;
                                 self.download(rel);
                                 continue;
@@ -2669,9 +2698,25 @@ mod tests {
     #[test]
     fn launcher_asset_is_picked_by_name() {
         let a = |n: &str| Asset { name: n.into(), url: String::new(), size: 1, sha256: None };
-        let list = [a("jello-release.json"), a("jello-launcher-6.0.0-windows-x64.exe.sha256"), a("jello-launcher-6.0.0-windows-x64.exe"), a("jello-launcher-6.0.0-mac.zip")];
-        let want = if cfg!(target_os = "macos") { "jello-launcher-6.0.0-mac.zip" } else { "jello-launcher-6.0.0-windows-x64.exe" };
-        assert_eq!(launcher_asset(&list).map(|x| x.name.as_str()), Some(want));
+        let list = [
+            a("jello-release.json"),
+            a("jello-launcher-6.0.0-windows-x64.exe.sha256"),
+            a("jello-launcher-6.0.0-windows-x64.exe"),
+            a("jello-launcher-6.0.0-macos-universal.dmg"),
+            a("jello-launcher-6.0.0-macos-universal.zip"),
+            a("jello-launcher-6.0.0-linux-x86_64.AppImage"),
+            a("jello-launcher-6.0.0-linux-x86_64.tar.gz"),
+        ];
+        let want = match selfbuild::this().install.kind() {
+            Some(selfbuild::Kind::AppZip) => Some("jello-launcher-6.0.0-macos-universal.zip"),
+            Some(selfbuild::Kind::AppImage) => Some("jello-launcher-6.0.0-linux-x86_64.AppImage"),
+            Some(selfbuild::Kind::Tar) if selfbuild::this().arch == "x86_64" => Some("jello-launcher-6.0.0-linux-x86_64.tar.gz"),
+            Some(selfbuild::Kind::Exe) => Some("jello-launcher-6.0.0-windows-x64.exe"),
+            _ => None,
+        };
+        assert_eq!(launcher_asset(&list).map(|x| x.name.as_str()), want);
+        // FakeSource offers this computer's build
+        assert_eq!(launcher_asset(std::slice::from_ref(&FakeSource::release().launcher)).is_some(), want.is_some());
     }
 
     #[cfg(windows)]

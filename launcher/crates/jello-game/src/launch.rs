@@ -216,6 +216,10 @@ pub fn launch(spec: &LaunchSpec) -> Result<GameProcess> {
         .stderr(Stdio::piped());
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    // Mac and Linux: the game gets its own process group, so Ctrl+C or a closed terminal that ends the launcher
+    // does not end the game with it
+    #[cfg(unix)]
+    cmd.process_group(0);
     let started = SystemTime::now();
     let mut child = cmd.spawn().map_err(|e| Error::Java(format!("starting {}: {e}", p.java_exe.display())))?;
 

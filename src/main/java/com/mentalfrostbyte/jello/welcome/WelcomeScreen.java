@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.welcome;
 
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
@@ -83,7 +84,15 @@ public final class WelcomeScreen extends Ui6Screen {
             this.steps.add(Step.SETUP);
         }
 
-        this.steps.addAll(List.of(Step.HUD, Step.NETWORK, Step.REPLAY, Step.SHORTCUTS, Step.DONE));
+        this.steps.add(Step.HUD);
+        // Jello Orbit and Jello Studio can be turned off in Jello Settings: then the tour skips their steps.
+        if (BuiltInFeature.ORBIT.isEnabled()) {
+            this.steps.add(Step.NETWORK);
+        }
+        if (BuiltInFeature.STUDIO.isEnabled()) {
+            this.steps.add(Step.REPLAY);
+        }
+        this.steps.addAll(List.of(Step.SHORTCUTS, Step.DONE));
         if (facts.older() != null) {
             this.chosen.addAll(facts.older().items());
         }

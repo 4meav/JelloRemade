@@ -1,0 +1,75 @@
+# Beta 5 lane b5-modules-b: AutoLight and Kits (board 11).
+# AutoLight: a dark stone room, torches in the hotbar, survival; it should put a torch down by itself.
+# Kits: a crystal PvP inventory, the Kits screen opened through its button setting (empty), "Save my inventory" by a
+# real click, then 3 totems and 12 obsidian taken away (red slots and the Missing pill), in the Jello 6 and 5 styles.
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-kits.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /fill 40 99 40 46 105 46 minecraft:stone hollow
+cmd /tp @s 43.5 100 43.5 0 70
+cmd /clear @s
+cmd /give @s minecraft:torch 16
+cmd /gamemode survival
+enable AutoLight
+sleep-real 3000
+run 1500
+frames 4
+capture b5-kits/autolight
+disable AutoLight
+cmd /gamemode creative
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /clear @s
+cmd /item replace entity @s armor.head with minecraft:netherite_helmet
+cmd /item replace entity @s armor.chest with minecraft:netherite_chestplate
+cmd /item replace entity @s armor.legs with minecraft:netherite_leggings
+cmd /item replace entity @s armor.feet with minecraft:netherite_boots
+cmd /item replace entity @s weapon.offhand with minecraft:totem_of_undying
+cmd /item replace entity @s hotbar.0 with minecraft:netherite_sword
+cmd /item replace entity @s hotbar.1 with minecraft:end_crystal 64
+cmd /item replace entity @s hotbar.2 with minecraft:obsidian 64
+cmd /item replace entity @s hotbar.3 with minecraft:golden_apple 64
+cmd /item replace entity @s hotbar.4 with minecraft:ender_pearl 16
+cmd /item replace entity @s hotbar.5 with minecraft:experience_bottle 64
+cmd /item replace entity @s hotbar.6 with minecraft:netherite_pickaxe
+cmd /item replace entity @s hotbar.7 with minecraft:totem_of_undying
+cmd /item replace entity @s hotbar.8 with minecraft:respawn_anchor 64
+cmd /item replace entity @s inventory.0 with minecraft:totem_of_undying
+cmd /item replace entity @s inventory.1 with minecraft:totem_of_undying
+cmd /item replace entity @s inventory.2 with minecraft:end_crystal 64
+cmd /item replace entity @s inventory.3 with minecraft:end_crystal 64
+cmd /item replace entity @s inventory.4 with minecraft:obsidian 64
+cmd /item replace entity @s inventory.5 with minecraft:glowstone 64
+cmd /item replace entity @s inventory.6 with minecraft:experience_bottle 64
+cmd /item replace entity @s inventory.9 with minecraft:golden_apple 64
+cmd /item replace entity @s inventory.10 with minecraft:ender_pearl 16
+cmd /item replace entity @s inventory.17 with minecraft:netherite_pickaxe
+cmd /item replace entity @s inventory.26 with minecraft:purple_shulker_box
+run 1000
+setting Kits|Kits|true
+run 1500
+frames 4
+capture b5-kits/kits-empty-jello6
+mouse 1290 736
+run 400
+ui6 click
+run 800
+frames 4
+capture b5-kits/kits-saved-jello6
+cmd /clear @s minecraft:totem_of_undying 3
+cmd /clear @s minecraft:obsidian 12
+run 1000
+frames 4
+capture b5-kits/kits-missing-jello6
+ui6 style 5
+run 1200
+frames 4
+capture b5-kits/kits-missing-jello5
+ui6 style 6
+log b5-kits: done
+quit
