@@ -21,8 +21,10 @@ import java.util.function.Consumer;
 /**
  * Spotify in the Spotlight: "Spotify: play/pause", "Spotify: next song", "Spotify: previous song", "Play Liked Songs",
  * "Search Spotify for …", and, once "spotify " and some words are typed, "Search Spotify for “words”" at the top. They
- * show only while Spotify may run and is signed in. A row that plays something makes Spotify the player first, which
- * pauses Jello Music (one source at a time).
+ * show only while Spotify may run and is signed in. The four rows that play something also hide for a Free account
+ * (once Spotify has answered "Premium required", or the player chose "Show what's playing only"): Spotify lets only
+ * Premium control playback. A row that plays something makes Spotify the player first, which pauses Jello Music (one
+ * source at a time).
  */
 public final class SpotifySpotlight {
     /** What the typed row answers to: "spotify " and then the words to look for. */
@@ -57,13 +59,24 @@ public final class SpotifySpotlight {
         return r != null && r.connected() ? r : null;
     }
 
+    /** The remote while the play rows may show: as {@link #ready()}, and not a Free (view-only) account. */
+    private static @Nullable SpotifyRemote player() {
+        SpotifyRemote r = SpotifyHub.active();
+        return canPlay(r) ? r : null;
+    }
+
+    /** Signed in and allowed to control playback: Spotify answers "Premium required" to a Free account. */
+    static boolean canPlay(@Nullable SpotifyRemote r) {
+        return r != null && r.connected() && !r.viewOnly();
+    }
+
     private static @Nullable PaletteItem row(String key, String title, String alt, UxIcons icon, Consumer<SpotifyRemote> run) {
-        SpotifyRemote r = ready();
+        SpotifyRemote r = player();
         if (r == null) {
             return null;
         }
         PaletteItem item = PaletteIndex.action(key, title, nowLine(r), icon, () -> {
-            SpotifyRemote now = ready();
+            SpotifyRemote now = player();
             if (now != null) {
                 run.accept(now);
             }
@@ -98,8 +111,7 @@ public final class SpotifySpotlight {
     }
 
     private static @Nullable PaletteItem likedSongs() {
-        SpotifyRemote r = ready();
-        if (r == null) {
+        if (player() == null) {
             return null;
         }
         PaletteItem item = PaletteIndex.action("spotify:liked", JelloText.t("spotify.spotlight.liked", "Play Liked Songs"),
@@ -109,7 +121,7 @@ public final class SpotifySpotlight {
     }
 
     private static void playLiked() {
-        SpotifyRemote r = ready();
+        SpotifyRemote r = player();
         if (r == null) {
             return;
         }

@@ -126,6 +126,12 @@ public class AutoReconnect extends Module {
 		if (module == null || !module.isEnabled() || !canReconnect()) {
 			return;
 		}
+		// b5-proxy (board 06): a proxy failure that needs a fix (a wrong password, the wrong type) waits for the player:
+		// trying again can't help.
+		com.mentalfrostbyte.jello.network.proxy.ProxyException proxyFailure = com.mentalfrostbyte.jello.network.proxy.ProxyRoutes.lastFailure();
+		if (proxyFailure != null && proxyFailure.failure().needsAFix()) {
+			return;
+		}
 
 		countdownScreen = disconnected;
 		ticksLeft = Math.max(0, Math.round(module.getNumberValueBySettingName("Delay") * 20.0F));

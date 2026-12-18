@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,6 +68,51 @@ class CosmeticModelsTest {
                         cosmetic.id() + "'s thumbnail is out of date (bake them again: COSMETICS_BAKE=1)");
             }
         }
+    }
+
+    /**
+     * The launcher's Wardrobe draws these same models ({@link CosmeticExport}); with {@code COSMETICS_EXPORT=1} they are
+     * written into the launcher instead of checked: {@code COSMETICS_EXPORT=1 ./gradlew test --tests '*CosmeticModelsTest*'}.
+     */
+    @Test
+    void theLauncherHasTheGameModels() throws IOException {
+        byte[] models = CosmeticExport.models();
+        int size = CosmeticAtlas.SIZE;
+        int[] atlas = CosmeticAtlas.pixels();
+        File modelsFile = new File(CosmeticExport.MODELS);
+        File atlasFile = new File(CosmeticExport.ATLAS);
+        if ("1".equals(System.getenv("COSMETICS_EXPORT"))) {
+            modelsFile.getParentFile().mkdirs();
+            Files.write(modelsFile.toPath(), models);
+            BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            image.setRGB(0, 0, size, size, atlas, 0, size);
+            ImageIO.write(image, "png", atlasFile);
+            return;
+        }
+        String stale = " is out of date (export again: COSMETICS_EXPORT=1)";
+        assertTrue(modelsFile.isFile() && atlasFile.isFile(), "the launcher has no cosmetic models" + stale);
+        byte[] baked = Files.readAllBytes(modelsFile.toPath());
+        assertEquals(models.length, baked.length, CosmeticExport.MODELS + stale);
+        // the same models, give or take rounding in the maths
+        int differ = 0;
+        for (int i = 0; i < models.length; i++) {
+            if (models[i] != baked[i]) {
+                differ++;
+            }
+        }
+        assertTrue(differ < models.length / 200, CosmeticExport.MODELS + stale);
+        BufferedImage image = ImageIO.read(atlasFile);
+        int[] bakedAtlas = image.getRGB(0, 0, size, size, null, 0, size);
+        int off = 0;
+        for (int i = 0; i < atlas.length; i++) {
+            for (int shift = 0; shift < 32; shift += 8) {
+                if (Math.abs((atlas[i] >>> shift & 255) - (bakedAtlas[i] >>> shift & 255)) > 2) {
+                    off++;
+                    break;
+                }
+            }
+        }
+        assertTrue(off < atlas.length / 500, CosmeticExport.ATLAS + stale);
     }
 
     @Test

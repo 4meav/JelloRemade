@@ -138,7 +138,7 @@ public class JelloMainMenu extends CustomGuiScreen {
             this.addToList(this.skinsButton = new TextButton(this, "skins", 296, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Skins", ResourceRegistry.JelloLightFont20));
             this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 366, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
             this.skinsButton.onClick((var1x, var2x) -> this.displayScreen(new SkinsScreen()));
-            this.wardrobeButton.onClick((var1x, var2x) -> this.displayScreen(new com.mentalfrostbyte.jello.cosmetics.WardrobeScreen()));
+            this.wardrobeButton.onClick((var1x, var2x) -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open());
         }
         this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
         this.quitButton.onClick((var1x, var2x) -> {

@@ -16,12 +16,14 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
+import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyPicker;
 import com.mentalfrostbyte.jello.gui.impl.others.AccountSorter;
 import com.mentalfrostbyte.jello.gui.impl.others.MicrosoftLoginFlow;
 import com.mentalfrostbyte.jello.managers.AccountManager;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.MicrosoftLogin;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.sorting.AccountCompareType;
+import com.mentalfrostbyte.jello.network.proxy.ProxyStore;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -35,6 +37,7 @@ import net.minecraft.client.multiplayer.ServerList;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class AltManagerScreen extends Screen {
@@ -58,6 +61,10 @@ public class AltManagerScreen extends Screen {
     private AccountCompareType accountSortType = AccountCompareType.DateAdded;
     private String accountFilter = "";
     private final TextField searchBox;
+    /** b5-proxy (board 03): the account's proxy menu, opened from the field under the account's name. */
+    private final ProxyPicker proxyPicker = new ProxyPicker();
+    private int mouseX;
+    private int mouseY;
 
     public static AltManagerScreen instance;
 
@@ -424,6 +431,53 @@ public class AltManagerScreen extends Screen {
         this.method13367();
         this.drawTitle();
         super.draw(partialTicks);
+        this.info.setPickerOpen(this.proxyPicker.isOpen());
+        this.proxyPicker.draw(this.mouseX, this.mouseY, 1.0F);
+    }
+
+    @Override
+    public void updatePanelDimensions(int mouseX, int mouseY) {
+        super.updatePanelDimensions(mouseX, mouseY);
+        this.mouseX = mouseX;
+        this.mouseY = mouseY;
+    }
+
+    @Override
+    public boolean onClick(int mouseX, int mouseY, int mouseButton) {
+        if (this.proxyPicker.click(mouseX, mouseY)) {
+            return true;
+        }
+        float[] field = this.info.proxyField();
+        if (mouseButton == 0 && field != null && !this.alertShowing()
+                && mouseX >= field[0] && mouseX < field[0] + field[2] && mouseY >= field[1] && mouseY < field[1] + field[3]) {
+            this.openProxyPicker(field);
+            return true;
+        }
+        return super.onClick(mouseX, mouseY, mouseButton);
+    }
+
+    private boolean alertShowing() {
+        return this.loginDialog != null && this.loginDialog.isHovered() || this.deleteAlert != null && this.deleteAlert.isHovered()
+                || this.microsoftAlert != null && this.microsoftAlert.isHovered();
+    }
+
+    /** No proxy, each proxy, Manage proxies…; opens under the field, or over it when there is no room below. */
+    private void openProxyPicker(float[] field) {
+        UUID uuid = Info.uuid(this.info.account());
+        if (uuid == null) {
+            return;
+        }
+        ProxyStore store = ProxyStore.get();
+        String chosen = store.accountProxy(uuid);
+        List<ProxyPicker.Item> items = new ArrayList<>();
+        items.add(ProxyPicker.Item.of(com.mentalfrostbyte.jello.i18n.JelloText.t("proxy.ui.none", "No proxy"),
+                com.mentalfrostbyte.jello.i18n.JelloText.t("proxy.ui.direct", "connect directly"), chosen == null,
+                () -> store.setAccountProxy(uuid, null)));
+        ProxyPicker.addProxies(items, chosen, id -> store.setAccountProxy(uuid, id));
+        float h = ProxyPicker.height(null, items);
+        float below = field[1] + field[3] + 6;
+        float y = below + h <= this.heightA - 10 ? below : Math.max(10, field[1] - 6 - h);
+        this.proxyPicker.open(field[0], y, field[2], null, items);
     }
 
     private void drawTitle() {
@@ -524,6 +578,10 @@ public class AltManagerScreen extends Screen {
 
     @Override
     public void keyPressed(int keyCode) {
+        if (keyCode == 256 && this.proxyPicker.isOpen()) {
+            this.proxyPicker.close();
+            return;
+        }
         super.keyPressed(keyCode);
         if (keyCode == 256) {
             if (this.microsoftLogin != null) {

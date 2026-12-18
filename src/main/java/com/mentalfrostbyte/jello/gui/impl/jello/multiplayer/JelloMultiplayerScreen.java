@@ -46,6 +46,11 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyChoices;
+import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyPicker;
+import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyUi;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.proxy.ProxyStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -207,6 +212,22 @@ public class JelloMultiplayerScreen extends Screen {
     private String versionNote = "";
     private @Nullable String viaBanLine;
 
+    /** b5-proxy (board 04): the proxy menu, from the panel's Proxy field or the direct-connect chip. */
+    private final ProxyPicker proxyPicker = new ProxyPicker();
+    private boolean proxyFromChip;
+    /** The panel's Proxy field; proxyY is -1 when not drawn. */
+    private int proxyX;
+    private int proxyY = -1;
+    private int proxyW;
+    /** The direct-connect chip; chipY is -1 when not drawn. */
+    private int chipX1;
+    private int chipX2;
+    private int chipY = -1;
+    /** Room the direct-connect chip takes from the address field. */
+    private static final int DIRECT_CHIP_ROOM = 200;
+    private static final int PROXY_FIELD_H = 46;
+    private static final int CHIP_H = 30;
+
     /** "Show allowed mods" under a server on file, in Jello Legit; -1 when not drawn. */
     private int rulesX1;
     private int rulesX2;
@@ -304,12 +325,12 @@ public class JelloMultiplayerScreen extends Screen {
         add.onClick((screen, button) -> this.showAdd());
         String hint = DIRECT_HINTS[DIRECT_HINTS.length - 1];
         for (String candidate : DIRECT_HINTS) {
-            if (GuiUx.width(Fonts.TAB, candidate) <= this.listW - 200 - 12) {
+            if (GuiUx.width(Fonts.TAB, candidate) <= this.listW - 200 - DIRECT_CHIP_ROOM - 12) {
                 hint = candidate;
                 break;
             }
         }
-        this.addToList(this.direct = new TextField(this, "direct", this.listX + 14, this.directY + 9, this.listW - 200, 32,
+        this.addToList(this.direct = new TextField(this, "direct", this.listX + 14, this.directY + 9, this.listW - 200 - DIRECT_CHIP_ROOM, 32,
                 TextField.field20741, "", hint, Fonts.TAB));
         this.direct.setFont(Fonts.TAB);
         this.direct.setRoundedThingy(false);
@@ -907,6 +928,9 @@ public class JelloMultiplayerScreen extends Screen {
             return;
         }
         boolean moved = !ip.equals(entry.data.ip);
+        if (moved) {
+            ProxyStore.get().moveServer(entry.data.ip, ip);
+        }
         entry.data.name = name.isEmpty() ? ip : name;
         entry.data.ip = ip;
         this.servers.save();
@@ -1056,6 +1080,9 @@ public class JelloMultiplayerScreen extends Screen {
 
     @Override
     public boolean onClick(int mouseX, int mouseY, int mouseButton) {
+        if (this.proxyPicker.click(mouseX, mouseY)) {
+            return true;
+        }
         if (this.portal != null && mouseButton == 0 && !this.dialogOpen() && this.portal.click(mouseX, mouseY)) {
             return true;
         }
@@ -1083,6 +1110,16 @@ public class JelloMultiplayerScreen extends Screen {
     }
 
     private boolean press(int x, int y) {
+        // The proxy pickers (board 04).
+        if (this.proxyY >= 0 && this.selected != null && x >= this.proxyX && x <= this.proxyX + this.proxyW && y >= this.proxyY
+                && y <= this.proxyY + PROXY_FIELD_H) {
+            this.openServerProxies(this.selected);
+            return true;
+        }
+        if (this.chipY >= 0 && x >= this.chipX1 && x <= this.chipX2 && y >= this.chipY && y <= this.chipY + CHIP_H) {
+            this.openDirectProxies();
+            return true;
+        }
         // Tabs.
         if (y >= TABS_Y - 4 && y <= TABS_Y + 32) {
             int tx = this.listX;
@@ -1214,6 +1251,10 @@ public class JelloMultiplayerScreen extends Screen {
 
     @Override
     public void keyPressed(int keyCode) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.proxyPicker.isOpen()) {
+            this.proxyPicker.close();
+            return;
+        }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.portal != null && this.portal.isOpen()) {
             this.portal.close();
             return;
@@ -1315,7 +1356,38 @@ public class JelloMultiplayerScreen extends Screen {
         if (this.portal != null) {
             this.portal.drawList(this.mouseX, this.mouseY);
         }
+        if (this.dialogOpen()) {
+            this.proxyPicker.close();
+        }
+        this.proxyPicker.draw(this.mouseX, this.mouseY, 1.0F);
         super.draw(partialTicks);
+    }
+
+    /** The panel's menu: under the field, or over it when there is no room below. */
+    private void openServerProxies(ServerEntry entry) {
+        String title = ProxyChoices.menuTitle(entry.name);
+        List<ProxyPicker.Item> items = ProxyChoices.items(entry.data.ip, entry.data.isLan());
+        float h = ProxyPicker.height(title, items);
+        float below = this.proxyY + PROXY_FIELD_H + 6;
+        float y = below + h <= this.getHeightA() - 10 ? below : Math.max(10, this.proxyY - 6 - h);
+        this.proxyFromChip = false;
+        this.proxyPicker.open(this.proxyX, y, this.proxyW, title, items);
+    }
+
+    /** The direct-connect chip's menu, over the bar; the pick is kept for the typed address. */
+    private void openDirectProxies() {
+        String address = this.direct.getText() == null ? "" : this.direct.getText().trim();
+        if (address.isEmpty() || !ServerAddress.isValidAddress(address)) {
+            this.notice(JelloText.t("proxy.ui.typeFirst", "Type an address first: the proxy choice is kept for it"));
+            return;
+        }
+        String title = ProxyChoices.menuTitle(address);
+        List<ProxyPicker.Item> items = ProxyChoices.items(address, false);
+        float w = Math.min(420, this.listW);
+        float x = Math.max(this.listX, this.chipX2 - w);
+        float y = Math.max(10, this.chipY - 8 - ProxyPicker.height(title, items));
+        this.proxyFromChip = true;
+        this.proxyPicker.open(x, y, w, title, items);
     }
 
     private void drawBackground() {
@@ -1451,6 +1523,22 @@ public class JelloMultiplayerScreen extends Screen {
                 UxRender.round(chipX, y + 27, chipW, 21, 6, CHIP);
                 GuiUx.text(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
                 chipX += chipW + 8;
+            }
+        }
+        // b5-proxy (board 04): "via Office HTTP" / "no proxy" when the server has its own choice, after the second line,
+        // or after the name when that line is full.
+        ProxyChoices.Tag tag = ProxyChoices.cardTag(e.data.ip);
+        if (tag != null) {
+            String line = offline ? e.cardDetail : e.cardMotd;
+            int statusLeft = x + w - 23 - (offline ? GuiUx.width(Fonts.BODY, "Retry") : 0) - GuiUx.width(Fonts.BODY, e.statusText) - 26;
+            float th = 22;
+            float tw = ProxyUi.tagWidth(Fonts.SMALL, th, tag.text());
+            int lineX = x + 107 + (line == null || line.isEmpty() ? 0 : GuiUx.width(Fonts.BODY, line) + 14);
+            if (lineX + tw <= statusLeft) {
+                ProxyUi.tag(Fonts.SMALL, lineX, y + 60 + (Fonts.BODY.getHeight() - th) / 2.0F, th, tag.text(), tag.proxy(), offline ? 0.8F : 1.0F);
+            } else if (chipX + tw <= countLeft - 16) {
+                ProxyUi.tag(Fonts.SMALL, chipX, y + 26.5F, th, tag.text(), tag.proxy(), offline ? 0.8F : 1.0F);
+                chipX += Math.round(tw) + 8;
             }
         }
         this.drawRulesPill(e, chipX, y + 27, countLeft - 16, offline ? 0.55F : 1.0F);
@@ -1593,6 +1681,32 @@ public class JelloMultiplayerScreen extends Screen {
         UxRender.line(right - 12, y + 30, right - 8, y + 26, 1.4F, ACCENT, false);
         UxRender.line(right - 12, y + 30, right - 8, y + 34, 1.4F, ACCENT, false);
         GuiUx.text(Fonts.BODY, right - 20 - lw, y + 15, label, ACCENT);
+        this.drawDirectChip(right - 20 - lw - 16, y + (h - CHIP_H) / 2);
+    }
+
+    /** "Account's proxy ⌄" left of "Direct connect": the proxy for the address typed (board 04). */
+    private void drawDirectChip(int right, int y) {
+        String address = this.direct.getText() == null ? "" : this.direct.getText().trim();
+        ProxyChoices.Field chip = ProxyChoices.chip(address);
+        float icon = CHIP_H * 0.5F;
+        float chevron = 8;
+        float textW = GuiUx.width(Fonts.SMALL, chip.label());
+        int w = Math.round(12 + icon + 6 + textW + 8 + chevron + 12);
+        int x = right - w;
+        boolean usable = !address.isEmpty();
+        boolean open = this.proxyPicker.isOpen() && this.proxyFromChip;
+        boolean over = usable && this.mouseX >= x && this.mouseX <= right && this.mouseY >= y && this.mouseY <= y + CHIP_H && !this.dialogOpen();
+        float alpha = usable ? 1.0F : 0.6F;
+        UxRender.round(x, y, w, CHIP_H, ProxyUi.pill(CHIP_H), RenderUtil2.applyAlpha(over || open ? 0xFFE9EBEF : ProxyUi.FIELD, alpha));
+        if (open) {
+            UxRender.roundStroke(x, y, w, CHIP_H, ProxyUi.pill(CHIP_H), 1.5F, ACCENT);
+        }
+        ProxyUi.relay(x + 12 + icon / 2.0F, y + CHIP_H / 2.0F, icon, RenderUtil2.applyAlpha(chip.proxy() ? ACCENT : ProxyUi.GREY, alpha));
+        GuiUx.text(Fonts.SMALL, x + 12 + icon + 6, y + (CHIP_H - Fonts.SMALL.getHeight()) / 2.0F, chip.label(), RenderUtil2.applyAlpha(INK, alpha));
+        ProxyUi.chevronDown(x + w - 12 - chevron / 2.0F, y + CHIP_H / 2.0F, chevron, RenderUtil2.applyAlpha(GREY, alpha));
+        this.chipX1 = x;
+        this.chipX2 = right;
+        this.chipY = y;
     }
 
     private void drawPanel() {
@@ -1605,6 +1719,7 @@ public class JelloMultiplayerScreen extends Screen {
         this.joinY = -1;
         this.packY = -1;
         this.rulesY = -1;
+        this.proxyY = -1;
         if (e == null) {
             String text = "Select a server";
             GuiUx.text(Fonts.TAB, x + (w - GuiUx.width(Fonts.TAB, text)) / 2.0F, y + this.panelH / 2.0F - 12, text, GREY);
@@ -1719,6 +1834,17 @@ public class JelloMultiplayerScreen extends Screen {
         boolean overPack = e.saved && this.mouseX >= this.packX1 && this.mouseX <= this.packX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
         this.text(lx, cy, e.packLabel, overPack ? ACCENT : INK);
         cy += 28;
+        // The proxy for this address (board 04): the account's by default, or this server's own choice.
+        GuiUx.text(Fonts.BODY, inner, cy + 4, JelloText.t("proxy.ui.proxy", "Proxy"), INK);
+        cy += 32;
+        ProxyChoices.Field proxy = ProxyChoices.field(e.data.ip, e.data.isLan());
+        this.proxyX = inner;
+        // clickable only when the panel shows all of it (a short window clips this part of the panel)
+        this.proxyY = cy + PROXY_FIELD_H <= contentBottom ? cy : -1;
+        this.proxyW = innerW;
+        ProxyPicker.field(inner, cy, innerW, PROXY_FIELD_H, proxy.label(), proxy.hint(), this.proxyPicker.isOpen() && !this.proxyFromChip,
+                proxy.proxy(), 1.0F);
+        cy += PROXY_FIELD_H + 22;
         this.updateVersionLine(e, innerW);
         if (this.portal != null) {
             // The Jello Portal's version, or the one pinned to this server in ViaFabricPlus' server settings.

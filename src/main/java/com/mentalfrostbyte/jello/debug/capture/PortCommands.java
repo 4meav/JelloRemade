@@ -157,13 +157,20 @@ final class PortCommands {
                 ProfileManager profiles = ProfileManager.current();
                 profiles.duplicateConfig(profiles.getCurrentConfig());
             }
-            case "screen" -> SigmaScreenHost.open(screen(arg));
+            case "screen" -> {
+                if (arg.equals("wardrobe")) {
+                    WardrobeScreen.open();
+                } else {
+                    SigmaScreenHost.open(screen(arg));
+                }
+            }
             case "servers" -> servers(arg);
             case "rules" -> com.mentalfrostbyte.jello.network.ServerLocks.devJoin(arg.equals("off") ? null : arg);
             case "serverrules" -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(
                     new com.mentalfrostbyte.jello.network.ui.ServerRulesScreen(arg.isBlank() ? null : arg,
                             net.minecraft.client.Minecraft.getInstance().gui.screen()));
             case "fixture" -> fixture(arg);
+            case "proxy" -> com.mentalfrostbyte.jello.network.proxy.ProxyCapture.run(arg);
             case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "spotify" -> SpotifyCaptures.run(arg); // b5-spotify: the demo Spotify account and its states
@@ -447,7 +454,6 @@ final class PortCommands {
             case "stats" -> new StatsScreen();
             case "screenshots" -> new ScreenshotsScreen();
             case "quickplay" -> new QuickplayScreen();
-            case "wardrobe" -> new WardrobeScreen();
             case "emotes" -> new EmoteWheelScreen();
             case "placeholder" -> new PlaceholderScreen("Jello Maps");
             default -> throw new UnsupportedOperationException("screen " + name);

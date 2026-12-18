@@ -76,6 +76,10 @@ public final class AiHudCard {
     }
 
     public static int height(AiHudWords.Card c) {
+        if (c.route()) {
+            return AiRouteCard.height(AiRouteCard.model());
+        }
+
         int small = HudUx.height(SMALL);
         int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small;
         if (c.fraction() >= 0) {
@@ -111,6 +115,11 @@ public final class AiHudCard {
 
     /** Draws the card at the origin; call inside {@link HudUx#frame}. */
     public static void draw(AiHudWords.Card card, AiStatus status, float alpha) {
+        if (card.route()) {
+            AiRouteCard.draw(AiRouteCard.model(), alpha);
+            return;
+        }
+
         Ui6Canvas c = HudUx.canvas();
         int h = height(card);
         int color = color(card.tone());

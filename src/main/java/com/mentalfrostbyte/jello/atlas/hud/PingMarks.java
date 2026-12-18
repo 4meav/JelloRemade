@@ -5,6 +5,13 @@ import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.PingBadge;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.party.PartyHud;
+import com.mentalfrostbyte.jello.hud.party.PingFeed;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ping.PingKind;
 import com.mentalfrostbyte.jello.network.ping.PingOptions;
@@ -433,6 +440,10 @@ final class PingMarks {
         off.sort(Comparator.comparingDouble(s -> s.distance));
         float w = projection.width();
         float h = projection.height();
+        List<float[]> panels = panels(w / Math.max(1, HudState.width()));
+        float size = BADGE * PingOptions.size().scale;
+        // how far an arrow reaches up or down: its badge and the distance above or under it
+        float reach = (size / 2.0F + 8.0F + 20.0F) * BOARD + 4.0F;
         float[] point = new float[2];
         List<float[]> taken = new ArrayList<>();
         for (Placed s : off) {
@@ -443,15 +454,61 @@ final class PingMarks {
             if (behindYou) {
                 dir[1] = Math.abs(dir[1]); // what is behind you comes round the bottom (board 04)
             }
-            float[] at = spot(dir[0], dir[1], w, h);
+            String text = arrowText(s, behindYou);
+            // how far it reaches sideways: the badge with its chevron, or its distance if wider
+            float half = Math.max(size / 2.0F + 20.0F, (HudStyle.medium().width(text, 14.0F) + 14.0F) / 2.0F) * BOARD + 6.0F;
+            float[] at = clear(spot(dir[0], dir[1], w, h), panels, half, reach, w);
             double base = Math.atan2(dir[1], dir[0]);
             for (int i = 1; i <= 12 && clash(at, taken); i++) {
                 double a = base + Math.toRadians(7.0 * ((i + 1) / 2) * (i % 2 == 0 ? -1 : 1));
-                at = spot((float) Math.cos(a), (float) Math.sin(a), w, h);
+                at = clear(spot((float) Math.cos(a), (float) Math.sin(a), w, h), panels, half, reach, w);
             }
             taken.add(at);
-            arrow(p, s, dir, at[0], at[1], behindYou, w, h);
+            arrow(p, s, dir, at[0], at[1], text, w, h);
         }
+    }
+
+    /** The party list and the ping feed while they show, painter units: arrows never cover them. */
+    private static List<float[]> panels(float k) {
+        List<float[]> out = new ArrayList<>();
+        if (PartyHud.shownNow()) {
+            panel(out, PartyHud.ID, k);
+        }
+        if (PingFeed.shownNow()) {
+            panel(out, PingFeed.ID, k);
+        }
+        return out;
+    }
+
+    private static void panel(List<float[]> out, String id, float k) {
+        SigmaHudElement element = HudRegistry.get(id);
+        if (element == null) {
+            return;
+        }
+        HudLayout layout = HudLayoutStore.get(element);
+        SigmaHudElement.Size size = element.size();
+        float x = layout.resolveX(HudState.width(), size.width());
+        float y = layout.resolveY(HudState.height(), size.height());
+        out.add(new float[]{x * k, y * k, (x + size.width() * layout.scale()) * k, (y + size.height() * layout.scale()) * k});
+    }
+
+    /** An arrow that would cover a panel moves beside it, on the side towards the middle of the screen. */
+    private static float[] clear(float[] at, List<float[]> panels, float half, float reach, float w) {
+        for (float[] r : panels) {
+            if (at[0] + half > r[0] && at[0] - half < r[2] && at[1] + reach > r[1] && at[1] - reach < r[3]) {
+                at[0] = (r[0] + r[2]) / 2.0F < w / 2.0F ? r[2] + half : r[0] - half;
+            }
+        }
+        return at;
+    }
+
+    /** The arrow's distance, with who for Danger and Help, or "behind you". */
+    private static String arrowText(Placed s, boolean behindYou) {
+        String text = PingText.distance(s.distance, s.past);
+        if (s.mark.kind() == PingKind.DANGER || s.mark.kind() == PingKind.HELP) {
+            return text + " · " + s.mark.who();
+        }
+        return behindYou ? text + " · " + JelloText.t("orbit.ping.behind_you", "behind you") : text;
     }
 
     /** Where an arrow pointing (dx, dy) sits: on the oval round the crosshair, or at the screen edge. */
@@ -477,7 +534,7 @@ final class PingMarks {
     }
 
     /** A ping off screen: its badge at (x, y), a chevron pointing the way {@code dir} says, and its distance. */
-    private static void arrow(HudPainter p, Placed s, float[] dir, float x, float y, boolean behindYou, float w, float h) {
+    private static void arrow(HudPainter p, Placed s, float[] dir, float x, float y, String text, float w, float h) {
         float size = BADGE * PingOptions.size().scale;
         Ui6Canvas c = p.canvas();
         p.push();
@@ -496,12 +553,6 @@ final class PingMarks {
                 tipX - ux * arm + uy * arm, tipY - uy * arm - ux * arm};
         p.stroke(chevron, 3, 3.5F, s.mark.color(), false);
 
-        String text = PingText.distance(s.distance, s.past);
-        if (s.mark.kind() == PingKind.DANGER || s.mark.kind() == PingKind.HELP) {
-            text += " · " + s.mark.who();
-        } else if (behindYou) {
-            text += " · " + JelloText.t("orbit.ping.behind_you", "behind you");
-        }
         // the distance stays on screen at the edges
         float half = (HudStyle.medium().width(text, 14.0F) + 14.0F) * BOARD / 2.0F + 6.0F;
         float chipX = Math.max(half, Math.min(w - half, x));

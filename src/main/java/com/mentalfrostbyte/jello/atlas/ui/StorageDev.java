@@ -126,9 +126,13 @@ final class StorageDev {
             case "fake-world" -> fakeWorld(atlas, a[2], a[3].replace('_', ' '), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
             case "worlds" -> StorageView.of(screen(mc)).showWorlds();
             case "sheet" -> {
-                // sheet clear <folder>: the approved Clear-map sheet (board 02)
-                return StorageView.of(screen(mc)).showClearSheet(a[3]);
+                // sheet clear <folder> (board 02), or sheet forget | off | old (board 03)
+                if (a[2].equals("clear")) {
+                    return StorageView.of(screen(mc)).showClearSheet(a[3]);
+                }
+                StorageView.of(screen(mc)).showSheet(a[2]);
             }
+            case "close-sheet" -> StorageView.of(screen(mc)).closeSheet();
             default -> throw new UnsupportedOperationException("atlas storage " + a[1]);
         }
         return true;

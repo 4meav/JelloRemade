@@ -21,7 +21,9 @@ run 300
 ui6 type mc.hypixel.net
 ui6 key 40
 run 600
-mouse 830 507
+# "+ Add" on You die (the card sits higher since Share a profile came in), then Fly: the menu's second row, under
+# EntityCulling, which is on by default
+mouse 835 478
 run 300
 ui6 click
 run 500

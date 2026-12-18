@@ -1,0 +1,72 @@
+# Elytra Autopilot round 2 (beta 5 elytra lane): the E1 Profile card and the sky ribbon on a real trip. The same trip
+# as b5-elytra.txt (seed 20261217, from 0 0 to 1300 400, elytra, 64 rockets, a spare elytra): frames at take-off,
+# climb, cruise, the HUD editor with the card, the approach and the landing.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-elytra-r2.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_weather false
+cmd /gamerule advance_time false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+cmd /item replace entity @s hotbar.8 with minecraft:elytra
+cmd /scoreboard objectives add damage minecraft.custom:minecraft.damage_taken "Damage taken"
+cmd /scoreboard players set @s damage 0
+cmd /scoreboard objectives setdisplay sidebar damage
+sleep-real 3000
+setting Elytra Autopilot|Target|1300 400
+enable Elytra Autopilot
+log fly started
+sleep-real 2500
+frames 2
+capture r2_01_takeoff
+sleep-real 4000
+frames 2
+capture r2_02_climb
+sleep-real 7000
+frames 2
+capture r2_03_cruise
+sleep-real 11000
+frames 2
+capture r2_06_cruise
+ui6 editor
+frames 6
+capture r2_07_editor
+ui6 key 41
+frames 4
+sleep-real 12000
+frames 2
+capture r2_08
+sleep-real 12000
+frames 2
+capture r2_09
+sleep-real 10000
+frames 2
+capture r2_10
+sleep-real 8000
+frames 2
+capture r2_11
+sleep-real 8000
+frames 2
+capture r2_12
+sleep-real 8000
+frames 2
+capture r2_13
+sleep-real 8000
+frames 2
+capture r2_14
+sleep-real 8000
+frames 2
+capture r2_15
+debug on
+frames 4
+capture r2_16_f3
+quit

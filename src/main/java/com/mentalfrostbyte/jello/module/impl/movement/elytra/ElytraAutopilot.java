@@ -2,13 +2,16 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.ElytraSettings;
 import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.gui.impl.others.ChatUtil;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
@@ -59,6 +62,8 @@ public class ElytraAutopilot extends Module {
     private static final long LEVEL_MS = 500L;
     /** Out of the water this long (not just bobbing clear of it at the surface) ends keeping you afloat. */
     private static final int DRY_TICKS = 20;
+    /** After a touchdown on land, a slide into water this soon after still keeps you afloat. */
+    private static final int WATCH_TICKS = 100;
 
     private final InputSetting target;
     private final NumberSetting<Float> cruiseHeight;
@@ -67,6 +72,7 @@ public class ElytraAutopilot extends Module {
     private final BooleanSetting swapSpare;
     private final NumberSetting<Float> landBelow;
     private final ModeSetting nether;
+    private final PanelSettings settings;
 
     /** Where {@link #start} asked to go; used by the next {@link #onEnable()} instead of the Target setting. */
     private @Nullable Destination pending;
@@ -75,6 +81,8 @@ public class ElytraAutopilot extends Module {
     private @Nullable Settle settle;
     /** The flight for drawing, rebuilt each tick ({@link ElytraFlight#view()}). */
     private FlightView view = FlightView.NONE;
+    /** The sky ribbon's course for {@link #view}, made once a tick; null when nothing flies. */
+    private SkyRibbon.@Nullable Plan ribbon;
 
     /** Where to fly: the column {@code (x, z)}, named {@code label} for messages. */
     public record Destination(double x, double z, String label) {
@@ -96,6 +104,7 @@ public class ElytraAutopilot extends Module {
         boolean jump;
         FlightPilot.Note shownNote = FlightPilot.Note.NONE;
         boolean toldOutOfRockets;
+        final RoughRockets.Tracker rough = new RoughRockets.Tracker();
         boolean toldWaiting;
 
         Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
@@ -120,6 +129,9 @@ public class ElytraAutopilot extends Module {
         /** Ticks in a row out of the water. */
         int dryTicks;
         boolean levelling = true;
+        /** Landed on land and not yet at rest: a slide or fall into water turns {@link #afloat} on. */
+        boolean watching;
+        int ticks;
         final float fromPitch;
         final long start = Util.getMillis();
         /** The look this module set last, to tell a mouse turn from its own. */
@@ -129,6 +141,7 @@ public class ElytraAutopilot extends Module {
         Settle(ClientLevel level, boolean afloat, float pitch, float yaw) {
             this.level = level;
             this.afloat = afloat;
+            this.watching = !afloat;
             this.fromPitch = this.setPitch = pitch;
             this.setYaw = yaw;
         }
@@ -142,18 +155,29 @@ public class ElytraAutopilot extends Module {
                 JelloText.t("elytra.setting.pick", "Puts the next waypoint of this dimension in Target"),
                 JelloText.t("elytra.setting.pick.button", "Next waypoint"), this::pickWaypoint));
         this.registerSetting(this.cruiseHeight = new NumberSetting<>("Cruise height",
-                JelloText.t("elytra.setting.cruise", "Blocks above the highest ground ahead"), 40.0F, 20.0F, 120.0F, 5.0F));
+                JelloText.t("elytra.setting.cruise", "Blocks above the highest ground ahead"), ElytraSettings.CRUISE_HEIGHT.byDefault(),
+                ElytraSettings.CRUISE_HEIGHT.min(), ElytraSettings.CRUISE_HEIGHT.max(), ElytraSettings.CRUISE_HEIGHT.step()));
         this.registerSetting(this.fireworks = new BooleanSetting("Allow fireworks",
-                JelloText.t("elytra.setting.fireworks", "Climb and keep speed with plain rockets from your offhand or hotbar"), true));
+                JelloText.t("elytra.setting.fireworks", "Climb and keep speed with plain rockets from your offhand or hotbar"),
+                ElytraSettings.ALLOW_FIREWORKS));
         this.registerSetting(this.keepSpare = new NumberSetting<>("Keep spare",
-                JelloText.t("elytra.setting.spare", "Rockets kept back for pulling up and emergencies"), 4.0F, 0.0F, 16.0F, 1.0F));
+                JelloText.t("elytra.setting.spare", "Rockets kept back for pulling up and emergencies"), ElytraSettings.KEEP_SPARE.byDefault(),
+                ElytraSettings.KEEP_SPARE.min(), ElytraSettings.KEEP_SPARE.max(), ElytraSettings.KEEP_SPARE.step()));
         this.registerSetting(this.swapSpare = new BooleanSetting("Swap spare elytra",
-                JelloText.t("elytra.setting.swap", "Puts on a fresher elytra from your inventory before landing for wear"), true));
+                JelloText.t("elytra.setting.swap", "Puts on a fresher elytra from your inventory before landing for wear"),
+                ElytraSettings.SWAP_SPARE_ELYTRA));
         this.registerSetting(this.landBelow = new NumberSetting<>("Land below",
-                JelloText.t("elytra.setting.land", "Lands when the elytra has this many seconds of gliding left"), 20.0F, 5.0F, 100.0F, 1.0F));
+                JelloText.t("elytra.setting.land", "Lands when the elytra has this many seconds of gliding left"), ElytraSettings.LAND_BELOW.byDefault(),
+                ElytraSettings.LAND_BELOW.min(), ElytraSettings.LAND_BELOW.max(), ElytraSettings.LAND_BELOW.step()));
         this.registerSetting(this.nether = new ModeSetting("Nether",
-                JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), 1, "Refuse", "Above roof only"));
+                JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), ElytraSettings.NETHER.ordinal(),
+                "Refuse", "Above roof only"));
+        // the same six for the Elytra section of Jello AI Settings (the modes above are ElytraSettings.Nether's, in order)
+        this.settings = new PanelSettings(this.cruiseHeight, this.fireworks, this.keepSpare, this.swapSpare, this.landBelow,
+                this.nether);
         registerCommand();
+        HudRegistry.register(new FlightCard(this));
+        SkyRibbon.install(this);
         // "Fly there" on Jello AI's Go to; the adapter finds this module on each call, so one install is enough
         ElytraFlight.install(AutopilotFlight.INSTANCE);
     }
@@ -164,6 +188,11 @@ public class ElytraAutopilot extends Module {
         if (commands != null && commands.commands.stream().noneMatch(command -> command instanceof FlyCommand)) {
             commands.register(new FlyCommand());
         }
+    }
+
+    /** The six flight settings for {@link ElytraFlight#settings()}. */
+    ElytraSettings settings() {
+        return this.settings;
     }
 
     // ---- starting and stopping ------------------------------------------------------------------------------------
@@ -310,6 +339,7 @@ public class ElytraAutopilot extends Module {
         Flight flight = this.flight;
         this.flight = null;
         this.view = FlightView.NONE;
+        this.ribbon = null;
         if (flight != null && flight.pausedElytraFly) {
             ElytraFly elytraFly = module(ElytraFly.class);
             if (elytraFly != null && !elytraFly.isEnabled()) {
@@ -373,7 +403,8 @@ public class ElytraAutopilot extends Module {
             ElytraGear.fireRocket(mc);
         }
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
-                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player));
+                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player), flight.rough);
+        this.ribbon = SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ());
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
             this.finish(player, flight);
@@ -393,6 +424,18 @@ public class ElytraAutopilot extends Module {
         if (player == null || mc.level != settle.level || !player.isAlive() || player.isPassenger()) {
             settle.afloat = false;
             settle.levelling = false;
+            settle.watching = false;
+        } else if (settle.watching) {
+            // landed at the water's edge: the run-out can carry you in, and nobody is at the keys to swim
+            settle.ticks++;
+            if (player.isInWater()) {
+                settle.watching = false;
+                settle.afloat = true;
+                settle.dryTicks = 0;
+                this.tell(JelloText.t("elytra.done.slid", "In the water: keeping you afloat until you move"));
+            } else if (settle.ticks > WATCH_TICKS || player.onGround() && player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4) {
+                settle.watching = false;
+            }
         } else if (settle.afloat) {
             // jump held at the surface bobs you clear of the water now and then; ashore is on dry ground, or out for a while
             settle.dryTicks = player.isInWater() ? 0 : settle.dryTicks + 1;
@@ -400,7 +443,7 @@ public class ElytraAutopilot extends Module {
                 settle.afloat = false;
             }
         }
-        if (!settle.afloat && !settle.levelling) {
+        if (!settle.afloat && !settle.levelling && !settle.watching) {
             this.settle = null;
             this.setState(false);
         }
@@ -431,6 +474,10 @@ public class ElytraAutopilot extends Module {
         Flight flight = this.flight;
         Settle settle = this.settle;
         if (flight == null) {
+            if (settle != null && settle.watching && (event.forward != 0.0F || event.strafe != 0.0F || event.jumping || event.sneaking)) {
+                // the player moves after a touchdown on land: they are at the keys
+                settle.watching = false;
+            }
             if (settle != null && settle.afloat) {
                 if (event.forward != 0.0F || event.strafe != 0.0F || event.jumping || event.sneaking) {
                     // the player moves: they swim from here
@@ -548,6 +595,17 @@ public class ElytraAutopilot extends Module {
     }
 
     /** The flight for drawing; {@link FlightView#NONE} when not flying. */
+    /** The sky ribbon's course, or null when nothing flies. */
+    SkyRibbon.@Nullable Plan ribbon() {
+        return this.ribbon;
+    }
+
+    /** The sky ribbon's words in the world ("Not loaded past here", "Finding a spot"). */
+    @EventTarget
+    public void onLabels(EventRenderWorldLabels event) {
+        SkyRibbon.labels();
+    }
+
     public FlightView view() {
         return this.view;
     }
