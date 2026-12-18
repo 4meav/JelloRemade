@@ -23,6 +23,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * VisualRange (lane VISX): tells you when players come into or leave your render distance, in chat and as a Jello
@@ -130,7 +131,7 @@ public class VisualRange extends Module {
             MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + chatLine);
         }
         if (this.sound.getCurrentValue()) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING,
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING,
                     verb.equals("entered") ? 1.6F : 1.0F));
         }
     }

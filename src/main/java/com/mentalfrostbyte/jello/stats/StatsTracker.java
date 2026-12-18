@@ -564,11 +564,11 @@ public final class StatsTracker {
             if (entity == player) {
                 this.fromNetwork.add(() -> this.each(c -> c.totems++));
             }
-        } else if (event.getPacket() instanceof ClientboundTakeItemEntityPacket packet && packet.getPlayerId() == self) {
+        } else if (event.getPacket() instanceof ClientboundTakeItemEntityPacket packet && packet.playerId() == self) {
             ClientLevel level = mc.level;
-            Entity entity = level == null ? null : level.getEntity(packet.getItemId());
+            Entity entity = level == null ? null : level.getEntity(packet.itemId());
             if (entity instanceof ItemEntity) {
-                int amount = Math.max(1, packet.getAmount());
+                int amount = Math.max(1, packet.amount());
                 this.fromNetwork.add(() -> this.each(c -> c.pickedUp += amount));
             }
         } else if (event.getPacket() instanceof ClientboundPlayerCombatKillPacket packet && packet.playerId() == self) {

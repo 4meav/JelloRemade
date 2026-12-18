@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Waypoints and party members on the 1.16 compass (the Compass module), each at its bearing in a row under the strip's
@@ -95,8 +96,8 @@ public final class CompassMarks {
 
     /** The labels' own fade (Compass.draw): full in the middle, gone at the strip's ends. */
     private static float fade(float off) {
-        float in = Mth.clamp((off + 332.0F) / 300.0F, 0.0F, 1.0F);
-        float out = Mth.clamp((343.0F - off) / 300.0F, 0.0F, 1.0F);
+        float in = MthCompat.clamp((off + 332.0F) / 300.0F, 0.0F, 1.0F);
+        float out = MthCompat.clamp((343.0F - off) / 300.0F, 0.0F, 1.0F);
         return Math.min(in, out);
     }
 

@@ -40,8 +40,11 @@ pub mod rules {
     /// Once per 5 s, with a small burst.
     pub const PRESENCE_SET: Rule = rule("presence", 3, 15);
     pub const PARTY_POS: Rule = rule("pos", 3, 3);
-    pub const PING_BURST: Rule = rule("ping", 1, 2);
+    /// New pings: 3 in 3 s and 20 a minute.
+    pub const PING_BURST: Rule = rule("ping", 3, 3);
     pub const PING_MINUTE: Rule = rule("pingm", 20, 60);
+    /// Updates (tap twice), take-backs and On my way, apart from new pings.
+    pub const PING_UPDATE: Rule = rule("pingu", 10, 10);
     pub const EMOTE: Rule = rule("emote", 1, 3);
     pub const EMOTE_STOP: Rule = rule("emotestop", 1, 3);
     pub const WATCH: Rule = rule("watch", 2, 10);
@@ -105,5 +108,36 @@ impl Limiter {
             .lock()
             .unwrap()
             .retain(|_, b| now.duration_since(b.last) < b.rule.per);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn allowed(limiter: &Limiter, rule: Rule, key: &str, times: usize) -> usize {
+        (0..times).filter(|_| limiter.check(rule, key).is_ok()).count()
+    }
+
+    #[test]
+    fn new_pings_come_three_at_a_time() {
+        let limiter = Limiter::default();
+        assert_eq!(allowed(&limiter, rules::PING_BURST, "a", 5), 3);
+        let wait = limiter.check(rules::PING_BURST, "a").unwrap_err().retry_after_ms.unwrap();
+        assert!((900..=1_000).contains(&wait), "about a second for the next one, not {wait} ms");
+        assert_eq!(allowed(&limiter, rules::PING_BURST, "b", 5), 3, "per player");
+    }
+
+    #[test]
+    fn twenty_new_pings_a_minute() {
+        let limiter = Limiter::default();
+        assert_eq!(allowed(&limiter, rules::PING_MINUTE, "a", 25), 20);
+    }
+
+    #[test]
+    fn updates_and_take_backs_have_their_own_bucket() {
+        let limiter = Limiter::default();
+        assert_eq!(allowed(&limiter, rules::PING_BURST, "a", 3), 3);
+        assert_eq!(allowed(&limiter, rules::PING_UPDATE, "a", 12), 10);
     }
 }

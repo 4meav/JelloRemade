@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.legithud",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"LegitHudDebugColumnMixin",
 		"LegitHudDebugMixin",
 		"LegitHudMinecraftMixin",
 		"LegitHudMixin",

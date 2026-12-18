@@ -8,7 +8,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * World mode of the GL 1.x state machine: draws made inside {@code EventRender3D} go to the main render target, in
@@ -268,15 +269,16 @@ final class GlWorld {
                     }
 
                     pass = onMask
-                            ? RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma world mask", mask, Optional.empty())
+                            ? RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma world mask", RenderPassLayouts.COLOR_ONLY, mask, Optional.empty())
                             : RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma world (EventRender3D)",
+                                    main.hasDepth() ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY,
                                     main.getColorTextureView(), Optional.empty(), main.hasDepth() ? main.getDepthTextureView() : null, OptionalDouble.empty());
                     passOnMask = onMask;
                     RenderSystem.bindDefaultUniforms(pass);
                     pass.setUniform("DynamicTransforms", transforms);
                 }
 
-                pass.setPipeline(RenderSystem.getCompiledPipeline(draw.pipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(draw.pipeline, pass.activeSubpass()));
                 pass.setVertexBuffer(0, info.vertexBuffer().slice());
                 if (draw.view != null && draw.sampler != null) {
                     pass.setUniform("Sampler0", draw.view, draw.sampler);

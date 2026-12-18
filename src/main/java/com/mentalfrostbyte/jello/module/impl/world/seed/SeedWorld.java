@@ -22,13 +22,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.FeatureSorter;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseRouterData;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -200,15 +197,14 @@ public final class SeedWorld {
             return null;
         }
         ChunkGenerator generator = stem.generator();
-        RandomState randomState = generator instanceof NoiseBasedChunkGenerator noise
-                ? RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, noise.generatorSettings().value())
-                : RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, false, Blocks.STONE.defaultBlockState(), 63, NoiseRouterData.none());
+        DimensionType type = stem.type().value();
+        LevelHeightAccessor height = LevelHeightAccessor.create(type.minY(), type.height());
+        // 26.4: built the way ChunkMap builds the server's (noise settings, or the empty router for flat/debug worlds)
+        RandomState randomState = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, generator, height);
         ChunkGeneratorStructureState structureState = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed);
         // ChunkGenerator's own featuresPerStep, built the same way
         List<FeatureSorter.StepFeatureData> features = FeatureSorter.buildFeaturesPerStep(
                 List.copyOf(generator.getBiomeSource().possibleBiomes()), biome -> generator.getBiomeGenerationSettings(biome).features(), true);
-        DimensionType type = stem.type().value();
-        LevelHeightAccessor height = LevelHeightAccessor.create(type.minY(), type.height());
         return new Dimension(seed, level, registries, generator, randomState, structureState, features, height, height.getMinSectionY());
     }
 }

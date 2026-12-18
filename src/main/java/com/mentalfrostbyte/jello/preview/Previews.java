@@ -16,6 +16,7 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import com.mentalfrostbyte.compat.DyeCompat;
 
 /** Builds the {@link PreviewContent} for an item stack. */
 public final class Previews {
@@ -87,7 +88,7 @@ public final class Previews {
         if (Block.byItem(stack.getItem()) instanceof ShulkerBoxBlock box) {
             DyeColor color = box.getColor();
             if (color != null) {
-                return color.getTextureDiffuseColor() & 0xFFFFFF;
+                return DyeCompat.textureDiffuse(color) & 0xFFFFFF;
             }
         }
         return SHULKER_PURPLE;
