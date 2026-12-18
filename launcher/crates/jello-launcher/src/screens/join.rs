@@ -4,6 +4,7 @@ use crate::launcher::{Launcher, Screen};
 use crate::network::Cmd;
 use crate::screens::paper::{self, Pill};
 use crate::shell::{self, Wall};
+use jello_core::t;
 use jello_ui::style::BoxStyle;
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Id, Rect, TextStyle, Ui};
@@ -37,19 +38,19 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         let x = r.x + lw + pad;
         let w = r.right() - pad - x;
         let y = r.y + 30.0;
-        ui.text(Rect::new(x, y, w, 32.0), "Choose what you share", &TextStyle::new(26.0, paper::ink()).weight(300).ellipsis());
-        ui.text(Rect::new(x, y + 36.0, w, 20.0), "Change any of these later in Settings, Orbit.", &TextStyle::new(14.0, paper::muted()).ellipsis());
+        ui.text(Rect::new(x, y, w, 32.0), t!("join.title"), &TextStyle::new(26.0, paper::ink()).weight(300).ellipsis());
+        ui.text(Rect::new(x, y + 36.0, w, 20.0), t!("join.sub"), &TextStyle::new(14.0, paper::muted()).ellipsis());
         chip(l, ui, x + w, y, w, &s.account, &s.name);
 
         let bottom = r.bottom() - 28.0 - 48.0;
         let area = Rect::new(x, y + 70.0, w, bottom - 10.0 - (y + 70.0));
         let p = s.cfg.privacy;
         let rows: [(&str, &str, bool); 5] = [
-            ("Appear offline", "Friends see you as offline. You still see them.", p.appear_offline),
-            ("Show my server to friends", "Friends see server and dimension, never coordinates.", p.show_server),
-            ("Share my position with my party only", "Live position goes to party members and stops when you leave.", p.share_position),
-            ("Show my cosmetics to Jello users", "Wings, capes and emotes. Everyone else sees your normal skin.", p.show_cosmetics),
-            ("Cloud sync", "Sync settings, keybinds, HUD layouts and waypoints between PCs.", s.cfg.sync.enabled),
+            (t!("join.offline.title"), t!("join.offline.sub"), p.appear_offline),
+            (t!("join.server.title"), t!("join.server.sub"), p.show_server),
+            (t!("join.position.title"), t!("join.position.sub"), p.share_position),
+            (t!("join.cosmetics.title"), t!("join.cosmetics.sub"), p.show_cosmetics),
+            (t!("join.sync.title"), t!("join.sync.sub"), s.cfg.sync.enabled),
         ];
         let two = w >= 500.0;
         let stores_h = if two { 102.0 } else { 190.0 };
@@ -93,8 +94,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
             let boxr = Rect::new(x, y, w, stores_h);
             ui.rect(boxr, &BoxStyle::solid(Color::WHITE).radius(12.0).border(1.0, Color::hex(0xe1e5eb)));
             let cols = [
-                ("JELLO ORBIT STORES", ["Your Minecraft name and UUID", "Your friends and these choices", "Synced files, only if sync is on"]),
-                ("IT NEVER STORES", ["Passwords or Microsoft tokens", "Chat from servers you play on", "Coordinates, except to your party"]),
+                (t!("join.stores.heading"), [t!("join.stores.name"), t!("join.stores.friends"), t!("join.stores.files")]),
+                (t!("join.never.heading"), [t!("join.never.passwords"), t!("join.never.chat"), t!("join.never.coordinates")]),
             ];
             for (c, (head, lines)) in cols.iter().enumerate() {
                 let cw = if two { (w - 32.0 - 16.0) / 2.0 } else { w - 32.0 };
@@ -109,23 +110,26 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
 
         // buttons
         let no_server = s.server.is_none() && !l.net.is_mock();
-        let label = if no_server { "Add a server" } else if s.joining { "Joining…" } else { "Join Jello Orbit" };
-        let jw = paper::pill_width(ui, "Join Jello Orbit", 16.0, 28.0);
+        let (add, joining, join_label) = (t!("join.add_server"), t!("join.joining"), t!("join.join"));
+        let label = if no_server { add } else if s.joining { joining } else { join_label };
+        // as wide as the longest of the three, so the button doesn't change size as it changes label
+        let jw = [add, joining, join_label].map(|lbl| paper::pill_width(ui, lbl, 16.0, 28.0)).into_iter().fold(0.0, f32::max);
         let jr = Rect::new(x, bottom, jw, 48.0);
         ui.rect(jr, &BoxStyle::solid(paper::blue()).radius(24.0).shadow(8.0, 22.0, Color::rgba(27, 116, 214, 0.32)));
         join = paper::pill(ui, Id::new("join.go"), jr, label, 16.0, Pill::Primary, !s.joining);
-        let nw = paper::pill_width(ui, "Not now", 16.0, 22.0);
+        let not_now_label = t!("join.not_now");
+        let nw = paper::pill_width(ui, not_now_label, 16.0, 22.0);
         let nr = Rect::new(jr.right() + 14.0, bottom, nw, 48.0);
-        not_now = paper::pill(ui, Id::new("join.not"), nr, "Not now", 16.0, Pill::Outline, true);
+        not_now = paper::pill(ui, Id::new("join.not"), nr, not_now_label, 16.0, Pill::Outline, true);
         let tx = nr.right() + 18.0;
         let tw = x + w - tx;
         if no_server {
-            ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), "Jello Orbit runs on a server you pick: your own, or a friend’s.", &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
+            ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), t!("join.no_server"), &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
         } else if let Some(e) = &s.error {
             ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), e, &TextStyle::new(13.0, paper::red()).line(18.0).wrap().top());
         } else if tw >= 230.0 {
-            ui.text(Rect::new(tx, bottom + 6.0, tw, 18.0), "Nothing is sent until you press Join.", &TextStyle::new(13.0, paper::muted()));
-            ui.text(Rect::new(tx, bottom + 24.0, tw, 18.0), "Leave and delete your data any time.", &TextStyle::new(13.0, paper::muted()));
+            ui.text(Rect::new(tx, bottom + 6.0, tw, 18.0), t!("join.nothing_sent"), &TextStyle::new(13.0, paper::muted()).ellipsis());
+            ui.text(Rect::new(tx, bottom + 24.0, tw, 18.0), t!("join.leave_any_time"), &TextStyle::new(13.0, paper::muted()).ellipsis());
         }
     });
 
@@ -136,14 +140,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         l.net.send(Cmd::SetSync(sp));
     }
     if join && l.net.state.server.is_none() && !l.net.is_mock() {
-        l.settings_ui.tab = crate::data::SETTINGS_TABS.iter().position(|t| *t == "Orbit").unwrap_or(5);
+        l.settings_ui.tab = crate::data::ORBIT_TAB;
         crate::screens::orbit_server::open(l);
         go = Some(Screen::Settings);
     } else if join {
         if l.net.state.account.is_some() {
             l.net.send(Cmd::Join);
         } else if l.dev_offline.is_some() {
-            l.show_toast("Jello Orbit needs a Microsoft account.");
+            l.show_toast(t!("join.needs_microsoft"));
         } else {
             l.enter_sign_in(l.screen);
             go = Some(Screen::SignIn);
@@ -159,8 +163,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
 /// "Nova_K / Minecraft Java owned" in the top right of the sheet.
 fn chip(l: &mut Launcher, ui: &mut Ui, right: f32, y: f32, room: f32, account: &Option<String>, name: &str) {
     let (title, sub) = match account {
-        Some(_) => (name, "Minecraft Java owned"),
-        None => ("Not signed in", "Sign in to join"),
+        Some(_) => (name, t!("join.chip.owned")),
+        None => (t!("join.chip.signed_out"), t!("join.chip.sign_in")),
     };
     let tw = ui.measure(sub, &TextStyle::new(12.0, paper::muted())).max(ui.measure(title, &TextStyle::new(14.0, paper::ink()).weight(500))).ceil();
     let w = 8.0 + 28.0 + 10.0 + tw + 10.0 + 16.0 + 14.0;
@@ -219,26 +223,25 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
         l.faces.draw(ui, Rect::new(ax + 202.0, y + 76.0, 44.0, 44.0), 11.0, "art-3", "KaitoDev");
         y += 132.0 + 16.0;
     }
-    ui.text(Rect::new(x, y, w, 36.0), "Join Jello Orbit", &TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300));
+    ui.text(Rect::new(x, y, w, 36.0), t!("join.left.title"), &TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300).ellipsis());
     y += 52.0;
     let body = TextStyle::new(15.0, paper::ink2()).line(22.0).wrap().top();
-    let intro = "Friends, parties, one-click join, cloud sync and cosmetics other Jello users can see. Optional. Jello works the same without it.";
+    let intro = t!("join.left.intro");
     let h = ui.text_height(intro, &body, w).1;
     ui.text(Rect::new(x, y, w, h), intro, &body);
     y += h + 16.0;
     paper::fill(ui, Rect::new(x, y, w, 1.0), Color::hex(0xdde3ea), 0.0);
     y += 17.0;
 
-    let lock_text = "No password is ever typed into Jello. Your Microsoft and Minecraft tokens stay on this PC.";
+    let lock_text = t!("join.left.lock");
     let small = TextStyle::new(13.0, paper::ink2()).line(18.0).wrap().top();
     let lock_h = ui.text_height(lock_text, &small, w - 56.0).1 + 24.0;
     let pinned = c.bottom() - 32.0 - lock_h;
 
-    let who = if account.is_some() { name } else { "your account" };
     let steps = [
-        format!("Jello asks Mojang's session server to vouch for {who}, with a one-time code."),
-        "Jello Orbit checks Mojang's answer. That is all it learns.".to_string(),
-        "You get a short-lived Jello session. The key that renews it stays in this PC's credential store; no password is kept.".to_string(),
+        if account.is_some() { t!("join.step.vouch", player = name) } else { t!("join.step.vouch_you").to_string() },
+        t!("join.step.check").to_string(),
+        t!("join.step.session").to_string(),
     ];
     let st = TextStyle::new(14.0, paper::ink2()).line(20.0).wrap().top();
     let heights = steps.each_ref().map(|t| ui.text_height(t, &st, w - 36.0).1);
@@ -251,7 +254,7 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
     let lock_icon = &l.icons.lock;
     widgets::scroll_view(ui, Id::new("join.how"), area, content, |ui, off| {
         let top = y - off;
-        paper::heading(ui, Rect::new(x, top, w, 15.0), "HOW SIGN-IN PROVES IT IS YOU");
+        paper::heading(ui, Rect::new(x, top, w, 15.0), t!("join.how.heading"));
         let mut y = top + 31.0;
         for (i, (t, h)) in steps.iter().zip(heights).enumerate() {
             let n = Rect::new(x, y, 24.0, 24.0);

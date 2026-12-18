@@ -34,5 +34,3 @@ pub fn settings_tabs() -> [&'static str; 8] {
 pub const ORBIT_TAB: usize = 5;
 /// The Storage tab (Settings → Storage).
 pub const STORAGE_TAB: usize = 6;
-// TEMP until join.rs uses ORBIT_TAB
-pub const SETTINGS_TABS: [&str; 8] = ["General", "Game", "Java", "Accounts", "Updates", "Orbit", "Storage", "About"];
