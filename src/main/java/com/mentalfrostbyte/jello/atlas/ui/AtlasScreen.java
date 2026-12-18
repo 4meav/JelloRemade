@@ -91,7 +91,7 @@ public final class AtlasScreen extends Screen {
     private boolean textInput;
     private @Nullable Menu menu;
     private @Nullable UUID renaming;
-    private final TextInput nameInput = new TextInput("atlas-rename", JelloText.t("atlas.screen.nameHint", "Name"), 32, null);
+    private final TextInput nameInput = new TextInput("atlas-rename", () -> JelloText.t("atlas.screen.nameHint", "Name"), 32, null);
     private @Nullable String toast;
     private long toastAt;
     private long openedAt = System.currentTimeMillis();
