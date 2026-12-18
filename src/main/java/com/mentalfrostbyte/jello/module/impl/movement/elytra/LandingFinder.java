@@ -174,8 +174,8 @@ public final class LandingFinder {
         return true;
     }
 
-    /** The ground and surface of a square around the search, each read once per column. */
-    private static final class Cache {
+    /** The ground and surface of a square around a search, each read once per column (also for {@link TakeOffFinder}). */
+    static final class Cache implements TerrainView {
         private final TerrainView terrain;
         private final int minX;
         private final int minZ;
@@ -194,7 +194,8 @@ public final class LandingFinder {
             this.surface = new TerrainView.Surface[this.size * this.size];
         }
 
-        TerrainView.Surface surface(int x, int z) {
+        @Override
+        public TerrainView.Surface surface(int x, int z) {
             int ix = x - this.minX;
             int iz = z - this.minZ;
             if (ix < 0 || iz < 0 || ix >= this.size || iz >= this.size) {
@@ -209,7 +210,8 @@ public final class LandingFinder {
             return read;
         }
 
-        int ground(int x, int z) {
+        @Override
+        public int ground(int x, int z) {
             int ix = x - this.minX;
             int iz = z - this.minZ;
             if (ix < 0 || iz < 0 || ix >= this.size || iz >= this.size) {

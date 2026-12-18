@@ -493,7 +493,7 @@ public final class AiMineScreen extends AiScreen {
         AiKit.sect(ui, AiWords.t("ai.mine.rules", "Rules"), x, y);
         float ry = y + 24.0F;
         MineRules r = this.rules;
-        this.option(ui, x, ry, w, AiWords.t("ai.mine.full", "When the inventory is full"),
+        this.option(ui, x, ry, w, AiWords.t("ai.mine.when_full", "When the inventory is full"),
                 AiWords.t("ai.mine.full_sub", "With {0} slots left", r.slotsLeft()));
         String[] full = {AiWords.t("ai.mine.stash", "Stash"), AiWords.t("ai.mine.drop_junk", "Drop junk"), AiWords.t("ai.mine.stop", "Stop")};
         int on = r.whenFull().ordinal();

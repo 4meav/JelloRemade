@@ -335,6 +335,7 @@ public final class AiGoToScreen extends AiScreen {
         ResourceKey<Level> dim = t != null ? t.dim() : W2Services.inWorld() ? W2Services.playerDimension() : Level.OVERWORLD;
         float radius = AiLook.six() ? 24.0F : 8.0F;
         ui.canvas().shadow(x, y, W, H, radius, AiLook.cardShadow());
+        this.map.grabbable(GoToSources.dropped(this));
         BlockPos clicked = this.map.draw(ui, "map", x, y, W, H, radius, dim, GoToSources.pins(this), true);
         if (clicked != null) {
             GoToSources.mapClicked(this, clicked);
@@ -392,7 +393,9 @@ public final class AiGoToScreen extends AiScreen {
 
         if (!Objects.equals(t, this.framedFor)) {
             this.framedFor = t;
-            this.map.release();
+            if (!this.map.pinGrabbed()) { // a pin dragged by hand keeps the camera where it is
+                this.map.release();
+            }
         }
 
         double minX = player.getX();

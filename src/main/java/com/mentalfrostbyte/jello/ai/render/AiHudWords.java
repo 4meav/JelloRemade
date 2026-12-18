@@ -226,7 +226,7 @@ public final class AiHudWords {
                 }
 
                 return join(AiWords.distance(s.distanceLeft()),
-                        s.etaTicks() >= 0 ? t("ai.card.on_foot", "about {0} on foot", AiWords.eta(s.etaTicks())) : "");
+                        s.etaTicks() >= 0 ? t("ai.card.about_on_foot", "about {0} on foot", AiWords.eta(s.etaTicks())) : "");
             }
             case PLANNING -> {
                 return "";
