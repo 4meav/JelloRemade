@@ -1067,12 +1067,12 @@ impl App for Launcher {
             use crate::updater::Phase;
             match self.updates.phase.clone() {
                 Phase::Idle => self.check_updates_now(),
-                Phase::Available(r) => self.updates.download(r),
+                Phase::Available(r) if self.updates.can_replace_itself() => self.updates.download(r),
                 Phase::Ready { .. } => {
                     self.autoupdate = false;
                     self.updates.begin_install();
                 }
-                Phase::Failed(_) | Phase::UpToDate => self.autoupdate = false,
+                Phase::Failed(_) | Phase::UpToDate | Phase::Available(_) => self.autoupdate = false,
                 Phase::Checking { .. } | Phase::Downloading { .. } | Phase::Installing { .. } => {}
             }
         }
