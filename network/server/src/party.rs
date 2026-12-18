@@ -104,7 +104,7 @@ pub async fn load(state: &Shared, id: Uuid) -> Result<Option<Party>> {
 pub async fn refresh(state: &Shared, id: Uuid) -> Result<Option<Party>> {
     let party = load(state, id).await?;
     let members: Vec<Uuid> = party.iter().flat_map(|p| p.members.iter().map(|m| m.uuid)).collect();
-    state.hub.set_party(id, &members);
+    state.hub.set_party(id, &members, util::now_ms());
     Ok(party)
 }
 

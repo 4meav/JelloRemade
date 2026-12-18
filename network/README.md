@@ -27,6 +27,17 @@ The service creates its tables at start and listens on `http://127.0.0.1:8787`. 
 curl.exe http://127.0.0.1:8787/v1/status
 ```
 
+## Tests
+
+```powershell
+cd network
+cargo test --workspace
+```
+
+No database is needed: the tests cover the message shapes (`proto`), the in-memory hub (party pings: relay, the
+cap of 3, updates, take-backs, On my way, expiry, leaving, late joiners), ping validation, the rate buckets and
+the kill switches.
+
 ## Settings
 
 Environment variables only; nothing secret belongs in the repository.
@@ -43,7 +54,7 @@ Environment variables only; nothing secret belongs in the repository.
 | `JELLO_S3_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY` | | For `s3` |
 | `JELLO_S3_REGION` | `us-east-1` | R2 uses `auto` |
 | `JELLO_S3_PATH_STYLE` | off | `1` for MinIO |
-| `JELLO_DISABLED_FEATURES` | none | Comma list of `signups`, `messages`, `parties`, `sync`, `cosmetics`, `waypoints`, `positions` |
+| `JELLO_DISABLED_FEATURES` | none | Comma list of `signups`, `messages`, `parties`, `sync`, `cosmetics`, `waypoints`, `positions`, `pings` |
 | `JELLO_TRUST_PROXY` | off | `1` behind your own reverse proxy, to read `X-Forwarded-For` |
 | `JELLO_MOJANG_SESSION_URL` | Mojang's | A stand-in for tests only: whoever answers it decides who signs in |
 | `RUST_LOG` | `info` | `jello_network=debug` logs each request's method, path and status |
@@ -69,7 +80,7 @@ The handshake needs a real Minecraft access token (PROTOCOL.md, Sign-in). For lo
 Minecraft UUIDs and names, friend links, blocks, privacy settings, cosmetic loadouts, party membership while a
 party lasts, shared waypoints, messages for 30 days, sync blobs the player turns on, devices and sessions
 (refresh tokens only as hashes) and last-seen time. No password and no Microsoft or Minecraft token ever arrives.
-Live positions and presence are memory only. IP addresses are only salted-hash rate-limit keys in memory.
+Live positions, pings and presence are memory only. IP addresses are only salted-hash rate-limit keys in memory.
 
 Deleting an account removes its rows at once and its blobs within the hour. Two things stay: sanctions (so a ban
 cannot be undone by deleting), and reports other players filed about the account, for at most 90 days.

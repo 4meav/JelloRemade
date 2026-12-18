@@ -7,6 +7,7 @@ pub mod cosmetics;
 pub mod error;
 pub mod limits;
 pub mod party;
+pub mod ping;
 pub mod social;
 pub mod sync;
 pub mod waypoint;
