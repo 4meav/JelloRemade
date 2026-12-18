@@ -246,7 +246,7 @@ public final class AiHubScreen extends AiScreen {
             sub = AiWords.jobDetail(job);
         }
 
-        this.titleLines(ui, job != null ? AiWords.jobTitle(job) : AiWords.phase(st), sub, x, y);
+        this.titleLines(ui, job != null ? AiWords.jobTitle(job, ai.route()) : AiWords.phase(st), sub, x, y);
         RouteView route = ai.route();
         AiMap.draw(ui, x + 34.0F, y + 160.0F, 418.0F, 176.0F, new AiMap.Layers(route.path(), route.rough(), List.of(),
                 W2Services.inWorld() ? W2Services.playerPos() : null, route.goal(), AiLook.success()));
