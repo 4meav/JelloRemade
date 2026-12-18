@@ -24,7 +24,8 @@
     "InfoHUD",
     "Speedometer",
     "DayCounter",
-    "FlightHud"
+    "FlightHud",
+    "PortalLinker"
    ]
   },
   "G3": {
@@ -114,7 +115,8 @@
     "ColorSaturation",
     "Crosshair",
     "DespawnFlash",
-    "MobSize"
+    "MobSize",
+    "SkinLayers3D"
    ]
   },
   "G12": {
@@ -229,7 +231,9 @@
     "Captions",
     "PlayerMenu",
     "ChatTabs",
-    "CoordGuard"
+    "CoordGuard",
+    "ServerProfiles",
+    "GuiScale"
    ]
   },
   "G18": {
@@ -250,6 +254,12 @@
     "OreOutlines",
     "LootBeams",
     "UhcOverlay"
+   ]
+  },
+  "G23": {
+   "name": "Inventory input helpers",
+   "modules": [
+    "QuickMove"
    ]
   }
  },
@@ -352,6 +362,10 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
@@ -605,6 +619,10 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
@@ -1414,6 +1432,10 @@
      "why": "Anarchy: no rules on clients or mods"
     },
     "G20": {
+     "v": "allowed",
+     "why": "Anarchy: no rules on clients or mods"
+    },
+    "G23": {
      "v": "allowed",
      "why": "Anarchy: no rules on clients or mods"
     }
@@ -2240,6 +2262,10 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "unclear",
+     "why": "Inventory tweaks are not named; it only speeds up clicks you make"
     }
    },
    "modules": {

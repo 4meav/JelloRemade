@@ -1,0 +1,59 @@
+# Beta 5 lane b5-modules-b: GUI Scale (option card). Survival (the world starts in creative), so the hearts and food
+# show. The HUD and the inventory
+# at the usual size, then at 0.75 and at 1.5 (HUD 1.25). The mouse rests on the first hotbar slot of the inventory as
+# drawn at each size (GUI scale 2: the slot's middle is at 408, 337 in GUI units, the window's middle at 480, 270), so
+# the stone's tooltip shows the mouse lands where the slot is drawn.
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-guiscale.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /gamemode survival
+cmd /time set 6000
+cmd /weather clear
+cmd /give @s minecraft:stone 40
+cmd /give @s minecraft:arrow 20
+cmd /xp add @s 5 levels
+sleep-real 6000
+frames 30
+capture b5-qol/guiscale-off-hud
+open inventory
+mouse 816 674
+run 500
+frames 4
+capture b5-qol/guiscale-off-inventory
+open none
+enable GuiScale
+setting GuiScale|Inventory scale|0.75
+setting GuiScale|HUD scale|0.75
+mouse 0 0
+run 500
+frames 4
+capture b5-qol/guiscale-small-hud
+open inventory
+mouse 852 640
+run 500
+frames 4
+capture b5-qol/guiscale-small-inventory
+open none
+setting GuiScale|Inventory scale|1.5
+setting GuiScale|HUD scale|1.25
+mouse 0 0
+run 500
+frames 4
+capture b5-qol/guiscale-large-hud
+open inventory
+mouse 744 741
+run 500
+frames 4
+capture b5-qol/guiscale-large-inventory
+open none
+open clickgui
+run 5000
+clickgui settings GuiScale
+run 3000
+frames 2
+capture b5-qol/guiscale-card
+open none
+log b5-qol: guiscale done
+quit
