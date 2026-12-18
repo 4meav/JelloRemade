@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.Origin;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
@@ -39,10 +40,13 @@ final class AiChat {
             }
         }
         boolean first = true;
-        for (AiGrammar.Piece piece : pieces) {
+        for (int i = 0; i < pieces.size(); i++) {
+            AiGrammar.Piece piece = pieces.get(i);
             switch (piece) {
                 case AiGrammar.Job job -> {
-                    StartResult result = first ? ai.start(job.spec(), Origin.PLAYER) : ai.enqueue(job.spec(), Origin.PLAYER);
+                    // With "then" after it, a dig job goes straight on to the next one (not home first), as in Tell Jello.
+                    JobSpec spec = i < pieces.size() - 1 ? chained(job.spec()) : job.spec();
+                    StartResult result = first ? ai.start(spec, Origin.PLAYER) : ai.enqueue(spec, Origin.PLAYER);
                     if (!result.accepted()) {
                         say.accept(refusal(result));
                         return false;
@@ -135,6 +139,20 @@ final class AiChat {
             case JELLO_AI -> JelloAiEngine.NAME;
             case BARITONE -> "Baritone";
         };
+    }
+
+    /** A Mine or Area job whose "when done" becomes "next in queue"; other jobs as they are. */
+    static JobSpec chained(JobSpec spec) {
+        if (spec instanceof JobSpec.Mine m && m.rules().whenDone() != MineRules.WhenDone.NEXT_IN_QUEUE) {
+            return new JobSpec.Mine(m.blocks(), m.quantity(), m.pattern(), m.y(), m.branchEvery(), m.branchLength(),
+                    m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules().withWhenDone(MineRules.WhenDone.NEXT_IN_QUEUE),
+                    m.label());
+        }
+        if (spec instanceof JobSpec.Area a && a.rules().whenDone() != MineRules.WhenDone.NEXT_IN_QUEUE) {
+            return new JobSpec.Area(a.corner1(), a.corner2(), a.order(), a.keep(), a.staircase(), a.seal(),
+                    a.rules().withWhenDone(MineRules.WhenDone.NEXT_IN_QUEUE), a.label());
+        }
+        return spec;
     }
 
     private static String refusal(StartResult result) {

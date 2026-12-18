@@ -64,9 +64,10 @@ class PatternsTest {
         strip.next();
         strip.blocked(p(0, 10, 3));
         DigLeg leg = strip.next();
-        assertEquals(p(0, 10, 3), leg.stand());
+        // It turns where it got to, before the blocked block (left as it is).
+        assertEquals(p(0, 10, 2), leg.stand());
         // Facing +Z, right is -X.
-        assertEquals(p(-1, 10, 3), leg.steps().get(0).to());
+        assertEquals(p(-1, 10, 2), leg.steps().get(0).to());
         strip.blocked(p(-2, 10, 3));
         strip.blocked(p(-2, 10, 3));
         strip.blocked(p(-2, 10, 3));
@@ -112,6 +113,21 @@ class PatternsTest {
         // Head room over the start, then the block ahead and the one above it; the floor ahead is filled.
         assertArrayEquals(new long[] {p(0, 12, 0), p(0, 12, -1), p(0, 11, -1)}, up.breaks());
         assertArrayEquals(new long[] {p(0, 10, -1)}, up.places());
+    }
+
+    @Test
+    void blockedMainTunnelTurnsWhereItGotTo() {
+        // Eight between branches: planning the first leg already moved the pattern on to the left branch.
+        BranchPattern branch = new BranchPattern(p(0, 11, 0), 1, 0, 11, 8, 2);
+        DigLeg main = branch.next();
+        assertEquals(p(1, 11, 0), main.steps().get(0).to());
+        assertEquals(BranchPattern.Phase.LEFT, branch.phase());
+        branch.blocked(p(3, 12, 0));
+        assertEquals(BranchPattern.Phase.MAIN, branch.phase());
+        DigLeg turned = branch.next();
+        assertEquals(p(2, 11, 0), turned.stand());
+        // Facing +X, right is +Z.
+        assertEquals(p(2, 11, 1), turned.steps().get(0).to());
     }
 
     @Test

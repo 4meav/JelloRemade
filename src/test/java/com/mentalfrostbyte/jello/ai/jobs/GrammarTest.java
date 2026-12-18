@@ -209,6 +209,30 @@ class GrammarTest {
     }
 
     @Test
+    void thenChainsDigJobsToTheNextJob() {
+        List<JobSpec> started = new java.util.ArrayList<>();
+        com.mentalfrostbyte.jello.ai.api.JelloAi ai = (com.mentalfrostbyte.jello.ai.api.JelloAi) java.lang.reflect.Proxy.newProxyInstance(
+                com.mentalfrostbyte.jello.ai.api.JelloAi.class.getClassLoader(), new Class<?>[]{com.mentalfrostbyte.jello.ai.api.JelloAi.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "start", "enqueue" -> {
+                        started.add((JobSpec) args[0]);
+                        yield new com.mentalfrostbyte.jello.ai.api.StartResult(method.getName().equals("start")
+                                ? com.mentalfrostbyte.jello.ai.api.StartResult.Outcome.STARTED
+                                : com.mentalfrostbyte.jello.ai.api.StartResult.Outcome.QUEUED, started.size(), null, null);
+                    }
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> null;
+                });
+        assertTrue(AiChat.run(ai, this.grammar, "mine iron 4 strip then area 0 60 0 2 61 2 then mine coal", 64, line -> {
+        }));
+        assertEquals(3, started.size());
+        assertEquals(MineRules.WhenDone.NEXT_IN_QUEUE, ((JobSpec.Mine) started.get(0)).rules().whenDone());
+        assertEquals(MineRules.WhenDone.NEXT_IN_QUEUE, ((JobSpec.Area) started.get(1)).rules().whenDone());
+        assertEquals(this.world.settings().mineRules().whenDone(), ((JobSpec.Mine) started.get(2)).rules().whenDone());
+    }
+
+    @Test
     void suggestionsAreWholeLines() {
         assertEquals(List.of("goto"), this.grammar.complete("go"));
         assertEquals(List.of("mine diamond"), this.grammar.complete("mine dia"));

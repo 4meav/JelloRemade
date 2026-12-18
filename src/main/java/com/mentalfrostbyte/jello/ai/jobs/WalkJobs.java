@@ -135,7 +135,7 @@ final class WalkJobs {
         Tick tick() {
             if (this.trip == null) {
                 if (!this.ai.known().ready(this.go.blockId())) {
-                    return ++this.waited > 200
+                    return ++this.waited > DigJob.FIRST_SCAN_TICKS
                             ? Tick.failed(JelloText.t("ai.block.none", "None of those are known nearby"))
                             : Tick.RUNNING;
                 }

@@ -11,8 +11,8 @@ import java.util.List;
 
 /**
  * Strip (1 × 2) and Tunnel (W × H) mining (plan 4.1): straight ahead from where it starts, the floor filled where it is
- * missing (the whole width for Tunnel, the middle for Strip). Blocked (bedrock, a chest, lava it may not seal): it turns
- * right and carries on from there; after four turns it is done.
+ * missing (the whole width for Tunnel, the middle for Strip). Blocked (bedrock, a chest, lava or water it can't seal): it
+ * turns right where it got to and carries on; after four turns it is done.
  */
 public final class TunnelPattern implements DigPattern {
     static final int LEG = 8;
@@ -86,10 +86,12 @@ public final class TunnelPattern implements DigPattern {
 
     @Override
     public void blocked(long at) {
+        // The turn starts from the last cell dug before the blocked one: the blocked one stays as it is.
+        int along = (Pos.x(at) - Pos.x(this.origin)) * this.fx + (Pos.z(at) - Pos.z(this.origin)) * this.fz;
+        this.origin = Dig.ahead(this.origin, this.fx, this.fz, Math.max(0, along - 1));
         int rx = -this.fz;
         this.fz = this.fx;
         this.fx = rx;
-        this.origin = at;
         this.dug = 0;
         this.turns++;
         this.last = null;
