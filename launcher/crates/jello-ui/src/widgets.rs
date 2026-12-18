@@ -495,6 +495,22 @@ pub fn scroll_view(ui: &mut Ui, id: Id, r: Rect, content_h: f32, f: impl FnOnce(
     }
 }
 
+/// Scroll a scroll view so `top..bottom` (in its content) is inside its `view_h` tall viewport, from the next time it is
+/// drawn. Nothing moves when it already is; a view not drawn yet starts there without easing.
+pub fn scroll_reveal(ui: &mut Ui, id: Id, top: f32, bottom: f32, view_h: f32) {
+    let fresh = !ui.scrolls.contains_key(&id);
+    let mut st = ui.scrolls.get(&id).copied().unwrap_or_default();
+    if top < st.target {
+        st.target = top;
+    } else if bottom > st.target + view_h {
+        st.target = bottom - view_h;
+    }
+    if fresh {
+        st.offset = st.target;
+    }
+    ui.scrolls.insert(id, st);
+}
+
 /// Jump a scroll view to the end (for "follow" behaviour) on the next frame it is drawn.
 pub fn scroll_to_end(ui: &mut Ui, id: Id) {
     let mut st = ui.scrolls.get(&id).copied().unwrap_or_default();

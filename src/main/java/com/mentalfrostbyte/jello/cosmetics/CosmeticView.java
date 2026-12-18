@@ -32,6 +32,14 @@ public final class CosmeticView {
     public float wingSpread = 1.0F;
     /** Preview only: seconds, for the halo's bob, wing flaps and the pet. */
     public float time;
+    /** How this player's wings move. */
+    final WingMotion wings = new WingMotion();
+    private long wingNanos;
+    /** The parts submitted each frame, reused. */
+    final CosmeticJob hatJob = new CosmeticJob();
+    final CosmeticJob haloJob = new CosmeticJob();
+    final CosmeticJob glowJob = new CosmeticJob();
+    final CosmeticJob wingJob = new CosmeticJob();
 
     public CosmeticView(boolean preview) {
         this.preview = preview;
@@ -41,6 +49,14 @@ public final class CosmeticView {
     public CosmeticView(boolean preview, Map<CosmeticCategory, Cosmetic> outfit) {
         this.preview = preview;
         this.outfit = outfit;
+    }
+
+    /** Seconds since the wings were last stepped (0 the first time). */
+    float wingStep() {
+        long now = System.nanoTime();
+        float dt = this.wingNanos == 0L ? 0.0F : Math.min(0.1F, (now - this.wingNanos) / 1.0E9F);
+        this.wingNanos = now;
+        return dt;
     }
 
     void wear(Map<CosmeticCategory, Cosmetic> worn) {

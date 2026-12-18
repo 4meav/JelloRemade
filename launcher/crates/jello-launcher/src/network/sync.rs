@@ -92,11 +92,17 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_slice(data.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&data)).ok()
 }
 
-/// Profiles as they are shared: without each profile's Java arguments, which stay on their own PC.
+/// A profile's settings that belong to the PC, not the player: Java arguments and the graphics backend (one PC's
+/// GPU may want OpenGL where another's runs Vulkan). Cloud sync never carries them.
+const THIS_PC_ONLY: [&str; 2] = ["java_args", "graphics"];
+
+/// Profiles as they are shared: without the settings that stay on their own PC ([`THIS_PC_ONLY`]).
 fn shareable_profiles(mut v: Value) -> Value {
     for p in v.get_mut("profiles").and_then(Value::as_array_mut).into_iter().flatten() {
         if let Some(o) = p.as_object_mut() {
-            o.remove("java_args");
+            for k in THIS_PC_ONLY {
+                o.remove(k);
+            }
         }
     }
     if let Some(o) = v.as_object_mut() {
@@ -312,7 +318,7 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
 }
 
 /// Merge the cloud's profile list into this PC's: the cloud's profiles replace or add to the local ones,
-/// local-only profiles stay, and each profile keeps this PC's Java arguments.
+/// local-only profiles stay, and each profile keeps this PC's Java arguments and graphics ([`THIS_PC_ONLY`]).
 fn apply_profiles(paths: &Paths, data: &[u8], backup_dir: &Path) -> std::io::Result<()> {
     let incoming: Value = serde_json::from_slice(data)?;
     let path = paths.profiles_file();
@@ -326,11 +332,15 @@ fn apply_profiles(paths: &Paths, data: &[u8], backup_dir: &Path) -> std::io::Res
         if !safe_segment(&id) || !version_ok {
             continue;
         }
-        p.remove("java_args");
+        for k in THIS_PC_ONLY {
+            p.remove(k);
+        }
         match list.iter_mut().find(|q| q.get("id").and_then(Value::as_str) == Some(id.as_str())) {
             Some(q) => {
-                if let Some(a) = q.get("java_args").cloned() {
-                    p.insert("java_args".into(), a);
+                for k in THIS_PC_ONLY {
+                    if let Some(a) = q.get(k).cloned() {
+                        p.insert(k.into(), a);
+                    }
                 }
                 *q = Value::Object(p);
             }
@@ -519,6 +529,40 @@ mod tests {
         assert!(!allowed(Kind::Settings, "default/mods/evil.jar"));
         assert!(!allowed(Kind::Atlas, "default/sigma5/atlas/../../x.json"));
         assert!(!allowed(Kind::Hud, "../sigma5/hud.json"));
+    }
+
+    #[test]
+    fn java_arguments_and_graphics_stay_on_each_pc() {
+        let profile = |name: &str, java: Option<&str>, graphics: Option<&str>| {
+            let mut p = serde_json::json!({"id": "survival", "name": name, "version": "26.4.1"});
+            if let Some(j) = java {
+                p["java_args"] = j.into();
+            }
+            if let Some(g) = graphics {
+                p["graphics"] = g.into();
+            }
+            p
+        };
+        // what this PC shares leaves both out
+        let shared = shareable_profiles(serde_json::json!({"selected": "survival", "profiles": [profile("Survival", Some("-Xss4m"), Some("opengl"))]}));
+        assert_eq!(shared, serde_json::json!({"profiles": [profile("Survival", None, None)]}));
+
+        // what comes in keeps this PC's own, and a profile new to this PC starts with neither
+        let root = std::env::temp_dir().join(format!("jello-sync-pc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let paths = Paths::new(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let here = serde_json::json!({"selected": "survival", "profiles": [profile("Survival", Some("-Xss4m"), Some("opengl"))]});
+        std::fs::write(paths.profiles_file(), serde_json::to_vec_pretty(&here).unwrap()).unwrap();
+        let mut new = profile("Hardcore", Some("-Xmx2G"), Some("vulkan"));
+        new["id"] = "hardcore".into();
+        let cloud = serde_json::json!({"profiles": [profile("Survival 2", Some("-Xmx8G"), Some("vulkan")), new]});
+        apply_profiles(&paths, &serde_json::to_vec(&cloud).unwrap(), &root.join("backup")).unwrap();
+        let got: Value = serde_json::from_slice(&std::fs::read(paths.profiles_file()).unwrap()).unwrap();
+        let mut hardcore = profile("Hardcore", None, None);
+        hardcore["id"] = "hardcore".into();
+        assert_eq!(got["profiles"], serde_json::json!([profile("Survival 2", Some("-Xss4m"), Some("opengl")), hardcore]));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

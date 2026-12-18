@@ -1,0 +1,97 @@
+package com.mentalfrostbyte.jello.ai.safety;
+
+import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.AiStatus.SafetyStop.Reason;
+
+import java.util.EnumSet;
+
+/**
+ * Jello AI's safety rules (plan 3.6), checked every tick from {@link Senses}. Each condition fires once when it
+ * starts and again only after it has cleared, so a player who answers "Resume" at low health is not stopped again
+ * until health has come back and dropped again. When several start together the most urgent goes first; the rest
+ * follow on the next ticks. Death and a dimension change always cancel.
+ */
+public final class SafetyMonitor {
+    /** Creeper distance that makes Jello AI walk away. */
+    static final double CREEPER_RANGE = 4;
+
+    /** In order of urgency. */
+    private enum Condition {
+        CREEPER, LOW_HEALTH, INPUT, DAMAGE, FALL, HOSTILE, EAT, NO_FOOD, SWAP_TOOL, TOOL_WORN, INVENTORY_FULL
+    }
+
+    private final EnumSet<Condition> latched = EnumSet.noneOf(Condition.class);
+    private final EnumSet<Condition> now = EnumSet.noneOf(Condition.class);
+
+    public Verdict tick(Senses s, AiSettings settings) {
+        if (s.dead() || s.dimensionChanged()) {
+            this.latched.clear();
+            return new Verdict(Verdict.Kind.CANCEL, null);
+        }
+        this.now.clear();
+        if (s.creeper() <= CREEPER_RANGE) {
+            this.now.add(Condition.CREEPER);
+        }
+        if (s.health() <= settings.lowHealthHearts() * 2) {
+            this.now.add(Condition.LOW_HEALTH);
+        }
+        if (s.input() && settings.pauseOnInput()) {
+            this.now.add(Condition.INPUT);
+        }
+        if (s.hurt() && !s.fallDamage() && settings.pauseOnDamage()) {
+            this.now.add(Condition.DAMAGE);
+        }
+        if (s.unplannedFall()) {
+            this.now.add(Condition.FALL);
+        }
+        if (s.hostile() <= settings.hostileRange() && settings.hostiles() == AiSettings.HostileAction.PAUSE) {
+            this.now.add(Condition.HOSTILE);
+        }
+        if (settings.eat() && !s.autoEat() && s.food() < settings.eatBelow()) {
+            this.now.add(s.hasFood() ? Condition.EAT : Condition.NO_FOOD);
+        }
+        if (settings.neverBreakTool() && s.toolLeft() <= settings.toolFloor()) {
+            this.now.add(s.spareTool() ? Condition.SWAP_TOOL : Condition.TOOL_WORN);
+        }
+        if (s.inventoryFull()) {
+            this.now.add(Condition.INVENTORY_FULL);
+        }
+        this.latched.retainAll(this.now);
+        for (Condition condition : this.now) {
+            if (this.latched.add(condition)) {
+                return verdict(condition);
+            }
+        }
+        return Verdict.NONE;
+    }
+
+    /** Forgets what already fired (a new job). */
+    public void clear() {
+        this.latched.clear();
+    }
+
+    /** What to do about lava next to a block about to be broken (Settings › Safety › Lava). */
+    public static Verdict lava(AiSettings.LavaAction action) {
+        return switch (action) {
+            case SEAL -> new Verdict(Verdict.Kind.SEAL, Reason.LAVA);
+            case GO_AROUND -> new Verdict(Verdict.Kind.GO_AROUND, Reason.LAVA);
+            case ASK -> new Verdict(Verdict.Kind.STOP, Reason.LAVA);
+        };
+    }
+
+    private static Verdict verdict(Condition condition) {
+        return switch (condition) {
+            case CREEPER -> new Verdict(Verdict.Kind.FLEE, Reason.CREEPER);
+            case LOW_HEALTH -> new Verdict(Verdict.Kind.STOP, Reason.LOW_HEALTH);
+            case INPUT -> new Verdict(Verdict.Kind.PAUSE, null);
+            case DAMAGE -> new Verdict(Verdict.Kind.STOP, Reason.DAMAGE);
+            case FALL -> new Verdict(Verdict.Kind.STOP, Reason.FALL);
+            case HOSTILE -> new Verdict(Verdict.Kind.STOP, Reason.HOSTILE);
+            case EAT -> new Verdict(Verdict.Kind.EAT, null);
+            case NO_FOOD -> new Verdict(Verdict.Kind.STOP, Reason.NO_FOOD);
+            case SWAP_TOOL -> new Verdict(Verdict.Kind.SWAP_TOOL, null);
+            case TOOL_WORN -> new Verdict(Verdict.Kind.STOP, Reason.TOOL_WORN);
+            case INVENTORY_FULL -> new Verdict(Verdict.Kind.INVENTORY_FULL, Reason.INVENTORY_FULL);
+        };
+    }
+}

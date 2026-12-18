@@ -21,6 +21,7 @@ mod selfupdate;
 mod shell;
 mod skin_view;
 mod shotload;
+mod system_bin;
 mod timefmt;
 mod updater;
 mod version_switch;

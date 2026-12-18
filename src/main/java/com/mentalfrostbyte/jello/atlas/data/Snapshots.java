@@ -1,9 +1,14 @@
 package com.mentalfrostbyte.jello.atlas.data;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.atlas.data.store.AtomicFiles;
+import com.mentalfrostbyte.jello.atlas.data.store.RegionCodec;
+import com.mentalfrostbyte.jello.atlas.data.store.TilePack;
 import com.mentalfrostbyte.jello.atlas.render.AtlasRaster;
 import org.jspecify.annotations.Nullable;
 
@@ -25,8 +30,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The timeline: every few in-game days the Atlas keeps a picture of the land around home and what was built on it,
- * in {@code <world>/snapshots/}.
+ * The timeline: every few in-game days the Atlas keeps what the land around home looked like and what was built on
+ * it. Since beta 5 a snapshot is a list of map tiles in {@code <world>/timeline/tiles.jatp} (each stored once however
+ * many snapshots share it) and its picture is drawn when looked at; the index is {@code timeline/index.json}. Pictures
+ * of older snapshots stay in {@code <world>/snapshots/} as they are.
  */
 public final class Snapshots {
     public static final int EVERY_DAYS = 3;
@@ -34,7 +41,9 @@ public final class Snapshots {
     public static final int WIDTH = 768;
     public static final int HEIGHT = 512;
     private static final int MAX = 24;
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    /** Snapshots that keep their full feature list: the latest two, which the next snapshot compares with. */
+    private static final int KEEP_FEATURES = 2;
+    private static final Gson GSON = new Gson();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "atlas-snapshots");
         thread.setDaemon(true);
@@ -55,28 +64,98 @@ public final class Snapshots {
     /** Which name wins when one structure reads as several kinds, most telling first. */
     private static final List<String> TELLING = List.of("smithy", "storage", "farm", "pen", "tower", "building");
 
+    /**
+     * One snapshot. {@code image} names its picture in {@code snapshots/} (older snapshots); {@code tiles} lists its map
+     * tiles in the pack, row by row over {@link #tileArea} (newer ones). {@code features} is kept for the latest two.
+     */
     public record Snapshot(int day, long takenAt, double km2, int homeX, int homeZ,
-                           List<Feature> features, List<Feature> added, String title, String note, String image) {
+                           List<Feature> features, List<Feature> added, String title, String note, String image,
+                           @Nullable List<String> tiles) {
+        /** A name for this snapshot's picture, unique within the timeline. */
+        public String key() {
+            return this.image != null && !this.image.isEmpty() ? this.image : "day_" + this.day + "@" + this.takenAt;
+        }
+
+        public List<Feature> features() {
+            return this.features == null ? List.of() : this.features;
+        }
+
+        public List<Feature> added() {
+            return this.added == null ? List.of() : this.added;
+        }
+
+        Snapshot withoutFeatures() {
+            return new Snapshot(this.day, this.takenAt, this.km2, this.homeX, this.homeZ, List.of(), this.added,
+                    this.title, this.note, this.image, this.tiles);
+        }
     }
 
-    private final Path dir;
+    /** The map tiles under a snapshot picture centred on ({@code homeX}, {@code homeZ}), with a block of margin for the shading: {x0, z0, x1, z1} inclusive. */
+    public static int[] tileArea(int homeX, int homeZ) {
+        int x0 = homeX - WIDTH / 2;
+        int z0 = homeZ - HEIGHT / 2;
+        int tile = RegionCodec.TILE_BLOCKS;
+        return new int[] {Math.floorDiv(x0 - 1, tile), Math.floorDiv(z0 - 1, tile),
+                Math.floorDiv(x0 + WIDTH, tile), Math.floorDiv(z0 + HEIGHT, tile)};
+    }
+
+    private final Path snapshotsDir;
+    private final Path timelineDir;
+    private final TilePack pack;
     private final List<Snapshot> list = new CopyOnWriteArrayList<>();
     private volatile boolean busy;
+    private volatile boolean loaded;
+    private long v1Index;
 
-    public Snapshots(Path dir) {
-        this.dir = dir;
-        Path index = dir.resolve("index.json");
-        if (Files.exists(index)) {
-            try {
-                List<Snapshot> read = GSON.fromJson(Files.readString(index, StandardCharsets.UTF_8),
-                        new TypeToken<List<Snapshot>>() { }.getType());
-                if (read != null) {
-                    this.list.addAll(read);
+    /** The timeline of a world folder; its index is read in the background. */
+    public Snapshots(Path worldDir) {
+        this.snapshotsDir = worldDir.resolve(TerrainStore.SNAPSHOTS);
+        this.timelineDir = worldDir.resolve(TerrainStore.TIMELINE);
+        this.pack = new TilePack(this.timelineDir.resolve("tiles.jatp"));
+        WORKER.execute(this::load);
+    }
+
+    private void load() {
+        try {
+            Path index = this.timelineDir.resolve("index.json");
+            List<Snapshot> read = new ArrayList<>();
+            if (Files.exists(index)) {
+                JsonObject root = JsonParser.parseString(Files.readString(index, StandardCharsets.UTF_8)).getAsJsonObject();
+                this.v1Index = root.has("v1Index") ? root.get("v1Index").getAsLong() : 0;
+                for (JsonElement e : root.getAsJsonArray("snapshots")) {
+                    read.add(GSON.fromJson(e, Snapshot.class));
                 }
-            } catch (IOException | RuntimeException e) {
-                Client.logger.warn("Atlas: could not read the timeline", e);
             }
+            Path old = this.snapshotsDir.resolve("index.json");
+            if (Files.exists(old) && Files.getLastModifiedTime(old).toMillis() != this.v1Index) {
+                // the timeline as beta 4 (or an older Jello after a downgrade) kept it: its pictures stay where they are
+                List<Snapshot> v1 = GSON.fromJson(Files.readString(old, StandardCharsets.UTF_8),
+                        new TypeToken<List<Snapshot>>() { }.getType());
+                if (v1 != null) {
+                    for (Snapshot s : v1) {
+                        if (s != null && read.stream().noneMatch(r -> r.day() == s.day() || r.takenAt() == s.takenAt())) {
+                            read.add(s);
+                        }
+                    }
+                }
+                read.sort(java.util.Comparator.comparingInt(Snapshot::day));
+                this.v1Index = Files.getLastModifiedTime(old).toMillis();
+                this.list.addAll(read);
+                this.trimFeatures();
+                this.writeIndex();
+            } else {
+                this.list.addAll(read);
+            }
+        } catch (IOException | RuntimeException e) {
+            Client.logger.warn("Atlas: could not read the timeline", e);
+        } finally {
+            this.loaded = true;
         }
+    }
+
+    /** False until the index has been read. */
+    public boolean loaded() {
+        return this.loaded;
     }
 
     public List<Snapshot> all() {
@@ -94,15 +173,79 @@ public final class Snapshots {
     /** Whether a new snapshot is due on {@code day}. */
     public boolean due(int day) {
         Snapshot last = this.latest();
-        return !this.busy && (last == null || day >= last.day() + EVERY_DAYS || day < last.day() - EVERY_DAYS);
+        return this.loaded && !this.busy && (last == null || day >= last.day() + EVERY_DAYS || day < last.day() - EVERY_DAYS);
     }
 
+    /** The snapshot's picture: read (older ones) or drawn from its tiles. Worker threads. */
     public @Nullable BufferedImage image(Snapshot snapshot) {
+        if (snapshot.tiles() == null) {
+            try {
+                return ImageIO.read(this.snapshotsDir.resolve(snapshot.image()).toFile());
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        ChunkSource source = this.source(snapshot);
+        if (source == null) {
+            return null;
+        }
+        int[] pixels = AtlasRaster.blocks(source, AtlasRaster.Request.surface(""), snapshot.homeX() - WIDTH / 2,
+                snapshot.homeZ() - HEIGHT / 2, WIDTH, HEIGHT);
+        return AtlasRaster.image(pixels, WIDTH, HEIGHT);
+    }
+
+    /** The snapshot's tiles as chunks, or null when it has none or its pack can't be read. */
+    public @Nullable ChunkSource source(Snapshot snapshot) {
+        List<String> keys = snapshot.tiles();
+        if (keys == null) {
+            return null;
+        }
+        int[] area = tileArea(snapshot.homeX(), snapshot.homeZ());
+        int wide = area[2] - area[0] + 1;
+        Map<Long, ChunkData[]> tiles = new HashMap<>();
+        Map<String, Integer> ids = new HashMap<>();
         try {
-            return ImageIO.read(this.dir.resolve(snapshot.image()).toFile());
+            for (int i = 0; i < keys.size(); i++) {
+                String key = keys.get(i);
+                if (TilePack.EMPTY.equals(key)) {
+                    continue;
+                }
+                byte[] content = this.pack.get(key);
+                ChunkData[] chunks = content == null ? null : TilePack.chunks(content, name -> ids.computeIfAbsent(name, n -> ids.size()));
+                if (chunks != null) {
+                    tiles.put(TilePackSource.key(area[0] + i % wide, area[1] + i / wide), chunks);
+                }
+            }
         } catch (IOException e) {
             return null;
         }
+        return new TilePackSource(tiles);
+    }
+
+    /** A snapshot's tiles as a {@link ChunkSource}. */
+    private record TilePackSource(Map<Long, ChunkData[]> tiles) implements ChunkSource {
+        static long key(int tx, int tz) {
+            return (long) tx << 32 | tz & 0xFFFFFFFFL;
+        }
+
+        @Override
+        public @Nullable ChunkData chunk(String dimension, int chunkX, int chunkZ) {
+            ChunkData[] tile = this.tiles.get(key(chunkX >> 3, chunkZ >> 3));
+            return tile == null ? null : tile[(chunkX & 7) + (chunkZ & 7) * 8];
+        }
+    }
+
+    /** Bytes of the timeline on disk: the index, the tile pack and older pictures. */
+    public long bytes() {
+        long n = this.pack.bytes();
+        for (Path p : new Path[] {this.timelineDir.resolve("index.json")}) {
+            try {
+                n += Files.exists(p) ? Files.size(p) : 0;
+            } catch (IOException ignored) {
+                // counted as 0
+            }
+        }
+        return n;
     }
 
     /** Takes a snapshot of {@code dimension} around ({@code homeX}, {@code homeZ}) off the calling thread. */
@@ -114,6 +257,7 @@ public final class Snapshots {
         WORKER.execute(() -> {
             try {
                 this.write(store, dimension, day, homeX, homeZ, now);
+                store.refreshStats();
             } catch (IOException | RuntimeException e) {
                 Client.logger.warn("Atlas: could not take a timeline snapshot", e);
             } finally {
@@ -131,10 +275,18 @@ public final class Snapshots {
         int cz = first != null ? first.homeZ() : homeZ;
         int x0 = cx - WIDTH / 2;
         int z0 = cz - HEIGHT / 2;
-        int[] pixels = AtlasRaster.blocks(store, AtlasRaster.Request.surface(dimension), x0, z0, WIDTH, HEIGHT);
-        String name = "day_" + day + ".png";
-        Files.createDirectories(this.dir);
-        ImageIO.write(AtlasRaster.image(pixels, WIDTH, HEIGHT), "png", this.dir.resolve(name).toFile());
+        int[] area = tileArea(cx, cz);
+        List<byte[]> contents = new ArrayList<>();
+        for (int tz = area[1]; tz <= area[3]; tz++) {
+            for (int tx = area[0]; tx <= area[2]; tx++) {
+                ChunkData[] chunks = new ChunkData[RegionCodec.CHUNKS_PER_TILE];
+                for (int i = 0; i < chunks.length; i++) {
+                    chunks[i] = store.chunk(dimension, tx * 8 + (i & 7), tz * 8 + (i >> 3));
+                }
+                contents.add(TilePack.content(chunks, store::biomeName));
+            }
+        }
+        List<String> tiles = this.pack.putAll(contents);
 
         List<Feature> features = features(store, dimension, x0, z0, WIDTH, HEIGHT);
         // a snapshot taken again for the same day replaces it, and later days (a reset clock) are dropped
@@ -144,11 +296,40 @@ public final class Snapshots {
         added.sort((x, y) -> y.size() - x.size());
         double km2 = store.chunkCount(dimension) * 256.0 / 1.0E6;
         this.list.add(new Snapshot(day, now, km2, cx, cz, features, added, title(previous == null, added),
-                note(previous == null, added), name));
+                note(previous == null, added), "", tiles));
         while (this.list.size() > MAX) {
             this.list.remove(1);
         }
-        Files.writeString(this.dir.resolve("index.json"), GSON.toJson(new ArrayList<>(this.list)), StandardCharsets.UTF_8);
+        this.trimFeatures();
+        this.writeIndex();
+        Set<String> live = new HashSet<>();
+        for (Snapshot s : this.list) {
+            if (s.tiles() != null) {
+                live.addAll(s.tiles());
+            }
+        }
+        this.pack.compact(live);
+    }
+
+    /** Only the latest snapshots keep their full feature list; the rest keep what they added. */
+    private void trimFeatures() {
+        for (int i = 0; i < this.list.size() - KEEP_FEATURES; i++) {
+            Snapshot s = this.list.get(i);
+            if (!s.features().isEmpty()) {
+                this.list.set(i, s.withoutFeatures());
+            }
+        }
+    }
+
+    /** {@code timeline/index.json}: one line a snapshot. */
+    private void writeIndex() throws IOException {
+        StringBuilder out = new StringBuilder(4096);
+        out.append("{\"format\":2,\"v1Index\":").append(this.v1Index).append(",\"snapshots\":[\n");
+        for (int i = 0; i < this.list.size(); i++) {
+            out.append(GSON.toJson(this.list.get(i))).append(i + 1 < this.list.size() ? ",\n" : "\n");
+        }
+        out.append("]}\n");
+        AtomicFiles.write(this.timelineDir.resolve("index.json"), out.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     private static String title(boolean first, List<Feature> added) {

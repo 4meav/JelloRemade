@@ -90,6 +90,8 @@ pub struct SidebarOpts<'a> {
     pub data: &'a SidebarData,
     /// The Jello icon mark beside "Jello Launcher", once the assets are loaded.
     pub mark: Option<Image>,
+    /// Scroll the selected profile into view (it changed since the last frame).
+    pub reveal: bool,
 }
 
 /// A nav row's label by its number.
@@ -155,49 +157,61 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
         y += gap + 15.0 + 8.0;
         let card_top = rect.bottom() - 17.0 - 55.0;
         let rows = o.data.profiles.len() + usize::from(o.new_profile);
-        let fit = (((card_top - y - 8.0) / 34.0).floor().max(0.0) as usize).min(rows);
-        for (i, p) in o.data.profiles.iter().enumerate().take(fit) {
-            let r = Rect::new(x, y + i as f32 * 34.0, w, 34.0);
-            let id = Id::new("profile").with(i);
-            let resp = ui.interact(id, r);
-            let h = ui.hover_t(id, resp.hovered && !p.selected);
-            if p.selected {
-                ui.rect(r, &BoxStyle::solid(Color::white(0.12)).radius(11.0));
-            } else if h > 0.0 {
-                ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
-            }
-            ui.rect(Rect::new(r.x + 12.0, r.y + 12.5, 9.0, 9.0), &BoxStyle::solid(Color::hex(p.dot)).radius(4.5));
-            // the name gives way to a longer label ("Legit 26.4.1")
-            let label_w = ui.measure(&p.mode, &TextStyle::new(12.0, WHITE)).ceil();
-            ui.text(Rect::new(r.x + 32.0, r.y, (w - 60.0 - 28.0).min(w - 52.0 - label_w), r.h), &p.name, &TextStyle::new(14.0, WHITE).ellipsis());
-            if resp.hovered {
-                // the mode label gives way to a pencil that opens the profile editor
-                let b = Rect::new(r.right() - 12.0 - 24.0, r.y + 5.0, 24.0, 24.0);
-                let pid = id.with("edit");
-                let pr = ui.interact(pid, b);
-                let ph = ui.hover_t(pid, pr.hovered);
-                ui.rect(b, &BoxStyle::solid(Color::white(0.16 * ph)).radius(12.0));
-                ui.icon(&ic.pencil, b, 14.0, Color::white(0.7 + 0.3 * ph));
-                if pr.clicked {
-                    clicked.edit = Some(i);
+        // the profiles scroll between their heading and the account card when they don't all fit there; the view
+        // reaches into the sidebar's right margin, so its scroll bar sits beside the rows and the names keep their room
+        let area = Rect::new(x, y, w + 13.0, (card_top - 8.0 - y).max(0.0));
+        let content_h = rows as f32 * 34.0;
+        let sid = Id::new("sb.profiles");
+        if let Some(i) = o.reveal.then(|| o.data.profiles.iter().position(|p| p.selected)).flatten() {
+            widgets::scroll_reveal(ui, sid, i as f32 * 34.0, (i + 1) as f32 * 34.0, area.h);
+        }
+        widgets::scroll_view(ui, sid, area, content_h, |ui, off| {
+            for (i, p) in o.data.profiles.iter().enumerate() {
+                let r = Rect::new(x, y + i as f32 * 34.0 - off, w, 34.0);
+                if r.bottom() <= area.y || r.y >= area.bottom() {
                     continue;
                 }
-            } else {
-                ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), &p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+                let id = Id::new("profile").with(i);
+                let resp = ui.interact(id, r);
+                let h = ui.hover_t(id, resp.hovered && !p.selected);
+                if p.selected {
+                    ui.rect(r, &BoxStyle::solid(Color::white(0.12)).radius(11.0));
+                } else if h > 0.0 {
+                    ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
+                }
+                ui.rect(Rect::new(r.x + 12.0, r.y + 12.5, 9.0, 9.0), &BoxStyle::solid(Color::hex(p.dot)).radius(4.5));
+                // the name gives way to a longer label ("Legit 26.4.1")
+                let label_w = ui.measure(&p.mode, &TextStyle::new(12.0, WHITE)).ceil();
+                ui.text(Rect::new(r.x + 32.0, r.y, (w - 60.0 - 28.0).min(w - 52.0 - label_w), r.h), &p.name, &TextStyle::new(14.0, WHITE).ellipsis());
+                if resp.hovered {
+                    // the mode label gives way to a pencil that opens the profile editor
+                    let b = Rect::new(r.right() - 12.0 - 24.0, r.y + 5.0, 24.0, 24.0);
+                    let pid = id.with("edit");
+                    let pr = ui.interact(pid, b);
+                    let ph = ui.hover_t(pid, pr.hovered);
+                    ui.rect(b, &BoxStyle::solid(Color::white(0.16 * ph)).radius(12.0));
+                    ui.icon(&ic.pencil, b, 14.0, Color::white(0.7 + 0.3 * ph));
+                    if pr.clicked {
+                        clicked.edit = Some(i);
+                        continue;
+                    }
+                } else {
+                    ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), &p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+                }
+                if resp.clicked {
+                    clicked.profile = Some(i);
+                }
             }
-            if resp.clicked {
-                clicked.profile = Some(i);
+            if o.new_profile {
+                let r = Rect::new(x, y + o.data.profiles.len() as f32 * 34.0 - off, w, 34.0);
+                let id = Id::new("new-profile");
+                let resp = ui.interact(id, r);
+                let h = ui.hover_t(id, resp.hovered);
+                ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
+                ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), t!("nav.new_profile"), &TextStyle::new(14.0, Color::white(0.75 + 0.2 * h)));
+                clicked.new_profile = resp.clicked;
             }
-        }
-        if o.new_profile && fit > o.data.profiles.len() {
-            let r = Rect::new(x, y + o.data.profiles.len() as f32 * 34.0, w, 34.0);
-            let id = Id::new("new-profile");
-            let resp = ui.interact(id, r);
-            let h = ui.hover_t(id, resp.hovered);
-            ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
-            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), t!("nav.new_profile"), &TextStyle::new(14.0, Color::white(0.75 + 0.2 * h)));
-            clicked.new_profile = resp.clicked;
-        }
+        });
         // account card
         let card = Rect::new(x, rect.bottom() - 17.0 - 55.0, w, 55.0);
         let card_resp = ui.interact(Id::new("accountcard"), card);

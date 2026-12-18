@@ -11,14 +11,13 @@
 //! has its own mods folder ([`crate::versions`]), and only the player's own jars that say they work on the new
 //! version are offered to come along ([`plan`], [`bring_mods`]).
 //!
-//! Settings › Storage lists the backups ([`world_backups`]) so they don't pile up unseen, and moves one to Jello's Trash
-//! on request ([`trash_backup`]).
+//! Settings › Storage lists the backups ([`world_backups`]) so they don't pile up unseen, and moves one to the system's
+//! bin on request ([`remove_backup`]): the Recycle Bin on Windows, the Trash on macOS and Linux.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, IoContext, Result};
-use crate::fsutil::move_to_trash;
 use crate::mods::{ModList, UserMod, minecraft_dependency};
 use crate::paths::Paths;
 use crate::profile::Profile;
@@ -215,15 +214,15 @@ pub fn world_backups(paths: &Paths, profiles: &[Profile]) -> Vec<WorldBackup> {
     out
 }
 
-/// Move a backup [`world_backups`] listed to Jello's Trash, where Settings › Storage › Trash empties it. Anything
-/// that isn't a `backups/saves-*` folder of that profile is refused.
-pub fn trash_backup(paths: &Paths, b: &WorldBackup) -> Result<PathBuf> {
+/// Move a backup [`world_backups`] listed to the system's bin with `to_bin` (the launcher's, for each OS). Anything
+/// that isn't a `backups/saves-*` folder of that profile is refused before `to_bin` sees it.
+pub fn remove_backup(paths: &Paths, b: &WorldBackup, to_bin: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<()> {
     let parent = paths.profile_dir(&b.profile_id).join("backups");
     let name = b.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     if b.dir.parent() != Some(parent.as_path()) || backup_name(&name).is_none() || !b.dir.is_dir() {
         return Err(Error::Invalid(format!("{} is not a world backup", b.dir.display())));
     }
-    move_to_trash(paths, &b.dir, "backups")
+    to_bin(&b.dir).at(&b.dir)
 }
 
 /// Copy the jars `files` into `dir` (the new version's mods folder). A jar of the same name there stays as it is.

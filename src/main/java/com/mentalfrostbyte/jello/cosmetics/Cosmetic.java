@@ -27,11 +27,11 @@ public record Cosmetic(String id, String name, CosmeticCategory category, String
         cape("snow", "Snow", 0xFFFFFFFF, 0xFFCFD8E3, 0xFF8FB8E8);
         cape("ember", "Ember", 0xFFFFCF5A, 0xFFE0492B, 0xFFFFF1B8);
 
-        add("feather", "Feather", CosmeticCategory.WINGS, "feather", 0xFFF7F8FB, 0xFFC9D2DE, 0xFFE6EBF2);
+        add("feather", "Feather", CosmeticCategory.WINGS, "feather", 0xFFFBFCFE, 0xFFD9E0EA, 0xFFE9EEF4);
         add("dragon", "Dragon", CosmeticCategory.WINGS, "dragon", 0xFF5B4BB3, 0xFF22264A, 0xFF2A2540);
         add("butterfly", "Butterfly", CosmeticCategory.WINGS, "butterfly", 0xFFFF9A5A, 0xFF3D99F6, 0xFF26262B);
         add("frost", "Frost", CosmeticCategory.WINGS, "frost", 0xFFCFEFFF, 0xFF6FB7FF, 0xFFFFFFFF);
-        add("ember_wings", "Ember", CosmeticCategory.WINGS, "dragon", 0xFFFFCF5A, 0xFFE0492B, 0xFF7A2414);
+        add("ember_wings", "Ember", CosmeticCategory.WINGS, "ember", 0xFFFFCF5A, 0xFFE0492B, 0xFF7A2414);
         add("leaf", "Leaf", CosmeticCategory.WINGS, "leaf", 0xFFA6E36B, 0xFF3E8F3A, 0xFF2D6B2A);
 
         add("beanie", "Beanie", CosmeticCategory.HATS, "beanie", 0xFF3D99F6, 0xFF2A78D0, 0xFFFFFFFF);

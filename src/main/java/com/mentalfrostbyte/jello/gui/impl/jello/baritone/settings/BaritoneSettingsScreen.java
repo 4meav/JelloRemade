@@ -8,7 +8,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloCardScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.NavList;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
@@ -72,7 +72,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         String back = "« Hub";
         add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - GuiUx.width(ResourceRegistry.JelloLightFont14, back), 30,
                 GuiUx.width(ResourceRegistry.JelloLightFont14, back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
-                .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
+                .onClick((screen, button) -> { this.onClose(); AiScreens.openHub(); }); // B5-AI
         String reset = "Reset to Jello defaults";
         this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - GuiUx.width(ResourceRegistry.JelloLightFont18, reset) - 40, h - 44,
                 GuiUx.width(ResourceRegistry.JelloLightFont18, reset) + 40, 24, new ColorHelper(JelloDraw.RED), reset, ResourceRegistry.JelloLightFont18));

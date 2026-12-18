@@ -997,6 +997,15 @@ Approved contract changes, made on the lane branch that needs them and checked a
 - **Shared stubs (this commit):** `jello/i18n/JelloText.java` (text lookup; every new player-visible string goes through it) and `jello/features/BuiltInFeature.java` (Studio, Orbit, Spotify switches). Lane b5-settings owns both and keeps their signatures.
 - **ModuleRegistry:** marked blocks `B5-HUD` ... `B5-COMBAT` in the Jello block and in `createLegit()`; each module lane writes only between its own markers. `ModuleRegistryTest` counts stay the integrator's.
 
+## CR-B5-KEY: a singleplayer world key is its save folder (lane b5-mapstore, MS8; Q6 answered yes, 2026-12-17)
+- **What:** `WaypointsManager.getWorldKey()` returns `"local/<save folder>"` in singleplayer instead of `"local/<world name>"`. Servers keep `"server/<ip>"`. The work is in `waypoint/impl/WorldKeys.local(...)`.
+- **Why:** two singleplayer worlds with the same name (Minecraft names the second folder "New World (1)") shared one map, one waypoint list and one timeline. Renaming a world lost all three.
+- **Move:** for most worlds the folder and the name are the same, and nothing changes. The first time a world whose folder differs from its name is opened, its Atlas maps (`sigma5/atlas/`), waypoints (`sigma5/waypoints/`) and timeline (`sigma5/timeline/`) move from the name's key to the folder's key. This happens only when no other save has that name and nothing is kept under the folder's key yet. Otherwise they stay with the world whose folder has that name.
+- **For other lanes:** anything that keeps data per `getWorldKey()` follows automatically. To be moved too, add its place to `WorldKeys.places(...)`. `WorldKeys.safe(key)` is the folder-name form that the Atlas and the timeline use.
+- **Not changed (owners may want to follow):**
+  - `SchematicManager.worldKey()` still uses the world name.
+  - Studio's `InstantReplay` still records the world name, so `EditorScreen.waypointsOf` looks up `"local/<name>"`.
+  - `TimelineRecorder`'s `off.txt` ("recording off for this world") lists keys, so a renamed world's "off" switch is not carried over.
 ### CR-B5-SPLASH-TEXT (lane b5-splash, 2026-12-17): ViaBackwards joins newer servers, not older ones (build.gradle, text only)
 
 The integrator's brief for lane b5-splash asked to check what ViaBackwards does and correct the docs. On a client, ViaVersion is what joins older servers and ViaBackwards what joins newer ones (ViaFabric's README: with ViaVersion "your client can connect to older versions"; adding ViaBackwards, "your client can connect to newer versions"). The dev run agrees: ViaFabric lists 26.4.1 only with ViaBackwards. `build.gradle` changes in text only: the comment above `viafabric` and the `viabackwards` description in `bundledModList` ("Lets ViaFabric join newer servers (26.4)"); no dependency, version or behaviour changes. Also corrected: `libs/README.md` and the `ViaFabricBackend` javadoc. Left for the launcher lane: the comment above `viafabric` in `launcher/crates/jello-core/src/mods.rs` (lane b5-l-versions edits the next line).

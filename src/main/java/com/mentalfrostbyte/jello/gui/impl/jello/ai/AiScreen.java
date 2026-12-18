@@ -1,0 +1,78 @@
+package com.mentalfrostbyte.jello.gui.impl.jello.ai;
+
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A Jello AI screen: the 1920 x 1080 board centred in the window (scaled down when the window is smaller), over the
+ * blurred world. Escape goes back to the screen it came from.
+ */
+public abstract class AiScreen extends Ui6Screen {
+    protected final @Nullable Screen parent;
+    /** The board's top-left in the units the screen draws in. */
+    protected float ox;
+    protected float oy;
+    /** A dialog over the board (server rules), or null. */
+    private @Nullable AiDialog dialog;
+
+    protected AiScreen(String title, @Nullable Screen parent) {
+        super(Component.literal(title));
+        this.parent = parent;
+    }
+
+    @Override
+    protected float density() {
+        return Math.min(1.0F, Math.min(Ui6Scale.logicalWidth() / AiKit.BOARD_W, Ui6Scale.logicalHeight() / AiKit.BOARD_H));
+    }
+
+    @Override
+    protected final void draw(Ui6Context ui) {
+        this.ox = Math.round((ui.width() - AiKit.BOARD_W) * 0.5F);
+        this.oy = Math.round((ui.height() - AiKit.BOARD_H) * 0.5F);
+        AiKit.background(ui);
+        this.drawBoard(ui);
+        AiDialog shown = this.dialog;
+        if (shown != null) {
+            shown.draw(ui, this);
+        }
+    }
+
+    /** Shows {@code dialog} over the board until {@link #closeDialog()}. */
+    public void showDialog(AiDialog dialog) {
+        this.dialog = dialog;
+    }
+
+    public void closeDialog() {
+        this.dialog = null;
+    }
+
+    public boolean hasDialog() {
+        return this.dialog != null;
+    }
+
+    /** Something drawn over a Jello AI screen that takes every click while it is up. */
+    public interface AiDialog {
+        void draw(Ui6Context ui, AiScreen host);
+    }
+
+    /** Draws the board; add {@link #ox} and {@link #oy} to board positions. */
+    protected abstract void drawBoard(Ui6Context ui);
+
+    @Override
+    public void onClose() {
+        this.minecraft.gui.setScreen(this.parent);
+    }
+
+    protected void open(Screen screen) {
+        this.minecraft.gui.setScreen(screen);
+    }
+
+    /** Shift held: start tiles and places queue instead of starting. */
+    public static boolean shift() {
+        return net.minecraft.client.Minecraft.getInstance().hasShiftDown();
+    }
+}

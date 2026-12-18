@@ -1,0 +1,138 @@
+# Beta 5 lane b5-modules-b: config codes (boards 16 and 16b). The Click GUI Profiles "+" panel with Paste code, Copy
+# code and "Codes include keybinds"; Server Profiles' Share a profile section; the import preview of a pasted code
+# (passed to .config import so the run never touches the clipboard) and its error cards; then Jello Legit, where the
+# code's Jello modules are skipped and a Jello-only code gets "Nothing in it works".
+# The Profiles panel and the import sheet keep the Jello 5 look whichever style is chosen (user, 2026-12-18), so the
+# -jello6 and -jello5 frames should match.
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-codes.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+sleep-real 7000
+frames 30
+# a profile called bedwars, so the code's "Bedwars" is added as "Bedwars 2"
+ui6 chat
+frames 3
+ui6 type .config save bedwars
+frames 2
+ui6 key 40
+run 800
+open clickgui
+run 3000
+point more
+click
+run 2500
+point addButton
+click
+run 1500
+frames 4
+capture b5-codes/plus-panel-jello6
+ui6 style 5
+run 1500
+frames 4
+capture b5-codes/plus-panel-jello5
+ui6 style 6
+open none
+run 500
+setting ServerProfiles|Per server|true
+run 1500
+frames 4
+capture b5-codes/share-jello6
+ui6 style 5
+run 1200
+frames 4
+capture b5-codes/share-jello5
+ui6 style 6
+open none
+run 500
+run 300
+ui6 chat
+frames 3
+ui6 type .config import JELLO1:eNpdjrEOwjAMRP_Fc1QJxJQNkGBgo_2BVLHSgJtUTlKEqvw7SSfazXfP5_MCM8iDgNFrBAkvJPIgwKmxygvqj-IAK0-EAeQCD0t0Tqzq7B3IyAkFBIzROrNuPJUzJX5qjgLugw-xVOQs4DpgiG1ERcj_6YI6bwxhO7F1cYduiahna4Y96JBw8ry1i__Gb2-dXl_Z3q2oqdgr1s0MOf8AgVdXWw.6ebc90cf
+frames 2
+ui6 key 40
+run 1500
+frames 4
+capture b5-codes/import-jello6
+ui6 style 5
+run 1200
+frames 4
+capture b5-codes/import-jello5
+ui6 style 6
+run 800
+# Add profile (its centre at 1920 x 1080 in the Jello 5 look); then the Profiles popover lists Bedwars 2
+mouse 1197 819
+frames 2
+ui6 click
+run 1200
+frames 4
+capture b5-codes/import-added
+open none
+run 300
+open clickgui
+run 3000
+point more
+click
+run 2500
+frames 4
+capture b5-codes/profiles-after-add
+open none
+run 500
+ui6 chat
+frames 3
+ui6 type .config import hello there
+frames 2
+ui6 key 40
+run 1200
+frames 4
+capture b5-codes/error-not-a-code
+open none
+run 400
+ui6 chat
+frames 3
+ui6 type .config import JELLO2:eNpdjrEOwjAMRP.6ebc90cf
+frames 2
+ui6 key 40
+run 1200
+frames 4
+capture b5-codes/error-newer
+open none
+run 400
+ui6 chat
+frames 3
+ui6 type .config import JELLO1:eNpdjrEOwjAMRP_Fc1QJxJQNkGBgo_2BVLHSgJtUTlKEqvw7SSfazxfP5_MCM8iDgNFrBAkvJPIgwKmxygvqj-IAK0-EAeQCD0t0Tqzq7B3IyAkFBIzROrNuPJUzJX5qjgLugw-xVOQs4DpgiG1ERcj_6YI6bwxhO7F1cYduiahna4Y96JBw8ry1i__Gb2-dXl_Z3q2oqdgr1s0MOf8AgVdXWw.6ebc90cf
+frames 2
+ui6 key 40
+run 1200
+frames 4
+capture b5-codes/error-damaged
+open none
+run 500
+mode legit
+sleep-real 3000
+world capture normal seed=4242 creative
+sleep-real 7000
+frames 30
+ui6 chat
+frames 3
+ui6 type .config import JELLO1:eNpdjrEOwjAMRP_Fc1QJxJQNkGBgo_2BVLHSgJtUTlKEqvw7SSfazXfP5_MCM8iDgNFrBAkvJPIgwKmxygvqj-IAK0-EAeQCD0t0Tqzq7B3IyAkFBIzROrNuPJUzJX5qjgLugw-xVOQs4DpgiG1ERcj_6YI6bwxhO7F1cYduiahna4Y96JBw8ry1i__Gb2-dXl_Z3q2oqdgr1s0MOf8AgVdXWw.6ebc90cf
+frames 2
+ui6 key 40
+run 1500
+frames 4
+capture b5-codes/import-legit
+open none
+run 400
+ui6 chat
+frames 3
+ui6 type .config import JELLO1:eNpdiTkKgDAQRe_y6zS26USwsRE9waAfFyYGsthI7i7aafeWCydsZeD8TFjsVPUwOMQ9OshCvDMrI-yFblOtc5CH_QGbQmYxaFbGNCaKMvxWKzH1KhM_vZQbXh0oyg.4208e8fe
+frames 2
+ui6 key 40
+run 1200
+frames 4
+capture b5-codes/error-nothing-legit
+open none
+run 400
+log b5-codes: done
+quit

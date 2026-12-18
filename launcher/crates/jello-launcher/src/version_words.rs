@@ -190,12 +190,22 @@ pub fn delete_backup(size: &str) -> String {
 }
 
 /// Delete asks on the backup's own row first.
-pub fn trash_backup_ask(name: &str) -> String {
-    t!("storage.backups.ask", name = name)
+pub fn trash_backup_ask(name: &str, os: &str) -> String {
+    if recycle_bin(os) { t!("storage.backups.ask_bin", name = name) } else { t!("storage.backups.ask", name = name) }
 }
 
-pub fn trash_frees(size: &str) -> String {
-    t!("storage.backups.frees", size = size)
+pub fn trash_frees(size: &str, os: &str) -> String {
+    if recycle_bin(os) { t!("storage.backups.frees_bin", size = size) } else { t!("storage.backups.frees", size = size) }
+}
+
+/// The confirm button: "Move to Recycle Bin" or "Move to Trash".
+pub fn to_bin(os: &str) -> &'static str {
+    if recycle_bin(os) { t!("storage.backups.to_bin") } else { t!("storage.backups.to_trash") }
+}
+
+/// Deleted backups go to the system's bin: Windows calls it the Recycle Bin, macOS and Linux the Trash.
+fn recycle_bin(os: &str) -> bool {
+    os == "windows"
 }
 
 /// The list's foot: "2 backups · 5.8 GB".
@@ -203,8 +213,8 @@ pub fn backups_total(n: usize, size: &str) -> String {
     t!("storage.backups.total", count = n, size = size)
 }
 
-pub fn trash_failed(e: &str) -> String {
-    t!("storage.backups.failed", error = e)
+pub fn trash_failed(e: &str, os: &str) -> String {
+    if recycle_bin(os) { t!("storage.backups.failed_bin", error = e) } else { t!("storage.backups.failed", error = e) }
 }
 
 // ---- helpers ----
@@ -288,7 +298,11 @@ mod tests {
         assert_eq!(backup_sub(3, "2026-12-17"), "3 worlds · Dec 17, 2026");
         assert_eq!(backup_sub(1, "2027-01-02"), "1 world · Jan 2, 2027");
         assert_eq!(backups_total(2, "5.8 GB"), "2 backups · 5.8 GB");
-        assert_eq!(trash_backup_ask("Survival"), "Move the Survival backup to the Trash?");
+        assert_eq!(trash_backup_ask("Survival", "windows"), "Move the Survival backup to the Recycle Bin?");
+        assert_eq!(trash_backup_ask("Survival", "macos"), "Move the Survival backup to the Trash?");
+        assert_eq!(trash_frees("2.9 GB", "windows"), "Empty the Recycle Bin to free 2.9 GB.");
+        assert_eq!(trash_frees("2.9 GB", "linux"), "Empty the Trash to free 2.9 GB.");
+        assert_eq!((to_bin("windows"), to_bin("macos")), ("Move to Recycle Bin", "Move to Trash"));
         // a date that isn't one is shown as it is
         assert_eq!(day("2026-13-01"), "2026-13-01");
         assert_eq!(day("2026-12-17-2"), "2026-12-17-2");

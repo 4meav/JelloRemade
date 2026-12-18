@@ -72,6 +72,68 @@ impl ColorBox {
     }
 }
 
+/// How a [`MeshPart`] is drawn over the rest of the model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MeshBlend {
+    /// Opaque; texels under 10% alpha are cut out.
+    Cutout,
+    /// See-through, over what is behind it (drawn after everything opaque, without writing depth).
+    Translucent,
+    /// A glow: light added to what is behind it (drawn last, without writing depth).
+    Additive,
+}
+
+/// One vertex of a [`MeshPart`]: model pixels around the part's origin (+y up, +z the player's front), texture
+/// coordinates from 0 to 1, a unit normal, and a straight-alpha RGBA tint the texture is multiplied by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeshVertex {
+    pub pos: [f32; 3],
+    pub uv: [f32; 2],
+    pub normal: [f32; 3],
+    pub color: [u8; 4],
+}
+
+/// A textured, lit triangle mesh beside the player, three vertices per triangle: models made of more than boxes, such
+/// as the game's wings and halos. Drawn with its own texture after the player, the cape and the boxes.
+#[derive(Clone)]
+pub struct MeshPart {
+    pub attach: Attach,
+    pub texture: Arc<SkinTexture>,
+    pub tris: Arc<[MeshVertex]>,
+    /// Stands for `tris` when the model decides whether to draw again: the same triangles, the same key.
+    pub key: u64,
+    /// Where the mesh's origin sits, relative to `attach`.
+    pub offset: [f32; 3],
+    /// Euler angles (x, y, z) in radians about the mesh's origin, applied before `offset`.
+    pub rot: [f32; 3],
+    pub blend: MeshBlend,
+    /// Lit by nothing: the colours as they are, whatever the light (the game's full-bright parts).
+    pub full_bright: bool,
+}
+
+impl MeshPart {
+    /// A mesh at `attach` with no turn; `key` is worked out from the triangles, so make parts once and clone them.
+    pub fn new(attach: Attach, texture: Arc<SkinTexture>, tris: Arc<[MeshVertex]>, blend: MeshBlend) -> MeshPart {
+        let mut s = DefaultHasher::new();
+        for v in tris.iter() {
+            for f in v.pos.iter().chain(&v.uv).chain(&v.normal) {
+                f.to_bits().hash(&mut s);
+            }
+            v.color.hash(&mut s);
+        }
+        MeshPart { attach, texture, tris, key: s.finish(), offset: [0.0; 3], rot: [0.0; 3], blend, full_bright: false }
+    }
+    pub fn placed(mut self, offset: [f32; 3], rot: [f32; 3]) -> MeshPart {
+        self.offset = offset;
+        self.rot = rot;
+        self
+    }
+    pub fn full_bright(mut self, on: bool) -> MeshPart {
+        self.full_bright = on;
+        self
+    }
+}
+
 #[derive(Clone)]
 pub struct PlayerModel {
     pub skin: Arc<SkinTexture>,
@@ -86,13 +148,15 @@ pub struct PlayerModel {
     /// Seconds, drives the game's idle arm sway (`HumanoidModel` idle: a slow breathing swing).
     pub sway: f32,
     pub boxes: Vec<ColorBox>,
+    /// Textured triangle meshes, drawn after the boxes (opaque ones first, then see-through, then glows).
+    pub meshes: Vec<MeshPart>,
     /// What the camera frames, in model units: lowest y, highest y, half the width.
     pub frame: [f32; 3],
 }
 
 impl PlayerModel {
     pub fn new(skin: Arc<SkinTexture>) -> PlayerModel {
-        PlayerModel { skin, cape: None, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), frame: [-0.5, 32.6, 11.0] }
+        PlayerModel { skin, cape: None, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), meshes: Vec::new(), frame: [-0.5, 32.6, 11.0] }
     }
 
     pub(crate) fn hash(&self, w: u32, h: u32) -> u64 {
@@ -107,6 +171,12 @@ impl PlayerModel {
                 f.to_bits().hash(&mut s);
             }
             (b.top, b.bottom).hash(&mut s);
+        }
+        for m in &self.meshes {
+            (m.key, m.texture.key, m.attach, m.blend, m.full_bright).hash(&mut s);
+            for f in m.offset.iter().chain(&m.rot) {
+                f.to_bits().hash(&mut s);
+            }
         }
         s.finish()
     }
@@ -279,6 +349,38 @@ impl Builder<'_> {
 pub(crate) struct Built {
     pub body: Vec<Vertex>,
     pub cape: Vec<Vertex>,
+    /// Each mesh part's triangles, by its index in `PlayerModel::meshes`.
+    pub meshes: Vec<Vec<Vertex>>,
+}
+
+/// Where an attach point is on the model.
+fn attach_origin(a: Attach) -> V3 {
+    match a {
+        Attach::World => [0.0, 0.0, 0.0],
+        Attach::Head => [0.0, 28.0, 0.0],
+        Attach::Body => [0.0, 18.0, 0.0],
+    }
+}
+
+/// A mesh part's triangles in clip space. A face turned away from the camera is lit as its other side would be (thin
+/// wings are seen from both sides).
+fn mesh_vertices(cam: &Cam, part: &MeshPart) -> Vec<Vertex> {
+    let r = euler(part.rot);
+    let base = add(attach_origin(part.attach), part.offset);
+    part.tris
+        .iter()
+        .map(|v| {
+            let p = add(apply(&r, v.pos), base);
+            let e = cam.eye(p);
+            let mut n = apply(&cam.view, apply(&r, v.normal));
+            // the camera looks down -z from the origin: a face is seen from behind when its normal points away from it
+            if n[0] * e[0] + n[1] * e[1] + n[2] * e[2] > 0.0 {
+                n = [-n[0], -n[1], -n[2]];
+            }
+            let sh = if part.full_bright { 1.0 } else { shade(n) };
+            Vertex { pos: cam.clip(e), uv: v.uv, color: v.color.map(|c| c as f32 / 255.0), shade: sh }
+        })
+        .collect()
 }
 
 pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Built {
@@ -339,5 +441,6 @@ pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Built {
         let lean = 6.0f32.to_radians() + (s * 1.1).sin() * 0.02;
         cape.cuboid([-5.0, 8.0, -3.0], [5.0, 24.0, -2.0], [lean, 0.0, 0.0], [0.0, 24.0, -2.0], &Paint::Skin { u: 0.0, v: 0.0, w: 10.0, h: 16.0, d: 1.0, tex: [64.0, 32.0] });
     }
-    Built { body, cape: cape.out }
+    let meshes = m.meshes.iter().map(|part| mesh_vertices(&cam, part)).collect();
+    Built { body, cape: cape.out, meshes }
 }

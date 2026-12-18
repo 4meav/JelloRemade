@@ -1,0 +1,90 @@
+package com.mentalfrostbyte.jello.ai.exec;
+
+import com.mentalfrostbyte.jello.module.impl.combat.util.PhysicalKeys;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+
+/**
+ * Presses the movement keys and turns the camera for Jello AI (plan 3.5), the same way AutoWalk and guide mode do:
+ * through the key mappings, so movement is vanilla movement. The intent's world direction becomes W/A/S/D for the
+ * current look. Toggle sneak, sprint and use are respected (setting such a key down flips it). Client thread only.
+ */
+public final class InputDriver {
+    private boolean driving;
+    private boolean shiftBefore;
+    private boolean sprintBefore;
+    private boolean useBefore;
+
+    /** Turns to (yaw, pitch) and presses the keys for {@code intent}. */
+    public void drive(LocalPlayer player, Intent intent, float yaw, float pitch) {
+        Options o = Minecraft.getInstance().options;
+        if (!this.driving) {
+            this.driving = true;
+            this.shiftBefore = o.keyShift.isDown();
+            this.sprintBefore = o.keySprint.isDown();
+            this.useBefore = o.keyUse.isDown();
+        }
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        boolean forward = false;
+        boolean back = false;
+        boolean left = false;
+        boolean right = false;
+        if (intent.moving()) {
+            float rel = Aim.wrap(intent.moveYaw - yaw);
+            forward = Math.abs(rel) < 67.5f;
+            back = Math.abs(rel) > 112.5f;
+            left = rel < -22.5f && rel > -157.5f;
+            right = rel > 22.5f && rel < 157.5f;
+        }
+        o.keyUp.setDown(forward);
+        o.keyDown.setDown(back);
+        o.keyLeft.setDown(left);
+        o.keyRight.setDown(right);
+        o.keyJump.setDown(intent.jump);
+        set(o.keyShift, intent.sneak, o.toggleCrouch());
+        set(o.keySprint, intent.sprint && forward && !back, o.toggleSprint());
+    }
+
+    /** Holds or lets go of the use key (eating). */
+    public void use(boolean down) {
+        Options o = Minecraft.getInstance().options;
+        if (!this.driving) {
+            this.driving = true;
+            this.shiftBefore = o.keyShift.isDown();
+            this.sprintBefore = o.keySprint.isDown();
+            this.useBefore = o.keyUse.isDown();
+        }
+        set(o.keyUse, down, o.toggleUse());
+    }
+
+    /** Lets go: every key goes back to what the player holds (toggles to what they were). */
+    public void release() {
+        if (!this.driving) {
+            return;
+        }
+        this.driving = false;
+        Options o = Minecraft.getInstance().options;
+        for (KeyMapping key : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump}) {
+            key.setDown(PhysicalKeys.isDown(key));
+        }
+        set(o.keyShift, o.toggleCrouch().get() ? this.shiftBefore : PhysicalKeys.isDown(o.keyShift), o.toggleCrouch());
+        set(o.keySprint, o.toggleSprint().get() ? this.sprintBefore : PhysicalKeys.isDown(o.keySprint), o.toggleSprint());
+        set(o.keyUse, o.toggleUse().get() ? this.useBefore : PhysicalKeys.isDown(o.keyUse), o.toggleUse());
+    }
+
+    public boolean driving() {
+        return this.driving;
+    }
+
+    /** Sets a key that may be in toggle mode, where setting it down flips it and setting it up does nothing. */
+    static void set(KeyMapping key, boolean down, OptionInstance<Boolean> toggle) {
+        if (key.isDown() == down) {
+            return;
+        }
+        key.setDown(toggle.get() || down);
+    }
+}
