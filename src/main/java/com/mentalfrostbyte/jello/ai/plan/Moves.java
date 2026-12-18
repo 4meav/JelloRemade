@@ -1,6 +1,9 @@
 package com.mentalfrostbyte.jello.ai.plan;
 
 import com.mentalfrostbyte.jello.ai.world.Nav;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.Arrays;
 
@@ -22,6 +25,9 @@ final class Moves {
     private static final int[] CARD_Z = {0, 0, 1, -1};
     private static final int[] DIAG_X = {1, 1, -1, -1};
     private static final int[] DIAG_Z = {1, -1, 1, -1};
+    private static final int[] AROUND_X = {1, -1, 0, 0, 0, 0};
+    private static final int[] AROUND_Y = {0, 0, 0, 0, 1, -1};
+    private static final int[] AROUND_Z = {0, 0, 1, -1, 0, 0};
 
     private final NavReader r;
     private final PlanOptions o;
@@ -29,6 +35,13 @@ final class Moves {
     /** A level step in water at the surface and under it (sprint-swimming when sprinting is on). */
     private final double swim;
     private final double dive;
+    /**
+     * Blocks of swimming from air beyond which a head under water is on a stretch longer than one bar of air: half
+     * of what a bar lasts at this swimming speed.
+     */
+    private final int airReach;
+    /** {@link #airDistance} by head block, for this plan. */
+    private final Long2IntOpenHashMap airSeen = new Long2IntOpenHashMap();
 
     private boolean record;
     private final LongList breaks = new LongList();
@@ -47,6 +60,8 @@ final class Moves {
         this.flat = options.sprint() ? Costs.SPRINT : Costs.WALK;
         this.swim = options.sprint() ? Costs.SWIM_SPRINT : Costs.SWIM;
         this.dive = options.sprint() ? Costs.DIVE_SPRINT : Costs.DIVE;
+        this.airReach = (int) (Costs.AIR_TICKS / 2 / this.swim);
+        this.airSeen.defaultReturnValue(-1);
     }
 
     double flatCost() {
@@ -207,7 +222,7 @@ final class Moves {
         if (Nav.has(floor, Nav.F_SLOW) || Nav.has(feet, Nav.F_SLOW)) {
             base *= Costs.SLOW_FACTOR;
         }
-        return c + base + this.hazard(nx, y, nz);
+        return c + base + this.hazard(nx, y, nz) + (headWater ? this.airless(nx, y + 1, nz) : 0);
     }
 
     private double diagonal(int x, int y, int z, int dx, int dz) {
@@ -335,7 +350,7 @@ final class Moves {
         this.destY = ny;
         int feet = this.r.entry(nx, ny, nz);
         double base = Nav.has(feet, Nav.F_WATER) ? this.swimCost() : this.flat;
-        return c + base + this.hazard(nx, ny, nz);
+        return c + base + this.hazard(nx, ny, nz) + this.underWater(nx, ny + 1, nz);
     }
 
     private double climbUp(int x, int y, int z) {
@@ -376,7 +391,7 @@ final class Moves {
         if (!Nav.has(up, Nav.F_WATER) || !Nav.passable(up, false) || !Nav.passable(this.r.entry(x, y + 2, z), false)) {
             return INF;
         }
-        return Costs.SWIM;
+        return Costs.SWIM + this.underWater(x, y + 2, z);
     }
 
     private double swimDown(int x, int y, int z) {
@@ -387,7 +402,85 @@ final class Moves {
         if (!Nav.has(down, Nav.F_WATER) || !Nav.passable(down, false)) {
             return INF;
         }
-        return Costs.DIVE * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1);
+        return Costs.DIVE * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1) + this.underWater(x, y, z);
+    }
+
+    /** {@link #airless} when the head block {@code hy} is water. */
+    private double underWater(int x, int hy, int z) {
+        return Nav.has(this.r.entry(x, hy, z), Nav.F_WATER) ? this.airless(x, hy, z) : 0;
+    }
+
+    /**
+     * Extra for a step that leaves the head under water ({@code hy} is the head block) further from any air than half a
+     * bar of swimming. However the route came in and goes out, that stretch is longer than one bar of air, so the
+     * safety monitor would stop it under the ceiling. Priced like lava beside the path: a dry or open way wins unless it
+     * is far longer, and with no other way the route still swims it (the runner's air breaks and the safety stop as
+     * always). Shorter stretches cost nothing more: the runner comes up for air on them.
+     */
+    private double airless(int x, int hy, int z) {
+        long key = Pos.pack(x, hy, z);
+        int d = this.airSeen.get(key);
+        if (d < 0) {
+            d = this.airDistance(x, hy, z);
+            this.airSeen.put(key, d);
+        }
+        return d > this.airReach ? Costs.NO_AIR : 0;
+    }
+
+    /** Water blocks one search may visit before it gives up (and counts the air as near). */
+    private static final int AIR_SEARCH = 4096;
+
+    /**
+     * Blocks to swim from this head block to air (a passable block that isn't water), through water only. More than
+     * {@link #airReach} when there is none that near. 0 when it can't tell: an unknown block on the way, or too much
+     * water to search. Breadth first, so the count is a lower bound on any route's.
+     */
+    private int airDistance(int x, int hy, int z) {
+        // Open water above: the common case, without a search.
+        for (int k = 1; k <= this.airReach; k++) {
+            int e = this.r.entry(x, hy + k, z);
+            if (!Nav.has(e, Nav.F_WATER)) {
+                if (Nav.unknown(e)) {
+                    return 0;
+                }
+                if (Nav.passable(e, false)) {
+                    return k;
+                }
+                break;
+            }
+        }
+        // Under a ceiling: the nearest air through the water.
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongArrayList now = new LongArrayList();
+        long start = Pos.pack(x, hy, z);
+        seen.add(start);
+        now.add(start);
+        for (int d = 1; d <= this.airReach && !now.isEmpty(); d++) {
+            LongArrayList next = new LongArrayList();
+            for (int i = 0; i < now.size(); i++) {
+                long p = now.getLong(i);
+                for (int n = 0; n < 6; n++) {
+                    int nx = Pos.x(p) + AROUND_X[n];
+                    int ny = Pos.y(p) + AROUND_Y[n];
+                    int nz = Pos.z(p) + AROUND_Z[n];
+                    int e = this.r.entry(nx, ny, nz);
+                    if (Nav.has(e, Nav.F_WATER)) {
+                        if (seen.add(Pos.pack(nx, ny, nz))) {
+                            next.add(Pos.pack(nx, ny, nz));
+                            if (seen.size() > AIR_SEARCH) {
+                                return 0;
+                            }
+                        }
+                    } else if (Nav.unknown(e)) {
+                        return 0;
+                    } else if (AROUND_Y[n] >= 0 && Nav.passable(e, false)) {
+                        return d;
+                    }
+                }
+            }
+            now = next;
+        }
+        return this.airReach + 1;
     }
 
     private double tower(int x, int y, int z) {

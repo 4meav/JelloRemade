@@ -19,6 +19,13 @@ public final class Costs {
     public static final double SWIM_SPRINT = 20 / 3.9;
     /** Sprint-swimming a level step under the surface: a little dearer than at it, for the air. */
     public static final double DIVE_SPRINT = SWIM_SPRINT * 1.4;
+    /**
+     * Ticks of air a swimmer has before the safety monitor stops it: vanilla's 300, less the third the monitor keeps.
+     * About 40 blocks of sprint-swimming.
+     */
+    public static final double AIR_TICKS = 200;
+    /** A step under water more than half a bar of swimming from air: on a stretch longer than one bar. */
+    public static final double NO_AIR = 40.0;
     /** Extra for a jump up one block. */
     public static final double JUMP = 2.5;
     /** Extra for opening a door or gate. */
