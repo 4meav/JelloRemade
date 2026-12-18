@@ -43,6 +43,11 @@ public final class AtlasDev {
                 }
             }
             case "board" -> board(screen(mc), a[1]);
+            case "storage" -> {
+                if (!StorageDev.run(mc, a)) {
+                    return false;
+                }
+            }
             case "close" -> mc.gui.setScreen(null);
             case "demo" -> AtlasParty.install(new DemoPartyFeed(mc.player.blockPosition()));
             case "member-ping" -> ((DemoPartyFeed) AtlasParty.current()).memberPing(number(a[1]), number(a[2]), 600_000);

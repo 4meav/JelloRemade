@@ -178,7 +178,7 @@ final class HomeView extends View {
         this.savedPill(p, x + 16, y + 16);
     }
 
-    private void savedPill(Paint p, float left, float top) {
+    void savedPill(Paint p, float left, float top) {
         TerrainStore store = this.screen.store();
         Minecraft mc = Minecraft.getInstance();
         String rest = "· " + (mc.level == null ? "" : "Day " + Atlas.day(mc.level) + " · ")

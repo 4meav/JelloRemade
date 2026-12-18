@@ -104,6 +104,8 @@ public final class TerrainStore implements ChunkSource {
         volatile long overviewBytes;
         OverviewCodec.@Nullable Overview overview;
         volatile boolean overviewUnsaved;
+        /** "Forget caves": the next write leaves the caves out, and loads until then ignore them. */
+        volatile boolean dropCaves;
 
         Region(Path worldDir, String dimension, int rx, int rz) {
             this.dimension = dimension;
@@ -178,6 +180,7 @@ public final class TerrainStore implements ChunkSource {
     private final AtomicInteger damaged = new AtomicInteger();
     private volatile boolean closed;
     private volatile String focusDimension = "";
+    private volatile String name = "";
     private volatile int focusX;
     private volatile int focusZ;
 
@@ -294,6 +297,9 @@ public final class TerrainStore implements ChunkSource {
                     }
                 }
                 m.opened();
+                if (!this.name.isEmpty()) {
+                    m.describe(this.name, now);
+                }
                 if (m.oldFilesDue(now)) {
                     this.removeOldFiles(now);
                 }
@@ -695,7 +701,7 @@ public final class TerrainStore implements ChunkSource {
                                 LOG.warn("Atlas: part of {} could not be read; it is kept as it is", r.file.getFileName());
                             }
                         }
-                        boolean caves = reader.header.slices[t].present();
+                        boolean caves = reader.header.slices[t].present() && !r.dropCaves;
                         if (plan.slices() || !caves) {
                             if (caves) {
                                 try {
@@ -768,6 +774,9 @@ public final class TerrainStore implements ChunkSource {
                 }
             }
             ChunkData[] merged = Migration.merge(v1.chunks(), v1.modified(), v2, writtenAt);
+            if (r.dropCaves) {
+                withoutCaves(merged);
+            }
             for (int t = 0; t < RegionCodec.TILES; t++) {
                 ChunkData[] chunks = RegionBuilder.tileChunks(merged, t);
                 boolean any = false;
@@ -870,6 +879,78 @@ public final class TerrainStore implements ChunkSource {
         }
     }
 
+    /** The world's name as the player knows it, kept in {@code store.json} for the list of every world's map. */
+    public void name(String name) {
+        this.name = name;
+        StoreManifest m = this.manifest;
+        if (m != null) {
+            m.describe(name, System.currentTimeMillis());
+        }
+    }
+
+    /** "Forget caves": drops every cave kept for this world, from memory now and from the disk with a save started now. */
+    public void forgetCaves() {
+        for (Map<Long, Region> map : this.regions.values()) {
+            for (Region r : map.values()) {
+                r.dropCaves = true;
+            }
+        }
+        this.cache.forEach(TileCache.Tile::dropSlices);
+        IoScheduler.write(() -> {
+            this.awaitScan();
+            for (Map<Long, Region> map : this.regions.values()) {
+                for (Region r : map.values()) {
+                    r.dropCaves = true;
+                }
+            }
+            this.cache.forEach(TileCache.Tile::dropSlices);
+            this.saveNow();
+        });
+    }
+
+    /**
+     * "Clear this map": forgets everything without saving and removes this world's map folder, timeline included. The
+     * store is closed; {@code then} runs on the writer once the folder is gone (open a new store there).
+     */
+    public void clear(Runnable then) {
+        this.closed = true;
+        this.cache.discard(null);
+        IoScheduler.write(() -> {
+            this.awaitScan();
+            this.manifest = null; // nothing of this map is written again
+            this.cache.discard(null);
+            this.regions.clear();
+            deleteFolder(this.dir);
+            then.run();
+        });
+    }
+
+    /** Removes another world's map folder on the writer, then runs {@code then} there. Not for a world that is open. */
+    public static void deleteWorld(Path dir, Runnable then) {
+        IoScheduler.write(() -> {
+            deleteFolder(dir);
+            then.run();
+        });
+    }
+
+    private static void deleteFolder(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(dir)) {
+            for (Path p : files.sorted(Comparator.reverseOrder()).toList()) {
+                try {
+                    hook("write", p);
+                    Files.deleteIfExists(p);
+                } catch (IOException e) {
+                    LOG.warn("Atlas: could not remove {}", p.getFileName(), e);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Atlas: could not clear the map folder {}", dir.getFileName(), e);
+        }
+    }
+
     /** Stops background work for this world after saving it; the store still answers. */
     public void close() {
         this.closed = true;
@@ -889,7 +970,7 @@ public final class TerrainStore implements ChunkSource {
         });
         for (Map<Long, Region> map : this.regions.values()) {
             for (Region r : map.values()) {
-                if (r.overviewUnsaved || (r.staleTiles.get() & 0xFFFF) != 0 && r.overviewBytes > 0) {
+                if (r.overviewUnsaved || r.dropCaves || (r.staleTiles.get() & 0xFFFF) != 0 && r.overviewBytes > 0) {
                     todo.add(r);
                 }
             }
@@ -902,10 +983,22 @@ public final class TerrainStore implements ChunkSource {
         }
         StoreManifest m = this.manifest;
         if (m != null) {
+            if (this.closed || !m.described()) {
+                StoreStats stats = this.stats();
+                m.summary(stats.chunks(), stats.total());
+            }
             try {
                 m.save();
             } catch (IOException e) {
                 LOG.warn("Atlas: could not save {}", StoreManifest.FILE, e);
+            }
+        }
+    }
+
+    private static void withoutCaves(ChunkData[] chunks) {
+        for (int i = 0; i < chunks.length; i++) {
+            if (chunks[i] != null && chunks[i].hasSlices()) {
+                chunks[i] = chunks[i].withSlices(null);
             }
         }
     }
@@ -923,6 +1016,7 @@ public final class TerrainStore implements ChunkSource {
         }
         TileCache.Snapshot[] snapshots = new TileCache.Snapshot[RegionCodec.TILES];
         boolean any = false;
+        boolean dropCaves = r.dropCaves;
         long[] converting;
         r.convert.lock();
         try {
@@ -937,7 +1031,7 @@ public final class TerrainStore implements ChunkSource {
         } finally {
             r.convert.unlock();
         }
-        if (!any && !r.overviewUnsaved && ((r.staleTiles.get() & 0xFFFF) == 0 || r.overviewBytes == 0)) {
+        if (!any && !dropCaves && !r.overviewUnsaved && ((r.staleTiles.get() & 0xFFFF) == 0 || r.overviewBytes == 0)) {
             return;
         }
         boolean ok = false;
@@ -980,7 +1074,7 @@ public final class TerrainStore implements ChunkSource {
                         } else if (readable && old.header.presence[t] != 0) {
                             surface[t] = this.copy(old, old.header.surface[t]);
                             meta.presence[t] = old.header.presence[t];
-                            if (old.header.slices[t].present()) {
+                            if (old.header.slices[t].present() && !dropCaves) {
                                 slices[t] = this.copy(old, old.header.slices[t]);
                                 meta.slicePresence[t] = old.header.slicePresence[t];
                             }
@@ -1010,6 +1104,9 @@ public final class TerrainStore implements ChunkSource {
                 r.sliceBytes = caves;
                 r.overviewBytes = overview == null ? 0 : overview.stored().length;
                 r.status = RegionFile.Status.OK;
+                if (dropCaves) {
+                    r.dropCaves = false;
+                }
                 ok = true;
             } finally {
                 r.lock.writeLock().unlock();
@@ -1183,6 +1280,10 @@ public final class TerrainStore implements ChunkSource {
                 r.lock.readLock().unlock();
             }
             ChunkData[] merged = Migration.merge(v1.chunks(), v1.modified(), v2, writtenAt);
+            boolean dropCaves = r.dropCaves;
+            if (dropCaves) {
+                withoutCaves(merged);
+            }
             long[][] masks = Migration.masks(merged);
             RegionBuilder.Built built = RegionBuilder.build(r.rx, r.rz, merged, masks, this::biomeName, null, OverviewRaster.VERSION);
             r.lock.writeLock().lock();
@@ -1213,6 +1314,9 @@ public final class TerrainStore implements ChunkSource {
                 r.sliceBytes = caves;
                 r.overviewBytes = 0;
                 r.status = RegionFile.Status.OK;
+                if (dropCaves) {
+                    r.dropCaves = false;
+                }
             } finally {
                 r.lock.writeLock().unlock();
             }

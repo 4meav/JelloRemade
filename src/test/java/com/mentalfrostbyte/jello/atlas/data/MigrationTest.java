@@ -158,7 +158,7 @@ class MigrationTest {
         }
         StoreTesting.awaitIdle(store);
         assertWorld(regions, store);
-        store.close();
+        StoreTesting.saveAndClose(store);
     }
 
     @Test
@@ -282,6 +282,6 @@ class MigrationTest {
             assertEquals(1, aside.size());
             assertArrayEquals("not a map".getBytes(StandardCharsets.UTF_8), Files.readAllBytes(aside.get(0)));
         }
-        store.close();
+        StoreTesting.saveAndClose(store);
     }
 }

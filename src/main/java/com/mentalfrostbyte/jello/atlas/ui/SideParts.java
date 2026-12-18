@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -66,25 +67,36 @@ final class SideParts {
         p.icon(icon, cx - iconSize / 2, cy - iconSize / 2, iconSize, Style.onAccent(), 2);
     }
 
-    /** "Saved for this server" with what the Atlas holds, at the bottom of a panel. */
+    /** "Saved for this server" with what the Atlas holds, at the bottom of a panel; opens Storage. */
     static void footer(AtlasScreen screen, Paint p, float x, float y, float w, float h) {
+        footer(screen, p, x, y, w, h, false, () -> screen.show(AtlasScreen.Board.STORAGE));
+    }
+
+    /** The footer, lit while Storage is open ({@code on}), doing {@code click}. */
+    static void footer(AtlasScreen screen, Paint p, float x, float y, float w, float h, boolean on, Runnable click) {
         float top = y + h - 55;
+        boolean hover = screen.hits.hover("footer");
+        if (on || hover) {
+            p.rect(x, top, w, 55, on ? Style.accent(0.1F) : Style.wash(0.04F));
+        }
         p.rect(x, top, w, 1, Style.divider());
         p.round(x + 20, top + 13, 30, 30, 9, Style.success(0.14F));
         p.icon("disk", x + 27, top + 20, 16, Style.success());
         TerrainStore store = screen.store();
         boolean server = net.minecraft.client.Minecraft.getInstance().getSingleplayerServer() == null;
-        p.mid(server ? "Saved for this server" : "Saved for this world", x + 61, top + 20, 13, Style.ink(), Paint.Weight.MEDIUM);
-        p.mid(stats(store), x + 61, top + 36, 11, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(server ? JelloText.t("atlas.footer.server", "Saved for this server") : JelloText.t("atlas.footer.world", "Saved for this world"),
+                x + 61, top + 20, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(p.fit(stats(store), 11, Paint.Weight.LIGHT, w - 61 - 34), x + 61, top + 36, 11, Style.ink3(), Paint.Weight.LIGHT);
+        p.icon("chev", x + w - 30, top + 21, 13, hover ? Style.ink() : Style.ink3(), 2);
+        screen.hits.add("footer", x, top, w, 55).click(click);
     }
 
     static String stats(@Nullable TerrainStore store) {
         if (store == null) {
-            return "Nothing explored yet";
+            return JelloText.t("atlas.footer.nothing", "Nothing explored yet");
         }
-        double mb = store.diskBytes() / 1.0E6;
-        return area(store.exploredKm2()) + " explored · " + (mb < 10 ? String.format(java.util.Locale.ROOT, "%.1f", mb) : Long.toString(Math.round(mb)))
-                + " MB on this computer";
+        return JelloText.t("atlas.footer.stats", "{0} explored · {1} on this computer", area(store.exploredKm2()),
+                StorageView.size(store.diskBytes()));
     }
 
     static String area(double km2) {

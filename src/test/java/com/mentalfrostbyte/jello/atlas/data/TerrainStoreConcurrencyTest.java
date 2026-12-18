@@ -250,6 +250,6 @@ class TerrainStoreConcurrencyTest {
         assertNotNull(store.chunk(DIM, TerrainStore.unpackX(anyKey), TerrainStore.unpackZ(anyKey)));
         assertTrue(store.ready());
         assertEquals(original.size(), store.chunkCount(DIM));
-        store.close();
+        StoreTesting.saveAndClose(store);
     }
 }

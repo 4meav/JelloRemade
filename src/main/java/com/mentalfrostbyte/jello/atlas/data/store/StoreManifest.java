@@ -20,8 +20,10 @@ import java.util.Map;
  * <pre>
  * {"format":2,
  *  "converted":{"from":1, "done":ms, "keepOldUntil":ms, "opens":n, "v1":{"overworld/r.0.0.bin":[size, mtime]}},
- *  "removedOld":ms}
+ *  "removedOld":ms,
+ *  "world":{"name":"…", "played":ms, "chunks":n, "bytes":n}}
  * </pre>
+ * The {@code world} part is a summary for the list of every world's map, read without opening the map.
  */
 public final class StoreManifest {
     public static final String FILE = "store.json";
@@ -35,6 +37,14 @@ public final class StoreManifest {
     private int opens;
     private long removedOld;
     private boolean changed;
+    private String name = "";
+    private long played;
+    private int chunks = -1;
+    private long bytes;
+
+    /** A world's summary in its {@code store.json}. {@code chunks} is -1 when not known. */
+    public record World(String name, long played, int chunks, long bytes) {
+    }
 
     private StoreManifest(Path file) {
         this.file = file;
@@ -58,6 +68,13 @@ public final class StoreManifest {
                 }
             }
             m.removedOld = longOf(root, "removedOld");
+            if (root.has("world")) {
+                JsonObject world = root.getAsJsonObject("world");
+                m.name = world.has("name") ? world.get("name").getAsString() : "";
+                m.played = longOf(world, "played");
+                m.chunks = world.has("chunks") ? world.get("chunks").getAsInt() : -1;
+                m.bytes = longOf(world, "bytes");
+            }
         } catch (NoSuchFileException e) {
             // a new world, or never converted
         } catch (IOException | RuntimeException e) {
@@ -140,6 +157,33 @@ public final class StoreManifest {
         this.changed = true;
     }
 
+    /** The world's name and when it was last played. */
+    public synchronized void describe(String name, long played) {
+        if (!name.equals(this.name) || played != this.played) {
+            this.name = name;
+            this.played = played;
+            this.changed = true;
+        }
+    }
+
+    /** What the map takes, as of the last save. */
+    public synchronized void summary(int chunks, long bytes) {
+        if (chunks != this.chunks || bytes != this.bytes) {
+            this.chunks = chunks;
+            this.bytes = bytes;
+            this.changed = true;
+        }
+    }
+
+    /** True once a summary has been written. */
+    public synchronized boolean described() {
+        return this.chunks >= 0;
+    }
+
+    public synchronized World world() {
+        return new World(this.name, this.played, this.chunks, this.bytes);
+    }
+
     /** Writes the file when something changed (crash-safe). */
     public synchronized void save() throws IOException {
         if (!this.changed) {
@@ -165,6 +209,14 @@ public final class StoreManifest {
         }
         if (this.removedOld != 0) {
             root.addProperty("removedOld", this.removedOld);
+        }
+        if (!this.name.isEmpty() || this.played != 0 || this.chunks >= 0) {
+            JsonObject world = new JsonObject();
+            world.addProperty("name", this.name);
+            world.addProperty("played", this.played);
+            world.addProperty("chunks", this.chunks);
+            world.addProperty("bytes", this.bytes);
+            root.add("world", world);
         }
         AtomicFiles.write(this.file, root.toString().getBytes(StandardCharsets.UTF_8));
         this.changed = false;

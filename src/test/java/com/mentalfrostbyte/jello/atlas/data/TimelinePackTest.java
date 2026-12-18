@@ -149,7 +149,7 @@ class TimelinePackTest {
         assertPicture(expected2, again.image(again.all().get(1)));
         String index = Files.readString(world.resolve("timeline").resolve("index.json"));
         assertEquals(4, index.split("\n").length, "one line a snapshot");
-        store.close();
+        StoreTesting.saveAndClose(store);
     }
 
     @Test
@@ -168,7 +168,7 @@ class TimelinePackTest {
             assertTrue(all.get(i).features().isEmpty(), "snapshot " + i + " kept its features");
         }
         assertTrue(!all.get(all.size() - 1).features().isEmpty());
-        store.close();
+        StoreTesting.saveAndClose(store);
     }
 
     @Test
