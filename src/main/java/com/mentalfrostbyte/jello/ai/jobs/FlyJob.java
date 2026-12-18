@@ -31,6 +31,8 @@ final class FlyJob extends WalkJobs.TripJob {
     private final long target;
     private Stage stage;
     private int waited;
+    /** {@link ElytraFlight#flightNumber()} just after this job's take-off: its own ending carries it. */
+    private long flightNo;
 
     FlyJob(JelloAiEngine ai, JobSpec.Fly fly) {
         super(ai, fly);
@@ -76,6 +78,7 @@ final class FlyJob extends WalkJobs.TripJob {
                 }
                 this.stage = Stage.FLY;
                 this.waited = 0;
+                this.flightNo = flight.flightNumber();
                 return Tick.RUNNING;
             }
             default -> {
@@ -84,6 +87,9 @@ final class FlyJob extends WalkJobs.TripJob {
                     return Tick.RUNNING;
                 }
                 ElytraFlight.Ending ending = flight.lastEnding();
+                if (ending != null && this.flightNo != 0 && ending.flight() != this.flightNo) {
+                    ending = null;
+                }
                 if (ending == null) {
                     if (++this.waited <= SETTLE_TICKS) {
                         return Tick.RUNNING;
