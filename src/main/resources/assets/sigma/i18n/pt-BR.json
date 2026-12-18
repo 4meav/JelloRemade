@@ -10393,7 +10393,7 @@
   "studio.replay.off": "O replay instantâneo está desligado",
   "studio.replay.writeFailed": "Não foi possível gravar o arquivo",
   "studio.settings.15STo5Min": "15 s a 5 min",
-  "studio.settings.60FpsEitherWay": "60 fps de qualquer forma",
+  "studio.settings.60FpsEitherWay": "Sempre 60 fps",
   "studio.settings.aSavedMinuteIsA": "Um minuto salvo é um replay, não um vídeo: você pode mover a câmera e cortá-lo depois no Studio.",
   "studio.settings.alwaysOnBuffer": "Buffer sempre ligado",
   "studio.settings.alwaysRecordingTheLastMinute": "Sempre gravando o último minuto, para nunca perder o momento. Tudo fica neste computador.",
