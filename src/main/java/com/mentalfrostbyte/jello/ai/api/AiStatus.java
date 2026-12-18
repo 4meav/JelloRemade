@@ -29,7 +29,8 @@ import java.util.Map;
  * @param stuck        set in {@link Phase#STUCK}
  * @param finished     set in {@link Phase#DONE}: the record that went into history
  * @param againstRules true while this job runs against this server's rules (Jello mode, after "Start anyway")
- * @param choices      what the player can answer now ({@link JelloAi#choose}); empty unless SAFETY_STOP or STUCK
+ * @param choices      what the player can answer now ({@link JelloAi#choose}), the suggested one first (the Hub's
+ *                     primary button, the toast's first key); empty unless SAFETY_STOP or STUCK
  */
 public record AiStatus(
         Phase phase,
@@ -130,7 +131,8 @@ public record AiStatus(
      *
      * @param reason what happened
      * @param at     the block it is about (lava, the mob's position), or null
-     * @param detail short engine detail ("lava flowing into the tunnel"), or null; UI words the rest
+     * @param detail one engine sentence ("Lava is flowing into the tunnel 2 blocks ahead."), or null; UI words the
+     *               rest from {@code reason}
      */
     public record SafetyStop(Reason reason, @Nullable BlockPos at, @Nullable String detail) {
         public enum Reason {

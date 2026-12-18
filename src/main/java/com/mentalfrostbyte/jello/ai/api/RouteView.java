@@ -30,6 +30,7 @@ import java.util.List;
  * @param swims        the route swims somewhere
  * @param lavaNear     lava within 4 blocks of the route
  * @param planMillis   how long planning took
+ * @param note         one engine line about the route ("crosses water at 120 -40; no drops over 3"), or null
  * @param failure      why planning failed ({@link State#FAILED}), else null
  */
 public record RouteView(
@@ -52,10 +53,11 @@ public record RouteView(
         boolean swims,
         boolean lavaNear,
         long planMillis,
+        @Nullable String note,
         @Nullable String failure
 ) {
     public static final RouteView NONE = new RouteView(State.NONE, null, List.of(), List.of(), 0, List.of(), List.of(),
-            null, List.of(), List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null);
+            null, List.of(), List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null);
 
     public enum State {
         /** Nothing to show. */
