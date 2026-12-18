@@ -696,6 +696,13 @@ impl Ui {
         let (what, need_w, need_h) = if st.ellipsis {
             let full = self.measure(s, &TextStyle { ellipsis: false, ..*st });
             ("cut", full, h)
+        } else if st.lines > 0 {
+            // the line limit hides some: reported as "cut"
+            let full = self.text_height(s, &TextStyle { lines: 0, ..*st }, r.w).1;
+            if full > h + 1.0 && self.overflow_seen.insert(format!("cut{s}")) {
+                eprintln!("text cut: {s:?} needs {full:.0} px, more than {} lines, box {:.0}x{:.0} at ({:.0}, {:.0})", st.lines, r.w, r.h, r.x, r.y);
+            }
+            return;
         } else if st.wrap {
             ("tall", w, h)
         } else {
