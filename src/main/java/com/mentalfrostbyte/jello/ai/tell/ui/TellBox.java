@@ -193,6 +193,12 @@ public final class TellBox implements AiHooks.HubBox {
         this.focusNext = true;
     }
 
+    /** {@link TellJello#openWith}: the Hub, with {@code text} in the box and the box focused; nothing is sent. */
+    static void openWith(String text) {
+        AiScreens.openHub();
+        INSTANCE.type(text);
+    }
+
     /** Puts {@code text} in the box with the caret after it, as if typed (the capture harness's typing state). */
     public void type(String text) {
         this.sheet.clear();
