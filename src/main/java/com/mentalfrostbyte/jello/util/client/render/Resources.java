@@ -94,9 +94,8 @@ public class Resources {
     public static Texture foregroundPNG = loadTexture("com/mentalfrostbyte/gui/resources/background/foreground.png");
     public static Texture backgroundPNG = loadTexture("com/mentalfrostbyte/gui/resources/background/background.png");
     public static Texture middlePNG = loadTexture("com/mentalfrostbyte/gui/resources/background/middle.png");
-    public static Texture youtubePNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/youtube.png");
-    public static Texture guildedPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/guilded.png");
-    public static Texture redditPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/reddit.png");
+    /** The mode screen's social row (youtube.png, reddit.png and guilded.png stay in the jar, unused). */
+    public static Texture githubPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/github.png");
     public static Texture panoramaPNG = createScaledAndProcessedTexture1("com/mentalfrostbyte/gui/resources/background/panorama5.png", 0.25F, 30);
 
 	public static Texture singlePlayer = loadTexture("com/mentalfrostbyte/gui/resources/sigma/uglygui/singleplayer.png");

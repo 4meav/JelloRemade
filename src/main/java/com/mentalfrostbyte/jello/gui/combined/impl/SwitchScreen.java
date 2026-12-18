@@ -59,13 +59,11 @@ public class SwitchScreen extends Screen {
     private static final char MARK = '\u0001';
 
     /**
-     * The social row. Each icon opens Jello's own page; one with no Jello page yet stays hidden (user, 2026-12-17:
-     * point them at Jello's pages). Jello has none of the three yet.
+     * The social row. Each icon opens Jello's own page; one with no Jello page stays hidden. User, 2026-12-17: one
+     * GitHub icon, in place of YouTube, Reddit and Guilded (their art stays in the jar, unused).
      */
     private static final Social[] SOCIALS = {
-            new Social("youtube", Resources.youtubePNG, 65, null),
-            new Social("reddit", Resources.redditPNG, 36, null),
-            new Social("guilded", Resources.guildedPNG, 32, null),
+            new Social("github", Resources.githubPNG, 34, "https://github.com/4meav/JelloRemade"),
     };
 
     private record Social(String name, Texture icon, int width, @Nullable String url) {
