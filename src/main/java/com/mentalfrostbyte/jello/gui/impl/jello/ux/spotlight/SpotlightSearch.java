@@ -288,7 +288,8 @@ public final class SpotlightSearch {
             }
         }
         // B5-AI: Jello AI's answer to a phrase ("mine 32 diamonds", "go home"), above the ranked results
-        List<PaletteItem> ai = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.answer(typed);
+        List<PaletteItem> ai = com.mentalfrostbyte.jello.ai.tell.ui.TellSpotlight.withTell( // B5-TELL: "Tell Jello: …" row last
+                com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.answer(typed), typed);
         if (!ai.isEmpty()) {
             this.header(PaletteItem.Kind.ACTION, "JELLO AI");
             ai.forEach(item -> this.item(item, 0, NONE));

@@ -120,12 +120,12 @@ public final class TellFailure extends Exception {
     static TellFailure noOllamaModels() {
         return new TellFailure(Kind.NOT_SET_UP, JelloText.t("ai.tell.error.noOllamaModels", "No models installed"),
                 JelloText.t("ai.tell.error.noOllamaModels.detail",
-                        "Run “ollama pull llama3.1” (or another model with tool calls), then press Refresh."));
+                        "Run “ollama pull llama3.1” (or another model with tool calls), then Refresh."));
     }
 
     static TellFailure capReached(String cap) {
         return new TellFailure(Kind.CAP_REACHED, JelloText.t("ai.tell.error.cap", "You've reached this session's {0} spending cap", cap),
-                JelloText.t("ai.tell.error.cap.detail", "Nothing was sent. Raise the cap, or wait for the next game session."));
+                JelloText.t("ai.tell.error.cap.detail", "Nothing was sent. Raise cap… or wait for the next session."));
     }
 
     static TellFailure notAvailable(String reason) {

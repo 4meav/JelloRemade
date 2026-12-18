@@ -119,6 +119,11 @@ public final class TellJello {
         return instance;
     }
 
+    /** Puts {@code tell} in place of the game's Tell Jello (the capture harness's canned model); null goes back. */
+    public static void install(@Nullable TellJello tell) {
+        instance = tell;
+    }
+
     public TellSettings settings() {
         return this.settings;
     }
