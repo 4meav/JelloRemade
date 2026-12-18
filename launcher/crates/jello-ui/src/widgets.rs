@@ -207,46 +207,121 @@ pub fn pill_tabs_width(ui: &mut Ui, tabs: &[Tab], sel: usize, look: TabsLook) ->
 /// A glass pill holding a row of selectable labels (settings tabs, run picker, level filter).
 /// Returns the clicked index, if any. `at` is the top-left; the group is 40 px high.
 pub fn pill_tabs(ui: &mut Ui, id: Id, at: crate::geom::Vec2, tabs: &[Tab], sel: usize, look: TabsLook) -> Option<usize> {
-    let ts = |w: u16| TextStyle::new(look.font, WHITE).weight(w);
     let widths = tab_widths(ui, tabs, sel, look);
     let total = widths.iter().sum::<f32>() + look.gap * tabs.len().saturating_sub(1) as f32 + 8.0;
+    // wider than the window (long translations, a small window): the pill scrolls sideways and its edges fade,
+    // the text never gets smaller (board L3)
+    let room = (ui.size().x - at.x - 20.0).max(160.0);
+    if total > room {
+        let bar = Rect::new(at.x, at.y, room, 40.0);
+        ui.rect(bar, &style::glass(20.0));
+        let off = tabs_offset(ui, id, bar, &widths, sel, look.gap, total);
+        let mut clicked = None;
+        ui.with_clip(Rect::new(bar.x + 4.0, bar.y, bar.w - 8.0, bar.h), |ui| {
+            clicked = tab_items(ui, id, bar, tabs, sel, look, &widths, off, true);
+        });
+        return clicked;
+    }
     let bar = Rect::new(at.x, at.y, total, 40.0);
     ui.rect(bar, &style::glass(20.0));
-    let mut x = bar.x + 4.0;
+    tab_items(ui, id, bar, tabs, sel, look, &widths, 0.0, false)
+}
+
+/// How far a scrolling tabs pill is moved: by the wheel, and so that a newly picked tab is in view.
+fn tabs_offset(ui: &mut Ui, id: Id, bar: Rect, widths: &[f32], sel: usize, gap: f32, total: f32) -> f32 {
+    let max = total - bar.w;
+    let mut st = ui.scrolls.get(&id).copied().unwrap_or_default();
+    if ui.hovered(bar) && ui.input.wheel != 0.0 {
+        st.target += ui.input.wheel;
+    }
+    let seen = id.with("seen");
+    let last = ui.scrolls.get(&seen).map(|s| s.offset);
+    if last != Some(sel as f32) {
+        let sx = 4.0 + widths[..sel.min(widths.len())].iter().sum::<f32>() + gap * sel as f32;
+        let sw = widths.get(sel).copied().unwrap_or(0.0);
+        if sx - st.target < 28.0 {
+            st.target = sx - 28.0;
+        } else if sx + sw - st.target > bar.w - 28.0 {
+            st.target = sx + sw - bar.w + 28.0;
+        }
+        if last.is_none() {
+            st.offset = st.target.clamp(0.0, max);
+        }
+        ui.scrolls.insert(seen, crate::ui::ScrollState { offset: sel as f32, ..Default::default() });
+    }
+    st.target = st.target.clamp(0.0, max);
+    let diff = st.target - st.offset;
+    if diff.abs() > 0.3 {
+        st.offset += diff * (1.0 - (-ui.dt() * 20.0).exp());
+        ui.request_frame_in(0.0);
+    } else {
+        st.offset = st.target;
+    }
+    st.offset = st.offset.clamp(0.0, max);
+    ui.scrolls.insert(id, st);
+    st.offset
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tab_items(ui: &mut Ui, id: Id, bar: Rect, tabs: &[Tab], sel: usize, look: TabsLook, widths: &[f32], off: f32, fade: bool) -> Option<usize> {
+    let ts = |w: u16| TextStyle::new(look.font, WHITE).weight(w);
+    let mut x = bar.x + 4.0 - off;
     let mut clicked = None;
     for (i, t) in tabs.iter().enumerate() {
         let item = Rect::new(x, bar.y + (40.0 - look.item_h) * 0.5, widths[i], look.item_h);
-        let resp = ui.interact(id.with(i), item);
-        let on = ui.tween(id.with(("on", i)), if i == sel { 1.0 } else { 0.0 }, 0.14, Ease::EASE);
-        let hv = ui.hover_t(id.with(("hv", i)), resp.hovered && i != sel);
-        ui.rect(item, &BoxStyle::solid(Color::white(look.sel_alpha * on + 0.14 * hv)).radius(look.item_h * 0.5));
-        let mut cx = item.x + look.pad_x;
-        if let Some((c, pulse)) = t.dot {
-            let a = if pulse {
-                let ph = (ui.time() / 1.6).fract();
-                ui.request_frame_in(1.0 / 30.0);
-                // keyframes 0% 1, 50% 0.35, 100% 1 with ease
-                let k = if ph < 0.5 { Ease::EASE.apply(ph * 2.0) } else { 1.0 - Ease::EASE.apply((ph - 0.5) * 2.0) };
-                1.0 - 0.65 * k
-            } else {
-                1.0
-            };
-            ui.rect(Rect::new(cx, item.y + (item.h - 7.0) * 0.5, 7.0, 7.0), &BoxStyle::solid(c.mul_alpha(a)).radius(3.5));
-            cx += 14.0;
-        }
-        let tw = ui.measure(t.label, &ts(if i == sel { look.sel_weight } else { 400 }));
-        ui.text(Rect::new(cx, item.y, tw + 2.0, item.h), t.label, &ts(if i == sel { look.sel_weight } else { 400 }));
-        if let Some((b, col)) = &t.badge {
-            let bts = TextStyle::new(11.0, WHITE).weight(600).align(Align::Center);
-            let bw = (ui.measure(b, &bts) + 10.0).max(18.0);
-            let br = Rect::new(cx + tw + 6.0, item.y + (item.h - 18.0) * 0.5, bw, 18.0);
-            ui.rect(br, &BoxStyle::solid(*col).radius(9.0));
-            ui.text(br, b, &bts);
-        }
-        if resp.clicked {
-            clicked = Some(i);
-        }
         x += widths[i] + look.gap;
+        if fade && (item.right() < bar.x || item.x > bar.right()) {
+            continue;
+        }
+        // the edges fade: a tab partly out of the pill is drawn as faint as it is hidden
+        let shown = (item.right().min(bar.right() - 4.0) - item.x.max(bar.x + 4.0)) / item.w;
+        let a = if fade { shown.clamp(0.0, 1.0).powf(1.5).max(0.2) } else { 1.0 };
+        let hit = if fade {
+            let mut hit = None;
+            ui.with_xf(crate::ui::Xf::fade(a), |ui| hit = tab_item(ui, id, i, item, t, sel, look, &ts));
+            hit
+        } else {
+            tab_item(ui, id, i, item, t, sel, look, &ts)
+        };
+        if hit.is_some() {
+            clicked = hit;
+        }
+    }
+    clicked
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tab_item(ui: &mut Ui, id: Id, i: usize, item: Rect, t: &Tab, sel: usize, look: TabsLook, ts: &dyn Fn(u16) -> TextStyle) -> Option<usize> {
+    let mut clicked = None;
+    let resp = ui.interact(id.with(i), item);
+    let on = ui.tween(id.with(("on", i)), if i == sel { 1.0 } else { 0.0 }, 0.14, Ease::EASE);
+    let hv = ui.hover_t(id.with(("hv", i)), resp.hovered && i != sel);
+    ui.rect(item, &BoxStyle::solid(Color::white(look.sel_alpha * on + 0.14 * hv)).radius(look.item_h * 0.5));
+    let mut cx = item.x + look.pad_x;
+    if let Some((c, pulse)) = t.dot {
+        let a = if pulse {
+            let ph = (ui.time() / 1.6).fract();
+            ui.request_frame_in(1.0 / 30.0);
+            // keyframes 0% 1, 50% 0.35, 100% 1 with ease
+            let k = if ph < 0.5 { Ease::EASE.apply(ph * 2.0) } else { 1.0 - Ease::EASE.apply((ph - 0.5) * 2.0) };
+            1.0 - 0.65 * k
+        } else {
+            1.0
+        };
+        ui.rect(Rect::new(cx, item.y + (item.h - 7.0) * 0.5, 7.0, 7.0), &BoxStyle::solid(c.mul_alpha(a)).radius(3.5));
+        cx += 14.0;
+    }
+    let tw = ui.measure(t.label, &ts(if i == sel { look.sel_weight } else { 400 }));
+    ui.text(Rect::new(cx, item.y, tw + 2.0, item.h), t.label, &ts(if i == sel { look.sel_weight } else { 400 }));
+    if let Some((b, col)) = &t.badge {
+        let bts = TextStyle::new(11.0, WHITE).weight(600).align(Align::Center);
+        let bw = (ui.measure(b, &bts) + 10.0).max(18.0);
+        let br = Rect::new(cx + tw + 6.0, item.y + (item.h - 18.0) * 0.5, bw, 18.0);
+        ui.rect(br, &BoxStyle::solid(*col).radius(9.0));
+        ui.text(br, b, &bts);
+    }
+    if resp.clicked {
+        clicked = Some(i);
     }
     clicked
 }
