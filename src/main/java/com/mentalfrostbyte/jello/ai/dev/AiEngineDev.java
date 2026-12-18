@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.ai.dev;
 
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -41,6 +43,18 @@ public final class AiEngineDev {
                 var handle = PathingService.get().goTo(pos, mc.level.dimension(), GotoOptions.defaults("dev goto"));
                 LOGGER.info("goto {} -> accepted={} reason={}", pos, handle.accepted(), handle.failureReason());
             }
+            case "fly" -> {
+                // fly x y z [high] [queue]: a Fly job (Go to's Fly there), started or queued.
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos pos = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
+                boolean high = rest.contains("high");
+                var spec = new JobSpec.Fly(pos, mc.level.dimension(), true, "dev fly",
+                        high ? ElytraFlight.TakeOff.HIGH_SPOT_FIRST : ElytraFlight.TakeOff.FROM_HERE);
+                var result = rest.contains("queue") ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec);
+                LOGGER.info("fly {} high={} -> {} reason={} spot={}", pos, high, result.outcome(), result.reason(),
+                        high ? ElytraFlight.get().takeOffSpot(pos, mc.level.dimension()) : null);
+            }
             case "status" -> status(mc);
             default -> throw new UnsupportedOperationException("ai engine " + a[0]);
         }
@@ -69,6 +83,10 @@ public final class AiEngineDev {
         LOGGER.info("pathing: {} available={} state={} process={} goal={} msg={}", PathingService.get().backendName(),
                 PathingService.get().isAvailable(), p.state(), p.process(), p.goal(), p.message());
         if (mc.player != null) {
+            ElytraFlight flight = ElytraFlight.get();
+            LOGGER.info("elytra: ready={} why={} flying={} ending={} phase={} left={} eta={}", flight.ready(),
+                    flight.unavailableReason(), flight.flying(), flight.lastEnding(), flight.view().phase(),
+                    (int) flight.view().distanceLeft(), flight.view().etaSeconds());
             LOGGER.info("player: at {} health={} food={} air={} inWater={} underWater={}", mc.player.blockPosition(),
                     mc.player.getHealth(), mc.player.getFoodData().getFoodLevel(), mc.player.getAirSupply(),
                     mc.player.isInWater(), mc.player.isUnderWater());

@@ -528,6 +528,7 @@ public final class AiTripStrip {
         return switch (job) {
             case JobSpec.GoTo g -> g.label();
             case JobSpec.GoToBlock g -> g.label();
+            case JobSpec.Fly f -> f.label();
             default -> AiWords.jobName(job);
         };
     }
