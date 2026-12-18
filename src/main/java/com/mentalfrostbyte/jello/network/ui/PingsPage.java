@@ -28,7 +28,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Drawn in the hub's 1280 x 720 units: the boards' 1920 x 1080 numbers / 1.5.
  */
-final class PingsPage {
+public final class PingsPage {
+    /** A key row state the next page opens in, for screenshots: null, "wait" or "clash". */
+    private static @Nullable String demo;
+
     private static final float W = 662.0F;
     private static final float ROW_H = 42.0F;
 
@@ -37,6 +40,21 @@ final class PingsPage {
     }
 
     private KeyState keyState = KeyState.SET;
+
+    PingsPage() {
+        if ("wait".equals(demo)) {
+            this.keyState = KeyState.WAITING;
+        } else if ("clash".equals(demo)) {
+            this.keyState = KeyState.CLASH;
+            this.clash = "Zoom";
+        }
+        demo = null;
+    }
+
+    /** Opens the next Pings page with its key row waiting ("wait") or clashing ("clash"); null for neither. */
+    public static void demoKey(@Nullable String state) {
+        demo = state;
+    }
     /** The key before Change, for Esc. */
     private InputConstants.@Nullable Key before;
     /** The other bind on the chosen key, while it clashes. */

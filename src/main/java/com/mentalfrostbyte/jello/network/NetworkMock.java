@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
 import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingTarget;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.ui.Avatars;
@@ -197,6 +198,120 @@ public final class NetworkMock {
             default -> {
             }
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Orbit pings (b5-orbit)
+
+    /**
+     * The ping boards' scenes ({@code net pings <scene>}), with the party list's five: demo (the Atlas board's four live
+     * pings), near, far, walls (behind blocks and past the render distance), stack, edge, feed (the feed with a Nether
+     * Help and the status line), local (no party: only you) and solo (the party of one, for the settings card).
+     */
+    public static void pings(String scene) {
+        NetworkClient client = NetworkClient.get();
+        Minecraft mc = Minecraft.getInstance();
+        if (!client.mock || mc.player == null || mc.level == null) {
+            return;
+        }
+
+        clear(client, mc);
+        if (scene.equals("local") || scene.equals("solo")) {
+            client.party = new Party("mock", NOVA.uuid(), List.of(new Member(NOVA.uuid(), NOVA.name(), true, true)),
+                    new LaunchProfile("Default", "26.3", "jello"), PINEGROVE);
+        } else {
+            partyList(client, mc, false);
+        }
+
+        long now = System.currentTimeMillis();
+        switch (scene) {
+            case "demo" -> {
+                PartyPing go = ping(client, mc, MIRA, PingKind.GO, 120.0, 25.0, 0.0, null, now - 4_000L);
+                ping(client, mc, ALT, PingKind.DANGER, 38.0, -20.0, 0.0, PingTarget.entity("minecraft:zombie", -1), now - 3_000L);
+                ping(client, mc, NOVA, PingKind.LOOT, 6.0, 12.0, 0.0, PingTarget.block("minecraft:chest"), now - 6_000L);
+                client.pings.put(new PartyPing(UUID.randomUUID(), KAITO.uuid(), PingKind.HELP, NETHER, 12.5, 70.0, -40.5,
+                        server(), PingTarget.self(), false, now - 3_000L, PingKind.HELP.lifetimeMillis(), false), now);
+                if (go != null) {
+                    client.pings.put(new PartyPing(UUID.randomUUID(), PIXEL.uuid(), PingKind.OMW, OVERWORLD, go.x(), go.y(),
+                            go.z(), server(), PingTarget.joining(go.id()), false, now - 1_000L,
+                            go.expiresAt() - now + 1_000L, false), now);
+                }
+            }
+            case "near" -> {
+                ping(client, mc, ALT, PingKind.LOOK, 12.0, 6.0, 0.0, PingTarget.block("minecraft:oak_log"), now - 1_000L);
+                ping(client, mc, MIRA, PingKind.DANGER, 21.0, -16.0, 0.0, PingTarget.entity("minecraft:zombie", -1),
+                        now - 2_000L);
+                ping(client, mc, NOVA, PingKind.GO, 17.0, 22.0, 0.0, null, now - 500L);
+            }
+            case "far" -> {
+                ping(client, mc, MIRA, PingKind.GO, 60.0, -9.0, 0.0, null, now - 1_000L);
+                ping(client, mc, ALT, PingKind.LOOT, 140.0, 5.0, 0.0, PingTarget.block("minecraft:diamond_ore"), now - 2_000L);
+                ping(client, mc, PIXEL, PingKind.LOOK, 230.0, 14.0, 0.0, null, now - 3_000L);
+            }
+            case "walls" -> {
+                ping(client, mc, ALT, PingKind.DANGER, 28.0, -4.0, -9.0, PingTarget.entity("minecraft:creeper", -1),
+                        now - 1_000L);
+                PartyPing far = ping(client, mc, MIRA, PingKind.GO, 700.0, 10.0, 0.0, null, now - 2_000L);
+                if (far != null) {
+                    client.pings.put(new PartyPing(far.id(), far.from(), far.kind(), far.dimension(), far.x(), far.y(), far.z(),
+                            far.server(), null, true, far.at(), far.showMillis(), false), now);
+                }
+            }
+            case "stack" -> {
+                ping(client, mc, MIRA, PingKind.GO, 150.0, 3.0, 0.0, null, now - 3_000L);
+                ping(client, mc, ALT, PingKind.DANGER, 152.0, 4.2, 0.0, PingTarget.entity("minecraft:skeleton", -1),
+                        now - 2_000L);
+                ping(client, mc, PIXEL, PingKind.LOOT, 148.0, 5.0, 0.0, PingTarget.block("minecraft:chest"), now - 1_000L);
+                ping(client, mc, MIRA, PingKind.LOOK, 40.0, -18.0, 0.0, null, now - 4_000L);
+            }
+            case "edge" -> {
+                ping(client, mc, ALT, PingKind.DANGER, 40.0, 115.0, 0.0, PingTarget.entity("minecraft:zombie", -1),
+                        now - 1_000L);
+                ping(client, mc, MIRA, PingKind.HELP, 60.0, -100.0, 0.0, PingTarget.self(), now - 2_000L);
+                ping(client, mc, PIXEL, PingKind.GO, 90.0, 180.0, 0.0, null, now - 3_000L);
+                ping(client, mc, MIRA, PingKind.LOOT, 70.0, 60.0, 0.0, PingTarget.block("minecraft:barrel"), now - 4_000L);
+            }
+            case "feed" -> {
+                ping(client, mc, PIXEL, PingKind.LOOK, 64.0, -30.0, 0.0, null, now - 5_000L);
+                client.pings.put(new PartyPing(UUID.randomUUID(), KAITO.uuid(), PingKind.HELP, NETHER, 12.5, 70.0, -40.5,
+                        server(), PingTarget.self(), false, now - 3_500L, PingKind.HELP.lifetimeMillis(), false), now);
+                ping(client, mc, ALT, PingKind.DANGER, 38.0, -20.0, 0.0, PingTarget.entity("minecraft:zombie", -1),
+                        now - 2_000L);
+                ping(client, mc, MIRA, PingKind.GO, 120.0, 25.0, 0.0, null, now - 500L);
+                com.mentalfrostbyte.jello.network.ping.Pings.say(com.mentalfrostbyte.jello.network.ping.PingRules
+                        .sentStatus(com.mentalfrostbyte.jello.network.ping.PingRules.Route.PARTY, 4),
+                        com.mentalfrostbyte.jello.network.ping.Pings.Tone.SENT);
+            }
+            case "local" -> {
+                ping(client, mc, NOVA, PingKind.LOOT, 9.0, -8.0, 0.0, PingTarget.block("minecraft:chest"), now - 1_000L);
+                ping(client, mc, NOVA, PingKind.GO, 46.0, 14.0, 0.0, null, now - 500L);
+                com.mentalfrostbyte.jello.network.ping.Pings.say(com.mentalfrostbyte.jello.network.ping.PingRules
+                        .sentStatus(com.mentalfrostbyte.jello.network.ping.PingRules.Route.SOLO, 0),
+                        com.mentalfrostbyte.jello.network.ping.Pings.Tone.ONLY_YOU);
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** A ping {@code distance} blocks away, {@code bearing} degrees right of the view, {@code dy} off the ground. */
+    private static @Nullable PartyPing ping(NetworkClient client, Minecraft mc, UserRef from, PingKind kind, double distance,
+                                            double bearing, double dy, @Nullable PingTarget target, long at) {
+        Spot spot = spot(mc, distance, bearing);
+        if (spot == null || mc.level == null) {
+            return null;
+        }
+        double ground = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(spot.x), (int) Math.floor(spot.z));
+        boolean mine = from == NOVA;
+        PartyPing ping = new PartyPing(UUID.randomUUID(), from.uuid(), kind, OVERWORLD, Math.floor(spot.x) + 0.5, ground + dy,
+                Math.floor(spot.z) + 0.5, server(), target, false, at, kind.lifetimeMillis(), mine && client.party != null
+                && client.party.members().size() < 2);
+        client.pings.put(ping, System.currentTimeMillis());
+        return ping;
+    }
+
+    private static String server() {
+        ServerRef here = NetworkClient.currentServer();
+        return here == null ? "" : here.address();
     }
 
     /** The friend the profile board is about. */
