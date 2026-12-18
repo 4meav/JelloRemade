@@ -51,6 +51,21 @@ public final class ProxyException extends RuntimeException {
         return this.origin;
     }
 
+    /** The server list's line for a ping that failed here, e.g. "Proxy: wrong username or password". */
+    public String pingLabel() {
+        return this.failure.pingLabel(this.type);
+    }
+
+    /** The proxy failure {@code error} is or was caused by, or null when it has nothing to do with a proxy. */
+    public static @Nullable ProxyException in(@Nullable Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof ProxyException proxy) {
+                return proxy;
+            }
+        }
+        return null;
+    }
+
     /** "Wrong username or password · the proxy said no to the login", or just the title. */
     public String summary() {
         return this.detail.isEmpty() ? this.title() : this.title() + " · " + this.detail;
