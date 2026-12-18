@@ -422,6 +422,22 @@ public final class LoadingScreens {
         return new LeaveButton(pack);
     }
 
+    /**
+     * L6's Edit proxy (b5-proxy's board 06), added to the Disconnected screen in a Jello mode when the join failed at a
+     * proxy that is still saved; null otherwise.
+     */
+    public static net.minecraft.client.gui.components.@Nullable Button newEditProxyButton(Screen disconnected) {
+        return enabled() && LoadingProxy.editable() != null ? new EditProxyButton(disconnected) : null;
+    }
+
+    /** Edit proxy: b5-proxy's sheet over L6; Save, Delete, Esc and × come back to it. */
+    private static final class EditProxyButton extends net.minecraft.client.gui.components.Button.Plain {
+        EditProxyButton(Screen disconnected) {
+            super(0, 0, 150, 20, Component.literal(JelloText.t("loading.proxy.edit", "Edit proxy")),
+                    button -> LoadingProxy.edit(disconnected), DEFAULT_NARRATION);
+        }
+    }
+
     /** Leave: presses the connecting screen's Cancel with the same click or key. */
     private static final class LeaveButton extends net.minecraft.client.gui.components.Button.Plain {
         private final Screen pack;
@@ -647,17 +663,23 @@ public final class LoadingScreens {
 
     // ------------------------------------------------------------------------------------------------ L6
 
-    private record DisconnectedButtons(@Nullable AbstractButton reconnect, @Nullable AbstractButton back,
-                                       List<AbstractButton> others) {
+    private record DisconnectedButtons(@Nullable AbstractButton edit, @Nullable AbstractButton reconnect,
+                                       @Nullable AbstractButton back, List<AbstractButton> others) {
     }
 
-    /** The Reconnect button (its label is AutoReconnect's), the back button (vanilla's last), and report buttons. */
+    /**
+     * Our Edit proxy, the Reconnect button (its label is AutoReconnect's), the back button (vanilla's last), and report
+     * buttons.
+     */
     private static DisconnectedButtons disconnectedButtons(DisconnectedScreen disconnected) {
         String reconnectLabel = AutoReconnect.getReconnectButtonLabel();
+        AbstractButton edit = null;
         AbstractButton reconnect = null;
         List<AbstractButton> others = new ArrayList<>();
         for (GuiEventListener child : disconnected.children()) {
-            if (child instanceof AbstractButton button) {
+            if (child instanceof EditProxyButton button) {
+                edit = button;
+            } else if (child instanceof AbstractButton button) {
                 if (reconnect == null && button.getMessage().getString().equals(reconnectLabel)) {
                     reconnect = button;
                 } else {
@@ -666,7 +688,7 @@ public final class LoadingScreens {
             }
         }
         AbstractButton back = others.isEmpty() ? null : others.removeLast();
-        return new DisconnectedButtons(reconnect, back, others);
+        return new DisconnectedButtons(edit, reconnect, back, others);
     }
 
     private static View disconnected(DisconnectedScreen disconnected) {
@@ -724,11 +746,19 @@ public final class LoadingScreens {
         }
 
         DisconnectedButtons buttons = disconnectedButtons(disconnected);
+        // Edit proxy leads while its proxy is still saved (the sheet's Delete takes it away)
+        boolean edit = buttons.edit != null && proxy != null && LoadingProxy.editable() != null;
+        if (buttons.edit != null) {
+            buttons.edit.setVisible(edit);
+        }
+        if (edit) {
+            view.buttons.add(new Button(buttons.edit, buttons.edit.getMessage().getString(), true));
+        }
         if (buttons.reconnect != null) {
             String again = proxy != null ? JelloText.t("loading.proxy.again", "Try again")
                     : JelloText.t("loading.reconnect", "Reconnect");
             view.buttons.add(new Button(buttons.reconnect, open > 0 ? JelloText.t("loading.reconnect.now", "Reconnect now")
-                    : again, true));
+                    : again, !edit));
         }
         if (buttons.back != null) {
             view.buttons.add(new Button(buttons.back, buttons.back.getMessage().getString(), false));
