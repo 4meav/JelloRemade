@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -74,19 +75,19 @@ public class MapPanel extends Element {
       // Lane UX: inertial pan, smooth zoom at the cursor, vector pins with a callout card, zoom/recenter buttons, route.
       this.addToList(this.field20614 = new com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
 
-      this.addToList(this.addButton = new AddButton(this, "addHere", 30 + ResourceRegistry.JelloLightFont25.getWidth("Waypoints") + 12, 22));
+      this.addToList(this.addButton = new AddButton(this, "addHere", 30 + ResourceRegistry.JelloLightFont25.getWidth(JelloText.t("screens.maps.waypoints", "Waypoints")) + 12, 22));
       this.addButton.onClick((screen, button) -> this.onAddHere.run());
-      this.addToList(this.search = new TextField(this, "search", 20, 58, this.field20616 - 40, 28, TextField.field20741, "", "Search", ResourceRegistry.JelloLightFont18));
+      this.addToList(this.search = new TextField(this, "search", 20, 58, this.field20616 - 40, 28, TextField.field20741, "", JelloText.t("screens.maps.search", "Search"), ResourceRegistry.JelloLightFont18));
       this.search.addChangeListener(field -> this.applyFilter());
       int here = Math.max(0, DIMENSIONS.indexOf(W2Services.playerDimension()));
       this.addToList(this.dimensionChips = FilterChips.small(this, "dimensions", 30, 94,
-              java.util.Arrays.asList("All", "Overworld", "Nether", "End"), here, index -> this.applyFilter()));
+              java.util.Arrays.asList(JelloText.t("screens.maps.dim.all", "All"), JelloText.t("screens.maps.dim.overworld", "Overworld"), JelloText.t("screens.maps.dim.nether", "Nether"), JelloText.t("screens.maps.dim.end", "End")), here, index -> this.applyFilter()));
       // Hub and Stop sit on the strip's pill row (top + 10), right-aligned; the bar and the ETA line are below them.
-      this.addToList(this.stopButton = new TextButton(this, "stripStop", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop"),
-              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Stop"), 20, new ColorHelper(ClientColors.PALE_YELLOW.getColor()), "Stop", ResourceRegistry.JelloLightFont14));
+      this.addToList(this.stopButton = new TextButton(this, "stripStop", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth(JelloText.t("screens.common.stop", "Stop")),
+              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth(JelloText.t("screens.common.stop", "Stop")), 20, new ColorHelper(ClientColors.PALE_YELLOW.getColor()), JelloText.t("screens.common.stop", "Stop"), ResourceRegistry.JelloLightFont14));
       this.stopButton.onClick((screen, button) -> W2Services.stopPathing());
-      this.addToList(this.hubButton = new TextButton(this, "stripHub", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop") - 14 - ResourceRegistry.JelloLightFont14.getWidth("Hub »"),
-              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Hub »"), 20, ColorHelper.field27961, "Hub »", ResourceRegistry.JelloLightFont14));
+      this.addToList(this.hubButton = new TextButton(this, "stripHub", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth(JelloText.t("screens.common.stop", "Stop")) - 14 - ResourceRegistry.JelloLightFont14.getWidth(JelloText.t("screens.maps.hub", "Hub »")),
+              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth(JelloText.t("screens.maps.hub", "Hub »")), 20, ColorHelper.field27961, JelloText.t("screens.maps.hub", "Hub »"), ResourceRegistry.JelloLightFont14));
       this.hubButton.onClick((screen, button) -> this.onOpenHub.run());
       this.applyFilter();
       this.setListening(false);
@@ -175,7 +176,7 @@ public class MapPanel extends Element {
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.14F)
       );
       int var6 = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.6F);
-      RenderUtil.drawString(ResourceRegistry.JelloLightFont25, (float)(this.xA + 30), (float)(this.yA + 25), "Waypoints", var6);
+      RenderUtil.drawString(ResourceRegistry.JelloLightFont25, (float)(this.xA + 30), (float)(this.yA + 25), JelloText.t("screens.maps.waypoints", "Waypoints"), var6);
       // W2: the header widgets are drawn by hand, after the stencil, like the label (the list draws itself above).
       GL11.glPushMatrix();
       GL11.glTranslatef((float)this.getXA(), (float)this.getYA(), 0.0F);
@@ -191,7 +192,7 @@ public class MapPanel extends Element {
          ResourceRegistry.JelloMediumFont40,
          (float)this.xA,
          (float)((this.parent.getHeightA() - this.heightA) / 2 - 70),
-         "Jello Maps",
+         JelloText.t("screens.maps.title", "Jello Maps"),
          ClientColors.LIGHT_GREYISH_BLUE.getColor()
       );
       String var7 = W2Services.waypoints().contextName();

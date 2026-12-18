@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.stats;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -38,10 +39,18 @@ public class StatsScreen extends JelloCardScreen {
     /** Room left above the card for the title (Medium 40, drawn 70 px above the card) and a margin. */
     private static final int TITLE_ROOM = 78;
 
+    private static String spanLabel(Span span) {
+        return switch (span) {
+            case SESSION -> JelloText.t("screens.stats.span.session", "Session");
+            case TODAY -> JelloText.t("screens.stats.span.today", "Today");
+            case ALL -> JelloText.t("screens.stats.span.all", "All time");
+        };
+    }
+
     public StatsScreen() {
-        super("Stats", "Stats", WIDTH, maxHeight(), 0);
+        super("Stats", JelloText.t("screens.stats.title", "Stats"), WIDTH, maxHeight(), 0);
         ServerStats current = StatsTracker.get().current();
-        this.card.subtitle = current != null ? current.name : "Not in a world";
+        this.card.subtitle = current != null ? current.name : JelloText.t("screens.stats.noWorld", "Not in a world");
         this.card.addToList(new Dashboard(this.card, "dashboard", 0, 0, this.card.getWidthA(), this.card.getHeightA()));
     }
 
@@ -286,7 +295,7 @@ public class StatsScreen extends JelloCardScreen {
             for (Span span : Span.values()) {
                 float x = sx + span.ordinal() * segW;
                 boolean on = span == this.span;
-                UxRender.textCentered(UxRender.LIGHT14, x + segW / 2.0F, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, span.label,
+                UxRender.textCentered(UxRender.LIGHT14, x + segW / 2.0F, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, spanLabel(span),
                         UxRender.alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : this.hover(x, sy, segW, SEG_H) ? 0.75F : 0.5F) * a));
                 this.hit(x, sy, segW, SEG_H, () -> this.select(span));
             }
@@ -295,18 +304,18 @@ public class StatsScreen extends JelloCardScreen {
             float confirm = this.confirmShown.target(this.confirming ? 1 : 0).get();
             if (confirm > 0.02F) {
                 float ca = confirm * a;
-                String resetLabel = "Reset";
+                String resetLabel = JelloText.t("screens.stats.reset", "Reset");
                 float resetW = UxRender.width(UxRender.LIGHT14, resetLabel) + 28;
-                float cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 28;
+                float cancelW = UxRender.width(UxRender.LIGHT14, JelloText.t("screens.common.cancel", "Cancel")) + 28;
                 float rx = right - resetW;
                 float cx = rx - 8 - cancelW;
                 UxRender.round(rx, sy, resetW, SEG_H, SEG_H / 2.0F, UxRender.alpha(UxRender.RED, (this.hover(rx, sy, resetW, SEG_H) ? 1.0F : 0.88F) * ca));
                 UxRender.textCentered(UxRender.LIGHT14, rx + resetW / 2, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, resetLabel, UxRender.alpha(UxRender.WHITE, ca));
                 UxRender.round(cx, sy, cancelW, SEG_H, SEG_H / 2.0F, UxRender.alpha(UxRender.TEXT, (this.hover(cx, sy, cancelW, SEG_H) ? 0.1F : 0.06F) * ca));
-                UxRender.textCentered(UxRender.LIGHT14, cx + cancelW / 2, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Cancel", UxRender.alpha(UxRender.TEXT, 0.7F * ca));
-                String question = "Reset " + this.span.label.toLowerCase(Locale.ROOT) + " stats? This can't be undone.";
+                UxRender.textCentered(UxRender.LIGHT14, cx + cancelW / 2, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("screens.common.cancel", "Cancel"), UxRender.alpha(UxRender.TEXT, 0.7F * ca));
+                String question = JelloText.t("screens.stats.resetQuestion", "Reset {0} stats? This can't be undone.", spanLabel(this.span).toLowerCase(Locale.ROOT));
                 if (cx - 14 - UxRender.width(UxRender.LIGHT14, question) < segEnd) {
-                    question = "Reset " + this.span.label.toLowerCase(Locale.ROOT) + "?";
+                    question = JelloText.t("screens.stats.resetShort", "Reset {0}?", spanLabel(this.span).toLowerCase(Locale.ROOT));
                 }
                 if (cx - 14 - UxRender.width(UxRender.LIGHT14, question) >= segEnd) {
                     UxRender.text(UxRender.LIGHT14, cx - 14 - UxRender.width(UxRender.LIGHT14, question), sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, question,
@@ -324,7 +333,7 @@ public class StatsScreen extends JelloCardScreen {
             }
             if (confirm < 0.98F) {
                 float na = (1.0F - confirm) * a;
-                String reset = "Reset " + this.span.label.toLowerCase(Locale.ROOT);
+                String reset = JelloText.t("screens.stats.resetSpan", "Reset {0}", spanLabel(this.span).toLowerCase(Locale.ROOT));
                 float resetW = UxRender.width(UxRender.LIGHT14, reset) + 28;
                 float rx = right - resetW;
                 boolean hovered = this.hover(rx, sy, resetW, SEG_H);
@@ -332,7 +341,7 @@ public class StatsScreen extends JelloCardScreen {
                 UxRender.textCentered(UxRender.LIGHT14, rx + resetW / 2, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, reset,
                         UxRender.alpha(UxRender.TEXT, 0.7F * na));
                 // the end-of-session card switch
-                String label = "Summary on leave";
+                String label = JelloText.t("screens.stats.summary", "Summary on leave");
                 float sw = 30;
                 float swX = rx - 22 - sw;
                 float swY = sy + (SEG_H - 18) / 2.0F;
@@ -408,10 +417,10 @@ public class StatsScreen extends JelloCardScreen {
 
         private void playtimeCard(float x, float y, float w, float h, StatCounters d, float e, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Playtime", a);
+            label(x, y, JelloText.t("screens.stats.playtime", "Playtime"), a);
             long play = d.playMs();
             if (play < 1000L) {
-                empty(x, y, w, h, "Starts counting when you join a world", a);
+                empty(x, y, w, h, JelloText.t("screens.stats.playtime.empty", "Starts counting when you join a world"), a);
                 return;
             }
             float cx = x + 70;
@@ -423,33 +432,33 @@ public class StatsScreen extends JelloCardScreen {
             UxRender.arc(cx, cy, r, 9, 360 * active * e, 360 * e, UxRender.alpha(UxRender.ORANGE, 0.75F * a));
             String pct = Math.round(active * 100 * e) + "%";
             UxRender.textCentered(UxRender.LIGHT25, cx, cy - 13, pct, UxRender.alpha(UxRender.TEXT, 0.8F * a));
-            UxRender.textCentered(UxRender.LIGHT12, cx, cy + 10, "active", UxRender.alpha(UxRender.TEXT, 0.45F * a));
+            UxRender.textCentered(UxRender.LIGHT12, cx, cy + 10, JelloText.t("screens.stats.active", "active"), UxRender.alpha(UxRender.TEXT, 0.45F * a));
             float tx = x + 136;
             float timeW = x + w - 16 - tx;
             bigFit(tx, y + 50, fitTime((long) (play * e), timeW), timeW, a);
             UxRender.circle(tx + 4, y + 108, 4, UxRender.alpha(UxRender.ACCENT, a));
-            small(tx + 14, y + 102, "Active  " + StatsTracker.formatTime((long) (d.activeMs * e)), 0.6F, a);
+            small(tx + 14, y + 102, JelloText.t("screens.stats.activeTime", "Active  {0}", StatsTracker.formatTime((long) (d.activeMs * e))), 0.6F, a);
             UxRender.circle(tx + 4, y + 128, 4, UxRender.alpha(UxRender.ORANGE, 0.75F * a));
-            small(tx + 14, y + 122, "AFK  " + StatsTracker.formatTime((long) (d.afkMs * e)), 0.6F, a);
+            small(tx + 14, y + 122, JelloText.t("screens.stats.afkTime", "AFK  {0}", StatsTracker.formatTime((long) (d.afkMs * e))), 0.6F, a);
             if (this.days != null) {
                 double[] series = column(this.days, 0);
                 this.spark(x + 16, y + h - 34, w - 32, 22, series, UxRender.ACCENT, e, a);
-                small(x + 16, y + h - 10 - 4, "Last " + ACTIVITY_DAYS + " days", 0.35F, a);
+                small(x + 16, y + h - 10 - 4, JelloText.t("screens.stats.lastDays", "Last {0} days", ACTIVITY_DAYS), 0.35F, a);
             } else {
-                small(tx, y + 146, "Since " + clock(StatsTracker.get().sessionStart()), 0.4F, a);
+                small(tx, y + 146, JelloText.t("screens.stats.since", "Since {0}", clock(StatsTracker.get().sessionStart())), 0.4F, a);
             }
         }
 
         private void distanceCard(float x, float y, float w, float h, StatCounters d, float e, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Distance", a);
+            label(x, y, JelloText.t("screens.stats.distance", "Distance"), a);
             double total = d.distance();
             if (total < 1.0) {
-                empty(x, y, w, h, "Walk somewhere and it shows up here", a);
+                empty(x, y, w, h, JelloText.t("screens.stats.distance.empty", "Walk somewhere and it shows up here"), a);
                 return;
             }
             bigFit(x + 16, y + 34, StatsTracker.formatDistance(total * e), w - 32, a);
-            String[] names = {"Walked", "Sprinted", "Flown", "Boat", "Elytra"};
+            String[] names = {JelloText.t("screens.stats.walked", "Walked"), JelloText.t("screens.stats.sprinted", "Sprinted"), JelloText.t("screens.stats.flown", "Flown"), JelloText.t("screens.stats.boat", "Boat"), JelloText.t("screens.stats.elytra", "Elytra")};
             double[] values = {d.walked, d.sprinted, d.flown, d.boated, d.elytra};
             double max = 1.0;
             for (double v : values) {
@@ -469,28 +478,27 @@ public class StatsScreen extends JelloCardScreen {
                 }
             }
             if (d.pathed >= 1.0 || d.jobs > 0) {
-                small(x + 16, y + h - 18, "Baritone  " + StatsTracker.formatDistance(d.pathed * e) + "  ·  " + d.jobs + (d.jobs == 1 ? " job" : " jobs")
-                        + "  ·  " + d.chains + (d.chains == 1 ? " chain" : " chains"), 0.45F, a);
+                small(x + 16, y + h - 18, JelloText.t("screens.stats.baritone", "Baritone  {0}  ·  {1}  ·  {2}", StatsTracker.formatDistance(d.pathed * e), (d.jobs == 1 ? JelloText.t("screens.stats.job", "{0} job", d.jobs) : JelloText.t("screens.stats.jobs", "{0} jobs", d.jobs)), (d.chains == 1 ? JelloText.t("screens.stats.chain", "{0} chain", d.chains) : JelloText.t("screens.stats.chains", "{0} chains", d.chains))), 0.45F, a);
             }
         }
 
         private void combatCard(float x, float y, float w, float h, StatCounters d, float e, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Combat", a);
+            label(x, y, JelloText.t("screens.stats.combat", "Combat"), a);
             if (d.kills() == 0 && d.deaths == 0 && d.dealt < 0.5 && d.taken < 0.5 && d.totems == 0) {
-                empty(x, y, w, h, "No fights yet", a);
+                empty(x, y, w, h, JelloText.t("screens.stats.combat.empty", "No fights yet"), a);
                 return;
             }
             String kd = d.deaths == 0 ? (d.kills() == 0 ? "-" : count(d.kills() * e)) : String.format(Locale.ROOT, "%.2f", d.kills() / (double) d.deaths * e);
             float kdW = bigFit(x + 16, y + 34, kd, w - 64, a);
             small(x + 22 + kdW, y + 56, "K/D", 0.45F, a);
             float col = (w - 32) / 3.0F;
-            this.stat(x + 16, y + 96, "Mobs", count(d.mobKills * e), a);
-            this.stat(x + 16 + col, y + 96, "Players", count(d.playerKills * e), a);
-            this.stat(x + 16 + col * 2, y + 96, "Deaths", count(d.deaths * e), a);
-            this.stat(x + 16, y + 146, "Hearts dealt", count(d.dealt / 2.0 * e), a);
-            this.stat(x + 16 + col, y + 146, "Hearts taken", count(d.taken / 2.0 * e), a);
-            this.stat(x + 16 + col * 2, y + 146, "Totems", count(d.totems * e), a);
+            this.stat(x + 16, y + 96, JelloText.t("screens.stats.mobs", "Mobs"), count(d.mobKills * e), a);
+            this.stat(x + 16 + col, y + 96, JelloText.t("screens.stats.players", "Players"), count(d.playerKills * e), a);
+            this.stat(x + 16 + col * 2, y + 96, JelloText.t("screens.stats.deaths", "Deaths"), count(d.deaths * e), a);
+            this.stat(x + 16, y + 146, JelloText.t("screens.stats.heartsDealt", "Hearts dealt"), count(d.dealt / 2.0 * e), a);
+            this.stat(x + 16 + col, y + 146, JelloText.t("screens.stats.heartsTaken", "Hearts taken"), count(d.taken / 2.0 * e), a);
+            this.stat(x + 16 + col * 2, y + 146, JelloText.t("screens.stats.totems", "Totems"), count(d.totems * e), a);
         }
 
         private void stat(float x, float y, String caption, String value, float a) {
@@ -514,17 +522,17 @@ public class StatsScreen extends JelloCardScreen {
 
         private void blocksCard(float x, float y, float w, float h, StatCounters d, float e, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Blocks", a);
+            label(x, y, JelloText.t("screens.stats.blocks", "Blocks"), a);
             long mined = d.minedTotal();
             if (mined == 0 && d.placed == 0) {
-                empty(x, y, w, h, "Nothing mined yet", a);
+                empty(x, y, w, h, JelloText.t("screens.stats.blocks.empty", "Nothing mined yet"), a);
                 return;
             }
             String minedText = count(mined * e);
             float minedW = bigFit(x + 16, y + 34, minedText, w - 80, a);
-            float minedEnd = x + 22 + minedW + UxRender.width(UxRender.LIGHT12, "mined");
-            small(x + 22 + minedW, y + 56, "mined", 0.45F, a);
-            String placed = count(d.placed * e) + " placed";
+            float minedEnd = x + 22 + minedW + UxRender.width(UxRender.LIGHT12, JelloText.t("screens.stats.mined", "mined"));
+            small(x + 22 + minedW, y + 56, JelloText.t("screens.stats.mined", "mined"), 0.45F, a);
+            String placed = JelloText.t("screens.stats.placed", "{0} placed", count(d.placed * e));
             float placedX = x + w - 16 - UxRender.width(UxRender.LIGHT12, placed);
             // beside "mined" when there is room, else up on the label line
             small(placedX, placedX >= minedEnd + 12 ? y + 56 : y + 15, placed, 0.55F, a);
@@ -546,7 +554,7 @@ public class StatsScreen extends JelloCardScreen {
                 UxRender.round(x + 42, ry + 22, (w - 58) * entry.getValue() / (float) max * e, 2, 1, UxRender.alpha(ore(entry.getKey()) ? UxRender.ORANGE : UxRender.ACCENT, 0.55F * a));
             }
             if (top.isEmpty()) {
-                small(x + 16, rowY + 4, "Only placing so far", 0.4F, a);
+                small(x + 16, rowY + 4, JelloText.t("screens.stats.onlyPlacing", "Only placing so far"), 0.4F, a);
             }
             // top ores, deepslate and plain variants together ("Iron 319")
             Map<String, Integer> oreTotals = new java.util.LinkedHashMap<>();
@@ -562,18 +570,18 @@ public class StatsScreen extends JelloCardScreen {
             for (int i = 0; i < Math.min(3, oreList.size()); i++) {
                 ores.append(i > 0 ? "  \u00b7  " : "").append(oreList.get(i).getKey()).append(' ').append(count(oreList.get(i).getValue() * e));
             }
-            String footer = ores.length() > 0 ? "Ores  " + ores : "Picked up " + count(d.pickedUp * e) + "  ·  XP " + count(d.xp * e);
+            String footer = ores.length() > 0 ? JelloText.t("screens.stats.ores", "Ores  {0}", ores) : JelloText.t("screens.stats.pickedUp", "Picked up {0}  ·  XP {1}", count(d.pickedUp * e), count(d.xp * e));
             UxRender.textFit(UxRender.LIGHT12, x + 16, y + h - 18, footer, (int) (w - 32), UxRender.alpha(UxRender.TEXT, 0.45F * a));
         }
 
         private void deathsCard(float x, float y, float w, float h, StatCounters d, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Deaths", a);
+            label(x, y, JelloText.t("screens.stats.deaths", "Deaths"), a);
             if (d.deathList.isEmpty()) {
-                empty(x, y, w, h, "No deaths. Keep it that way.", a);
+                empty(x, y, w, h, JelloText.t("screens.stats.deaths.empty", "No deaths. Keep it that way."), a);
                 return;
             }
-            String total = d.deaths + (d.deaths == 1 ? " death" : " deaths");
+            String total = d.deaths == 1 ? JelloText.t("screens.stats.death", "{0} death", d.deaths) : JelloText.t("screens.stats.deathsCount", "{0} deaths", d.deaths);
             small(x + w - 16 - UxRender.width(UxRender.LIGHT12, total), y + 15, total, 0.45F, a);
             Minecraft mc = Minecraft.getInstance();
             ServerStats current = StatsTracker.get().current();
@@ -583,7 +591,7 @@ public class StatsScreen extends JelloCardScreen {
                 StatCounters.Death death = d.deathList.get(i);
                 float ry = y + 40 + i * 42;
                 boolean here = current != null && current.key.equals(death.server) && death.dim != null && death.dim.equals(dim);
-                String link = "Show on map";
+                String link = JelloText.t("screens.stats.showOnMap", "Show on map");
                 float linkW = UxRender.width(UxRender.LIGHT12, link);
                 float textW = w - 32 - (here ? linkW + 12 : 0);
                 if (i > 0) {
@@ -603,10 +611,10 @@ public class StatsScreen extends JelloCardScreen {
 
         private void activityCard(float x, float y, float w, float h, float e, float a) {
             soft(x, y, w, h, a);
-            String title = this.span == Span.SESSION ? "Activity per minute" : "Activity per day";
-            float legendW = UxRender.width(UxRender.LIGHT12, "blocks") + UxRender.width(UxRender.LIGHT12, "distance") + 40;
+            String title = this.span == Span.SESSION ? JelloText.t("screens.stats.activity.minute", "Activity per minute") : JelloText.t("screens.stats.activity.day", "Activity per day");
+            float legendW = UxRender.width(UxRender.LIGHT12, JelloText.t("screens.stats.legend.blocks", "blocks")) + UxRender.width(UxRender.LIGHT12, JelloText.t("screens.stats.legend.distance", "distance")) + 40;
             if (16 + UxRender.width(UxRender.LIGHT14, title) + 12 > w - legendW) {
-                title = "Activity";
+                title = JelloText.t("screens.stats.activity", "Activity");
             }
             label(x, y, title, a);
             double[] blocks;
@@ -625,15 +633,15 @@ public class StatsScreen extends JelloCardScreen {
                 metres = column(this.days, 2);
             }
             float lx = x + w - 16;
-            String distLabel = "distance";
+            String distLabel = JelloText.t("screens.stats.legend.distance", "distance");
             lx -= UxRender.width(UxRender.LIGHT12, distLabel);
             small(lx, y + 15, distLabel, 0.5F, a);
             UxRender.circle(lx - 7, y + 21, 3, UxRender.alpha(UxRender.GREEN, a));
-            lx -= 20 + UxRender.width(UxRender.LIGHT12, "blocks");
-            small(lx, y + 15, "blocks", 0.5F, a);
+            lx -= 20 + UxRender.width(UxRender.LIGHT12, JelloText.t("screens.stats.legend.blocks", "blocks"));
+            small(lx, y + 15, JelloText.t("screens.stats.legend.blocks", "blocks"), 0.5F, a);
             UxRender.circle(lx - 7, y + 21, 3, UxRender.alpha(UxRender.ACCENT, a));
             if (blocks.length < 2 || max(blocks) <= 0 && max(metres) <= 0) {
-                empty(x, y + 8, w, h, this.span == Span.SESSION ? "Fills in minute by minute" : "Fills in day by day", a);
+                empty(x, y + 8, w, h, this.span == Span.SESSION ? JelloText.t("screens.stats.fills.minute", "Fills in minute by minute") : JelloText.t("screens.stats.fills.day", "Fills in day by day"), a);
                 return;
             }
             float cy = y + 38;
@@ -649,9 +657,9 @@ public class StatsScreen extends JelloCardScreen {
 
         private void serversCard(float x, float y, float w, float h, float a) {
             soft(x, y, w, h, a);
-            label(x, y, "Servers and worlds", a);
+            label(x, y, JelloText.t("screens.stats.servers", "Servers and worlds"), a);
             if (this.servers.isEmpty()) {
-                empty(x, y + 8, w, h, "Join a world to start", a);
+                empty(x, y + 8, w, h, JelloText.t("screens.stats.servers.empty", "Join a world to start"), a);
                 return;
             }
             ServerStats current = StatsTracker.get().current();
@@ -669,7 +677,7 @@ public class StatsScreen extends JelloCardScreen {
                 small(x + w - 16 - timeW, ry + 2, time, 0.5F, a);
             }
             if (this.servers.size() == 1 && rows == 1 && h > 80) {
-                small(x + 30, y + 62, "Other servers and worlds show up here", 0.35F, a);
+                small(x + 30, y + 62, JelloText.t("screens.stats.servers.more", "Other servers and worlds show up here"), 0.35F, a);
             }
         }
 
@@ -736,9 +744,9 @@ public class StatsScreen extends JelloCardScreen {
                 return "?";
             }
             return switch (dim) {
-                case "minecraft:overworld" -> "Overworld";
-                case "minecraft:the_nether" -> "Nether";
-                case "minecraft:the_end" -> "End";
+                case "minecraft:overworld" -> JelloText.t("screens.stats.dim.overworld", "Overworld");
+                case "minecraft:the_nether" -> JelloText.t("screens.stats.dim.nether", "Nether");
+                case "minecraft:the_end" -> JelloText.t("screens.stats.dim.end", "End");
                 default -> dim.substring(dim.indexOf(':') + 1);
             };
         }
@@ -746,13 +754,13 @@ public class StatsScreen extends JelloCardScreen {
         private static String ago(long at) {
             long minutes = Math.max(0L, (System.currentTimeMillis() - at) / 60_000L);
             if (minutes < 1) {
-                return "just now";
+                return JelloText.t("screens.stats.ago.now", "just now");
             }
             if (minutes < 60) {
-                return minutes + " m ago";
+                return JelloText.t("screens.stats.ago.m", "{0} m ago", minutes);
             }
             long hours = minutes / 60;
-            return hours < 48 ? hours + " h ago" : hours / 24 + " d ago";
+            return hours < 48 ? JelloText.t("screens.stats.ago.h", "{0} h ago", hours) : JelloText.t("screens.stats.ago.d", "{0} d ago", hours / 24);
         }
 
         private static String clock(long at) {

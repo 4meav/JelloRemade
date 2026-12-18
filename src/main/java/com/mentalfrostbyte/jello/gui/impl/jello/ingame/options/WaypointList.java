@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
@@ -264,7 +265,7 @@ public class WaypointList extends ScrollableContentPanel {
 
         super.draw(partialTicks);
         if (this.isEmptyView()) {
-            String empty = this.query.isEmpty() ? "No waypoints here yet" : "Nothing matches \"" + this.query + "\"";
+            String empty = this.query.isEmpty() ? JelloText.t("screens.waypoints.none", "No waypoints here yet") : JelloText.t("screens.waypoints.noMatch", "Nothing matches \"{0}\"", this.query);
             RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 30), (float) (this.yA + 20), empty,
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F * partialTicks));
         }

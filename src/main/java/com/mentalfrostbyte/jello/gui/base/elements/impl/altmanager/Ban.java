@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl.altmanager;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -197,7 +198,7 @@ public class Ban extends AnimatedIconPanel {
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
-                        "Unban: " + var8 + " days, " + var7 + "h " + var6 + "m " + var5 + "s",
+                        JelloText.t("screens.altmanager.unbanIn", "Unban: {0} days, {1}h {2}m {3}s", var8, var7, var6, var5),
                         RenderUtil2.shiftTowardsOther(ClientColors.DEEP_TEAL.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.2F)
                 );
             } else if (this.field21243.getDate().getTime() != Long.MAX_VALUE) {
@@ -205,7 +206,7 @@ public class Ban extends AnimatedIconPanel {
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
-                        "Unbanned!",
+                        JelloText.t("screens.altmanager.unbanned", "Unbanned!"),
                         RenderUtil2.shiftTowardsOther(ClientColors.DARK_SLATE_GREY.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F)
                 );
             } else {
@@ -213,7 +214,7 @@ public class Ban extends AnimatedIconPanel {
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
-                        "Permanently banned!",
+                        JelloText.t("screens.altmanager.permBanned", "Permanently banned!"),
                         RenderUtil2.shiftTowardsOther(ClientColors.PALE_YELLOW.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F)
                 );
             }
@@ -222,7 +223,7 @@ public class Ban extends AnimatedIconPanel {
                     ResourceRegistry.JelloLightFont18,
                     (float) (this.xA + var12),
                     (float) (this.yA + var13),
-                    "Compromised ban (unbannable)!",
+                    JelloText.t("screens.altmanager.compromised", "Compromised ban (unbannable)!"),
                     RenderUtil2.shiftTowardsOther(ClientColors.DARK_OLIVE.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F)
             );
         }

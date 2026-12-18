@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.altmanager;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.altmanager.Account;
@@ -63,7 +64,7 @@ public class ClassicAltScreen extends Screen {
                         32,
                         TextField.field20741,
                         "",
-                        "Search...",
+                        JelloText.t("screens.common.search", "Search..."),
                         ResourceRegistry.JelloLightFont18
                 )
         );
@@ -120,12 +121,12 @@ public class ClassicAltScreen extends Screen {
     }
 
     public void method13399(com.mentalfrostbyte.jello.managers.util.account.microsoft.Account var1) {
-        this.status = "§bLogging in...";
+        this.status = "§b" + JelloText.t("screens.classicAlt.loggingIn", "Logging in...");
         new Thread(() -> {
             if (!this.accountManager.login(var1)) {
-                this.status = "§cLogin Failed!";
+                this.status = "§c" + JelloText.t("screens.classicAlt.loginFailedCap", "Login Failed!");
             } else {
-                this.status = "§aLogged in. (" + var1.getName() + (!var1.isEmailAValidEmailFormat() ? "" : " - offline name") + ")";
+                this.status = "§a" + (!var1.isEmailAValidEmailFormat() ? JelloText.t("screens.classicAlt.loggedIn", "Logged in. ({0})", var1.getName()) : JelloText.t("screens.classicAlt.loggedInOffline", "Logged in. ({0} - offline name)", var1.getName()));
             }
         }).start();
     }
@@ -139,7 +140,7 @@ public class ClassicAltScreen extends Screen {
                 ResourceRegistry.DefaultClientFont,
                 (float) (this.getWidthA() / 2),
                 20.0F,
-                "Account Manager - " + this.method13400() + " alts",
+                JelloText.t("screens.classicAlt.title", "Account Manager - {0} alts", this.method13400()),
                 ClientColors.LIGHT_GREYISH_BLUE.getColor(),
                 FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                 FontSizeAdjust.field14488

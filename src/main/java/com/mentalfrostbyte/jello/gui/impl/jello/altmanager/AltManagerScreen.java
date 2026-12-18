@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.altmanager;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
@@ -50,8 +51,13 @@ public class AltManagerScreen extends Screen {
     private Alert deleteAlert;
     private Alert microsoftAlert;
     private MicrosoftLoginFlow microsoftLogin;
-    private static final String DEVICE_CODE = "Device code";
-    private static final String WEB_LOGIN = "Web login";
+    private static String deviceCodeText() {
+        return JelloText.t("screens.altmanager.deviceCode", "Device code");
+    }
+
+    private static String webLoginText() {
+        return JelloText.t("screens.altmanager.webLogin", "Web login");
+    }
     private final float field21014 = 0.65F;
     private final float field21015 = 1.0F - this.field21014;
     private final int titleOffset = 30;
@@ -73,11 +79,11 @@ public class AltManagerScreen extends Screen {
         instance = this;
         this.setListening(false);
         List<String> sortingOptions = new ArrayList<>();
-        sortingOptions.add("Alphabetical");
-        sortingOptions.add("Bans");
-        sortingOptions.add("Date Added");
-        sortingOptions.add("Last Used");
-        sortingOptions.add("Use count");
+        sortingOptions.add(JelloText.t("screens.altmanager.sort.alphabetical", "Alphabetical"));
+        sortingOptions.add(JelloText.t("screens.altmanager.sort.bans", "Bans"));
+        sortingOptions.add(JelloText.t("screens.altmanager.sort.dateAdded", "Date Added"));
+        sortingOptions.add(JelloText.t("screens.altmanager.sort.lastUsed", "Last Used"));
+        sortingOptions.add(JelloText.t("screens.altmanager.sort.useCount", "Use count"));
         List<String> servers = new ArrayList<>();
         ServerList serverList = new ServerList(Minecraft.getInstance());
         serverList.load();
@@ -183,14 +189,14 @@ public class AltManagerScreen extends Screen {
                         32,
                         TextField.field20741,
                         "",
-                        "Search...",
+                        JelloText.t("screens.common.search", "Search..."),
                         ResourceRegistry.JelloLightFont18
                 )
         );
         this.searchBox.setFont(ResourceRegistry.JelloLightFont18);
         this.searchBox.addChangeListener(var1 -> this.updateAccountList(false));
         TextButton addButton;
-        this.addToList(addButton = new TextButton(this, "btnt", this.getWidthA() - 90, 43, 70, 30, ColorHelper.field27961, "Add +", ResourceRegistry.JelloLightFont25));
+        this.addToList(addButton = new TextButton(this, "btnt", this.getWidthA() - 90, 43, 70, 30, ColorHelper.field27961, JelloText.t("screens.altmanager.addPlus", "Add +"), ResourceRegistry.JelloLightFont25));
         this.alts.method13242();
         addButton.onClick((var1, var2) -> this.toggleLoginDialog());
     }
@@ -279,7 +285,7 @@ public class AltManagerScreen extends Screen {
                     account.setErrorState(114);
                     Client.getInstance().soundManager.play("error");
                     if (noMicrosoftLogin) {
-                        this.showMicrosoftAlert(List.of(MicrosoftLogin.UNAVAILABLE), "Ok");
+                        this.showMicrosoftAlert(List.of(MicrosoftLogin.UNAVAILABLE), JelloText.t("screens.common.ok", "Ok"));
                     }
                 } else {
                     this.method13368();
@@ -299,19 +305,22 @@ public class AltManagerScreen extends Screen {
      * Microsoft page with the code filled in. Both run through {@link Alert#SPECIAL_BUTTON_HANDLERS}.
      */
     private void getLoginDialog() {
-        AlertComponent header = new AlertComponent(ComponentType.HEADER, "Add Alt", 50);
-        AlertComponent firstline1 = new AlertComponent(ComponentType.FIRST_LINE, "Login with your microsoft", 15);
-        AlertComponent firstline2 = new AlertComponent(ComponentType.FIRST_LINE, "account, or add a name!", 25);
-        AlertComponent usernameInput = new AlertComponent(ComponentType.SECOND_LINE, "Username", 50);
-        AlertComponent button = new AlertComponent(ComponentType.BUTTON, "Add alt", 50);
-        AlertComponent button2 = new AlertComponent(ComponentType.BUTTON, DEVICE_CODE, 50);
-        AlertComponent button3 = new AlertComponent(ComponentType.BUTTON, WEB_LOGIN, 50);
-        Alert.SPECIAL_BUTTON_HANDLERS.put(DEVICE_CODE, alert -> this.startMicrosoftLogin(alert, false));
-        Alert.SPECIAL_BUTTON_HANDLERS.put(WEB_LOGIN, alert -> this.startMicrosoftLogin(alert, true));
+        AlertComponent header = new AlertComponent(ComponentType.HEADER, JelloText.t("screens.altmanager.addAlt", "Add Alt"), 50);
+        AlertComponent firstline1 = new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.altmanager.loginHint1", "Login with your microsoft"), 15);
+        AlertComponent firstline2 = new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.altmanager.loginHint2", "account, or add a name!"), 25);
+        String usernameText = JelloText.t("screens.altmanager.username", "Username");
+        String deviceCode = deviceCodeText();
+        String webLogin = webLoginText();
+        AlertComponent usernameInput = new AlertComponent(ComponentType.SECOND_LINE, usernameText, 50);
+        AlertComponent button = new AlertComponent(ComponentType.BUTTON, JelloText.t("screens.altmanager.addAltButton", "Add alt"), 50);
+        AlertComponent button2 = new AlertComponent(ComponentType.BUTTON, deviceCode, 50);
+        AlertComponent button3 = new AlertComponent(ComponentType.BUTTON, webLogin, 50);
+        Alert.SPECIAL_BUTTON_HANDLERS.put(deviceCode, alert -> this.startMicrosoftLogin(alert, false));
+        Alert.SPECIAL_BUTTON_HANDLERS.put(webLogin, alert -> this.startMicrosoftLogin(alert, true));
         this.addToList(this.loginDialog = new Alert(this, "Add alt dialog", true, "Add Alt", header, firstline1, firstline2, usernameInput, button, button2, button3));
 
         this.loginDialog.onPress(element -> {
-            String[] names = this.loginDialog.getInputMap().get("Username").replace("\r", "\n").split("\n");
+            String[] names = this.loginDialog.getInputMap().get(usernameText).replace("\r", "\n").split("\n");
             for (String name : names) {
                 name = name.trim();
                 if (Account.isValidOfflineName(name)) {
@@ -337,7 +346,7 @@ public class AltManagerScreen extends Screen {
             public void onCode(MicrosoftLogin.DeviceCode code) {
                 // "https://www.microsoft.com/link" is wider than the alert; the short form opens the same page.
                 String uri = code.verificationUri().replaceFirst("^https?://(www\\.)?", "");
-                AltManagerScreen.this.showMicrosoftAlert(List.of("Go to " + uri, "and enter " + code.userCode()), "Cancel");
+                AltManagerScreen.this.showMicrosoftAlert(List.of(JelloText.t("screens.altmanager.goTo", "Go to {0}", uri), JelloText.t("screens.altmanager.andEnter", "and enter {0}", code.userCode())), JelloText.t("screens.common.cancel", "Cancel"));
             }
 
             @Override
@@ -349,7 +358,7 @@ public class AltManagerScreen extends Screen {
 
             @Override
             public void onFailure(String message) {
-                AltManagerScreen.this.showMicrosoftAlert(List.of("Login failed:", message), "Ok");
+                AltManagerScreen.this.showMicrosoftAlert(List.of(JelloText.t("screens.altmanager.loginFailed", "Login failed:"), message), JelloText.t("screens.common.ok", "Ok"));
                 Client.getInstance().soundManager.play("error");
             }
         });
@@ -411,10 +420,10 @@ public class AltManagerScreen extends Screen {
     }
 
     private void deleteAltAlert() {
-        AlertComponent title = new AlertComponent(ComponentType.HEADER, "Delete?", 50);
-        AlertComponent firstLine = new AlertComponent(ComponentType.FIRST_LINE, "Are you sure you want", 15);
-        AlertComponent secondLine = new AlertComponent(ComponentType.FIRST_LINE, "to delete this alt?", 40);
-        AlertComponent button = new AlertComponent(ComponentType.BUTTON, "Delete", 50);
+        AlertComponent title = new AlertComponent(ComponentType.HEADER, JelloText.t("screens.altmanager.deleteTitle", "Delete?"), 50);
+        AlertComponent firstLine = new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.altmanager.deleteLine1", "Are you sure you want"), 15);
+        AlertComponent secondLine = new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.altmanager.deleteLine2", "to delete this alt?"), 40);
+        AlertComponent button = new AlertComponent(ComponentType.BUTTON, JelloText.t("screens.common.delete", "Delete"), 50);
         this.addToList(this.deleteAlert = new Alert(this, "delete", true, "Delete", title, firstLine, secondLine, button));
     }
 
@@ -485,7 +494,7 @@ public class AltManagerScreen extends Screen {
         int yPos = this.yA + this.titleOffset;
         int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F);
         GuiUx.text(ResourceRegistry.JelloLightFont40, (float) xPos, (float) yPos, "Jello", color);
-        GuiUx.text(ResourceRegistry.JelloLightFont25, (float) (xPos + GuiUx.afterJello(ResourceRegistry.JelloLightFont40)), (float) (yPos + 15), "Alt Manager", color);
+        GuiUx.text(ResourceRegistry.JelloLightFont25, (float) (xPos + GuiUx.afterJello(ResourceRegistry.JelloLightFont40)), (float) (yPos + 15), JelloText.t("screens.altmanager.title", "Alt Manager"), color);
     }
 
     private void method13367() {

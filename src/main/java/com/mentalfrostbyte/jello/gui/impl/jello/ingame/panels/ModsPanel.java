@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -49,7 +50,7 @@ public class ModsPanel extends Element {
       TextField var10;
       this.addToList(
          var10 = new TextField(
-            this, "search", this.field21304 + 30, this.field21303 + 30 + 50, this.field21305 - 30 * 2, 60, TextField.field20741, "", "Search..."
+            this, "search", this.field21304 + 30, this.field21303 + 30 + 50, this.field21305 - 30 * 2, 60, TextField.field20741, "", JelloText.t("screens.common.search", "Search...")
          )
       );
       var10.addChangeListener(var2x -> {
@@ -95,7 +96,7 @@ public class ModsPanel extends Element {
          Button profileButton;
          this.field21308
             .addToList(
-               profileButton = new Button(this.field21308, "profile:" + profile, 0, var11++ * 55, this.field21308.getWidthA(), 55, profileColors, "Profile: " + profile)
+               profileButton = new Button(this.field21308, "profile:" + profile, 0, var11++ * 55, this.field21308.getWidthA(), 55, profileColors, JelloText.t("screens.mods.profile", "Profile: {0}", profile))
             );
          profileButton.onClick((button, mouseButton) -> {
             if (!this.field21311) {
@@ -241,7 +242,7 @@ public class ModsPanel extends Element {
          ResourceRegistry.JelloLightFont36,
          (float)(30 + this.field21304),
          (float)(30 + this.field21303),
-         "Select mod to bind",
+         JelloText.t("screens.mods.selectToBind", "Select mod to bind"),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.7F)
       );
       super.draw(partialTicks);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.mainmenu.buttons;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -18,6 +19,20 @@ public class BoxedButton extends Element {
    public BoxedButton(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6, Texture var7) {
       super(var1, var2, var3, var4, var5, var6, false);
       this.field20631 = var7;
+   }
+
+   /** The button's name is its id (and its English caption); the caption shown is translated. */
+   private String label() {
+      return switch (this.name) {
+         case "Singleplayer" -> JelloText.t("screens.common.singleplayer", "Singleplayer");
+         case "Multiplayer" -> JelloText.t("screens.common.multiplayer", "Multiplayer");
+         case "Options" -> JelloText.t("screens.common.options", "Options");
+         case "Language" -> JelloText.t("screens.common.language", "Language");
+         case "Accounts" -> JelloText.t("screens.common.accounts", "Accounts");
+         case "Switch" -> JelloText.t("screens.common.switch", "Switch");
+         case "Exit" -> JelloText.t("screens.common.exit", "Exit");
+         default -> this.name;
+      };
    }
 
    @Override
@@ -40,11 +55,12 @@ public class BoxedButton extends Element {
       this.drawBackground((int)(-25.0F * var4));
       this.method13225();
       RenderUtil.drawImage((float)(this.xA + 20), (float)this.yA, 100.0F, 100.0F, this.field20631);
-      int var5 = this.xA + 12 - (Resources.regular20.getWidth(this.name) - this.widthA) / 2;
+      String label = this.label();
+      int var5 = this.xA + 12 - (Resources.regular20.getWidth(label) - this.widthA) / 2;
       int var6 = this.yA + 102;
       GL11.glAlphaFunc(516, 0.1F);
-      RenderUtil.drawString(Resources.regular20, (float)var5, (float)(var6 + 1), this.name, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-      RenderUtil.drawString(Resources.regular20, (float)var5, (float)var6, this.name, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      RenderUtil.drawString(Resources.regular20, (float)var5, (float)(var6 + 1), label, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+      RenderUtil.drawString(Resources.regular20, (float)var5, (float)var6, label, ClientColors.LIGHT_GREYISH_BLUE.getColor());
       GL11.glAlphaFunc(519, 0.0F);
       super.drawChildren(partialTicks);
    }

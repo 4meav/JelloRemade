@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
@@ -99,10 +100,10 @@ public class WaypointPanel extends Element {
                         "addButton",
                         this.widthA - 66,
                         this.heightA - 60,
-                        ResourceRegistry.JelloLightFont25.getWidth("Add"),
+                        ResourceRegistry.JelloLightFont25.getWidth(JelloText.t("screens.common.add", "Add")),
                         50,
                         ColorHelper.field27961,
-                        "Add",
+                        JelloText.t("screens.common.add", "Add"),
                         ResourceRegistry.JelloLightFont25
                 )
         );
@@ -112,7 +113,7 @@ public class WaypointPanel extends Element {
                 this.method13132(created);
             }
         });
-        this.addToList(this.field20729 = new TextField(this, "Name", 20, 7, this.widthA - 40, 60, TextField.field20741, "My waypoint", "My waypoint"));
+        this.addToList(this.field20729 = new TextField(this, "Name", 20, 7, this.widthA - 40, 60, TextField.field20741, JelloText.t("screens.waypoints.defaultName", "My waypoint"), JelloText.t("screens.waypoints.defaultName", "My waypoint")));
         this.field20729.method13148();
         this.field20729.setRoundedThingy(false);
         this.addToList(this.field20730 = new BadgeSelect(this, "badgeSelect", 0, 86));
@@ -146,7 +147,7 @@ public class WaypointPanel extends Element {
         this.setReAddChildren(true);
         this.setListening(false);
 
-        this.addToList(this.field20729 = new TextField(this, "Name", 20, 7, this.widthA - 40, 60, TextField.field20741, waypoint.name(), "Name"));
+        this.addToList(this.field20729 = new TextField(this, "Name", 20, 7, this.widthA - 40, 60, TextField.field20741, waypoint.name(), JelloText.t("screens.waypoints.name", "Name")));
         this.field20729.setRoundedThingy(false);
         this.field20729.addChangeListener(field -> {
             String text = field.getText().trim();
@@ -171,31 +172,31 @@ public class WaypointPanel extends Element {
             }
         });
 
-        this.addToList(this.copyButton = new TextButton(this, "copy", 20, 196, w18("Copy"), 24, ColorHelper.field27961, "Copy", ResourceRegistry.JelloLightFont18));
+        this.addToList(this.copyButton = new TextButton(this, "copy", 20, 196, w18(JelloText.t("screens.common.copy", "Copy")), 24, ColorHelper.field27961, JelloText.t("screens.common.copy", "Copy"), ResourceRegistry.JelloLightFont18));
         this.copyButton.onClick((screen, button) -> {
             W2Services.copyToClipboard(W2Services.shareText(this.editing));
             this.copiedAt = System.currentTimeMillis();
         });
-        this.addToList(this.shareButton = new TextButton(this, "share", 80, 196, w18("Share"), 24, ColorHelper.field27961, "Share", ResourceRegistry.JelloLightFont18));
+        this.addToList(this.shareButton = new TextButton(this, "share", 80, 196, w18(JelloText.t("screens.waypoints.share", "Share")), 24, ColorHelper.field27961, JelloText.t("screens.waypoints.share", "Share"), ResourceRegistry.JelloLightFont18));
         this.shareButton.onClick((screen, button) -> this.setSharing(true));
         ColorHelper red = new ColorHelper(ClientColors.PALE_YELLOW.getColor());
-        this.addToList(this.deleteButton = new TextButton(this, "delete", this.widthA - 20 - w18("Delete?"), 196, w18("Delete?"), 24, red, "Delete", ResourceRegistry.JelloLightFont18));
+        this.addToList(this.deleteButton = new TextButton(this, "delete", this.widthA - 20 - w18(JelloText.t("screens.waypoints.deleteConfirm", "Delete?")), 196, w18(JelloText.t("screens.waypoints.deleteConfirm", "Delete?")), 24, red, JelloText.t("screens.common.delete", "Delete"), ResourceRegistry.JelloLightFont18));
         this.deleteButton.onClick((screen, button) -> this.onDeleteClicked());
-        this.addToList(this.sendButton = new TextButton(this, "send", 20, 196, w18("Send to chat"), 24, ColorHelper.field27961, "Send to chat", ResourceRegistry.JelloLightFont18));
+        this.addToList(this.sendButton = new TextButton(this, "send", 20, 196, w18(JelloText.t("screens.waypoints.sendToChat", "Send to chat")), 24, ColorHelper.field27961, JelloText.t("screens.waypoints.sendToChat", "Send to chat"), ResourceRegistry.JelloLightFont18));
         this.sendButton.onClick((screen, button) -> {
             if (!W2Services.sendChat(W2Services.shareText(this.editing))) {
-                this.error = "Not connected to a server";
+                this.error = JelloText.t("screens.waypoints.notConnected", "Not connected to a server");
             }
 
             this.setSharing(false);
         });
-        this.addToList(this.cancelShareButton = new TextButton(this, "cancelShare", this.widthA - 20 - w18("Cancel"), 196, w18("Cancel"), 24, ColorHelper.field27961, "Cancel", ResourceRegistry.JelloLightFont18));
+        this.addToList(this.cancelShareButton = new TextButton(this, "cancelShare", this.widthA - 20 - w18(JelloText.t("screens.common.cancel", "Cancel")), 196, w18(JelloText.t("screens.common.cancel", "Cancel")), 24, ColorHelper.field27961, JelloText.t("screens.common.cancel", "Cancel"), ResourceRegistry.JelloLightFont18));
         this.cancelShareButton.onClick((screen, button) -> this.setSharing(false));
         this.setSharing(false);
 
         this.addToList(this.gotoButton = new ActionButton(this, "goto", 20, 232, this.widthA - 40, 44, ActionButton.BLUE, W2Services.gotoLabel()));
         this.gotoButton.onClick((screen, button) -> this.onGotoClicked());
-        this.addToList(this.hubButton = new TextButton(this, "hub", 20, 304, w18("Baritone Hub »"), 24, ColorHelper.field27961, "Baritone Hub »", ResourceRegistry.JelloLightFont14));
+        this.addToList(this.hubButton = new TextButton(this, "hub", 20, 304, w18(JelloText.t("screens.waypoints.hub", "Baritone Hub »")), 24, ColorHelper.field27961, JelloText.t("screens.waypoints.hub", "Baritone Hub »"), ResourceRegistry.JelloLightFont14));
         this.hubButton.onClick((screen, button) -> this.onOpenHub.run());
     }
 
@@ -266,7 +267,7 @@ public class WaypointPanel extends Element {
             pos = new BlockPos(parsed[0], yKnown ? parsed[1] : 64, parsed[2]);
         }
 
-        String name = this.field20729.getText().trim().isEmpty() ? "My waypoint" : this.field20729.getText().trim();
+        String name = this.field20729.getText().trim().isEmpty() ? JelloText.t("screens.waypoints.defaultName", "My waypoint") : this.field20729.getText().trim();
         return new Waypoint(UUID.randomUUID(), name, pos, yKnown, this.dimension, this.field20730.field21296, this.iconSelect.selected, Waypoint.Type.MANUAL, true);
     }
 
@@ -284,10 +285,10 @@ public class WaypointPanel extends Element {
         super.updatePanelDimensions(newHeight, newWidth);
         if (this.editing != null) {
             boolean goal = this.isGoal();
-            this.gotoButton.restyle(goal ? "Stop" : W2Services.gotoLabel(this.editing), goal ? ActionButton.RED : ActionButton.BLUE);
+            this.gotoButton.restyle(goal ? JelloText.t("screens.common.stop", "Stop") : W2Services.gotoLabel(this.editing), goal ? ActionButton.RED : ActionButton.BLUE);
             this.gotoButton.setEnabled(W2Services.inWorld());
-            this.deleteButton.setText(System.currentTimeMillis() - this.deleteArmedAt < 3000L ? "Delete?" : "Delete");
-            this.copyButton.setText(System.currentTimeMillis() - this.copiedAt < 1500L ? "Copied" : "Copy");
+            this.deleteButton.setText(System.currentTimeMillis() - this.deleteArmedAt < 3000L ? JelloText.t("screens.waypoints.deleteConfirm", "Delete?") : JelloText.t("screens.common.delete", "Delete"));
+            this.copyButton.setText(System.currentTimeMillis() - this.copiedAt < 1500L ? JelloText.t("screens.waypoints.copied", "Copied") : JelloText.t("screens.common.copy", "Copy"));
         }
     }
 
@@ -352,7 +353,7 @@ public class WaypointPanel extends Element {
         Waypoint wp = this.editing;
         float x = (float) (this.xA + 20);
         if (this.sharing) {
-            JelloDraw.note(x, (float) (this.yA + 174), "Sends to chat: " + W2Services.shareText(wp), partialTicks);
+            JelloDraw.note(x, (float) (this.yA + 174), JelloText.t("screens.waypoints.sendsToChat", "Sends to chat: {0}", W2Services.shareText(wp)), partialTicks);
         } else {
             StringBuilder line = new StringBuilder(W2Services.dimensionName(wp.dim()));
             double distance = W2Services.distanceTo(wp.pos(), wp.dim(), wp.yKnown());
@@ -382,7 +383,7 @@ public class WaypointPanel extends Element {
             JelloDraw.bar((float) (this.xA + 20), (float) (this.yA + 280), (float) (this.widthA - 40), path.progress(), JelloDraw.stateColor(path.state()), partialTicks);
         } else if (!W2Services.hasBaritone()) {
             String reason = W2Services.pathing().unavailableReason();
-            status = reason != null ? reason : "Guide mode: arrow and distance only";
+            status = reason != null ? reason : JelloText.t("screens.waypoints.guideMode", "Guide mode: arrow and distance only");
         } else {
             status = null;
         }

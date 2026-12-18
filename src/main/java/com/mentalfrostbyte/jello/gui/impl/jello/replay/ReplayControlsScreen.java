@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.replay;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.ActionButton;
@@ -30,7 +31,7 @@ public class ReplayControlsScreen extends JelloCardScreen {
     private final FilterChips speed;
 
     public ReplayControlsScreen() {
-        super("ReplayControls", "Replay", WIDTH, HEIGHT, 0);
+        super("ReplayControls", JelloText.t("screens.replay.controls.title", "Replay"), WIDTH, HEIGHT, 0);
         ReplayPlayback.Session session = ReplayPlayback.current();
         this.card.subtitle = session == null ? "" : session.name();
         int w = this.card.getWidthA();
@@ -40,7 +41,7 @@ public class ReplayControlsScreen extends JelloCardScreen {
         this.card.addToList(new Timeline(this.card, "timeline", 30, 90, w - 60, 40));
 
         int y = 170;
-        this.card.addToList(this.playPause = new ActionButton(this.card, "playPause", 30, y, 150, 44, ActionButton.BLUE, "Pause"));
+        this.card.addToList(this.playPause = new ActionButton(this.card, "playPause", 30, y, 150, 44, ActionButton.BLUE, JelloText.t("screens.replay.pause", "Pause")));
         this.playPause.onClick((screen, button) -> ReplayPlayback.togglePause());
         ActionButton back = new ActionButton(this.card, "back", 192, y, 100, 44, ActionButton.GREY, "-10 s");
         back.onClick((screen, button) -> ReplayPlayback.seekBy(-10_000));
@@ -48,7 +49,7 @@ public class ReplayControlsScreen extends JelloCardScreen {
         ActionButton forward = new ActionButton(this.card, "forward", 304, y, 100, 44, ActionButton.GREY, "+10 s");
         forward.onClick((screen, button) -> ReplayPlayback.seekBy(10_000));
         this.card.addToList(forward);
-        ActionButton exit = new ActionButton(this.card, "exit", w - 30 - 150, y, 150, 44, ActionButton.RED, "Exit replay");
+        ActionButton exit = new ActionButton(this.card, "exit", w - 30 - 150, y, 150, 44, ActionButton.RED, JelloText.t("screens.replay.exit", "Exit replay"));
         exit.onClick((screen, button) -> {
             this.close();
             ReplayPlayback.stop();
@@ -83,7 +84,7 @@ public class ReplayControlsScreen extends JelloCardScreen {
             this.close();
             return;
         }
-        this.playPause.restyle(session.paused() ? "Play" : "Pause", session.paused() ? ActionButton.BLUE : ActionButton.GREY);
+        this.playPause.restyle(session.paused() ? JelloText.t("screens.replay.play", "Play") : JelloText.t("screens.replay.pause", "Pause"), session.paused() ? ActionButton.BLUE : ActionButton.GREY);
         for (int i = 0; i < SPEEDS.length; i++) {
             if (SPEEDS[i] == session.speed()) {
                 this.speed.select(i);
@@ -103,15 +104,15 @@ public class ReplayControlsScreen extends JelloCardScreen {
             if (s == null) {
                 return;
             }
-            String state = s.seeking() ? "Seeking..." : s.finished() ? "End of replay" : s.paused() ? "Paused" : "Playing";
+            String state = s.seeking() ? JelloText.t("screens.replay.seeking", "Seeking...") : s.finished() ? JelloText.t("screens.replay.end", "End of replay") : s.paused() ? JelloText.t("screens.replay.paused", "Paused") : JelloText.t("screens.replay.playing", "Playing");
             RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 30, this.yA + 30,
                     ReplayTime.format(s.positionMs()) + " / " + ReplayTime.format(s.durationMs()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + 30, this.yA + 62, state,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
-            JelloDraw.note(this.xA + 30, this.yA + 170 + 70 + 4, "Speed", partialTicks);
+            JelloDraw.note(this.xA + 30, this.yA + 170 + 70 + 4, JelloText.t("screens.replay.speed", "Speed"), partialTicks);
             JelloDraw.note(this.xA + 30, this.yA + this.heightA - 36,
-                    "Esc: back to the camera. Seeking back restarts the replay and fast-forwards, which takes a moment.", partialTicks);
+                    JelloText.t("screens.replay.hint", "Esc: back to the camera. Seeking back restarts the replay and fast-forwards, which takes a moment."), partialTicks);
             super.draw(partialTicks);
         }
     }

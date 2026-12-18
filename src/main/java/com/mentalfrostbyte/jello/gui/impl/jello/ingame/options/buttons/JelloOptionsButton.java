@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -40,10 +41,10 @@ public class JelloOptionsButton extends PauseScreen {
     protected void init() {
         if (Client.getInstance().clientMode.isJello()) {
             this.addRenderableWidget(new JelloButton(this.width / 2 - 102, this.height - 45, 100, 20,
-                    Component.literal("Jello Options"), var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())));
+                    Component.literal(JelloText.t("screens.jelloOptions.button", "Jello Options")), var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())));
             // Lane M7: the Wardrobe shares the row, half each.
             this.addRenderableWidget(new JelloButton(this.width / 2 + 2, this.height - 45, 100, 20,
-                    Component.literal("Wardrobe"), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open()));
+                    Component.literal(JelloText.t("screens.jelloOptions.wardrobe", "Wardrobe")), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open()));
         }
 
         super.init();

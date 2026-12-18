@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -66,9 +67,9 @@ public class SnakeGameScreen extends Screen {
       super.draw(partialTicks);
       int var6 = (this.widthA - this.field21046.getWidthA()) / 2;
       int var7 = (this.heightA - this.field21046.getHeightA()) / 2;
-      GuiUx.text(ResourceRegistry.JelloMediumFont40, (float)var6, (float)(var7 - 60), "Snake", ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      GuiUx.text(ResourceRegistry.JelloMediumFont40, (float)var6, (float)(var7 - 60), JelloText.t("screens.snake.title", "Snake"), ClientColors.LIGHT_GREYISH_BLUE.getColor());
       this.field21048 = Math.max(this.field21046.method13179(), this.field21048);
-      String var8 = "Max: " + this.field21048 + "   |   Score: " + this.field21046.method13179();
+      String var8 = JelloText.t("screens.snake.maxScore", "Max: {0}   |   Score: {1}", this.field21048, this.field21046.method13179());
       GuiUx.text(
          ResourceRegistry.JelloLightFont20,
          (float)(var6 + this.field21046.getWidthA() - GuiUx.width(ResourceRegistry.JelloLightFont20, var8)),

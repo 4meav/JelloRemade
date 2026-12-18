@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -17,8 +18,13 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  * waiting (the ClickGUI also closes on Escape, as it does from any element). Values are {@link KeyManager} key names.
  */
 public class KeybindField extends Element {
-    private static final String WAITING = "Press a key...";
-    private static final String NONE = "None";
+    private static String waitingText() {
+        return JelloText.t("screens.keybindField.waiting", "Press a key...");
+    }
+
+    private static String noneText() {
+        return JelloText.t("screens.keybindField.none", "None");
+    }
 
     private String keyName;
     private float focusAnim;
@@ -91,7 +97,7 @@ public class KeybindField extends Element {
     @Override
     public void draw(float partialTicks) {
         boolean waiting = this.isFocused();
-        String label = waiting ? WAITING : this.isBound() ? displayName(this.keyName) : NONE;
+        String label = waiting ? waitingText() : this.isBound() ? displayName(this.keyName) : noneText();
         float alpha = waiting ? 0.45F : this.isBound() ? 0.8F : 0.3F;
         boolean six = GuiUx.six();
         if (six) {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -56,12 +57,14 @@ public class ScreenshotsScreen extends Screen {
     private static final DateTimeFormatter DAY_OTHER_YEAR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     public enum Filter {
-        ALL("All"), UPLOADED("Uploaded"), FAVOURITES("Favourites");
+        ALL, UPLOADED, FAVOURITES;
 
-        final String label;
-
-        Filter(String label) {
-            this.label = label;
+        String label() {
+            return switch (this) {
+                case ALL -> JelloText.t("screenshots.filter.all", "All");
+                case UPLOADED -> JelloText.t("screenshots.filter.uploaded", "Uploaded");
+                case FAVOURITES -> JelloText.t("screenshots.filter.favourites", "Favourites");
+            };
         }
     }
 
@@ -132,7 +135,7 @@ public class ScreenshotsScreen extends Screen {
     }
 
     private static String hostLine() {
-        return "Uploads go to " + Uploader.host().displayName() + " only when you press Upload. Remove takes the image down again.";
+        return JelloText.t("screenshots.hostLine", "Uploads go to {0} only when you press Upload. Remove takes the image down again.", Uploader.host().displayName());
     }
 
     // ---- data ----
@@ -178,10 +181,10 @@ public class ScreenshotsScreen extends Screen {
 
     static String dayLabel(LocalDate day, LocalDate today) {
         if (day.equals(today)) {
-            return "Today";
+            return JelloText.t("screenshots.day.today", "Today");
         }
         if (day.equals(today.minusDays(1))) {
-            return "Yesterday";
+            return JelloText.t("screenshots.day.yesterday", "Yesterday");
         }
         return (day.getYear() == today.getYear() ? DAY_THIS_YEAR : DAY_OTHER_YEAR).format(day);
     }
@@ -444,13 +447,13 @@ public class ScreenshotsScreen extends Screen {
             case "confirm:link" -> ShotActions.openLink(HOST_LINK, ok -> {
                 if (!ok) {
                     ShotActions.copyText(HOST_LINK);
-                    this.say("Link copied (no browser found)", INK, 3000);
+                    this.say(JelloText.t("screenshots.linkCopiedNoBrowser", "Link copied (no browser found)"), INK, 3000);
                 }
             });
             case "copy" -> {
                 if (one != null) {
-                    this.say("Copying…", GREY, 4000);
-                    ShotActions.copyImage(one.file(), ok -> this.say(ok ? "Image copied to the clipboard" : ShotActions.copyImageFailure(),
+                    this.say(JelloText.t("screenshots.copying", "Copying…"), GREY, 4000);
+                    ShotActions.copyImage(one.file(), ok -> this.say(ok ? JelloText.t("screenshots.imageCopied", "Image copied to the clipboard") : ShotActions.copyImageFailure(),
                             ok ? INK : RED, 3000));
                 }
             }
@@ -464,7 +467,7 @@ public class ScreenshotsScreen extends Screen {
                     if (existing != null) {
                         if (one != null) {
                             ShotActions.copyText(existing.url());
-                            this.say("Link copied", INK, 2500);
+                            this.say(JelloText.t("screenshots.linkCopied", "Link copied"), INK, 2500);
                         }
                         continue;
                     }
@@ -476,7 +479,7 @@ public class ScreenshotsScreen extends Screen {
                 if (one != null) {
                     ShotActions.showInFolder(one.file(), ok -> {
                         if (!ok) {
-                            this.say("Couldn't open the folder", RED, 3000);
+                            this.say(JelloText.t("screenshots.folderFailed", "Couldn't open the folder"), RED, 3000);
                         }
                     });
                 }
@@ -493,13 +496,13 @@ public class ScreenshotsScreen extends Screen {
                 ShotLibrary.Upload upload = one == null ? null : ShotLibrary.upload(one.name());
                 if (upload != null) {
                     ShotActions.copyText(upload.url());
-                    this.say("Link copied", INK, 2500);
+                    this.say(JelloText.t("screenshots.linkCopied", "Link copied"), INK, 2500);
                 }
             }
             case "link:remove" -> {
                 if (one != null) {
                     Uploader.remove(one.name(), ok -> {
-                        this.say(ok ? "Upload removed" : "Couldn't remove the upload", ok ? INK : RED, 3000);
+                        this.say(ok ? JelloText.t("screenshots.uploadRemoved", "Upload removed") : JelloText.t("screenshots.removeFailed", "Couldn't remove the upload"), ok ? INK : RED, 3000);
                         if (filter == Filter.UPLOADED) {
                             this.relist();
                         }
@@ -516,7 +519,7 @@ public class ScreenshotsScreen extends Screen {
                 }
                 if (!links.isEmpty()) {
                     ShotActions.copyText(links.toString());
-                    this.say("Links copied", INK, 2500);
+                    this.say(JelloText.t("screenshots.linksCopied", "Links copied"), INK, 2500);
                 }
             }
             default -> {
@@ -530,7 +533,7 @@ public class ScreenshotsScreen extends Screen {
                 return; // the upload box shows the error line
             }
             Uploader.Status status = Uploader.status(shot.name());
-            this.say("Upload failed, kept on this computer" + (status == null ? "" : ": " + status.message()), RED, 5000);
+            this.say(JelloText.t("screenshots.failedKept", "Upload failed, kept on this computer") + (status == null ? "" : ": " + status.message()), RED, 5000);
             return;
         }
         if (!bulk) {
@@ -538,7 +541,7 @@ public class ScreenshotsScreen extends Screen {
             justUploaded = shot.name();
             justUploadedUntil = SigmaClock.millis() + 8000;
         } else {
-            this.say("Uploaded " + shot.name(), INK, 2000);
+            this.say(JelloText.t("screenshots.uploadedName", "Uploaded {0}", shot.name()), INK, 2000);
         }
     }
 
@@ -566,9 +569,9 @@ public class ScreenshotsScreen extends Screen {
                     this.relist();
                     String where = ShotActions.trashName();
                     if (failed[0] == 0) {
-                        this.say(shots.size() == 1 ? "Moved to the " + where : "Moved " + shots.size() + " to the " + where, INK, 3000);
+                        this.say(shots.size() == 1 ? JelloText.t("screenshots.movedOne", "Moved to the {0}", where) : JelloText.t("screenshots.movedMany", "Moved {0} to the {1}", shots.size(), where), INK, 3000);
                     } else {
-                        this.say("Couldn't move " + failed[0] + " to the " + where + ". Nothing was deleted.", RED, 5000);
+                        this.say(JelloText.t("screenshots.moveFailed", "Couldn't move {0} to the {1}. Nothing was deleted.", failed[0], where), RED, 5000);
                     }
                 }
             });
@@ -610,9 +613,9 @@ public class ScreenshotsScreen extends Screen {
 
         UxRender.rect(0, 0, this.widthA, this.heightA, alpha(0xFF05090C, 0.6F * a));
         float m = this.margin();
-        UxRender.text(this.titleFont(), m, this.titleY(), "Screenshots", alpha(PAPER, a));
-        UxRender.text(this.subFont(), m, this.subY(), "Press F2 in game. Every shot stays in your screenshots folder.", alpha(PAPER, 0.82F * a));
-        String esc = "Esc to close";
+        UxRender.text(this.titleFont(), m, this.titleY(), JelloText.t("screenshots.title", "Screenshots"), alpha(PAPER, a));
+        UxRender.text(this.subFont(), m, this.subY(), JelloText.t("screenshots.subtitle", "Press F2 in game. Every shot stays in your screenshots folder."), alpha(PAPER, 0.82F * a));
+        String esc = JelloText.t("screenshots.escClose", "Esc to close");
         UxRender.text(this.subFont(), this.widthA - m - UxRender.width(this.subFont(), esc), this.subY(), esc, alpha(PAPER, 0.75F * a));
 
         float px = this.panelX(), py = this.panelY(), pw = this.panelW(), ph = this.panelH();
@@ -641,16 +644,16 @@ public class ScreenshotsScreen extends Screen {
         float x = this.panelX() + this.pad(), y = this.panelY() + this.pad(), h = this.pillH();
         UxRender.Font font = this.small() ? UxRender.LIGHT14 : UxRender.LIGHT14;
         for (Filter f : Filter.values()) {
-            float w = UxRender.width(font, f.label) + (this.small() ? 20 : 28);
+            float w = UxRender.width(font, f.label()) + (this.small() ? 20 : 28);
             boolean on = f == filter;
             float[] r = {x, y, w, h};
             boolean hover = in(r, this.mouseX, this.mouseY);
             UxRender.round(x, y, w, h, h / 2, alpha(on ? BLUE : hover ? 0xFFE9EBEF : SIDE, a));
-            UxRender.text(font, x + (w - UxRender.width(font, f.label)) / 2, y + (h - UxRender.height(font)) / 2, f.label, alpha(on ? PAPER : 0xFF2A2A2E, a));
+            UxRender.text(font, x + (w - UxRender.width(font, f.label())) / 2, y + (h - UxRender.height(font)) / 2, f.label(), alpha(on ? PAPER : 0xFF2A2A2E, a));
             this.buttons.put("filter:" + f.name(), r);
             x += w + 6;
         }
-        String hint = "Ctrl-click to pick several";
+        String hint = JelloText.t("screenshots.ctrlHint", "Ctrl-click to pick several");
         float[] g = this.gridBox();
         float hw = UxRender.width(UxRender.LIGHT14, hint);
         if (x + hw + 12 < g[0] + g[2]) {
@@ -693,14 +696,14 @@ public class ScreenshotsScreen extends Screen {
 
         if (this.visible.isEmpty()) {
             String title = switch (filter) {
-                case ALL -> "No screenshots yet";
-                case UPLOADED -> "Nothing uploaded";
-                case FAVOURITES -> "No favourites";
+                case ALL -> JelloText.t("screenshots.empty.all.title", "No screenshots yet");
+                case UPLOADED -> JelloText.t("screenshots.empty.uploaded.title", "Nothing uploaded");
+                case FAVOURITES -> JelloText.t("screenshots.empty.fav.title", "No favourites");
             };
             String message = switch (filter) {
-                case ALL -> "Press F2 in game and your shots show up here.";
-                case UPLOADED -> "Pick a shot and press Upload to get a link.";
-                case FAVOURITES -> "Pick a shot and press the star to keep it here.";
+                case ALL -> JelloText.t("screenshots.empty.all.message", "Press F2 in game and your shots show up here.");
+                case UPLOADED -> JelloText.t("screenshots.empty.uploaded.message", "Pick a shot and press Upload to get a link.");
+                case FAVOURITES -> JelloText.t("screenshots.empty.fav.message", "Pick a shot and press the star to keep it here.");
             };
             EmptyState.draw(g[0], g[1], g[2], g[3], UxIcons.INFO, title, message, null, 0, a);
             return;
@@ -794,7 +797,7 @@ public class ScreenshotsScreen extends Screen {
         }
 
         if (shots.isEmpty()) {
-            String hint = this.visible.isEmpty() ? "" : "Pick a screenshot to see it here.";
+            String hint = this.visible.isEmpty() ? "" : JelloText.t("screenshots.pick", "Pick a screenshot to see it here.");
             UxRender.textCentered(UxRender.LIGHT14, x + w / 2, y + h / 2 - 20, hint, alpha(GREY, a));
             return;
         }
@@ -836,10 +839,11 @@ public class ScreenshotsScreen extends Screen {
 
         Uploader.Status status = Uploader.status(shot.name());
         ShotLibrary.Upload upload = ShotLibrary.upload(shot.name());
-        String uploadLabel = status != null && status.state() == Uploader.State.UPLOADING ? "Uploading…" : upload != null ? "Copy link" : "Upload";
+        boolean uploading = status != null && status.state() == Uploader.State.UPLOADING;
+        String uploadLabel = uploading ? JelloText.t("screenshots.uploading", "Uploading…") : upload != null ? JelloText.t("screenshots.copyLink", "Copy link") : JelloText.t("screenshots.upload", "Upload");
         cy = this.buttonGrid(ix, cy, iw, a, new String[][]{
-                {"copy", "Copy image"}, {"upload", uploadLabel}, {"folder", "Show in folder"},
-                {"delete", SigmaClock.millis() < this.confirmDeleteUntil ? "Press again" : "Delete"}});
+                {"copy", JelloText.t("screenshots.copyImage", "Copy image")}, {"upload", uploadLabel, uploading ? "busy" : upload != null ? "" : "primary"}, {"folder", JelloText.t("screenshots.showFolder", "Show in folder")},
+                {"delete", SigmaClock.millis() < this.confirmDeleteUntil ? JelloText.t("screenshots.pressAgain", "Press again") : JelloText.t("screenshots.delete", "Delete")}});
 
         // upload box
         if (upload != null || status != null) {
@@ -853,34 +857,34 @@ public class ScreenshotsScreen extends Screen {
             UxRender.round(ix, cy, iw, bh, 10, alpha(PAPER, a));
             float tx = ix + boxPad, tw = iw - 2 * boxPad;
             if (status != null && status.state() == Uploader.State.FAILED) {
-                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, "Upload failed \u00b7 kept on this computer", (int) tw, alpha(RED, a));
+                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, JelloText.t("screenshots.failedKept2", "Upload failed \u00b7 kept on this computer"), (int) tw, alpha(RED, a));
                 UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad + lh + 6, status.message(), (int) tw, alpha(GREY, a));
                 return;
             }
             if (status != null && upload == null) {
-                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, "Uploading to " + Uploader.host().displayName() + "…", (int) tw, alpha(GREY, a));
+                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, JelloText.t("screenshots.uploadingTo", "Uploading to {0}…", Uploader.host().displayName()), (int) tw, alpha(GREY, a));
                 return;
             }
             String head = shot.name().equals(justUploaded) && SigmaClock.millis() < justUploadedUntil
-                    ? "Uploaded · link copied" : "Uploaded " + ago(upload.at());
+                    ? JelloText.t("screenshots.uploadedCopied", "Uploaded · link copied") : JelloText.t("screenshots.uploadedAgo", "Uploaded {0}", ago(upload.at()));
             UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, head, (int) tw, alpha(GREY, a));
             float ly = cy + boxPad + lh + 6;
             boolean removing = status != null && status.state() == Uploader.State.REMOVING;
             if (removing) {
-                UxRender.text(UxRender.LIGHT14, tx + tw - UxRender.width(UxRender.LIGHT14, "Removing…"), ly, "Removing…", alpha(GREY, a));
+                UxRender.text(UxRender.LIGHT14, tx + tw - UxRender.width(UxRender.LIGHT14, JelloText.t("screenshots.removing", "Removing…")), ly, JelloText.t("screenshots.removing", "Removing…"), alpha(GREY, a));
             } else {
-                float rw = UxRender.width(UxRender.LIGHT14, "Remove");
+                float rw = UxRender.width(UxRender.LIGHT14, JelloText.t("screenshots.remove", "Remove"));
                 float dw = UxRender.width(UxRender.LIGHT14, " · ");
-                float cw = UxRender.width(UxRender.LIGHT14, "Copy");
+                float cw = UxRender.width(UxRender.LIGHT14, JelloText.t("screenshots.copy", "Copy"));
                 float rx = tx + tw - rw, dx = rx - dw, cx = dx - cw;
                 float[] copyR = {cx - 2, ly - 3, cw + 4, lh + 6}, removeR = {rx - 2, ly - 3, rw + 4, lh + 6};
-                UxRender.text(UxRender.LIGHT14, cx, ly, "Copy", alpha(in(copyR, this.mouseX, this.mouseY) ? INK : GREY, a));
+                UxRender.text(UxRender.LIGHT14, cx, ly, JelloText.t("screenshots.copy", "Copy"), alpha(in(copyR, this.mouseX, this.mouseY) ? INK : GREY, a));
                 UxRender.text(UxRender.LIGHT14, dx, ly, " · ", alpha(GREY, a));
-                UxRender.text(UxRender.LIGHT14, rx, ly, "Remove", alpha(in(removeR, this.mouseX, this.mouseY) ? RED : GREY, a));
+                UxRender.text(UxRender.LIGHT14, rx, ly, JelloText.t("screenshots.remove", "Remove"), alpha(in(removeR, this.mouseX, this.mouseY) ? RED : GREY, a));
                 this.buttons.put("link:copy", copyR);
                 this.buttons.put("link:remove", removeR);
             }
-            float linkW = tw - (removing ? UxRender.width(UxRender.LIGHT14, "Removing…") : UxRender.width(UxRender.LIGHT14, "Copy · Remove")) - 10;
+            float linkW = tw - (removing ? UxRender.width(UxRender.LIGHT14, JelloText.t("screenshots.removing", "Removing…")) : UxRender.width(UxRender.LIGHT14, JelloText.t("screenshots.copy", "Copy") + " · " + JelloText.t("screenshots.remove", "Remove"))) - 10;
             UxRender.textFit(UxRender.LIGHT14, tx, ly, upload.url().replaceFirst("^https?://", ""), (int) linkW, alpha(BLUE, a));
         }
     }
@@ -904,7 +908,7 @@ public class ScreenshotsScreen extends Screen {
         }
         cy += previewH + 12;
         UxRender.Font nameFont = this.small() ? UxRender.LIGHT14 : UxRender.LIGHT18;
-        UxRender.text(nameFont, ix, cy, shots.size() + " screenshots selected", alpha(INK, a));
+        UxRender.text(nameFont, ix, cy, JelloText.t("screenshots.selected", "{0} screenshots selected", shots.size()), alpha(INK, a));
         cy += UxRender.height(nameFont) + 2;
         int uploaded = 0, favs = 0;
         for (ShotLibrary.Shot shot : shots) {
@@ -912,15 +916,15 @@ public class ScreenshotsScreen extends Screen {
             favs += ShotLibrary.favourite(shot.name()) ? 1 : 0;
         }
         int busy = (int) shots.stream().filter(s -> Uploader.busy(s.name())).count();
-        String detail = (busy > 0 ? "Uploading " + busy + " · " : "") + uploaded + " uploaded · " + favs + (favs == 1 ? " favourite" : " favourites");
+        String detail = (busy > 0 ? JelloText.t("screenshots.busy", "Uploading {0} · ", busy) : "") + JelloText.t("screenshots.detail", "{0} uploaded · {1}", uploaded, (favs == 1 ? JelloText.t("screenshots.favOne", "{0} favourite", favs) : JelloText.t("screenshots.favMany", "{0} favourites", favs)));
         UxRender.textFit(UxRender.LIGHT14, ix, cy, detail, (int) iw, alpha(GREY, a));
         cy += UxRender.height(UxRender.LIGHT14) + 12;
         boolean allFav = favs == shots.size();
         int toUpload = shots.size() - uploaded;
         this.buttonGrid(ix, cy, iw, a, new String[][]{
-                {"upload", toUpload > 0 ? "Upload " + toUpload : "All uploaded"}, {"links", "Copy links"},
-                {"favourite", allFav ? "Unfavourite" : "Favourite"},
-                {"delete", SigmaClock.millis() < this.confirmDeleteUntil ? "Press again" : "Delete " + shots.size()}});
+                {"upload", toUpload > 0 ? JelloText.t("screenshots.uploadN", "Upload {0}", toUpload) : JelloText.t("screenshots.allUploaded", "All uploaded"), toUpload > 0 ? "primary" : ""}, {"links", JelloText.t("screenshots.copyLinks", "Copy links")},
+                {"favourite", allFav ? JelloText.t("screenshots.unfavourite", "Unfavourite") : JelloText.t("screenshots.favourite", "Favourite")},
+                {"delete", SigmaClock.millis() < this.confirmDeleteUntil ? JelloText.t("screenshots.pressAgain", "Press again") : JelloText.t("screenshots.deleteN", "Delete {0}", shots.size())}});
     }
 
     /** The one-time question before the first upload: the host line, a link to the host, Upload and Cancel. */
@@ -935,7 +939,7 @@ public class ScreenshotsScreen extends Screen {
         UxRender.shadow(x, y, w, h, 14, 24, 6, 0.25F * a);
         UxRender.round(x, y, w, h, 14, alpha(PAPER, a));
         float cy = y + 24;
-        UxRender.text(UxRender.LIGHT20, x + 24, cy, "Upload to " + Uploader.host().displayName() + "?", alpha(INK, a));
+        UxRender.text(UxRender.LIGHT20, x + 24, cy, JelloText.t("screenshots.confirm.title", "Upload to {0}?", Uploader.host().displayName()), alpha(INK, a));
         cy += UxRender.height(UxRender.LIGHT20) + 12;
         for (String line : lines) {
             UxRender.text(UxRender.LIGHT14, x + 24, cy, line, alpha(GREY, a));
@@ -951,9 +955,9 @@ public class ScreenshotsScreen extends Screen {
         float bw = 110;
         float[] cancel = {x + w - 24 - 2 * bw - 8, cy, bw, bh}, ok = {x + w - 24 - bw, cy, bw, bh};
         UxRender.round(cancel[0], cy, bw, bh, bh / 2, alpha(in(cancel, this.mouseX, this.mouseY) ? 0xFFE9EBEF : SIDE, a));
-        UxRender.textCentered(UxRender.LIGHT14, cancel[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, "Cancel", alpha(INK, a));
+        UxRender.textCentered(UxRender.LIGHT14, cancel[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, JelloText.t("screenshots.cancel", "Cancel"), alpha(INK, a));
         UxRender.round(ok[0], cy, bw, bh, bh / 2, alpha(in(ok, this.mouseX, this.mouseY) ? UxRender.mix(BLUE, 0xFF000000, 0.08F) : BLUE, a));
-        UxRender.textCentered(UxRender.LIGHT14, ok[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, "Upload", alpha(PAPER, a));
+        UxRender.textCentered(UxRender.LIGHT14, ok[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, JelloText.t("screenshots.upload", "Upload"), alpha(PAPER, a));
         this.buttons.put("confirm:cancel", cancel);
         this.buttons.put("confirm:upload", ok);
     }
@@ -966,14 +970,15 @@ public class ScreenshotsScreen extends Screen {
             float bx = x + (i % 2) * (bw + gap), by = y + (i / 2) * (bh + gap);
             float[] r = {bx, by, bw, bh};
             boolean hover = in(r, this.mouseX, this.mouseY);
-            boolean primary = "upload".equals(key) && (label.startsWith("Upload") && !label.startsWith("Uploading"));
+            String style = items[i].length > 2 ? items[i][2] : "";
+            boolean primary = "upload".equals(key) && "primary".equals(style);
             boolean danger = "delete".equals(key);
             boolean confirming = danger && SigmaClock.millis() < this.confirmDeleteUntil;
             int bg = primary ? BLUE : confirming ? RED : PAPER;
             if (hover) {
                 bg = UxRender.mix(bg, 0xFF000000, primary || confirming ? 0.08F : 0.04F);
             }
-            int fg = primary || confirming ? PAPER : danger ? RED : label.endsWith("…") ? GREY : INK;
+            int fg = primary || confirming ? PAPER : danger ? RED : "busy".equals(style) ? GREY : INK;
             UxRender.round(bx, by, bw, bh, bh / 2, alpha(bg, a));
             UxRender.Font font = UxRender.LIGHT14;
             float lw = Math.min(UxRender.width(font, label), bw - 12);
@@ -985,9 +990,10 @@ public class ScreenshotsScreen extends Screen {
 
     private String details(ShotLibrary.Shot shot) {
         LocalDate day = shot.day();
-        String when = dayLabel(day, LocalDate.now());
+        LocalDate today = LocalDate.now();
+        String when = dayLabel(day, today);
         String time = TIME.format(Instant.ofEpochMilli(shot.time()).atZone(ZoneId.systemDefault()));
-        StringBuilder out = new StringBuilder(when.equals("Today") || when.equals("Yesterday") ? when + " " + time : when + ", " + time);
+        StringBuilder out = new StringBuilder(day.equals(today) || day.equals(today.minusDays(1)) ? when + " " + time : when + ", " + time);
         int[] size = Thumbnails.size(shot);
         if (size != null) {
             out.append(" · ").append(size[0]).append('×').append(size[1]);
@@ -1002,17 +1008,17 @@ public class ScreenshotsScreen extends Screen {
     static String ago(long at) {
         long minutes = Math.max(0, (System.currentTimeMillis() - at) / 60000);
         if (minutes < 1) {
-            return "just now";
+            return JelloText.t("screenshots.ago.now", "just now");
         }
         if (minutes < 60) {
-            return minutes + " min ago";
+            return JelloText.t("screenshots.ago.min", "{0} min ago", minutes);
         }
         long hours = minutes / 60;
         if (hours < 24) {
-            return hours + " h ago";
+            return JelloText.t("screenshots.ago.hours", "{0} h ago", hours);
         }
         long days = hours / 24;
-        return days == 1 ? "yesterday" : days + " days ago";
+        return days == 1 ? JelloText.t("screenshots.ago.yesterday", "yesterday") : JelloText.t("screenshots.ago.days", "{0} days ago", days);
     }
 
     /** A five-point star centred on (cx, cy), outer radius r: filled, or an outline. */

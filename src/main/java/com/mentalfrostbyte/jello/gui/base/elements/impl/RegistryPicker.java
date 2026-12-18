@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -52,7 +53,7 @@ public class RegistryPicker<T> extends Element {
         super(parent, name, x, y, width, height, false);
         this.entries = entries;
         this.selected.addAll(selected);
-        this.addToList(this.search = new TextField(this, "textbox", 0, 0, width, 32, TextField.field20741, "", "Search...", ResourceRegistry.JelloLightFont14));
+        this.addToList(this.search = new TextField(this, "textbox", 0, 0, width, 32, TextField.field20741, "", JelloText.t("screens.picker.search", "Search..."), ResourceRegistry.JelloLightFont14));
         this.search.setFont(ResourceRegistry.JelloLightFont18);
         this.search.addChangeListener(field -> this.rebuild(this.search.getText()));
         this.rebuild("");

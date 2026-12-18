@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Keyboard;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -181,7 +182,7 @@ public class KeyboardScreen extends Screen {
          ResourceRegistry.JelloMediumFont40,
          (float)((this.widthA - 1060) / 2),
          (float)((this.heightA - 357) / 2 - 90),
-         "Keybind Manager",
+         JelloText.t("screens.keybinds.title", "Keybind Manager"),
          ClientColors.LIGHT_GREYISH_BLUE.getColor()
       );
       super.draw(partialTicks);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
@@ -27,7 +28,7 @@ public class Picker extends Element {
     public Picker(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6, boolean var7, String... var8) {
         super(var1, var2, var3, var4, var5, var6, false);
         this.field20644 = var7;
-        this.addToList(this.field20643 = new TextField(this, "textbox", 0, 0, var5, 32, TextField.field20741, "", "Search...", ResourceRegistry.JelloLightFont14));
+        this.addToList(this.field20643 = new TextField(this, "textbox", 0, 0, var5, 32, TextField.field20741, "", JelloText.t("screens.picker.search", "Search..."), ResourceRegistry.JelloLightFont14));
         this.field20643.setFont(ResourceRegistry.JelloLightFont18);
         this.field20643.addChangeListener(var1x -> this.method13069(this.field20643.getText()));
         this.method13071(var8);

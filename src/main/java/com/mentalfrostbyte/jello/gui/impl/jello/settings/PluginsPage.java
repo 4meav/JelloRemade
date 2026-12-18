@@ -1022,8 +1022,8 @@ final class PluginsPage implements SettingsPage {
         int onW = GuiUx.width(this.linkFont, onLabel);
         int onX = checkX - this.m(10, 16) - onW;
         GuiUx.text(this.titleFont, nx, top + this.m(32, 54), fit(this.titleFont, info.name(), onX - nx - this.gap), UxRender.alpha(INK, alpha));
-        String meta = info.version() + (info.byline().isEmpty() ? "" : " · " + info.byline()) + " · made for plugin API "
-                + info.apiVersion();
+        String meta = info.version() + (info.byline().isEmpty() ? "" : " · " + info.byline()) + " · "
+                + JelloText.t("plugins.meta.api", "made for plugin API {0}", info.apiVersion());
         GuiUx.text(this.smallFont, nx, top + this.m(66, 100), fit(this.smallFont, meta, onX - nx - this.gap), UxRender.alpha(SUB, alpha));
         GuiUx.text(this.linkFont, onX, checkTop + (this.check - this.linkFont.getHeight()) / 2.0F, onLabel, UxRender.alpha(INK, alpha));
         this.drawCheck(checkX, checkTop, look.on, look.locked, alpha,

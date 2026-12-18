@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.animations.ScrollMomentum;
@@ -83,8 +84,13 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     /** The selection highlight slides between rows; the card's height and a "Show N more" reveal ease as rows change. */
     private static final long SLIDE_MS = 90L;
     private static final long RESIZE_MS = 180L;
-    private static final String ON = "ON";
-    private static final String OFF = "OFF";
+    private static String on() {
+        return JelloText.t("screens.spotlight.on", "ON");
+    }
+
+    private static String off() {
+        return JelloText.t("screens.spotlight.off", "OFF");
+    }
 
     private enum Mode {NORMAL, MORE, BIND}
 
@@ -208,7 +214,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         }
         String ghost = q + item.title.substring(q.length());
         if (item.kind == PaletteItem.Kind.MODULE && item.state != null) {
-            ghost += item.state.getAsBoolean() ? " - Enabled" : " - Disabled";
+            ghost += item.state.getAsBoolean() ? JelloText.t("screens.spotlight.enabled", " - Enabled") : JelloText.t("screens.spotlight.disabled", " - Disabled");
         }
         this.bar.ghost = ghost;
     }
@@ -319,7 +325,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     @Override
     public void startBind(Module module) {
         this.bindTarget = module;
-        this.bindPrompt = "Press a key for " + module.getName();
+        this.bindPrompt = JelloText.t("screens.spotlight.pressKey", "Press a key for {0}", module.getName());
         this.mode = Mode.BIND;
         this.menuOpen.setTarget(0.0F);
         this.updateGhost();
@@ -524,12 +530,12 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
         if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
             keys.unbind(module);
-            StatusPill.post(UxIcons.KEY, "Unbound " + module.getName(), null);
+            StatusPill.post(UxIcons.KEY, JelloText.t("screens.spotlight.unbound", "Unbound {0}", module.getName()), null);
         } else {
             String name = KeyManager.migrateGlfwKey(key);
             if (name != null) {
                 keys.bindModule(name, module);
-                StatusPill.post(UxIcons.KEY, module.getName() + " bound", PaletteIndex.keyLabel(name));
+                StatusPill.post(UxIcons.KEY, JelloText.t("screens.spotlight.bound", "{0} bound", module.getName()), PaletteIndex.keyLabel(name));
             }
         }
         for (Row row : this.search.rows()) {
@@ -776,8 +782,8 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
             return;
         }
         if (this.onW < 0) {
-            this.onW = UxRender.width(UxRender.LIGHT14, ON);
-            this.offW = UxRender.width(UxRender.LIGHT14, OFF);
+            this.onW = UxRender.width(UxRender.LIGHT14, on());
+            this.offW = UxRender.width(UxRender.LIGHT14, off());
         }
         // hover moves the selection only when the mouse really moved, so the keyboard keeps control otherwise
         if (this.mouseMoved && this.mode == Mode.NORMAL && !this.leaving()) {
@@ -851,13 +857,13 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         if (this.mode == Mode.BIND && this.bindTarget != null) {
             UxIcons.KEY.draw(x + ICON_X, y + MESSAGE_H / 2.0F, 16, UxRender.alpha(UxRender.ACCENT, a));
             UxRender.text(UxRender.LIGHT20, x + TEXT_X, ty, this.bindPrompt, UxRender.alpha(UxRender.TEXT, 0.8F * a));
-            String hint = "Esc cancels, Backspace unbinds";
+            String hint = JelloText.t("screens.spotlight.bindHint", "Esc cancels, Backspace unbinds");
             UxRender.text(UxRender.LIGHT14, x + w - RIGHT_PAD - UxRender.width(UxRender.LIGHT14, hint), y + (MESSAGE_H - UxRender.height(UxRender.LIGHT14)) / 2.0F,
                     hint, UxRender.alpha(UxRender.TEXT, 0.45F * a));
             return;
         }
         UxIcons.SEARCH.draw(x + ICON_X, y + MESSAGE_H / 2.0F, 16, UxRender.alpha(UxRender.TEXT, 0.3F * a));
-        UxRender.text(UxRender.LIGHT20, x + TEXT_X, ty, "No results", UxRender.alpha(UxRender.TEXT, 0.45F * a));
+        UxRender.text(UxRender.LIGHT20, x + TEXT_X, ty, JelloText.t("screens.spotlight.noResults", "No results"), UxRender.alpha(UxRender.TEXT, 0.45F * a));
     }
 
     /**
@@ -950,7 +956,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         if (item.state != null) {
             boolean on = item.state.getAsBoolean();
             float tw = on ? this.onW : this.offW;
-            UxRender.text(UxRender.LIGHT14, right - tw, hy, on ? ON : OFF, on ? UxRender.alpha(UxRender.ACCENT, a) : UxRender.alpha(UxRender.TEXT, 0.35F * a));
+            UxRender.text(UxRender.LIGHT14, right - tw, hy, on ? on() : off(), on ? UxRender.alpha(UxRender.ACCENT, a) : UxRender.alpha(UxRender.TEXT, 0.35F * a));
             right -= Math.max(this.onW, this.offW) + 12;
         }
         if (row.viewHint != null) {

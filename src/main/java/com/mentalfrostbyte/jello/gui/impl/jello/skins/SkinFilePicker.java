@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -41,7 +42,7 @@ public final class SkinFilePicker {
      * cancelled or could not open. Render thread.
      */
     static void pick(Consumer<@Nullable Path> done) {
-        pick("PNG image", "png", done);
+        pick(JelloText.t("screens.skins.pngImage", "PNG image"), "png", done);
     }
 
     /** {@link #pick(Consumer)} for other kinds of file: {@code endings} is a semicolon-separated list, "png;jpg". */

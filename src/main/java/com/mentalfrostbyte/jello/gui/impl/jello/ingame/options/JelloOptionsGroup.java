@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
@@ -24,11 +25,11 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       ColorHelper var9 = ColorHelper.field27961.clone();
       var9.setPrimaryColor(ClientColors.LIGHT_GREYISH_BLUE.getColor());
       TextButton var10;
-      this.addToList(var10 = new TextButton(this, "openKeybinds", var5 / 2 - 300, var6 - 80, 300, 38, var9, "Open Keybind Manager", ResourceRegistry.JelloLightFont24));
+      this.addToList(var10 = new TextButton(this, "openKeybinds", var5 / 2 - 300, var6 - 80, 300, 38, var9, JelloText.t("screens.jelloOptions.openKeybinds", "Open Keybind Manager"), ResourceRegistry.JelloLightFont24));
       TextButton var11;
-      this.addToList(var11 = new TextButton(this, "openGui", var5 / 2, var6 - 80, 300, 38, var9, "Open Jello's Click GUI", ResourceRegistry.JelloLightFont24));
+      this.addToList(var11 = new TextButton(this, "openGui", var5 / 2, var6 - 80, 300, 38, var9, JelloText.t("screens.jelloOptions.openGui", "Open Jello's Click GUI"), ResourceRegistry.JelloLightFont24));
       TextButton var12;
-      this.addToList(var12 = new TextButton(this, "credits", var5 / 2 - 100, var6 - 280, 200, 38, var9, "Credits", ResourceRegistry.JelloLightFont18));
+      this.addToList(var12 = new TextButton(this, "credits", var5 / 2 - 100, var6 - 280, 200, 38, var9, JelloText.t("screens.jelloOptions.credits", "Credits"), ResourceRegistry.JelloLightFont18));
       var10.onClick((var0, var1x) -> JelloOptions.showGUI(new KeyboardHolder(Component.literal("Keybind Manager"))));
       var11.onClick((var0, var1x) -> JelloOptions.showGUI(new ClickGuiHolder(Component.literal("Click GUI"))));
       var12.onClick((var0, var1x) -> JelloOptions.showGUI(new CreditsHolder(Component.literal("GuiCredits"))));
@@ -59,10 +60,17 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       glass.onPress(var1x -> JelloUi.setGlassTinted(glass.method13703()));
    }
 
-   private static final String[] ROW_LABELS = {"GUI Blur: ", "GPU Accelerated: ", "Menu Blur: "};
+   private static String[] rowLabels() {
+      return new String[]{JelloText.t("screens.jelloOptions.guiBlur", "GUI Blur: "), JelloText.t("screens.jelloOptions.gpu", "GPU Accelerated: "), JelloText.t("screens.jelloOptions.menuBlur", "Menu Blur: ")};
+   }
 
-   private static final String UI_LABEL = "Jello UI style: ";
-   private static final String GLASS_LABEL = "Glass Tinted: ";
+   private static String uiLabel() {
+      return JelloText.t("screens.jelloOptions.uiStyle", "Jello UI style: ");
+   }
+
+   private static String glassLabel() {
+      return JelloText.t("screens.jelloOptions.glass", "Glass Tinted: ");
+   }
    private static final int CHOICE_WIDTH = 78;
    private static final int CHOICE_HEIGHT = 28;
 
@@ -72,8 +80,8 @@ public class JelloOptionsGroup extends CustomGuiScreen {
 
    /** The row under the two bottom buttons, centred: which style, then whether its glass is tinted. */
    private static int[] uiRow(int width) {
-      int label = ResourceRegistry.JelloLightFont20.getWidth(UI_LABEL) + 2;
-      int glass = ResourceRegistry.JelloLightFont20.getWidth(GLASS_LABEL) + 2;
+      int label = ResourceRegistry.JelloLightFont20.getWidth(uiLabel()) + 2;
+      int glass = ResourceRegistry.JelloLightFont20.getWidth(glassLabel()) + 2;
       int at = (width - (label + CHOICE_WIDTH * 2 + 4 + 24 + glass + 25)) / 2;
       int choices = at + label;
       int glassAt = choices + CHOICE_WIDTH * 2 + 4 + 24;
@@ -109,7 +117,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       }
    }
 
-   /** Label and checkbox x for each entry of the checkbox row ({@link #ROW_LABELS}). */
+   /** Label and checkbox x for each entry of the checkbox row ({@link #rowLabels()}). */
    private final int[] row;
 
    /**
@@ -118,16 +126,16 @@ public class JelloOptionsGroup extends CustomGuiScreen {
     * Returns label x, box x for each, relative to the group.
     */
    private static int[] checkboxRow(int width) {
-      int[] x = new int[ROW_LABELS.length * 2];
-      int total = 16 * (ROW_LABELS.length - 1);
-      for (String label : ROW_LABELS) {
+      int[] x = new int[rowLabels().length * 2];
+      int total = 16 * (rowLabels().length - 1);
+      for (String label : rowLabels()) {
          total += ResourceRegistry.JelloLightFont20.getWidth(label) + 2 + 25;
       }
 
       int at = (width - total) / 2;
-      for (int i = 0; i < ROW_LABELS.length; i++) {
+      for (int i = 0; i < rowLabels().length; i++) {
          x[i * 2] = at;
-         at += ResourceRegistry.JelloLightFont20.getWidth(ROW_LABELS[i]) + 2;
+         at += ResourceRegistry.JelloLightFont20.getWidth(rowLabels()[i]) + 2;
          x[i * 2 + 1] = at;
          at += 25 + 16;
       }
@@ -138,9 +146,8 @@ public class JelloOptionsGroup extends CustomGuiScreen {
    @Override
    public void draw(float partialTicks) {
       this.method13463(this.xA + (this.getWidthA() - ResourceRegistry.JelloMediumFont40.getWidth("Jello")) / 2, this.yA + 10, partialTicks);
-      StringBuilder var10000 = new StringBuilder().append("You're currently using Jello ");
       Client.getInstance();
-      String var4 = var10000.append(Client.FULL_VERSION).toString();
+      String var4 = JelloText.t("screens.jelloOptions.version", "You're currently using Jello {0}", Client.FULL_VERSION);
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont20,
          (float)(this.xA + (this.getWidthA() - ResourceRegistry.JelloLightFont20.getWidth(var4)) / 2),
@@ -148,9 +155,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
          var4,
          RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F * partialTicks)
       );
-      String var5 = "Click GUI is currently bound to: "
-         + RenderUtil.getKeyName(KeyManager.toGlfwKey(Client.getInstance().moduleManager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN)))
-         + " Key";
+      String var5 = JelloText.t("screens.jelloOptions.guiBound", "Click GUI is currently bound to: {0} Key", RenderUtil.getKeyName(KeyManager.toGlfwKey(Client.getInstance().moduleManager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN))));
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont20,
          (float)(this.getXA() + (this.getWidthA() - ResourceRegistry.JelloLightFont20.getWidth(var5)) / 2),
@@ -158,7 +163,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
          var5,
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F * partialTicks)
       );
-      String var6 = "Configure all your keybinds in the keybind manager!";
+      String var6 = JelloText.t("screens.jelloOptions.configure", "Configure all your keybinds in the keybind manager!");
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont14,
          (float)(this.getXA() + (this.getWidthA() - ResourceRegistry.JelloLightFont14.getWidth(var6)) / 2),
@@ -166,12 +171,12 @@ public class JelloOptionsGroup extends CustomGuiScreen {
          var6,
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F * partialTicks)
       );
-      for (int i = 0; i < ROW_LABELS.length; i++) {
+      for (int i = 0; i < rowLabels().length; i++) {
          RenderUtil.drawString(
             ResourceRegistry.JelloLightFont20,
             (float)(this.getXA() + this.row[i * 2]),
             (float)(this.getYA() + this.getHeightA() - 221),
-            ROW_LABELS[i],
+            rowLabels()[i],
             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * partialTicks)
          );
       }
@@ -180,7 +185,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
             ResourceRegistry.JelloLightFont20,
             (float)(this.getXA() + label[0]),
             (float)(this.getYA() + this.uiRowTop + 2),
-            label[1] == 0 ? UI_LABEL : GLASS_LABEL,
+            label[1] == 0 ? uiLabel() : glassLabel(),
             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * partialTicks)
          );
       }

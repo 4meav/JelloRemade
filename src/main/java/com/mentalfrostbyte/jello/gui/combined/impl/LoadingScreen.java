@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.combined.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -171,9 +172,9 @@ public class LoadingScreen extends LoadingOverlay {
         if (PluginManager.safeModeAsked()) {
             TrueTypeFont title = ResourceRegistry.JelloLightFont20;
             TrueTypeFont line = ResourceRegistry.JelloLightFont18;
-            String head = "Safe mode: plugins stay off this time";
-            String sub = PluginManager.safeModeByFlag() ? "Started in safe mode. A normal start runs them again."
-                    : "Shift was held. The next start is normal again.";
+            String head = JelloText.t("loading.safe.head", "Safe mode: plugins stay off this time");
+            String sub = PluginManager.safeModeByFlag() ? JelloText.t("loading.safe.byFlag", "Started in safe mode. A normal start runs them again.")
+                    : JelloText.t("loading.safe.byShift", "Shift was held. The next start is normal again.");
             int icon = 22;
             float headW = icon + 10 + GuiUx.width(title, head);
             float x = centerX - headW / 2.0F;
@@ -182,9 +183,10 @@ public class LoadingScreen extends LoadingOverlay {
             GuiUx.text(line, centerX - GuiUx.width(line, sub) / 2.0F, y + title.getHeight() + 8, sub, RenderUtil2.applyAlpha(white, 0.62F * opacity));
         } else if (PluginManager.safeModeOpen()) {
             TrueTypeFont font = ResourceRegistry.JelloLightFont18;
-            String before = "Hold ";
-            String key = "Shift";
-            String after = " to start with plugins off";
+            String[] hold = JelloText.t("loading.safe.hold", "Hold {0} to start with plugins off", "\u0001").split("\u0001", 2);
+            String before = hold[0];
+            String key = JelloText.t("loading.safe.shiftKey", "Shift");
+            String after = hold.length > 1 ? hold[1] : "";
             float capPad = 8.0F;
             float capW = GuiUx.width(font, key) + 2 * capPad;
             float total = GuiUx.width(font, before) + capW + GuiUx.width(font, after);

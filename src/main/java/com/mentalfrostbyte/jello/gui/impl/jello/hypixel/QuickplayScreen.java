@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.hypixel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloCardScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.NavList;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.PickList;
@@ -27,8 +28,8 @@ public class QuickplayScreen extends JelloCardScreen {
 
 	public QuickplayScreen() {
 		super("HypixelQuickplay", "Quickplay", WIDTH, HEIGHT, SIDEBAR);
-		this.card.sidebarLabel = "Games";
-		this.card.subtitle = this.onHypixel ? "Hypixel" : "Join Hypixel to play";
+		this.card.sidebarLabel = JelloText.t("screens.quickplay.games", "Games");
+		this.card.subtitle = this.onHypixel ? "Hypixel" : JelloText.t("screens.quickplay.join", "Join Hypixel to play");
 		int w = this.card.getWidthA();
 		int h = this.card.getHeightA();
 
@@ -38,7 +39,7 @@ public class QuickplayScreen extends JelloCardScreen {
 		}
 		int initial = Math.min(lastGame, names.size() - 1);
 		this.card.addToList(this.modes = new PickList(this.card, "modes", SIDEBAR + 20, 30, w - SIDEBAR - 40, h - 60));
-		this.modes.emptyText = "No modes";
+		this.modes.emptyText = JelloText.t("screens.quickplay.noModes", "No modes");
 		this.modes.onPick = entry -> this.play(entry.key());
 		this.card.addToList(new NavList(this.card, "games", 0, 70, SIDEBAR, 36, names, initial, this::show));
 		this.show(initial);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -94,9 +95,17 @@ public class SkinsScreen extends Screen {
     private static final float SMALL = 480.0F / 1080.0F;
     private static final int COLUMNS = 5;
 
-    private static final String ABOUT = "Wear sets it on your Minecraft account, so every server and player sees it. Your old skin stays in the library.";
-    private static final String EMPTY_TITLE = "Your library is empty";
-    private static final String EMPTY_SUB = "Add a PNG from your computer, or copy a player's skin by name.";
+    private static String about() {
+        return JelloText.t("screens.skins.about", "Wear sets it on your Minecraft account, so every server and player sees it. Your old skin stays in the library.");
+    }
+
+    private static String emptyTitle() {
+        return JelloText.t("screens.skins.empty.title", "Your library is empty");
+    }
+
+    private static String emptySub() {
+        return JelloText.t("screens.skins.empty.sub", "Add a PNG from your computer, or copy a player's skin by name.");
+    }
 
     private enum Status { INFO, BUSY, OK, ERROR }
 
@@ -128,7 +137,7 @@ public class SkinsScreen extends Screen {
     private boolean wornSlim;
     private boolean accountRead;
     private Status status = Status.INFO;
-    private String message = ABOUT;
+    private String message = about();
     private boolean busy;
     private boolean wearing;
     private boolean copying;
@@ -260,11 +269,11 @@ public class SkinsScreen extends Screen {
         this.model.showRightSleeve = true;
         this.model.showCape = false;
 
-        this.addToList(this.copyField = new TextField(this, "player name", 0, 0, 10, this.pillH, TextField.field20741, "", "Player name", this.pillFont));
+        this.addToList(this.copyField = new TextField(this, "player name", 0, 0, 10, this.pillH, TextField.field20741, "", JelloText.t("screens.skins.playerName", "Player name"), this.pillFont));
         this.copyField.setFont(this.pillFont);
         this.copyField.setRoundedThingy(false);
         this.copyField.setSelfVisible(false);
-        this.addToList(this.renameField = new TextField(this, "skin name", 0, 0, 10, 10, TextField.field20741, "", "Name", this.tileFont));
+        this.addToList(this.renameField = new TextField(this, "skin name", 0, 0, 10, 10, TextField.field20741, "", JelloText.t("screens.skins.name", "Name"), this.tileFont));
         this.renameField.setFont(this.tileFont);
         this.renameField.setRoundedThingy(false);
         this.renameField.setSelfVisible(false);
@@ -465,7 +474,7 @@ public class SkinsScreen extends Screen {
         if (skin != this.selected) {
             this.selected = skin;
             if (this.status != Status.BUSY) {
-                this.say(Status.INFO, ABOUT);
+                this.say(Status.INFO, about());
             }
         }
     }
@@ -479,17 +488,17 @@ public class SkinsScreen extends Screen {
                 return;
             }
             this.busy = true;
-            this.say(Status.BUSY, "Adding " + path.getFileName() + "...");
+            this.say(Status.BUSY, JelloText.t("screens.skins.adding", "Adding {0}...", path.getFileName()));
             CompletableFuture.supplyAsync(() -> {
                 try {
                     if (Files.size(path) > SkinLibrary.MAX_BYTES) {
-                        throw new SkinException("That file is too big to be a skin.");
+                        throw new SkinException(JelloText.t("screens.skins.err.tooBig", "That file is too big to be a skin."));
                     }
                     byte[] png = Files.readAllBytes(path);
                     SkinLibrary.decode(png);
                     return png;
                 } catch (IOException e) {
-                    throw new CompletionException(new SkinException("That file couldn't be read."));
+                    throw new CompletionException(new SkinException(JelloText.t("screens.skins.err.fileUnread", "That file couldn't be read.")));
                 } catch (SkinException e) {
                     throw new CompletionException(e);
                 }
@@ -528,7 +537,7 @@ public class SkinsScreen extends Screen {
         }
         this.endCopy();
         this.busy = true;
-        this.say(Status.BUSY, "Looking up " + name + "...");
+        this.say(Status.BUSY, JelloText.t("screens.skins.lookingUp", "Looking up {0}...", name));
         CompletableFuture.supplyAsync(() -> {
             try {
                 return SkinServices.playerSkin(name);
@@ -545,7 +554,7 @@ public class SkinsScreen extends Screen {
             if (known != null) {
                 this.select(known);
                 this.scrollTo(known);
-                this.say(Status.OK, remote.name() + "'s skin is already in your library as " + known.name + ".");
+                this.say(Status.OK, JelloText.t("screens.skins.alreadyIn", "{0}'s skin is already in your library as {1}.", remote.name(), known.name));
                 return;
             }
             this.added(remote.png(), remote.name(), remote.slim(), "player", remote.hash());
@@ -557,10 +566,10 @@ public class SkinsScreen extends Screen {
             Skin skin = SkinLibrary.add(png, name, slim, source, hash);
             this.select(skin);
             this.scrollTo(skin);
-            this.say(Status.OK, "Added " + skin.name + ". Wear puts it on your account.");
+            this.say(Status.OK, JelloText.t("screens.skins.added", "Added {0}. Wear puts it on your account.", skin.name));
         } catch (IOException e) {
             LOGGER.warn("Could not save a skin", e);
-            this.say(Status.ERROR, "Couldn't save the skin in your Jello folder.");
+            this.say(Status.ERROR, JelloText.t("screens.skins.err.save", "Couldn't save the skin in your Jello folder."));
         }
     }
 
@@ -600,7 +609,7 @@ public class SkinsScreen extends Screen {
             List<Skin> left = SkinLibrary.skins();
             this.selected = left.isEmpty() ? null : left.get(Math.max(0, Math.min(left.size() - 1, index)));
         }
-        this.say(Status.INFO, "Deleted " + skin.name + ".");
+        this.say(Status.INFO, JelloText.t("screens.skins.deleted", "Deleted {0}.", skin.name));
     }
 
     private void setSlim(boolean slim) {
@@ -619,7 +628,7 @@ public class SkinsScreen extends Screen {
             return;
         }
         if (!SkinServices.signedIn()) {
-            this.say(Status.ERROR, "This account is offline, so its skin can't change. Sign in with Microsoft in the Alt Manager.");
+            this.say(Status.ERROR, JelloText.t("screens.skins.err.offline", "This account is offline, so its skin can't change. Sign in with Microsoft in the Alt Manager."));
             return;
         }
         this.wearWith(this.mc.getUser().getAccessToken());
@@ -639,13 +648,13 @@ public class SkinsScreen extends Screen {
             png = SkinLibrary.read(skin);
             SkinLibrary.decode(png);
         } catch (IOException | SkinException e) {
-            this.say(Status.ERROR, "That skin's file is missing or damaged in sigma5/skins.");
+            this.say(Status.ERROR, JelloText.t("screens.skins.err.missing", "That skin's file is missing or damaged in sigma5/skins."));
             return;
         }
         boolean slim = skin.slim;
         this.busy = true;
         this.wearing = true;
-        this.say(Status.BUSY, "Putting " + skin.name + " on your account...");
+        this.say(Status.BUSY, JelloText.t("screens.skins.putting", "Putting {0} on your account...", skin.name));
         CompletableFuture.supplyAsync(() -> {
             try {
                 return SkinServices.upload(token, png, slim);
@@ -671,7 +680,7 @@ public class SkinsScreen extends Screen {
             if (image != null) {
                 SkinServices.applyLocally(PlayerSkin.insecure(wornTexture(image), null, null, slim ? PlayerModelType.SLIM : PlayerModelType.WIDE));
             }
-            this.say(Status.OK, skin.name + " is on your account now. On a server, others see it after you rejoin.");
+            this.say(Status.OK, JelloText.t("screens.skins.worn", "{0} is on your account now. On a server, others see it after you rejoin.", skin.name));
         }, this.mc);
     }
 
@@ -681,7 +690,7 @@ public class SkinsScreen extends Screen {
             return skin.getMessage();
         }
         LOGGER.warn("Skins: unexpected failure", cause);
-        return "Something went wrong. Try again.";
+        return JelloText.t("screens.skins.err.generic", "Something went wrong. Try again.");
     }
 
     private void close() {
@@ -871,7 +880,7 @@ public class SkinsScreen extends Screen {
         this.endCopy();
         this.menuSkin = skin;
         this.confirmDelete = false;
-        this.menuW = Math.max(GuiUx.width(this.pillFont, "Rename"), GuiUx.width(this.pillFont, "Delete for good")) + 2 * this.menuPad;
+        this.menuW = Math.max(GuiUx.width(this.pillFont, JelloText.t("screens.skins.menu.rename", "Rename")), GuiUx.width(this.pillFont, JelloText.t("screens.skins.menu.deleteForGood", "Delete for good"))) + 2 * this.menuPad;
         this.menuX = Math.min(x, this.getWidthA() - this.menuW - 4);
         this.menuY = Math.min(y, this.getHeightA() - 2 * this.menuItemH - 12);
     }
@@ -1079,11 +1088,11 @@ public class SkinsScreen extends Screen {
             return;
         }
         this.drawBackground();
-        String esc = "Esc to close";
+        String esc = JelloText.t("screens.skins.escClose", "Esc to close");
         int escW = GuiUx.width(this.subtitleFont, esc);
-        GuiUx.text(this.titleFont, this.cardX, this.cardY - this.titleUp, fit(this.titleFont, "Skins", this.cardW - escW - this.textGap), WHITE);
+        GuiUx.text(this.titleFont, this.cardX, this.cardY - this.titleUp, fit(this.titleFont, JelloText.t("screens.skins.title", "Skins"), this.cardW - escW - this.textGap), WHITE);
         GuiUx.text(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
-                fit(this.subtitleFont, "Keep a library of skins and switch with one click.", this.cardW - escW - this.textGap), UxRender.alpha(WHITE, 0.9F));
+                fit(this.subtitleFont, JelloText.t("screens.skins.subtitle", "Keep a library of skins and switch with one click."), this.cardW - escW - this.textGap), UxRender.alpha(WHITE, 0.9F));
         GuiUx.text(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
 
         UxRender.shadow(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, this.m(18, 30), this.m(5, 8), 0.16F);
@@ -1114,8 +1123,8 @@ public class SkinsScreen extends Screen {
         boolean slim = skin != null ? skin.slim : DefaultPlayerSkin.get(this.mc.getUser().getProfileId()).model() == PlayerModelType.SLIM;
 
         // Classic arms / Slim arms.
-        String classic = "Classic arms";
-        String slimText = "Slim arms";
+        String classic = JelloText.t("screens.skins.arms.classic", "Classic arms");
+        String slimText = JelloText.t("screens.skins.arms.slim", "Slim arms");
         int half = Math.max(GuiUx.width(this.pillFont, classic), GuiUx.width(this.pillFont, slimText)) + 2 * this.segPad;
         this.segW = Math.min(2 * half + 6, this.columnW - 2 * this.m(12, 20));
         half = (this.segW - 6) / 2;
@@ -1155,10 +1164,10 @@ public class SkinsScreen extends Screen {
                 new Quaternionf().rotateX((float) Math.toRadians(-4.0)).rotateY((float) Math.toRadians(this.yaw)));
 
         int textW = this.columnW - 2 * this.m(12, 20);
-        String name = skin != null ? skin.name : "Default skin";
+        String name = skin != null ? skin.name : JelloText.t("screens.skins.defaultSkin", "Default skin");
         String shown = fit(this.nameFont, name, textW);
         GuiUx.text(this.nameFont, cx - GuiUx.width(this.nameFont, shown) / 2.0F, y + h - this.nameUp, shown, INK);
-        String hint = fit(this.hintFont, "Drag to turn", textW);
+        String hint = fit(this.hintFont, JelloText.t("screens.skins.dragHint", "Drag to turn"), textW);
         GuiUx.text(this.hintFont, cx - GuiUx.width(this.hintFont, hint) / 2.0F, y + h - this.hintUp, hint, SUB);
     }
 
@@ -1170,11 +1179,11 @@ public class SkinsScreen extends Screen {
         int width = this.contentRight - this.contentX;
         int pillsLeft;
         if (this.copying) {
-            String copy = "Copy";
-            String cancel = "Cancel";
+            String copy = JelloText.t("screens.skins.copy", "Copy");
+            String cancel = JelloText.t("screens.common.cancel", "Cancel");
             int copyW = GuiUx.width(this.pillFont, copy) + 2 * this.pillPad;
             int cancelW = GuiUx.width(this.pillFont, cancel) + this.pillPad;
-            int fieldW = Math.min(this.m(150, 240), width - copyW - cancelW - 2 * this.pillGap - GuiUx.width(this.headingFont, "Library") - this.textGap);
+            int fieldW = Math.min(this.m(150, 240), width - copyW - cancelW - 2 * this.pillGap - GuiUx.width(this.headingFont, JelloText.t("screens.skins.library", "Library")) - this.textGap);
             this.cancelX2 = this.contentRight;
             this.cancelX1 = this.cancelX2 - cancelW;
             this.confirmX2 = this.cancelX1 - this.pillGap;
@@ -1193,8 +1202,8 @@ public class SkinsScreen extends Screen {
             boolean overCancel = this.over(this.cancelX1, this.pillY, cancelW, this.pillH);
             GuiUx.text(this.pillFont, this.cancelX1 + this.pillPad / 2.0F, textY, cancel, overCancel ? INK : SUB);
         } else {
-            String add = "Add from file";
-            String copy = "Copy a player's skin";
+            String add = JelloText.t("screens.skins.addFromFile", "Add from file");
+            String copy = JelloText.t("screens.skins.copyPlayer", "Copy a player's skin");
             int addW = GuiUx.width(this.pillFont, add) + 2 * this.pillPad;
             int copyW = GuiUx.width(this.pillFont, copy) + 2 * this.pillPad;
             this.copyX2 = this.contentRight;
@@ -1207,7 +1216,7 @@ public class SkinsScreen extends Screen {
             this.pill(this.copyX1, copyW, copy, textY, enabled);
         }
         int headingY = headTop + (this.headerH - this.headingFont.getHeight()) / 2;
-        GuiUx.text(this.headingFont, this.contentX, headingY, fit(this.headingFont, "Library", pillsLeft - this.contentX - this.textGap), INK);
+        GuiUx.text(this.headingFont, this.contentX, headingY, fit(this.headingFont, JelloText.t("screens.skins.library", "Library"), pillsLeft - this.contentX - this.textGap), INK);
 
         List<Skin> skins = SkinLibrary.skins();
         int max = this.maxScroll();
@@ -1218,8 +1227,8 @@ public class SkinsScreen extends Screen {
         }
         if (skins.isEmpty()) {
             int mid = (this.gridTop + this.gridBottom) / 2;
-            String title = fit(this.nameFont, EMPTY_TITLE, width);
-            String sub = fit(this.tileFont, this.accountRead || !SkinServices.signedIn() ? EMPTY_SUB : "Reading your account's skin...", width);
+            String title = fit(this.nameFont, emptyTitle(), width);
+            String sub = fit(this.tileFont, this.accountRead || !SkinServices.signedIn() ? emptySub() : JelloText.t("screens.skins.reading", "Reading your account's skin..."), width);
             GuiUx.text(this.nameFont, this.contentX + (width - GuiUx.width(this.nameFont, title)) / 2.0F, mid - this.nameFont.getHeight(), title, INK);
             GuiUx.text(this.tileFont, this.contentX + (width - GuiUx.width(this.tileFont, sub)) / 2.0F, mid + this.m(4, 8), sub, SUB);
             return;
@@ -1293,7 +1302,7 @@ public class SkinsScreen extends Screen {
         }
 
         if (this.isWorn(skin) || skin == this.worn) {
-            String worn = "Worn";
+            String worn = JelloText.t("screens.skins.wornChip", "Worn");
             int chipW = GuiUx.width(this.chipFont, worn) + 2 * this.chipPad;
             int cx = x + this.tileW - this.chipInset - chipW;
             int cy = y + this.chipInset;
@@ -1323,13 +1332,13 @@ public class SkinsScreen extends Screen {
         boolean worn = this.isWorn(skin);
         String label;
         if (this.wearing) {
-            label = "Wearing...";
+            label = JelloText.t("screens.skins.wearing", "Wearing...");
         } else if (skin == null) {
-            label = "Wear";
+            label = JelloText.t("screens.skins.wear", "Wear");
         } else if (worn) {
-            label = "Worn";
+            label = JelloText.t("screens.skins.wornChip", "Worn");
         } else {
-            label = "Wear " + skin.name;
+            label = JelloText.t("screens.skins.wearName", "Wear {0}", skin.name);
         }
         int maxButton = this.barW / 2;
         String shown = fit(this.barFont, label, maxButton - 2 * this.buttonPad);
@@ -1367,7 +1376,7 @@ public class SkinsScreen extends Screen {
         int h = 2 * this.menuItemH + 8;
         UxRender.shadow(this.menuX, this.menuY, this.menuW, h, this.menuR, this.m(10, 16), this.m(3, 5), 0.18F);
         UxRender.round(this.menuX, this.menuY, this.menuW, h, this.menuR, WHITE);
-        String[] items = {"Rename", this.confirmDelete ? "Delete for good" : "Delete"};
+        String[] items = {JelloText.t("screens.skins.menu.rename", "Rename"), this.confirmDelete ? JelloText.t("screens.skins.menu.deleteForGood", "Delete for good") : JelloText.t("screens.skins.menu.delete", "Delete")};
         for (int i = 0; i < items.length; i++) {
             int iy = this.menuY + 4 + i * this.menuItemH;
             if (this.over(this.menuX, iy, this.menuW, this.menuItemH)) {
@@ -1455,7 +1464,7 @@ public class SkinsScreen extends Screen {
             SkinLibrary.decode(png);
             this.added(png, SkinLibrary.nameOf(file), SkinLibrary.looksSlim(png), "file", null);
         } catch (IOException e) {
-            this.say(Status.ERROR, "That file couldn't be read.");
+            this.say(Status.ERROR, JelloText.t("screens.skins.err.fileUnread", "That file couldn't be read."));
         } catch (SkinException e) {
             this.say(Status.ERROR, e.getMessage());
         }

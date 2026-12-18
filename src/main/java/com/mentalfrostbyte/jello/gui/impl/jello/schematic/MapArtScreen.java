@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.schematic;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.FileDrop;
@@ -79,8 +80,8 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
     private int mouseY;
 
     public MapArtScreen() {
-        super("Map art", "Map art", 1320, 800, 0);
-        this.card.subtitle = "From a picture";
+        super("Map art", JelloText.t("screens.mapart.title", "Map art"), 1320, 800, 0);
+        this.card.subtitle = JelloText.t("screens.mapart.subtitle", "From a picture");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         this.previewSize = Math.max(192, Math.min(512, Math.min(h - 140, w - LEFT_W - 480)));
@@ -88,7 +89,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
         this.placeW = w - this.placeX - 30;
 
         add(this.card, new Painting(this.card));
-        add(this.card, button("choose", LEFT, TOP + LEFT_W + 16, LEFT_W, 40, ActionButton.BLUE, "Choose picture…"))
+        add(this.card, button("choose", LEFT, TOP + LEFT_W + 16, LEFT_W, 40, ActionButton.BLUE, JelloText.t("screens.mapart.choose", "Choose picture…")))
                 .onClick((screen, b) -> this.choose());
         add(this.card, this.cropButton = button("crop", LEFT, TOP + LEFT_W + 96, LEFT_W, 30, ActionButton.GREY, ""))
                 .onClick((screen, b) -> {
@@ -96,7 +97,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
                     this.recompute();
                 });
         add(this.card, this.view = FilterChips.small(this.card, "view", this.previewX, TOP + this.previewSize + 16,
-                List.of("Blocks", "On a map"), 0, index -> {
+                List.of(JelloText.t("screens.mapart.view.blocks", "Blocks"), JelloText.t("screens.mapart.view.map", "On a map")), 0, index -> {
                 }));
 
         int valueX = this.placeX + 110;
@@ -116,9 +117,9 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
                     dither = !dither;
                     this.recompute();
                 });
-        add(this.card, this.place = button("place", this.placeX, h - 112, this.placeW, 44, ActionButton.BLUE, "Place as schematic"))
+        add(this.card, this.place = button("place", this.placeX, h - 112, this.placeW, 44, ActionButton.BLUE, JelloText.t("screens.mapart.placeAs", "Place as schematic")))
                 .onClick((screen, b) -> this.save(true));
-        add(this.card, this.save = button("save", this.placeX, h - 60, this.placeW, 36, ActionButton.GREY, "Save file only"))
+        add(this.card, this.save = button("save", this.placeX, h - 60, this.placeW, 36, ActionButton.GREY, JelloText.t("screens.mapart.saveOnly", "Save file only")))
                 .onClick((screen, b) -> this.save(false));
         this.recompute();
     }
@@ -129,7 +130,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
     }
 
     private void choose() {
-        SkinFilePicker.pick("Picture", "png;jpg;jpeg;gif;bmp", file -> {
+        SkinFilePicker.pick(JelloText.t("screens.mapart.picture", "Picture"), "png;jpg;jpeg;gif;bmp", file -> {
             if (file != null) {
                 this.load(file);
             }
@@ -147,7 +148,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
         try {
             BufferedImage image = ImageIO.read(file.toFile());
             if (image == null) {
-                this.message("That file is not a picture Jello can read", true);
+                this.message(JelloText.t("screens.mapart.err.notPicture", "That file is not a picture Jello can read"), true);
                 return;
             }
             source = image;
@@ -158,7 +159,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
             this.recompute();
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not read {}", file, e);
-            this.message("That picture could not be read", true);
+            this.message(JelloText.t("screens.mapart.err.unreadable", "That picture could not be read"), true);
         }
     }
 
@@ -183,14 +184,14 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
     private void recompute() {
         int width = mapsWide() * 128;
         int height = mapsHigh() * 128;
-        this.cropButton.restyle("Crop: " + switch (MapArtConverter.Crop.values()[crop]) {
-            case MIDDLE -> width == height ? "Square ›" : "Middle ›";
-            case WHOLE -> "Whole picture ›";
-            case STRETCHED -> "Stretched ›";
+        this.cropButton.restyle(switch (MapArtConverter.Crop.values()[crop]) {
+            case MIDDLE -> width == height ? JelloText.t("screens.mapart.crop.square", "Crop: Square ›") : JelloText.t("screens.mapart.crop.middle", "Crop: Middle ›");
+            case WHOLE -> JelloText.t("screens.mapart.crop.whole", "Crop: Whole picture ›");
+            case STRETCHED -> JelloText.t("screens.mapart.crop.stretched", "Crop: Stretched ›");
         }, ActionButton.GREY);
         this.paletteButton.restyle(chosenPalette().label + " ›", ActionButton.GREY);
         this.mapsButton.restyle(mapsWide() + " × " + mapsHigh() + " ›", ActionButton.GREY);
-        this.ditherButton.restyle(dither ? "On ›" : "Off ›", ActionButton.GREY);
+        this.ditherButton.restyle(dither ? JelloText.t("screens.mapart.dither.on", "On ›") : JelloText.t("screens.mapart.dither.off", "Off ›"), ActionButton.GREY);
         this.release();
         if (source == null) {
             this.cells = new int[0];
@@ -269,13 +270,13 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
             MapArtWriter.write(file, sourceName, this.cells, mapsWide() * 128, mapsHigh() * 128, this.palette);
         } catch (IOException e) {
             LOGGER.warn("Could not write {}", file, e);
-            this.message("The schematic could not be saved", true);
+            this.message(JelloText.t("screens.mapart.err.save", "The schematic could not be saved"), true);
             return;
         }
         manager.refresh();
         String relative = "mapart/" + file.getFileName();
         if (!placing) {
-            this.message("Saved as schematics/" + relative, false);
+            this.message(JelloText.t("screens.mapart.saved", "Saved as schematics/{0}", relative), false);
             return;
         }
         // a level-0 map covers 128 blocks starting 64 before a multiple of 128
@@ -315,24 +316,24 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
         }
 
         private void picture(MapArtScreen screen, int x, int y, float alpha) {
-            heading(x, y - 34, "Picture", alpha);
+            heading(x, y - 34, JelloText.t("screens.mapart.picture", "Picture"), alpha);
             GuiUx.round(x, y, LEFT_W, LEFT_W, 10.0F, RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.06F * alpha));
             if (screen.pictureTexture == null) {
-                centred(x + LEFT_W / 2, y + LEFT_W / 2 - 8, "No picture yet", 0.45F * alpha);
+                centred(x + LEFT_W / 2, y + LEFT_W / 2 - 8, JelloText.t("screens.mapart.noPicture", "No picture yet"), 0.45F * alpha);
             } else {
                 fitted(screen.pictureTexture, x + 6, y + 6, LEFT_W - 12, alpha);
             }
-            centred(x + LEFT_W / 2, y + LEFT_W + 66, "or drop an image file on this window", 0.45F * alpha);
+            centred(x + LEFT_W / 2, y + LEFT_W + 66, JelloText.t("screens.mapart.drop", "or drop an image file on this window"), 0.45F * alpha);
         }
 
         private void blocks(MapArtScreen screen, int x, int y, float alpha) {
             int p = screen.previewSize;
-            heading(x, y - 34, "Blocks", alpha);
-            JelloDraw.note(x + 74, y - 30, "each pixel is one block, " + mapsWide() * 128 + " × " + mapsHigh() * 128, alpha);
+            heading(x, y - 34, JelloText.t("screens.mapart.view.blocks", "Blocks"), alpha);
+            JelloDraw.note(x + 74, y - 30, JelloText.t("screens.mapart.pixel", "each pixel is one block, {0} × {1}", mapsWide() * 128, mapsHigh() * 128), alpha);
             boolean onMap = screen.view.selected() == 1;
             GuiUx.round(x, y, p, p, 8.0F, onMap ? fade(0xFFD6BE96, alpha) : RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.06F * alpha));
             if (screen.mapTexture == null) {
-                centred(x + p / 2, y + p / 2 - 8, "The blocks appear here", 0.45F * alpha);
+                centred(x + p / 2, y + p / 2 - 8, JelloText.t("screens.mapart.blocksHere", "The blocks appear here"), 0.45F * alpha);
                 return;
             }
             int inset = onMap ? Math.round(p * 0.045F) : 0;
@@ -371,18 +372,18 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
         }
 
         private void placing(MapArtScreen screen, int x, int y, float alpha) {
-            heading(x, y - 34, "Place", alpha);
-            JelloDraw.note(x, y + 8, "Palette", alpha);
-            JelloDraw.note(x, y + 46, "Maps", alpha);
-            JelloDraw.note(x, y + 84, "Dithering", alpha);
-            JelloDraw.note(x, y + 122, "Build as", alpha);
-            GuiUx.text(ResourceRegistry.JelloLightFont18, x + 110, y + 120, "Flat floor", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * alpha));
+            heading(x, y - 34, JelloText.t("screens.mapart.place", "Place"), alpha);
+            JelloDraw.note(x, y + 8, JelloText.t("screens.mapart.palette", "Palette"), alpha);
+            JelloDraw.note(x, y + 46, JelloText.t("screens.mapart.maps", "Maps"), alpha);
+            JelloDraw.note(x, y + 84, JelloText.t("screens.mapart.dithering", "Dithering"), alpha);
+            JelloDraw.note(x, y + 122, JelloText.t("screens.mapart.buildAs", "Build as"), alpha);
+            GuiUx.text(ResourceRegistry.JelloLightFont18, x + 110, y + 120, JelloText.t("screens.mapart.flat", "Flat floor"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * alpha));
             JelloDraw.rule(x, y + 152, screen.placeW, alpha);
             int bottom = this.yA + this.heightA - 170;
             if (screen.cells.length > 0) {
                 long total = screen.materials.stream().mapToLong(m -> m[1]).sum();
                 GuiUx.text(ResourceRegistry.JelloLightFont18, x, y + 162,
-                        "Materials: " + String.format(Locale.ROOT, "%,d", total) + " blocks, " + screen.materials.size() + " kinds",
+                        JelloText.t("screens.mapart.materials", "Materials: {0} blocks, {1} kinds", String.format(Locale.ROOT, "%,d", total), screen.materials.size()),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * alpha));
                 int rows = Math.max(1, (bottom - (y + 192)) / 28);
                 int shown = screen.materials.size() > rows ? rows - 1 : screen.materials.size();
@@ -400,10 +401,10 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
                             RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.9F * alpha));
                 }
                 if (shown < screen.materials.size()) {
-                    JelloDraw.note(x + 32, y + 196 + shown * 28, "and " + (screen.materials.size() - shown) + " more", alpha);
+                    JelloDraw.note(x + 32, y + 196 + shown * 28, JelloText.t("screens.mapart.andMore", "and {0} more", screen.materials.size() - shown), alpha);
                 }
                 JelloDraw.note(x, this.yA + this.heightA - 160,
-                        "Needs " + mapsWide() * 128 + " × " + mapsHigh() * 128 + " blocks of flat space.", alpha);
+                        JelloText.t("screens.mapart.needs", "Needs {0} × {1} blocks of flat space.", mapsWide() * 128, mapsHigh() * 128), alpha);
             }
             if (screen.status != null) {
                 GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 138,

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl.altmanager;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.LoadingIndicator;
@@ -119,11 +120,11 @@ public class AccountUI extends AnimatedIconPanel {
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 110),
                     (float) (this.yA + 50),
-                    "Username: " + this.selectedAccount.getEmail(),
+                    JelloText.t("screens.altmanager.usernameLine", "Username: {0}", this.selectedAccount.getEmail()),
                     ClientColors.MID_GREY.getColor()
             );
             GuiUx.text(
-                    ResourceRegistry.JelloLightFont14, (float) (this.xA + 110), (float) (this.yA + 65), "Offline account", ClientColors.MID_GREY.getColor()
+                    ResourceRegistry.JelloLightFont14, (float) (this.xA + 110), (float) (this.yA + 65), JelloText.t("screens.altmanager.offline", "Offline account"), ClientColors.MID_GREY.getColor()
             );
         } else {
             GuiUx.text(
@@ -135,7 +136,7 @@ public class AccountUI extends AnimatedIconPanel {
                         ResourceRegistry.JelloLightFont14,
                         (float) (this.xA + 110),
                         (float) (this.yA + 50),
-                        "Email: " + this.selectedAccount.getEmail(),
+                        JelloText.t("screens.altmanager.emailLine", "Email: {0}", this.selectedAccount.getEmail()),
                         ClientColors.MID_GREY.getColor()
                 );
             } else {
@@ -143,7 +144,7 @@ public class AccountUI extends AnimatedIconPanel {
                         ResourceRegistry.JelloLightFont14,
                         (float) (this.xA + 110),
                         (float) (this.yA + 50),
-                        "Token: " + "asdddddddddddddddddddddddddddddddddddddddddddd".replaceAll(".", Character.toString('·')),
+                        JelloText.t("screens.altmanager.tokenLine", "Token: {0}", "asdddddddddddddddddddddddddddddddddddddddddddd".replaceAll(".", Character.toString('·'))),
                         ClientColors.MID_GREY.getColor()
                 );
             }
@@ -152,7 +153,7 @@ public class AccountUI extends AnimatedIconPanel {
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 110),
                     (float) (this.yA + 65),
-                    this.selectedAccount.needsMicrosoftLogin() ? "Needs Microsoft login" : "Microsoft account",
+                    this.selectedAccount.needsMicrosoftLogin() ? JelloText.t("screens.altmanager.needsLogin", "Needs Microsoft login") : JelloText.t("screens.altmanager.microsoftAccount", "Microsoft account"),
                     ClientColors.MID_GREY.getColor()
             );
         }
