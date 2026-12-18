@@ -869,8 +869,9 @@ fn start_remove(l: &mut Launcher, d: RemoveDlg) -> Option<Dialog> {
     if !install::is_jello_folder(&p.root) {
         return Some(Dialog::Remove(RemoveDlg { error: Some("This folder has no jello-folder.json, so Jello won't delete it.".into()), ..d }));
     }
-    // sign-ins left in Credential Manager (from before the move) go too
-    #[cfg(any(windows, target_os = "macos"))]
+    // sign-ins left in Credential Manager or the Keychain (from before the move) go too, and on Mac and Linux the key
+    // that unlocks secrets.dat
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let Some(a) = &l.accounts {
         use jello_auth::SecretStore;
         let k = crate::launcher::keyring();
@@ -883,6 +884,9 @@ fn start_remove(l: &mut Launcher, d: RemoveDlg) -> Option<Dialog> {
             for s in &servers {
                 let _ = k.delete(&format!("network:{s}:{}", crate::network::config::undashed(&acc.uuid)));
             }
+        }
+        if !cfg!(windows) {
+            let _ = jello_auth::FileSecretStore::in_folder(l.paths.root()).forget_key();
         }
     }
     if !d.keep {

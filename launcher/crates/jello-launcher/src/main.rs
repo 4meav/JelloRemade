@@ -93,6 +93,7 @@ fn main() -> Result<()> {
             "--platform" => {
                 platform = match val()?.as_str() {
                     "mac" => Platform::Mac,
+                    "linux" => Platform::Linux,
                     "windows" => Platform::Windows,
                     p => bail!("unknown platform {p}"),
                 }

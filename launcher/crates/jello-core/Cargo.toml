@@ -13,5 +13,9 @@ serde_json = "1.0.157"
 thiserror = "2.0.21"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 
+# Mac and Linux: free space (statvfs). Already in the lock file through jello-ui's dependencies.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tempfile = "3.27.0"

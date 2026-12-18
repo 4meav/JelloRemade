@@ -219,6 +219,7 @@ pub fn program_files() -> Vec<PathBuf> {
 }
 
 /// `a` and `b` are on the same drive, so moving is a rename.
+#[cfg(not(unix))]
 pub fn same_drive(a: &Path, b: &Path) -> bool {
     fn prefix(p: &Path) -> Option<String> {
         match p.components().next()? {
@@ -228,6 +229,23 @@ pub fn same_drive(a: &Path, b: &Path) -> bool {
         }
     }
     prefix(a).is_some() && prefix(a) == prefix(b)
+}
+
+/// Mac and Linux: every path starts at `/`, so the drive is the file system's device number (`st_dev`) of the
+/// nearest folder that exists.
+#[cfg(unix)]
+pub fn same_drive(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    fn dev(p: &Path) -> Option<u64> {
+        let mut p = p;
+        loop {
+            if let Ok(m) = fs::metadata(p) {
+                return Some(m.dev());
+            }
+            p = p.parent()?;
+        }
+    }
+    a.is_absolute() && b.is_absolute() && matches!((dev(a), dev(b)), (Some(x), Some(y)) if x == y)
 }
 
 /// Files and bytes under a folder.
@@ -345,7 +363,20 @@ fn free_space_at(p: &Path) -> Option<u64> {
     (ok != 0).then_some(avail)
 }
 
-#[cfg(not(windows))]
+/// Mac and Linux: what statvfs gives an unprivileged user (blocks free to non-root times the block size).
+#[cfg(unix)]
+#[allow(clippy::unnecessary_cast)] // the field types differ between Mac and Linux
+fn free_space_at(p: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(p.as_os_str().as_bytes()).ok()?;
+    // SAFETY: `c` is a NUL-terminated path that outlives the call; `st` is a zeroed struct the call fills.
+    unsafe {
+        let mut st: libc::statvfs = std::mem::zeroed();
+        (libc::statvfs(c.as_ptr(), &mut st) == 0).then(|| st.f_bavail as u64 * st.f_frsize as u64)
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
 fn free_space_at(_p: &Path) -> Option<u64> {
     None
 }
@@ -450,6 +481,12 @@ mod tests {
             assert!(same_drive(Path::new("C:\\a"), Path::new("c:\\b")));
             assert!(!same_drive(Path::new("C:\\a"), Path::new("D:\\b")));
         }
-        assert!(free_space(&t.path().join("nope/deeper")).is_some() || !cfg!(windows));
+        #[cfg(unix)]
+        {
+            assert!(same_drive(&t.path().join("a"), &t.path().join("not/made/yet")));
+            assert!(!same_drive(t.path(), Path::new("/dev")), "/dev is a file system of its own");
+            assert!(!same_drive(Path::new("relative"), t.path()));
+        }
+        assert!(free_space(&t.path().join("nope/deeper")).is_some_and(|b| b > 0));
     }
 }
