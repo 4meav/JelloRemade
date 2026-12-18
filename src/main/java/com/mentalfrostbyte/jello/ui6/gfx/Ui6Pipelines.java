@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * The render pipelines of Jello UI 6.
@@ -131,7 +132,7 @@ public final class Ui6Pipelines {
     private static RenderPipeline kawase(String direction) {
         return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/ui6_kawase_" + direction))
-                .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/ui6_kawase_" + direction))
                 .withShaderDefine("UI6_KAWASE_OFFSET", 1.0F)
                 .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
@@ -149,7 +150,7 @@ public final class Ui6Pipelines {
             state = 1;
             for (RenderPipeline pipeline : ALL) {
                 try {
-                    RenderSystem.getCompiledPipeline(pipeline);
+                    RenderSystem.getCompiledPipeline(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0));
                 } catch (Throwable t) {
                     LOGGER.error("UI 6 pipeline {} failed to compile, UI 6 drawing is off", pipeline.getLocation(), t);
                     state = -1;

@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * The one pipeline of the Atlas HUD: triangles with per-vertex colour, optionally textured, clipped by a rounded box. It
@@ -45,7 +46,7 @@ final class HudPipelines {
         if (state == 0) {
             state = 1;
             try {
-                RenderSystem.getCompiledPipeline(MASK);
+                RenderSystem.getCompiledPipeline(MASK, RenderPassLayouts.COLOR_ONLY.subpass(0));
             } catch (Throwable t) {
                 LOGGER.error("Atlas HUD pipeline failed to compile, its drawing is off", t);
                 state = -1;

@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * The blurred copies of the screen that glass draws over.
@@ -199,8 +200,8 @@ public final class Ui6Backdrop {
     private static void pass(RenderPipeline pipeline, GpuTextureView source, GpuTextureView destination) {
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Jello UI 6 backdrop", destination, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                .createRenderPass(() -> "Jello UI 6 backdrop", RenderPassLayouts.COLOR_ONLY, destination, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("InSampler", source, sampler);
             pass.draw(3, 1, 0, 0);

@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.cosmetics;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
@@ -10,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import com.mentalfrostbyte.compat.MthCompat;
+import com.mentalfrostbyte.compat.DynamicTextures;
 
 /**
  * Textures drawn in code at first use (no image files): a plain white one that the vertex-coloured models
@@ -32,7 +32,7 @@ public final class CosmeticTextures {
             white = true;
             NativeImage image = new NativeImage(16, 16, false);
             image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
-            Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(() -> "sigma cosmetics white", image));
+            DynamicTextures.register(WHITE, () -> "sigma cosmetics white", image);
         }
         return WHITE;
     }
@@ -44,7 +44,7 @@ public final class CosmeticTextures {
         }
         return CAPES.computeIfAbsent(cape.id(), id -> {
             Identifier location = Identifier.fromNamespaceAndPath("sigma", "dynamic/cosmetics/cape_" + id);
-            Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(() -> "sigma cape " + id, drawCape(cape)));
+            DynamicTextures.register(location, () -> "sigma cape " + id, drawCape(cape));
             return location;
         });
     }

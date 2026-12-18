@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -154,7 +154,7 @@ public final class RemoteCosmetics {
     }
 
     /** Level render: submits those pets. */
-    static void render(LevelRenderContext context) {
+    static void render(LevelSubmitContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || PLAYERS.isEmpty() || !CosmeticsClient.active()) {
             return;

@@ -15,14 +15,16 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.ShaderManager;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -79,54 +81,49 @@ public final class SigmaPipelines {
             .buildSnippet();
 
     /** Untextured fills (POSITION / POSITION_COLOR). */
-    public static final RenderPipeline GUI_COLOR = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_COLOR = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_color"))
                     .withVertexShader(id("core/gui_color"))
                     .withFragmentShader(id("core/gui_color"))
-                    .build());
+                    .build();
 
     /** Textured quads with GL_MODULATE (Slick textures, font atlases). */
-    public static final RenderPipeline GUI_TEX = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_TEX = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_tex"))
                     .withVertexShader(id("core/gui_tex"))
                     .withFragmentShader(id("core/gui_tex"))
                     .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-                    .build());
+                    .build();
 
     /**
      * {@link #GUI_COLOR} with {@code GL_BLEND} off: 1.16 RenderUtil fills end with {@code disableBlend()} and Slick text
      * inherits that state, so text and fills after them are drawn unblended (alpha test only).
      */
-    public static final RenderPipeline GUI_COLOR_OPAQUE = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_COLOR_OPAQUE = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_color_opaque"))
                     .withVertexShader(id("core/gui_color"))
                     .withFragmentShader(id("core/gui_color"))
                     .withColorTargetState(ColorTargetState.DEFAULT)
-                    .build());
+                    .build();
 
     /** {@link #GUI_TEX} with {@code GL_BLEND} off. */
-    public static final RenderPipeline GUI_TEX_OPAQUE = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_TEX_OPAQUE = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_tex_opaque"))
                     .withVertexShader(id("core/gui_tex"))
                     .withFragmentShader(id("core/gui_tex"))
                     .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                     .withColorTargetState(ColorTargetState.DEFAULT)
-                    .build());
+                    .build();
 
     /**
      * Jello's floating panel with its drop shadow, computed per pixel ({@code core/gui_rounded}): UV0 is the offset from
      * the panel's inner rectangle in corner radii. Always blended, as 1.16's textured version was.
      */
-    public static final RenderPipeline GUI_ROUNDED = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_ROUNDED = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_rounded"))
                     .withVertexShader(id("core/gui_tex"))
                     .withFragmentShader(id("core/gui_rounded"))
-                    .build());
+                    .build();
 
     /** Parameters of {@link #BLUR116}: {@code vec2 BlurDir; float Radius;} (std140). */
     public static final BindGroupLayout SIGMA_BLUR = BindGroupLayout.builder()
@@ -137,26 +134,24 @@ public final class SigmaPipelines {
      * One pass of 1.16's {@code blur} post program (box of {@code 2 * Radius + 1} texels along {@code BlurDir}), as a
      * full-screen triangle: {@code InSampler} in, the render pass's color target out, no blending.
      */
-    public static final RenderPipeline BLUR116 = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+    public static final RenderPipeline BLUR116 = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                     .withLocation(id("pipeline/blur116"))
-                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                     .withFragmentShader(id("core/blur116"))
                     .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
                     .withBindGroupLayout(SIGMA_BLUR)
                     .withColorTargetState(ColorTargetState.DEFAULT)
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                    .build());
+                    .build();
 
     /** GUI stencil emulation: a draw into a mask texture (writes 1 where the fragment passes scissor and alpha test). */
-    public static final RenderPipeline GUI_MASK_WRITE = RenderPipelines.register(
-            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+    public static final RenderPipeline GUI_MASK_WRITE = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
                     .withLocation(id("pipeline/gui_mask_write"))
                     .withVertexShader(id("core/gui_color"))
                     .withFragmentShader(id("core/gui_color"))
                     .withShaderDefine("SIGMA_GUI_MASK_WRITE")
                     .withColorTargetState(ColorTargetState.DEFAULT)
-                    .build());
+                    .build();
 
     /**
      * GUI pipelines tested against a stencil mask texture ({@code Sampler1}), by {@code [textured][blend]}; the test
@@ -178,7 +173,7 @@ public final class SigmaPipelines {
                     builder.withColorTargetState(ColorTargetState.DEFAULT);
                 }
 
-                GUI_MASKED[t][b] = RenderPipelines.register(builder.build());
+                GUI_MASKED[t][b] = builder.build();
             }
         }
     }
@@ -230,11 +225,11 @@ public final class SigmaPipelines {
         // The common variants are registered so they compile with the resource reload; the rest compile on first use.
         for (int textured = 0; textured < 2; textured++) {
             boolean t = textured == 1;
-            WORLD[MASK_NONE][1][textured][0] = RenderPipelines.register(worldPipeline(t, true, null, MASK_NONE));
+            WORLD[MASK_NONE][1][textured][0] = worldPipeline(t, true, null, MASK_NONE);
             WORLD[MASK_NONE][1][textured][CompareOp.GREATER_THAN_OR_EQUAL.ordinal() + 1] =
-                    RenderPipelines.register(worldPipeline(t, true, CompareOp.GREATER_THAN_OR_EQUAL, MASK_NONE));
-            WORLD[MASK_TEST][1][textured][0] = RenderPipelines.register(worldPipeline(t, true, null, MASK_TEST));
-            WORLD[MASK_WRITE][0][textured][0] = RenderPipelines.register(worldPipeline(t, false, null, MASK_WRITE));
+                    worldPipeline(t, true, CompareOp.GREATER_THAN_OR_EQUAL, MASK_NONE);
+            WORLD[MASK_TEST][1][textured][0] = worldPipeline(t, true, null, MASK_TEST);
+            WORLD[MASK_WRITE][0][textured][0] = worldPipeline(t, false, null, MASK_WRITE);
         }
     }
 
@@ -314,7 +309,7 @@ public final class SigmaPipelines {
         ShaderSource source = new ShaderSource() {
             @Override
             public @Nullable String getShader(Identifier id, ShaderType type) {
-                Identifier file = type.idConverter().idToFile(id);
+                Identifier file = new FileToIdConverter("shaders", type.getExtension()).idToFile(id);
                 try {
                     if (NAMESPACE.equals(id.getNamespace())) {
                         return readFromJar(file);
@@ -359,12 +354,13 @@ public final class SigmaPipelines {
                 }
             }
             for (RenderPipeline pipeline : pipelines) {
-                CompiledRenderPipeline compiled = RenderSystem.getDevice()
-                        .compilePipeline(pipeline, source, Util.backgroundExecutor())
-                        .join()
+                // the GUI and its loading screen draw in the colour-only pass
+                RenderPassLayout.Subpass subpass = RenderPassLayouts.COLOR_ONLY.subpass(0);
+                CompiledRenderPipeline compiled = RenderSystem.getPipelineBuilder()
+                        .compilePipeline(pipeline, subpass, source)
                         .finishCompile();
                 if (compiled != null) {
-                    startupCache.insert(pipeline, compiled);
+                    startupCache.insert(new PipelineCache.Key(pipeline, subpass), compiled);
                 } else {
                     LOGGER.error("Couldn't preload pipeline {}", pipeline.getLocation());
                 }

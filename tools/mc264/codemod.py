@@ -24,9 +24,22 @@ What it does (each rule is a function below; shims live in com.mentalfrostbyte.c
   extract_super  super.extractRenderState(g, mx, my, pt) -> super.extractRenderState(g)
   hud_registry   HudElementRegistry.addLast/...(...)  -> HudCompat.addLast/...(...)  ((graphics, deltaTracker) kept)
   screen_events  ScreenEvents.afterExtract/beforeExtract(...) -> ScreenCompat....  (5-argument callbacks kept)
+  render_pass    createRenderPass(label, color, clear[, depth, clearDepth]) -> (label, RenderPassLayouts.COLOR_ONLY or
+                 COLOR_DEPTH, color, clear[, ...])
+  compiled_pipeline  pass.setPipeline(RenderSystem.getCompiledPipeline(p)) -> (p, pass.activeSubpass()); elsewhere
+                 getCompiledPipeline(p) -> (p, RenderPassLayouts.COLOR_ONLY.subpass(0))  (GUI warm-ups)
+  pipeline_register  RenderPipelines.register(p)       -> p   (mod pipelines compile on first use in 26.4.1)
+  shader_ids     "core/screenquad"                    -> "core/screentriangle"
+  gui_pipelines  RenderPipelines.GUI_TEXTURED (and the other GUI constants) -> GuiPipeline.TEXTURED ...
+  dynamic_texture  x.getTextureManager().register(id, new DynamicTexture(label, image)) -> DynamicTextures.register(id,
+                 label, image); x.getTextureManager().release(id) -> DynamicTextures.release(id)
+  texture_handle AbstractTexture t -> TextureHandle t, t.getTextureView() -> t.textureView(), t.getTexture() ->
+                 t.textureView().texture(); getTextureManager().getTexture(id).getTextureView() -> ....textureView()
+  native_image_write  encoder.writeToTexture(texture, image[, mip, layer, x, y]) -> image.writeToGpuTexture(encoder,
+                 texture[, mip, layer, x, y])
 
-Not covered (fix by hand, see docs/PORTING_GUIDE.md "Minecraft 26.4.1"): the render API (RenderPassLayout, TextureHandle,
-GuiPipeline, screentriangle), mixin targets (run tools/mc264/mixcheck.py), fluids, explosion knockback, slot widgets.
+Not covered (fix by hand, see docs/PORTING_GUIDE.md "Minecraft 26.4.1"): the rest of the render API (TextureHandle,
+GuiPipeline, startup pipeline preload), mixin targets (run tools/mc264/mixcheck.py), fluids, explosion knockback, slot widgets.
 Standard library only.
 """
 from __future__ import annotations
@@ -48,6 +61,8 @@ SKIP = {
     "src/main/java/com/mentalfrostbyte/compat/MouseCompat.java",
     "src/main/java/com/mentalfrostbyte/compat/HudCompat.java",
     "src/main/java/com/mentalfrostbyte/compat/ScreenCompat.java",
+    "src/main/java/com/mentalfrostbyte/compat/GuiPipelines.java",
+    "src/main/java/com/mentalfrostbyte/compat/DynamicTextures.java",
 }
 
 # ---- helpers -------------------------------------------------------------------------------------------------------
@@ -397,8 +412,243 @@ def rule_screen_events(src: str, path: str) -> str:
     return src2
 
 
+LAYOUTS = "net.minecraft.client.renderer.RenderPassLayouts"
+
+
+def rule_render_pass(src: str, path: str) -> str:
+    """26.3 createRenderPass(label, color, clear[, depth, clearDepth[, area]]) gains a RenderPassLayout second argument.
+
+    Our colour targets are RGBA8_UNORM and depth targets D32_FLOAT, so the layout is COLOR_ONLY or COLOR_DEPTH; a depth
+    argument written `cond ? depth : null` gets `cond ? COLOR_DEPTH : COLOR_ONLY`. 26.3 calls are told apart by their
+    third argument being the clear colour (an Optional)."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"\.\s*createRenderPass\s*\(", masked):
+        open_idx = m.end() - 1
+        close = match_paren(masked, open_idx)
+        if close < 0:
+            continue
+        spans = split_args(masked, open_idx + 1, close)
+        if len(spans) not in (3, 5, 6):
+            continue
+        third = masked[spans[2][0]:spans[2][1]].strip()
+        if not third.startswith("Optional."):
+            continue
+        layout = "RenderPassLayouts.COLOR_ONLY"
+        if len(spans) >= 5:
+            depth = masked[spans[3][0]:spans[3][1]].strip()
+            cond = re.fullmatch(r"(.+?)\?(.+):\s*null", depth, re.S)
+            if depth == "null":
+                pass
+            elif cond:
+                layout = f"{src[spans[3][0]:spans[3][1]].strip().split('?', 1)[0].strip()} ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY"
+            else:
+                layout = "RenderPassLayouts.COLOR_DEPTH"
+        out.append(src[pos:spans[1][0]])
+        lead = re.match(r"\s*", src[spans[1][0]:spans[1][1]]).group(0)
+        out.append(lead + layout + ",")
+        pos = spans[1][0]
+    out.append(src[pos:])
+    new = "".join(out)
+    if new != src:
+        new = add_import(new, LAYOUTS)
+    return new
+
+
+def rule_compiled_pipeline(src: str, path: str) -> str:
+    """RenderSystem.getCompiledPipeline(p) needs the subpass it draws in: the pass's own inside setPipeline(...), else the
+    GUI's (COLOR_ONLY subpass 0), which is what our warm-up calls compile for."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"(?:\b(" + IDENT + r")\s*\.\s*setPipeline\s*\(\s*)?\bRenderSystem\s*\.\s*getCompiledPipeline\s*\(", masked):
+        open_idx = m.end() - 1
+        close = match_paren(masked, open_idx)
+        if close < 0 or len(split_args(masked, open_idx + 1, close)) != 1:
+            continue
+        subpass = f"{m.group(1)}.activeSubpass()" if m.group(1) else "RenderPassLayouts.COLOR_ONLY.subpass(0)"
+        out.append(src[pos:close])
+        out.append(", " + subpass)
+        pos = close
+    out.append(src[pos:])
+    new = "".join(out)
+    if new != src and "RenderPassLayouts.COLOR_ONLY.subpass(0)" in new:
+        new = add_import(new, LAYOUTS)
+    return new
+
+
+GUI_PIPELINES = {
+    "GUI": "DEFAULT", "GUI_INVERT": "INVERT", "GUI_TEXT_HIGHLIGHT": "TEXT_HIGHLIGHT", "GUI_TEXTURED": "TEXTURED",
+    "GUI_TEXTURED_PREMULTIPLIED_ALPHA": "TEXTURED_PREMULTIPLIED_ALPHA",
+    "GUI_OPAQUE_TEXTURED_BACKGROUND": "OPAQUE_TEXTURED_BACKGROUND", "GUI_NAUSEA_OVERLAY": "NAUSEA_OVERLAY",
+    "VIGNETTE": "VIGNETTE", "CROSSHAIR": "CROSSHAIR", "MOJANG_LOGO": "MOJANG_LOGO", "GUI_TEXT": "TEXT",
+    "GUI_TEXT_GRAYSCALE": "TEXT_GRAYSCALE",
+}
+
+
+def rule_gui_pipelines(src: str, path: str) -> str:
+    """The GUI's RenderPipelines constants became GuiPipeline constants (blit, blitSprite, fill and GUI elements take a
+    GuiPipeline). A variable declared as RenderPipeline that held one still needs its type changed by hand."""
+    names = "|".join(sorted(GUI_PIPELINES, key=len, reverse=True))
+    src2 = re.sub(r"(?<![\w$.])(?:net\.minecraft\.client\.renderer\.(?:pipeline\.)?)?RenderPipelines\s*\.\s*(" + names + r")(?![\w$])",
+                  lambda m: "GuiPipeline." + GUI_PIPELINES[m.group(1)], src)
+    if src2 != src:
+        src2 = add_import(src2, "net.minecraft.client.gui.GuiPipeline")
+    return src2
+
+
+def _texture_manager_call(src: str, method: str, handle) -> str:
+    """Rewrites EXPR.getTextureManager().METHOD(args) through handle(src, masked, args spans) -> replacement or None."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"\.\s*getTextureManager\s*\(\s*\)\s*\.\s*" + method + r"\s*\(", masked):
+        if m.start() < pos:
+            continue
+        start = receiver_start(masked, m.start())
+        open_idx = m.end() - 1
+        close = match_paren(masked, open_idx)
+        if close < 0:
+            continue
+        new = handle(src, masked, split_args(masked, open_idx + 1, close))
+        if new is None:
+            continue
+        out.append(src[pos:start])
+        out.append(new)
+        pos = close + 1
+    out.append(src[pos:])
+    return "".join(out)
+
+
+def rule_dynamic_texture(src: str, path: str) -> str:
+    """X.getTextureManager().register(id, new DynamicTexture(label, image)) -> DynamicTextures.register(id, label, image);
+    X.getTextureManager().release(id) -> DynamicTextures.release(id) (which also frees textures registered there)."""
+    def register(src, masked, spans):
+        if len(spans) != 2:
+            return None
+        a, b = spans[1]
+        nm = re.match(r"\s*new\s+(?:net\.minecraft\.client\.renderer\.texture\.)?DynamicTexture\s*\(", masked[a:b])
+        if not nm:
+            return None
+        o = a + nm.end() - 1
+        c = match_paren(masked, o)
+        inner = split_args(masked, o + 1, c)
+        if c < 0 or masked[c + 1:b].strip() or len(inner) != 2:
+            return None
+        args = [src[spans[0][0]:spans[0][1]].strip()] + [src[x:y].strip() for x, y in inner]
+        return "DynamicTextures.register(" + ", ".join(args) + ")"
+
+    def release(src, masked, spans):
+        if len(spans) != 1:
+            return None
+        return "DynamicTextures.release(" + src[spans[0][0]:spans[0][1]].strip() + ")"
+
+    new = _texture_manager_call(src, "register", register)
+    new = _texture_manager_call(new, "release", release)
+    if new != src:
+        new = add_import(new, f"{COMPAT_PKG}.DynamicTextures")
+    if "DynamicTextures" in new:
+        new = drop_import(new, "net.minecraft.client.renderer.texture.DynamicTexture")
+    return new
+
+
+def rule_texture_handle(src: str, path: str) -> str:
+    """AbstractTexture -> TextureHandle (what TextureManager.getTexture returns now): on variables declared with it,
+    getTextureView() -> textureView(), getSampler() -> sampler(), getTexture() -> textureView().texture(); and
+    getTextureManager().getTexture(id).getTextureView() anywhere."""
+    new = re.sub(r"(\.\s*getTextureManager\s*\(\s*\)\s*\.\s*getTexture\s*\([^()]*\))\s*\.\s*getTextureView\s*\(\s*\)",
+                 r"\1.textureView()", src)
+    if re.search(r"\bAbstractTexture\b", mask_literals(new)):
+        names = set(re.findall(r"\bAbstractTexture\s+(" + IDENT + r")\s*[=;,)]", mask_literals(new)))
+        for nm in names:
+            q = re.escape(nm)
+            new = re.sub(r"(?<![\w$.])" + q + r"\s*\.\s*getTextureView\s*\(\s*\)", nm + ".textureView()", new)
+            new = re.sub(r"(?<![\w$.])" + q + r"\s*\.\s*getSampler\s*\(\s*\)", nm + ".sampler()", new)
+            new = re.sub(r"(?<![\w$.])" + q + r"\s*\.\s*getTexture\s*\(\s*\)", nm + ".textureView().texture()", new)
+        new = re.sub(r"\bnet\.minecraft\.client\.renderer\.texture\.AbstractTexture\b",
+                     "net.minecraft.client.renderer.texture.TextureHandle", new)
+        new = re.sub(r"(?<![\w$.])AbstractTexture\b", "TextureHandle", new)
+        new = add_import(new, "net.minecraft.client.renderer.texture.TextureHandle")
+    return new
+
+
+def drop_import(src: str, fqn: str) -> str:
+    """Removes `import fqn;` when the simple name is no longer used outside imports."""
+    simple = fqn.rsplit(".", 1)[1]
+    body = re.sub(r"^import\s+[^;\n]+;[ \t]*\r?\n?", "", mask_literals(src), flags=re.M)
+    if re.search(r"(?<![\w$])" + re.escape(simple) + r"(?![\w$])", body):
+        return src
+    return re.sub(r"^import\s+" + re.escape(fqn) + r"\s*;[ \t]*\r?\n", "", src, flags=re.M)
+
+
+def rule_native_image_write(src: str, path: str) -> str:
+    """encoder.writeToTexture(texture, image[, mip, layer, x, y]) (the NativeImage overloads, 2 or 6 arguments) ->
+    image.writeToGpuTexture(encoder, texture[, mip, layer, x, y]). The 8-argument ByteBuffer overload is unchanged."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"\.\s*writeToTexture\s*\(", masked):
+        if m.start() < pos:
+            continue
+        open_idx = m.end() - 1
+        close = match_paren(masked, open_idx)
+        if close < 0:
+            continue
+        spans = split_args(masked, open_idx + 1, close)
+        if len(spans) not in (2, 6):
+            continue
+        start = receiver_start(masked, m.start())
+        enc = src[start:m.start()].strip()
+        if not enc:
+            continue
+        args = [src[a:b].strip() for a, b in spans]
+        image = args[1]
+        if not re.fullmatch(r"[\w$.]+", image):
+            image = "(" + image + ")"
+        out.append(src[pos:start])
+        out.append(f"{image}.writeToGpuTexture({', '.join([enc, args[0]] + args[2:])})")
+        pos = close + 1
+    out.append(src[pos:])
+    return "".join(out)
+
+
+SHADER_RENAMES = {
+    # same full-screen triangle and texCoord; only z moved to the near plane, which no depth-less pass notices
+    '"core/screenquad"': '"core/screentriangle"',
+}
+
+
+def rule_shader_ids(src: str, path: str) -> str:
+    """Vanilla shaders renamed in 26.4.1 (Identifier.withDefaultNamespace("core/...") arguments)."""
+    for old, new in SHADER_RENAMES.items():
+        src = src.replace(old, new)
+    return src
+
+
+def rule_pipeline_register(src: str, path: str) -> str:
+    """RenderPipelines.register(p) is gone (mod pipelines compile on first use); keep just p."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"(?<![\w$.])RenderPipelines\s*\.\s*register\s*\(", masked):
+        open_idx = m.end() - 1
+        close = match_paren(masked, open_idx)
+        if close < 0 or len(split_args(masked, open_idx + 1, close)) != 1:
+            continue
+        inner = src[open_idx + 1:close]
+        out.append(src[pos:m.start()])
+        out.append(inner.strip() if "\n" not in inner else inner.lstrip(" \t").lstrip("\r\n").lstrip())
+        pos = close + 1
+    out.append(src[pos:])
+    return "".join(out)
+
+
 RULES = [
     ("moves", rule_moves),
+    ("render_pass", rule_render_pass),
+    ("compiled_pipeline", rule_compiled_pipeline),
+    ("pipeline_register", rule_pipeline_register),
+    ("shader_ids", rule_shader_ids),
+    ("gui_pipelines", rule_gui_pipelines),
+    ("dynamic_texture", rule_dynamic_texture),
+    ("texture_handle", rule_texture_handle),
+    ("native_image_write", rule_native_image_write),
     ("mth_clamp", rule_mth_clamp),
     ("sound_ui", rule_sound_ui),
     ("dye_diffuse", rule_dye_diffuse),

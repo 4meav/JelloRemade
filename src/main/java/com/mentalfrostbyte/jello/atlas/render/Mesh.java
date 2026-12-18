@@ -2,15 +2,14 @@ package com.mentalfrostbyte.jello.atlas.render;
 
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
+import net.minecraft.client.gui.GuiPipeline;
 
 /**
  * A batch of free-form quads for the GUI renderer (gradients, polygons, dashed lines, the 3D relief and seamless map
@@ -100,20 +99,20 @@ public final class Mesh {
                 return null;
             }
         }
-        RenderPipeline pipeline = RenderPipelines.GUI;
+        GuiPipeline pipeline = GuiPipeline.DEFAULT;
         TextureSetup setup = TextureSetup.noTexture();
         if (this.texture != null) {
             GpuTextureView view = this.texture.view();
             if (view == null) {
                 return null;
             }
-            pipeline = RenderPipelines.GUI_TEXTURED;
+            pipeline = GuiPipeline.TEXTURED;
             setup = TextureSetup.singleTexture(view, Ui6Texture.sampler());
         }
         return new Element(pipeline, setup, this.data, this.colors, this.quads * 4, this.texture != null, bounds, scissor);
     }
 
-    private record Element(RenderPipeline pipeline, TextureSetup textureSetup, float[] data, int[] colors, int vertices,
+    private record Element(GuiPipeline pipeline, TextureSetup textureSetup, float[] data, int[] colors, int vertices,
                            boolean textured, @Nullable ScreenRectangle bounds,
                            @Nullable ScreenRectangle scissorArea) implements GuiElementRenderState {
         @Override

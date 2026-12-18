@@ -31,6 +31,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
+import com.mentalfrostbyte.compat.GuiPipelines;
 
 /**
  * The UI 6 painter. Coordinates and sizes are <b>logical units</b> ({@link Ui6Scale}); everything is rasterised at the
@@ -1147,7 +1148,7 @@ public final class Ui6Canvas implements AutoCloseable {
                 : TextureSetup.noTexture();
         ScreenRectangle bounds = new ScreenRectangle(this.boundsX0, this.boundsY0,
                 Math.max(1, this.boundsX1 - this.boundsX0), Math.max(1, this.boundsY1 - this.boundsY0));
-        this.graphics.guiRenderState.addGuiElement(new Ui6Element(this.batchPipeline, setup,
+        this.graphics.guiRenderState.addGuiElement(new Ui6Element(GuiPipelines.of(this.batchPipeline), setup,
                 Arrays.copyOf(this.data, this.count * Ui6Element.STRIDE), Arrays.copyOf(this.colors, this.count),
                 this.count, bounds, this.batchScissor));
         this.count = 0;

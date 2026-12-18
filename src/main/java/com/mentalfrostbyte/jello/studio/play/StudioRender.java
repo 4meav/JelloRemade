@@ -31,6 +31,7 @@ import org.slf4j.Logger;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * Studio's two GPU passes, both run right after the world is drawn and before the hand, the HUD and screens: depth of
@@ -41,7 +42,7 @@ public final class StudioRender {
 
 	private static final RenderPipeline OPAQUE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
 			.withLocation(Identifier.fromNamespaceAndPath("sigma", "pipeline/studio_opaque"))
-			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+			.withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
 			.withFragmentShader(Identifier.fromNamespaceAndPath("sigma", "core/studio_opaque"))
 			.withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
 			.withColorTargetState(ColorTargetState.DEFAULT)
@@ -50,7 +51,7 @@ public final class StudioRender {
 
 	private static final RenderPipeline DOF = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
 			.withLocation(Identifier.fromNamespaceAndPath("sigma", "pipeline/studio_dof"))
-			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+			.withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
 			.withFragmentShader(Identifier.fromNamespaceAndPath("sigma", "core/studio_dof"))
 			.withBindGroupLayout(BindGroupLayout.builder()
 					.withUniform("DofInfo", UniformType.UNIFORM_BUFFER)
@@ -226,8 +227,8 @@ public final class StudioRender {
 			}
 			GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-					.createRenderPass(() -> "Jello Studio preview", preview.getColorTextureView(), Optional.empty())) {
-				pass.setPipeline(RenderSystem.getCompiledPipeline(OPAQUE));
+					.createRenderPass(() -> "Jello Studio preview", RenderPassLayouts.COLOR_ONLY, preview.getColorTextureView(), Optional.empty())) {
+				pass.setPipeline(RenderSystem.getCompiledPipeline(OPAQUE, pass.activeSubpass()));
 				RenderSystem.bindDefaultUniforms(pass);
 				pass.setUniform("InSampler", main.getColorTextureView(), sampler);
 				pass.draw(3, 1, 0, 0);
@@ -263,8 +264,8 @@ public final class StudioRender {
 			GpuSampler linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 			GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-					.createRenderPass(() -> "Jello Studio depth of field", scratch.getColorTextureView(), Optional.empty())) {
-				pass.setPipeline(RenderSystem.getCompiledPipeline(DOF));
+					.createRenderPass(() -> "Jello Studio depth of field", RenderPassLayouts.COLOR_ONLY, scratch.getColorTextureView(), Optional.empty())) {
+				pass.setPipeline(RenderSystem.getCompiledPipeline(DOF, pass.activeSubpass()));
 				RenderSystem.bindDefaultUniforms(pass);
 				pass.setUniform("DofInfo", dofInfo);
 				pass.setUniform("Sampler0", main.getColorTextureView(), linear);

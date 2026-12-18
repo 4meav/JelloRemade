@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.compat.gl;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param first  index of the element's first vertex in {@code data} and {@code colors}
  */
 public record SigmaGuiElement(
-        RenderPipeline pipeline,
+        GuiPipeline pipeline,
         TextureSetup textureSetup,
         float[] data,
         int[] colors,

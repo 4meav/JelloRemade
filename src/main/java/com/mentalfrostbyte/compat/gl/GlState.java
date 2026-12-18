@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import com.mentalfrostbyte.compat.GuiPipelines;
 
 /**
  * The GL 1.x state machine behind {@link GL11}, {@link RenderSystem116} and {@link Tessellator116}.
@@ -1426,7 +1427,7 @@ public final class GlState {
         System.arraycopy(batchData, 0, data, first * SigmaGuiElement.STRIDE, n * SigmaGuiElement.STRIDE);
         System.arraycopy(batchColors, 0, colors, first, n);
         a.used += n;
-        target.addGuiElement(new SigmaGuiElement(batchPipeline, setup, data, colors, first, n, bounds));
+        target.addGuiElement(new SigmaGuiElement(GuiPipelines.of(batchPipeline), setup, data, colors, first, n, bounds));
         batchCount = 0;
         batchPipeline = null;
         batchView = null;

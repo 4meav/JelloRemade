@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionfc;
 import org.joml.Vector3fc;
+import net.minecraft.client.gui.GuiPipeline;
 
 /**
  * Vanilla's GUI entity draw ({@code GuiEntityRenderer}) with an opacity: the model is drawn into its texture as vanilla
@@ -66,7 +67,7 @@ public final class GuiEntityAlphaPip extends PictureInPictureRenderer<GuiEntityA
         int a = Math.round(Math.max(0.0F, Math.min(1.0F, state.alpha())) * 255.0F);
         int color = a << 24 | a << 16 | a << 8 | a;
         guiRenderState.addBlitToCurrentLayer(new BlitRenderState(
-                RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA,
+                GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA,
                 TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)),
                 state.pose(), state.x0(), state.y0(), state.x1(), state.y1(), 0.0F, 1.0F, 1.0F, 0.0F, color,
                 state.scissorArea(), null));
