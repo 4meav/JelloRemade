@@ -60,6 +60,9 @@ public final class AiDevHarness {
                 set.setRulesAcknowledged("survival.lan", true);
             }
             case "toast" -> toast(a.length > 1 ? a[1] : "stash");
+            case "look" -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.setPathLook(a.length > 1 && a[1].equals("ribbon")
+                    ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.RIBBON
+                    : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.WAYMARKS);
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
             default -> throw new UnsupportedOperationException("ai " + a[0]);
         }
@@ -147,6 +150,38 @@ public final class AiDevHarness {
         return path;
     }
 
+    /**
+     * {@code v} with the detail the engine will give (b5-ai-engine's RouteDetail): walking, PLACE where a block to place
+     * is under the path, DIG where a block to break is on it, and a time per node at walking speed.
+     */
+    private static RouteView detailed(RouteView v) {
+        List<BlockPos> path = v.path();
+        int n = path.size();
+        if (n < 2) {
+            return v;
+        }
+
+        java.util.Set<BlockPos> place = new java.util.HashSet<>(v.toPlace());
+        java.util.Set<BlockPos> dig = new java.util.HashSet<>(v.toBreak());
+        com.mentalfrostbyte.jello.ai.api.RouteDetail.Move[] moves = new com.mentalfrostbyte.jello.ai.api.RouteDetail.Move[n];
+        float[] ticks = new float[n];
+        for (int i = 0; i < n; i++) {
+            BlockPos at = path.get(i);
+            moves[i] = place.contains(at.below()) ? com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.PLACE
+                    : dig.contains(at) || dig.contains(at.above()) ? com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.DIG
+                    : com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.WALK;
+            if (i > 0) {
+                double step = Math.sqrt(at.distSqr(path.get(i - 1)));
+                ticks[i] = ticks[i - 1] + (float) (step / 4.3 * 20.0) + (moves[i] == com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.WALK ? 0 : 8);
+            }
+        }
+
+        return new RouteView(v.state(), v.dimension(), path, v.rough(), v.index(), v.toBreak(), v.toPlace(), v.goal(), v.nextDig(),
+                v.seenOres(), v.blockedAt(), v.withBreaking(), v.distance(), v.etaTicks(), v.climb(), v.maxDrop(), v.swims(), v.lavaNear(),
+                v.planMillis(), v.note(), v.failure(),
+                com.mentalfrostbyte.jello.ai.api.RouteDetail.of(moves, ticks, List.of(), List.of()));
+    }
+
     private static AiFakeEngine engine(Minecraft mc) {
         if (fake == null) {
             fake = new AiFakeEngine();
@@ -170,9 +205,9 @@ public final class AiDevHarness {
                 BlockPos goal = me.offset(260, 0, -150);
                 List<BlockPos> path = ground(mc, through(me.offset(-110, 0, 40), me, goal, 14.0F));
                 int index = AiFakeEngine.line(me.offset(-110, 0, 40), me, 14.0F, 1).size() - 1;
-                f.route = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), index,
+                f.route = detailed(new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), index,
                         List.of(path.get(index + 20), path.get(index + 21)), List.of(), goal, List.of(), List.of(), null, List.of(),
-                        412, 1440, 6, 3, false, false, 40, "Crosses the river at the ford; no drops over 3, no lava within 4.", null);
+                        412, 1440, 6, 3, false, false, 40, "Crosses the river at the ford; no drops over 3, no lava within 4.", null));
                 f.status = new AiStatus(AiStatus.Phase.RUNNING, 7, village, "Jello AI 1.0", AiStatus.StepKind.SEGMENT, 2, 4, 1440, 287,
                         2, 0, now - 61_000L,
                         "Planned 412 m in 0.04 s. Two leaves block the path at the river; Jello breaks them with your axe. No water, no drops over 3.",
@@ -258,8 +293,8 @@ public final class AiDevHarness {
                 JobSpec.GoTo village = AiFakeEngine.place("Village", 412, 64, -180);
                 BlockPos goal = me.offset(330, 0, -250);
                 List<BlockPos> path = ground(mc, AiFakeEngine.line(me, goal, 20.0F, 6));
-                f.route = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(), List.of(), goal,
-                        List.of(), List.of(), null, List.of(), 468, 2950, 4, 2, false, false, 30, null, null);
+                f.route = detailed(new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(), List.of(), goal,
+                        List.of(), List.of(), null, List.of(), 468, 2950, 4, 2, false, false, 30, null, null));
                 f.status = new AiStatus(AiStatus.Phase.GUIDING, 31, village, "Guide", AiStatus.StepKind.NONE, 0, 0, 2600, 412, 0, 0,
                         now - 40_000L, null, null, null, null, null, null, false, List.of());
             }
@@ -274,9 +309,9 @@ public final class AiDevHarness {
 
                 BlockPos wall = path.get(Math.min(path.size() - 1, 40));
                 f.previewSpec = village;
-                f.preview = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(wall, wall.above()),
+                f.preview = detailed(new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(wall, wall.above()),
                         bridge, goal, List.of(), List.of(), null, List.of(), 412, 2500, 6, 2, false, false, 40,
-                        "Bridges the pond; no drops over 3.", null);
+                        "Bridges the pond; no drops over 3.", null));
             }
             case "warn" -> f.askNext = Permission.Value.WARN;
             case "legit" -> f.legit = true;
