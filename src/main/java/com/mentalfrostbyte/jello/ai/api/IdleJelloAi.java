@@ -14,6 +14,8 @@ import java.util.Map;
 final class IdleJelloAi implements JelloAi {
     /** Null means {@link JelloAi#IDLE} (not referenced here, to avoid a class-init cycle). */
     static volatile @Nullable JelloAi installed;
+    /** The built-in engine, which {@link JelloAi#install install(null)} goes back to; null until it starts. */
+    static volatile @Nullable JelloAi builtIn;
 
     private final AiSettings settings = new AiSettings();
 

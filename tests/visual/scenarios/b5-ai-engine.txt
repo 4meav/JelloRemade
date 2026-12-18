@@ -1,0 +1,143 @@
+# Jello AI engine (b5-ai-engine, AI-4): the in-game test of the real engine, in survival on generated terrain.
+# Each step runs a .ai line through the dev harness (the capture profile's chat doesn't send typed lines) or the
+# pathing service, logs Jello AI's and the pathing service's state ("Jello AI dev" lines in client.log), and shoots.
+# 1 walk 47 blocks; 2 the pathing service's goto (the Atlas and Waypoints path); 3 a .b line through the router;
+# 4 iron ore put near the player, mined as the nearest known; 5 a strip mine in stone past three water pockets (the
+# tunnel must stay dry: water is sealed); 6 out of air at the bottom of a pool while digging obsidian (safety stop,
+# the player swims up and stays up); 7 a branch mine from the surface (staircase down); 8 a 3x3 tunnel stopped by
+# .ai stop; 9 a small area with "then" queueing a walk back.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-engine.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /difficulty peaceful
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_pickaxe
+cmd /item replace entity @s hotbar.1 with minecraft:diamond_shovel
+cmd /item replace entity @s hotbar.2 with minecraft:diamond_axe
+cmd /item replace entity @s hotbar.3 with minecraft:cobblestone 64
+cmd /item replace entity @s hotbar.4 with minecraft:cooked_beef 32
+cmd /item replace entity @s hotbar.5 with minecraft:dirt 64
+sleep-real 2000
+frames 2
+capture eng_00_ready
+log step 0 ready
+ai engine status
+# 1. Walk with .ai goto
+log step 1 goto
+ai engine exec goto ~40 ~ ~25
+sleep-real 3000
+frames 2
+capture eng_01_goto
+sleep-real 22000
+ai engine status
+# 2. The pathing service's goto, as the Atlas and Waypoints start it
+log step 2 pathing goto
+ai engine goto ~-25 ~ ~-20
+sleep-real 3000
+ai engine status
+sleep-real 20000
+ai engine status
+# 3. A .b line: "goto" is a Jello AI word, so the router gives it to Jello AI
+log step 3 b goto
+ai engine b goto ~12 ~ ~0
+sleep-real 10000
+ai engine status
+# 4. Iron ore near the player: mine the nearest known
+log step 4 mine nearest
+cmd /fill ~4 ~-2 ~4 ~5 ~-1 ~5 minecraft:iron_ore
+sleep-real 1500
+ai engine exec mine iron 4 nearest
+sleep-real 5000
+frames 2
+capture eng_02_mine_nearest
+ai engine status
+sleep-real 22000
+frames 2
+capture eng_03_mine_nearest_end
+ai engine status
+# 5. A strip mine east through stone past three water pockets: the tunnel stays dry
+log step 5 strip past water
+ai engine exec stop
+cmd /tp @s ~ ~ ~ -90 0
+cmd /fill ~-2 ~-1 ~-3 ~24 ~3 ~3 minecraft:stone
+cmd /fill ~ ~ ~ ~ ~1 ~ minecraft:air
+cmd /setblock ~4 ~ ~1 minecraft:water
+cmd /setblock ~8 ~2 ~ minecraft:water
+cmd /setblock ~12 ~1 ~-1 minecraft:water
+sleep-real 2000
+ai engine exec mine coal 1 strip
+sleep-real 30000
+frames 2
+capture eng_04_strip_dry
+ai engine status
+ai engine exec stop
+cmd /tp @s ~ ~ ~ 90 30
+sleep-real 1000
+frames 2
+capture eng_05_strip_back
+# 6. Out of air: a pool 6 deep over an obsidian floor, digging the obsidian
+log step 6 out of air
+cmd /fill ~-3 ~-1 ~-3 ~3 ~7 ~3 minecraft:glass hollow
+cmd /fill ~-2 ~7 ~-2 ~2 ~7 ~2 minecraft:air
+cmd /setblock ~ ~-1 ~ minecraft:obsidian
+cmd /fill ~-2 ~ ~-2 ~2 ~5 ~2 minecraft:water
+sleep-real 1500
+ai engine exec area ~ ~-1 ~ ~ ~-1 ~
+sleep-real 6000
+ai engine status
+sleep-real 14000
+frames 2
+capture eng_06_out_of_air
+ai engine status
+sleep-real 10000
+ai engine status
+ai engine exec stop
+# 7. Branch mine from the surface somewhere else: a staircase down toward Y -58
+log step 7 branch
+cmd /spreadplayers 300 300 0 1 false @s
+sleep-real 5000
+ai engine status
+ai engine exec mine diamond 1 branch
+sleep-real 20000
+frames 2
+capture eng_07_branch_stairs
+ai engine status
+sleep-real 25000
+frames 2
+capture eng_08_branch_deeper
+ai engine status
+ai engine exec stop
+# 8. A tunnel, stopped from chat
+log step 8 tunnel
+ai engine exec tunnel 3 3
+sleep-real 15000
+frames 2
+capture eng_09_tunnel
+ai engine status
+ai engine exec stop
+sleep-real 1000
+ai engine status
+# 9. A small area next to the player, with "then" queueing a walk back
+log step 9 area
+ai engine exec area ~2 ~ ~-1 ~4 ~1 ~1 then goto ~-3 ~ ~0
+sleep-real 3000
+ai engine exec queue list
+sleep-real 22000
+frames 2
+capture eng_10_area
+ai engine status
+sleep-real 10000
+ai engine status
+frames 2
+capture eng_11_end
+log step end
+quit

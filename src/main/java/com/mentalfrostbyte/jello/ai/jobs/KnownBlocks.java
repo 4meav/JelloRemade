@@ -32,6 +32,8 @@ final class KnownBlocks {
     static final int RADIUS = 10;
     /** Client time per tick. */
     static final long BUDGET_NANOS = 250_000L;
+    /** Client time per tick while a wanted block has had no full pass yet (a job is waiting for it). */
+    static final long FIRST_PASS_NANOS = 1_000_000L;
     /** A new pass starts at most this often. */
     static final int PASS_TICKS = 40;
     /** Positions kept per block type. */
@@ -46,14 +48,29 @@ final class KnownBlocks {
     private int sinceStart;
     private @Nullable ClientLevel level;
 
-    /** Adds block ids to look for; ids that are not blocks are ignored. */
+    /** Chunk offsets of a pass, nearest first, so the closest blocks are found early. */
+    private static final int[] ORDER = order();
+
+    /** Adds block ids to look for; ids that are not blocks are ignored. A new one restarts the pass, nearest first. */
     void want(Iterable<String> blockIds) {
         for (String id : blockIds) {
             Block block = block(id);
-            if (block != null) {
-                this.wanted.putIfAbsent(block, id);
+            if (block != null && this.wanted.putIfAbsent(block, id) == null) {
+                this.pass = -1;
+                this.sinceStart = PASS_TICKS;
             }
         }
+    }
+
+    private static int[] order() {
+        int side = RADIUS * 2 + 1;
+        return java.util.stream.IntStream.range(0, side * side).boxed()
+                .sorted(java.util.Comparator.comparingInt(i -> {
+                    int dx = i % side - RADIUS;
+                    int dz = i / side - RADIUS;
+                    return dx * dx + dz * dz;
+                }))
+                .mapToInt(Integer::intValue).toArray();
     }
 
     static @Nullable Block block(String id) {
@@ -92,10 +109,11 @@ final class KnownBlocks {
             this.centerZ = center.getZ() >> 4;
             this.building.clear();
         }
-        long deadline = System.nanoTime() + BUDGET_NANOS;
+        boolean first = !this.published.keySet().containsAll(this.wanted.values());
+        long deadline = System.nanoTime() + (first ? FIRST_PASS_NANOS : BUDGET_NANOS);
         Set<Block> blocks = this.wanted.keySet();
         while (this.pass < side * side && System.nanoTime() < deadline) {
-            int i = this.pass++;
+            int i = ORDER[this.pass++];
             int cx = this.centerX + i % side - RADIUS;
             int cz = this.centerZ + i / side - RADIUS;
             if (!level.hasChunk(cx, cz)) {

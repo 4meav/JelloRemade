@@ -25,6 +25,8 @@ public final class BranchPattern implements DigPattern {
     private final int every;
     private final int length;
     private Phase phase = Phase.STAIRS;
+    /** The phase the last leg was planned in. */
+    private Phase legPhase = Phase.STAIRS;
     private long pos;
     private int fx;
     private int fz;
@@ -65,6 +67,7 @@ public final class BranchPattern implements DigPattern {
             return this.last = new DigLeg(this.root, List.of());
         }
         List<PathStep> steps = new ArrayList<>(LEG);
+        this.legPhase = this.phase;
         switch (this.phase) {
             case STAIRS -> this.stairs(steps);
             case MAIN -> this.main(steps);
@@ -161,6 +164,20 @@ public final class BranchPattern implements DigPattern {
         this.pos = to;
     }
 
+    /** Where the last leg got to before {@code at}: the start of the step that enters or breaks it. */
+    private long reached(long at) {
+        DigLeg leg = this.last;
+        if (leg == null) {
+            return this.pos;
+        }
+        for (PathStep step : leg.steps()) {
+            if (step.to() == at || java.util.Arrays.stream(step.breaks()).anyMatch(b -> b == at)) {
+                return step.from();
+            }
+        }
+        return leg.stand();
+    }
+
     @Override
     public @Nullable DigLeg again() {
         return this.last;
@@ -168,14 +185,20 @@ public final class BranchPattern implements DigPattern {
 
     @Override
     public void blocked(long at) {
+        long reached = this.reached(at);
+        // Phases move on when a leg is planned: what counts is the part the blocked leg was digging.
+        Phase was = this.last != null ? this.legPhase : this.phase;
         this.last = null;
-        switch (this.phase) {
+        this.phase = was;
+        switch (was) {
             case LEFT, RIGHT, LEFT_BACK, RIGHT_BACK -> this.lost = true;
             default -> {
                 int rx = -this.fz;
                 this.fz = this.fx;
                 this.fx = rx;
-                this.pos = at;
+                // On from where the dig got to: the blocked block stays as it is.
+                this.pos = reached;
+                this.phase = Pos.y(reached) == this.targetY ? Phase.MAIN : Phase.STAIRS;
                 this.sinceBranch = 0;
                 this.turns++;
             }

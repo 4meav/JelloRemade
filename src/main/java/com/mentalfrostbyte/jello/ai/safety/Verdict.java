@@ -44,17 +44,17 @@ public record Verdict(Kind kind, AiStatus.SafetyStop.@Nullable Reason reason) {
             return null;
         }
         String what = switch (this.reason) {
-            case LAVA -> JelloText.t("ai.safety.lava", "lava next to the next block");
-            case WATER -> JelloText.t("ai.safety.water", "water ahead");
-            case LOW_HEALTH -> JelloText.t("ai.safety.lowHealth", "low health");
-            case HOSTILE -> JelloText.t("ai.safety.hostile", "hostile mob nearby");
-            case CREEPER -> JelloText.t("ai.safety.creeper", "creeper about to explode");
-            case FALL -> JelloText.t("ai.safety.fall", "unplanned fall");
-            case DAMAGE -> JelloText.t("ai.safety.damage", "took damage");
-            case TOOL_WORN -> JelloText.t("ai.safety.toolWorn", "tool nearly broken");
-            case INVENTORY_FULL -> JelloText.t("ai.safety.inventoryFull", "inventory full");
-            case NO_FOOD -> JelloText.t("ai.safety.noFood", "hungry and no food");
+            case LAVA -> JelloText.t("ai.verdict.lava", "lava next to the next block");
+            case WATER -> JelloText.t("ai.verdict.water", "water ahead");
+            case LOW_HEALTH -> JelloText.t("ai.verdict.lowHealth", "low health");
+            case HOSTILE -> JelloText.t("ai.verdict.hostile", "hostile mob nearby");
+            case CREEPER -> JelloText.t("ai.verdict.creeper", "creeper about to explode");
+            case FALL -> JelloText.t("ai.verdict.fall", "unplanned fall");
+            case DAMAGE -> JelloText.t("ai.verdict.damage", "took damage");
+            case TOOL_WORN -> JelloText.t("ai.verdict.toolWorn", "tool nearly broken");
+            case INVENTORY_FULL -> JelloText.t("ai.verdict.inventoryFull", "inventory full");
+            case NO_FOOD -> JelloText.t("ai.verdict.noFood", "hungry and no food");
         };
-        return JelloText.t("ai.safety.stop", "Safety stop: {0}", what);
+        return JelloText.t("ai.verdict.stop", "Safety stop: {0}", what);
     }
 }

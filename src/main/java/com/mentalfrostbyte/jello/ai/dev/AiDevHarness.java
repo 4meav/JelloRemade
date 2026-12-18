@@ -74,6 +74,7 @@ public final class AiDevHarness {
                     ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.RIBBON
                     : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.WAYMARKS);
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
+            case "engine" -> AiEngineDev.run(mc, arg.trim().substring(6)); // b5-ai-engine: the real engine
             default -> throw new UnsupportedOperationException("ai " + a[0]);
         }
     }

@@ -27,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -48,6 +50,8 @@ final class DigJob extends Job {
 
     /** Ticks between scans for known targets. */
     static final int RESCAN_TICKS = 100;
+    /** Longest wait for the first scan of the loaded chunks before "no more known" (a pass takes a few seconds). */
+    static final int FIRST_SCAN_TICKS = 600;
     /** Tries of one leg (changed world, pushed off) before giving it up. */
     static final int LEG_TRIES = 5;
 
@@ -183,7 +187,8 @@ final class DigJob extends Job {
             int fx = facing.getStepX();
             int fz = facing.getStepZ();
             this.pattern = switch (this.mine.pattern()) {
-                case BRANCH -> new BranchPattern(feet, fx, fz, this.mine.y(), Math.max(2, this.mine.branchEvery()),
+                case BRANCH -> new BranchPattern(feet, fx, fz, this.mine.y() == Integer.MIN_VALUE ? Pos.y(feet) : this.mine.y(),
+                        Math.max(2, this.mine.branchEvery()),
                         Math.max(1, this.mine.branchLength()));
                 case TUNNEL -> new TunnelPattern(feet, fx, fz, Math.max(1, this.mine.width()), Math.max(2, this.mine.height()), true);
                 default -> TunnelPattern.strip(feet, fx, fz);
@@ -215,7 +220,7 @@ final class DigJob extends Job {
             return Tick.RUNNING;
         }
         // Target mode with nothing known: wait for the first scan of the loaded chunks, then end.
-        if (!known && ++this.waited <= RESCAN_TICKS * 3) {
+        if (!known && ++this.waited <= FIRST_SCAN_TICKS) {
             return Tick.RUNNING;
         }
         return this.noMore();
@@ -223,9 +228,15 @@ final class DigJob extends Job {
 
     private Tick noMore() {
         this.endReason = this.ai.legit() || this.mine != null && this.mine.pattern() == JobSpec.Pattern.SEEN
-                ? JelloText.t("ai.mine.noMoreSeen", "No more seen {0} nearby", this.mine != null ? this.mine.label() : "")
-                : JelloText.t("ai.mine.noMoreKnown", "No more known {0} nearby", this.mine != null ? this.mine.label() : "");
+                ? JelloText.t("ai.mine.noMoreSeen", "No more seen {0} nearby", this.blockName())
+                : JelloText.t("ai.mine.noMoreKnown", "No more known {0} nearby", this.blockName());
         return Tick.done(this.endReason);
+    }
+
+    /** The first wanted block's name in lower case ("iron ore"), for the end reason; the label has a count in it. */
+    private String blockName() {
+        Block block = this.blocks.isEmpty() ? null : KnownBlocks.block(this.blocks.getFirst());
+        return block != null ? block.getName().getString().toLowerCase(Locale.ROOT) : "";
     }
 
     private void startLeg(DigLeg leg) {
@@ -414,7 +425,7 @@ final class DigJob extends Job {
     private @Nullable Tick full(Inventory inventory) {
         MineRules.FullRule rule = this.rules.whenFull();
         if (rule == MineRules.FullRule.STOP) {
-            return Tick.done(JelloText.t("ai.mine.full", "Inventory full"));
+            return Tick.done(JelloText.t("ai.end.inventoryFull", "Inventory full"));
         }
         JobSpec.Place place = this.rules.stash();
         if (rule == MineRules.FullRule.STASH && place != null && place.dimension().equals(this.ai.dimension())) {

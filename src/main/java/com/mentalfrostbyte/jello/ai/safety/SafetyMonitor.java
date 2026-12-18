@@ -17,7 +17,7 @@ public final class SafetyMonitor {
 
     /** In order of urgency. */
     private enum Condition {
-        CREEPER, LOW_HEALTH, INPUT, DAMAGE, FALL, HOSTILE, EAT, NO_FOOD, SWAP_TOOL, TOOL_WORN, INVENTORY_FULL
+        CREEPER, AIR, LOW_HEALTH, INPUT, DAMAGE, FALL, HOSTILE, EAT, NO_FOOD, SWAP_TOOL, TOOL_WORN, INVENTORY_FULL
     }
 
     private final EnumSet<Condition> latched = EnumSet.noneOf(Condition.class);
@@ -31,6 +31,9 @@ public final class SafetyMonitor {
         this.now.clear();
         if (s.creeper() <= CREEPER_RANGE) {
             this.now.add(Condition.CREEPER);
+        }
+        if (s.drowning()) {
+            this.now.add(Condition.AIR);
         }
         if (s.health() <= settings.lowHealthHearts() * 2) {
             this.now.add(Condition.LOW_HEALTH);
@@ -82,6 +85,7 @@ public final class SafetyMonitor {
     private static Verdict verdict(Condition condition) {
         return switch (condition) {
             case CREEPER -> new Verdict(Verdict.Kind.FLEE, Reason.CREEPER);
+            case AIR -> new Verdict(Verdict.Kind.STOP, Reason.WATER);
             case LOW_HEALTH -> new Verdict(Verdict.Kind.STOP, Reason.LOW_HEALTH);
             case INPUT -> new Verdict(Verdict.Kind.PAUSE, null);
             case DAMAGE -> new Verdict(Verdict.Kind.STOP, Reason.DAMAGE);

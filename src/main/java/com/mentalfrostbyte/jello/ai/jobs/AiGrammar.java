@@ -1,0 +1,591 @@
+package com.mentalfrostbyte.jello.ai.jobs;
+
+import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * The {@code .ai} chat grammar (boards 14 and 27): {@code goto, mine, tunnel, area, follow, explore, pause, resume, stop,
+ * queue, engine}, and {@code then} to queue what follows. {@link #parse} turns a line into pieces without touching the
+ * game; {@link #complete} gives whole-line suggestions. The world comes in through {@link World}, so this is testable.
+ */
+public final class AiGrammar {
+    public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "follow", "explore", "pause", "resume",
+            "stop", "queue", "engine");
+    static final List<String> PATTERNS = List.of("branch", "strip", "nearest", "tunnel");
+    static final List<String> DIRECTIONS = List.of("north", "south", "east", "west");
+
+    /** What the grammar reads from the game. */
+    public interface World {
+        List<Place> places();
+
+        BlockPos feet();
+
+        ResourceKey<Level> dimension();
+
+        /** Other players' names in this world. */
+        List<String> players();
+
+        /** Entity type paths of mobs nearby ("zombie"). */
+        List<String> mobs();
+
+        boolean isBlock(String id);
+
+        boolean isEntity(String id);
+
+        /** The block under the crosshair; null when none. */
+        @Nullable BlockPos look();
+
+        /** The Area box being previewed (Atlas or the Area screen); null when none. */
+        JobSpec.@Nullable Area selection();
+
+        AiSettings settings();
+    }
+
+    /** A saved place. {@code home} for the place marked as home. */
+    public record Place(String name, BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, boolean home) {
+    }
+
+    /** One piece of a line. */
+    public sealed interface Piece {
+    }
+
+    /** A job to start (the first) or queue (the rest). */
+    public record Job(JobSpec spec) implements Piece {
+    }
+
+    /** A place in another dimension: the pathing service routes it through portals. */
+    public record Travel(Place place) implements Piece {
+    }
+
+    /** pause, resume, stop, queue list|next|clear, engine [auto|jello|baritone]. */
+    public record Action(String verb, @Nullable String arg) implements Piece {
+    }
+
+    /** The line was not understood: why. */
+    public record Error(String why) implements Piece {
+    }
+
+    /** Best Y for the common ores (Integer.MIN_VALUE: where the player stands). */
+    record Ore(String word, List<String> blocks, int bestY, boolean countable) {
+    }
+
+    static final Map<String, Ore> ORES = new LinkedHashMap<>();
+
+    static {
+        ore("diamond", -58, true, "diamond_ore", "deepslate_diamond_ore");
+        ore("iron", 16, false, "iron_ore", "deepslate_iron_ore");
+        ore("gold", -16, false, "gold_ore", "deepslate_gold_ore");
+        ore("redstone", -58, false, "redstone_ore", "deepslate_redstone_ore");
+        ore("lapis", 0, false, "lapis_ore", "deepslate_lapis_ore");
+        ore("coal", 96, false, "coal_ore", "deepslate_coal_ore");
+        ore("copper", 48, false, "copper_ore", "deepslate_copper_ore");
+        ore("emerald", Integer.MIN_VALUE, true, "emerald_ore", "deepslate_emerald_ore");
+        ore("debris", 15, false, "ancient_debris");
+        ore("quartz", Integer.MIN_VALUE, false, "nether_quartz_ore");
+    }
+
+    private static void ore(String word, int bestY, boolean countable, String... ids) {
+        List<String> blocks = new ArrayList<>();
+        for (String id : ids) {
+            blocks.add("minecraft:" + id);
+        }
+        ORES.put(word, new Ore(word, List.copyOf(blocks), bestY, countable));
+    }
+
+    private final World world;
+
+    public AiGrammar(World world) {
+        this.world = world;
+    }
+
+    // =================================================================================================================
+    // Parsing
+    // =================================================================================================================
+
+    /** The pieces of a line, split at "then". Empty for a blank line. */
+    public List<Piece> parse(String line) {
+        List<Piece> pieces = new ArrayList<>();
+        for (List<String> part : parts(words(line))) {
+            if (!part.isEmpty()) {
+                pieces.add(this.piece(part));
+            }
+        }
+        return pieces;
+    }
+
+    static List<String> words(String line) {
+        List<String> out = new ArrayList<>();
+        for (String w : line.trim().split("\\s+")) {
+            if (!w.isEmpty()) {
+                out.add(w);
+            }
+        }
+        return out;
+    }
+
+    static List<List<String>> parts(List<String> words) {
+        List<List<String>> out = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+        for (String w : words) {
+            if (w.equalsIgnoreCase("then")) {
+                out.add(current);
+                current = new ArrayList<>();
+            } else {
+                current.add(w);
+            }
+        }
+        out.add(current);
+        return out;
+    }
+
+    private Piece piece(List<String> w) {
+        String verb = w.getFirst().toLowerCase(Locale.ROOT);
+        List<String> args = w.subList(1, w.size());
+        return switch (verb) {
+            case "goto", "go" -> this.goTo(args);
+            case "mine" -> this.mine(args);
+            case "tunnel" -> this.tunnel(args);
+            case "area" -> this.area(args);
+            case "follow" -> this.follow(args);
+            case "explore" -> this.explore(args);
+            case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
+            case "queue" -> this.queue(args);
+            case "engine" -> this.engine(args);
+            default -> new Error(JelloText.t("ai.cmd.unknown",
+                    "Not a Jello AI command: {0}. Try goto, mine, tunnel, area, follow, explore, pause, resume, stop, queue or engine.",
+                    w.getFirst()));
+        };
+    }
+
+    private static Error extra(String verb) {
+        return new Error(JelloText.t("ai.cmd.noArgs", "{0} takes nothing after it", verb));
+    }
+
+    // ---- goto ----
+
+    private Piece goTo(List<String> args) {
+        if (args.isEmpty()) {
+            return new Error(JelloText.t("ai.cmd.goto.what", "Go where? A place, “x z”, “x y z” or “here”"));
+        }
+        ResourceKey<Level> dim = this.world.dimension();
+        if (args.size() == 1 && args.getFirst().equalsIgnoreCase("here")) {
+            BlockPos look = this.world.look();
+            if (look == null) {
+                return new Error(JelloText.t("ai.cmd.goto.lookFirst", "Look at a block first"));
+            }
+            return new Job(new JobSpec.GoTo(look.above(), dim, true, coords(look), JobSpec.Precision.NEAR, 1, false, false));
+        }
+        if ((args.size() == 2 || args.size() == 3) && args.stream().allMatch(AiGrammar::isCoord)) {
+            BlockPos feet = this.world.feet();
+            int x = coord(args.get(0), feet.getX());
+            if (args.size() == 2) {
+                int z = coord(args.get(1), feet.getZ());
+                BlockPos pos = new BlockPos(x, feet.getY(), z);
+                return new Job(new JobSpec.GoTo(pos, dim, false, x + " " + z, JobSpec.Precision.COLUMN, 0, false, false));
+            }
+            BlockPos pos = new BlockPos(x, coord(args.get(1), feet.getY()), coord(args.get(2), feet.getZ()));
+            return new Job(new JobSpec.GoTo(pos, dim, true, coords(pos), JobSpec.Precision.NEAR, 1, false, false));
+        }
+        String name = String.join(" ", args);
+        Place place = this.place(name);
+        if (place == null) {
+            return new Error(JelloText.t("ai.cmd.goto.noPlace", "No place called {0}", name));
+        }
+        if (!place.dimension().equals(dim)) {
+            return new Travel(place);
+        }
+        return new Job(new JobSpec.GoTo(place.pos(), dim, place.yKnown(), place.name(),
+                place.yKnown() ? JobSpec.Precision.NEAR : JobSpec.Precision.COLUMN, place.yKnown() ? 2 : 0, false, false));
+    }
+
+    /** Exact name, then home, then one place whose name starts with or contains it (this dimension first). */
+    @Nullable Place place(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        List<Place> places = this.world.places();
+        for (Place p : places) {
+            if (p.name().equalsIgnoreCase(name)) {
+                return p;
+            }
+        }
+        if (lower.equals("home")) {
+            Place home = null;
+            for (Place p : places) {
+                if (p.home() && (home == null || p.dimension().equals(this.world.dimension()))) {
+                    home = p;
+                }
+            }
+            if (home != null) {
+                return home;
+            }
+        }
+        for (boolean prefix : new boolean[]{true, false}) {
+            List<Place> found = new ArrayList<>();
+            for (Place p : places) {
+                String n = p.name().toLowerCase(Locale.ROOT);
+                if (prefix ? n.startsWith(lower) : n.contains(lower)) {
+                    found.add(p);
+                }
+            }
+            List<Place> here = found.stream().filter(p -> p.dimension().equals(this.world.dimension())).toList();
+            if (here.size() == 1) {
+                return here.getFirst();
+            }
+            if (found.size() == 1) {
+                return found.getFirst();
+            }
+        }
+        return null;
+    }
+
+    static boolean isCoord(String s) {
+        return s.matches("~(-?\\d+)?|-?\\d+");
+    }
+
+    static int coord(String s, int base) {
+        if (s.startsWith("~")) {
+            return s.length() == 1 ? base : base + Integer.parseInt(s.substring(1));
+        }
+        return Integer.parseInt(s);
+    }
+
+    static String coords(BlockPos pos) {
+        return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+    }
+
+    // ---- mine and tunnel ----
+
+    private Piece mine(List<String> args) {
+        List<String> name = new ArrayList<>();
+        int count = 0;
+        boolean counted = false;
+        JobSpec.Pattern pattern = null;
+        int y = Integer.MIN_VALUE;
+        boolean yGiven = false;
+        for (int i = 0; i < args.size(); i++) {
+            String a = args.get(i).toLowerCase(Locale.ROOT);
+            if (a.equals("y") && i + 1 < args.size() && args.get(i + 1).matches("-?\\d+")) {
+                y = Integer.parseInt(args.get(++i));
+                yGiven = true;
+            } else if (a.matches("\\d+") && !counted && !name.isEmpty()) {
+                count = Integer.parseInt(a);
+                counted = true;
+            } else if (pattern == null && !name.isEmpty() && pattern(a) != null) {
+                pattern = pattern(a);
+            } else if (!counted && pattern == null) {
+                name.add(a);
+            } else {
+                return new Error(JelloText.t("ai.cmd.mine.form", "Say it as: mine diamond 32 branch"));
+            }
+        }
+        if (name.isEmpty()) {
+            return new Error(JelloText.t("ai.cmd.mine.what", "Mine what? For example: mine diamond 32"));
+        }
+        String word = String.join("_", name);
+        Ore ore = this.ore(word);
+        if (ore == null) {
+            return new Error(JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", String.join(" ", name)));
+        }
+        if (pattern == null) {
+            pattern = ore.bestY() != Integer.MIN_VALUE ? JobSpec.Pattern.BRANCH : JobSpec.Pattern.NEAREST_KNOWN;
+        }
+        if (!yGiven && pattern == JobSpec.Pattern.BRANCH) {
+            y = ore.bestY();
+        }
+        boolean tunnel = pattern == JobSpec.Pattern.TUNNEL;
+        MineRules rules = this.world.settings().mineRules();
+        String noun = ore.countable() && count != 1 ? ore.word() + "s" : ore.word();
+        String label = count > 0 ? count + " " + noun : noun;
+        return new Job(new JobSpec.Mine(ore.blocks(), count, pattern, y, 3, 32, tunnel ? 3 : 1, tunnel ? 3 : 2, null, true,
+                rules, label));
+    }
+
+    static JobSpec.@Nullable Pattern pattern(String word) {
+        return switch (word) {
+            case "branch" -> JobSpec.Pattern.BRANCH;
+            case "strip" -> JobSpec.Pattern.STRIP;
+            case "tunnel" -> JobSpec.Pattern.TUNNEL;
+            case "nearest" -> JobSpec.Pattern.NEAREST_KNOWN;
+            case "seen" -> JobSpec.Pattern.SEEN;
+            default -> null;
+        };
+    }
+
+    /** A word the player typed, as the blocks to mine: a known ore, "X_ore" and its deepslate twin, or a block id. */
+    @Nullable Ore ore(String typed) {
+        String word = typed.startsWith("minecraft:") ? typed.substring("minecraft:".length()) : typed;
+        Ore known = ORES.get(word);
+        if (known == null && word.endsWith("s")) {
+            known = ORES.get(word.substring(0, word.length() - 1));
+        }
+        if (known == null && word.equals("ancient_debris")) {
+            known = ORES.get("debris");
+        }
+        if (known != null) {
+            return known;
+        }
+        if (word.contains(":")) {
+            return this.world.isBlock(word) ? new Ore(word, List.of(word), Integer.MIN_VALUE, false) : null;
+        }
+        String ore = "minecraft:" + word + "_ore";
+        if (this.world.isBlock(ore)) {
+            String deep = "minecraft:deepslate_" + word + "_ore";
+            return new Ore(word.replace('_', ' '), this.world.isBlock(deep) ? List.of(ore, deep) : List.of(ore), Integer.MIN_VALUE, false);
+        }
+        String id = "minecraft:" + word;
+        return this.world.isBlock(id) ? new Ore(word.replace('_', ' '), List.of(id), Integer.MIN_VALUE, false) : null;
+    }
+
+    /** {@code tunnel [height width [length]]}, as Baritone takes it; the length is not used (it digs until stopped). */
+    private Piece tunnel(List<String> args) {
+        int height = 2;
+        int width = 1;
+        if (!args.isEmpty()) {
+            if (args.size() < 2 || args.size() > 3 || !args.stream().allMatch(a -> a.matches("\\d+"))) {
+                return new Error(JelloText.t("ai.cmd.tunnel.form", "Say it as: tunnel, or tunnel height width"));
+            }
+            height = Math.max(2, Math.min(8, Integer.parseInt(args.get(0))));
+            width = Math.max(1, Math.min(8, Integer.parseInt(args.get(1))));
+        }
+        String label = JelloText.t("ai.cmd.tunnel.label", "a {0}×{1} tunnel", width, height);
+        return new Job(new JobSpec.Mine(List.of(), 0, JobSpec.Pattern.TUNNEL, Integer.MIN_VALUE, 3, 0, width, height, null, true,
+                this.world.settings().mineRules(), label));
+    }
+
+    // ---- area ----
+
+    private Piece area(List<String> args) {
+        if (args.size() == 1 && args.getFirst().equalsIgnoreCase("sel")) {
+            JobSpec.Area box = this.world.selection();
+            return box != null ? new Job(box)
+                    : new Error(JelloText.t("ai.cmd.area.noSel", "Mark a box in the Atlas or the Area screen first"));
+        }
+        if (args.size() != 6 || !args.stream().allMatch(AiGrammar::isCoord)) {
+            return new Error(JelloText.t("ai.cmd.area.form", "Give two corners (x y z x y z), or “sel” for the Atlas box"));
+        }
+        BlockPos feet = this.world.feet();
+        BlockPos a = new BlockPos(coord(args.get(0), feet.getX()), coord(args.get(1), feet.getY()), coord(args.get(2), feet.getZ()));
+        BlockPos b = new BlockPos(coord(args.get(3), feet.getX()), coord(args.get(4), feet.getY()), coord(args.get(5), feet.getZ()));
+        JobSpec.Area draft = new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true,
+                this.world.settings().mineRules(), "");
+        String label = draft.sizeX() + "×" + draft.sizeY() + "×" + draft.sizeZ();
+        return new Job(new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true,
+                this.world.settings().mineRules(), label));
+    }
+
+    // ---- follow and explore ----
+
+    private Piece follow(List<String> args) {
+        if (args.isEmpty()) {
+            return new Error(JelloText.t("ai.cmd.follow.who", "Follow who? A player, or “mob zombie”"));
+        }
+        if (args.getFirst().equalsIgnoreCase("mob")) {
+            if (args.size() != 2) {
+                return new Error(JelloText.t("ai.cmd.follow.mobForm", "Say it as: follow mob zombie"));
+            }
+            String type = args.get(1).toLowerCase(Locale.ROOT);
+            String id = type.contains(":") ? type : "minecraft:" + type;
+            if (!this.world.isEntity(id)) {
+                return new Error(JelloText.t("ai.cmd.follow.noMob", "Not a mob: {0}", type));
+            }
+            String shown = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+            return new Job(new JobSpec.Follow(id, true, 3, JelloText.t("ai.cmd.follow.mobLabel", "the nearest {0}", shown)));
+        }
+        if (args.size() != 1) {
+            return new Error(JelloText.t("ai.cmd.follow.form", "Say it as: follow Name"));
+        }
+        String asked = args.getFirst();
+        String found = null;
+        int matches = 0;
+        for (String p : this.world.players()) {
+            if (p.equalsIgnoreCase(asked)) {
+                found = p;
+                matches = 1;
+                break;
+            }
+            if (p.toLowerCase(Locale.ROOT).startsWith(asked.toLowerCase(Locale.ROOT))) {
+                found = p;
+                matches++;
+            }
+        }
+        if (found == null || matches > 1) {
+            return new Error(matches > 1 ? JelloText.t("ai.cmd.follow.which", "More than one player starts with {0}", asked)
+                    : JelloText.t("ai.cmd.follow.noPlayer", "No player called {0} is near", asked));
+        }
+        return new Job(new JobSpec.Follow(found, false, 3, found));
+    }
+
+    private Piece explore(List<String> args) {
+        if (args.isEmpty()) {
+            return new Job(new JobSpec.Explore(null, 0, JelloText.t("ai.cmd.explore.outward", "outward")));
+        }
+        Direction direction = args.size() == 1 ? direction(args.getFirst()) : null;
+        if (direction == null) {
+            return new Error(JelloText.t("ai.cmd.explore.form", "Say a direction (north, south, east, west), or nothing for outward"));
+        }
+        return new Job(new JobSpec.Explore(direction, 0, args.getFirst().toLowerCase(Locale.ROOT)));
+    }
+
+    static @Nullable Direction direction(String word) {
+        return switch (word.toLowerCase(Locale.ROOT)) {
+            case "north", "n" -> Direction.NORTH;
+            case "south", "s" -> Direction.SOUTH;
+            case "east", "e" -> Direction.EAST;
+            case "west", "w" -> Direction.WEST;
+            default -> null;
+        };
+    }
+
+    // ---- queue and engine ----
+
+    private Piece queue(List<String> args) {
+        String arg = args.isEmpty() ? "list" : args.getFirst().toLowerCase(Locale.ROOT);
+        if (args.size() > 1 || !List.of("list", "next", "clear").contains(arg)) {
+            return new Error(JelloText.t("ai.cmd.queue.form", "Say queue list, queue next or queue clear"));
+        }
+        return new Action("queue", arg);
+    }
+
+    private Piece engine(List<String> args) {
+        if (args.isEmpty()) {
+            return new Action("engine", null);
+        }
+        String arg = args.getFirst().toLowerCase(Locale.ROOT);
+        if (args.size() > 1 || !List.of("auto", "jello", "baritone").contains(arg)) {
+            return new Error(JelloText.t("ai.cmd.engine.form", "Say engine auto, engine jello or engine baritone"));
+        }
+        return new Action("engine", arg);
+    }
+
+    // =================================================================================================================
+    // Suggestions
+    // =================================================================================================================
+
+    /** Whole lines that finish what is typed, the current word matched by its start (any case). */
+    public List<String> complete(String partial) {
+        int cut = lastThen(partial);
+        String before = partial.substring(0, cut);
+        String segment = partial.substring(cut);
+        String head = segment.substring(0, segment.lastIndexOf(' ') + 1);
+        String word = segment.substring(segment.lastIndexOf(' ') + 1);
+        List<String> done = words(head);
+        List<String> out = new ArrayList<>();
+        if (!done.isEmpty() && (done.getFirst().equalsIgnoreCase("goto") || done.getFirst().equalsIgnoreCase("go"))) {
+            this.completeGoto(before, segment, out);
+            return out;
+        }
+        String lower = word.toLowerCase(Locale.ROOT);
+        for (String option : this.next(done)) {
+            if (option.toLowerCase(Locale.ROOT).startsWith(lower)) {
+                out.add(before + head + option);
+            }
+        }
+        return out;
+    }
+
+    /** Place names may have spaces, so they are matched against everything after "goto ". */
+    private void completeGoto(String before, String segment, List<String> out) {
+        String verb = segment.substring(0, segment.indexOf(' ') + 1);
+        String rest = segment.substring(verb.length());
+        String typed = rest.toLowerCase(Locale.ROOT);
+        List<String> names = new ArrayList<>();
+        names.add("here");
+        this.world.places().stream().filter(p -> p.dimension().equals(this.world.dimension())).map(Place::name).forEach(names::add);
+        this.world.places().stream().filter(p -> !p.dimension().equals(this.world.dimension())).map(Place::name).forEach(names::add);
+        for (String name : names) {
+            if (name.toLowerCase(Locale.ROOT).startsWith(typed) && !name.equalsIgnoreCase(rest)) {
+                out.add(before + verb + name);
+            }
+        }
+        String chosen = rest.trim();
+        if (rest.endsWith(" ") && !chosen.isEmpty() && (this.place(chosen) != null || words(chosen).stream().allMatch(AiGrammar::isCoord))) {
+            out.add(before + segment + "then");
+        }
+    }
+
+    /** Where the last "then" part starts. */
+    private static int lastThen(String partial) {
+        String lower = partial.toLowerCase(Locale.ROOT);
+        int at = lower.lastIndexOf(" then ");
+        return at < 0 ? 0 : at + " then ".length();
+    }
+
+    private List<String> next(List<String> done) {
+        if (done.isEmpty()) {
+            return VERBS;
+        }
+        String verb = done.getFirst().toLowerCase(Locale.ROOT);
+        int n = done.size();
+        List<String> out = new ArrayList<>();
+        switch (verb) {
+            case "mine" -> {
+                if (n == 1) {
+                    out.addAll(ORES.keySet());
+                } else if (n == 2) {
+                    out.addAll(List.of("16", "32", "64"));
+                } else if (n == 3) {
+                    out.addAll(PATTERNS);
+                } else {
+                    out.add("then");
+                }
+            }
+            case "tunnel" -> out.add(n >= 3 ? "then" : "");
+            case "area" -> {
+                if (n == 1) {
+                    out.add("sel");
+                    out.add(coords(this.world.feet()));
+                } else if (n == 4) {
+                    BlockPos look = this.world.look();
+                    if (look != null) {
+                        out.add(coords(look));
+                    }
+                } else if (n >= 7 || n == 2 && done.get(1).equalsIgnoreCase("sel")) {
+                    out.add("then");
+                }
+            }
+            case "follow" -> {
+                if (n == 1) {
+                    out.addAll(this.world.players());
+                    out.add("mob");
+                } else if (n == 2 && done.get(1).equalsIgnoreCase("mob")) {
+                    out.addAll(this.world.mobs());
+                } else {
+                    out.add("then");
+                }
+            }
+            case "explore" -> {
+                if (n == 1) {
+                    out.addAll(DIRECTIONS);
+                }
+                out.add("then");
+            }
+            case "queue" -> {
+                if (n == 1) {
+                    out.addAll(List.of("list", "next", "clear"));
+                }
+            }
+            case "engine" -> {
+                if (n == 1) {
+                    out.addAll(List.of("auto", "jello", "baritone"));
+                }
+            }
+            case "pause", "resume", "stop" -> out.add("then");
+            default -> {
+            }
+        }
+        out.removeIf(String::isEmpty);
+        return out;
+    }
+}

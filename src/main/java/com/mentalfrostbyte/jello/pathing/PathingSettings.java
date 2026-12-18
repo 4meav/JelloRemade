@@ -7,6 +7,8 @@ import java.util.List;
 /**
  * Baritone's settings (C5, from lane W2's proposal), wrapped by W1 inside jello.pathing.baritone so that W2's Settings screen
  * never loads a baritone.* class (plan D10). Implemented over BaritoneAPI.getSettings() + SettingsUtil.
+ * <p>CR-1: these are Baritone's settings when it is installed, whichever engine runs the current job; Jello AI's own
+ * settings are reached through {@code JelloAi.settings()}, not through these groups.
  */
 public interface PathingSettings {
 

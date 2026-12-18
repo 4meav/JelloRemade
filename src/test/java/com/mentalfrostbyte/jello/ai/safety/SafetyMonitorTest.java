@@ -28,10 +28,11 @@ class SafetyMonitorTest {
         boolean full;
         boolean autoEat;
         boolean hasFood = true;
+        boolean drowning;
 
         Senses get() {
             return new Senses(this.dead, this.dimension, this.health, this.food, this.hurt, this.fall, this.unplanned,
-                    this.hostile, this.creeper, this.input, this.tool, this.spare, this.full, this.autoEat, this.hasFood);
+                    this.hostile, this.creeper, this.input, this.tool, this.spare, this.full, this.autoEat, this.hasFood, this.drowning);
         }
     }
 
@@ -73,6 +74,22 @@ class SafetyMonitorTest {
         assertVerdict(Verdict.Kind.STOP, Reason.LOW_HEALTH, monitor.tick(s.get(), settings));
         assertVerdict(Verdict.Kind.INVENTORY_FULL, Reason.INVENTORY_FULL, monitor.tick(s.get(), settings));
         assertTrue(monitor.tick(s.get(), settings).none());
+    }
+
+    @Test
+    void outOfAirStopsBeforeLowHealth() {
+        SafetyMonitor monitor = new SafetyMonitor();
+        AiSettings settings = new AiSettings();
+        S s = new S();
+        s.drowning = true;
+        s.health = 4;
+        assertVerdict(Verdict.Kind.STOP, Reason.WATER, monitor.tick(s.get(), settings));
+        assertVerdict(Verdict.Kind.STOP, Reason.LOW_HEALTH, monitor.tick(s.get(), settings));
+        assertTrue(monitor.tick(s.get(), settings).none());
+        s.drowning = false;
+        assertTrue(monitor.tick(s.get(), settings).none());
+        s.drowning = true;
+        assertVerdict(Verdict.Kind.STOP, Reason.WATER, monitor.tick(s.get(), settings));
     }
 
     @Test
