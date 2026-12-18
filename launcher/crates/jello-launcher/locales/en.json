@@ -497,6 +497,7 @@
   "mods.version.unknown": "version unknown",
   "mods.version.unknown_first": "Version unknown",
   "mojang.bad_address": "Mojang pointed at an unexpected address, so the skin was not downloaded.",
+  "mojang.default_skin": "{{name}} uses a default skin, so there is nothing to copy.",
   "mojang.download_failed": "The skin could not be downloaded ({{status}}).",
   "mojang.http": "Mojang answered with an error ({{status}}).",
   "mojang.lookup_failed": "Could not look that player up.",

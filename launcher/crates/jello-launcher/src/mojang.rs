@@ -25,7 +25,7 @@ fn client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(12))
         .user_agent("JelloLauncher")
         .build()
-        .map_err(|e| format!("could not start a network request: {e}"))
+        .map_err(|e| t!("account_skin.request", error = e.to_string()))
 }
 
 fn net_err(e: reqwest::Error) -> String {
@@ -70,7 +70,7 @@ pub async fn fetch_skin(name: &str) -> Result<Fetched, String> {
         .map_err(|_| t!("mojang.skin_info").to_string())?;
     let skin = &textures["textures"]["SKIN"];
     // a player with no custom skin has none listed: the game shows Steve or Alex
-    let url = skin["url"].as_str().ok_or_else(|| format!("{real_name} uses a default skin, so there is nothing to copy."))?;
+    let url = skin["url"].as_str().ok_or_else(|| t!("mojang.default_skin", name = real_name))?;
     let slim = skin["metadata"]["model"] == "slim";
     let url = url.replacen("http://", "https://", 1);
     if !url.starts_with("https://textures.minecraft.net/") {
