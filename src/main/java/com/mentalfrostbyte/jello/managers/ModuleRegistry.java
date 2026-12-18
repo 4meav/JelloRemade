@@ -252,6 +252,7 @@ public final class ModuleRegistry {
 			// B5-COMBAT end
 			// B5-EXTRA begin (beta 5 extra modules; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.EntityCulling());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.RedstoneLens());
 			// B5-EXTRA end
 		}
 
@@ -618,6 +619,7 @@ public final class ModuleRegistry {
 		// B5-COMBAT end
 		// B5-EXTRA begin (beta 5 extra modules; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.EntityCulling());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.RedstoneLens());
 		// B5-EXTRA end
 		// B5-FIXES begin (beta 5 module-fixes lane; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Marker());

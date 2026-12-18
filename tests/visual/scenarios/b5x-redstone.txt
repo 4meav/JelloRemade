@@ -1,6 +1,8 @@
 # Beta 5 extra modules: a small redstone build for the Redstone Lens mockup (lane b5-module-fixes). Run at 960x1080 s2:
 # each half of the mockup board is 960 wide. Rows, near to far: lever, dust, a 3-tick repeater, dust, lit lamp;
 # composter (level 5), comparator, dust 5 to 1; observer, dust, a 1-tick repeater, dust, unlit lamp.
+# Then Redstone Lens on: in Jello 6 and Jello 5, with the HUD hidden (labels stay, the crosshair line goes) and
+# holding stone (nothing).
 mode jello
 mouse 0 0
 world capture
@@ -38,3 +40,21 @@ frames 5
 capture redstone-scene-nohud
 hide-gui false
 frames 5
+enable RedstoneLens
+ui6 style 6
+ticks 5
+frames 10
+capture lens-j6
+hide-gui true
+frames 5
+capture lens-j6-nohud
+hide-gui false
+ui6 style 5
+frames 10
+capture lens-j5
+cmd /item replace entity @s weapon.mainhand with minecraft:stone 1
+ticks 5
+frames 5
+capture lens-stone
+ui6 style 6
+frames 2

@@ -99,7 +99,8 @@
     "ChunkBorders",
     "SpawnProofing",
     "BlockSelection",
-    "HeightLimit"
+    "HeightLimit",
+    "RedstoneLens"
    ]
   },
   "G11": {
