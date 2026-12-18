@@ -390,6 +390,12 @@ public final class AiWords {
     public static String recordTitle(JobRecord record) {
         JobSpec spec = record.spec();
         if (record.outcome() == JobRecord.Outcome.DONE) {
+            AiStatus.Mining mined = record.mining();
+            if (spec instanceof JobSpec.Mine m && mined != null && mined.wanted() > 0 && mined.gained() < mined.wanted()) {
+                // ended short: "2 of 4 iron ore", not "4 iron ore mined"; shortReason says why, on the line under it
+                return t("ai.done.mine_of", "{0} of {1}", mined.gained(), m.label());
+            }
+
             return switch (spec) {
                 case JobSpec.GoTo g -> t("ai.done.goto", "Arrived at {0}", g.label());
                 case JobSpec.GoToBlock g -> t("ai.done.goto", "Arrived at {0}", g.label());
@@ -403,6 +409,13 @@ public final class AiWords {
         }
 
         return jobName(spec);
+    }
+
+    /** Why a mining job that got its count short ended ("No more known iron ore nearby"), or null. */
+    public static @Nullable String shortReason(JobRecord record) {
+        AiStatus.Mining mined = record.mining();
+        return record.outcome() == JobRecord.Outcome.DONE && record.spec() instanceof JobSpec.Mine && mined != null && mined.wanted() > 0
+                && mined.gained() < mined.wanted() ? record.reason() : null;
     }
 
     public static String outcome(JobRecord.Outcome outcome) {

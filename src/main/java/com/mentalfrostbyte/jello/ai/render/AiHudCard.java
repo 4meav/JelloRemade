@@ -165,14 +165,22 @@ public final class AiHudCard {
         if (card.keys()) {
             y += 12;
             List<String[]> keys = new ArrayList<>();
-            keys.add(new String[]{AiKeysText.pause(), status.phase() == AiStatus.Phase.PAUSED ? t("ai.card.resume", "Resume")
-                    : t("ai.card.pause", "Pause")});
+            if (canPause(status)) {
+                keys.add(new String[]{AiKeysText.pause(), status.phase() == AiStatus.Phase.PAUSED ? t("ai.card.resume", "Resume")
+                        : t("ai.card.pause", "Pause")});
+            }
+
             keys.add(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")});
             keys.add(new String[]{AiKeysText.hub(), t("ai.card.hub", "Hub")});
             keyRow(c, PAD_X, y, keys, 0.8F);
         }
 
         c.pop();
+    }
+
+    /** Only keys that work: a flight in the air can't pause (Stop ends it), so N isn't offered then. */
+    static boolean canPause(AiStatus s) {
+        return !(s.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Fly && com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().flying());
     }
 
     /** Board 21's counts: the item and how many of how many, the step and Y, then inventory, tool, torches and food. */

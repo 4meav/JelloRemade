@@ -191,7 +191,7 @@ public final class AiGoToSpotlight extends Ui6Screen {
                 ResourceKey<Level> dim = W2Services.inWorld() ? W2Services.playerDimension() : Level.OVERWORLD;
                 AiGoToScreen.Target t = new AiGoToScreen.Target(name, k.nearest(), dim, true, GoToSources.TEAL, GoToSources.knownWords(k),
                         new JobSpec.GoToBlock(id, name, false));
-                out.add(new Row(AiWords.t("ai.spot.blocks", "Blocks"), name, AiWords.t("ai.spot.nearest", "Nearest · {0}",
+                out.add(new Row(AiWords.t("ai.spot.blocks", "Blocks"), name, AiWords.t("ai.spot.nearest_sub", "Nearest · {0}",
                         GoToSources.knownWords(k)), k.nearest() == null ? "" : AiWords.distance(k.distance()), 0,
                         id.equals("minecraft:water") ? "minecraft:water_bucket" : id, null, null, t, Act.GO));
             }
@@ -354,14 +354,10 @@ public final class AiGoToSpotlight extends Ui6Screen {
         switch (row.act()) {
             case TELL -> TellJello.openWith(this.field.text()); // opens the Hub over this screen, the words typed
             case FLY -> {
-                if (t != null && t.pos() != null) {
-                    StartResult r = ElytraFlight.get().flyTo(t.pos(), t.yKnown(), t.dim(), t.label());
-                    if (r.accepted()) {
-                        com.mentalfrostbyte.jello.ai.render.AiToasts.flightStarted(t.label());
-                        this.minecraft.gui.setScreen(null);
-                    } else {
-                        this.refusal = r.reason();
-                    }
+                // a Jello AI Fly job, taking off where you stand: the queue, the history and the one ending toast see it
+                if (t != null && t.pos() != null && com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions.run(
+                        new JobSpec.Fly(t.pos(), t.dim(), t.yKnown(), t.label(), ElytraFlight.TakeOff.FROM_HERE), false)) {
+                    this.minecraft.gui.setScreen(null);
                 }
             }
             case SAVE -> {
@@ -752,7 +748,7 @@ public final class AiGoToSpotlight extends Ui6Screen {
         float ky = y + 336.0F;
         String[][] keys = flying ? new String[][]{{"Enter", AiWords.t("ai.goto.fly_there", "Fly there")}}
                 : legit ? new String[][]{{"Enter", main}, {"P", look}}
-                : new String[][]{{"Enter", AiWords.t("ai.goto.go", "Go")}, {"Shift Enter", AiWords.t("ai.spot.queue", "Queue")},
+                : new String[][]{{"Enter", AiWords.t("ai.goto.go", "Go")}, {"Shift Enter", AiWords.t("ai.spot.key_queue", "Queue")},
                 {"P", look}};
         float[] kx = legit && !flying ? new float[]{ix, ix + 208.0F} : new float[]{ix, ix + 78.0F, ix + 208.0F};
         for (int k = 0; k < keys.length; k++) {
