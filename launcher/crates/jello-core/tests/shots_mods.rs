@@ -87,7 +87,7 @@ fn mod_list_reads_fabric_mod_json_and_toggles_by_renaming() {
     let mut store = ProfileStore::open(&paths).unwrap();
     store.create("PvP").unwrap();
     let profile = store.update("pvp", |p| p.mods = Sharing::Own).unwrap().clone();
-    let dir = paths.profile_dir("pvp").join("mods");
+    let dir = paths.mods_dir_for(&profile);
     common::write_jar(&dir.join("zeta-1.0.jar"), Some(r#"{"schemaVersion":1,"id":"zeta","name":"Zeta Mod","version":"1.0.3","extra":[1]}"#));
     common::write_jar(&dir.join("alpha.jar.disabled"), Some(r#"{"id":"alpha","version":"2.0"}"#));
     common::write_jar(&dir.join("noinfo.jar"), None);
@@ -132,8 +132,10 @@ fn shared_mods_come_from_the_shared_folder() {
     let store = ProfileStore::open(&paths).unwrap();
     let p = store.selected().clone();
     assert_eq!(p.mods, Sharing::Shared);
-    common::write_jar(&paths.shared_mods_dir().join("shared.jar"), Some(r#"{"id":"shared","name":"S","version":"1"}"#));
-    common::write_jar(&paths.profile_dir("default").join("mods").join("own.jar"), None);
+    common::write_jar(&paths.mods_dir_for(&p).join("shared.jar"), Some(r#"{"id":"shared","name":"S","version":"1"}"#));
+    common::write_jar(&paths.mods_dir_of("default", Sharing::Own, &p.version).join("own.jar"), None);
+    // another Minecraft version's shared folder is not this profile's
+    common::write_jar(&paths.mods_dir_of("default", Sharing::Shared, "26.3").join("old.jar"), None);
     let list = ModList::load(&paths, &p).unwrap();
     assert_eq!(list.user.len(), 1);
     assert_eq!(list.user[0].id.as_deref(), Some("shared"));

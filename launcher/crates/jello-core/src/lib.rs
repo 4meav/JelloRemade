@@ -16,9 +16,11 @@ pub mod runlog;
 pub mod screenshots;
 pub mod settings;
 pub mod skins;
+pub mod version_move;
+pub mod versions;
 
 pub use error::{Error, Result};
-pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, EXCLUSIVE_MODS, ModList, UserMod, excluded_by, jar_icon};
+pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, EXCLUSIVE_MODS, ModList, UserMod, excluded_by, jar_icon, minecraft_dependency};
 pub use paths::Paths;
 pub use plugins::{Choice, ConfigRead, Hold, Incompatible, PendingChanges, PluginApi, PluginMeta, PluginRun, RunState, StateFile};
 pub use profile::{
@@ -34,3 +36,5 @@ pub use settings::{
     UpdateSettings, WhilePlaying, WindowMode,
 };
 pub use skins::{Skin, SkinLibrary, SkinModel};
+pub use version_move::MovePlan;
+pub use versions::{DEFAULT_VERSION, LEGACY_VERSION, MINECRAFT_VERSIONS};

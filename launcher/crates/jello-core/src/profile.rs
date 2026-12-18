@@ -25,10 +25,7 @@ pub const MEMORY_STEP_MB: u32 = 512;
 pub const MEMORY_SUGGEST_MIN_MB: u32 = 4096;
 pub const MEMORY_SUGGEST_MAX_MB: u32 = 8192;
 
-pub const DEFAULT_VERSION: &str = "26.3";
-/// The Minecraft versions Jello can play, newest first: the toolbar's version menu lists these. A new one (26.4) is
-/// added here when Jello supports it.
-pub const MINECRAFT_VERSIONS: &[&str] = &["26.3"];
+pub use crate::versions::{DEFAULT_VERSION, LEGACY_VERSION, MINECRAFT_VERSIONS};
 const NAME_MAX_CHARS: usize = 32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,6 +180,10 @@ impl ProfileStore {
         let mut profiles: Vec<Profile> = Vec::new();
         for raw in &file.profiles {
             let mut p: Profile = tolerant(raw);
+            // saved before profiles had a version: they played the only one there was, and stay on it
+            if raw.get("version").and_then(Value::as_str).is_none_or(|v| v.trim().is_empty()) {
+                p.version = LEGACY_VERSION.to_string();
+            }
             p.normalize();
             if !is_safe_id(&p.id) || profiles.iter().any(|q| q.id == p.id) {
                 continue;
@@ -371,6 +372,38 @@ impl ProfileStore {
         }
         let at = self.index_of(id)? + 1;
         self.profiles.insert(at, copy);
+        self.save()?;
+        Ok(&self.profiles[at])
+    }
+
+    /// "Make a 26.4.1 copy": a profile like `id` on Minecraft `version`, named "<name> <version>", with a new id. It
+    /// is not in the list yet: copy its files first ([`crate::version_move::copy_profile`]), then add it with
+    /// [`insert_after`](Self::insert_after). The original is never changed.
+    pub fn version_copy(&self, id: &str, version: &str) -> Result<Profile> {
+        let src = self.get(id).cloned().ok_or_else(|| Error::NotFound(format!("profile {id}")))?;
+        let keep = NAME_MAX_CHARS.saturating_sub(version.chars().count() + 1).max(1);
+        let base: String = src.name.chars().take(keep).collect();
+        let base = base.trim();
+        let mut name = clean_name(&format!("{base} {version}"))?;
+        let mut n = 2;
+        while self.profiles.iter().any(|p| p.name == name) {
+            let suffix = format!(" {version} {n}");
+            let base: String = base.chars().take(NAME_MAX_CHARS.saturating_sub(suffix.chars().count()).max(1)).collect();
+            name = clean_name(&format!("{}{suffix}", base.trim()))?;
+            n += 1;
+        }
+        Ok(Profile { id: self.fresh_id(&name), name, version: version.to_string(), ..src })
+    }
+
+    /// Add a profile made by [`version_copy`](Self::version_copy) right after `after` (at the end if that one is gone).
+    pub fn insert_after(&mut self, after: &str, mut p: Profile) -> Result<&Profile> {
+        p.normalize();
+        if !is_safe_id(&p.id) || self.profiles.iter().any(|q| q.id == p.id) {
+            return Err(Error::Invalid(format!("profile id {} is taken", p.id)));
+        }
+        self.ensure_dirs(&p)?;
+        let at = self.index_of(after).map_or(self.profiles.len(), |i| i + 1);
+        self.profiles.insert(at, p);
         self.save()?;
         Ok(&self.profiles[at])
     }

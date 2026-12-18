@@ -112,7 +112,7 @@ fn duplicate_copies_options_and_own_folders_only() {
         })
         .unwrap();
     store.set_builtin_mod("pvp", "sodium", false).unwrap();
-    common::write_jar(&paths.profile_dir("pvp").join("mods").join("a.jar"), None);
+    common::write_jar(&paths.mods_dir_for(store.get("pvp").unwrap()).join("a.jar"), None);
     std::fs::write(paths.profile_dir("pvp").join("options.txt"), "fov:90").unwrap();
     std::fs::create_dir_all(paths.profile_dir("pvp").join("saves").join("w")).unwrap();
 
@@ -122,7 +122,7 @@ fn duplicate_copies_options_and_own_folders_only() {
     assert_eq!(copy.client, Client::JelloLegit);
     assert_eq!(copy.memory_mb, Some(4096));
     assert!(!copy.builtin_enabled("sodium"));
-    assert!(paths.profile_dir("pvp-copy").join("mods").join("a.jar").is_file());
+    assert!(paths.mods_dir_for(&copy).join("a.jar").is_file());
     assert_eq!(std::fs::read_to_string(paths.profile_dir("pvp-copy").join("options.txt")).unwrap(), "fov:90");
     assert!(!paths.profile_dir("pvp-copy").join("saves").exists());
     // Placed right after the original.
