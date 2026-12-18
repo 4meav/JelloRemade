@@ -68,14 +68,38 @@ public final class AnthropicModel implements TellModel {
             throw TellFailure.noKey();
         }
         TellModels.Model model = TellModels.orDefault(modelId);
+        return this.post(key, model, fallback -> TellRequest.json(TellRequest.body(model, userMessage, fallback)), null);
+    }
+
+    @Override
+    public ModelReply call(@Nullable String key, String modelId, ModelCall call) throws TellFailure, InterruptedException {
+        if (key == null || key.isEmpty()) {
+            throw TellFailure.noKey();
+        }
+        TellModels.Model model = TellModels.orDefault(modelId);
+        if (call.onText() == null) {
+            return this.post(key, model, fallback -> TellRequest.json(call.anthropicBody(model, fallback)), null);
+        }
+        StreamedReply streamed = new StreamedReply(true, call.onText());
+        return this.post(key, model, fallback -> {
+            com.google.gson.JsonObject body = call.anthropicBody(model, fallback);
+            body.addProperty("stream", true);
+            return TellRequest.json(body);
+        }, streamed);
+    }
+
+    /** One POST with the retries in the class comment; {@code body} builds the request with or without the fallback. */
+    private ModelReply post(String key, TellModels.Model model, java.util.function.Function<Boolean, String> body,
+                            @Nullable StreamedReply streamed) throws TellFailure, InterruptedException {
         boolean withFallback = this.fallback.getAsBoolean() && model.refusalFallback();
         boolean retried = false;
         while (true) {
-            Transport.Response response = this.exchange("POST", MESSAGES, headers(key, withFallback),
-                    TellRequest.json(TellRequest.body(model, userMessage, withFallback)));
+            Transport.Response response = streamed == null
+                    ? this.exchange("POST", MESSAGES, headers(key, withFallback), body.apply(withFallback))
+                    : this.exchangeStreamed(headers(key, withFallback), body.apply(withFallback), streamed);
             int status = response.status();
             if (status == 200) {
-                return parse(response.body(), model);
+                return streamed == null ? parse(response.body(), model) : streamed.reply(model.id(), SERVICE);
             }
             if (!retried) {
                 if (status == 400 && withFallback) {
@@ -118,6 +142,18 @@ public final class AnthropicModel implements TellModel {
             throws TellFailure, InterruptedException {
         try {
             return this.transport.send(method, uri, headers, body);
+        } catch (HttpTimeoutException e) {
+            throw TellFailure.timeout(SERVICE);
+        } catch (IOException e) {
+            throw TellFailure.offline(SERVICE);
+        }
+    }
+
+    /** Writing a script takes longer than a plan: two minutes for the answer to start. */
+    private Transport.Response exchangeStreamed(Map<String, String> headers, String body, StreamedReply streamed)
+            throws TellFailure, InterruptedException {
+        try {
+            return this.transport.stream("POST", MESSAGES, headers, body, java.time.Duration.ofSeconds(120), streamed::line);
         } catch (HttpTimeoutException e) {
             throw TellFailure.timeout(SERVICE);
         } catch (IOException e) {

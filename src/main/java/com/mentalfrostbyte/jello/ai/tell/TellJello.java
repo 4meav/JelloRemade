@@ -74,6 +74,8 @@ public final class TellJello {
     private final Executor client;
 
     private boolean sending;
+    /** Guards the session's request count and cost: Build a module counts from its own thread. */
+    private final Object costLock = new Object();
     private int sessionRequests;
     private int sessionUnpriced;
     private double sessionCost;
@@ -198,23 +200,29 @@ public final class TellJello {
 
     /** Requests answered this session. */
     public int sessionRequests() {
-        return this.sessionRequests;
+        synchronized (this.costLock) {
+            return this.sessionRequests;
+        }
     }
 
     /** Requests this session whose cost is unknown (an OpenAI-compatible service without prices). */
     public int sessionUnpriced() {
-        return this.sessionUnpriced;
+        synchronized (this.costLock) {
+            return this.sessionUnpriced;
+        }
     }
 
     /** Dollars this game session ("about"); what the spending cap counts. Unknown costs count 0. */
     public double sessionCost() {
-        return this.sessionCost;
+        synchronized (this.costLock) {
+            return this.sessionCost;
+        }
     }
 
     /** True when the provider costs money, there is a cap, and this session has reached it (PLAN.md 15.4). */
     public boolean capReached() {
         Double cap = this.settings.spendCap();
-        return this.provider().paid() && cap != null && this.sessionCost >= cap;
+        return this.provider().paid() && cap != null && this.sessionCost() >= cap;
     }
 
     /** "$1.00", or "No cap". */
@@ -299,17 +307,74 @@ public final class TellJello {
             TellModels.Model known = TellModels.byId(served);
             served = (known != null ? known : TellModels.orDefault(asked)).id();
         }
-        this.sessionRequests++;
-        this.sessionCost += cost.dollars();
-        if (!cost.known()) {
-            this.sessionUnpriced++;
-        }
+        this.count(cost);
 
         JelloAi ai = this.ai.get();
         TellParser.Result parsed = new TellParser(this.world, ai).parse(reply);
         List<TellCard> cards = TellChecker.check(parsed.drafts(), ai);
         done.accept(new Answer(new TellPlan(text, cards, parsed.mode(), parsed.notUnderstood(), parsed.leftOut(),
                 provider, served, reply.usage(), cost), null));
+    }
+
+    private void count(TellModels.Cost cost) {
+        synchronized (this.costLock) {
+            this.sessionRequests++;
+            this.sessionCost += cost.dollars();
+            if (!cost.known()) {
+                this.sessionUnpriced++;
+            }
+        }
+    }
+
+    // ---- Other features' calls (Build a module) ----------------------------------------------------------------
+
+    /** What came of {@link #call}: the answer, what it cost, and who answered. */
+    public record Called(ModelReply reply, TellModels.Cost cost, TellProvider provider, String model) {
+    }
+
+    /**
+     * Why a {@link #call} can't go out now: Tell Jello off, no key, no model picked, or the spending cap reached; null
+     * when it can. Any thread.
+     */
+    public @Nullable TellFailure callBlocked() {
+        if (!this.settings.enabled()) {
+            return TellFailure.off();
+        }
+        TellProvider provider = this.provider();
+        if (provider.needsKey() && this.key(provider) == null) {
+            return TellFailure.noKey();
+        }
+        if (!this.models.containsKey(provider) || this.settings.modelId().isBlank()) {
+            return TellFailure.noModel();
+        }
+        if (this.capReached()) {
+            return TellFailure.capReached(capText(this.settings.spendCap()));
+        }
+        return null;
+    }
+
+    /**
+     * Sends {@code call} through the provider, key and model picked for Tell Jello, and counts its cost toward this
+     * session's spending cap like the box's requests. Blocks: call it on a worker thread, never the client thread.
+     */
+    public Called call(ModelCall call) throws TellFailure, InterruptedException {
+        TellFailure blocked = this.callBlocked();
+        if (blocked != null) {
+            throw blocked;
+        }
+        TellProvider provider = this.provider();
+        TellModel model = this.models.get(provider);
+        String modelId = this.settings.modelId();
+        ModelReply reply;
+        try {
+            reply = model.call(this.key(provider), modelId, call);
+        } catch (RuntimeException e) {
+            LOG.warn("Jello AI request failed: {}", e.getClass().getSimpleName());
+            throw TellFailure.unreadable();
+        }
+        TellModels.Cost cost = TellModels.cost(provider, reply.model(), modelId, reply.usage(), this.settings);
+        this.count(cost);
+        return new Called(reply, cost, provider, reply.model().isBlank() ? modelId : reply.model());
     }
 
     // ---- Clicks ------------------------------------------------------------------------------------------------
