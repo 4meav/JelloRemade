@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.Minecraft;
@@ -320,7 +321,7 @@ final class AiAtlas {
                 case FAILED -> new Strip(false, chip, "", t("ai.atlas.no_path", "No path there"), "", -1, Style.danger(), "", false, false);
                 default -> new Strip(false, chip,
                         preview.planMillis() >= 0 ? t("ai.atlas.planned_in", "Planned in {0} s",
-                                String.format(Locale.ROOT, "%.2f", preview.planMillis() / 1000.0)) : "",
+                                JelloNumbers.decimal(preview.planMillis() / 1000.0, 2)) : "",
                         t("ai.atlas.ready", "Ready to go"), join(AiWords.distance(preview.distance()), AiWords.eta(preview.etaTicks())), -1,
                         Style.accent(), "", true, false);
             };

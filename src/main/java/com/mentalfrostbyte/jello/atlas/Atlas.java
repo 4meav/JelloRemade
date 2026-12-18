@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.atlas.party.DemoPartyFeed;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
@@ -224,7 +225,7 @@ public final class Atlas {
         this.saveSettings();
         Client.getInstance().notificationManager.send(JelloText.t("atlas.storage.notice.title", "Atlas maps pass 1 GB"),
                 JelloText.t("atlas.storage.notice.body", "{0} on this computer. Storage in the Atlas shows each world.",
-                        String.format(java.util.Locale.ROOT, "%.1f GB", total / 1.0E9)));
+                        JelloNumbers.decimal(total / 1.0E9, 1) + " GB"));
     }
 
     /** Whether caves are kept at chunk ({@code x}, {@code z}): Storage's "Keep caves". */

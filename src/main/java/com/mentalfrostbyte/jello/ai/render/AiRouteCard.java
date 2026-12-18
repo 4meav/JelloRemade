@@ -14,13 +14,13 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
 
@@ -118,7 +118,7 @@ public final class AiRouteCard {
 
     /** How long it has been planning ("1.2 s"); nothing while it waits on something, as that isn't planning time. */
     static String planningTime(AiStatus s, long now) {
-        return s.message() == null && s.startedAtMs() > 0 ? String.format(Locale.ROOT, "%.1f s", (now - s.startedAtMs()) / 1000.0) : "";
+        return s.message() == null && s.startedAtMs() > 0 ? JelloNumbers.decimal((now - s.startedAtMs()) / 1000.0, 1) + " s" : "";
     }
 
     private static Model build(JelloAi ai, AiStatus s, RouteView view, boolean ribbon, long now) {
