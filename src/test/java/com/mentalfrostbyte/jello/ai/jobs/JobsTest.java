@@ -1,12 +1,14 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
 import com.mentalfrostbyte.jello.ai.api.AiStatus.Stuck.Attempt;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Origin;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.NavReader;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
@@ -14,6 +16,8 @@ import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.plan.TestWorld;
 import com.mentalfrostbyte.jello.ai.world.Nav;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -39,6 +43,41 @@ class JobsTest {
 
     private static PathStep walk(long from, long to) {
         return step(from, to, MoveKind.WALK, new long[0], new long[0]);
+    }
+
+    @Test
+    void aJobWaitsWhileAStoppedFlightLands() {
+        boolean[] inAir = {true};
+        ElytraFlight landing = new ElytraFlight() {
+            @Override
+            public boolean ready() {
+                return true;
+            }
+
+            @Override
+            public String unavailableReason() {
+                return null;
+            }
+
+            @Override
+            public StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label) {
+                return StartResult.refused("no");
+            }
+
+            @Override
+            public boolean flying() {
+                return inAir[0];
+            }
+
+            @Override
+            public void stop() {
+            }
+        };
+        assertTrue(JelloAiEngine.waitsForLanding(landing, false), "a walk behind a landing flight waits");
+        assertFalse(JelloAiEngine.waitsForLanding(landing, true), "the job that took off flies its own flight");
+        inAir[0] = false;
+        assertFalse(JelloAiEngine.waitsForLanding(landing, false), "on touchdown the walk starts");
+        assertFalse(JelloAiEngine.waitsForLanding(ElytraFlight.IDLE, false), "no autopilot, no wait");
     }
 
     @Test
