@@ -1,14 +1,27 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import net.minecraft.locale.Language;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 
 /** Names and tints of biomes for the map. */
 final class Biomes {
     private Biomes() {
     }
 
-    /** "minecraft:cherry_grove" as "Cherry Grove". */
+    /**
+     * "minecraft:cherry_grove" as Minecraft names it in the game's language ("Cherry Grove", "Kirschblütenhain"); a
+     * biome with no translation (modded) by its id, "Cherry Grove".
+     */
     static String name(String id) {
+        Identifier key = Identifier.tryParse(id);
+        String plain = plain(id);
+        return key != null ? Language.getInstance().getOrDefault(Util.makeDescriptionId("biome", key), plain) : plain;
+    }
+
+    /** The id as words: "minecraft:cherry_grove" as "Cherry Grove". */
+    static String plain(String id) {
         String path = id.substring(id.indexOf(':') + 1);
         StringBuilder out = new StringBuilder();
         for (String word : path.split("_")) {
