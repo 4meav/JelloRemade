@@ -42,7 +42,15 @@ public final class PingFeed implements HudColumn.Member {
     private static final float FADE_MILLIS = 600.0F;
     private static final float PLACEHOLDER_H = 72.0F;
 
+    /** When the feed last drew, so edge arrows can keep clear of it. */
+    private static long drawnAt;
+
     private PingFeed() {
+    }
+
+    /** True while the feed is on screen. */
+    public static boolean shownNow() {
+        return System.currentTimeMillis() - drawnAt < 500L;
     }
 
     public static void register() {
@@ -137,6 +145,9 @@ public final class PingFeed implements HudColumn.Member {
                 placeholder(c, x, y);
             } else {
                 draw(c, rows, x, y);
+                if (layout.shown()) {
+                    drawnAt = System.currentTimeMillis();
+                }
             }
             c.pop();
         }

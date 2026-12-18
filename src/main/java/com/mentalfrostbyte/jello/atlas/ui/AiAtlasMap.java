@@ -3,6 +3,8 @@ package com.mentalfrostbyte.jello.atlas.ui;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.render.AiRoute;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import net.minecraft.client.Minecraft;
@@ -56,22 +58,33 @@ final class AiAtlasMap {
         return route.state() != RouteView.State.NONE && (route.dimension() == null || route.dimension().equals(screen.dim));
     }
 
+    /**
+     * The route in the chosen Path look (round 2 boards {@code r2-w-*-7-atlas}): Waymarks has a white casing with blue
+     * dots ahead, a chevron every 34 px toward the goal and a numbered badge per move (the numbers the world signs and Go
+     * to use); Ribbon has a glowing line ahead, mint and coral diamonds where its jobs are and the time every 30 s of
+     * the trip. Both grey the walked part and bead the rough part past the loaded chunks.
+     */
     private static void route(Paint p, MapPane map, RouteView r, boolean preview, float x, float y, float w, float h) {
         List<BlockPos> path = r.path();
+        boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
         int index = preview || path.isEmpty() ? 0 : Math.max(0, Math.min(r.index(), path.size() - 1));
         if (index > 0) {
             float[][] walked = points(map, path.subList(0, index + 1));
             int n = walked[0].length;
             p.polyline(walked[0], walked[1], n, 6, Style.card(0.6F), 0, 0);
-            p.polyline(walked[0], walked[1], n, 4, Style.accentMuted(), 0, 0);
+            p.polyline(walked[0], walked[1], n, 4, Style.wash(0.45F), 0, 0);
         }
 
         float[][] ahead = points(map, path.subList(index, path.size()));
         int n = ahead[0].length;
         if (n >= 2) {
-            p.polyline(ahead[0], ahead[1], n, 11, Style.accent(0.24F), 0, 0);
-            p.polyline(ahead[0], ahead[1], n, 7, Style.card(0.95F), 0, 0);
-            p.polyline(ahead[0], ahead[1], n, 4.5F, Style.accent(), 0, 0);
+            if (ribbon) {
+                p.polyline(ahead[0], ahead[1], n, 12, Style.accent(0.22F), 0, 0);
+                p.polyline(ahead[0], ahead[1], n, 3.5F, Style.accent(), 0, 0);
+            } else {
+                p.polyline(ahead[0], ahead[1], n, 9, Ui6Color.withAlpha(0xFFFFFFFF, 0.95F), 0, 0);
+                along(p, ahead[0], ahead[1], n, x, y, w, h);
+            }
         }
 
         List<BlockPos> rough = r.rough();
@@ -85,7 +98,7 @@ final class AiAtlasMap {
             float[][] d = points(map, dotted);
             dots(p, d[0], d[1], d[0].length, x, y, w, h);
             boundary(p, map, rough.getFirst(), x, y, w, h);
-            if (preview && r.etaTicks() > 0 && path.size() >= 2) {
+            if (preview && r.etaTicks() > 0 && path.size() >= 2 && r.detail().isEmpty()) {
                 // the time the block-by-block part takes, on its middle
                 double planned = length(path);
                 double total = planned + length(dotted);
@@ -95,23 +108,102 @@ final class AiAtlasMap {
             }
         }
 
-        marks(p, map, r.toPlace(), false);
-        marks(p, map, r.toBreak(), true);
-        if (r.toPlace().size() >= 3) {
-            double sx = 0;
-            double sz = 0;
-            for (BlockPos b : r.toPlace()) {
-                sx += b.getX() + 0.5;
-                sz += b.getZ() + 0.5;
+        if (path.size() > 1) {
+            AiRoute route = AiRoute.of(r);
+            if (ribbon) {
+                times(p, map, route, r, index);
+                for (AiRoute.Move m : route.moves) {
+                    if (m.kind().work() && m.end() > index) {
+                        float px = map.sx(route.x(m.node()));
+                        float py = map.sy(route.z(m.node()));
+                        p.polygon(new float[]{px, px + 8, px, px - 8}, new float[]{py - 8, py, py + 8, py}, 4, Style.card(0.95F));
+                        p.polygon(new float[]{px, px + 6, px, px - 6}, new float[]{py - 6, py, py + 6, py}, 4, m.color());
+                        AiAtlas.tag(p, m.name() + (m.kind() == AiRoute.Kind.BRIDGE || m.kind() == AiRoute.Kind.BREAK ? " · " + m.size() : ""),
+                                px, py + 22);
+                    }
+                }
+            } else {
+                int number = 0;
+                for (AiRoute.Move m : route.moves) {
+                    if (m.node() >= index || m.kind().job() && m.end() > index) {
+                        badge(p, map.sx(route.x(m.node())), map.sy(route.z(m.node())), m, ++number);
+                    }
+                }
             }
-
-            int count = r.toPlace().size();
-            AiAtlas.tag(p, AiAtlas.t("ai.atlas.bridge", "Bridge"), map.sx(sx / count), map.sy(sz / count) + 24);
         }
 
         BlockPos goal = r.goal() != null ? r.goal() : !rough.isEmpty() ? rough.getLast() : path.isEmpty() ? null : path.getLast();
         if (goal != null) {
-            pin(p, map.sx(goal.getX() + 0.5), map.sy(goal.getZ() + 0.5));
+            float gx = map.sx(goal.getX() + 0.5);
+            float gy = map.sy(goal.getZ() + 0.5);
+            pin(p, gx, gy);
+            JelloAi ai = JelloAi.get();
+            com.mentalfrostbyte.jello.ai.api.JobSpec spec = preview ? ai.previewSpec() : ai.status().job();
+            if (spec != null) {
+                double left = preview ? r.distance() : ai.status().distanceLeft();
+                AiAtlas.tag(p, AiAtlas.join(spec.label(), left >= 0 ? AiWords.distance(left) : ""), gx, gy - 46);
+            }
+        }
+    }
+
+    /** A move's badge: its colour, a white edge, its number counted from the next move (1). */
+    static void badge(Paint p, float cx, float cy, AiRoute.Move m, int number) {
+        p.circle(cx, cy, 9.5F, Style.card());
+        p.circle(cx, cy, 8.0F, m.color());
+        p.mid(Integer.toString(number), cx, cy, 10, 0xFFFFFFFF, Paint.Weight.MEDIUM, com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas.Align.CENTER);
+    }
+
+    /** Waymarks on the map: blue dots along the casing every 7 px and a chevron every 34 px, pointing to the goal. */
+    private static void along(Paint p, float[] xs, float[] ys, int n, float x, float y, float w, float h) {
+        float carry = 0;
+        float sinceChevron = 17;
+        for (int i = 1; i < n; i++) {
+            float dx = xs[i] - xs[i - 1];
+            float dy = ys[i] - ys[i - 1];
+            float len = (float) Math.hypot(dx, dy);
+            if (len < 1.0E-3F) {
+                continue;
+            }
+
+            float ux = dx / len;
+            float uy = dy / len;
+            float t = carry;
+            for (; t <= len; t += 7) {
+                float px = xs[i - 1] + ux * t;
+                float py = ys[i - 1] + uy * t;
+                sinceChevron += 7;
+                if (px < x - 8 || px > x + w + 8 || py < y - 8 || py > y + h + 8) {
+                    continue;
+                }
+
+                if (sinceChevron >= 34) {
+                    sinceChevron = 0;
+                    p.polyline(new float[]{px - ux * 3 - uy * 3.5F, px + ux * 1.5F, px - ux * 3 + uy * 3.5F},
+                            new float[]{py - uy * 3 + ux * 3.5F, py + uy * 1.5F, py - uy * 3 - ux * 3.5F}, 3, 2.2F, Style.accent(), 0, 0);
+                } else {
+                    p.circle(px, py, 2.0F, Style.accent());
+                }
+            }
+
+            carry = t - len;
+        }
+    }
+
+    /** Ribbon on the map: the time every 30 s of the trip, from the engine's time per node. */
+    private static void times(Paint p, MapPane map, AiRoute route, RouteView r, int index) {
+        if (r.detail().isEmpty() || r.detail().size() != route.n) {
+            return;
+        }
+
+        float from = r.detail().ticksAt(index);
+        int last = (int) (from / 600.0F);
+        for (int i = index + 1; i < route.n; i++) {
+            int step = (int) (r.detail().ticksAt(i) / 600.0F);
+            if (step > last) {
+                last = step;
+                AiAtlas.chip(p, AiWords.clock((long) ((r.detail().ticksAt(i) - from) * 50.0F)), map.sx(route.x(i)), map.sy(route.z(i)) - 14,
+                        Style.accent(), Style.onAccent());
+            }
         }
     }
 
@@ -227,35 +319,6 @@ final class AiAtlasMap {
         }
 
         AiAtlas.tag(p, label, lx, ly);
-    }
-
-    /** Red diamonds for blocks to break, green squares for blocks to place, one every few pixels. */
-    private static void marks(Paint p, MapPane map, List<BlockPos> blocks, boolean breaking) {
-        List<float[]> drawn = new ArrayList<>();
-        for (BlockPos b : blocks) {
-            float px = map.sx(b.getX() + 0.5);
-            float py = map.sy(b.getZ() + 0.5);
-            boolean near = false;
-            for (float[] d : drawn) {
-                if (Math.hypot(d[0] - px, d[1] - py) < 7) {
-                    near = true;
-                    break;
-                }
-            }
-
-            if (near) {
-                continue;
-            }
-
-            drawn.add(new float[]{px, py});
-            if (breaking) {
-                p.polygon(new float[]{px, px + 7, px, px - 7}, new float[]{py - 7, py, py + 7, py}, 4, Style.card(0.95F));
-                p.polygon(new float[]{px, px + 5, px, px - 5}, new float[]{py - 5, py, py + 5, py}, 4, Style.danger());
-            } else {
-                p.round(px - 5.5F, py - 5.5F, 11, 11, 2, Style.card(0.95F));
-                p.round(px - 4, py - 4, 8, 8, 1.5F, Style.success());
-            }
-        }
     }
 
     /** The goal: a pin standing on the spot. */

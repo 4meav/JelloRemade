@@ -46,9 +46,10 @@ public final class AiHudWords {
      * @param miningBlock draw the mining counts block (board 21) instead of {@code facts}
      * @param footnote    a small last line ("Jello Legit · this server bans bots"), or null
      * @param keys        draw the Pause / Stop / Hub keys
+     * @param route       a walking job (or one just arrived): {@link AiRouteCard} draws it in the chosen Path look
      */
     public record Card(Tone tone, String status, String title, String sub, float fraction, String facts, boolean miningBlock,
-                       @Nullable String footnote, boolean keys) {
+                       @Nullable String footnote, boolean keys, boolean route) {
     }
 
     /** One button of a toast; {@code key} is the letter that picks it with no screen open, "" for none. */
@@ -76,7 +77,8 @@ public final class AiHudWords {
                 case FAILED -> t("ai.card.failed_at", "failed {0}", at);
             };
             return new Card(Tone.ACCENT, t("ai.phase.idle", "Idle"), t("ai.card.nothing", "Nothing running"),
-                    t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), -1.0F, "", false, null, false);
+                    t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), -1.0F, "", false, null, false,
+                    r.outcome() == JobRecord.Outcome.DONE && walks(r.spec()));
         }
 
         JobSpec job = s.job();
@@ -109,7 +111,7 @@ public final class AiHudWords {
         }
 
         return new Card(tone, status, title, sub(s, job, route), fraction(s, job, route), block ? "" : facts(s, job), block,
-                footnote, true);
+                footnote, true, walks(job) && !block);
     }
 
     /** Walking jobs: the ones "Can’t reach" and "Guiding to" read right for. */

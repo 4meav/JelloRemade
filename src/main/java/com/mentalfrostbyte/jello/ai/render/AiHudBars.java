@@ -91,7 +91,20 @@ public final class AiHudBars {
             float relative = relativeYaw(eye, aim, mc.gameRenderer.mainCamera().yRot());
             BlockPos goal = ai.route().goal();
             double left = s.distanceLeft() >= 0 ? s.distanceLeft() : goal != null ? Math.sqrt(mc.player.blockPosition().distSqr(goal)) : -1;
-            String words = left >= 0 ? AiHudWords.turn(relative) + " · " + AiWords.distance(left) : AiHudWords.turn(relative);
+            String said = left >= 0 ? AiHudWords.turn(relative) + " · " + AiWords.distance(left) : AiHudWords.turn(relative);
+            RouteView view = ai.route();
+            if (view.path().size() > 1) {
+                // round 2: the next turn worked out from the path, "Bear left in 19 m"
+                AiRoute route = AiRoute.of(view);
+                int index = Math.max(0, Math.min(view.index(), view.path().size() - 1));
+                AiRoute.Move turn = AiWaymarks.nextTurn(route, index);
+                double to = turn != null ? route.along(turn.node()) - AiWorld.progress(route, index, mc.player.position(), false) : -1;
+                if (turn != null && to >= 0 && to < 300) {
+                    said = t("ai.guide.in", "{0} in {1}", turn.words(), AiWords.distance(to));
+                }
+            }
+
+            String words = said;
             Permission walk = ai.permission(Permission.Activity.WALK);
             String server = walk.value() == Permission.Value.GUIDE_ONLY
                     ? (walk.server() != null ? walk.server() + " · " : "") + t("ai.guide.only", "guide only") : "";
