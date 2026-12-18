@@ -83,15 +83,19 @@ public class Resources {
     public static Texture sigmaLigmaPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/sigma.png");
     /** Jello Legit's button on the mode-select screen (took Classic's place); made from jello.png. */
     public static Texture legitPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/legit.png");
+    // The mode-select cards' art with the baked labels cleared (lane b5-splash): the screen draws the labels live. The
+    // three originals above stay as they were.
+    public static Texture noaddonsArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/noaddons-art.png");
+    public static Texture legitArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/legit-art.png");
+    public static Texture jelloArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/jello-art.png");
     public static Texture searchPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/search.png");
     public static Texture optionsPNG1 = loadTexture("com/mentalfrostbyte/gui/resources/jello/options.png");
     public static Texture dvdPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/dvd.png");
     public static Texture foregroundPNG = loadTexture("com/mentalfrostbyte/gui/resources/background/foreground.png");
     public static Texture backgroundPNG = loadTexture("com/mentalfrostbyte/gui/resources/background/background.png");
     public static Texture middlePNG = loadTexture("com/mentalfrostbyte/gui/resources/background/middle.png");
-    public static Texture youtubePNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/youtube.png");
-    public static Texture guildedPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/guilded.png");
-    public static Texture redditPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/reddit.png");
+    /** The mode screen's social row (youtube.png, reddit.png and guilded.png stay in the jar, unused). */
+    public static Texture githubPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/github.png");
     public static Texture panoramaPNG = createScaledAndProcessedTexture1("com/mentalfrostbyte/gui/resources/background/panorama5.png", 0.25F, 30);
 
 	public static Texture singlePlayer = loadTexture("com/mentalfrostbyte/gui/resources/sigma/uglygui/singleplayer.png");
