@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.proxy",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ConnectScreenThreadProxyMixin",
+		"ConnectionProxyMixin",
+		"ServerNameResolverAccessor",
+		"ServerStatusPingerProxyMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
