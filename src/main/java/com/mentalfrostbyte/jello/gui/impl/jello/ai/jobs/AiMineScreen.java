@@ -339,7 +339,7 @@ public final class AiMineScreen extends AiScreen {
             String text = o.key().equals("debris")
                     ? AiWords.t("ai.mine.where_debris", "Ancient debris sits in the Nether between Y 8 and 119, most near 15. Jello digs a safe staircase to that height first.")
                     : AiWords.t("ai.mine.where", "{0} sit between Y {1} and {2}, most near {3}. If you are higher, Jello digs a safe staircase down first and starts the branches there.",
-                    this.dropName(), AiWords.num(o.minY()), AiWords.num(o.maxY()), AiWords.num(o.bestY()));
+                    this.dropName(), AiWords.coord(o.minY()), AiWords.coord(o.maxY()), AiWords.coord(o.bestY()));
             float th = AiKit.paraHeight(ui, text, 428.0F, 13.0F, 19.0F, 3, AiLook.ui());
             AiKit.para(ui, text, x + 60.0F, iy + (84.0F - th) * 0.5F, 428.0F, 13.0F, 19.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 3, AiLook.ui());
         }
@@ -390,9 +390,9 @@ public final class AiMineScreen extends AiScreen {
         if (dig) {
             Ore o = this.ore();
             this.option(ui, ox, py, 360.0F, AiWords.t("ai.mine.y", "Y level"), o != null
-                    ? AiWords.t("ai.mine.y_best", "{0} is best for {1}", AiWords.num(o.bestY()), this.dropName().toLowerCase(Locale.ROOT))
+                    ? AiWords.t("ai.mine.y_best", "{0} is best for {1}", AiWords.coord(o.bestY()), this.dropName().toLowerCase(Locale.ROOT))
                     : AiWords.t("ai.mine.y_sub", "Where the tunnel runs"));
-            this.y = AiKit.stepper(ui, "y", sx, py + 6.0F, this.y, -64, 320, AiWords.num(this.y));
+            this.y = AiKit.stepper(ui, "y", sx, py + 6.0F, this.y, -64, 320, AiWords.coord(this.y));
         }
 
         switch (this.pattern) {

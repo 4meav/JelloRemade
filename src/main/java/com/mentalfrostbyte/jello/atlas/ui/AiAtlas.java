@@ -346,7 +346,7 @@ final class AiAtlas {
         if (m != null) {
             value = AiWords.num(m.gained()) + (m.wanted() > 0 ? " / " + AiWords.num(m.wanted()) : "");
             String how = job instanceof JobSpec.Mine mine ? AiWords.pattern(mine.pattern()) : AiWords.jobName(job);
-            foot = join(how, "Y " + AiWords.num(m.y()), AiWords.clock(System.currentTimeMillis() - s.startedAtMs()));
+            foot = join(how, "Y " + AiWords.coord(m.y()), AiWords.clock(System.currentTimeMillis() - s.startedAtMs()));
         } else {
             value = s.distanceLeft() >= 0 ? AiWords.distance(s.distanceLeft()) : "";
             foot = join(AiWords.step(s.stepKind(), s.step(), s.steps()),

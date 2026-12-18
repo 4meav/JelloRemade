@@ -128,7 +128,7 @@ final class AiAreaView extends View {
             float cy = y + 73 + i * 22.5F;
             p.circle(x + 23, cy, 4, i == 0 ? Style.accent() : Style.warning());
             p.mid(corners[i], x + 34, cy, 13, Style.ink(), Paint.Weight.LIGHT);
-            p.mid(t("ai.atlas.xz", "X {0} · Z {1}", AiWords.num(at[i][0]), AiWords.num(at[i][1])), x + 96, cy, 13, Style.ink2(),
+            p.mid(t("ai.atlas.xz", "X {0} · Z {1}", AiWords.coord(at[i][0]), AiWords.coord(at[i][1])), x + 96, cy, 13, Style.ink2(),
                     Paint.Weight.LIGHT);
         }
 
