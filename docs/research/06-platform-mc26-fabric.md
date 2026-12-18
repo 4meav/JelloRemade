@@ -6,6 +6,11 @@ Research date: 2026-12-11. Every version number below was read from a primary so
 
 ## DECISION SUMMARY
 
+> **Update 2026-12-17 (Jello 6.0 beta 5):** the client was built on 26.3 first and now builds on **26.4.1**
+> (protocol 779) with Fabric API **0.169.5+26.4.1**, Loader 0.20.1, Loom 1.19-SNAPSHOT and Gradle 9.8.2. ViaFabricPlus
+> 5.2.0 is a 26.4-only release; nothing is released for 26.4.1 yet. What changed from 26.3 is in
+> `docs/PORTING_GUIDE.md`, section "Minecraft 26.4.1". The rows below are the 2026-12-11 research as it was.
+
 | Item | Decision | Evidence |
 |---|---|---|
 | Target MC | **26.4** ("Deep Freeze", released 2026-12-08). Let `"minecraft": "~26.4"` also accept the coming 26.4.1 hotfix (RC1 shipped 2026-12-10). | Mojang manifest `latest.release = 26.4` |

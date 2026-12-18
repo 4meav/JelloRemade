@@ -265,6 +265,7 @@ impl Launcher {
         };
         let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
         let mut settings = Settings::load(&base);
+        jello_core::i18n::set_language(&settings.general.language);
         // a beta build starts on Beta until the user picks a channel
         settings.updates.follow_build(crate::updater::VERSION);
         // in the one folder, profiles always live in <folder>\profiles (a move brought the others in)
@@ -1043,6 +1044,7 @@ impl App for Launcher {
     }
 
     fn frame(&mut self, ui: &mut Ui) {
+        crate::screens::language::sync(ui);
         if !self.motion_applied {
             self.motion_applied = true;
             ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);

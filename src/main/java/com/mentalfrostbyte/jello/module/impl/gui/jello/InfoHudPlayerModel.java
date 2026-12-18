@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Info HUD's player model, redesign 4 (approved by the user; no heading ring or heading text). New in the port: 1.16
@@ -301,7 +302,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
                 continue;
             }
 
-            float fraction = Mth.clamp(1.0F - (float) stack.getDamageValue() / stack.getMaxDamage(), 0.0F, 1.0F);
+            float fraction = MthCompat.clamp(1.0F - (float) stack.getDamageValue() / stack.getMaxDamage(), 0.0F, 1.0F);
             int color = fraction < 0.15F ? RED : fraction < 0.30F ? ORANGE : WHITE;
             float lower = crouching ? BAR_SPANS[i][2] : 0.0F;
             float bottom = FLOOR_Y - (BAR_SPANS[i][0] - lower) * SCALE;

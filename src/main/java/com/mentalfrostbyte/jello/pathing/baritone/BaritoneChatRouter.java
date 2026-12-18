@@ -82,7 +82,7 @@ final class BaritoneChatRouter {
     private static boolean isError(Component message) {
         TextColor red = TextColor.fromLegacyFormat(ChatFormatting.RED);
         boolean[] found = {false};
-        message.visit((style, part) -> {
+        message.visitUnbounded((style, part) -> {
             if (red != null && red.equals(style.getColor()) && !part.isBlank()) {
                 found[0] = true;
             }

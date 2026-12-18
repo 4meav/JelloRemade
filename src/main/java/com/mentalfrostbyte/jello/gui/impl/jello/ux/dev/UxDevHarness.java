@@ -189,7 +189,7 @@ public final class UxDevHarness {
 
     /** A real key press through vanilla's handler; released next tick. {@code key} is an InputConstants key. */
     public static void press(Minecraft mc, int key, int modifiers) {
-        KeyEvent event = new KeyEvent(key, 0, modifiers);
+        KeyEvent event = new KeyEvent(key, 0, modifiers, false);
         mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, event);
         pendingRelease = event;
     }

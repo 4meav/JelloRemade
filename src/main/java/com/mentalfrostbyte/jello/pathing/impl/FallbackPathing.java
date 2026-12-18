@@ -18,6 +18,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.function.Predicate;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Guide mode, the backend when Baritone is absent (MIGRATION_PLAN §8 item 7, research 07 §D.2 (7)).
@@ -150,7 +151,7 @@ public final class FallbackPathing implements PathingBackend {
         double dz = target.getZ() + 0.5 - player.getZ();
         float wanted = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
         float delta = Mth.wrapDegrees(wanted - player.getYRot());
-        player.setYRot(player.getYRot() + Mth.clamp(delta, -MAX_TURN, MAX_TURN));
+        player.setYRot(player.getYRot() + MthCompat.clamp(delta, -MAX_TURN, MAX_TURN));
         mc.options.keyUp.setDown(true);
         mc.options.keySprint.setDown(true);
         // Single steps: jump when blocked by exactly one block (hazardAhead already rejected taller walls).

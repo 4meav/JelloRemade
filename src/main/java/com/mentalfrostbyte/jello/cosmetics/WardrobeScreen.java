@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * The Wardrobe, in the Jello Settings style: a white rounded card on the blurred background, a grey category column
@@ -384,10 +385,10 @@ public final class WardrobeScreen extends Screen {
     public void voidEvent3(float amount) {
         super.voidEvent3(amount);
         if (this.inside(this.cardX + this.columnW, this.cardY, this.previewW, this.cardH)) {
-            this.zoomTarget = Mth.clamp(this.zoomTarget + amount * 0.1F, 0.75F, 1.6F);
+            this.zoomTarget = MthCompat.clamp(this.zoomTarget + amount * 0.1F, 0.75F, 1.6F);
         } else if (this.inside(this.gridX, this.cardY, this.gridW, this.cardH)) {
             int max = this.maxScroll(this.tiles().size());
-            this.scrollTarget = Mth.clamp(this.scrollTarget - amount * this.m(40, 70), 0.0F, max);
+            this.scrollTarget = MthCompat.clamp(this.scrollTarget - amount * this.m(40, 70), 0.0F, max);
         }
     }
 
@@ -667,7 +668,7 @@ public final class WardrobeScreen extends Screen {
 
         List<Tile> tiles = this.tiles();
         int max = this.maxScroll(tiles.size());
-        this.scrollTarget = Mth.clamp(this.scrollTarget, 0.0F, max);
+        this.scrollTarget = MthCompat.clamp(this.scrollTarget, 0.0F, max);
         this.scroll += (this.scrollTarget - this.scroll) * 0.35F;
         if (Math.abs(this.scrollTarget - this.scroll) < 0.5F) {
             this.scroll = this.scrollTarget;

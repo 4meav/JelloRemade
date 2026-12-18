@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * Development only: one window screenshot for lane C2's progress reports, with no input needed.
@@ -133,7 +134,7 @@ public final class DevShot {
         }
         if (CLICK && clickState < 2 * CLICKS && Util.getMillis() > readyAt - DELAY / 2 && mc.gui.screen() != null) {
             double scale = mc.getWindow().getGuiScale();
-            MouseButtonEvent event = new MouseButtonEvent(mc.mouseHandler.xpos() / scale, mc.mouseHandler.ypos() / scale,
+            MouseButtonEvent event = new MouseButtonEvent(MouseCompat.xpos(mc.mouseHandler) / scale, MouseCompat.ypos(mc.mouseHandler) / scale,
                     new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             if (clickState++ % 2 == 0) {
                 mc.gui.screen().mouseClicked(event, false);

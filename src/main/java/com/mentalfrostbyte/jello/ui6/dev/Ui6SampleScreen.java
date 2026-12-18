@@ -60,11 +60,13 @@ public final class Ui6SampleScreen extends Screen {
 
     /** No vanilla dim or blur: the glass card does its own. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         this.input.beginFrame(Ui6Scale.mouseX(), Ui6Scale.mouseY());
         try (Ui6Canvas c = new Ui6Canvas(graphics)) {
             if (!c.isEnabled()) {

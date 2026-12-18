@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.mixin.preview;
 
 import com.mentalfrostbyte.jello.preview.ItemHighlightRenderer;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.world.entity.player.Player;
@@ -15,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 abstract class HudPreviewMixin {
     @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void sigmaPreview$hotbarHighlight(GuiGraphicsExtractor graphics, int x, int y, DeltaTracker deltaTracker, Player player,
+    private void sigmaPreview$hotbarHighlight(GuiGraphicsExtractor graphics, int x, int y, Player player,
                                               ItemStack stack, int seed, CallbackInfo ci) {
         ItemHighlightRenderer.hotbarSlot(graphics, x, y, stack);
     }

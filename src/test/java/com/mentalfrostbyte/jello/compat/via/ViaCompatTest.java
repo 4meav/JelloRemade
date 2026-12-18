@@ -38,7 +38,7 @@ class ViaCompatTest {
     private static FakeProtocolVersion v1122;
     private static FakeProtocolVersion v1144;
     private static FakeProtocolVersion shareware;
-    private static FakeProtocolVersion v263;
+    private static FakeProtocolVersion vNative;
 
     private final AtomicLong clock = new AtomicLong();
 
@@ -57,7 +57,7 @@ class ViaCompatTest {
         v1122 = FakeProtocolVersion.register(FakeVersionType.RELEASE, 340, "1.12.2", 4);
         v1144 = FakeProtocolVersion.register(FakeVersionType.RELEASE, 498, "1.14.4", 5);
         shareware = FakeProtocolVersion.register(FakeVersionType.SPECIAL, 1, "3D Shareware", 5.5);
-        v263 = FakeProtocolVersion.register(FakeVersionType.RELEASE, 777, "26.3", 7);
+        vNative = FakeProtocolVersion.register(FakeVersionType.RELEASE, 779, "26.4.1", 7);
         FakeProtocolVersion.register(FakeProtocolTranslation.AUTO_DETECT_VERSION);
         FakeViaFabricPlus.reset();
     }
@@ -137,10 +137,10 @@ class ViaCompatTest {
 
     @Test
     void listsEveryVersionInViaOrder() {
-        FakeViaFabricPlus.init(v263);
+        FakeViaFabricPlus.init(vNative);
         List<TargetVersion> versions = this.backend(V5, true).availableVersions();
         List<String> names = versions.stream().map(TargetVersion::name).toList();
-        assertEquals(List.of("b1.7-b1.7.3", "1.6.4", "1.8.x", "1.12.2", "1.14.4", "3D Shareware", "26.3", "Auto Detect"), names);
+        assertEquals(List.of("b1.7-b1.7.3", "1.6.4", "1.8.x", "1.12.2", "1.14.4", "3D Shareware", "26.4.1", "Auto Detect"), names);
 
         TargetVersion beta = versions.get(0);
         TargetVersion preNetty = versions.get(1);
@@ -156,7 +156,7 @@ class ViaCompatTest {
 
     @Test
     void setsTheVersionFromAConstant() {
-        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(v263);
+        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(vNative);
         ReflectiveViaBackend backend = this.backend(V5, true);
         assertTrue(backend.setTargetVersion(TargetVersion.V1_12_2));
         assertSame(v1122, translation.target, "the registered ViaVersion object, not a copy");
@@ -180,7 +180,7 @@ class ViaCompatTest {
 
     @Test
     void readsPerServerPins() {
-        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(v263);
+        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(vNative);
         ServerData pinned = new ServerData("Old", "old.example", ServerData.Type.OTHER);
         ServerData free = new ServerData("New", "new.example", ServerData.Type.OTHER);
         translation.pins.put(pinned, b173);
@@ -193,7 +193,7 @@ class ViaCompatTest {
 
     @Test
     void facadeCachesAndNotifiesThroughTheListener() {
-        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(v263);
+        FakeViaFabricPlus.Translation translation = FakeViaFabricPlus.init(vNative);
         ViaCompat.install(this.backend(V5, true), Runnable::run);
         List<String> heard = new ArrayList<>();
         ViaCompat.addListener((previous, current) -> heard.add(previous + "->" + current));
@@ -206,11 +206,11 @@ class ViaCompatTest {
         Thread thread = new Thread(() -> translation.setTargetVersion(v18, true));
         thread.start();
         join(thread);
-        assertEquals(List.of("26.3->1.8.x"), heard);
+        assertEquals(List.of("26.4.1->1.8.x"), heard);
         assertEquals(TargetVersion.V1_8, ViaCompat.targetVersion());
 
         assertTrue(ViaCompat.setTargetVersion(TargetVersion.V1_12_2));
-        assertEquals(List.of("26.3->1.8.x", "1.8.x->1.12.2"), heard);
+        assertEquals(List.of("26.4.1->1.8.x", "1.8.x->1.12.2"), heard);
         assertEquals(TargetVersion.V1_12_2, ViaCompat.targetVersion());
         assertEquals(1, translation.listeners.size());
     }
@@ -231,7 +231,7 @@ class ViaCompatTest {
 
     @Test
     void olderApiShapeIsPolled() {
-        FakeViaFabricPlus4.getImpl().target = v263;
+        FakeViaFabricPlus4.getImpl().target = vNative;
         ViaCompat.install(this.backend(V4, true), Runnable::run);
         List<String> heard = new ArrayList<>();
         ViaCompat.addListener((previous, current) -> heard.add(previous + "->" + current));
@@ -240,11 +240,11 @@ class ViaCompatTest {
         assertTrue(ViaCompat.targetVersion().isNative());
         FakeViaFabricPlus4.getImpl().target = v18;
         assertEquals(TargetVersion.V1_8, ViaCompat.targetVersion());
-        assertEquals(List.of("26.3->1.8.x"), heard);
+        assertEquals(List.of("26.4.1->1.8.x"), heard);
 
         assertTrue(ViaCompat.setTargetVersion(TargetVersion.V1_12_2));
         assertSame(v1122, FakeViaFabricPlus4.getImpl().target);
-        assertEquals(List.of("26.3->1.8.x", "1.8.x->1.12.2"), heard);
+        assertEquals(List.of("26.4.1->1.8.x", "1.8.x->1.12.2"), heard);
         assertNull(ViaCompat.serverVersion(new ServerData("a", "b", ServerData.Type.OTHER)), "4.x has no per-server API");
         assertTrue(ViaCompat.availableVersions().contains(TargetVersion.V1_8));
     }
@@ -255,7 +255,12 @@ class ViaCompatTest {
     @Test
     void constantsMatchTheGame() {
         assertEquals(SharedConstants.getProtocolVersion(), TargetVersion.NATIVE.protocol());
-        assertSame(TargetVersion.NATIVE, TargetVersion.V26_3);
+        assertSame(TargetVersion.NATIVE, TargetVersion.V26_4_1);
+        assertEquals(779, TargetVersion.NATIVE.protocol());
+        assertTrue(TargetVersion.V26_2.olderThan(TargetVersion.V26_3));
+        assertTrue(TargetVersion.V26_3.olderThan(TargetVersion.V26_4));
+        assertTrue(TargetVersion.V26_4.olderThan(TargetVersion.NATIVE));
+        assertFalse(TargetVersion.V26_3.isNative());
         assertTrue(TargetVersion.NATIVE.isNative());
         assertTrue(TargetVersion.V1_8.olderThan(TargetVersion.V1_9));
         assertTrue(TargetVersion.V1_12_2.betweenInclusive(TargetVersion.V1_9, TargetVersion.V1_12_2));

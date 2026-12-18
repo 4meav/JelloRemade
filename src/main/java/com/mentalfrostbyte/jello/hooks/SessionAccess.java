@@ -9,6 +9,7 @@ import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import com.mojang.authlib.services.ProfileResult;
 import com.mojang.realmsclient.client.RealmsClient;
 import com.mojang.realmsclient.gui.RealmsDataFetcher;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.social.PlayerSocialManager;
@@ -53,8 +54,9 @@ public final class SessionAccess {
         MinecraftSessionAccessor access = (MinecraftSessionAccessor) minecraft;
         boolean offline = access.sigma$isOfflineDeveloperMode() || user.getAccessToken() == null || user.getAccessToken().isBlank();
         MinecraftServicesDiscoveryService discovery = offline
-                ? MinecraftServicesDiscoveryService.createOffline(access.sigma$getProxy())
-                : MinecraftServicesDiscoveryService.create(access.sigma$getProxy(), true);
+                // 26.4: the discovery service takes the game version, as Minecraft's constructor passes it.
+                ? MinecraftServicesDiscoveryService.createOffline(access.sigma$getProxy(), SharedConstants.getCurrentVersion().id())
+                : MinecraftServicesDiscoveryService.create(access.sigma$getProxy(), true, SharedConstants.getCurrentVersion().id());
 
         access.sigma$setUser(user);
         access.sigma$setProfileFuture(offline

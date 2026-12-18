@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -18,11 +18,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Holds the player's velocity packets (and explosions) for "Delay" ticks, then applies them scaled.
+ * Holds the player's velocity packets (and explosion knockback) for "Delay" ticks, then applies them scaled.
  * <p>
  * Changes from upstream: the queue is filled on the Netty thread and drained on the main thread, so it is concurrent
  * now (upstream used an ArrayList from both threads); held packets are applied when the mode is turned off instead of
- * being lost, and dropped on world change (they belong to the old level).
+ * being lost, and dropped on world change (they belong to the old level). Since 26.4 the explosion's knockback comes in
+ * its own packet, so only that is held: the explosion's sound and particles now play on time.
  */
 public class DelayAntiKB extends Module {
     private final Queue<Packet<?>> held = new ConcurrentLinkedQueue<>();
@@ -44,7 +45,7 @@ public class DelayAntiKB extends Module {
     /** Netty thread. */
     @EventTarget
     public void onReceivePacket(EventReceivePacket event) {
-        if (event.getPacket() instanceof ClientboundExplodePacket packet) {
+        if (event.getPacket() instanceof ClientboundAddEntityMotionPacket packet && Knockback.isSelf(packet)) {
             this.held.add(packet);
             event.cancelled = true;
         } else if (event.getPacket() instanceof ClientboundSetEntityMotionPacket packet && Knockback.isSelf(packet)) {
@@ -83,7 +84,7 @@ public class DelayAntiKB extends Module {
         while ((packet = this.held.poll()) != null) {
             if (packet instanceof ClientboundSetEntityMotionPacket motion) {
                 handle(Knockback.scale(motion, horizontal, vertical), connection);
-            } else if (packet instanceof ClientboundExplodePacket explosion) {
+            } else if (packet instanceof ClientboundAddEntityMotionPacket explosion) {
                 handle(Knockback.scale(explosion, horizontal, vertical), connection);
             }
         }

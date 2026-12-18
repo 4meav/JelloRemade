@@ -7,7 +7,8 @@ import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,7 +25,8 @@ import java.util.concurrent.CompletableFuture;
  * <p>Runs after vanilla's {@code updateCommandInfo} has dropped a stale parse and cleared the old suggestions and
  * usage, then does what vanilla does for a {@code /} line with Sigma's dispatcher. Sigma's parse goes into the
  * vanilla {@code currentParse} field: the chat box only reads its reader, ranges, exceptions and nodes from it
- * (colouring, usage line, error line), none of which touch the command source.
+ * (colouring, usage line, error line), none of which touch the command source. Since 26.4 that field holds a
+ * {@code SuggestionBox.Result}, so the parse is wrapped in one ({@link SuggestionBoxResultInvoker}).
  */
 @Mixin(CommandSuggestions.class)
 public abstract class CommandSuggestionsMixin {
@@ -35,7 +37,7 @@ public abstract class CommandSuggestionsMixin {
 	@Final
 	private boolean commandsOnly;
 	@Shadow
-	private ParseResults<ClientSuggestionProvider> currentParse;
+	private SuggestionBox.Result currentParse;
 	@Shadow
 	private CompletableFuture<Suggestions> pendingSuggestions;
 	@Shadow
@@ -48,7 +50,7 @@ public abstract class CommandSuggestionsMixin {
 	private boolean keepSuggestions;
 
 	@Shadow
-	private void updateUsageInfo(ParseResults<ClientSuggestionProvider> parse, Suggestions suggestions) {
+	private void updateUsageInfo(ParseResults<? extends SuggestionContext> parse, Suggestions suggestions) {
 		throw new AssertionError();
 	}
 
@@ -63,7 +65,7 @@ public abstract class CommandSuggestionsMixin {
 		ci.cancel();
 
 		if (this.currentParse == null) {
-			this.currentParse = (ParseResults) commands.parse(line);
+			this.currentParse = SuggestionBoxResultInvoker.sigmaD$create(SuggestionBox.EMPTY, (ParseResults) commands.parse(line));
 		}
 		// Sigma runs the line itself: the server's "commands/messages not allowed" checks do not apply to it.
 		this.currentParseIsCommand = false;
@@ -71,11 +73,11 @@ public abstract class CommandSuggestionsMixin {
 
 		int cursor = this.input.getCursorPosition();
 		if (cursor >= CommandManager.CHAT_COMMAND_CHAR.length() && (this.suggestions == null || !this.keepSuggestions)) {
-			ParseResults parse = this.currentParse;
+			ParseResults parse = this.currentParse.parseResults();
 			this.pendingSuggestions = commands.getSuggestions((ParseResults<SigmaCommandSource>) parse, cursor);
 			this.pendingSuggestions.thenAccept(result -> {
 				if (this.pendingSuggestions.isDone() && this.currentParse != null) {
-					this.updateUsageInfo(this.currentParse, result);
+					this.updateUsageInfo(this.currentParse.parseResults(), result);
 				}
 			});
 		}

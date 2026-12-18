@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Old LowFire: the first-person fire quads are drawn with alpha 0.14 instead of 0.9.
@@ -26,6 +27,6 @@ public abstract class ScreenEffectRendererMixin {
             return color;
         }
 
-        return Math.round(Mth.clamp(alpha, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
+        return Math.round(MthCompat.clamp(alpha, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
     }
 }

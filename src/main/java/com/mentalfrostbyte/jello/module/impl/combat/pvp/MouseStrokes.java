@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import com.mentalfrostbyte.compat.MthCompat;
 
 
 /**
@@ -66,8 +67,8 @@ public class MouseStrokes extends Module {
             if (this.hasLast) {
                 float dyaw = Mth.wrapDegrees(player.getYRot() - this.lastYaw);
                 float dpitch = player.getXRot() - this.lastPitch;
-                this.dotX += (Mth.clamp(dyaw * 3.0F, -half + 8.0F, half - 8.0F) - this.dotX) * 0.5F;
-                this.dotY += (Mth.clamp(dpitch * 3.0F, -half + 8.0F, half - 8.0F) - this.dotY) * 0.5F;
+                this.dotX += (MthCompat.clamp(dyaw * 3.0F, -half + 8.0F, half - 8.0F) - this.dotX) * 0.5F;
+                this.dotY += (MthCompat.clamp(dpitch * 3.0F, -half + 8.0F, half - 8.0F) - this.dotY) * 0.5F;
             }
             this.lastYaw = player.getYRot();
             this.lastPitch = player.getXRot();
