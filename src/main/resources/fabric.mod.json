@@ -62,7 +62,8 @@
 		{ "config": "sigma.b5render.mixins.json", "environment": "client" },
 		{ "config": "sigma.b5world.mixins.json", "environment": "client" },
 		{ "config": "sigma.b5extra.mixins.json", "environment": "client" },
-		{ "config": "sigma.b5splash.mixins.json", "environment": "client" }
+		{ "config": "sigma.b5splash.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5proxy.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {

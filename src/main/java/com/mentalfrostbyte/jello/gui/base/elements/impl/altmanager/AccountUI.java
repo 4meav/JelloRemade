@@ -71,6 +71,7 @@ public class AccountUI extends AnimatedIconPanel {
                 if (this.selectedAccount != null) {
                     this.drawAccountHead();
                     this.drawAccountUsername();
+                    this.drawProxyTag();
                     this.method13171(var7);
                     if (this.field20803.calcPercent() > 0.0F && var6 > 55) {
                         GuiUx.image(
@@ -155,6 +156,24 @@ public class AccountUI extends AnimatedIconPanel {
                     ClientColors.MID_GREY.getColor()
             );
         }
+    }
+
+    /** b5-proxy (board 03): "via Home SOCKS" at the right of a row whose account has a proxy; nothing otherwise. */
+    private void drawProxyTag() {
+        java.util.UUID uuid = Info.uuid(this.selectedAccount);
+        if (uuid == null) {
+            return;
+        }
+        com.mentalfrostbyte.jello.network.proxy.ProxyStore store = com.mentalfrostbyte.jello.network.proxy.ProxyStore.get();
+        com.mentalfrostbyte.jello.network.proxy.ProxyEntry proxy = store.find(store.accountProxy(uuid));
+        if (proxy == null) {
+            return;
+        }
+        org.newdawn.slick.TrueTypeFont font = ResourceRegistry.JelloLightFont14;
+        String text = com.mentalfrostbyte.jello.i18n.JelloText.t("proxy.ui.via", "via {0}", proxy.label());
+        float h = 24;
+        float w = com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyUi.tagWidth(font, h, text);
+        com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyUi.tag(font, this.xA + this.widthA - 62 - w, this.yA + 50 - h / 2.0F, h, text, true, 1.0F);
     }
 
     public void method13171(float var1) {
