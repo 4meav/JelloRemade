@@ -134,6 +134,8 @@ public final class JelloAiEngine implements JelloAi {
     private @Nullable JobRecord finished;
     private @Nullable String message;
     private long messageUntil;
+    /** The status note while a job waits for a stopped flight to land; null when none waits. */
+    private @Nullable String landingNote;
     private @Nullable Trip flee;
     /** Holding jump at a safety stop in water ({@link #tread}). */
     private boolean treading;
@@ -222,8 +224,17 @@ public final class JelloAiEngine implements JelloAi {
                     if (waitsForLanding(ElytraFlight.get(), this.job instanceof FlyJob fly && fly.inTheAir())) {
                         // A flight stopped in mid-air lands before it lets go: the autopilot still has the controls.
                         this.lastFeet = Long.MIN_VALUE;
+                        this.landingNote = JelloText.t("ai.wait.landing", "Waiting for the landing");
+                        this.message(this.landingNote);
                         this.setPhase(AiStatus.Phase.PLANNING);
                     } else {
+                        if (this.landingNote != null) {
+                            // Down: the note goes with the wait, not a few seconds into the walk.
+                            if (this.landingNote.equals(this.message)) {
+                                this.message = null;
+                            }
+                            this.landingNote = null;
+                        }
                         this.track();
                         this.tickJob(player);
                     }

@@ -411,6 +411,7 @@
   "ai.verdict.stop": "Safety stop: {0}",
   "ai.verdict.toolWorn": "tool nearly broken",
   "ai.verdict.water": "water ahead",
+  "ai.wait.landing": "Waiting for the landing",
   "atlas.dimension.end": "End",
   "atlas.dimension.nether": "Nether",
   "atlas.dimension.overworld": "Overworld",
