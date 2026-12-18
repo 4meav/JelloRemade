@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
 import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
@@ -98,8 +99,6 @@ public class JelloSettingsScreen extends Screen {
     private static final int THUMB_MULTIPLAYER = 1;
     private static final int THUMB_MAIN_MENU = 2;
 
-    private static final String OFF_SUB = "Off  ·  using Minecraft's screen";
-
     private static final int RUNNING = 0xFF2F9E5B;
     private static final int WAITING = 0xFFB26A00;
     private static final int STATS_FILL = 0xFFF4F8FE;
@@ -140,6 +139,9 @@ public class JelloSettingsScreen extends Screen {
     }
 
     private static final class Category {
+        /** The English name: what {@link #categoryIndex} and DevShot look for in every language. */
+        final String id;
+        /** The name shown, in the client's language. */
         final String name;
         final String description;
         final List<Row> rows = new ArrayList<>();
@@ -151,7 +153,8 @@ public class JelloSettingsScreen extends Screen {
         /** Where the rows end, from the card's top. */
         int bottom;
 
-        Category(String name, String description) {
+        Category(String id, String name, String description) {
+            this.id = id;
             this.name = name;
             this.description = description;
         }
@@ -280,46 +283,60 @@ public class JelloSettingsScreen extends Screen {
         this.footerVersion = "Jello " + Client.FULL_VERSION;
 
         GuiManager gui = Client.getInstance().guiManager;
-        Category screens = this.category("Screens", "Turn a Jello screen off to use Minecraft's own instead.");
+        Category screens = this.category("Screens", JelloText.t("settings.screens", "Screens"),
+                JelloText.t("settings.screens.description", "Turn a Jello screen off to use Minecraft's own instead."));
         screens.resettable = true;
-        this.thumbToggle(screens, THUMB_MULTIPLAYER, "Multiplayer", "Server cards, ping graph and friends online", JelloUiPrefs::customMultiplayer,
+        this.thumbToggle(screens, THUMB_MULTIPLAYER, JelloText.t("settings.screens.multiplayer", "Multiplayer"),
+                JelloText.t("settings.screens.multiplayer.sub", "Server cards, ping graph and friends online"), JelloUiPrefs::customMultiplayer,
                 JelloUiPrefs::setCustomMultiplayer);
-        Row mainMenu = this.thumbToggle(screens, THUMB_MAIN_MENU, "Main menu", "Animated background and round buttons",
+        Row mainMenu = this.thumbToggle(screens, THUMB_MAIN_MENU, JelloText.t("settings.screens.mainMenu", "Main menu"),
+                JelloText.t("settings.screens.mainMenu.sub", "Animated background and round buttons"),
                 () -> !GuiManager.isVanillaTitleScreen(), this::setMainMenu);
-        this.header(screens, "Behaviour");
-        this.toggle(screens, "Background blur", "Blur the world behind Jello screens", true, gui::getGuiBlur, gui::setGuiBlur);
+        this.header(screens, JelloText.t("settings.screens.behaviour", "Behaviour"));
+        this.toggle(screens, JelloText.t("settings.screens.backgroundBlur", "Background blur"),
+                JelloText.t("settings.screens.backgroundBlur.sub", "Blur the world behind Jello screens"), true, gui::getGuiBlur, gui::setGuiBlur);
 
-        Category ui = this.category("Interface", "Blur and keys for the client's own screens.");
+        Category ui = this.category("Interface", JelloText.t("settings.interface", "Interface"),
+                JelloText.t("settings.interface.description", "Blur and keys for the client's own screens."));
         ui.resettable = true;
-        this.header(ui, "Blur");
-        this.toggle(ui, "GPU-accelerated blur", "Higher quality blur behind in-game panels", true, gui::getHqIngameBlur, gui::setHqIngameBlur);
-        this.toggle(ui, "Menu blur", "Blur behind the pause menu and inventories", true, gui::getMenuBlur, gui::setMenuBlur);
+        this.header(ui, JelloText.t("settings.interface.blur", "Blur"));
+        this.toggle(ui, JelloText.t("settings.interface.gpuBlur", "GPU-accelerated blur"),
+                JelloText.t("settings.interface.gpuBlur.sub", "Higher quality blur behind in-game panels"), true, gui::getHqIngameBlur, gui::setHqIngameBlur);
+        this.toggle(ui, JelloText.t("settings.interface.menuBlur", "Menu blur"),
+                JelloText.t("settings.interface.menuBlur.sub", "Blur behind the pause menu and inventories"), true, gui::getMenuBlur, gui::setMenuBlur);
         if (UI_SCALE_READY) {
-            this.toggle(ui, "Jello UI scale", "", true, () -> true, on -> { });
+            this.toggle(ui, JelloText.t("settings.interface.uiScale", "Jello UI scale"), "", true, () -> true, on -> { });
         }
-        this.header(ui, "Keys");
-        Row key = new Row(Kind.KEY, "Spotlight key", "Opens the Spotlight search");
-        key.link = "Change";
+        this.header(ui, JelloText.t("settings.interface.keys", "Keys"));
+        Row key = new Row(Kind.KEY, JelloText.t("settings.interface.spotlightKey", "Spotlight key"),
+                JelloText.t("settings.interface.spotlightKey.sub", "Opens the Spotlight search"));
+        key.link = JelloText.t("settings.change", "Change");
         key.action = this::openKeybinds;
         ui.rows.add(key);
 
-        Category notifications = this.category("Notifications", "What pops up in the status pill at the top of the screen.");
+        Category notifications = this.category("Notifications", JelloText.t("settings.notifications", "Notifications"),
+                JelloText.t("settings.notifications.description", "What pops up in the status pill at the top of the screen."));
         notifications.resettable = true;
-        this.toggle(notifications, "Totem pops", "Show totem pops in the status pill", true, UxStore::pillTotems, UxStore::setPillTotems);
-        this.toggle(notifications, "Module toggles", "Show modules turning on and off in the status pill", true, UxStore::pillToggles,
+        this.toggle(notifications, JelloText.t("settings.notifications.totems", "Totem pops"),
+                JelloText.t("settings.notifications.totems.sub", "Show totem pops in the status pill"), true, UxStore::pillTotems, UxStore::setPillTotems);
+        this.toggle(notifications, JelloText.t("settings.notifications.toggles", "Module toggles"),
+                JelloText.t("settings.notifications.toggles.sub", "Show modules turning on and off in the status pill"), true, UxStore::pillToggles,
                 UxStore::setPillToggles);
         if (Client.getInstance().clientMode == com.mentalfrostbyte.jello.util.client.ClientMode.LEGIT) {
-            this.toggle(notifications, "Server rules marks", "Amber dots on modules a server's rules don't mention", true,
+            this.toggle(notifications, JelloText.t("settings.notifications.ruleMarks", "Server rules marks"),
+                    JelloText.t("settings.notifications.ruleMarks.sub", "Amber dots on modules a server's rules don't mention"), true,
                     com.mentalfrostbyte.jello.network.ServerLocks::marks, com.mentalfrostbyte.jello.network.ServerLocks::setMarks);
         }
-        Row serverRules = new Row(Kind.LINK, "Server rules", "What each server's own rules say about Jello Legit's modules");
-        serverRules.link = "Open";
+        Row serverRules = new Row(Kind.LINK, JelloText.t("settings.notifications.serverRules", "Server rules"),
+                JelloText.t("settings.notifications.serverRules.sub", "What each server's own rules say about Jello Legit's modules"));
+        serverRules.link = JelloText.t("settings.open", "Open");
         serverRules.action = () -> Minecraft.getInstance().gui.setScreen(
                 com.mentalfrostbyte.jello.network.ui.ServerRulesScreen.here(Minecraft.getInstance().gui.screen()));
         notifications.rows.add(serverRules);
-        notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
+        notifications.rows.add(new Row(Kind.NOTE, JelloText.t("settings.notifications.note", "Toasts, chat lines and Do Not Disturb are in the Notifier module."), ""));
 
-        Category performance = this.category("Performance", "Speed-up mods that come with Jello. Changes need a restart.");
+        Category performance = this.category("Performance", JelloText.t("settings.performance", "Performance"),
+                JelloText.t("settings.performance.description", "Speed-up mods that come with Jello. Changes need a restart."));
         this.performance = performance;
         int besideRoom = this.contentRight - this.contentX - this.statsWidth() - this.textGap;
         this.statsBeside = GuiUx.width(this.descriptionFont, performance.description) <= besideRoom
@@ -328,7 +345,8 @@ public class JelloSettingsScreen extends Screen {
             performance.rows.add(new Row(Kind.STATS, "", ""));
         }
         for (PerformanceMods.Mod mod : PerformanceMods.Mod.values()) {
-            Row row = new Row(Kind.MOD, mod.title, PerformanceMods.switchable(mod) ? mod.description : mod.description + ". It has no off switch.");
+            Row row = new Row(Kind.MOD, mod.title, PerformanceMods.switchable(mod) ? mod.description
+                    : JelloText.t("settings.performance.noSwitch", "{0}. It has no off switch.", mod.description));
             row.mod = mod;
             if (PerformanceMods.switchable(mod)) {
                 row.get = () -> PerformanceMods.wanted(mod);
@@ -337,39 +355,45 @@ public class JelloSettingsScreen extends Screen {
             }
             performance.rows.add(row);
         }
-        performance.rows.add(new Row(Kind.NOTE, "Shipped unmodified. The launcher chooses which of them load.", ""));
+        performance.rows.add(new Row(Kind.NOTE, JelloText.t("settings.performance.note", "Shipped unmodified. The launcher chooses which of them load."), ""));
         performance.footer = this.barUp + this.m(4, 8);
 
-        Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
+        Category visuals = this.category("Visuals", JelloText.t("settings.visuals", "Visuals"),
+                JelloText.t("settings.visuals.description", "OptiFine-style options. Resource packs made for OptiFine work too."));
         visuals.page = new VisualsPage();
 
         // Plugins (lane j6-plugins): only when a plugin was found.
         if (PluginManager.hasPlugins()) {
             this.plugins = new PluginsPage(this::askRestart);
-            this.category("Plugins", "").page = this.plugins;
+            this.category("Plugins", JelloText.t("settings.plugins", "Plugins"), "").page = this.plugins;
         }
 
-        Category about = this.category("About", "This client, and where its settings live.");
-        Row client = new Row(Kind.INFO, "Jello", "Client version");
+        Category about = this.category("About", JelloText.t("settings.about", "About"),
+                JelloText.t("settings.about.description", "This client, and where its settings live."));
+        Row client = new Row(Kind.INFO, "Jello", JelloText.t("settings.about.version", "Client version"));
         client.value = Client.FULL_VERSION;
         about.rows.add(client);
-        Row game = new Row(Kind.INFO, "Minecraft", "Fabric, Java " + Runtime.version().feature());
+        Row game = new Row(Kind.INFO, "Minecraft", JelloText.t("settings.about.minecraft.sub", "Fabric, Java {0}", Runtime.version().feature()));
         game.value = VersionText.range();
         about.rows.add(game);
-        Row folder = new Row(Kind.LINK, "Settings", "Kept in your Jello folder and saved as you change them");
-        folder.link = "Open folder";
+        Row folder = new Row(Kind.LINK, JelloText.t("settings.about.folder", "Settings"),
+                JelloText.t("settings.about.folder.sub", "Kept in your Jello folder and saved as you change them"));
+        folder.link = JelloText.t("settings.about.folder.open", "Open folder");
         folder.action = () -> Blaze3D.openPath(Client.getInstance().file.toPath().toAbsolutePath());
         about.rows.add(folder);
-        Row welcome = new Row(Kind.LINK, "Show welcome again", "The Jello 6 tour: look, HUD, replay and keys");
-        welcome.link = "Show";
+        Row welcome = new Row(Kind.LINK, JelloText.t("settings.about.welcome", "Show welcome again"),
+                JelloText.t("settings.about.welcome.sub", "The Jello 6 tour: look, HUD, replay and keys"));
+        welcome.link = JelloText.t("settings.show", "Show");
         welcome.action = Welcome::open;
         about.rows.add(welcome);
-        Row whatsNew = new Row(Kind.LINK, "Show what's new again", "The Jello " + Client.FULL_VERSION + " changelog");
-        whatsNew.link = "Show";
+        Row whatsNew = new Row(Kind.LINK, JelloText.t("settings.about.whatsNew", "Show what's new again"),
+                JelloText.t("settings.about.whatsNew.sub", "The Jello {0} changelog", Client.FULL_VERSION));
+        whatsNew.link = JelloText.t("settings.show", "Show");
         whatsNew.action = Changelog::open;
         about.rows.add(whatsNew);
-        Row credits = new Row(Kind.LINK, "Credits", "The people behind Jello");
-        credits.link = "Open";
+        Row credits = new Row(Kind.LINK, JelloText.t("settings.about.credits", "Credits"),
+                JelloText.t("settings.about.credits.sub", "The people behind Jello"));
+        credits.link = JelloText.t("settings.open", "Open");
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
         about.rows.add(credits);
 
@@ -380,11 +404,11 @@ public class JelloSettingsScreen extends Screen {
         this.spotlightKey = spotlightKeyLabel();
 
         this.addToList(this.vanillaMenuAlert = new Alert(this, "vanilla menu", true, "Vanilla menu",
-                new AlertComponent(ComponentType.HEADER, "Vanilla menu?", 50),
-                new AlertComponent(ComponentType.FIRST_LINE, "The title screen becomes vanilla's.", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "To undo, set vanillaTitleScreen", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "to false in Jello's config.json.", 40),
-                new AlertComponent(ComponentType.BUTTON, "Use vanilla", 50)));
+                new AlertComponent(ComponentType.HEADER, JelloText.t("settings.vanillaMenu.title", "Vanilla menu?"), 50),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.vanillaMenu.line1", "The title screen becomes vanilla's."), 15),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.vanillaMenu.line2", "To undo, set vanillaTitleScreen"), 15),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.vanillaMenu.line3", "to false in Jello's config.json."), 40),
+                new AlertComponent(ComponentType.BUTTON, JelloText.t("settings.vanillaMenu.button", "Use vanilla"), 50)));
         this.vanillaMenuAlert.onPress(element -> {
             GuiManager.setVanillaTitleScreen(true);
             if (this.mainMenuBox != null) {
@@ -394,11 +418,11 @@ public class JelloSettingsScreen extends Screen {
         });
         // Minecraft cannot start itself again (the launcher does), so "Restart now" closes the game after asking.
         this.addToList(this.restartAlert = new Alert(this, "restart", true, "Restart",
-                new AlertComponent(ComponentType.HEADER, "Restart Minecraft?", 50),
-                new AlertComponent(ComponentType.FIRST_LINE, "Jello closes the game so the", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "change can take effect. Start", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "it again from your launcher.", 40),
-                new AlertComponent(ComponentType.BUTTON, "Close game", 50)));
+                new AlertComponent(ComponentType.HEADER, JelloText.t("settings.restart.title", "Restart Minecraft?"), 50),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.restart.line1", "Jello closes the game so the"), 15),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.restart.line2", "change can take effect. Start"), 15),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("settings.restart.line3", "it again from your launcher."), 40),
+                new AlertComponent(ComponentType.BUTTON, JelloText.t("settings.restart.button", "Close game"), 50)));
         this.restartAlert.onPress(element -> {
             save();
             Minecraft.getInstance().stop();
@@ -546,17 +570,23 @@ public class JelloSettingsScreen extends Screen {
         return category.footer > 0 && PerformanceMods.anyPending() ? this.cardH - category.footer : this.cardH - this.m(10, 16);
     }
 
-    private static final String[] STATS_CAPTIONS = {"FPS now", "Memory", "Last launch"};
+    private static String statsCaption(int i) {
+        return switch (i) {
+            case 0 -> JelloText.t("settings.performance.fps", "FPS now");
+            case 1 -> JelloText.t("settings.performance.memory", "Memory");
+            default -> JelloText.t("settings.performance.launch", "Last launch");
+        };
+    }
     /** The widest each value gets, so the strip keeps its size as the numbers change. */
     private static final String[] STATS_WIDEST = {"999", "9,999 MB", "99.9 s"};
 
     private int statsColumn(int i) {
-        return Math.max(GuiUx.width(this.statsFont, STATS_WIDEST[i]), GuiUx.width(this.sublineFont, STATS_CAPTIONS[i]));
+        return Math.max(GuiUx.width(this.statsFont, STATS_WIDEST[i]), GuiUx.width(this.sublineFont, statsCaption(i)));
     }
 
     private int statsWidth() {
         int width = 2 * this.statsPadX + 2 * this.statsGap;
-        for (int i = 0; i < STATS_CAPTIONS.length; i++) {
+        for (int i = 0; i < STATS_WIDEST.length; i++) {
             width += this.statsColumn(i);
         }
         return width;
@@ -594,8 +624,8 @@ public class JelloSettingsScreen extends Screen {
     // Building
     // =====================================================================================================
 
-    private Category category(String name, String description) {
-        Category category = new Category(name, description);
+    private Category category(String id, String name, String description) {
+        Category category = new Category(id, name, description);
         this.categories.add(category);
         return category;
     }
@@ -645,7 +675,7 @@ public class JelloSettingsScreen extends Screen {
             int visual = row.thumb != THUMB_NONE ? this.thumbH : this.checkVisual;
             row.checkY = row.y + (visual - this.check) / 2;
             if ((row.kind == Kind.TOGGLE || row.kind == Kind.MOD) && row.get != null && row.set != null) {
-                JelloCheck box = new JelloCheck(this, "setting " + category.name + " " + i, this.contentRight - this.check, this.cardY + row.checkY,
+                JelloCheck box = new JelloCheck(this, "setting " + category.id + " " + i, this.contentRight - this.check, this.cardY + row.checkY,
                         this.check);
                 box.method13705(row.get.getAsBoolean(), false);
                 Consumer<Boolean> set = row.set;
@@ -717,11 +747,11 @@ public class JelloSettingsScreen extends Screen {
             String key = keys != null ? keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN) : null;
             String label = PaletteIndex.keyLabel(key);
             if (label == null) {
-                return "Unbound";
+                return JelloText.t("settings.interface.unbound", "Unbound");
             }
-            return KeyManager.DEFAULT_SPOTLIGHT_KEY.equals(key) ? label + "  (default)" : label;
+            return KeyManager.DEFAULT_SPOTLIGHT_KEY.equals(key) ? JelloText.t("settings.interface.keyDefault", "{0}  (default)", label) : label;
         } catch (RuntimeException e) {
-            return "Unbound";
+            return JelloText.t("settings.interface.unbound", "Unbound");
         }
     }
 
@@ -750,10 +780,10 @@ public class JelloSettingsScreen extends Screen {
         this.menuPreview = null;
     }
 
-    /** The index of the category called {@code name}, or -1 (for {@code DevShot} and the dev checks). */
+    /** The index of the category whose English name is {@code name}, or -1 (for {@code DevShot} and the dev checks). */
     public int categoryIndex(String name) {
         for (int i = 0; i < this.categories.size(); i++) {
-            if (this.categories.get(i).name.equals(name)) {
+            if (this.categories.get(i).id.equals(name)) {
                 return i;
             }
         }
@@ -918,12 +948,12 @@ public class JelloSettingsScreen extends Screen {
     @Override
     public void draw(float partialTicks) {
         this.drawBackground();
-        String esc = "Esc to close";
+        String esc = JelloText.t("settings.escToClose", "Esc to close");
         int escW = GuiUx.width(this.subtitleFont, esc);
         GuiUx.text(this.titleFont, this.cardX, this.cardY - this.titleUp,
-                fit(this.titleFont, "Jello Settings", this.cardW - escW - this.textGap), WHITE);
+                fit(this.titleFont, JelloText.t("settings.title", "Jello Settings"), this.cardW - escW - this.textGap), WHITE);
         GuiUx.text(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
-                fit(this.subtitleFont, "How the client looks and behaves. Modules stay in the Click GUI.", this.cardW), UxRender.alpha(WHITE, 0.9F));
+                fit(this.subtitleFont, JelloText.t("settings.subtitle", "How the client looks and behaves. Modules stay in the Click GUI."), this.cardW), UxRender.alpha(WHITE, 0.9F));
         GuiUx.text(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
 
         // The card: grey column on the left, white content on the right.
@@ -983,7 +1013,7 @@ public class JelloSettingsScreen extends Screen {
             this.drawScrollbar(category, viewBottom, max, alpha);
         }
         if (category.resettable) {
-            String reset = "Reset to defaults";
+            String reset = JelloText.t("settings.reset", "Reset to defaults");
             this.resetX2 = this.contentRight;
             this.resetX1 = this.contentRight - GuiUx.width(this.linkFont, reset);
             this.resetY = this.cardY + this.cardH - this.resetUp;
@@ -1014,7 +1044,7 @@ public class JelloSettingsScreen extends Screen {
         int cx = x + this.statsPadX;
         for (int i = 0; i < values.length; i++) {
             GuiUx.text(this.statsFont, cx, y + this.statsPadY, values[i], UxRender.alpha(i == 0 ? ACCENT : INK, alpha));
-            GuiUx.text(this.sublineFont, cx, y + this.statsPadY + this.statsCaptionY, STATS_CAPTIONS[i], UxRender.alpha(SUB, alpha));
+            GuiUx.text(this.sublineFont, cx, y + this.statsPadY + this.statsCaptionY, statsCaption(i), UxRender.alpha(SUB, alpha));
             cx += this.statsColumn(i) + this.statsGap;
         }
     }
@@ -1029,7 +1059,7 @@ public class JelloSettingsScreen extends Screen {
         int x = this.contentX;
         int top = this.cardY + this.cardH - this.barUp;
         UxRender.round(x, top, this.contentRight - x, this.barH, this.barR, UxRender.alpha(BAR_FILL, alpha));
-        String link = "Restart now";
+        String link = JelloText.t("settings.restartNow", "Restart now");
         int textY = top + (this.barH - this.linkFont.getHeight()) / 2;
         this.restartX2 = this.contentRight - this.barPadX;
         this.restartX1 = this.restartX2 - GuiUx.width(this.linkFont, link);
@@ -1038,13 +1068,16 @@ public class JelloSettingsScreen extends Screen {
         String message;
         if (pending.size() == 1) {
             PerformanceMods.Mod mod = pending.getFirst();
-            message = mod.title + (PerformanceMods.wanted(mod) ? " turns on" : " turns off") + " after a restart.";
+            message = PerformanceMods.wanted(mod)
+                    ? JelloText.t("settings.performance.turnsOn", "{0} turns on after a restart.", mod.title)
+                    : JelloText.t("settings.performance.turnsOff", "{0} turns off after a restart.", mod.title);
         } else {
             StringBuilder names = new StringBuilder();
             for (int i = 0; i < pending.size(); i++) {
-                names.append(i == 0 ? "" : i == pending.size() - 1 ? " and " : ", ").append(pending.get(i).title);
+                names.append(i == 0 ? "" : i == pending.size() - 1 ? JelloText.t("settings.list.and", " and ") : JelloText.t("settings.list.comma", ", "))
+                        .append(pending.get(i).title);
             }
-            message = names + " change after a restart.";
+            message = JelloText.t("settings.performance.changeMany", "{0} change after a restart.", names);
         }
         GuiUx.text(this.linkFont, x + this.barPadX, textY, fit(this.linkFont, message, this.restartX1 - this.textGap - x - this.barPadX),
                 UxRender.alpha(BAR_INK, alpha));
@@ -1060,7 +1093,7 @@ public class JelloSettingsScreen extends Screen {
         if (row.box != null) {
             right -= this.check + this.textGap;
         } else if (mod != null && PerformanceMods.loaded(mod)) {
-            String always = "Always on";
+            String always = JelloText.t("settings.performance.alwaysOn", "Always on");
             right -= GuiUx.width(this.linkFont, always);
             GuiUx.text(this.linkFont, right, sideTop, always, UxRender.alpha(SUB, alpha));
             right -= this.textGap;
@@ -1068,16 +1101,16 @@ public class JelloSettingsScreen extends Screen {
         String status;
         int color;
         if (mod == null || !PerformanceMods.loaded(mod)) {
-            status = "Not loaded";
+            status = JelloText.t("settings.performance.notLoaded", "Not loaded");
             color = SUB;
         } else if (PerformanceMods.pending(mod)) {
-            status = "After restart";
+            status = JelloText.t("settings.performance.afterRestart", "After restart");
             color = WAITING;
         } else if (PerformanceMods.running(mod)) {
-            status = "Running";
+            status = JelloText.t("settings.performance.running", "Running");
             color = RUNNING;
         } else {
-            status = "Off";
+            status = JelloText.t("settings.off", "Off");
             color = SUB;
         }
         int statusX = right - GuiUx.width(this.linkFont, status);
@@ -1114,7 +1147,7 @@ public class JelloSettingsScreen extends Screen {
         int bottom = this.cardY + this.cardH;
         GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp1,
                 fit(this.footerFont, this.footerVersion, textWidth), SUB);
-        GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp2, "Saved automatically", SUB);
+        GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp2, JelloText.t("settings.saved", "Saved automatically"), SUB);
     }
 
     /**
@@ -1166,14 +1199,14 @@ public class JelloSettingsScreen extends Screen {
                     // The version and authors of the copy that runs, small and grey after the name.
                     PerformanceMods.Mod mod = row.mod;
                     int versionX = textX + GuiUx.width(this.labelFont, label) + this.versionGap;
-                    String version = PerformanceMods.version(mod) + " by " + PerformanceMods.authors(mod)
-                            + (PerformanceMods.userCopy(mod) ? "  ·  your copy" : "");
+                    String version = JelloText.t("settings.performance.versionBy", "{0} by {1}", PerformanceMods.version(mod), PerformanceMods.authors(mod))
+                            + (PerformanceMods.userCopy(mod) ? "  ·  " + JelloText.t("settings.performance.yourCopy", "your copy") : "");
                     if (versionX < right) {
                         GuiUx.text(this.sublineFont, versionX, labelTop + (this.labelFont.getHeight() - this.sublineFont.getHeight()) * 0.7F,
                                 fit(this.sublineFont, version, right - versionX), UxRender.alpha(SUB, alpha));
                     }
                 }
-                String sub = on || row.kind == Kind.MOD ? row.sub : OFF_SUB;
+                String sub = on || row.kind == Kind.MOD ? row.sub : JelloText.t("settings.screens.offSub", "Off  ·  using Minecraft's screen");
                 GuiUx.text(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(SUB, alpha));
                 if (row.box != null) {
                     int checkTop = this.cardY + row.checkY + dy;
