@@ -9,6 +9,11 @@
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.1 -ClientJar build/libs/sigma-6.0.0.jar -ModsDir build/libs/mods
 
 .EXAMPLE
+  pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.5 -ClientJar build/libs/sigma-6.0.0.jar -ModsDir build/libs/mods -WithCi
+  Also the Mac and Linux launchers (dmg, zip, AppImage, tar.gz) from the CI run of this commit that was started by
+  hand with this version: gh workflow run launcher.yml --ref <branch> -f version=6.0.0-beta.5
+
+.EXAMPLE
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.2.1 -LauncherOnly
   A launcher update on its own: only launcher-v<version>/ (and only notes/launcher-<version>.md is needed). The
   client stays at its last release.
@@ -16,11 +21,19 @@
 .NOTES
   - The launcher is built with JELLO_VERSION=<version> in its own target folder (target/dist), with every local
     path remapped (--remap-path-prefix) so no folder of the build machine ends up in the exe.
-  - jello-release.json (schema jello-release/2) names the jar (installed as jello.jar), the Minecraft version, the
-    oldest launcher that can install this client (-LauncherMin, by default this version) and compatible-mods.json
-    with its SHA-256.
+  - launcher-v<version>/ also gets jello-launcher.json (schema jello-launcher/1): which file is for which system,
+    chip and kind of install. With -WithCi the Mac and Linux files are downloaded with the GitHub CLI from the
+    newest successful hand-started run of .github/workflows/launcher.yml for this commit (or -CiRun), and each must
+    match the SHA-256 the run wrote and be built as this version.
+  - jello-release.json (schema jello-release/2) names the jar (installed as jello.jar), the Minecraft version
+    (-Minecraft, 26.4.1 by default), the oldest launcher that can install this client (-LauncherMin, by default this
+    version) and compatible-mods.json with its SHA-256. One client release is for one Minecraft version: launchers
+    from 6.0.0-beta.5 pick the newest release for each profile's version, so a 26.3 fix can still ship after a 26.4.1
+    release (-Minecraft 26.3). Older launchers don't look at the version, so a client for any Minecraft but 26.3
+    needs -LauncherMin 6.0.0-beta.5 or newer; the script fails otherwise.
   - compatible-mods.json (schema jello-addons/1) lists the add-ons in -ModsDir's bundled-mods.json, each with its
-    authors' own download address (release/addon-sources.json), size and SHA-256. Every address is downloaded once
+    authors' own download address (release/addon-sources-<minecraft>.json, else release/addon-sources.json; a list
+    that names its "minecraft" must name -Minecraft), size and SHA-256. Every address is downloaded once
     and must give exactly the bytes whose SHA-256 is in bundled-mods.json and libs/<file>.sha256; the script fails
     otherwise. -SkipAddonCheck skips the downloads (offline packaging tests only) and says so.
   - compatible-mods.json also lists, under "libraries", the Java libraries the client needs on the game's classpath
@@ -38,7 +51,7 @@ param(
     [string] $ClientJar,
     # build/libs/mods: only its bundled-mods.json is read (the add-ons' names, versions, hashes and licences)
     [string] $ModsDir,
-    [string] $Minecraft = '26.3',
+    [string] $Minecraft = '26.4.1',
     # The oldest launcher that can install this client; this version by default.
     [string] $LauncherMin,
     # launcher/dist by default
@@ -47,7 +60,11 @@ param(
     [string] $LauncherExe,
     [switch] $SkipAddonCheck,
     # package the launcher alone (no client release)
-    [switch] $LauncherOnly
+    [switch] $LauncherOnly,
+    # add the Mac and Linux launchers from CI (needs gh, signed in)
+    [switch] $WithCi,
+    # the CI run to take them from (its number); by default the newest fitting one
+    [string] $CiRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,6 +82,31 @@ function Write-Json([object] $value, [string] $path) { [IO.File]::WriteAllText($
 $semver = '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$'
 if ($Version -notmatch $semver) { Fail "version '$Version' is not like 6.0.0 or 6.0.0-beta.1" }
 if ($LauncherMin -notmatch $semver) { Fail "launcher version '$LauncherMin' is not like 6.0.0 or 6.0.0-beta.1" }
+if ($Minecraft -notmatch '^\d+(\.\d+){1,2}$') { Fail "Minecraft version '$Minecraft' is not like 26.4.1" }
+
+# -1, 0 or 1, like the launcher's version_cmp: numbers part by part, a pre-release below its release
+function Compare-Version([string] $a, [string] $b) {
+    $pa = $a.Split('+')[0].Split('-', 2); $pb = $b.Split('+')[0].Split('-', 2)
+    $na = @($pa[0].Split('.') | ForEach-Object { [long]$_ }); $nb = @($pb[0].Split('.') | ForEach-Object { [long]$_ })
+    for ($i = 0; $i -lt [Math]::Max($na.Count, $nb.Count); $i++) {
+        $x = if ($i -lt $na.Count) { $na[$i] } else { 0 }; $y = if ($i -lt $nb.Count) { $nb[$i] } else { 0 }
+        if ($x -ne $y) { return [Math]::Sign($x - $y) }
+    }
+    if ($pa.Count -eq 1 -and $pb.Count -eq 1) { return 0 }
+    if ($pa.Count -eq 1) { return 1 }
+    if ($pb.Count -eq 1) { return -1 }
+    $sa = $pa[1].Split('.'); $sb = $pb[1].Split('.')
+    for ($i = 0; $i -lt [Math]::Max($sa.Count, $sb.Count); $i++) {
+        if ($i -ge $sa.Count) { return -1 }; if ($i -ge $sb.Count) { return 1 }
+        $x = 0L; $y = 0L
+        $c = if ([long]::TryParse($sa[$i], [ref]$x) -and [long]::TryParse($sb[$i], [ref]$y)) { [Math]::Sign($x - $y) } else { [Math]::Sign([string]::CompareOrdinal($sa[$i], $sb[$i])) }
+        if ($c -ne 0) { return $c }
+    }
+    return 0
+}
+if (-not $LauncherOnly -and $Minecraft -ne '26.3' -and (Compare-Version $LauncherMin '6.0.0-beta.5') -lt 0) {
+    Fail "a client for Minecraft $Minecraft needs -LauncherMin 6.0.0-beta.5 or newer: older launchers would install it into 26.3 profiles"
+}
 $kinds = if ($LauncherOnly) { @('launcher') } else { @('launcher', 'client') }
 if (-not $LauncherOnly) {
     if (-not $ClientJar -or -not $ModsDir) { Fail '-ClientJar and -ModsDir are needed (or -LauncherOnly)' }
@@ -131,7 +173,14 @@ if (-not $LauncherOnly) {
     $bundledJson = Join-Path $ModsDir 'bundled-mods.json'
     if (-not (Test-Path -LiteralPath $bundledJson)) { Fail "no bundled-mods.json in $ModsDir (run gradlew bundledMods)" }
     $bundled = Get-Content -LiteralPath $bundledJson -Raw | ConvertFrom-Json
-    $sources = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'addon-sources.json') -Raw | ConvertFrom-Json).mods
+    # each Minecraft version has its own add-on list: addon-sources-<minecraft>.json, else addon-sources.json
+    $sourcesFile = Join-Path $PSScriptRoot "addon-sources-$Minecraft.json"
+    if (-not (Test-Path -LiteralPath $sourcesFile)) { $sourcesFile = Join-Path $PSScriptRoot 'addon-sources.json' }
+    $sourcesJson = Get-Content -LiteralPath $sourcesFile -Raw | ConvertFrom-Json
+    if ($sourcesJson.PSObject.Properties['minecraft'] -and $sourcesJson.minecraft -ne $Minecraft) {
+        Fail "$(Split-Path -Leaf $sourcesFile) is for Minecraft $($sourcesJson.minecraft), not $Minecraft"
+    }
+    $sources = $sourcesJson.mods
     # the launcher's per-profile switches (jello-core BUILTIN_MODS); a mod without one follows what it requires,
     # and one with neither is always put in place
     $modsRs = Get-Content -LiteralPath (Join-Path $launcherDir 'crates/jello-core/src/mods.rs') -Raw
@@ -142,7 +191,7 @@ if (-not $LauncherOnly) {
     $addons = [System.Collections.Generic.List[object]]::new()
     foreach ($m in $bundled.mods) {
         $src = $sources.PSObject.Properties[$m.id]
-        if (-not $src) { Fail "release/addon-sources.json has no download for $($m.id)" }
+        if (-not $src) { Fail "release/$(Split-Path -Leaf $sourcesFile) has no download for $($m.id)" }
         $src = $src.Value
         $url = if ($src.PSObject.Properties['url']) { $src.url } else { "https://cdn.modrinth.com/data/$($src.modrinth[0])/versions/$($src.modrinth[1])/$([uri]::EscapeDataString($m.file))" }
         $pinned = Join-Path $repoRoot "libs/$($m.file).sha256"
@@ -242,6 +291,40 @@ if (-not $LauncherExe) {
 }
 if (-not (Test-Path -LiteralPath $LauncherExe)) { Fail "no launcher exe at $LauncherExe" }
 
+# ---- the Mac and Linux launchers from CI ----------------------------------------------------------------------------
+$ciFiles = @{}
+if ($WithCi) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail '-WithCi needs the GitHub CLI (gh)' }
+    $commit = (git -C $repoRoot rev-parse HEAD).Trim()
+    if (-not $CiRun) {
+        $runs = @(gh run list --workflow launcher.yml --commit $commit --status success --event workflow_dispatch --json databaseId --limit 10 | ConvertFrom-Json)
+        if ($LASTEXITCODE -ne 0) { Fail 'gh could not list the CI runs' }
+        if ($runs.Count -eq 0) { Fail "no successful hand-started launcher.yml run of $commit. Push it, then: gh workflow run launcher.yml --ref <branch> -f version=$Version" }
+        $CiRun = [string]$runs[0].databaseId
+    }
+    $ciDir = Join-Path ([IO.Path]::GetTempPath()) "jello-ci-$PID"
+    if (Test-Path -LiteralPath $ciDir) { Remove-Item -LiteralPath $ciDir -Recurse -Force }
+    Write-Host "make-release: downloading the Mac and Linux launchers of CI run $CiRun"
+    & gh run download $CiRun --dir $ciDir --name jello-launcher-macos --name jello-launcher-linux
+    if ($LASTEXITCODE -ne 0) { Fail "could not download the files of CI run $CiRun" }
+    foreach ($os in 'macos', 'linux') {
+        $d = Join-Path $ciDir "jello-launcher-$os"
+        $built = (Get-Content -LiteralPath (Join-Path $d 'VERSION') -Raw).Trim()
+        if ($built -ne $Version) { Fail "CI run $CiRun built the $os launcher as $built, not $Version" }
+        foreach ($line in Get-Content -LiteralPath (Join-Path $d 'SHA256SUMS')) {
+            if (-not $line.Trim()) { continue }
+            $hash, $name = $line.Trim() -split '\s+', 2
+            $name = $name.TrimStart('*')
+            $p = Join-Path $d $name
+            if (-not (Test-Path -LiteralPath $p) -or (Sha256 $p) -ne $hash.ToLowerInvariant()) { Fail "$name from CI run $CiRun does not match its SHA-256" }
+            $ciFiles[$name] = $p
+        }
+    }
+    foreach ($want in "macos-universal.dmg", "macos-universal.zip", "linux-x86_64.AppImage", "linux-x86_64.tar.gz") {
+        if (-not $ciFiles.ContainsKey("jello-launcher-$Version-$want")) { Fail "CI run $CiRun has no jello-launcher-$Version-$want" }
+    }
+}
+
 # ---- assemble ------------------------------------------------------------------------------------------------------
 $exeName = "jello-launcher-$Version-windows-x64.exe"
 $launcherOut = Join-Path $OutRoot "launcher-v$Version"
@@ -257,6 +340,16 @@ if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force
 
 Copy-Item -LiteralPath $LauncherExe -Destination (Join-Path $launcherOut $exeName)
 Copy-Item -LiteralPath $notes.launcher -Destination (Join-Path $launcherOut 'release-notes.md')
+foreach ($name in $ciFiles.Keys) { Copy-Item -LiteralPath $ciFiles[$name] -Destination (Join-Path $launcherOut $name) }
+# which file updates which build (the launcher's selfbuild.rs reads it; the .dmg is for people, not the updater)
+$builds = [System.Collections.Generic.List[object]]::new()
+$builds.Add([ordered]@{ os = 'windows'; arch = 'x86_64'; kind = 'exe'; asset = $exeName; min = $null })
+if ($WithCi) {
+    $builds.Add([ordered]@{ os = 'macos'; arch = 'universal'; kind = 'app-zip'; asset = "jello-launcher-$Version-macos-universal.zip"; min = '11.0' })
+    $builds.Add([ordered]@{ os = 'linux'; arch = 'x86_64'; kind = 'appimage'; asset = "jello-launcher-$Version-linux-x86_64.AppImage"; min = 'glibc 2.31' })
+    $builds.Add([ordered]@{ os = 'linux'; arch = 'x86_64'; kind = 'tar'; asset = "jello-launcher-$Version-linux-x86_64.tar.gz"; min = 'glibc 2.31' })
+}
+Write-Json ([ordered]@{ schema = 'jello-launcher/1'; version = $Version; builds = $builds }) (Join-Path $launcherOut 'jello-launcher.json')
 
 if (-not $LauncherOnly) {
     $jarAsset = "jello-$Version.jar"
@@ -300,3 +393,4 @@ foreach ($d in $outDirs) {
     Write-Host (Split-Path -Leaf $d)
     Get-ChildItem -LiteralPath $d -File | Sort-Object Name | ForEach-Object { '  {0,-46} {1,12:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
 }
+if ($WithCi) { Remove-Item -LiteralPath $ciDir -Recurse -Force -ErrorAction SilentlyContinue }

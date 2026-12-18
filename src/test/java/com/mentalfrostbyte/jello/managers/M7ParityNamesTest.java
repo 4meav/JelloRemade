@@ -38,7 +38,7 @@ class M7ParityNamesTest {
 		new Renamed(ChatCleaner::new, "ChatCleaner", "BetterChat"),
 		new Renamed(FastBreak::new, "FastBreak", "SpeedMine"),
 		new Renamed(FakeForge::new, "FakeForge", "ServerSpoof"),
-		new Renamed(PacketDumper::new, "Packet dumper", "PacketLogger"),
+		new Renamed(PacketDumper::new, "PacketDumper", "PacketLogger"),
 		new Renamed(AntiLevitation::new, "AntiLevitation", "NoStatusEffects"));
 
 	private final List<Module> created = new ArrayList<>();
@@ -75,7 +75,8 @@ class M7ParityNamesTest {
 		for (Renamed renamed : RENAMED) {
 			Module module = renamed.factory().get();
 			assertEquals(renamed.name(), module.getName());
-			assertEquals(List.of(renamed.alias()), module.getLegacyNames(), renamed.name());
+			// PacketDumper also has its 1.16 name, "Packet dumper", since beta 5 put it in CamelCase.
+			assertEquals(renamed.alias(), module.getLegacyNames().getFirst(), renamed.name());
 			assertFalse(module.isEnabled(), renamed.name() + " starts disabled, as in 1.16");
 		}
 	}

@@ -1,0 +1,111 @@
+# Lane b5-settings, boards S01-S03: the Plugins page's Made by Jello section, Jello Studio and Jello Orbit turned off by
+# clicking their real switches, the main menu and the pause menu after that, and Interface's Language row and list.
+# With the example plugin, so "By other people" shows too. 1920x1080, guiScale 2:
+# ORG_GRADLE_PROJECT_withExamplePlugin=true bash tests/visual/new-client-run.sh tests/visual/scenarios/b5-settings-switches.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture mainmenu-6
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture plugins-6
+ui6 style 5
+frames 3
+capture plugins-5
+ui6 style 6
+# Jello Studio off by its switch.
+mouse 1553 437
+click
+run 700
+mouse 0 0
+frames 2
+capture studio-off-6
+# Studio on again, then Jello Orbit off by its switch.
+mouse 1553 437
+click
+run 300
+mouse 1553 523
+click
+run 700
+mouse 0 0
+frames 2
+capture orbit-off-6
+ui6 style 5
+frames 3
+capture orbit-off-5
+ui6 style 6
+# Esc: the main menu again, without Orbit's button.
+key escape
+run 1500
+mouse 0 0
+frames 2
+capture mainmenu-orbit-off-6
+# Interface: the Language row.
+screen settings
+run 800
+mouse 340 335
+click
+run 700
+mouse 0 0
+frames 2
+capture interface-language-6
+ui6 style 5
+frames 3
+capture interface-language-5
+ui6 style 6
+# Change: the language list inside the card.
+mouse 1540 428
+click
+run 700
+mouse 0 0
+frames 2
+capture languages-6
+ui6 style 5
+frames 3
+capture languages-5
+ui6 style 6
+# Pick Deutsch (no German words yet, so the text stays English), then Esc back to Interface.
+mouse 1000 526
+click
+run 900
+mouse 0 0
+frames 2
+capture language-picked-6
+key escape
+run 700
+frames 2
+capture interface-picked-6
+# A world: the pause menu with Studio on, then Studio off from Jello Settings in the world, and the pause menu again.
+key escape
+run 1000
+world capture normal seed=4242 creative
+sleep-real 8000
+fixture pause
+run 600
+mouse 0 0
+frames 2
+capture pause-studio-on-6
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 1553 437
+click
+run 500
+mouse 0 0
+frames 2
+capture studio-off-in-world-6
+fixture pause
+run 600
+mouse 0 0
+frames 2
+capture pause-studio-off-6
+quit

@@ -5,14 +5,14 @@ The jars themselves are **not in this repository**. Gradle fetches each one from
 | Mod id | Gradle coordinates (official source) | Fetched from | Pin (`<file>.sha256`) |
 |---|---|---|---|
 | `baritone` | `cabaletta:baritone-api-fabric:1.20.0` | GitHub release `v1.20.0` of cabaletta/baritone (Ivy repository on `github.com/cabaletta/baritone/releases/download`) | `baritone-api-fabric-1.20.0.jar` |
-| `sodium` | `maven.modrinth:AANobbMI:WpLMZKBh` | Modrinth's Maven, `https://api.modrinth.com/maven` (redirects to the same `cdn.modrinth.com` file the launcher downloads) | `sodium-fabric-0.9.4+mc26.3.jar` |
-| `lithium` | `maven.modrinth:gvQqBUqZ:W9og9eYF` | Modrinth's Maven | `lithium-fabric-0.26.6+mc26.3.jar` |
+| `sodium` | `maven.modrinth:AANobbMI:Q5eO2uNw` | Modrinth's Maven, `https://api.modrinth.com/maven` (redirects to the same `cdn.modrinth.com` file the launcher downloads) | `sodium-fabric-0.9.4+mc26.4.jar` |
+| `lithium` | `maven.modrinth:gvQqBUqZ:8yeb3Imo` | Modrinth's Maven | `lithium-fabric-0.27.1+mc26.4.jar` |
 | `ferritecore` | `maven.modrinth:uXXizFIs:d5ddUdiB` | Modrinth's Maven | `ferritecore-9.0.0-fabric.jar` |
-| `immediatelyfast` | `maven.modrinth:5ZwdcRci:3MP9UR23` | Modrinth's Maven | `ImmediatelyFast-Fabric-1.17.1+26.3.jar` |
+| `immediatelyfast` | `maven.modrinth:5ZwdcRci:VMPIPJjH` | Modrinth's Maven | `ImmediatelyFast-Fabric-1.18.0+26.4.jar` |
 | `continuity` | `maven.modrinth:1IjD5062:Jt2sCWTQ` | Modrinth's Maven | `continuity-3.0.1+26.3.jar` |
-| `entity_texture_features` | `maven.modrinth:BVzZfTc1:vkh5x5qi` | Modrinth's Maven | `entity_texture_features-7.2.9-26.3-fabric.jar` |
-| `nuit` | `maven.modrinth:YBz7DOs8:HWRWbb4u` | Modrinth's Maven | `nuit-fabric-1.0.0+mc26.3.jar` |
-| `nuit_interop` | `maven.modrinth:HpdHOPOp:Dda2CG1t` | Modrinth's Maven | `nuit-interop-fabric-1.0.0+mc26.3.jar` |
+| `entity_texture_features` | `maven.modrinth:BVzZfTc1:LHoVj4ck` | Modrinth's Maven | `entity_texture_features-7.2.10-26.4-fabric.jar` |
+| `nuit` | `maven.modrinth:YBz7DOs8:EIBY5Qn5` | Modrinth's Maven | `nuit-fabric-1.0.0+mc26.4.jar` |
+| `nuit_interop` | `maven.modrinth:HpdHOPOp:JdCRaFdB` | Modrinth's Maven | `nuit-interop-fabric-1.0.2+mc26.4.1.jar` |
 | `viafabricplus` | `maven.modrinth:rIC2XJV4:SEqOLZ4C` | Modrinth's Maven | `ViaFabricPlus-5.1.4.jar` |
 | `viafabric` | `maven.modrinth:YlKdE5VK:wNLPnJK1` | Modrinth's Maven | `ViaFabric-0.4.22+203-26.x.jar` |
 | `viaversion` | `maven.modrinth:P1OZGk5p:XHMZp9nz` | Modrinth's Maven | `ViaVersion-5.13.2.jar` |
@@ -107,7 +107,7 @@ The other way to join other versions, since the user asked for it ("make it supp
 | `ViaVersion-5.13.2.jar` | 6,612,292 B | GPL-3.0-or-later, as on Modrinth (`licenses/GPL-3.0.txt`; the jar's own `LICENSE` is the same text) | `P1OZGk5p` / `XHMZp9nz` | <https://github.com/ViaVersion/ViaVersion> (release 5.13.2) |
 | `ViaBackwards-5.13.2.jar` | 1,442,227 B | GPL-3.0-only, as on Modrinth (`licenses/GPL-3.0.txt`; the jar's own `LICENSE` is the same text) | `NpvuJQoq` / `nNseUa6j` | <https://github.com/ViaVersion/ViaBackwards> (release 5.13.2) |
 
-- **ViaFabric** nests ViaVersion 5.13.1-SNAPSHOT and its 26.1, 26.2 (for 26.2 and 26.3) and 26.4 modules; it needs Fabric API. Alone it joins newer servers. **ViaBackwards** (`depends: viafabric`) adds older ones, but refuses a ViaVersion older than its own version ("VIABACKWARDS WILL NOW DISABLE", seen in a dev run), so **ViaVersion 5.13.2** ships as well: Fabric loads the newest copy. When updating, keep ViaVersion and ViaBackwards on the same version. `gradlew verifyViaSet` (part of `build`) fails when the newest ViaVersion here is older than the one ViaBackwards asks for, so update all three together.
+- **ViaFabric** nests ViaVersion 5.13.1-SNAPSHOT and its 26.1, 26.2 (for 26.2 and 26.3) and 26.4 modules; it needs Fabric API. Alone it joins older servers (ViaVersion). **ViaBackwards** (`depends: viafabric`) adds newer ones (26.4 from 26.3), but refuses a ViaVersion older than its own version ("VIABACKWARDS WILL NOW DISABLE", seen in a dev run), so **ViaVersion 5.13.2** ships as well: Fabric loads the newest copy. When updating, keep ViaVersion and ViaBackwards on the same version. `gradlew verifyViaSet` (part of `build`) fails when the newest ViaVersion here is older than the one ViaBackwards asks for, so update all three together.
 - **GPL-3.0:** Jello only talks to ViaFabric by reflection (`compat/via/ViaFabricBackend`), ships no copy, and copies none of its code. Modrinth's SHA-512 of both downloads matched before the pins were taken.
 - **Off by default:** it changes how the game talks to every server, some servers ban it by name, and it was never loaded before.
 
@@ -116,3 +116,21 @@ The other way to join other versions, since the user asked for it ("make it supp
 - The mods above (Baritone, the four performance mods, the four visuals mods, ViaFabricPlus) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the fetched jars byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
 - Nothing is nested in the Jello jar (LIBS-2). MinecraftAuth and the lenni0451 libraries are plain libraries, not mods: the Jello launcher downloads them from Maven Central and adds them to the classpath. Without them Jello runs and only the alt manager's Microsoft login is off (it says so).
 - Jello runs with any of them absent. The launcher (or the player) puts the wanted jars in the mods folder, or passes them with `-Dfabric.addMods`.
+
+## Minecraft 26.4.1 (CR-B5-MC, downloads approved by the user 2026-12-17)
+
+Jello 6.0 beta 5 moves to Minecraft 26.4.1. Each file below was downloaded from `cdn.modrinth.com` and checked against Modrinth's published SHA-512 and SHA-1 before its SHA-256 was pinned here. Fabric API `0.169.5+26.4.1` comes from Fabric's Maven through Loom.
+
+| File | Modrinth project / version | Game versions | SHA-256 |
+|---|---|---|---|
+| `sodium-fabric-0.9.4+mc26.4.jar` (2,228,088 B) | `AANobbMI` / `Q5eO2uNw` (mc26.4-0.9.4-fabric) | 26.4, 26.4.1 (`depends: minecraft 26.4.x`) | `bc0ba7ee823b83b141064d7cc6a6c4ad1c364675ca9004d0bfa39dcb3e1004ce` |
+| `lithium-fabric-0.27.1+mc26.4.jar` (926,695 B) | `gvQqBUqZ` / `8yeb3Imo` (mc26.4-0.27.1-fabric) | 26.4, 26.4.1 (`~26.4`) | `bacc39d892276ee41d9936f1eb6b192a7c47bb430ff35eefa1cc6b05d270e927` |
+| `ImmediatelyFast-Fabric-1.18.0+26.4.jar` (105,392 B) | `5ZwdcRci` / `VMPIPJjH` (1.18.0+26.4-fabric) | 26.4, 26.4.1 (`26.4.x`) | `bdfe21f1d48af0ae51b2fe07ffd935883062e004009c4fb197193fb3fcfd65df` |
+| `entity_texture_features-7.2.10-26.4-fabric.jar` (831,071 B) | `BVzZfTc1` / `LHoVj4ck` (7.2.10-fabric-26.4) | 26.4, 26.4.1 | `f1fae459255ccd15248d3906af18ab8ebc0d87948c34feff6cbe3dca04538cee` |
+| `nuit-fabric-1.0.0+mc26.4.jar` (800,768 B) | `YBz7DOs8` / `EIBY5Qn5` (mc26.4-1.0.0+fabric) | 26.4, 26.4.1 (`~26.4`) | `15c0d6417f23b62614381bc5b04354651983a0cc8e7f5307dbbb9bf08cba93a3` |
+| `nuit-interop-fabric-1.0.2+mc26.4.1.jar` (775,693 B) | `HpdHOPOp` / `JdCRaFdB` (mc26.4.1-1.0.2+fabric) | 26.4, 26.4.1 (`~26.4`) | `35565d8e57a5781ed91020ab2dbf25e74f2d4396f7a9d7e954da36d194729b85` |
+
+- **FerriteCore 9.0.0** (`d5ddUdiB`) is the same file as on 26.3; its `depends.minecraft` is `>=26.1 <27`, so it loads on 26.4.1.
+- **Not on 26.4.1 yet**, so not shipped and not loaded by `runClient` (`notOn264` in `build.gradle`): Baritone (1.20.0 pins `~26.3`; Jello uses guide mode), Continuity (no 26.4 build), ViaFabricPlus (5.2.0 is 26.4 only; 5.2.1 is not released), and the ViaFabric set (ViaFabric's exact version list ends at 26.4). Baritone and Continuity stay pinned as compile-time APIs only.
+- The licence texts are unchanged from the 26.3 files (same projects, same licences). Corresponding source: each project's repository at the release's tag (the authors publish it with the file; not re-checked for these versions).
+- The 26.3 pins of the six files above were removed from this folder; the 26.3 line (`release/26.3`) keeps its own copy.

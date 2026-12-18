@@ -1,0 +1,9 @@
+# Ctrl held while Jello loads skips the remembered mode (lane b5-splash). Same CAPTURE_UX as splash-remembered.txt, and
+# at the same time: powershell -File tests/visual/hold-shift.ps1 -Key Ctrl -Seconds 600 -Log <out>/client.log
+# The mode-select screen shows, Legit focused and Remember my choice ticked.
+mouse 960 960
+run 1600
+frames 3
+capture 01_ctrl_held_screen
+log splash-ctrl: done
+quit

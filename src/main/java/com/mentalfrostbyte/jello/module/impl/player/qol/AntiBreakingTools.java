@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Warns (notification and sound) when the held tool is about to break, and can stop block breaking with it
@@ -94,7 +95,7 @@ public class AntiBreakingTools extends Module {
                     held.getHoverName().getString() + ": " + usesLeft(held) + " uses left", 3000);
         }
         if (this.getBooleanValueFromSettingName(SOUND)) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ANVIL_LAND, 1.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.ANVIL_LAND, 1.0F));
         }
     }
 }

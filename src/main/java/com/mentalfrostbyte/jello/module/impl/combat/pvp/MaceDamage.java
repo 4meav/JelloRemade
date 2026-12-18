@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * What a mace smash does to a target, by the game's own formulas: a full-strength critical hit with the smash bonus for
@@ -109,8 +110,8 @@ final class MaceDamage {
         damage += this.extra;
         if (this.armour > 0.0) {
             float armour = (float) this.armour;
-            float worn = Mth.clamp(armour - damage / (2.0F + (float) this.toughness / 4.0F), armour * 0.2F, 20.0F);
-            damage *= 1.0F - Mth.clamp(worn / 25.0F - 0.15F * this.breach, 0.0F, 1.0F);
+            float worn = MthCompat.clamp(armour - damage / (2.0F + (float) this.toughness / 4.0F), armour * 0.2F, 20.0F);
+            damage *= 1.0F - MthCompat.clamp(worn / 25.0F - 0.15F * this.breach, 0.0F, 1.0F);
         }
         return damage * (1.0F - this.protection / 25.0F);
     }

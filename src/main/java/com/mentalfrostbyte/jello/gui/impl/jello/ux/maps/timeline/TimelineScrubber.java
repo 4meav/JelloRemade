@@ -20,7 +20,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.sdl.SDLMouse;
 
+import java.nio.FloatBuffer;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -604,7 +606,8 @@ public final class TimelineScrubber {
         this.mouseX = x;
         this.mouseY = y;
         if (this.dragging) {
-            if (Minecraft.getInstance().mouseHandler.isLeftPressed()) {
+            // 26.4 removed MouseHandler.isLeftPressed(); SDL button 1 (left) held, as it tracked.
+            if ((SDLMouse.SDL_GetMouseState((FloatBuffer) null, (FloatBuffer) null) & 1) != 0) {
                 this.seek(x);
             } else {
                 this.dragging = false;

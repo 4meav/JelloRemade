@@ -13,7 +13,7 @@ use jello_core::plugins::ProfileChanges;
 use jello_core::{BUILTIN_MODS, Choice, Client, ConfigRead, Hold, ModList, PluginApi, RunState, Sharing, StateFile, UserMod};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
-use jello_ui::{Align, Color, Ease, Icon, Id, Rect, TextStyle, Ui};
+use jello_ui::{Align, Color, Ease, Icon, Id, Rect, TextStyle, Ui, Xf};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -60,7 +60,7 @@ impl ModsState {
 
 /// `jello.jar` and `fabric-api-*.jar` (by file name), a jar Play put there with Jello (its add-ons, `installed`), or
 /// any jar whose Fabric id is Jello's, Fabric API's or one of the built-in mods.
-fn managed(m: &UserMod, installed: &[String]) -> bool {
+pub(crate) fn managed(m: &UserMod, installed: &[String]) -> bool {
     let n = m.file_name.to_ascii_lowercase();
     let n = n.strip_suffix(".disabled").unwrap_or(&n);
     n == "jello.jar"
@@ -384,6 +384,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let held = hold.config || hold.files;
     let safe_run = hold.config && l.play.as_ref().is_some_and(|p| p.safe_mode);
     let legit = profile.client == Client::JelloLegit;
+    // built-in switches whose add-on isn't in this version's list yet keep their row with a label (board V6)
+    let addons = l.updates.addons_for(&profile.version);
+    let not_out: Vec<bool> = BUILTIN_MODS.iter().map(|b| crate::version_switch::switch_not_out(b.key, addons)).collect();
+    let not_out_label = crate::version_words::not_out_for(&profile.version);
     let st = &l.mods_ui;
     let pending = l.plugin_changes.of(&profile.id);
     let pending_n = pending.map_or(0, ProfileChanges::count);
@@ -506,14 +510,31 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     }
                     Block::Builtin(i) => {
                         let m = &list.builtin[*i];
-                        if !st.icons.borrow_mut().draw(ui, m.info.key, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
-                            tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                        // its switch stays as it was, for when the add-on comes out
+                        let later = BUILTIN_MODS.iter().position(|b| b.key == m.info.key).is_some_and(|k| not_out[k]);
+                        if later {
+                            ui.rect(Rect::new(ix - 10.0, y + 1.0, iw + 20.0, ROW_H - 2.0), &BoxStyle::solid(Color::black(0.16)).radius(10.0));
                         }
-                        name_and_sub(ui, ix, iw, y, m.info.name, false, false, &[(m.info.description.to_string(), SUB)]);
+                        let fade = Xf { alpha: if later { 0.5 } else { 1.0 }, ..Xf::IDENTITY };
+                        ui.with_xf(fade, |ui| {
+                            if !st.icons.borrow_mut().draw(ui, m.info.key, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
+                                tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                            }
+                        });
+                        let sub = if later { Color::white(0.5) } else { SUB };
+                        name_and_sub(ui, ix, iw, y, m.info.name, false, later, &[(m.info.description.to_string(), sub)]);
                         ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
-                        let mut on = m.enabled;
-                        if widgets::toggle(ui, Id::new("mods-b").with(i), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
-                            acts.push(Act::Builtin(*i, on));
+                        if later {
+                            let ts = TextStyle::new(12.0, WHITE).weight(600).align(Align::Center);
+                            let w = ui.measure(&not_out_label, &ts).ceil() + 30.0;
+                            let r = Rect::new(ix + iw - w, y + 10.0, w, 26.0);
+                            ui.rect(r, &BoxStyle::solid(Color::black(0.42)).radius(13.0));
+                            ui.text(r, &not_out_label, &ts);
+                        } else {
+                            let mut on = m.enabled;
+                            if widgets::toggle(ui, Id::new("mods-b").with(i), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
+                                acts.push(Act::Builtin(*i, on));
+                            }
                         }
                     }
                     Block::Row(i) => {
@@ -560,13 +581,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     // right: one row's details, or Find mods (not built yet, so the panel only says so)
     if sz.x >= 1100.0 {
+        let version = l.profiles.selected().version.clone();
         let panel = Rect::new(838.0, 76.0, sz.x - 838.0 - 20.0, sz.y - 76.0 - 20.0);
         let xf = ui.rise(12.0, 0.06, 0.5, Ease::SPRING);
         ui.with_xf(xf, |ui| {
             ui.rect(panel, &style::glass(24.0));
             match selected.map(|i| &rows[i]) {
                 Some(r) => details(ui, &l.icons, panel, r, legit, held, &mut acts),
-                None => find_mods(ui, &l.icons, panel),
+                None => find_mods(ui, &l.icons, panel, &version),
             }
         });
     }
@@ -711,13 +733,13 @@ fn switch(ui: &mut Ui, icons: &Icons, id: Id, r: Rect, sw: Switch, flip: Option<
     }
 }
 
-fn find_mods(ui: &mut Ui, icons: &Icons, panel: Rect) {
+fn find_mods(ui: &mut Ui, icons: &Icons, panel: Rect, version: &str) {
     let (x, w) = (panel.x + 18.0, panel.w - 36.0);
     let search = Rect::new(x, panel.y + 16.0, w, 38.0);
     ui.rect(search, &BoxStyle::solid(Color::black(0.22)).radius(19.0));
     ui.icon(&icons.search, Rect::new(search.x + 14.0, search.y, 15.0, 38.0), 15.0, Color::white(0.65));
     ui.text(Rect::new(search.x + 37.0, search.y, w - 50.0, 38.0), "Find mods on Modrinth", &TextStyle::new(14.0, Color::white(0.55)));
-    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), "WORKS WITH JELLO 26.3", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), &format!("WORKS WITH JELLO {version}"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
     let body = Rect::new(x, search.bottom() + 40.0, w, 120.0);
     ui.rect(body, &BoxStyle::solid(Color::white(0.08)).radius(16.0));
     ui.text(Rect::new(body.x, body.y + 28.0, body.w, 22.0), "Coming soon", &TextStyle::new(16.0, WHITE).weight(500).align(Align::Center));

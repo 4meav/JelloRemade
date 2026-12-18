@@ -11,7 +11,8 @@ use crate::profile::{Profile, Sharing};
 ///   settings.json  profiles.json  accounts.json
 ///   game/                  versions, libraries, assets, runtimes (downloaded, safe to clear)
 ///   profiles/<id>/         one game folder per profile: mods/ resourcepacks/ screenshots/ saves/ ...
-///   shared/mods/           mods used by every profile whose Mods is "Shared"
+///   shared/mods/           mods used by every 26.3 profile whose Mods is "Shared"
+///   shared/mods-26.4/      the same for 26.4.x (one folder per Minecraft release line, see `versions`)
 ///   shared/resourcepacks/  packs used by every profile whose Packs is "Shared"
 ///   logs/<id>/             run logs per profile
 ///   skins/                 skin library
@@ -120,11 +121,18 @@ impl Paths {
         self.logs_dir().join(id)
     }
 
-    /// The mods folder the game should load for this profile.
+    /// The mods folder the game should load for this profile: the shared one or its own, for its Minecraft version
+    /// (`mods` for 26.3, `mods-26.4` for 26.4.x; see [`crate::versions`]).
     pub fn mods_dir_for(&self, profile: &Profile) -> PathBuf {
-        match profile.mods {
-            Sharing::Shared => self.shared_mods_dir(),
-            Sharing::Own => self.profile_dir(&profile.id).join("mods"),
+        self.mods_dir_of(&profile.id, profile.mods, &profile.version)
+    }
+
+    /// The mods folder a profile would use with this sharing and Minecraft version.
+    pub fn mods_dir_of(&self, id: &str, sharing: Sharing, version: &str) -> PathBuf {
+        let name = crate::versions::mods_folder_name(version);
+        match sharing {
+            Sharing::Shared => self.root.join("shared").join(name),
+            Sharing::Own => self.profile_dir(id).join(name),
         }
     }
 

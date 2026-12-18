@@ -100,7 +100,7 @@ final class InfoStyle {
         if (component == null) {
             return runs;
         }
-        component.visit((style, text) -> {
+        component.visitUnbounded((style, text) -> {
             int color = colorOf(style, fallback);
             StringBuilder current = new StringBuilder();
             for (int i = 0; i < text.length(); i++) {

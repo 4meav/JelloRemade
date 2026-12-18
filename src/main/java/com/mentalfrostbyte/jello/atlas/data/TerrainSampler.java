@@ -45,7 +45,8 @@ public final class TerrainSampler {
         for (int bx = 0; bx < 4; bx++) {
             for (int bz = 0; bz < 4; bz++) {
                 int y = ceiling ? 64 : chunk.getHeight(Heightmap.Types.WORLD_SURFACE, bx * 4 + 2, bz * 4 + 2);
-                Holder<Biome> biome = chunk.getNoiseBiome((baseX >> 2) + bx, y >> 2, (baseZ >> 2) + bz);
+                // 26.4: biomes are stored per block (no more 4x4x4 noise cells); sample the cell centre, where the height is read.
+                Holder<Biome> biome = chunk.getBiome(baseX + bx * 4 + 2, y, baseZ + bz * 4 + 2);
                 String id = biome.unwrapKey().map(key -> key.identifier().toString()).orElse("minecraft:plains");
                 data.biome[bx + bz * 4] = (short) store.biomeId(id);
             }

@@ -161,6 +161,10 @@ pub struct Launcher {
     pub accounts_open: bool,
     /// The toolbar's version menu is open.
     pub versions_open: bool,
+    /// A profile moving to another Minecraft version (a copy or a backup), off the UI thread.
+    pub version_switch: Option<crate::version_switch::SwitchJob>,
+    /// The move sheet (boards V2 and V3): open while it asks, then while the switch runs.
+    pub move_sheet: Option<crate::screens::move_sheet::MoveSheet>,
     /// `--snapshot`: no browser, no clipboard, and frames wait for the background sign-in task.
     pub snapshot: bool,
     /// `JELLO_DEV_MOCK_AUTH` (needs `--features mock`): scenario for the local mock server.
@@ -208,26 +212,60 @@ pub struct Launcher {
     pub storage: crate::screens::storage::StorageState,
 }
 
+/// See [`Launcher::party_profile`].
+fn party_pick(list: &[Profile], selected: &Profile, q: &LaunchProfile) -> Option<Profile> {
+    let client = Client::from_key(&q.client);
+    let version = |p: &&Profile| p.version == q.version;
+    let same = |p: &&Profile| version(p) && p.client == client;
+    list.iter()
+        .find(|p| same(p) && p.name == q.name)
+        .or_else(|| Some(selected).filter(same))
+        .or_else(|| list.iter().find(same))
+        .or_else(|| Some(selected).filter(version))
+        .or_else(|| list.iter().find(version))
+        .cloned()
+        .map(|mut p| {
+            p.client = client;
+            p
+        })
+}
+
+/// The mode the game starts in (`-Djello.mode`): the profile's client. The game's mode screen picks it unless the
+/// player chose to remember another.
+fn mode_arg(client: Client) -> String {
+    format!("-Djello.mode={}", client.mode())
+}
+
+/// `-Djello.graphics` only when the profile sets a backend. Without it the game goes by Jello Settings, then by
+/// Minecraft's default.
+fn graphics_arg(p: &Profile) -> Option<String> {
+    p.graphics.map(|g| format!("-Djello.graphics={}", g.arg()))
+}
+
 fn env_nonempty(k: &str) -> Option<String> {
     std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
-/// The Credential Manager name. `JELLO_SECRETS_SERVICE` gives tests their own.
-#[cfg(any(windows, target_os = "macos"))]
+/// The Credential Manager / Keychain / Secret Service name. `JELLO_SECRETS_SERVICE` gives tests their own.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn keyring() -> jello_auth::KeyringSecretStore {
     jello_auth::KeyringSecretStore::with_service(env_nonempty("JELLO_SECRETS_SERVICE").unwrap_or_else(|| "Jello Launcher".into()))
 }
 
-#[cfg(any(windows, target_os = "macos"))]
-fn real_secrets() -> Arc<dyn SecretStore> {
+/// Sign-ins outside the one folder. Windows: Credential Manager, as before the folder existed.
+#[cfg(windows)]
+fn real_secrets(_: &Paths) -> Arc<dyn SecretStore> {
     Arc::new(keyring())
 }
-#[cfg(not(any(windows, target_os = "macos")))]
-fn real_secrets() -> Arc<dyn SecretStore> {
-    Arc::new(MemorySecretStore::new())
+/// Mac and Linux: the encrypted secrets.dat in the data folder, as inside the one folder (its key is in the Keychain
+/// or the Secret Service). Linux used to keep sign-ins in memory only.
+#[cfg(not(windows))]
+fn real_secrets(paths: &Paths) -> Arc<dyn SecretStore> {
+    Arc::new(jello_auth::FileSecretStore::in_folder(paths.root()))
 }
 
-/// Sign-ins still in Credential Manager move into the folder's secrets.dat (each start: a few lookups).
+/// Sign-ins still in Credential Manager (Windows) or kept one Keychain item per account by an older Mac launcher
+/// move into the folder's secrets.dat (each start: a few lookups). Linux never kept them anywhere but memory.
 #[cfg(any(windows, target_os = "macos"))]
 fn move_sign_ins(paths: &Paths, accounts: Option<&AccountStore>, to: &dyn SecretStore) {
     let Some(accounts) = accounts else { return };
@@ -265,6 +303,7 @@ impl Launcher {
         };
         let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
         let mut settings = Settings::load(&base);
+        jello_core::i18n::set_language(&settings.general.language);
         // a beta build starts on Beta until the user picks a channel
         settings.updates.follow_build(crate::updater::VERSION);
         // in the one folder, profiles always live in <folder>\profiles (a move brought the others in)
@@ -277,17 +316,17 @@ impl Launcher {
             ProfileStore::open(&tmp).expect("profile store in the temp folder")
         });
         let mock_auth = if cfg!(feature = "mock") { env_nonempty("JELLO_DEV_MOCK_AUTH") } else { None };
-        // snapshots and the mock never touch the Windows Credential Manager
-        // in the one folder, sign-ins are in its secrets.dat (moved there from Credential Manager)
+        // snapshots and the mock never touch Credential Manager, the Keychain or the Secret Service
+        // in the one folder (and always on Mac and Linux), sign-ins are in its secrets.dat
         let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() {
             Arc::new(MemorySecretStore::new())
         } else if one_folder {
             Arc::new(jello_auth::FileSecretStore::in_folder(paths.root()))
         } else {
-            real_secrets()
+            real_secrets(&paths)
         };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
-        if one_folder && mock_auth.is_none() {
+        if (one_folder || cfg!(target_os = "macos")) && !snapshot && mock_auth.is_none() {
             move_sign_ins(&paths, accounts.as_ref(), secrets.as_ref());
         }
         let media = media::MediaState::new(&paths, snapshot);
@@ -319,6 +358,8 @@ impl Launcher {
             signin: signin::SignInState::new(),
             accounts_open: false,
             versions_open: false,
+            version_switch: None,
+            move_sheet: None,
             snapshot,
             mock_auth,
             profiles_ui: profiles::ProfilesState::new(),
@@ -463,37 +504,39 @@ impl Launcher {
 
     /// A profile as a party sees it.
     pub fn launch_profile_of(p: &Profile) -> LaunchProfile {
-        LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: if p.client == Client::JelloLegit { "jello_legit" } else { "jello" }.into() }
+        LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: p.client.key().into() }
     }
 
     pub fn launch_profile(&self) -> LaunchProfile {
         Self::launch_profile_of(self.profiles.selected())
     }
 
-    /// This player's closest profile to the party's: same name, client and version, else the same
-    /// client and version, else the selected profile set to the party's client and version.
-    fn party_profile(&self, q: &LaunchProfile) -> Profile {
-        let client = if q.client == "jello_legit" { Client::JelloLegit } else { Client::Jello };
-        let same = |p: &&Profile| p.client == client && p.version == q.version;
-        let selected = self.profiles.selected();
-        let list = self.profiles.list();
-        list.iter()
-            .find(|p| same(p) && p.name == q.name)
-            .or_else(|| Some(selected).filter(same))
-            .or_else(|| list.iter().find(same))
-            .cloned()
-            .unwrap_or_else(|| {
-                let mut p = selected.clone();
-                p.client = client;
-                if network::safe_version(&q.version) {
-                    p.version = q.version.clone();
-                }
-                p
-            })
+    /// This player's profile for the party's, always one of the party's Minecraft version: a profile's version
+    /// only changes when its player changes it (its worlds may not open in another). Same name, client and version,
+    /// else the selected profile or any of the same client and version, else the selected or any profile of that
+    /// version, started as the party's client this once. `None`: no profile of that version.
+    pub fn party_profile(&self, q: &LaunchProfile) -> Option<Profile> {
+        party_pick(self.profiles.list(), self.profiles.selected(), q)
     }
 
-    pub fn party_profile_name(&self, q: &LaunchProfile) -> String {
-        self.party_profile(q).name
+    pub fn party_profile_name(&self, q: &LaunchProfile) -> Option<String> {
+        self.party_profile(q).map(|p| p.name)
+    }
+
+    /// "Make a 26.4.1 profile for this party" (board V7): a fresh profile on the party's version with its client,
+    /// selected. The player's other profiles don't change. False when it couldn't be made (a toast says why).
+    pub fn make_party_profile(&mut self, q: &LaunchProfile) -> bool {
+        let client = Client::from_key(&q.client);
+        match self.profiles.create_for_version(&q.name, &q.version, client).map(|p| p.id.clone()) {
+            Ok(id) => {
+                self.select_profile(&id);
+                true
+            }
+            Err(e) => {
+                self.show_toast(jello_core::t!("party.version.create_failed", error = e.to_string()));
+                false
+            }
+        }
     }
 
     /// Start the party's game: our closest profile, joining the party's server.
@@ -502,7 +545,10 @@ impl Launcher {
             return self.show_toast("Close the game first, then join your party.");
         }
         let profile = match &p.profile {
-            Some(q) => self.party_profile(q),
+            Some(q) => match self.party_profile(q) {
+                Some(p) => p,
+                None => return self.show_toast(crate::version_words::party_needs_profile(&q.version)),
+            },
             None => self.profiles.selected().clone(),
         };
         let server = p.server.as_ref().map(|s| s.address.clone()).filter(|a| network::safe_address(a));
@@ -566,6 +612,10 @@ impl Launcher {
         if self.game_running() || self.updates.client.is_some() {
             return;
         }
+        // the copy reads the worlds the game would write
+        if self.version_switch.is_some() {
+            return self.show_toast(jello_core::t!("version.busy"));
+        }
         self.play_menu_open = false;
         // anything that waited goes in before the game reads it
         self.apply_plugin_changes();
@@ -596,7 +646,9 @@ impl Launcher {
             jello_jar: self.dev_jar.clone(),
             server,
             jvm_args: {
-                let mut a = network::game_args(&self.paths);
+                let mut a = vec![mode_arg(profile.client)];
+                a.extend(graphics_arg(&profile));
+                a.extend(network::game_args(&self.paths));
                 a.extend(plugins::launch_args(&self.paths, &profile, &self.plugin_changes, safe));
                 a
             },
@@ -630,9 +682,102 @@ impl Launcher {
         }
     }
 
+    /// Move profile `id` to Minecraft `to`. Without worlds the version simply changes: every version has its own
+    /// mods folder, so nothing of the other version is touched. With worlds, opening one in `to` would update it for
+    /// good, so they are kept safe by `how` (off the UI thread), and the player's own jars that say they work on
+    /// `to` come along when `bring` is on.
+    /// A version picked in the toolbar's version menu or the profile editor. A profile with worlds gets the move
+    /// sheet first (a copy or a switch with a backup, board V2); one without just changes, its own mods coming along.
+    pub fn pick_version(&mut self, id: &str, to: &str) {
+        if self.version_switch.is_some() {
+            return self.show_toast(jello_core::t!("version.busy"));
+        }
+        let Some(p) = self.profiles.get(id).cloned() else { return };
+        if p.version == to {
+            return;
+        }
+        let plan = self.move_plan(&p, to);
+        if !plan.has_worlds() {
+            return self.switch_version(id, to, crate::version_switch::How::Backup, true);
+        }
+        let copy_name = self.profiles.version_copy(id, to).map(|c| c.name).unwrap_or_default();
+        let date = crate::timefmt::iso_date(crate::timefmt::now_ms());
+        let not_out = crate::version_switch::not_out_yet(&p, self.updates.addons_for(&p.version), self.updates.addons_for(to));
+        self.move_sheet = Some(crate::screens::move_sheet::MoveSheet::new(&p, &plan, copy_name, &date, not_out));
+    }
+
+    /// What moving `p` to Minecraft `to` involves: its worlds and sizes, and which of its own jars can come along.
+    fn move_plan(&self, p: &Profile, to: &str) -> jello_core::MovePlan {
+        let installed = crate::updater::client_files(&self.paths.mods_dir_for(p));
+        jello_core::version_move::plan(&self.paths, p, to, &|m| crate::screens::mods::managed(m, &installed))
+    }
+
+    pub fn switch_version(&mut self, id: &str, to: &str, how: crate::version_switch::How, bring: bool) {
+        use crate::version_switch::{How, SwitchJob};
+        if self.version_switch.is_some() {
+            return self.show_toast(jello_core::t!("version.busy"));
+        }
+        let Some(p) = self.profiles.get(id).cloned() else { return };
+        if p.version == to {
+            return;
+        }
+        if self.hold_for(&p).config {
+            return self.show_toast(jello_core::t!("version.close_game"));
+        }
+        let plan = self.move_plan(&p, to);
+        let bring = if bring { plan.mods_along.clone() } else { Vec::new() };
+        if !plan.has_worlds() && bring.is_empty() {
+            if let Err(e) = self.profiles.update(id, |p| p.version = to.to_string()) {
+                self.show_toast(crate::version_words::switch_failed(&e.to_string()));
+            }
+            return;
+        }
+        let copy = match how {
+            How::Copy => match self.profiles.version_copy(id, to) {
+                Ok(c) => Some(c),
+                Err(e) => return self.show_toast(crate::version_words::switch_failed(&e.to_string())),
+            },
+            How::Backup => None,
+        };
+        let date = crate::timefmt::iso_date(crate::timefmt::now_ms());
+        self.version_switch = Some(SwitchJob::start(self.paths.clone(), &plan, p, how, copy, bring, date));
+    }
+
+    /// Take what a finished version switch did: add and select the copy, or change the version. The move sheet
+    /// closes; Stop changed nothing, so it says nothing.
+    fn pump_version_switch(&mut self) {
+        use crate::version_switch::Moved;
+        let Some(r) = self.version_switch.as_ref().and_then(|j| j.poll()) else { return };
+        let Some(job) = self.version_switch.take() else { return };
+        self.move_sheet = None;
+        let words = match r {
+            Ok(Moved::Copied { profile, mods }) => {
+                eprintln!("version: made a {} copy of profile {} as {} ({mods} of its jars along)", job.to, job.from.id, profile.id);
+                let new_name = profile.name.clone();
+                match self.profiles.insert_after(&job.from.id, profile).map(|p| p.id.clone()).and_then(|nid| self.profiles.select(&nid)) {
+                    Ok(()) => crate::version_words::copied(&job.from.name, &job.from.version, &new_name),
+                    Err(e) => crate::version_words::switch_failed(&e.to_string()),
+                }
+            }
+            Ok(Moved::Switched { backup, mods }) => match self.profiles.update(&job.from.id, |p| p.version = job.to.clone()) {
+                Ok(_) => {
+                    eprintln!("version: profile {} plays {} now ({mods} of its jars along)", job.from.id, job.to);
+                    crate::version_words::switched(&job.from.name, &job.to, backup.is_some())
+                }
+                Err(e) => crate::version_words::switch_failed(&e.to_string()),
+            },
+            Err(jello_core::Error::Stopped) => return,
+            Err(e) => crate::version_words::switch_failed(&e.to_string()),
+        };
+        // a copy or a backup takes space, and a backup is listed in Storage: measure again there
+        self.storage.usage = None;
+        self.show_toast(words);
+    }
+
     /// Apply whatever the play task reported. Returns window commands (hide, restore, close).
     pub fn pump(&mut self) -> Vec<WindowCmd> {
         let mut cmds = Vec::new();
+        self.pump_version_switch();
         self.pump_sign_in();
         self.pump_network();
         self.pump_updates();
@@ -816,6 +961,9 @@ impl Launcher {
 
     fn sidebar_data(&self) -> SidebarData {
         let sel = &self.profiles.selected().id;
+        // the profile list names versions once they differ (board V8)
+        let list = self.profiles.list();
+        let mixed = list.iter().any(|p| p.version != list[0].version);
         let (account, account_sub) = self.account_card();
         SidebarData {
             profiles: self
@@ -824,7 +972,7 @@ impl Launcher {
                 .iter()
                 .map(|p| SidebarProfile {
                     name: p.name.clone(),
-                    mode: if p.client == Client::JelloLegit { "Legit" } else { "Jello" },
+                    mode: crate::version_words::sidebar_label(p.client, &p.version, mixed),
                     dot: u32::from_str_radix(p.colour.trim_start_matches('#'), 16).unwrap_or(0x5aa9ff),
                     selected: &p.id == sel,
                 })
@@ -898,6 +1046,14 @@ impl Launcher {
         if crate::screens::storage::demo(self, name) {
             return true;
         }
+        if let Some(rest) = name.strip_prefix("version-") {
+            return self.demo_versions(rest);
+        }
+        // the launcher can't replace itself (boards P4, P5; with --platform mac|linux)
+        if name == "blocked" {
+            crate::selfbuild::show_blocked();
+            return self.demo_update("update-available");
+        }
         // the game running for the selected profile, as a normal run or in safe mode
         if name == "play-running" || name == "play-safe" {
             let profile = self.profiles.selected().clone();
@@ -915,6 +1071,42 @@ impl Launcher {
         self.settings.updates.last_checked = Some(crate::timefmt::days_ago_at(crate::timefmt::now_ms(), 0, 9, 12));
         if name == "first-start" {
             self.whats_new_open = true;
+        }
+        true
+    }
+
+    /// `--demo version-…` (boards V2, V3, V6, V7), with sample add-on lists for every version (26.4.1 without
+    /// Baritone, Continuity and ViaFabric): "addons" only the lists; "move" the move sheet for the selected profile;
+    /// "copying" its progress, stopped at 1.2 of 2.9 GB; "party" the mock party led by someone else on 26.4.1.
+    fn demo_versions(&mut self, which: &str) -> bool {
+        for c in crate::version_switch::sample_lists() {
+            self.updates.set_target(c);
+        }
+        let p = self.profiles.selected().clone();
+        let Some(to) = jello_core::MINECRAFT_VERSIONS.iter().find(|v| **v != p.version).map(|v| v.to_string()) else { return false };
+        match which {
+            "addons" => {}
+            "move" => {
+                self.pick_version(&p.id, &to);
+                if let Some(s) = self.move_sheet.as_mut() {
+                    s.saves_bytes = 3_113_851_289;
+                }
+            }
+            "copying" => {
+                self.version_switch = Some(crate::version_switch::SwitchJob::sample(p.clone(), &to, crate::version_switch::How::Copy, 1_288_490_189, 3_113_851_289));
+                let plan = self.move_plan(&p, &to);
+                self.move_sheet = Some(crate::screens::move_sheet::MoveSheet::new(&p, &plan, String::new(), "", Vec::new()));
+            }
+            "party" => {
+                let Some(party) = self.net.state.party.as_mut() else { return false };
+                if let Some(m) = party.members.iter().find(|m| m.uuid != party.leader) {
+                    party.leader = m.uuid.clone();
+                }
+                if let Some(q) = party.profile.as_mut() {
+                    q.version = to;
+                }
+            }
+            _ => return false,
         }
         true
     }
@@ -958,6 +1150,8 @@ impl Launcher {
     }
 
     fn pump_updates(&mut self) {
+        // the client release shown (and downloaded ahead) is the selected profile's Minecraft version's
+        self.updates.view(&self.profiles.selected().version);
         let s = &self.settings.updates;
         let out = self.updates.pump(crate::timefmt::now_ms(), s.skipped_version.as_deref(), s.auto_update);
         if let Some(at) = out.checked_at {
@@ -1043,6 +1237,7 @@ impl App for Launcher {
     }
 
     fn frame(&mut self, ui: &mut Ui) {
+        crate::screens::language::sync(ui);
         if !self.motion_applied {
             self.motion_applied = true;
             ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);
@@ -1063,12 +1258,12 @@ impl App for Launcher {
             use crate::updater::Phase;
             match self.updates.phase.clone() {
                 Phase::Idle => self.check_updates_now(),
-                Phase::Available(r) => self.updates.download(r),
+                Phase::Available(r) if self.updates.can_replace_itself() => self.updates.download(r),
                 Phase::Ready { .. } => {
                     self.autoupdate = false;
                     self.updates.begin_install();
                 }
-                Phase::Failed(_) | Phase::UpToDate => self.autoupdate = false,
+                Phase::Failed(_) | Phase::UpToDate | Phase::Available(_) => self.autoupdate = false,
                 Phase::Checking { .. } | Phase::Downloading { .. } | Phase::Installing { .. } => {}
             }
         }
@@ -1131,6 +1326,16 @@ impl App for Launcher {
                 self.net.send(network::Cmd::Refresh);
             }
         }
+        // the move sheet is modal: what is under it gets no keys, and the pointer only in the top strip (the window
+        // buttons)
+        let pointer_inside = ui.input.mouse_inside;
+        let modal = self.move_sheet.is_some();
+        let mut keys = Vec::new();
+        if modal {
+            ui.input.mouse_inside = pointer_inside && ui.mouse().y < 32.0;
+            ui.focus = None;
+            keys = std::mem::take(&mut ui.input.keys);
+        }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
             Screen::Launching => launching::draw(self, ui),
@@ -1169,6 +1374,11 @@ impl App for Launcher {
             ui.tween(Id::new("versionspop"), 0.0, 0.0, Ease::Linear);
         }
         crate::screens::storage::overlay(self, ui);
+        ui.input.mouse_inside = pointer_inside;
+        if modal {
+            ui.input.keys = keys;
+        }
+        crate::screens::move_sheet::overlay(self, ui);
         if self.updates.client.is_some() || self.updates.busy() {
             ui.request_frame_in(0.25);
         }
@@ -1182,4 +1392,57 @@ impl App for Launcher {
 
 pub fn show_in_folder(p: &std::path::Path) {
     backend::show_in_folder(p);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile(id: &str, version: &str, client: Client) -> Profile {
+        Profile { id: id.into(), name: id.into(), version: version.into(), client, ..Profile::default() }
+    }
+
+    #[test]
+    fn a_party_never_changes_a_profiles_minecraft_version() {
+        let old = profile("old", "26.3", Client::Jello);
+        let new_legit = profile("new", "26.4.1", Client::JelloLegit);
+        let list = vec![old.clone(), new_legit.clone()];
+        let party = |version: &str, client: &str| LaunchProfile { name: "theirs".into(), version: version.into(), client: client.into() };
+        // the selected 26.3 profile is never moved to the party's 26.4.1: the 26.4.1 one is used, as the party's client
+        let got = party_pick(&list, &old, &party("26.4.1", "jello")).unwrap();
+        assert_eq!((got.id.as_str(), got.version.as_str(), got.client), ("new", "26.4.1", Client::Jello));
+        // same version and client: as it is
+        assert_eq!(party_pick(&list, &old, &party("26.3", "jello")).unwrap().id, "old");
+        // no profile of that version: none, so the launcher asks for one instead of retargeting this one
+        assert!(party_pick(&list, &old, &party("1.21", "jello")).is_none());
+        assert!(party_pick(&[old.clone()], &old, &party("26.4.1", "jello_legit")).is_none());
+    }
+
+    #[test]
+    fn the_game_is_told_the_profiles_mode() {
+        assert_eq!(mode_arg(Client::Jello), "-Djello.mode=jello");
+        assert_eq!(mode_arg(Client::JelloLegit), "-Djello.mode=legit");
+        assert_eq!(mode_arg(Client::NoAddons), "-Djello.mode=noaddons");
+    }
+
+    #[test]
+    fn the_graphics_backend_is_passed_only_when_the_profile_sets_one() {
+        let mut p = profile("p", "26.4.1", Client::Jello);
+        assert_eq!(graphics_arg(&p), None);
+        p.graphics = Some(jello_core::Graphics::Vulkan);
+        assert_eq!(graphics_arg(&p).as_deref(), Some("-Djello.graphics=vulkan"));
+        p.graphics = Some(jello_core::Graphics::OpenGl);
+        assert_eq!(graphics_arg(&p).as_deref(), Some("-Djello.graphics=opengl"));
+    }
+
+    #[test]
+    fn a_party_carries_no_addons_and_an_older_launcher_reads_it_as_jello() {
+        let plain = profile("plain", "26.4.1", Client::NoAddons);
+        let q = Launcher::launch_profile_of(&plain);
+        assert_eq!(q.client, "no_addons");
+        let mine = profile("mine", "26.4.1", Client::Jello);
+        assert_eq!(party_pick(&[mine.clone()], &mine, &q).unwrap().client, Client::NoAddons);
+        let unknown = LaunchProfile { client: "from_the_future".into(), ..q };
+        assert_eq!(party_pick(&[mine.clone()], &mine, &unknown).unwrap().client, Client::Jello);
+    }
 }

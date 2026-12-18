@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * The one vanilla screen that hosts Sigma's component tree (doc 04 section 6.7). It replaces the old
@@ -229,12 +230,14 @@ public class SigmaScreenHost extends Screen {
     // ---- frame ----
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float a = graphics.partialTicks();
         // Sigma screens draw their own background; the screen blur is a separate pass (doc 04 section 6.4).
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float a = graphics.partialTicks();
         if (this.root == null) {
             return;
         }
@@ -325,8 +328,8 @@ public class SigmaScreenHost extends Screen {
     private void pollMouse() {
         Window window = this.minecraft.getWindow();
         int[] mouse = GuiManager.get().field41354;
-        mouse[0] = Math.max(0, Math.min(window.getScreenWidth(), (int) this.minecraft.mouseHandler.xpos()));
-        mouse[1] = Math.max(0, Math.min(window.getScreenHeight(), (int) this.minecraft.mouseHandler.ypos()));
+        mouse[0] = Math.max(0, Math.min(window.getScreenWidth(), (int) MouseCompat.xpos(this.minecraft.mouseHandler)));
+        mouse[1] = Math.max(0, Math.min(window.getScreenHeight(), (int) MouseCompat.ypos(this.minecraft.mouseHandler)));
     }
 
     /** SDL only delivers typed characters while text input is on; turn it on while a Sigma text field has focus. */

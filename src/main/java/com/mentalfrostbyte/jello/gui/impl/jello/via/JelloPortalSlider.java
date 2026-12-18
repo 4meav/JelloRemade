@@ -70,12 +70,13 @@ public final class JelloPortalSlider extends AbstractSliderButton {
 
     /** Jello 6 draws the slider on UI 6; Jello 5 keeps vanilla's. */
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         if (VanillaUi.six()) {
             VanillaUi.draw(graphics, c -> VanillaUi.slider(c, this, this.value));
             this.handleCursor(graphics);
         } else {
-            super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractWidgetRenderState(graphics);
         }
     }
 

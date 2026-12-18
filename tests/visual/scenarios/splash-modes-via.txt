@@ -1,0 +1,23 @@
+# The mode-select screen (lane b5-splash, beta5/splash boards A1-A3) with the ViaFabric add-on on:
+# CAPTURE_GRADLE_ARGS=-PwithViaFabric tests/visual/new-client-run.sh tests/visual/scenarios/splash-modes-via.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 960 960
+run 1600
+frames 3
+capture 01_first_launch_viafabric
+mouse 1120 650
+frames 4
+capture 02_hover_jello
+mouse 820 640
+frames 4
+capture 03_hover_legit
+mouse 960 960
+key 263
+frames 3
+capture 04_keyboard_legit_6
+ui6 style 5
+frames 3
+capture 05_keyboard_legit_5
+ui6 style 6
+log splash-modes-via: done
+quit

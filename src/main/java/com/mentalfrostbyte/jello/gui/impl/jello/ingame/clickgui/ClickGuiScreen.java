@@ -223,6 +223,9 @@ public class ClickGuiScreen extends Screen {
     private static final int COMPACT_GAP = 10;
     /** A panel's title bar plus two module rows: the shortest a compact panel gets. */
     private static final int COMPACT_MIN_HEIGHT = 120;
+    /** A category panel's title band, above its module list ({@code PanelGroup}), and one module row of that list. */
+    private static final int COMPACT_HEADER = 60;
+    private static final int COMPACT_ROW = 30;
 
     /**
      * Fits the panels into windows smaller than the 1.16 grid (Minecraft's default 854x480 cut the second row off
@@ -247,6 +250,8 @@ public class ClickGuiScreen extends Screen {
         int rows = (count + cols - 1) / cols;
         int width = Math.min(200, (this.getWidthA() - COMPACT_MARGIN * 2 - COMPACT_GAP * (cols - 1)) / cols);
         int height = Math.max(COMPACT_MIN_HEIGHT, Math.min(320, (this.getHeightA() - COMPACT_MARGIN * 2 - COMPACT_GAP * (rows - 1)) / rows));
+        // Whole module rows under the title (a cut last row looked like the end of the list).
+        height = COMPACT_HEADER + Math.max(1, (height - COMPACT_HEADER) / COMPACT_ROW) * COMPACT_ROW;
         int left = (this.getWidthA() - (width * cols + COMPACT_GAP * (cols - 1))) / 2;
         int top = Math.max(0, (this.getHeightA() - (height * rows + COMPACT_GAP * (rows - 1))) / 2);
         for (int i = 0; i < count; i++) {

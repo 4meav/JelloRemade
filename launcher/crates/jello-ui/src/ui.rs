@@ -39,6 +39,8 @@ pub struct Image {
 pub enum Platform {
     Windows,
     Mac,
+    /// GNOME, KDE and the rest: Jello draws round window buttons on the right.
+    Linux,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -679,5 +681,16 @@ impl Ui {
     /// Width in logical px of single-line `s`.
     pub fn measure(&mut self, s: &str, st: &TextStyle) -> f32 {
         self.text.measure(s, st, self.scale)
+    }
+
+    /// The UI language's locale for the font system ("en-US", "ja", "zh-CN", "ko"): it picks the Han shapes
+    /// and gives Chinese, Japanese and Korean taller lines. Cheap to call every frame.
+    pub fn set_text_locale(&mut self, locale: &str) {
+        self.text.set_locale(locale);
+    }
+
+    /// True when this computer has a font for `c` (Linux needs Noto Sans CJK or similar installed).
+    pub fn has_cjk_font(&mut self, c: crate::text::Cjk) -> bool {
+        self.text.has_cjk(c)
     }
 }
