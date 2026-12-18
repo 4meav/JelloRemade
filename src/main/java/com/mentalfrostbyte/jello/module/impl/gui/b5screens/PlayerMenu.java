@@ -1,6 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.gui.b5screens;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
@@ -21,6 +25,8 @@ import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -42,15 +48,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Player Menu (beta 5, board 10): hold the menu key (middle-click by default) on a player for a ring of actions. Jello Legit
+ * Player Menu (beta 5, board 10): hold the menu key (comma by default) on a player for a ring of actions. Jello Legit
  * has only shortcuts for things you could do by hand (chat, Orbit, your own mute and friend lists); Jello adds Follow and
- * Track (through {@link PathingService}) and a ring on mobs: Name tag, Mount, Leash.
+ * Track (through {@link PathingService}), "Follow this player" through Jello AI, and a ring on mobs: Name tag, Mount,
+ * Leash.
  * <p>Press and release come from the client's own key events (press: {@link EventKeyPress}, release:
  * {@link EventMouseHover}), so the menu opens once the key has been held for {@link #HOLD_TICKS} ticks over the same
  * target; once it is open, the screen sees the release.
  */
 public class PlayerMenu extends Module {
-    /** 200 ms: a quick middle-click stays a pick-block. */
+    /** 200 ms: a quick tap of the key does nothing. */
     static final int HOLD_TICKS = 4;
     private static final double RANGE = 64.0;
 
@@ -63,8 +70,8 @@ public class PlayerMenu extends Module {
     }
 
     public PlayerMenu() {
-        super(ModuleCategory.GUI, "PlayerMenu", "Hold middle-click on a player for a ring of actions");
-        this.registerSetting(this.key = new KeybindSetting("Key", "Hold while looking at a player to open the menu", "key.mouse.middle"));
+        super(ModuleCategory.GUI, "PlayerMenu", "Hold comma on a player for a ring of actions");
+        this.registerSetting(this.key = new KeybindSetting("Key", "Hold while looking at a player to open the menu", "key.keyboard.comma"));
     }
 
     public KeybindSetting key() {
@@ -148,6 +155,11 @@ public class PlayerMenu extends Module {
         if (jello()) {
             UUID id = target.getUUID();
             actions.add(new Action(JelloText.t("b5screens.menu.follow", "Follow"), true, () -> follow(id, name)));
+            if (target instanceof Player) {
+                boolean following = aiFollowing(name);
+                actions.add(new Action(following ? JelloText.t("b5screens.menu.aiStop", "Stop following")
+                        : JelloText.t("b5screens.menu.aiFollow", "Follow this player"), true, () -> aiFollow(name, following)));
+            }
             actions.add(new Action(JelloText.t("b5screens.menu.track", "Track"), true, () -> track(target, name)));
             if (target instanceof Mob mob) {
                 actions.add(new Action(JelloText.t("b5screens.menu.nameTag", "Name tag"), false, () -> useOn(mob, Items.NAME_TAG,
@@ -219,6 +231,34 @@ public class PlayerMenu extends Module {
         if (!pathing.follow(entity -> entity.getUUID().equals(id))) {
             String reason = pathing.unavailableReason();
             say(reason != null ? reason : JelloText.t("b5screens.menu.noFollow", "Could not follow {0}", name));
+        }
+    }
+
+    /** Distance Jello AI keeps from the player it follows. */
+    private static final int AI_FOLLOW_DISTANCE = 3;
+
+    /** True while Jello AI is following {@code name}. */
+    static boolean aiFollowing(String name) {
+        AiStatus status = JelloAi.get().status();
+        return status.phase() != AiStatus.Phase.IDLE && status.phase() != AiStatus.Phase.DONE
+                && status.job() instanceof JobSpec.Follow follow && !follow.mob() && follow.target().equalsIgnoreCase(name);
+    }
+
+    /**
+     * "Follow this player" through Jello AI. A refusal (while no engine is installed: "Jello AI is not running") or a
+     * question about this server's rules shows as a toast.
+     */
+    private static void aiFollow(String name, boolean following) {
+        JelloAi ai = JelloAi.get();
+        if (following) {
+            ai.stop();
+            return;
+        }
+        StartResult result = ai.start(new JobSpec.Follow(name, false, AI_FOLLOW_DISTANCE, name));
+        if (!result.accepted()) {
+            String why = result.reason() != null ? result.reason()
+                    : JelloText.t("b5screens.menu.aiAsk", "Jello AI needs your answer about this server first");
+            Ui6Toasts.show(new Ui6Toast(JelloText.t("b5screens.menu.aiTitle", "Jello AI")).body(why).seconds(4.0F));
         }
     }
 
