@@ -34,8 +34,9 @@ pub const BUILTIN_MODS: [BuiltinMod; 9] = [
     BuiltinMod { key: "nuit", name: "Nuit", description: "Custom skies from resource packs", tile: "#5b4bb3", default_on: true, modrinth: "YBz7DOs8" },
     // Off by default: it changes how the game talks to every server, and it was never loaded before.
     BuiltinMod { key: "viafabricplus", name: "ViaFabricPlus", description: "Join servers on other Minecraft versions", tile: "#21618c", default_on: false, modrinth: "rIC2XJV4" },
-    // Installs ViaVersion and ViaBackwards (older servers) with it. Never on together with ViaFabricPlus: see EXCLUSIVE_MODS.
-    BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join other versions, with ViaBackwards", tile: "#084868", default_on: false, modrinth: "YlKdE5VK" },
+    // Installs ViaVersion (older servers) and ViaBackwards (newer servers) with it. Never on together with ViaFabricPlus:
+    // see EXCLUSIVE_MODS.
+    BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join servers from 1.8 to 26.4", tile: "#084868", default_on: false, modrinth: "YlKdE5VK" },
 ];
 
 /// Built-in mods that refuse to load together (each one's `breaks` names the other): turning one on turns the other off.
@@ -90,6 +91,7 @@ struct FabricModJson {
     authors: Option<Vec<Value>>,
     entrypoints: Option<Value>,
     custom: Option<Value>,
+    depends: Option<Value>,
 }
 
 const DISABLED_SUFFIX: &str = ".disabled";
@@ -256,6 +258,12 @@ pub fn jar_icon(path: &Path) -> Option<Vec<u8>> {
     let mut png = Vec::new();
     entry.read_to_end(&mut png).ok()?;
     png.starts_with(b"\x89PNG\r\n\x1a\n").then_some(png)
+}
+
+/// What a jar's `fabric.mod.json` says about Minecraft (`depends.minecraft`): a predicate string or a list of them,
+/// for [`crate::versions::accepts`]. `None` when it says nothing or can't be read.
+pub fn minecraft_dependency(path: &Path) -> Option<Value> {
+    read_fabric_json(path)?.depends?.get("minecraft").cloned()
 }
 
 /// `fabric.mod.json` from inside the jar; `None` if it is not a jar, has none, or has

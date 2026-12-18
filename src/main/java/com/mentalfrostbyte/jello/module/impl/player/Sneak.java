@@ -1,8 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak;
 import com.mentalfrostbyte.jello.event.impl.game.network.PacketSender;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.entity.player.Input;
@@ -14,12 +16,33 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * {@link ServerboundPlayerInputPacket}, so every input packet leaves with shift held instead.
  */
 public class Sneak extends Module {
+    /** True while a profile loads into this module (see {@link ToggleSprint}). */
+    private boolean loading;
+
     public Sneak() {
         super(ModuleCategory.PLAYER, "Sneak", "Always sneaks");
     }
 
+    /** A profile with Toggle Sneak on too loads with Toggle Sneak (beta 5: the two turn each other off). */
+    @Override
+    public JsonObject initialize(JsonObject config) {
+        this.loading = true;
+        try {
+            config = super.initialize(config);
+        } finally {
+            this.loading = false;
+        }
+        if (this.isEnabled() && ToggleSprint.on(ToggleSneak.class)) {
+            this.setState(false);
+        }
+        return config;
+    }
+
     @Override
     public void onEnable() {
+        if (!this.loading) {
+            ToggleSprint.turnOff(ToggleSneak.class);
+        }
         if (mc.player != null) {
             PacketSender.sendNoEventPacket(new ServerboundPlayerInputPacket(withShift(mc.player.input.keyPresses, true)));
         }

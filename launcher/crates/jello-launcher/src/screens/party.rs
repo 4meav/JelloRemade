@@ -1,6 +1,6 @@
 //! Party: up to eight friends who launch the same profile and server together.
 use crate::launcher::{Launcher, Screen};
-use crate::network::types::{PARTY_MAX, Party, PresenceState, ServerRef};
+use crate::network::types::{LaunchProfile, PARTY_MAX, Party, PresenceState, ServerRef};
 use crate::network::{Cmd, NetState, safe_address};
 use crate::screens::friends::{self, status_line};
 use crate::screens::join;
@@ -21,6 +21,8 @@ pub struct PartyUi {
 struct Actions {
     cmds: Vec<Cmd>,
     launch: bool,
+    /// "Make a 26.4.1 profile for this party", and whether this player was ready already.
+    make: Option<(LaunchProfile, bool)>,
 }
 
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
@@ -35,7 +37,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let s = l.net.state.clone();
     let r = join::sheet_rect(ui);
     let side_w = if r.w >= 760.0 { 340.0 } else { 290.0 };
-    let mut a = Actions { cmds: Vec::new(), launch: false };
+    let mut a = Actions { cmds: Vec::new(), launch: false, make: None };
     let xf = ui.rise(20.0, 0.05, 0.55, jello_ui::Ease::OUT);
     ui.with_xf(xf, |ui| {
         paper::sheet(ui, r);
@@ -53,6 +55,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
     });
 
+    // the new profile is selected; the player joins the party's start, or its game if it started already
+    if let Some((q, ready)) = a.make.take()
+        && l.make_party_profile(&q)
+    {
+        if !ready {
+            a.cmds.push(Cmd::SetReady(true));
+        }
+        a.launch |= s.launching;
+    }
     for c in a.cmds {
         l.net.send(c);
     }
@@ -170,6 +181,35 @@ fn invites_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, a: &mut Ac
     }
 }
 
+/// Board V7: the party plays a version this player has no profile of. Says so, and offers a fresh profile of that
+/// version with the party's client (only for a version Jello plays). Returns the y under it.
+#[allow(clippy::too_many_arguments)]
+fn no_profile(l: &Launcher, ui: &mut Ui, x: f32, mut y: f32, w: f32, q: &LaunchProfile, p: &Party, me: &str, a: &mut Actions) -> f32 {
+    let words_st = TextStyle::new(12.5, Color::hex(0x5c4813)).wrap().top().line(18.0);
+    let text = crate::version_words::party_no_profile(&q.version);
+    let th = ui.text_height(&text, &words_st, w - 28.0).1;
+    let b = Rect::new(x, y, w, th + 22.0);
+    ui.rect(b, &BoxStyle::solid(Color::hex(0xfff6dc)).radius(12.0).border(1.0, Color::hex(0xf0d98c)));
+    ui.text(Rect::new(x + 14.0, y + 11.0, w - 28.0, th), &text, &words_st);
+    y += b.h + 12.0;
+    if !jello_core::MINECRAFT_VERSIONS.contains(&q.version.as_str()) {
+        return y;
+    }
+    if paper::pill(ui, Id::new("party.makeprofile"), Rect::new(x, y, w, 40.0), &crate::version_words::party_make_profile(&q.version), 14.0, Pill::Primary, true) {
+        let ready = p.members.iter().any(|m| m.uuid == me && m.ready);
+        a.make = Some((q.clone(), ready));
+    }
+    y += 40.0 + 10.0;
+    let name = l.profiles.versioned_name(&q.name, &q.version).unwrap_or_else(|_| q.version.clone());
+    let list = l.profiles.list();
+    let one = list.first().map(|f| f.version.as_str()).filter(|v| list.iter().all(|o| o.version == *v));
+    let note = crate::version_words::party_profile_note(&name, one);
+    let st = TextStyle::new(11.5, paper::muted()).wrap().top().line(16.0);
+    let nh = ui.text_height(&note, &st, w).1;
+    ui.text(Rect::new(x, y, w, nh), &note, &st);
+    y + nh + 6.0
+}
+
 /// The party's profile and server, and the launch button.
 fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, a: &mut Actions) {
     let (x, w) = (c.x + 24.0, c.w - 48.0);
@@ -200,13 +240,17 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
             y += 38.0;
         }
     } else {
-        let label = p.profile.as_ref().map_or_else(|| "The leader has not picked one".to_string(), |q| format!("{} · {} {}", q.name, if q.client == "jello_legit" { "Jello Legit" } else { "Jello" }, q.version));
+        let label = p.profile.as_ref().map_or_else(|| "The leader has not picked one".to_string(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
         ui.text(Rect::new(x, y, w, 19.0), &label, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
         y += 24.0;
         if let Some(q) = &p.profile {
-            let mine = l.party_profile_name(q);
-            ui.text(Rect::new(x, y, w, 16.0), &format!("You will start your “{mine}” profile."), &TextStyle::new(12.0, paper::muted()).ellipsis());
-            y += 20.0;
+            match l.party_profile_name(q) {
+                Some(mine) => {
+                    ui.text(Rect::new(x, y, w, 16.0), &format!("You will start your “{mine}” profile."), &TextStyle::new(12.0, paper::muted()).ellipsis());
+                    y += 20.0;
+                }
+                None => y = no_profile(l, ui, x, y, w, q, p, &me, a),
+            }
         }
     }
 

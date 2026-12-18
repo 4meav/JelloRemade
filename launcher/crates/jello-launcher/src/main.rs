@@ -23,6 +23,8 @@ mod skin_view;
 mod shotload;
 mod timefmt;
 mod updater;
+mod version_switch;
+mod version_words;
 
 use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};

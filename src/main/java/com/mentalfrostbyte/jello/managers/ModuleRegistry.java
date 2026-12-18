@@ -15,7 +15,7 @@ import java.util.List;
  * research 07 §B. Fully-qualified names because several classes share a simple name (ESP, TabGUI, ActiveMods).
  * <p>Not registered (plan §2): excluded as abusive Jargon, PortalGodMode, ServerCrasher, Spammer, StaffRepealer;
  * dropped Auto32k, ChatFilter, FPSBooster, FakeLag, FastBow, GameIdler, InfiniteAura, KillAuraOG, Regen; hidden
- * Disabler (anti-cheat bypass, never ported; class kept). Upstream registered GamePlay twice; it is listed once.
+ * Disabler (anti-cheat bypass, never ported; deleted in beta 5). Upstream registered GamePlay twice; it is listed once.
  * <p>Owners: docs/MODULE_OWNERSHIP.md. Every module is a {@code @InDevelopment} stub until its lane ports it.
  */
 public final class ModuleRegistry {
@@ -65,11 +65,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.SpawnProofing());
-			// Round-2 HUD (M1): Look info, Mini Inventory, Scoreboard/Titles restyles. Also in Jello Legit.
+			// Round-2 HUD (M1): Look info, Mini Inventory. Also in Jello Legit. (Beta 5: the Scoreboard and Titles
+			// restyles are those modules' Jello style.)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
 			// Small HUD items (M1): Speedometer, Day Counter, Direction, Toggle Sneak. Also in Jello Legit.
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter());
@@ -94,7 +93,6 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ColorSaturation());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ChunkBorders());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.ScoreboardTweaks());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.BossBarTweaks());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.TitlesTweaks());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.OverlaysTweaks());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.NameTagTweaks());
@@ -274,12 +272,20 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AntiFireball());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.item.kits.Kits());
 			// B5-COMBAT end
+			// B5-EXTRA begin (beta 5 extra modules; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.EntityCulling());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.RedstoneLens());
+			// B5-EXTRA end
 		}
 
 		if (mode == ClientMode.CLASSIC) {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.classic.TabGUI());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.classic.ActiveMods());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.classic.ESP());
+			// Beta 5: Jello's Chat took in ChatCleaner's filters and SpawnProofing took in LightOverlay's looks, so
+			// these two stay as themselves only here.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.LightOverlay());
 		}
 
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.AutoClicker());
@@ -324,7 +330,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.NewChunks());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.AntiCactus());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.GamePlay());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.FakeForge());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.Murderer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.NickNameDetector());
@@ -408,7 +413,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.NoRender());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Blur());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BetterTab());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LightOverlay());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LogoutSpots());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.HoleESP());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.VoidESP());
@@ -434,7 +438,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopNotify());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopGhosts());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.VisualRange());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.BossBarTweaks()); // beta 5: took in BossBarStack
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.CustomFOV());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch());
@@ -479,8 +483,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.SpawnProofing());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Direction());
@@ -509,7 +511,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ChestContents());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BlockSelection());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Weather());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Timeline());
@@ -651,6 +652,21 @@ public final class ModuleRegistry {
 		// B5-WORLD end
 		// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-COMBAT end
+		// B5-EXTRA begin (beta 5 extra modules; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.EntityCulling());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.RedstoneLens());
+		// B5-EXTRA end
+		// B5-FIXES begin (beta 5 module-fixes lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Marker());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SmoothCamera());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.AspectRatio());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopNotify());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.BiomeHud());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KeybindsHud());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.GraphsHud());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.PortalGui());
+		// B5-FIXES end
 
 		return modules;
 	}
