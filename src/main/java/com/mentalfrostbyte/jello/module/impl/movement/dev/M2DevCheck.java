@@ -39,6 +39,8 @@ import com.mentalfrostbyte.jello.module.impl.player.InvMove;
 import com.mentalfrostbyte.jello.module.impl.player.NoFall;
 import com.mentalfrostbyte.jello.module.impl.player.Parkour;
 import com.mentalfrostbyte.jello.module.impl.player.Sneak;
+import com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak;
+import com.mentalfrostbyte.jello.module.impl.player.ToggleSprint;
 import com.mentalfrostbyte.jello.module.impl.world.AntiCactus;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -952,6 +954,23 @@ public final class M2DevCheck {
         add("Clutch void block clear", () -> cmd("clear @s", "fill " + (base.getX() + 2) + " " + mc.level.getMinY() + " " + base.getZ()
                 + " " + (base.getX() + 2) + " " + (base.getY() - 1) + " " + base.getZ() + " stone"), null, 10, false);
 
+        // The sprint and sneak pairs turn each other off (beta 5).
+        reset("Sprint pair");
+        add("Sprint pair AutoSprint", () -> enable(AutoSprint.class), null, 5, false);
+        add("Sprint pair ToggleSprint", () -> enable(ToggleSprint.class), null, 5, false);
+        check("Sprint pair ToggleSprint turns AutoSprint off", () -> on(ToggleSprint.class) && !on(AutoSprint.class), 5, null);
+        add("Sprint pair AutoSprint again", () -> enable(AutoSprint.class), null, 5, false);
+        check("Sprint pair AutoSprint turns ToggleSprint off", () -> on(AutoSprint.class) && !on(ToggleSprint.class), 5, null);
+        add("Sprint pair Sneak", () -> {
+            disable(AutoSprint.class);
+            enable(Sneak.class);
+        }, null, 5, false);
+        add("Sprint pair Toggle Sneak", () -> enable(ToggleSneak.class), null, 5, false);
+        check("Sprint pair Toggle Sneak turns Sneak off", () -> on(ToggleSneak.class) && !on(Sneak.class), 5, null);
+        add("Sprint pair Sneak again", () -> enable(Sneak.class), null, 5, false);
+        check("Sprint pair Sneak turns Toggle Sneak off", () -> on(Sneak.class) && !on(ToggleSneak.class), 5, null);
+        add("Sprint pair off", () -> disable(Sneak.class), null, 5, false);
+
         // ElytraFly, with resistance and an elytra.
         reset("ElytraFly");
         add("ElytraFly gear", () -> cmd("effect give @s resistance infinite 255 true", "item replace entity @s armor.chest with elytra"),
@@ -1529,6 +1548,10 @@ public final class M2DevCheck {
             LOGGER.warn("[M2TEST] {} mode {} could not be enabled (still @InDevelopment?)", module.getName(),
                     container.getModWithTypeSetToName().getName());
         }
+    }
+
+    private static boolean on(Class<? extends Module> type) {
+        return Client.getInstance().getModule(type).isEnabled();
     }
 
     private static void disable(Class<? extends Module> type) {

@@ -1,0 +1,27 @@
+# Beta 5 module fixes (lane b5-module-fixes): noon with Fullbright off, and the ClickGUI, for before and after shots.
+# Run at 854x480 s2 (the small window) and 1920x1080 s2. Mini Inventory over the action bar and the Chest Contents
+# tag at the crosshair are shot by the M1 window scene (SIGMA_M1_TEST=window), which opens a real chest.
+mode jello
+mouse 0 0
+world capture
+tick-clock true
+cmd /gamemode survival
+cmd /difficulty peaceful
+cmd /time set 6000
+cmd /weather clear
+cmd /fill -12 79 -4 12 79 18 minecraft:grass_block
+cmd /tp @s 0.5 80 -1.5 0 10
+sleep-real 2000
+frames 2
+run 1000
+ticks 20
+frames 30
+# noon, Fullbright off: how bright the world is
+capture noon
+# the ClickGUI, settled
+open clickgui
+run 3000
+frames 2
+capture clickgui
+escape
+frames 5

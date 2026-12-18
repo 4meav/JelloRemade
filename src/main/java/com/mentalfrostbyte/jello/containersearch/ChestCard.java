@@ -42,6 +42,8 @@ public final class ChestCard {
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 2;
     private static final int MAX_TAGS = 8;
+    /** How far, in GUI pixels, a tag keeps from the middle of the crosshair. */
+    private static final float CROSSHAIR_CLEAR = 8.0F;
     private static final int GLASS = 0x1E2226;
 
     private record Card(String title, long seenAt, List<ItemStack> kinds, int moreKinds, int used, int size,
@@ -269,6 +271,11 @@ public final class ChestCard {
         try {
             for (int i = 0; i < TAGS.size(); i++) {
                 Tag tag = TAGS.get(i);
+                if (tagCovers(tag, small, s, screenW / 2.0F, screenH / 2.0F)) {
+                    // On the crosshair it would hide what you aim at: move it to just above.
+                    tag = new Tag(tag.icon(), tag.text(), tag.distance(), tag.x(), screenH / 2.0F - CROSSHAIR_CLEAR * s);
+                    TAGS.set(i, tag);
+                }
                 if (geometry != null && tagHits(tag, small, s, geometry)) {
                     // The card would cover it: move it to just under the card.
                     float h = tagBounds(tag, small, s)[3];
@@ -379,6 +386,13 @@ public final class ChestCard {
         float padX = Math.round(4.0F * s);
         float w = padX + icon + Math.round(3.0F * s) + UxRender.width(font, tag.text()) + UxRender.width(font, tag.distance()) + padX;
         return new float[]{tag.x() - w / 2.0F, tag.y() - h, w, h};
+    }
+
+    /** True when the tag, with a margin, covers the point (x, y): the crosshair. */
+    private static boolean tagCovers(Tag tag, UxRender.Font font, float s, float x, float y) {
+        float[] b = tagBounds(tag, font, s);
+        float margin = CROSSHAIR_CLEAR * s;
+        return x > b[0] - margin && x < b[0] + b[2] + margin && y > b[1] - margin && y < b[1] + b[3] + margin;
     }
 
     private static boolean tagHits(Tag tag, UxRender.Font font, float s, Geometry g) {

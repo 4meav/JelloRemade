@@ -26,6 +26,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.awt.Rectangle;
@@ -152,11 +153,18 @@ final class M1HudScene {
                 mc.resizeGui();
                 look(mc, 0.0F);
             }, null, 40, false);
+            // An action bar message, which the grid must not cover (beta 5).
+            M1DevCheck.add("action bar " + label, () -> M1DevCheck.cmd("title @s actionbar {\"text\":\"Action bar: 3 coins collected\"}"),
+                    null, 10, false);
             shot(label + " Mini inventory", () -> mc.getWindow().getWidth() == size[0] && mc.getWindow().getHeight() == size[1]);
             breakRing(mc, label + " ");
             M1DevCheck.add("look at the chest " + label, () -> look(mc, 22.0F), null, 30, false);
             shot(label + " chest with Look Info and Chest Contents", () -> mc.hitResult instanceof BlockHitResult hit
                     && hit.getBlockPos().equals(chest) && ChestCard.showingCard());
+            // Over the chest, at its tag (1.45 above the floor, 3 blocks ahead): the tag must not sit on the crosshair (beta 5).
+            M1DevCheck.add("look over the chest " + label, () -> look(mc, 3.2F), null, 30, false);
+            shot(label + " Chest Contents tag at the crosshair", () -> !(mc.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK));
             M1DevCheck.add("look up " + label, () -> look(mc, 0.0F), null, 20, false);
         }
 
