@@ -413,7 +413,8 @@ final class MapPane {
      */
     private void liveRoute(Paint p) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.screen.atlas.route().isGoing() || mc.level == null || !mc.level.dimension().equals(this.screen.dim)) {
+        if (this.screen.atlas.route().isGoing() || mc.level == null || !mc.level.dimension().equals(this.screen.dim)
+                || AiAtlas.drawsRoute(this.screen)) { // B5-AI: a Jello AI job's path is drawn once, in its own look
             return;
         }
         RouteOverlay.Route route = RouteOverlay.current();

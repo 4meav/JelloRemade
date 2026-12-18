@@ -54,6 +54,12 @@ final class AiAtlasMap {
         }
     }
 
+    /** {@link #draw} draws a route on this map: the preview, or the running job's route, in this dimension. */
+    static boolean drawsRoute(AtlasScreen screen) {
+        JelloAi ai = JelloAi.get();
+        return ai.available() && (here(ai.previewRoute(), screen) || ai.status().active() && here(ai.route(), screen));
+    }
+
     private static boolean here(RouteView route, AtlasScreen screen) {
         return route.state() != RouteView.State.NONE && (route.dimension() == null || route.dimension().equals(screen.dim));
     }
