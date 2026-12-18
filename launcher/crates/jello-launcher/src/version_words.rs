@@ -7,7 +7,11 @@ use jello_core::{Client, Graphics, t};
 
 /// The party plays a Minecraft version this player has no profile of (under "PROFILE" on the Party screen).
 pub fn party_no_profile(version: &str) -> String {
-    t!("party.version.no_profile", version = shown(version))
+    if crate::network::safe_version(version) {
+        t!("party.version.no_profile", version = version)
+    } else {
+        t!("party.version.no_profile.unknown").to_string()
+    }
 }
 
 /// The button under it.
@@ -25,7 +29,11 @@ pub fn party_profile_note(name: &str, others: Option<&str>) -> String {
 
 /// Join with no profile of the party's version.
 pub fn party_needs_profile(version: &str) -> String {
-    t!("party.version.needs", version = shown(version))
+    if crate::network::safe_version(version) {
+        t!("party.version.needs", version = version)
+    } else {
+        t!("party.version.needs.unknown").to_string()
+    }
 }
 
 // ---- the move sheet (boards V2, V3) ----
@@ -259,7 +267,7 @@ mod tests {
         // a version from the network is shown only when it looks like one
         assert_eq!(party_make_profile("26.4.1"), "Make a 26.4.1 profile for this party");
         assert!(!party_no_profile("26.4.1\n<b>").contains('<'));
-        assert_eq!(party_needs_profile("<b>"), "Your party plays Minecraft another version. Make a another version profile for this party first.");
+        assert_eq!(party_needs_profile("<b>"), "Your party plays a Minecraft version you have no profile of yet. Make one first.");
     }
 
     #[test]
