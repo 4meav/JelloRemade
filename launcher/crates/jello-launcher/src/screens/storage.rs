@@ -10,9 +10,9 @@ use crate::launcher::Launcher;
 use crate::relocate::{self, Finish, Plan, ShortcutDirs};
 use crate::screens::update_overlay::{dim, modal_card, spinner};
 use crate::screens::updates::{btn, btn_w, progress_bar};
-use jello_core::install::{self, Located, Target};
 use crate::version_words as words;
-use jello_core::{Profile, WorldBackup, version_move};
+use jello_core::install::{self, Located, Target};
+use jello_core::{Profile, WorldBackup, t, version_move};
 use jello_ui::style::BoxStyle;
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui, WindowCmd};
@@ -406,11 +406,11 @@ pub fn page(l: &mut Launcher, ui: &mut Ui, card_x: f32, card_y: f32) {
             let cleaning = l.storage.cleaning.is_some();
             let mut rows: Vec<(&str, String, String, &'static str, bool)> = vec![
                 ("Downloaded files", "Minecraft, Java and libraries. They download again the next time you play.".into(), if cleaning { "Clearing…".into() } else { with_size("Clear", u.map(|u| u.game)) }, "clear", false),
-                ("Trash", words::TRASH_ROW.into(), with_size("Empty", u.map(|u| u.trash)), "trash", false),
+                ("Trash", t!("storage.trash.sub").into(), with_size("Empty", u.map(|u| u.trash)), "trash", false),
             ];
             // only when "Switch and keep a backup" left some (board V9)
             if let Some((n, bytes)) = backups {
-                rows.push((words::BACKUPS_TITLE, words::backups_row(n), with_size(words::REVIEW, Some(bytes)), "backups", false));
+                rows.push((t!("storage.backups.title"), words::backups_row(n), with_size(t!("storage.backups.review"), Some(bytes)), "backups", false));
             }
             rows.push(("Remove Jello", if legacy(l) { "Move into one folder first; then Remove deletes it in one go." } else { "Deletes the Jello folder and its shortcuts. You can keep your worlds." }.into(), "Remove Jello…".into(), "remove", true));
             for (title, sub, label, key, danger) in rows {
@@ -1007,7 +1007,7 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
     let list = l.storage.backups.clone().unwrap_or_default();
     let (w, pad, row_h) = (600.0, 32.0, 66.0);
     let iw = w - pad * 2.0;
-    let intro = words::BACKUPS_INTRO;
+    let intro = t!("storage.backups.intro");
     let ist = TextStyle::new(13.5, Color::white(0.82)).wrap().top().line(19.0);
     let ih = ui.text_height(intro, &ist, iw).1;
     let head = 28.0 + 36.0 + ih + 18.0;
@@ -1015,13 +1015,13 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
     let list_h = list.len().max(1) as f32 * row_h;
     let r = card(ui, w, (head + list_h + foot).min(ui.size().y - 40.0));
     let (x, y) = (r.x + pad, r.y + 28.0);
-    ui.text(Rect::new(x, y, iw, 30.0), words::BACKUPS_TITLE, &TextStyle::new(22.0, WHITE).weight(600));
+    ui.text(Rect::new(x, y, iw, 30.0), t!("storage.backups.title"), &TextStyle::new(22.0, WHITE).weight(600));
     ui.text(Rect::new(x, y + 36.0, iw, ih), intro, &ist);
     let area = Rect::new(r.x, r.y + head, w, r.bottom() - foot - r.y - head);
     let mut act: Option<(usize, &'static str)> = None;
     widgets::scroll_view(ui, Id::new("st.bk.scroll"), area, list_h, |ui, off| {
         if list.is_empty() {
-            ui.text(Rect::new(x, area.y + 20.0 - off, iw, 20.0), words::NO_BACKUPS_LEFT, &TextStyle::new(14.0, DIM));
+            ui.text(Rect::new(x, area.y + 20.0 - off, iw, 20.0), t!("storage.backups.none_left"), &TextStyle::new(14.0, DIM));
         }
         for (i, b) in list.iter().enumerate() {
             let ry = area.y + i as f32 * row_h - off;
@@ -1031,13 +1031,13 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
             if d.confirm.as_deref() == Some(b.dir.as_path()) {
                 ui.text(Rect::new(x, ry + 14.0, iw - 250.0, 20.0), &words::trash_backup_ask(&name), &TextStyle::new(14.5, WHITE).weight(500).ellipsis());
                 ui.text(Rect::new(x, ry + 35.0, iw - 250.0, 16.0), &words::trash_frees(&gb(b.bytes)), &TextStyle::new(12.5, DIM).ellipsis());
-                let mw = widgets::button_width(ui, words::MOVE_TO_TRASH, 18.0);
-                let cw = widgets::button_width(ui, words::CANCEL, 18.0);
+                let mw = widgets::button_width(ui, t!("storage.backups.to_trash"), 18.0);
+                let cw = widgets::button_width(ui, t!("storage.backups.cancel"), 18.0);
                 let mr = Rect::new(x + iw - mw, ry + 16.0, mw, 34.0);
-                if widgets::button(ui, id.with("cancel"), Rect::new(mr.x - 8.0 - cw, mr.y, cw, 34.0), words::CANCEL, ButtonKind::Soft).clicked {
+                if widgets::button(ui, id.with("cancel"), Rect::new(mr.x - 8.0 - cw, mr.y, cw, 34.0), t!("storage.backups.cancel"), ButtonKind::Soft).clicked {
                     act = Some((i, "cancel"));
                 }
-                if widgets::button(ui, id.with("go"), mr, words::MOVE_TO_TRASH, ButtonKind::Danger).clicked {
+                if widgets::button(ui, id.with("go"), mr, t!("storage.backups.to_trash"), ButtonKind::Danger).clicked {
                     act = Some((i, "trash"));
                 }
                 continue;
@@ -1073,8 +1073,8 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
     if !list.is_empty() {
         ui.text(Rect::new(x, by, iw - 140.0, 42.0), &words::backups_total(list.len(), &gb(total)), &TextStyle::new(13.0, DIM));
     }
-    let cw = btn_w(ui, words::CLOSE, false);
-    let mut close = btn(ui, Id::new("st.bk.close"), Rect::new(r.right() - pad - cw, by, cw, 42.0), None, words::CLOSE, false);
+    let cw = btn_w(ui, t!("storage.backups.close"), false);
+    let mut close = btn(ui, Id::new("st.bk.close"), Rect::new(r.right() - pad - cw, by, cw, 42.0), None, t!("storage.backups.close"), false);
     // Escape backs out of a Delete question first, then closes the list
     if act.is_none() && ui.input.keys.contains(&Key::Escape) {
         match d.confirm {

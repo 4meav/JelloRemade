@@ -9,7 +9,7 @@ use crate::screens::update_overlay::modal_card;
 use crate::screens::updates::{btn_row, progress_bar};
 use crate::version_switch::{How, SwitchJob};
 use crate::version_words as words;
-use jello_core::Profile;
+use jello_core::{Profile, t};
 use jello_core::version_move::MovePlan;
 use jello_ui::style::BoxStyle;
 use jello_ui::{Align, Color, Icon, Id, Key, Rect, TextStyle, Ui, widgets};
@@ -115,7 +115,7 @@ fn choose(ui: &mut Ui, s: &mut MoveSheet, held: bool, check: &Icon) -> Act {
     let body = words::move_body(&s.from, &s.to);
     let opts = [
         (words::copy_option(&s.to), words::copy_option_sub(&s.name, &s.copy_name, &s.from), How::Copy),
-        (words::BACKUP_OPTION.to_string(), words::backup_option_sub(&s.name, &s.to, &s.backup), How::Backup),
+        (t!("version.move.backup").to_string(), words::backup_option_sub(&s.name, &s.to, &s.backup), How::Backup),
     ];
     let sub_w = iw - 50.0 - 20.0;
     let body_h = ui.text_height(&body, &body_st, iw).1;
@@ -170,10 +170,10 @@ fn choose(ui: &mut Ui, s: &mut MoveSheet, held: bool, check: &Icon) -> Act {
             ui.text(Rect::new(r.x + 50.0, r.y + 14.0, tw + 2.0, 19.0), title, &tst);
             if k == 0 {
                 let bst = TextStyle::new(11.0, Color::hex(0xa8f0c6)).weight(600).align(Align::Center);
-                let bw = ui.measure(words::RECOMMENDED, &bst).ceil() + 16.0;
+                let bw = ui.measure(t!("version.move.recommended"), &bst).ceil() + 16.0;
                 let b = Rect::new(r.x + 50.0 + tw + 10.0, r.y + 15.0, bw, 18.0);
                 ui.rect(b, &BoxStyle::solid(Color::rgba(60, 190, 120, 0.28)).radius(9.0));
-                ui.text(b, words::RECOMMENDED, &bst);
+                ui.text(b, t!("version.move.recommended"), &bst);
             }
             ui.text(Rect::new(r.x + 50.0, r.y + 14.0 + 19.0 + 5.0, sub_w, opt_h[k] - 52.0), sub, &sub_st);
             if resp.clicked {
@@ -223,12 +223,12 @@ fn choose(ui: &mut Ui, s: &mut MoveSheet, held: bool, check: &Icon) -> Act {
 
     // the buttons stay at the foot; while the game has the profile open it only says so
     let right = card.right() - PAD;
-    let primary = if s.how == How::Copy { words::MAKE_COPY } else { words::SWITCH };
+    let primary = if s.how == How::Copy { t!("version.move.make_copy") } else { t!("version.move.switch") };
     let hit = if held {
-        ui.text(Rect::new(ix, foot_y, iw - 120.0, 38.0), words::SWITCH_CLOSE_GAME, &TextStyle::new(13.0, Color::hex(0xffd59a)).ellipsis());
-        btn_row(ui, right, foot_y, "mv.btn", &[(None, words::CANCEL, false)], false).map(|_| 0)
+        ui.text(Rect::new(ix, foot_y, iw - 120.0, 38.0), t!("version.close_game"), &TextStyle::new(13.0, Color::hex(0xffd59a)).ellipsis());
+        btn_row(ui, right, foot_y, "mv.btn", &[(None, t!("version.move.cancel"), false)], false).map(|_| 0)
     } else {
-        btn_row(ui, right, foot_y, "mv.btn", &[(None, words::CANCEL, false), (None, primary, true)], false)
+        btn_row(ui, right, foot_y, "mv.btn", &[(None, t!("version.move.cancel"), false), (None, primary, true)], false)
     };
     match hit {
         Some(1) => Act::Go,
@@ -266,7 +266,7 @@ fn progress(ui: &mut Ui, s: &MoveSheet, job: &SwitchJob) -> Act {
         ui.text(Rect::new(ix + iw * 0.5, y, iw * 0.5, 15.0), &words::time_left(secs), &small.align(Align::Right));
     }
     let stopping = job.stopping();
-    let label = if stopping { words::STOPPING } else { words::STOP };
+    let label = if stopping { t!("version.copying.stopping") } else { t!("version.copying.stop") };
     match btn_row(ui, card.right() - PAD, card.bottom() - 26.0 - 38.0, "mv.stop", &[(None, label, false)], false) {
         Some(_) if !stopping => Act::Stop,
         _ => Act::None,

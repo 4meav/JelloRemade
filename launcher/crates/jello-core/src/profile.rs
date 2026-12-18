@@ -45,7 +45,7 @@ impl Client {
         match self {
             Client::Jello => "Jello",
             Client::JelloLegit => "Jello Legit",
-            Client::NoAddons => "No Addons",
+            Client::NoAddons => crate::t!("client.no_addons"),
         }
     }
 

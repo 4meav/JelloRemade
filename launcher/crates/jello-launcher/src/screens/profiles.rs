@@ -5,7 +5,7 @@ use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
 use crate::version_words as words;
 use jello_core::profile::snap_memory;
-use jello_core::{Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing};
+use jello_core::{Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui, Xf, vec2};
@@ -320,8 +320,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             // graphics backend: the game decides unless the profile sets one, which Play passes as
             // `-Djello.graphics` (board V11)
             let y = take(33.0);
-            let opts = &words::GRAPHICS_CHOICES;
-            ui.text(Rect::new(ix, y, iw - 220.0, 18.0), words::GRAPHICS, &TextStyle::new(15.0, WHITE));
+            let opts = &words::graphics_choices();
+            ui.text(Rect::new(ix, y, iw - 220.0, 18.0), t!("profiles.graphics.title"), &TextStyle::new(15.0, WHITE));
             let hint_w = iw - seg_width(ui, opts) - 16.0;
             ui.text(Rect::new(ix, y + 20.0, hint_w, 14.0), words::graphics_hint(f.graphics), &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
             let mut s = GRAPHICS_ORDER.iter().position(|g| *g == f.graphics).unwrap_or(0);
@@ -556,7 +556,7 @@ fn version_menu(ui: &mut Ui, check: &jello_ui::Icon, pill: Rect, current: &str, 
                 ui.rect(row, &BoxStyle::solid(Color::white(bg)).radius(12.0));
             }
             ui.text(Rect::new(row.x + 12.0, row.y + 5.0, row.w - 44.0, 19.0), v, &TextStyle::new(15.0, WHITE).weight(600));
-            let sub = if i == 0 { "Latest" } else { "Older" };
+            let sub = if i == 0 { t!("version.menu.latest") } else { t!("version.menu.older") };
             ui.text(Rect::new(row.x + 12.0, row.y + 24.0, row.w - 44.0, 15.0), sub, &TextStyle::new(12.0, Color::white(0.72)));
             if on {
                 ui.icon(check, Rect::new(row.right() - 32.0, row.y, 22.0, row.h), 14.0, WHITE);
@@ -621,7 +621,7 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
     false
 }
 
-/// Edit profile's Graphics choices, in `words::GRAPHICS_CHOICES` order.
+/// Edit profile's Graphics choices, in `words::graphics_choices` order.
 const GRAPHICS_ORDER: [Option<Graphics>; 3] = [None, Some(Graphics::Vulkan), Some(Graphics::OpenGl)];
 
 /// The width `widgets::segmented` draws `opts` at.

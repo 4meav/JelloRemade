@@ -529,7 +529,7 @@ impl Launcher {
                 true
             }
             Err(e) => {
-                self.show_toast(format!("Could not create the profile: {e}"));
+                self.show_toast(jello_core::t!("party.version.create_failed", error = e.to_string()));
                 false
             }
         }
@@ -610,7 +610,7 @@ impl Launcher {
         }
         // the copy reads the worlds the game would write
         if self.version_switch.is_some() {
-            return self.show_toast(crate::version_words::SWITCH_BUSY);
+            return self.show_toast(jello_core::t!("version.busy"));
         }
         self.play_menu_open = false;
         // anything that waited goes in before the game reads it
@@ -686,7 +686,7 @@ impl Launcher {
     /// sheet first (a copy or a switch with a backup, board V2); one without just changes, its own mods coming along.
     pub fn pick_version(&mut self, id: &str, to: &str) {
         if self.version_switch.is_some() {
-            return self.show_toast(crate::version_words::SWITCH_BUSY);
+            return self.show_toast(jello_core::t!("version.busy"));
         }
         let Some(p) = self.profiles.get(id).cloned() else { return };
         if p.version == to {
@@ -711,14 +711,14 @@ impl Launcher {
     pub fn switch_version(&mut self, id: &str, to: &str, how: crate::version_switch::How, bring: bool) {
         use crate::version_switch::{How, SwitchJob};
         if self.version_switch.is_some() {
-            return self.show_toast(crate::version_words::SWITCH_BUSY);
+            return self.show_toast(jello_core::t!("version.busy"));
         }
         let Some(p) = self.profiles.get(id).cloned() else { return };
         if p.version == to {
             return;
         }
         if self.hold_for(&p).config {
-            return self.show_toast(crate::version_words::SWITCH_CLOSE_GAME);
+            return self.show_toast(jello_core::t!("version.close_game"));
         }
         let plan = self.move_plan(&p, to);
         let bring = if bring { plan.mods_along.clone() } else { Vec::new() };

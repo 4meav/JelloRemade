@@ -3,6 +3,7 @@
 //! with worlds asks first in the move sheet, so no world is opened in a newer Minecraft by surprise.
 use crate::launcher::Launcher;
 use jello_core::profile::MINECRAFT_VERSIONS;
+use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Color, Ease, Id, Rect, TextStyle, Ui, Xf, vec2};
 
@@ -30,7 +31,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
         let x = r.x + 10.0;
         let iw = w - 20.0;
         let mut y = r.y + 10.0;
-        ui.text(Rect::new(x + 10.0, y + 6.0, iw, 15.0), "MINECRAFT VERSION", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+        ui.text(Rect::new(x + 10.0, y + 6.0, iw, 15.0), t!("version.menu.title"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
         y += 29.0;
         for (i, v) in MINECRAFT_VERSIONS.iter().enumerate() {
             let row = Rect::new(x, y, iw, 44.0);
@@ -43,7 +44,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
                 ui.rect(row, &BoxStyle::solid(Color::white(bg)).radius(14.0));
             }
             ui.text(Rect::new(row.x + 14.0, row.y + 5.0, iw - 60.0, 19.0), &format!("Jello {v}"), &TextStyle::new(15.0, WHITE).weight(500));
-            let sub = if i == 0 { "Latest" } else { "Older" };
+            let sub = if i == 0 { t!("version.menu.latest") } else { t!("version.menu.older") };
             ui.text(Rect::new(row.x + 14.0, row.y + 24.0, iw - 60.0, 15.0), sub, &TextStyle::new(12.0, Color::white(0.72)));
             if on {
                 ui.icon(&l.icons.check, Rect::new(row.right() - 36.0, row.y, 26.0, row.h), 15.0, WHITE);
@@ -55,7 +56,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
         }
         ui.rect(Rect::new(x + 4.0, y + 4.0, iw - 8.0, 1.0), &BoxStyle::solid(Color::white(0.2)));
         y += 13.0;
-        ui.text(Rect::new(x + 10.0, y, iw - 20.0, 30.0), "New versions arrive with Jello updates", &TextStyle::new(12.0, Color::white(0.6)));
+        ui.text(Rect::new(x + 10.0, y, iw - 20.0, 30.0), t!("version.menu.footer"), &TextStyle::new(12.0, Color::white(0.6)));
     });
     if let Some(v) = pick {
         l.versions_open = false;
