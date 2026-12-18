@@ -245,9 +245,29 @@ public final class AiGoToScreen extends AiScreen {
     }
 
     void previewInWorld() {
+        if (this.source == Source.FLY) {
+            this.previewFlight();
+            return;
+        }
+
         if (this.previewed != null) {
             this.keepPreview = true;
             this.minecraft.gui.setScreen(null);
+        }
+    }
+
+    /** Fly there's Preview in world (r2-g4): the flight's sky ribbon in the world, the bar under it to fly or cancel. */
+    void previewFlight() {
+        Target t = this.target;
+        if (t == null || t.pos() == null) {
+            return;
+        }
+
+        if (ElytraFlight.get().preview(t.pos(), t.yKnown(), t.dim(), t.label(), ElytraFlight.TakeOff.FROM_HERE)) {
+            com.mentalfrostbyte.jello.ai.render.AiHudBars.Preview.showFlight(t.pos(), t.yKnown(), t.dim(), t.label());
+            this.minecraft.gui.setScreen(null);
+        } else {
+            this.refusal = AiWords.t("ai.goto.no_flight_preview", "Can't show this flight here");
         }
     }
 
@@ -259,6 +279,7 @@ public final class AiGoToScreen extends AiScreen {
 
         StartResult result = ElytraFlight.get().flyTo(t.pos(), t.yKnown(), t.dim(), t.label());
         if (result.accepted()) {
+            com.mentalfrostbyte.jello.ai.render.AiToasts.flightStarted(t.label());
             this.minecraft.gui.setScreen(null);
         } else {
             this.refusal = result.reason();
@@ -370,14 +391,14 @@ public final class AiGoToScreen extends AiScreen {
         this.map.controls(ui, "map_controls", x + W - 20.0F, y + 20.0F);
         GoToSources.panel(this, ui, this.ox + PX, this.oy + PY);
         this.trip(ui, ai, route, tripX, tripY, tripH);
-        // only the keys that work: a flight can't be queued or previewed yet, and Jello Legit has no queue
+        // only the keys that work: a flight can't be queued yet, and Jello Legit has no queue
         boolean fly = this.source == Source.FLY;
         boolean queues = !fly && !JelloAi.get().legit();
         AiKit.footerKeys(ui, x + 4.0F, y + H + 22.0F,
                 "Enter", fly ? AiWords.t("ai.goto.fly_there", "Fly there")
                         : JelloAi.get().legit() ? AiWords.t("ai.goto.guide", "Guide me") : AiWords.t("ai.goto.key_go", "Go"),
                 queues ? "Shift Enter" : "", queues ? AiWords.t("ai.goto.key_queue", "Add to queue") : "",
-                fly ? "" : "P", fly ? "" : AiWords.t("ai.goto.key_preview", "Preview in world"),
+                "P", AiWords.t("ai.goto.key_preview", "Preview in world"),
                 "Tab", AiWords.t("ai.goto.key_source", "Next source"),
                 "H", AiWords.t("ai.goto.key_h", "In game: go to what you look at"),
                 "Esc", AiWords.t("ai.goto.key_back", "Back"));
@@ -727,6 +748,11 @@ public final class AiGoToScreen extends AiScreen {
         }
 
         float by = y + 360.0F - 20.0F - AiKit.buttonHeight(false);
+        if (AiKit.button(ui, "fly_preview", ix, by, Btn.SEC, AiWords.t("ai.goto.preview", "Preview in world"), AiIcon.EYE, false,
+                e.canFly(), 22.0F)) {
+            this.previewFlight();
+        }
+
         String main = AiWords.t("ai.goto.fly_there", "Fly there");
         float mw = AiKit.buttonWidth(ui, Btn.PRI, main, null, false, 22.0F);
         if (AiKit.button(ui, "fly", ix + iw - mw, by, Btn.PRI, main, null, false, e.canFly(), 22.0F)) {

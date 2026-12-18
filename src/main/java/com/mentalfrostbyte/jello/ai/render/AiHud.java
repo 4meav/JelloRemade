@@ -87,6 +87,7 @@ public final class AiHud {
         }
 
         AiToasts.tick(now);
+        AiToasts.flightTick();
         AiTripStrip.tick();
     }
 

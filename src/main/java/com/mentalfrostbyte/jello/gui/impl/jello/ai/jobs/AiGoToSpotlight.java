@@ -357,6 +357,7 @@ public final class AiGoToSpotlight extends Ui6Screen {
                 if (t != null && t.pos() != null) {
                     StartResult r = ElytraFlight.get().flyTo(t.pos(), t.yKnown(), t.dim(), t.label());
                     if (r.accepted()) {
+                        com.mentalfrostbyte.jello.ai.render.AiToasts.flightStarted(t.label());
                         this.minecraft.gui.setScreen(null);
                     } else {
                         this.refusal = r.reason();
