@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.ui6;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
@@ -32,10 +33,22 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.ui6.Ui6Spotl
  * text sizes are the old font sizes, laid out on the old fonts' line heights, so both styles place every row alike.
  */
 final class SpotlightPainter {
-    private static final String ON = "ON";
-    private static final String OFF = "OFF";
-    private static final String CONFIRM = "Press again to confirm";
-    private static final String BIND_HINT = "Esc cancels, Backspace unbinds";
+    private static String on() {
+        return JelloText.t("spotlight.on", "ON");
+    }
+
+    private static String off() {
+        return JelloText.t("spotlight.off", "OFF");
+    }
+
+    private static String confirm() {
+        return JelloText.t("spotlight.pressAgain", "Press again to confirm");
+    }
+
+    private static String bindHint() {
+        return JelloText.t("spotlight.bindHint", "Esc cancels, Backspace unbinds");
+    }
+
     private static final String SEARCH_PNG = "assets/sigma/gui/jello/search.png";
     private static final int SELECTION = 0xFFABD2FE;
     private static final int WHITE = 0xFFFFFFFF;
@@ -234,7 +247,7 @@ final class SpotlightPainter {
 
         this.c.push();
         this.c.opacity(a);
-        Ui6TextField.bareDraw(ui, FIELD, this.screen.query, field[0], field[1], field[2], field[3], "Search...", this.fieldLook(1.0F));
+        Ui6TextField.bareDraw(ui, FIELD, this.screen.query, field[0], field[1], field[2], field[3], JelloText.t("spotlight.search", "Search..."), this.fieldLook(1.0F));
         this.c.pop();
     }
 
@@ -258,13 +271,13 @@ final class SpotlightPainter {
         float ty = y + (MESSAGE_H - height(20)) / 2.0F;
         if (this.screen.mode == Mode.BIND && this.screen.bindTarget != null) {
             UxIcons.KEY.draw(this.c, x + ICON_X, y + MESSAGE_H / 2.0F, 16, alpha(this.accent, a));
-            this.text(20, x + TEXT_X, ty, "Press a key for " + this.screen.bindTarget.getName(), alpha(this.ink, 0.8F * a));
-            this.text(14, x + w - RIGHT_PAD - width(14, BIND_HINT), y + (MESSAGE_H - height(14)) / 2.0F, BIND_HINT, alpha(this.ink, 0.45F * a));
+            this.text(20, x + TEXT_X, ty, JelloText.t("spotlight.pressKeyFor", "Press a key for {0}", this.screen.bindTarget.getName()), alpha(this.ink, 0.8F * a));
+            this.text(14, x + w - RIGHT_PAD - width(14, bindHint()), y + (MESSAGE_H - height(14)) / 2.0F, bindHint(), alpha(this.ink, 0.45F * a));
             return;
         }
 
         UxIcons.SEARCH.draw(this.c, x + ICON_X, y + MESSAGE_H / 2.0F, 16, alpha(this.ink, 0.3F * a));
-        this.text(20, x + TEXT_X, ty, "No results", alpha(this.ink, 0.45F * a));
+        this.text(20, x + TEXT_X, ty, JelloText.t("spotlight.noResults", "No results"), alpha(this.ink, 0.45F * a));
     }
 
     /**
@@ -507,9 +520,9 @@ final class SpotlightPainter {
 
         if (item.state != null) {
             boolean on = item.state.getAsBoolean();
-            float tw = width(14, on ? ON : OFF);
-            this.text(14, right - tw, hy, on ? ON : OFF, on ? alpha(this.accent, a) : alpha(this.ink, 0.35F * a));
-            right -= Math.max(width(14, ON), width(14, OFF)) + 12;
+            float tw = width(14, on ? on() : off());
+            this.text(14, right - tw, hy, on ? on() : off(), on ? alpha(this.accent, a) : alpha(this.ink, 0.35F * a));
+            right -= Math.max(width(14, on()), width(14, off())) + 12;
         }
 
         if (row.viewHint != null) {
@@ -611,7 +624,7 @@ final class SpotlightPainter {
         }
 
         if (item.state != null) {
-            right -= Math.max(width(14, ON), width(14, OFF)) + 12;
+            right -= Math.max(width(14, on()), width(14, off())) + 12;
         }
 
         if (row.viewHint != null) {
@@ -738,7 +751,7 @@ final class SpotlightPainter {
             }
 
             if (action.danger()) {
-                need = Math.max(need, 42.0F + width(18, CONFIRM) + 14.0F);
+                need = Math.max(need, 42.0F + width(18, confirm()) + 14.0F);
             }
 
             widest = Math.max(widest, need);
@@ -765,7 +778,7 @@ final class SpotlightPainter {
             boolean on = i == this.screen.menuSelected;
             int glyph = action.danger() ? alpha(this.danger, a) : on ? alpha(this.accent, a) : alpha(this.ink, 0.45F * a);
             action.icon().draw(this.c, x + 24, ry + MENU_ROW / 2.0F, 15, glyph);
-            String label = this.screen.dangerArmed == i ? CONFIRM : action.label();
+            String label = this.screen.dangerArmed == i ? confirm() : action.label();
             this.text(18, x + 42, ry + (MENU_ROW - height(18)) / 2.0F, label,
                     action.danger() ? alpha(this.danger, a) : alpha(this.ink, 0.8F * a));
             if (!action.hint().isEmpty() && this.screen.dangerArmed != i) {

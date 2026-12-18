@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -81,10 +82,10 @@ final class MaceHudPainter {
         if (marked) {
             float at = top + height - height * (float) Math.min(1.0, reading.killsFrom() / span);
             c.rect(left - 6.0F * k, at - k, 20.0F * k, 2.0F * k, CombatDraw.danger());
-            CombatDraw.shadowed(c, CombatDraw.plain(), String.format(Locale.ROOT, "kills from %.0f m", reading.killsFrom()),
+            CombatDraw.shadowed(c, CombatDraw.plain(), JelloText.t("modtext.macehud.killsFrom", "kills from {0} m", String.format(Locale.ROOT, "%.0f", reading.killsFrom())),
                     cx - 104.0F * k, at - k, 13.0F * k, 0xFFFFFFFF, Ui6Canvas.Align.RIGHT);
         }
-        CombatDraw.shadowed(c, CombatDraw.bold(), String.format(Locale.ROOT, "%.1f m", fall), cx - 86.0F * k,
+        CombatDraw.shadowed(c, CombatDraw.bold(), JelloText.t("modtext.macehud.metres", "{0} m", String.format(Locale.ROOT, "%.1f", fall)), cx - 86.0F * k,
                 top + height + 19.0F * k, 20.0F * k, 0xFFFFFFFF, Ui6Canvas.Align.RIGHT);
     }
 
@@ -106,7 +107,7 @@ final class MaceHudPainter {
         float big = 38.0F * k;
         CombatDraw.centredOn(c, CombatDraw.bold(), damage, left, y + 31.0F * k, big, red ? CombatDraw.danger() : 0xFFFFFFFF,
                 Ui6Canvas.Align.LEFT);
-        CombatDraw.centredOn(c, CombatDraw.plain(), "/ " + whole(reading.health() * unit) + (options.hearts() ? " hearts" : " HP"),
+        CombatDraw.centredOn(c, CombatDraw.plain(), options.hearts() ? JelloText.t("modtext.macehud.outOfHearts", "/ {0} hearts", whole(reading.health() * unit)) : JelloText.t("modtext.macehud.outOfHp", "/ {0} HP", whole(reading.health() * unit)),
                 left + c.textWidth(CombatDraw.bold(), damage, big) + 6.0F * k, y + 37.0F * k, 14.0F * k, dim, Ui6Canvas.Align.LEFT);
 
         float row = y + 66.0F * k;
@@ -114,12 +115,12 @@ final class MaceHudPainter {
                 CombatDraw.alpha(0xFFFFFF, 0.85F), Ui6Canvas.Align.LEFT);
         if (red) {
             float text = 13.0F * k;
-            float tag = CombatDraw.trackedWidth(c, CombatDraw.bold(), "LETHAL", text, 0.08F) + 18.0F * k;
+            float tag = CombatDraw.trackedWidth(c, CombatDraw.bold(), JelloText.t("modtext.macehud.lethal", "LETHAL"), text, 0.08F) + 18.0F * k;
             float tall = 22.0F * k;
             c.roundRect(right - tag, row - tall / 2.0F, tag, tall, 0.0F, CombatDraw.danger());
-            CombatDraw.tracked(c, CombatDraw.bold(), "LETHAL", right - tag / 2.0F, row, text, 0.08F, 0xFFFFFFFF, false);
+            CombatDraw.tracked(c, CombatDraw.bold(), JelloText.t("modtext.macehud.lethal", "LETHAL"), right - tag / 2.0F, row, text, 0.08F, 0xFFFFFFFF, false);
         } else if (!reading.lethal()) {
-            CombatDraw.centredOn(c, CombatDraw.plain(), String.format(Locale.ROOT, "leaves %.1f", (reading.health() - reading.damage()) * unit),
+            CombatDraw.centredOn(c, CombatDraw.plain(), JelloText.t("modtext.macehud.leaves", "leaves {0}", String.format(Locale.ROOT, "%.1f", (reading.health() - reading.damage()) * unit)),
                     right, row, 14.0F * k, dim, Ui6Canvas.Align.RIGHT);
         }
     }

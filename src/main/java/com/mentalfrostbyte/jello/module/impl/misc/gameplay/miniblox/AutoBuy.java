@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.gameplay.miniblox;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.impl.misc.gameplay.GamePlayChat;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -96,7 +97,7 @@ public final class AutoBuy {
 			for (Iterator<ShopUpgrade> it = this.upgradeList.iterator(); it.hasNext(); ) {
 				ShopUpgrade upgrade = it.next();
 				if (upgrade.shouldBuy(player)) {
-					Client.getInstance().notificationManager.send(new Notification("AutoBuy", "Upgrading " + upgrade.name));
+					Client.getInstance().notificationManager.send(new Notification("AutoBuy", JelloText.t("modtext.autobuy.upgrading", "Upgrading {0}", upgrade.name)));
 					GamePlayChat.send("/upgrade " + upgrade.name);
 					if (!upgrade.nextLevel()) {
 						it.remove();
@@ -113,7 +114,7 @@ public final class AutoBuy {
 			ShopItem shopItem = it.next();
 			if (shopItem.shouldBuy(player)) {
 				String name = BuiltInRegistries.ITEM.getKey(shopItem.item).getPath();
-				Client.getInstance().notificationManager.send(new Notification("AutoBuy", "Buying " + name, 5000));
+				Client.getInstance().notificationManager.send(new Notification("AutoBuy", JelloText.t("modtext.autobuy.buying", "Buying {0}", name), 5000));
 				GamePlayChat.send("/buy " + name);
 				it.remove(); // Bought: don't buy it again until the lists reset.
 				this.cooldown = COOLDOWN_TICKS;

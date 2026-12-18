@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
@@ -198,7 +199,12 @@ public final class ChainRunner implements PathListener {
 
     /** "Step 2 of 3". */
     public String progressLabel() {
-        return "Step " + Math.max(1, this.index + 1) + " of " + this.slots.size();
+        return JelloText.t("pathing.screen.chain.stepOf", "Step {0} of {1}", Math.max(1, this.index + 1), this.slots.size());
+    }
+
+    /** "2 of 3": {@link #progressLabel} without its lead word. */
+    public String progressCount() {
+        return JelloText.t("pathing.screen.chain.stepCount", "{0} of {1}", Math.max(1, this.index + 1), this.slots.size());
     }
 
     /** The step that runs next if the current one succeeds, or null. */
@@ -252,7 +258,8 @@ public final class ChainRunner implements PathListener {
         if (slot == null) {
             return "";
         }
-        return (slot.step.kind() == ChainStep.Kind.DISCONNECT ? "Disconnecting" : "Running " + ChainStep.command(slot.step.target())) + " in " + this.countdownLeft() + "...";
+        return slot.step.kind() == ChainStep.Kind.DISCONNECT ? JelloText.t("pathing.screen.chain.countdown.disconnecting", "Disconnecting in {0}...", this.countdownLeft())
+                : JelloText.t("pathing.screen.chain.countdown.running", "Running {0} in {1}...", ChainStep.command(slot.step.target()), this.countdownLeft());
     }
 
     /** What a non-path step is doing: "Waiting 25 s", "Next: Disconnect". */
@@ -266,16 +273,16 @@ public final class ChainRunner implements PathListener {
             return slot.note != null ? slot.note : slot.phrase();
         }
         if (this.track == Track.TIMER) {
-            return "Waiting " + ChainStep.duration(this.stepSecondsLeft());
+            return JelloText.t("pathing.screen.chain.waiting", "Waiting {0}", ChainStep.duration(this.stepSecondsLeft()));
         }
         if (this.track == Track.BUILD_LOAD) {
-            return "Loading " + slot.step.phrase().substring("Build ".length());
+            return JelloText.t("pathing.screen.chain.loading", "Loading {0}", slot.step.buildTarget());
         }
         if (this.track == Track.DEPOSIT_OPEN) {
-            return "Opening the chest";
+            return JelloText.t("pathing.screen.chain.openingChest", "Opening the chest");
         }
         if (this.track == Track.DEPOSIT_MOVE) {
-            return "Depositing";
+            return JelloText.t("pathing.screen.chain.depositing", "Depositing");
         }
         return slot.phrase();
     }
@@ -336,17 +343,17 @@ public final class ChainRunner implements PathListener {
     public @Nullable String attach(List<ChainStep> followUps) {
         PathStatus status = PathingService.get().status();
         if (!status.isActive()) {
-            return "Nothing is running to add steps after";
+            return JelloText.t("pathing.screen.chain.nothingRunning", "Nothing is running to add steps after");
         }
         String problem = check(followUps);
         if (problem != null) {
             return problem;
         }
-        String label = status.goal() == null ? "Current job" : status.goal();
+        String label = status.goal() == null ? JelloText.t("pathing.screen.chain.currentJob", "Current job") : status.goal();
         boolean job = W2Services.isJob(status);
         this.reset(null);
         Slot adopted = new Slot(ChainStep.create(job ? ChainStep.Kind.MINE : ChainStep.Kind.GOTO_COORDS, ChainStep.When.SUCCESS),
-                job ? label : (status.state() == PathStatus.State.GUIDING ? "Guiding to " : "Going to ") + label);
+                job ? label : status.state() == PathStatus.State.GUIDING ? JelloText.t("pathing.screen.chain.guidingTo", "Guiding to {0}", label) : JelloText.t("pathing.screen.chain.goingTo", "Going to {0}", label));
         this.slots.add(adopted);
         followUps.forEach(step -> this.slots.add(new Slot(step)));
         this.running = true;
@@ -378,17 +385,17 @@ public final class ChainRunner implements PathListener {
 
     private static @Nullable String check(List<ChainStep> steps) {
         if (steps.isEmpty()) {
-            return "Add a step first";
+            return JelloText.t("pathing.screen.chain.addStepFirst", "Add a step first");
         }
         if (!Chains.enabled()) {
-            return "Chains work in Jello only";
+            return JelloText.t("pathing.screen.chain.jelloOnly", "Chains work in Jello only");
         }
         if (!W2Services.inWorld()) {
-            return "Join a world first";
+            return JelloText.t("pathing.screen.chain.joinWorld", "Join a world first");
         }
         for (int i = 0; i < steps.size(); i++) {
             if (!steps.get(i).complete()) {
-                return steps.get(i).missing() + " for step " + (i + 1);
+                return JelloText.t("pathing.screen.chain.missingForStep", "{0} for step {1}", steps.get(i).missing(), i + 1);
             }
         }
         return null;
@@ -396,7 +403,7 @@ public final class ChainRunner implements PathListener {
 
     private void reset(@Nullable String routineName) {
         if (this.running) {
-            this.cancel("Replaced by a new chain", false);
+            this.cancel(JelloText.t("pathing.screen.chain.replacedByNew", "Replaced by a new chain"), false);
         }
         this.slots.clear();
         this.name = routineName;
@@ -441,7 +448,7 @@ public final class ChainRunner implements PathListener {
             PathingService.get().stop();
         }
         LOGGER.info("Chain: stopped ({})", reason);
-        notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, "Chain stopped", reason).pill(UxIcons.STOP, UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2600L));
+        notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, JelloText.t("pathing.screen.chain.chainStopped", "Chain stopped"), reason).pill(UxIcons.STOP, UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2600L));
     }
 
     /** The countdown's Cancel. */
@@ -449,7 +456,7 @@ public final class ChainRunner implements PathListener {
         if (this.inCountdown()) {
             Slot slot = this.current();
             boolean disconnect = slot != null && slot.step.kind() == ChainStep.Kind.DISCONNECT;
-            this.cancel(disconnect ? "You stayed connected" : "The command did not run", false);
+            this.cancel(disconnect ? JelloText.t("pathing.screen.chain.stayedConnected", "You stayed connected") : JelloText.t("pathing.screen.chain.commandDidNotRun", "The command did not run"), false);
         }
     }
 
@@ -489,7 +496,7 @@ public final class ChainRunner implements PathListener {
             failure = this.start(slot.step);
         } catch (RuntimeException e) {
             LOGGER.warn("Chain: step {} failed to start", slot.phrase(), e);
-            failure = "Could not start: " + e.getMessage();
+            failure = JelloText.t("pathing.screen.chain.couldNotStart", "Could not start: {0}", e.getMessage());
         } finally {
             this.starting = false;
         }
@@ -503,20 +510,20 @@ public final class ChainRunner implements PathListener {
         PathingService pathing = PathingService.get();
         Minecraft mc = Minecraft.getInstance();
         if (step.kind().needsBaritone() && !pathing.isAvailable()) {
-            return step.kind().tile + " needs Baritone";
+            return JelloText.t("pathing.screen.chain.needsBaritoneKind", "{0} needs Baritone", step.kind().tileText());
         }
         switch (step.kind()) {
             case GOTO_WAYPOINT -> {
                 Waypoint waypoint = step.waypoint();
                 if (waypoint == null) {
-                    return "The waypoint " + (step.label().isEmpty() ? "" : step.label() + " ") + "is gone";
+                    return JelloText.t("pathing.screen.chain.waypointGone", "The waypoint {0}is gone", step.label().isEmpty() ? "" : step.label() + " ");
                 }
                 return this.trackGoto(waypoint.type() == Waypoint.Type.DEATH ? AutoWaypoints.goBack(waypoint) : W2Services.gotoWaypoint(waypoint), waypoint.pos());
             }
             case GOTO_COORDS -> {
                 int[] coords = W2Services.parseCoords(step.target());
                 if (coords == null) {
-                    return "\"" + step.target() + "\" are not coordinates";
+                    return JelloText.t("pathing.screen.chain.notCoordinates", "\"{0}\" are not coordinates", step.target());
                 }
                 boolean yKnown = coords[1] != Integer.MIN_VALUE;
                 BlockPos pos = new BlockPos(coords[0], yKnown ? coords[1] : W2Services.playerPos().getY(), coords[2]);
@@ -528,37 +535,37 @@ public final class ChainRunner implements PathListener {
                 if (step.amount() == 1) {
                     Waypoint death = AutoWaypoints.latestDeath();
                     if (death == null) {
-                        return "There is no death to go back to";
+                        return JelloText.t("pathing.screen.chain.noDeath", "There is no death to go back to");
                     }
                     return this.trackGoto(AutoWaypoints.goBack(death), death.pos());
                 }
                 if (this.startPos == null || this.startDim == null) {
-                    return "The start was not recorded";
+                    return JelloText.t("pathing.screen.chain.startNotRecorded", "The start was not recorded");
                 }
-                return this.trackGoto(pathing.goTo(this.startPos, this.startDim, GotoOptions.defaults("your last spot")), this.startPos);
+                return this.trackGoto(pathing.goTo(this.startPos, this.startDim, GotoOptions.defaults(JelloText.t("pathing.screen.chain.lastSpot", "your last spot"))), this.startPos);
             }
             case MINE -> {
                 ChainStep.MinePreset preset = Objects.requireNonNull(ChainStep.MinePreset.byId(step.target()));
                 if (!pathing.mine(preset.blocks, step.amount())) {
-                    return "Baritone could not start mining";
+                    return JelloText.t("pathing.screen.chain.cantMine", "Baritone could not start mining");
                 }
                 return this.trackProcess();
             }
             case FOLLOW -> {
                 String target = step.target().isEmpty() ? nearestPlayer() : step.target();
                 if (target == null) {
-                    return "There is no one to follow";
+                    return JelloText.t("pathing.screen.chain.noOneToFollow", "There is no one to follow");
                 }
                 this.followName = target;
                 Player self = mc.player;
                 if (!pathing.follow(entity -> entity instanceof Player player && player != self && player.getName().getString().equalsIgnoreCase(target))) {
-                    return "Baritone could not follow " + target;
+                    return JelloText.t("pathing.screen.chain.cantFollow", "Baritone could not follow {0}", target);
                 }
                 return this.trackProcess();
             }
             case BUILD -> {
                 if (SchematicManager.get().file(step.target()) == null) {
-                    return "The schematic " + step.phrase().substring("Build ".length()) + " is gone";
+                    return JelloText.t("pathing.screen.chain.schematicGone", "The schematic {0} is gone", step.buildTarget());
                 }
                 SchematicManager.get().select(step.target(), null);
                 this.track = Track.BUILD_LOAD;
@@ -580,10 +587,10 @@ public final class ChainRunner implements PathListener {
             case TOGGLE -> {
                 Module module = findModule(step.target());
                 if (module == null) {
-                    return "There is no module named " + step.target();
+                    return JelloText.t("pathing.screen.chain.noModule", "There is no module named {0}", step.target());
                 }
                 module.setEnabled(step.amount() == 1);
-                this.complete(true, module.getName() + (step.amount() == 1 ? " on" : " off"));
+                this.complete(true, step.amount() == 1 ? JelloText.t("pathing.screen.chain.moduleOn", "{0} on", module.getName()) : JelloText.t("pathing.screen.chain.moduleOff", "{0} off", module.getName()));
                 return null;
             }
             case WAIT -> {
@@ -591,10 +598,10 @@ public final class ChainRunner implements PathListener {
                 return null;
             }
             case NOTIFY -> {
-                String message = step.target().isBlank() ? "Your chain is done" : step.target();
-                notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, this.name != null ? this.name : "Chain", message).pill(UxIcons.INFO, UxRender.ACCENT, 3200L));
+                String message = step.target().isBlank() ? JelloText.t("pathing.screen.chain.chainDone", "Your chain is done") : step.target();
+                notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, this.name != null ? this.name : JelloText.t("pathing.screen.chain.chain", "Chain"), message).pill(UxIcons.INFO, UxRender.ACCENT, 3200L));
                 mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING.value(), 1.2F));
-                this.complete(true, "Notified");
+                this.complete(true, JelloText.t("pathing.screen.chain.notified", "Notified"));
                 return null;
             }
         }
@@ -605,14 +612,14 @@ public final class ChainRunner implements PathListener {
     private @Nullable String startDeposit(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player == null || mc.gameMode == null || mc.level == null) {
-            return "Join a world first";
+            return JelloText.t("pathing.screen.chain.joinWorld", "Join a world first");
         }
         if (player.isShiftKeyDown()) {
-            return "Can't open a chest while sneaking";
+            return JelloText.t("pathing.screen.chain.cantSneak", "Can't open a chest while sneaking");
         }
         BlockPos container = nearestContainer(player);
         if (container == null) {
-            return "No chest, barrel or shulker box within " + DEPOSIT_RANGE + " blocks";
+            return JelloText.t("pathing.screen.chain.noChest", "No chest, barrel or shulker box within {0} blocks", DEPOSIT_RANGE);
         }
         Vec3 center = Vec3.atCenterOf(container);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, center);
@@ -625,7 +632,7 @@ public final class ChainRunner implements PathListener {
 
     private @Nullable String trackGoto(GotoHandle handle, BlockPos goal) {
         if (!handle.accepted()) {
-            return handle.failureReason() != null ? handle.failureReason() : "The goto was refused";
+            return handle.failureReason() != null ? handle.failureReason() : JelloText.t("pathing.screen.chain.gotoRefused", "The goto was refused");
         }
         this.track = Track.GOTO;
         this.gotoGoal = goal;
@@ -659,12 +666,13 @@ public final class ChainRunner implements PathListener {
     private void finish() {
         this.running = false;
         this.track = Track.NONE;
-        String title = this.name != null ? this.name : "Chain";
+        String title = this.name != null ? this.name : JelloText.t("pathing.screen.chain.chain", "Chain");
         if (this.lastOk) {
-            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, title + " finished", this.slots.size() + " step" + (this.slots.size() == 1 ? "" : "s") + " done")
+            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, JelloText.t("pathing.screen.chain.finished", "{0} finished", title), this.slots.size() == 1
+                    ? JelloText.t("pathing.screen.chain.stepsDone.one", "{0} step done", this.slots.size()) : JelloText.t("pathing.screen.chain.stepsDone.many", "{0} steps done", this.slots.size()))
                     .pill(UxIcons.CHECK, UxRender.GREEN, 3200L));
         } else {
-            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, title + " ended early", this.lastNote).pill(UxIcons.ALERT, UxRender.RED, 4200L));
+            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, JelloText.t("pathing.screen.chain.endedEarly", "{0} ended early", title), this.lastNote).pill(UxIcons.ALERT, UxRender.RED, 4200L));
         }
         LOGGER.info("Chain: finished ({})", this.lastOk ? "ok" : this.lastNote);
     }
@@ -681,13 +689,13 @@ public final class ChainRunner implements PathListener {
         switch (current.state()) {
             case ARRIVED -> {
                 this.gotoOutcome = true;
-                this.gotoNote = "Arrived" + (current.goal() != null ? " at " + current.goal() : "");
+                this.gotoNote = current.goal() != null ? JelloText.t("pathing.screen.chain.arrivedAt", "Arrived at {0}", current.goal()) : JelloText.t("pathing.screen.chain.arrived", "Arrived");
             }
             case FAILED -> {
                 this.gotoOutcome = false;
-                this.gotoNote = current.message() != null ? current.message() : "No path";
+                this.gotoNote = current.message() != null ? current.message() : JelloText.t("pathing.screen.chain.noPath", "No path");
             }
-            case CANCELLED -> this.gotoCancel = current.message() != null ? current.message() : "The goto stopped";
+            case CANCELLED -> this.gotoCancel = current.message() != null ? current.message() : JelloText.t("pathing.screen.chain.gotoStopped", "The goto stopped");
             default -> {
             }
         }
@@ -707,14 +715,14 @@ public final class ChainRunner implements PathListener {
             return;
         }
         if (!Chains.enabled()) {
-            this.cancel("Chains work in Jello only", true);
+            this.cancel(JelloText.t("pathing.screen.chain.jelloOnly", "Chains work in Jello only"), true);
             return;
         }
         try {
             this.step();
         } catch (RuntimeException e) {
             LOGGER.error("Chain tick failed", e);
-            this.cancel("Something went wrong: " + e.getMessage(), true);
+            this.cancel(JelloText.t("pathing.screen.chain.wentWrong", "Something went wrong: {0}", e.getMessage()), true);
         }
     }
 
@@ -745,9 +753,9 @@ public final class ChainRunner implements PathListener {
                 } else if (!status.isActive() && this.ticks > 60) {
                     // the end state slipped past the listener: decide from where the player stands
                     if (this.gotoGoal != null && W2Services.playerPos().distSqr(this.gotoGoal) <= 16) {
-                        this.complete(true, "Arrived");
+                        this.complete(true, JelloText.t("pathing.screen.chain.arrived", "Arrived"));
                     } else {
-                        this.cancel("The goto ended", false);
+                        this.cancel(JelloText.t("pathing.screen.chain.gotoEnded", "The goto ended"), false);
                     }
                 }
             }
@@ -758,24 +766,24 @@ public final class ChainRunner implements PathListener {
                     if (SchematicBuilder.get().start(view, false)) {
                         this.track = Track.BUILD;
                     } else {
-                        this.complete(false, "Baritone could not start the build");
+                        this.complete(false, JelloText.t("pathing.screen.chain.cantBuild", "Baritone could not start the build"));
                     }
                 } else if (this.ticks > BUILD_LOAD_TICKS) {
-                    this.complete(false, "Could not load the schematic");
+                    this.complete(false, JelloText.t("pathing.screen.chain.cantLoadSchematic", "Could not load the schematic"));
                 }
             }
             case BUILD -> {
                 SchematicBuilder.State state = SchematicBuilder.get().state();
                 if (state == SchematicBuilder.State.DONE) {
-                    this.complete(true, "Built");
+                    this.complete(true, JelloText.t("pathing.screen.chain.built", "Built"));
                 } else if (!SchematicBuilder.get().isRunning()) {
                     BuildProgress progress = SchematicManager.get().progress();
-                    this.complete(false, "Build stopped at " + progress.correct() + " of " + progress.total() + " blocks");
+                    this.complete(false, JelloText.t("pathing.screen.chain.buildStopped", "Build stopped at {0} of {1} blocks", progress.correct(), progress.total()));
                 }
             }
             case TIMER -> {
                 if (now - this.stepStartMs >= slot.step.amount() * 1000L) {
-                    this.complete(true, "Waited " + ChainStep.duration(slot.step.amount()));
+                    this.complete(true, JelloText.t("pathing.screen.chain.waited", "Waited {0}", ChainStep.duration(slot.step.amount())));
                 }
             }
             case COUNTDOWN -> {
@@ -785,7 +793,7 @@ public final class ChainRunner implements PathListener {
                     } else {
                         Client client = Client.getInstance();
                         boolean handled = client.commandManager != null && client.commandManager.handleChatMessage(ChainStep.command(slot.step.target()));
-                        this.complete(handled, handled ? "Ran " + ChainStep.command(slot.step.target()) : "Not a Jello command");
+                        this.complete(handled, handled ? JelloText.t("pathing.screen.chain.ran", "Ran {0}", ChainStep.command(slot.step.target())) : JelloText.t("pathing.screen.chain.notJelloCommand", "Not a Jello command"));
                     }
                 }
             }
@@ -802,7 +810,7 @@ public final class ChainRunner implements PathListener {
                 this.track = Track.NONE;
                 PathingService.get().stop();
                 this.track = Track.PROCESS;
-                this.complete(true, "Followed " + this.followName + " for " + slot.step.amount() + " min");
+                this.complete(true, JelloText.t("pathing.screen.chain.followed", "Followed {0} for {1} min", this.followName, slot.step.amount()));
             }
             return;
         }
@@ -810,18 +818,18 @@ public final class ChainRunner implements PathListener {
             return;
         }
         if (status.isActive()) {
-            this.cancel("Replaced by " + (status.goal() != null ? status.goal().toLowerCase(Locale.ROOT) : "another job"), false);
+            this.cancel(status.goal() != null ? JelloText.t("pathing.screen.chain.replacedBy", "Replaced by {0}", status.goal().toLowerCase(Locale.ROOT)) : JelloText.t("pathing.screen.chain.replacedByJob", "Replaced by another job"), false);
             return;
         }
         if (slot.adopted != null) {
-            this.complete(true, "Done");
+            this.complete(true, JelloText.t("pathing.screen.chain.done", "Done"));
         } else if (slot.step.kind() == ChainStep.Kind.MINE) {
             ChainStep.MinePreset preset = Objects.requireNonNull(ChainStep.MinePreset.byId(slot.step.target()));
             int have = countItems(preset);
-            this.complete(have >= slot.step.amount(), have >= slot.step.amount() ? "Mined " + slot.step.amount() + " " + preset.label
-                    : "Mined " + have + " of " + slot.step.amount());
+            this.complete(have >= slot.step.amount(), have >= slot.step.amount() ? JelloText.t("pathing.screen.chain.minedAll", "Mined {0} {1}", slot.step.amount(), preset.text())
+                    : JelloText.t("pathing.screen.chain.minedSome", "Mined {0} of {1}", have, slot.step.amount()));
         } else {
-            this.complete(false, "Lost " + this.followName);
+            this.complete(false, JelloText.t("pathing.screen.chain.lost", "Lost {0}", this.followName));
         }
     }
 
@@ -838,13 +846,13 @@ public final class ChainRunner implements PathListener {
                 this.track = Track.DEPOSIT_MOVE;
                 this.ticks = 0;
             } else if (this.ticks > DEPOSIT_OPEN_TICKS) {
-                this.complete(false, "The chest did not open");
+                this.complete(false, JelloText.t("pathing.screen.chain.chestDidNotOpen", "The chest did not open"));
             }
             return;
         }
         if (menu == player.inventoryMenu || menu.containerId != this.depositMenu) {
             int left = depositLeft(player.getInventory());
-            this.complete(left == 0, left == 0 ? "Deposited" : "The chest was closed");
+            this.complete(left == 0, left == 0 ? JelloText.t("pathing.screen.chain.deposited", "Deposited") : JelloText.t("pathing.screen.chain.chestClosed", "The chest was closed"));
             return;
         }
         if (this.ticks < 4) {
@@ -865,11 +873,11 @@ public final class ChainRunner implements PathListener {
         int moved = Math.max(0, this.depositTried.size() - left);
         player.closeContainer();
         if (this.depositTried.isEmpty()) {
-            this.complete(true, "Nothing to deposit");
+            this.complete(true, JelloText.t("pathing.screen.chain.nothingToDeposit", "Nothing to deposit"));
         } else if (left == 0) {
-            this.complete(true, "Deposited " + moved + (moved == 1 ? " stack" : " stacks"));
+            this.complete(true, moved == 1 ? JelloText.t("pathing.screen.chain.depositedStacks.one", "Deposited {0} stack", moved) : JelloText.t("pathing.screen.chain.depositedStacks.many", "Deposited {0} stacks", moved));
         } else {
-            this.complete(false, "The chest is full: " + left + (left == 1 ? " stack" : " stacks") + " left");
+            this.complete(false, left == 1 ? JelloText.t("pathing.screen.chain.chestFull.one", "The chest is full: {0} stack left", left) : JelloText.t("pathing.screen.chain.chestFull.many", "The chest is full: {0} stacks left", left));
         }
     }
 
@@ -898,7 +906,7 @@ public final class ChainRunner implements PathListener {
             Slot slot = this.current();
             if (slot != null) {
                 slot.state = State.DONE;
-                slot.note = "Disconnected";
+                slot.note = JelloText.t("pathing.screen.chain.disconnected", "Disconnected");
             }
             this.lastOk = true;
             this.running = false;
@@ -910,7 +918,7 @@ public final class ChainRunner implements PathListener {
             return;
         }
         if (this.running && mc.player == null) {
-            this.cancel("You left the world", false);
+            this.cancel(JelloText.t("pathing.screen.chain.leftWorld", "You left the world"), false);
         }
     }
 

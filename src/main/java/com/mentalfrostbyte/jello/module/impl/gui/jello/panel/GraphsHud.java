@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -29,6 +30,16 @@ public class GraphsHud extends PanelModule {
 
         Graph(String label) {
             this.label = label;
+        }
+
+        private String displayLabel() {
+            return switch (this) {
+                case FPS -> JelloText.t("modtext.graphs.fps", "FPS");
+                case PING -> JelloText.t("modtext.graphs.ping", "Ping");
+                case SPEED -> JelloText.t("modtext.graphs.speed", "Speed");
+                case TPS -> JelloText.t("modtext.graphs.tps", "TPS");
+                case MEMORY -> JelloText.t("modtext.graphs.memory", "Memory");
+            };
         }
 
         private String format(float value) {
@@ -191,7 +202,7 @@ public class GraphsHud extends PanelModule {
         for (Graph graph : graphs) {
             float[] series = this.series(graph, preview);
             float last = series.length == 0 ? Float.NaN : series[series.length - 1];
-            Panels.text(12.0F, y, graph.label, 14.0F, Panels.white(0.65F));
+            Panels.text(12.0F, y, graph.displayLabel(), 14.0F, Panels.white(0.65F));
             Panels.strongRight(WIDTH - 12.0F, y, graph.format(last), 14.0F, Panels.white(0.95F));
             plot(graph, series, 12.0F, y + 20.0F, WIDTH - 24.0F, PLOT, colour);
             y += ROW;

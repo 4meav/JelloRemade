@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -51,9 +52,9 @@ public final class LegitAllowance {
     /** How a server key reads in the dialog and on the HUD. */
     public static String display(@Nullable String server) {
         if (server == null) {
-            return "Not on a server";
+            return JelloText.t("modtext.legitallowance.notOnServer", "Not on a server");
         }
-        return server.equals(ProfileRules.SINGLEPLAYER) ? "Singleplayer" : server;
+        return server.equals(ProfileRules.SINGLEPLAYER) ? JelloText.t("modtext.legitallowance.singleplayer", "Singleplayer") : server;
     }
 
     public static boolean allowedHere(Module module) {

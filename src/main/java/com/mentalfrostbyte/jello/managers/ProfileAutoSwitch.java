@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.managers.util.profile.ProfileRules;
@@ -105,7 +106,9 @@ public final class ProfileAutoSwitch {
         this.joined = target;
         this.profiles.load(match);
         this.toastProfile = match;
-        this.toastReason = ProfileRules.SINGLEPLAYER.equals(target) ? "Singleplayer" : "Joined " + target;
+        this.toastReason = ProfileRules.SINGLEPLAYER.equals(target)
+                ? JelloText.t("notify.profile.singleplayer", "Singleplayer")
+                : JelloText.t("notify.profile.joined", "Joined {0}", target);
     }
 
     /** The world is on screen: shows the toast of the join's switch, if any. */
@@ -133,7 +136,9 @@ public final class ProfileAutoSwitch {
         Profile previous = this.profiles.byName(restore);
         if (previous != null && previous != current) {
             this.profiles.load(previous);
-            this.profiles.toast(previous, ProfileRules.SINGLEPLAYER.equals(left) ? "Left singleplayer" : "Left " + left);
+            this.profiles.toast(previous, ProfileRules.SINGLEPLAYER.equals(left)
+                    ? JelloText.t("notify.profile.leftSingleplayer", "Left singleplayer")
+                    : JelloText.t("notify.profile.left", "Left {0}", left));
         }
     }
 

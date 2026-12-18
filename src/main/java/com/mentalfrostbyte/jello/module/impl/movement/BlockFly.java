@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
@@ -389,7 +390,7 @@ public class BlockFly extends ModuleWithModuleSettings {
 
 	public void renderClassicBlockCount(int x, int y, float alpha) {
 		float shown = (float) (0.5 + 0.5 * (double) alpha);
-		String text = this.blockCount + " Blocks";
+		String text = JelloText.t("modtext.blockfly.count", "{0} Blocks", this.blockCount);
 		HudUx.frame(() -> {
 			HudUx.canvas().text(HudLook.strong(), text, x + 10, y + 5, 17.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), shown * 0.3F));
 			HudUx.canvas().text(HudLook.strong(), text, x + 10, y + 4, 17.0F, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), shown * 0.8F));
@@ -399,14 +400,14 @@ public class BlockFly extends ModuleWithModuleSettings {
 	public void renderJelloBlockCount(int x, int y, float alpha) {
 		String count = this.blockCount + "";
 		int countWidth = HudUx.width(HudUx.LIGHT18, count) + 3;
-		int width = countWidth + HudUx.width(HudUx.LIGHT14, "Blocks") + 20;
+		int width = countWidth + HudUx.width(HudUx.LIGHT14, JelloText.t("modtext.blockfly.blocks", "Blocks")) + 20;
 		int height = 32;
 		int left = x - width / 2;
 		int panel = HudLook.alpha(-15461356, 0.8F * alpha);
 		HudUx.frame(() -> {
 			HudUx.floatingPanel(left, y, width, height, panel);
 			HudUx.text(HudUx.LIGHT18, left + 10, y + 4, count, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
-			HudUx.text(HudUx.LIGHT14, left + 10 + countWidth, y + 8, "Blocks",
+			HudUx.text(HudUx.LIGHT14, left + 10 + countWidth, y + 8, JelloText.t("modtext.blockfly.blocks", "Blocks"),
 				HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F * alpha));
 			// the pointer under the panel, down to the crosshair
 			float centre = left + 11 + width / 2 - 11.5F;

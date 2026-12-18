@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -60,7 +61,7 @@ public class TntCountdown extends Module {
                     WorldRender.lerpZ(tnt) - camera.z);
             if (screen != null && screen[2] >= 0.0 && screen[2] < 1.0) {
                 float seconds = Math.max(0.0F, tnt.getFuse() - partial) / 20.0F;
-                this.labels.add(new Label(String.format(Locale.ROOT, "%.1fs", seconds), (float) screen[0], (float) screen[1]));
+                this.labels.add(new Label(JelloText.t("modtext.tntcountdown.seconds", "{0}s", String.format(Locale.ROOT, "%.1f", seconds)), (float) screen[0], (float) screen[1]));
             }
         }
     }

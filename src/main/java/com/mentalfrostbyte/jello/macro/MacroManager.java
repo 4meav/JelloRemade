@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.macro;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -81,7 +82,7 @@ public final class MacroManager {
      */
     public boolean put(String name, @Nullable String key) {
         if (!isValidName(name)) {
-            throw new IllegalArgumentException("Invalid macro name \"" + name + "\" (letters, digits, _ and -, up to 32)");
+            throw new IllegalArgumentException(JelloText.t("macro.invalidName", "Invalid macro name \"{0}\" (letters, digits, _ and -, up to 32)", name));
         }
         Macro existing = this.find(name);
         if (existing != null) {
@@ -115,8 +116,9 @@ public final class MacroManager {
     public MacroStep removeLine(String name, int number) {
         Macro macro = this.require(name);
         if (number < 1 || number > macro.steps().size()) {
-            throw new IllegalArgumentException(macro.name() + " has no line " + number
-                    + (macro.steps().isEmpty() ? " (it has no lines)" : " (lines 1-" + macro.steps().size() + ")"));
+            throw new IllegalArgumentException(macro.steps().isEmpty()
+                    ? JelloText.t("macro.noSuchLineEmpty", "{0} has no line {1} (it has no lines)", macro.name(), number)
+                    : JelloText.t("macro.noSuchLine", "{0} has no line {1} (lines 1-{2})", macro.name(), number, macro.steps().size()));
         }
         MacroStep removed = macro.removeAt(number - 1);
         this.save();
@@ -143,7 +145,7 @@ public final class MacroManager {
     public boolean run(String name) {
         Macro macro = this.require(name);
         if (macro.steps().isEmpty()) {
-            throw new IllegalArgumentException(macro.name() + " has no lines; add some with .macro line " + macro.name() + " <text>");
+            throw new IllegalArgumentException(JelloText.t("macro.noLines", "{0} has no lines; add some with .macro line {0} <text>", macro.name()));
         }
         if (this.isRunning(macro.name())) {
             return false;
@@ -186,11 +188,11 @@ public final class MacroManager {
             try {
                 finished = runner.tick(now, this.executor);
             } catch (MacroException exception) {
-                this.executor.report("Macro " + runner.name() + " stopped: " + exception.getMessage());
+                this.executor.report(JelloText.t("macro.stopped", "Macro {0} stopped: {1}", runner.name(), exception.getMessage()));
                 finished = true;
             } catch (RuntimeException exception) {
                 LOGGER.error("Macro {} failed", runner.name(), exception);
-                this.executor.report("Macro " + runner.name() + " stopped: " + exception);
+                this.executor.report(JelloText.t("macro.stopped", "Macro {0} stopped: {1}", runner.name(), exception));
                 finished = true;
             }
             if (finished) {
@@ -202,7 +204,7 @@ public final class MacroManager {
     private Macro require(String name) {
         Macro macro = this.find(name);
         if (macro == null) {
-            throw new IllegalArgumentException("No macro named \"" + name + "\"");
+            throw new IllegalArgumentException(JelloText.t("macro.noneNamed", "No macro named \"{0}\"", name));
         }
         return macro;
     }
@@ -273,7 +275,7 @@ public final class MacroManager {
             ConfigIO.write(this.file, this.toJson());
         } catch (IOException exception) {
             LOGGER.error("Could not save {}", this.file, exception);
-            this.executor.report("Could not save macros: " + exception.getMessage());
+            this.executor.report(JelloText.t("macro.saveFailed", "Could not save macros: {0}", exception.getMessage()));
         }
     }
 

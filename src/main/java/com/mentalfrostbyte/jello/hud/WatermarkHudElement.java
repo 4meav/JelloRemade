@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -20,7 +21,7 @@ public final class WatermarkHudElement implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Watermark";
+        return JelloText.t("hud.element.watermark", "Watermark");
     }
 
     @Override

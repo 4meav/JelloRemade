@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -74,7 +75,9 @@ public final class ZeroXZeroHost implements ImageHost {
         HttpResponse<String> response = this.http.send(request, HttpResponse.BodyHandlers.ofString());
         String url = response.body() == null ? "" : response.body().trim();
         if (response.statusCode() / 100 != 2 || !(url.startsWith("http://") || url.startsWith("https://"))) {
-            throw new IOException("0x0.st answered " + response.statusCode() + (url.isEmpty() ? "" : ": " + first(url)));
+            throw new IOException(url.isEmpty()
+                    ? JelloText.t("screenshots.host.answered", "0x0.st answered {0}", response.statusCode())
+                    : JelloText.t("screenshots.host.answeredWith", "0x0.st answered {0}: {1}", response.statusCode(), first(url)));
         }
         String token = response.headers().firstValue("X-Token").orElse("");
         return new ShotLibrary.Upload(ID, url, token, System.currentTimeMillis());
@@ -83,7 +86,7 @@ public final class ZeroXZeroHost implements ImageHost {
     @Override
     public void delete(ShotLibrary.Upload upload) throws IOException, InterruptedException {
         if (upload.deleteToken().isEmpty()) {
-            throw new IOException("No delete token was saved for this upload");
+            throw new IOException(JelloText.t("screenshots.host.noToken", "No delete token was saved for this upload"));
         }
         String form = "token=" + URLEncoder.encode(upload.deleteToken(), StandardCharsets.UTF_8) + "&delete=";
         HttpRequest request = HttpRequest.newBuilder(URI.create(upload.url()))
@@ -95,7 +98,7 @@ public final class ZeroXZeroHost implements ImageHost {
         HttpResponse<String> response = this.http.send(request, HttpResponse.BodyHandlers.ofString());
         // 404: already gone (expired or removed elsewhere); that is what Remove wants.
         if (response.statusCode() / 100 != 2 && response.statusCode() != 404) {
-            throw new IOException("0x0.st answered " + response.statusCode());
+            throw new IOException(JelloText.t("screenshots.host.answered", "0x0.st answered {0}", response.statusCode()));
         }
     }
 

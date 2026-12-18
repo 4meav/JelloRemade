@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
@@ -30,7 +31,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public class AiCommand extends Command {
     public AiCommand() {
-        super("ai", "Jello AI: go somewhere, mine, clear an area, follow", "jelloai");
+        super("ai", () -> JelloText.t("command.ai.desc", "Jello AI: go somewhere, mine, clear an area, follow"), "jelloai");
         this.registerSubCommands("goto", "mine", "area", "follow", "explore", "pause", "resume", "stop", "queue", "engine");
     }
 

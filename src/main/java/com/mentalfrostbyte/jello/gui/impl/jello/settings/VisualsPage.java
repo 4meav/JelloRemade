@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.optivisuals.VisualsMods;
@@ -36,9 +37,19 @@ final class VisualsPage implements SettingsPage {
     private static final int CHIP_OFF_TEXT = 0xFF8A8A92;
     private static final int HINT = 0xFFA8A8B0;
 
-    private static final String[] MODES = {"Off", "Fast", "Fancy"};
-    private static final String NOTE = "Turning animations off saves FPS on slow PCs.";
-    private static final String INSTALL = "install it yourself";
+    private static final int MODE_COUNT = 3;
+
+    private static String[] modeNames() {
+        return new String[]{JelloText.t("settings.visuals.mode.off", "Off"), JelloText.t("settings.visuals.mode.fast", "Fast"), JelloText.t("settings.visuals.mode.fancy", "Fancy")};
+    }
+
+    private static String note() {
+        return JelloText.t("settings.visuals.note", "Turning animations off saves FPS on slow PCs.");
+    }
+
+    private static String install() {
+        return JelloText.t("settings.visuals.install", "install it yourself");
+    }
 
     private static final int[] LIGHT_SIZES = {12, 14, 18, 20, 24, 25, 28, 36, 40, 50};
     private static final TrueTypeFont[] LIGHT = {ResourceRegistry.JelloLightFont12, ResourceRegistry.JelloLightFont14,
@@ -62,7 +73,7 @@ final class VisualsPage implements SettingsPage {
         int top;
         int x1 = -1;
         int x2;
-        final int[] optionX = new int[MODES.length + 1];
+        final int[] optionX = new int[MODE_COUNT + 1];
 
         Row(String label, Kind kind) {
             this.label = label;
@@ -86,10 +97,10 @@ final class VisualsPage implements SettingsPage {
     private final Row[] left;
     private final Row[] right;
     private final Chip[] chips = {
-            new Chip("Water", VisualsPrefs.ANIM_WATER), new Chip("Lava", VisualsPrefs.ANIM_LAVA), new Chip("Fire", VisualsPrefs.ANIM_FIRE),
-            new Chip("Portal", VisualsPrefs.ANIM_PORTAL), new Chip("Redstone", VisualsPrefs.ANIM_REDSTONE),
-            new Chip("Explosions", VisualsPrefs.ANIM_EXPLOSIONS), new Chip("Particles", VisualsPrefs.ANIM_PARTICLES),
-            new Chip("Mob spawners", VisualsPrefs.ANIM_SPAWNERS)};
+            new Chip(JelloText.t("settings.visuals.anim.water", "Water"), VisualsPrefs.ANIM_WATER), new Chip(JelloText.t("settings.visuals.anim.lava", "Lava"), VisualsPrefs.ANIM_LAVA), new Chip(JelloText.t("settings.visuals.anim.fire", "Fire"), VisualsPrefs.ANIM_FIRE),
+            new Chip(JelloText.t("settings.visuals.anim.portal", "Portal"), VisualsPrefs.ANIM_PORTAL), new Chip(JelloText.t("settings.visuals.anim.redstone", "Redstone"), VisualsPrefs.ANIM_REDSTONE),
+            new Chip(JelloText.t("settings.visuals.anim.explosions", "Explosions"), VisualsPrefs.ANIM_EXPLOSIONS), new Chip(JelloText.t("settings.visuals.anim.particles", "Particles"), VisualsPrefs.ANIM_PARTICLES),
+            new Chip(JelloText.t("settings.visuals.anim.spawners", "Mob spawners"), VisualsPrefs.ANIM_SPAWNERS)};
 
     // Sizes for this window (measure()).
     private float k;
@@ -124,17 +135,17 @@ final class VisualsPage implements SettingsPage {
 
     VisualsPage() {
         this.left = new Row[] {
-                mod("Connected textures", VisualsMods.Feature.CONNECTED, "Continuity", null),
-                mod("Custom item textures", VisualsMods.Feature.ITEMS, "CIT Resewn", INSTALL),
-                toggle("Natural textures", () -> VisualsPrefs.naturalTextures() ? 1 : 0, on -> VisualsPrefs.setNaturalTextures(on != 0)),
-                mod("Random mob textures", VisualsMods.Feature.RANDOM, "ETF", null),
-                mod("Emissive textures", VisualsMods.Feature.EMISSIVE, "Continuity, ETF", null)};
+                mod(JelloText.t("settings.visuals.row.connected", "Connected textures"), VisualsMods.Feature.CONNECTED, "Continuity", null),
+                mod(JelloText.t("settings.visuals.row.items", "Custom item textures"), VisualsMods.Feature.ITEMS, "CIT Resewn", install()),
+                toggle(JelloText.t("settings.visuals.row.natural", "Natural textures"), () -> VisualsPrefs.naturalTextures() ? 1 : 0, on -> VisualsPrefs.setNaturalTextures(on != 0)),
+                mod(JelloText.t("settings.visuals.row.random", "Random mob textures"), VisualsMods.Feature.RANDOM, "ETF", null),
+                mod(JelloText.t("settings.visuals.row.emissive", "Emissive textures"), VisualsMods.Feature.EMISSIVE, "Continuity, ETF", null)};
         this.right = new Row[] {
-                modes("Dynamic lights", VisualsPrefs::dynamicLights, VisualsPrefs::setDynamicLights),
-                mod("Custom sky", VisualsMods.Feature.SKY, "Nuit", null),
-                modes("Better grass", VisualsPrefs::betterGrass, VisualsPrefs::setBetterGrass),
-                toggle("Clear water", () -> VisualsPrefs.clearWater() ? 1 : 0, on -> VisualsPrefs.setClearWater(on != 0)),
-                mod("Custom colours", VisualsMods.Feature.COLOURS, "Polytone", INSTALL)};
+                modes(JelloText.t("settings.visuals.row.dynamic", "Dynamic lights"), VisualsPrefs::dynamicLights, VisualsPrefs::setDynamicLights),
+                mod(JelloText.t("settings.visuals.row.sky", "Custom sky"), VisualsMods.Feature.SKY, "Nuit", null),
+                modes(JelloText.t("settings.visuals.row.grass", "Better grass"), VisualsPrefs::betterGrass, VisualsPrefs::setBetterGrass),
+                toggle(JelloText.t("settings.visuals.row.water", "Clear water"), () -> VisualsPrefs.clearWater() ? 1 : 0, on -> VisualsPrefs.setClearWater(on != 0)),
+                mod(JelloText.t("settings.visuals.row.colours", "Custom colours"), VisualsMods.Feature.COLOURS, "Polytone", install())};
     }
 
     private static Row modes(String label, IntSupplier get, IntConsumer set) {
@@ -234,11 +245,11 @@ final class VisualsPage implements SettingsPage {
     @Override
     public void draw(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
         int colW = (this.width - this.colGap) / 2;
-        this.drawColumn("TEXTURES", this.left, x, top, colW, alpha, mouseX, mouseY, hover);
-        this.drawColumn("SKY AND LIGHT", this.right, x + colW + this.colGap, top, colW, alpha, mouseX, mouseY, hover);
+        this.drawColumn(JelloText.t("settings.visuals.col.textures", "TEXTURES"), this.left, x, top, colW, alpha, mouseX, mouseY, hover);
+        this.drawColumn(JelloText.t("settings.visuals.col.sky", "SKY AND LIGHT"), this.right, x + colW + this.colGap, top, colW, alpha, mouseX, mouseY, hover);
 
         GuiUx.text(this.headerFont, x, top + this.chipsTop - this.headerH + (this.headerH - this.headerFont.getHeight()) / 2.0F,
-                "ANIMATED TEXTURES", UxRender.alpha(SUB, alpha));
+                JelloText.t("settings.visuals.col.animated", "ANIMATED TEXTURES"), UxRender.alpha(SUB, alpha));
         for (Chip chip : this.chips) {
             boolean on = VisualsPrefs.animated(chip.bit);
             int cx = x + chip.x;
@@ -252,7 +263,7 @@ final class VisualsPage implements SettingsPage {
             GuiUx.text(this.controlFont, cx + this.chipPad, cy + (this.chipH - this.controlFont.getHeight()) / 2.0F, chip.name,
                     UxRender.alpha(on ? CHIP_ON_TEXT : CHIP_OFF_TEXT, alpha));
         }
-        GuiUx.text(this.noteFont, x, top + this.noteTop, fit(this.noteFont, NOTE, this.width), UxRender.alpha(SUB, alpha));
+        GuiUx.text(this.noteFont, x, top + this.noteTop, fit(this.noteFont, note(), this.width), UxRender.alpha(SUB, alpha));
         this.lastX = x;
         this.lastTop = top;
     }
@@ -280,7 +291,8 @@ final class VisualsPage implements SettingsPage {
     /** Off / Fast / Fancy at the row's right; returns its left edge. */
     private int drawModes(Row row, int right, int y, float alpha, int mouseX, int mouseY, boolean hover) {
         int total = 2 * this.segInset;
-        for (String mode : MODES) {
+        String[] modeNames = modeNames();
+        for (String mode : modeNames) {
             total += GuiUx.width(this.controlFont, mode) + 2 * this.segPad;
         }
         int x = right - total;
@@ -289,8 +301,8 @@ final class VisualsPage implements SettingsPage {
         int selected = row.get != null ? row.get.getAsInt() : 0;
         int ox = x + this.segInset;
         int innerH = this.segH - 2 * this.segInset;
-        for (int i = 0; i < MODES.length; i++) {
-            int ow = GuiUx.width(this.controlFont, MODES[i]) + 2 * this.segPad;
+        for (int i = 0; i < MODE_COUNT; i++) {
+            int ow = GuiUx.width(this.controlFont, modeNames[i]) + 2 * this.segPad;
             row.optionX[i] = ox;
             boolean over = hover && i != selected && mouseX >= ox && mouseX < ox + ow && mouseY >= ty && mouseY < ty + this.segH;
             if (i == selected) {
@@ -298,11 +310,11 @@ final class VisualsPage implements SettingsPage {
             } else if (over) {
                 UxRender.round(ox, ty + this.segInset, ow, innerH, innerH / 2.0F, UxRender.alpha(0x0F000000, alpha));
             }
-            GuiUx.text(this.controlFont, ox + this.segPad, ty + (this.segH - this.controlFont.getHeight()) / 2.0F, MODES[i],
+            GuiUx.text(this.controlFont, ox + this.segPad, ty + (this.segH - this.controlFont.getHeight()) / 2.0F, modeNames[i],
                     UxRender.alpha(i == selected ? WHITE : INK, alpha));
             ox += ow;
         }
-        row.optionX[MODES.length] = ox;
+        row.optionX[MODE_COUNT] = ox;
         row.x1 = x;
         row.x2 = right;
         return x;
@@ -335,7 +347,7 @@ final class VisualsPage implements SettingsPage {
      */
     private int drawNeeds(Row row, int right, int y, int w, float alpha) {
         boolean installed = row.feature != null && VisualsMods.installed(row.feature);
-        String text = fit(this.needsFont, (installed ? "Using " : "Needs ") + row.needs, w / 2);
+        String text = fit(this.needsFont, installed ? JelloText.t("settings.visuals.using", "Using {0}", row.needs) : JelloText.t("settings.visuals.needs", "Needs {0}", row.needs), w / 2);
         String hint = installed || row.hint == null ? null : fit(this.needsFont, row.hint, w / 2);
         int lineH = this.needsFont.getHeight();
         int pull = -this.m(0, 2);
@@ -408,7 +420,7 @@ final class VisualsPage implements SettingsPage {
                 return true;
             }
             if (row.kind == Kind.MODES && row.x1 >= 0 && mouseX >= row.x1 && mouseX < row.x2) {
-                for (int i = 0; i < MODES.length; i++) {
+                for (int i = 0; i < MODE_COUNT; i++) {
                     if (mouseX >= row.optionX[i] && mouseX < row.optionX[i + 1]) {
                         if (row.get == null || row.get.getAsInt() != i) {
                             row.set.accept(i);

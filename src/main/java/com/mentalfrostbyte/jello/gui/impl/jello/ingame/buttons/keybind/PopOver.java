@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
@@ -47,10 +48,10 @@ public class PopOver extends Element {
                         "addButton",
                         this.widthA - 70,
                         this.heightA - 70,
-                        ResourceRegistry.JelloLightFont25.getWidth("Add"),
+                        ResourceRegistry.JelloLightFont25.getWidth(JelloText.t("screens.common.add", "Add")),
                         70,
                         ColorHelper.field27961,
-                        "Add",
+                        JelloText.t("screens.common.add", "Add"),
                         ResourceRegistry.JelloLightFont25
                 )
         );

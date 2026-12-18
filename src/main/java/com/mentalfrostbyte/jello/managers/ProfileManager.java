@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -226,7 +227,7 @@ public class ProfileManager {
 		if (profile != this.currentConfigs) {
 			this.loadConfig(profile);
 		} else {
-			reason = "Already active";
+			reason = JelloText.t("notify.profile.alreadyActive", "Already active");
 		}
 		toast(profile, reason);
 	}
@@ -235,7 +236,7 @@ public class ProfileManager {
 	public static void toast(Profile profile, String reason) {
 		NotificationManager notifications = Client.getInstance().notificationManager;
 		if (notifications != null) {
-			notifications.send(new Notification("Profile: " + profile.profileName, reason));
+			notifications.send(new Notification(JelloText.t("notify.profile.title", "Profile: {0}", profile.profileName), reason));
 		}
 	}
 
@@ -256,11 +257,11 @@ public class ProfileManager {
 	public @Nullable String renameConfig(Profile profile, String newName) {
 		String name = newName == null ? "" : newName.trim();
 		if (!isValidName(name)) {
-			return "Not a valid profile name";
+			return JelloText.t("notify.profile.invalidName", "Not a valid profile name");
 		}
 		Profile existing = this.getConfigByName(name);
 		if (existing != null && existing != profile) {
-			return "A profile named " + existing.profileName + " already exists";
+			return JelloText.t("notify.profile.exists", "A profile named {0} already exists", existing.profileName);
 		}
 		String oldName = profile.profileName;
 		profile.profileName = name;

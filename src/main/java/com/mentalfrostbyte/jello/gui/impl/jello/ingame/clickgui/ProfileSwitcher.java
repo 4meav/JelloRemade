@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
@@ -34,7 +35,9 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  * Open: a click on the pill. Close: a click on the pill or outside, a pick, or the mouse moving well away.
  */
 public class ProfileSwitcher extends CustomGuiScreen {
-    private static final String LABEL = "Profile";
+    private static String label() {
+        return JelloText.t("clickgui.profiles.pill", "Profile");
+    }
     private static final int PILL_H = 30;
     private static final int TOP = 8;
     /** Distance from the window's right edge. */
@@ -180,7 +183,7 @@ public class ProfileSwitcher extends CustomGuiScreen {
 
     private float contentWidth() {
         String name = this.shownProfile();
-        float width = 16 + width(UxRender.LIGHT14, LABEL) + 6 + width(UxRender.LIGHT18, name == null ? "" : name) + 12 + 12 + 14;
+        float width = 16 + width(UxRender.LIGHT14, label()) + 6 + width(UxRender.LIGHT18, name == null ? "" : name) + 12 + 12 + 14;
         return Math.max(130, Math.min(300, width));
     }
 
@@ -395,8 +398,8 @@ public class ProfileSwitcher extends CustomGuiScreen {
         float y18 = y + (PILL_H - h18) / 2.0F + 1;
         // Same baseline for both sizes (the Jello fonts' descent is about a fifth of their height).
         float y14 = y18 + (h18 - h14) * 0.8F;
-        text(UxRender.LIGHT14, tx, y14, LABEL, alpha(UxRender.TEXT, 0.45F * a));
-        tx += width(UxRender.LIGHT14, LABEL) + 6;
+        text(UxRender.LIGHT14, tx, y14, label(), alpha(UxRender.TEXT, 0.45F * a));
+        tx += width(UxRender.LIGHT14, label()) + 6;
         String name = this.shownProfile();
         fitted(UxRender.LIGHT18, tx, y18, name == null ? "" : name, chevronX - 12 - tx, alpha(UxRender.TEXT, 0.85F * a));
         UxRender.unclip();
@@ -435,9 +438,9 @@ public class ProfileSwitcher extends CustomGuiScreen {
 
         GuiUx.dropShadow(x, y, w, h, radius, 22, 6, 0.14F * fade);
         GuiUx.round(x, y, w, h, radius, alpha(GuiUx.six() ? GuiUx.palette().surface() : UxRender.WHITE, fade));
-        text(UxRender.LIGHT14, x + 16, y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1, "Profiles", alpha(UxRender.TEXT, 0.45F * fade));
+        text(UxRender.LIGHT14, x + 16, y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1, JelloText.t("clickgui.profiles.title", "Profiles"), alpha(UxRender.TEXT, 0.45F * fade));
         if (this.rows.size() > this.visibleRows) {
-            String more = "Scroll for " + (this.rows.size() - this.visibleRows) + " more";
+            String more = JelloText.t("clickgui.profiles.scrollMore", "Scroll for {0} more", this.rows.size() - this.visibleRows);
             text(UxRender.LIGHT14, x + w - 16 - width(UxRender.LIGHT14, more), y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1,
                     more, alpha(UxRender.TEXT, 0.3F * fade));
         }

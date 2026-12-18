@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.replay;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mojang.authlib.GameProfile;
@@ -159,19 +160,19 @@ public final class ReplayPlayback {
 			reader = ReplayFile.Reader.open(file);
 			duration = reader.header().durationMs() > 0 ? reader.header().durationMs() : ReplayFile.duration(file);
 		} catch (IOException | RuntimeException e) {
-			return "Cannot read the replay: " + e.getMessage();
+			return JelloText.t("modtext.replay.cannotRead", "Cannot read the replay: {0}", e.getMessage());
 		}
 		int protocol = SharedConstants.getCurrentVersion().protocolVersion();
 		if (reader.header().protocolVersion() != protocol) {
 			closeQuietly(reader);
-			return "Recorded on " + reader.header().gameVersion() + ", this game is " + SharedConstants.getCurrentVersion().name();
+			return JelloText.t("modtext.replay.version", "Recorded on {0}, this game is {1}", reader.header().gameVersion(), SharedConstants.getCurrentVersion().name());
 		}
 
 		endSession(session, false);
 		if (mc.level != null || mc.getConnection() != null) {
-			mc.disconnect(new GenericMessageScreen(Component.literal("Loading replay")), false);
+			mc.disconnect(new GenericMessageScreen(Component.literal(JelloText.t("modtext.replay.loading", "Loading replay"))), false);
 		} else {
-			mc.gui.setScreen(new GenericMessageScreen(Component.literal("Loading replay")));
+			mc.gui.setScreen(new GenericMessageScreen(Component.literal(JelloText.t("modtext.replay.loading", "Loading replay"))));
 		}
 
 		Session created = new Session(file, reader, duration);
@@ -182,7 +183,7 @@ public final class ReplayPlayback {
 			Client.logger.warn("Replay: cannot start {}", file, e);
 			created.close();
 			mc.gui.setScreen(null);
-			return "Cannot start the replay: " + e;
+			return JelloText.t("modtext.replay.cannotStart", "Cannot start the replay: {0}", e);
 		}
 		created.seekTarget = seekTarget;
 		session = created;

@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.hunting;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.construct.BlockPlacer;
@@ -62,7 +63,7 @@ public class Lavacast extends Module {
 			}
 		}
 		if (this.spot == null) {
-			WorldActions.chat(this.getName(), "look at the top or side of a block to cast next to");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.lavacast.lookAt", "look at the top or side of a block to cast next to"));
 			this.setEnabled(false);
 		}
 	}
@@ -83,7 +84,7 @@ public class Lavacast extends Module {
 				if (fluid.is(FluidTags.LAVA) && fluid.isSource()) {
 					this.setStage(Stage.WAIT_LAVA);
 				} else {
-					this.pour(event, player, level, pos, Items.LAVA_BUCKET, "lava bucket");
+					this.pour(event, player, level, pos, Items.LAVA_BUCKET, JelloText.t("modtext.lavacast.lavaBucket", "lava bucket"));
 				}
 			}
 			case WAIT_LAVA -> {
@@ -102,7 +103,7 @@ public class Lavacast extends Module {
 				if (fluid.is(FluidTags.WATER) && fluid.isSource()) {
 					this.setStage(Stage.WAIT_WATER);
 				} else {
-					this.pour(event, player, level, pos, Items.WATER_BUCKET, "water bucket");
+					this.pour(event, player, level, pos, Items.WATER_BUCKET, JelloText.t("modtext.lavacast.waterBucket", "water bucket"));
 				}
 			}
 			case WAIT_WATER -> {
@@ -123,20 +124,20 @@ public class Lavacast extends Module {
 	/** Pours the bucket so the fluid lands at {@code pos}, by aiming at a block face next to it. */
 	private void pour(EventMotion event, LocalPlayer player, ClientLevel level, BlockPos pos, Item bucket, String name) {
 		if (this.stageTicks > ACTION_TIMEOUT) {
-			this.stop("could not pour the " + name);
+			this.stop(JelloText.t("modtext.lavacast.couldNotPour", "could not pour the {0}", name));
 			return;
 		}
 		if (!level.getBlockState(pos).canBeReplaced()) {
-			this.stop("the spot is blocked");
+			this.stop(JelloText.t("modtext.lavacast.blocked", "the spot is blocked"));
 			return;
 		}
 		if (!WorldActions.hold(player, stack -> stack.is(bucket))) {
-			this.stop("needs a " + name);
+			this.stop(JelloText.t("modtext.lavacast.needs", "needs a {0}", name));
 			return;
 		}
 		BlockPlacer.Target target = WorldActions.placeTarget(player, pos, false);
 		if (target == null) {
-			this.stop("nothing beside the spot to pour against");
+			this.stop(JelloText.t("modtext.lavacast.nothingBeside", "nothing beside the spot to pour against"));
 			return;
 		}
 		WorldActions.aim(event, target.hit());
@@ -148,11 +149,11 @@ public class Lavacast extends Module {
 	/** Scoops the source at {@code pos} with an empty bucket. */
 	private void take(EventMotion event, LocalPlayer player, BlockPos pos) {
 		if (this.stageTicks > ACTION_TIMEOUT) {
-			this.stop("could not pick the fluid back up");
+			this.stop(JelloText.t("modtext.lavacast.couldNotPickUp", "could not pick the fluid back up"));
 			return;
 		}
 		if (!WorldActions.hold(player, stack -> stack.is(Items.BUCKET))) {
-			this.stop("needs an empty bucket");
+			this.stop(JelloText.t("modtext.lavacast.needsEmptyBucket", "needs an empty bucket"));
 			return;
 		}
 		Vec3 centre = Vec3.atCenterOf(pos);
@@ -165,7 +166,7 @@ public class Lavacast extends Module {
 	private void nextLayer() {
 		this.layer++;
 		if (this.layer >= Math.round(this.layers.getCurrentValue())) {
-			this.stop("done");
+			this.stop(JelloText.t("modtext.lavacast.done", "done"));
 			return;
 		}
 		if (this.raise.getCurrentValue() && this.spot != null) {

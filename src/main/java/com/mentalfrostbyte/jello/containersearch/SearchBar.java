@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.containersearch;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.preview.GuiItems;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -26,7 +27,12 @@ public final class SearchBar extends EditBox {
     public static final int MENU_BUTTON = 14;
     public static final int MENU_WIDTH = 124;
     public static final int MENU_ROW = 14;
+    /** The menu's rows: Find nearby, Clear search. */
     public static final String[] MENU_LABELS = {"Find nearby", "Clear search"};
+
+    private static String menuLabel(int row) {
+        return row == 0 ? JelloText.t("containersearch.bar.findNearby", "Find nearby") : JelloText.t("containersearch.bar.clear", "Clear search");
+    }
 
     private static final int LIGHT = ClientColors.LIGHT_GREYISH_BLUE.getColor();
     private static final int TEAL = ClientColors.DEEP_TEAL.getColor();
@@ -38,7 +44,7 @@ public final class SearchBar extends EditBox {
     public int menuHover = -1;
 
     public SearchBar(Font font, int x, int y) {
-        super(font, x, y, WIDTH, HEIGHT, Component.literal("Search"));
+        super(font, x, y, WIDTH, HEIGHT, Component.literal(JelloText.t("containersearch.bar.search", "Search")));
         this.setMaxLength(48);
         this.setBordered(false);
     }
@@ -96,7 +102,7 @@ public final class SearchBar extends EditBox {
             float textY = y + (h - font.getHeight()) / 2.0F;
             if (value.isEmpty()) {
                 if (!this.isFocused()) {
-                    GuiUx.text(font, textX, textY, "Search", RenderUtil2.applyAlpha(TEAL, 0.35F));
+                    GuiUx.text(font, textX, textY, JelloText.t("containersearch.bar.search", "Search"), RenderUtil2.applyAlpha(TEAL, 0.35F));
                     String hint = com.mentalfrostbyte.jello.util.client.Shortcuts.label("F"); // ⌘F on a Mac
                     GuiUx.text(font, menuX - GuiUx.width(font, hint) - 2, textY, hint, RenderUtil2.applyAlpha(TEAL, 0.2F));
                 }
@@ -153,7 +159,7 @@ public final class SearchBar extends EditBox {
                 if (i == this.menuHover && enabled) {
                     GuiUx.round(x + s, rowY + s, w - 2 * s, row - 2 * s, 3.0F * s / 2.0F, RenderUtil2.applyAlpha(ACCENT, 0.14F));
                 }
-                String label = i == 0 ? (canFind ? "Find “" + this.getValue().trim() + "” nearby" : "Find nearby: type an item") : MENU_LABELS[i];
+                String label = i == 0 ? (canFind ? JelloText.t("containersearch.bar.findQuery", "Find “{0}” nearby", this.getValue().trim()) : JelloText.t("containersearch.bar.findType", "Find nearby: type an item")) : menuLabel(i);
                 while (label.length() > 4 && GuiUx.width(font, label) > w - 12 * s) {
                     label = label.substring(0, label.length() - 2) + "…";
                     label = label.replace("……", "…");

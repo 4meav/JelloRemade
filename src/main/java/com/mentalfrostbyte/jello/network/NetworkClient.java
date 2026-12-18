@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.cosmetics.Cosmetic;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticStore;
 import com.mentalfrostbyte.jello.cosmetics.Emote;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendProfile;
 import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
@@ -383,7 +384,7 @@ public final class NetworkClient {
     private void call(Request request, Consumer<JsonObject> then) {
         ScheduledExecutorService executor = this.worker;
         if (executor == null) {
-            Toasts.notice("Orbit is offline.");
+            Toasts.notice(JelloText.t("orbit.toast.offline", "Orbit is offline."));
             return;
         }
 
@@ -392,7 +393,7 @@ public final class NetworkClient {
                 JsonObject answer = authed(request);
                 onClient(() -> then.accept(answer));
             } catch (NetworkApi.ApiException e) {
-                String text = e.offline() ? "Orbit is offline." : e.getMessage();
+                String text = e.offline() ? JelloText.t("orbit.toast.offline", "Orbit is offline.") : e.getMessage();
                 onClient(() -> Toasts.notice(text));
             }
         });
@@ -478,7 +479,7 @@ public final class NetworkClient {
             return pretend == null || Minecraft.getInstance().level == null ? null : new ServerRef(pretend, pretend);
         }
 
-        return data.isLan() ? new ServerRef("", "LAN world") : new ServerRef(data.ip, data.name);
+        return data.isLan() ? new ServerRef("", JelloText.t("orbit.server.lan", "LAN world")) : new ServerRef(data.ip, data.name);
     }
 
     private void sendPosition(Minecraft mc, NetworkSocket current) {
@@ -1155,7 +1156,7 @@ public final class NetworkClient {
     public void shareWaypoint(Waypoint waypoint) {
         Party current = this.party;
         if (current != null && legitPositionsOff()) {
-            Toasts.notice("Party positions are off on this server. Allow them with " + NetworkEntry.friendsKeyLabel() + ".");
+            Toasts.notice(JelloText.t("orbit.toast.partyOff", "Party positions are off on this server. Allow them with {0}.", NetworkEntry.friendsKeyLabel()));
             return;
         }
 
@@ -1296,7 +1297,7 @@ public final class NetworkClient {
         }
 
         if (this.mock) {
-            Toasts.notice("Friend request sent to " + trimmed + ".");
+            Toasts.notice(JelloText.t("orbit.toast.requestSent", "Friend request sent to {0}.", trimmed));
             return;
         }
 
@@ -1306,14 +1307,14 @@ public final class NetworkClient {
                 this.friends.put(friend.uuid(), friend);
                 this.incoming.removeIf(request -> request.from().uuid().equals(friend.uuid()));
                 publishFriendNames();
-                Toasts.notice("You and " + friend.name() + " are now friends.");
+                Toasts.notice(JelloText.t("orbit.toast.nowFriends", "You and {0} are now friends.", friend.name()));
             } else {
                 FriendRequest request = FriendRequest.read(NetJson.obj(answer, "request"));
                 if (request != null) {
                     this.outgoing.add(request);
                 }
 
-                Toasts.notice("Friend request sent to " + trimmed + ".");
+                Toasts.notice(JelloText.t("orbit.toast.requestSent", "Friend request sent to {0}.", trimmed));
             }
         });
     }
@@ -1362,7 +1363,7 @@ public final class NetworkClient {
             this.invites.removeIf(invite -> invite.from().uuid().equals(uuid));
             this.loadouts.remove(uuid);
             publishFriendNames();
-            Toasts.notice("Player blocked.");
+            Toasts.notice(JelloText.t("orbit.toast.blocked", "Player blocked."));
         };
         if (this.mock) {
             done.accept(new JsonObject());
@@ -1375,12 +1376,12 @@ public final class NetworkClient {
     /** The service attaches the recent messages with that player itself. */
     public void report(UUID uuid, String reason) {
         if (this.mock) {
-            Toasts.notice("Report sent. Thank you.");
+            Toasts.notice(JelloText.t("orbit.toast.reportSent", "Report sent. Thank you."));
             return;
         }
 
         call(api -> api.post("/reports", NetJson.of("uuid", uuid.toString(), "reason", reason)),
-                answer -> Toasts.notice("Report sent. Thank you."));
+                answer -> Toasts.notice(JelloText.t("orbit.toast.reportSent", "Report sent. Thank you.")));
     }
 
     public void loadProfile(UUID uuid) {
@@ -1454,12 +1455,12 @@ public final class NetworkClient {
     /** Invites a friend, making a party around the current server first when there is none. */
     public void invite(Friend friend) {
         if (this.mock) {
-            Toasts.notice("Invited " + friend.name() + " to your party.");
+            Toasts.notice(JelloText.t("orbit.toast.invited", "Invited {0} to your party.", friend.name()));
             return;
         }
 
         Party current = this.party;
-        String done = "Invited " + friend.name() + " to your party.";
+        String done = JelloText.t("orbit.toast.invited", "Invited {0} to your party.", friend.name());
         if (current != null) {
             call(api -> api.post("/parties/" + current.id() + "/invites", NetJson.of("uuid", friend.uuid().toString())),
                     answer -> Toasts.notice(done));
@@ -1487,7 +1488,7 @@ public final class NetworkClient {
     public void acceptInvite(Invite invite) {
         this.invites.removeIf(old -> old.partyId().equals(invite.partyId()));
         if (this.mock) {
-            Toasts.notice("You joined " + invite.from().name() + "'s party.");
+            Toasts.notice(JelloText.t("orbit.toast.joinedParty", "You joined {0}'s party.", invite.from().name()));
             return;
         }
 
@@ -1528,17 +1529,17 @@ public final class NetworkClient {
         Minecraft mc = Minecraft.getInstance();
         String address = server.address().trim();
         if (address.isEmpty() || !ServerAddress.isValidAddress(address)) {
-            Toasts.notice("That server has no address to join.");
+            Toasts.notice(JelloText.t("orbit.toast.noAddress", "That server has no address to join."));
             return;
         }
 
         if (mc.level != null && sameWorld(address)) {
-            Toasts.notice("You are already on " + server.name() + ".");
+            Toasts.notice(JelloText.t("orbit.toast.alreadyOn", "You are already on {0}.", server.name()));
             return;
         }
 
         if (this.mock) {
-            Toasts.notice("Would join " + server.name() + ".");
+            Toasts.notice(JelloText.t("orbit.toast.wouldJoin", "Would join {0}.", server.name()));
             return;
         }
 
@@ -1565,9 +1566,9 @@ public final class NetworkClient {
             this.config.refresh();
             this.orbitServer = this.config.current();
             Toasts.notice(switch (this.orbitServer.kind()) {
-                case NONE -> "No Orbit server. Add one in the launcher, Settings → Orbit.";
-                case REFUSED -> "Orbit server address not allowed.";
-                default -> "Could not join Orbit.";
+                case NONE -> JelloText.t("orbit.toast.noServer", "No Orbit server. Add one in the launcher, Settings → Orbit.");
+                case REFUSED -> JelloText.t("orbit.toast.serverRefused", "Orbit server address not allowed.");
+                default -> JelloText.t("orbit.toast.joinFailed", "Could not join Orbit.");
             });
             return;
         }
@@ -1597,7 +1598,7 @@ public final class NetworkClient {
         UUID uuid = this.selfUuid;
         if (!this.mock && uuid != null && !this.config.setSync(uuid, value)) {
             this.choices = old;
-            Toasts.notice("Could not save that switch.");
+            Toasts.notice(JelloText.t("orbit.toast.saveSwitch", "Could not save that switch."));
         }
     }
 
@@ -1617,7 +1618,7 @@ public final class NetworkClient {
 
         UUID uuid = this.selfUuid != null ? this.selfUuid : Minecraft.getInstance().getUser().getProfileId();
         if (!this.config.leave(uuid)) {
-            Toasts.notice("Could not sign out of Orbit.");
+            Toasts.notice(JelloText.t("orbit.toast.signOutFailed", "Could not sign out of Orbit."));
             return;
         }
 
@@ -1651,26 +1652,26 @@ public final class NetworkClient {
         java.nio.file.Path into = Client.getInstance().file.toPath()
                 .resolve("orbit-export-" + java.time.LocalDate.now() + ".zip");
         if (this.mock) {
-            Toasts.notice("Saved your Orbit data as " + into.getFileName() + " in the Jello folder.");
+            Toasts.notice(JelloText.t("orbit.toast.exported", "Saved your Orbit data as {0} in the Jello folder.", into.getFileName()));
             return;
         }
 
         ScheduledExecutorService executor = this.worker;
         if (executor == null || this.status != Status.ONLINE) {
-            Toasts.notice("Orbit is offline.");
+            Toasts.notice(JelloText.t("orbit.toast.offline", "Orbit is offline."));
             return;
         }
 
-        Toasts.notice("Getting your Orbit data…");
+        Toasts.notice(JelloText.t("orbit.toast.gettingData", "Getting your Orbit data…"));
         executor.execute(() -> {
             try {
                 authed(api -> {
                     api.download("/me/export", into);
                     return new JsonObject();
                 });
-                onClient(() -> Toasts.notice("Saved your Orbit data as " + into.getFileName() + " in the Jello folder."));
+                onClient(() -> Toasts.notice(JelloText.t("orbit.toast.exported", "Saved your Orbit data as {0} in the Jello folder.", into.getFileName())));
             } catch (NetworkApi.ApiException e) {
-                String text = e.offline() ? "Orbit is offline." : e.getMessage();
+                String text = e.offline() ? JelloText.t("orbit.toast.offline", "Orbit is offline.") : e.getMessage();
                 onClient(() -> Toasts.notice(text));
             }
         });
@@ -1680,13 +1681,13 @@ public final class NetworkClient {
     public void deleteAccount() {
         if (this.mock) {
             leave();
-            Toasts.notice("Your Orbit account was deleted.");
+            Toasts.notice(JelloText.t("orbit.toast.deleted", "Your Orbit account was deleted."));
             return;
         }
 
         call(api -> api.delete("/me"), answer -> {
             leave();
-            Toasts.notice("Your Orbit account was deleted.");
+            Toasts.notice(JelloText.t("orbit.toast.deleted", "Your Orbit account was deleted."));
         });
     }
 
@@ -1705,7 +1706,7 @@ public final class NetworkClient {
         UUID uuid = this.selfUuid;
         if (!this.mock && uuid != null && !this.config.setPrivacy(uuid, key, value)) {
             this.choices = old;
-            Toasts.notice("Could not save that switch.");
+            Toasts.notice(JelloText.t("orbit.toast.saveSwitch", "Could not save that switch."));
         }
     }
 

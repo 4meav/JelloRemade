@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -82,7 +83,7 @@ public final class FallbackPathing implements PathingBackend {
 
     @Override
     public String name() {
-        return "Guide";
+        return JelloText.t("pathing.router.guide", "Guide");
     }
 
     @Override
@@ -168,12 +169,12 @@ public final class FallbackPathing implements PathingBackend {
         for (int step = 1; step <= 2; step++) {
             BlockPos ahead = feet.relative(facing, step);
             if (isDanger(level.getBlockState(ahead)) || isDanger(level.getBlockState(ahead.below()))) {
-                return "Liquid or fire ahead";
+                return JelloText.t("pathing.goto.liquid", "Liquid or fire ahead");
             }
             boolean wall1 = !level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty();
             boolean wall2 = !level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty();
             if (step == 1 && wall1 && wall2) {
-                return "Wall ahead";
+                return JelloText.t("pathing.goto.wall", "Wall ahead");
             }
             if (!wall1) {
                 int drop = 0;
@@ -181,13 +182,13 @@ public final class FallbackPathing implements PathingBackend {
                 while (drop <= MAX_SAFE_DROP && level.getBlockState(below).getCollisionShape(level, below).isEmpty()
                         && below.getY() > level.getMinY()) {
                     if (isDanger(level.getBlockState(below))) {
-                        return "Liquid or fire ahead";
+                        return JelloText.t("pathing.goto.liquid", "Liquid or fire ahead");
                     }
                     drop++;
                     below = below.below();
                 }
                 if (drop > MAX_SAFE_DROP) {
-                    return "Drop ahead";
+                    return JelloText.t("pathing.goto.drop", "Drop ahead");
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.mainmenu;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
@@ -38,10 +39,9 @@ public class ClassicMainScreen extends Screen {
         this.field21101.changeDirection(Animation.Direction.BACKWARDS);
         TrueTypeFont font = Resources.regular20;
         String copyrightTag = "© Meav Prod";
-        StringBuilder versionBuilder = new StringBuilder().append("Jello ");
         Client.getInstance();
         // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
-        String versionTag = versionBuilder.append(Client.FULL_VERSION).append(" for Minecraft ").append(VersionText.range()).toString();
+        String versionTag = JelloText.t("screens.classicMain.version", "Jello {0} for Minecraft {1}", Client.FULL_VERSION, VersionText.range());
         this.addToList(this.particleOverlay = new ParticleOverlay(this, "particles"));
         int var13 = 480;
         int var14 = 480;
@@ -57,7 +57,7 @@ public class ClassicMainScreen extends Screen {
         var16.add("LeakedPvP");
         var16.add("Omikron");
         Collections.shuffle(var16);
-        String var17 = "by " + var16.get(0) + ", " + var16.get(1);
+        String var17 = JelloText.t("screens.classicMain.by", "by {0}, {1}", var16.get(0), var16.get(1));
         this.addToList(new Text(this, "names", 130, 9, font.getWidth(copyrightTag), 140, var15, var17, Resources.regular17));
         this.addToList(
                 this.field21094 = new Text(
@@ -72,10 +72,10 @@ public class ClassicMainScreen extends Screen {
                         font
                 )
         );
-        this.addToList(new Text(this, "Hello", 10, this.getHeightA() - 55, 114, 140, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), "Hello,", font));
+        this.addToList(new Text(this, "Hello", 10, this.getHeightA() - 55, 114, 140, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), JelloText.t("screens.classicMain.hello", "Hello,"), font));
         this.addToList(
                 new Text(
-                        this, "Latest", 10, this.getHeightA() - 31, 114, 140, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), "You are using the latest version", font
+                        this, "Latest", 10, this.getHeightA() - 31, 114, 140, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), JelloText.t("screens.classicMain.latest", "You are using the latest version"), font
                 )
         );
         this.field21104 = (float) (this.getWidthA() / 2);

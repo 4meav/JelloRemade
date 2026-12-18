@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.world.construct;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.util.Util;
 
 import java.util.Locale;
@@ -54,7 +55,6 @@ public final class ConstructStats {
 
 	/** "24 blocks, 0.8/s · placed 120 · broken 210". */
 	public String summary() {
-		return String.format(Locale.ROOT, "%d blocks, %.2f/s · placed %d · broken %d", (int) Math.floor(this.distance),
-				this.blocksPerSecond(), this.placed, this.broken);
+		return JelloText.t("modtext.construct.summary", "{0} blocks, {1}/s · placed {2} · broken {3}", (int) Math.floor(this.distance), String.format(Locale.ROOT, "%.2f", this.blocksPerSecond()), this.placed, this.broken);
 	}
 }

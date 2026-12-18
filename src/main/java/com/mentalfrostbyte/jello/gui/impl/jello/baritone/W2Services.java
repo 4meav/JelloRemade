@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -143,12 +144,12 @@ public final class W2Services {
 
     /** The Goto button on a waypoint: "Go back" on a death waypoint (W1's death toast points here), else {@link #gotoLabel()}. */
     public static String gotoLabel(@Nullable Waypoint waypoint) {
-        return waypoint != null && waypoint.type() == Waypoint.Type.DEATH ? "Go back" : gotoLabel();
+        return waypoint != null && waypoint.type() == Waypoint.Type.DEATH ? JelloText.t("pathing.screen.hub.goBack", "Go back") : gotoLabel();
     }
 
     /** "Goto" with Baritone, "Guide" without (plan section 8 (7)). */
     public static String gotoLabel() {
-        return hasBaritone() ? "Goto" : "Guide";
+        return hasBaritone() ? JelloText.t("pathing.screen.w2.goto", "Goto") : JelloText.t("pathing.screen.w2.guide", "Guide");
     }
 
     /** One-click Goto on a waypoint: NEAR 2 by default, XZ only when Y is unknown (plan section 8 (2)). */
@@ -178,7 +179,7 @@ public final class W2Services {
 
     /** The Stop buttons: ends a running chain (its later steps never run), then stops pathing. */
     public static void stopPathing() {
-        ChainRunner.get().cancel("Stopped", false);
+        ChainRunner.get().cancel(JelloText.t("pathing.screen.chain.stopped", "Stopped"), false);
         pathing().stop();
     }
 
@@ -223,14 +224,18 @@ public final class W2Services {
     // ---- formatting ----
 
     public static String dimensionName(@Nullable ResourceKey<Level> dimension) {
+        return dimensionName(dimension, true);
+    }
+
+    private static String dimensionName(@Nullable ResourceKey<Level> dimension, boolean translate) {
         if (dimension == null) {
             return "";
         } else if (dimension == Level.OVERWORLD) {
-            return "Overworld";
+            return translate ? JelloText.t("pathing.screen.w2.dim.overworld", "Overworld") : "Overworld";
         } else if (dimension == Level.NETHER) {
-            return "Nether";
+            return translate ? JelloText.t("pathing.screen.w2.dim.nether", "Nether") : "Nether";
         } else if (dimension == Level.END) {
-            return "End";
+            return translate ? JelloText.t("pathing.screen.w2.dim.end", "End") : "End";
         }
 
         String path = dimension.identifier().getPath().replace('_', ' ');
@@ -257,12 +262,12 @@ public final class W2Services {
 
         long seconds = Math.round(ticks / 20.0);
         if (seconds < 60) {
-            return seconds + "s";
+            return JelloText.t("pathing.screen.w2.eta.seconds", "{0}s", seconds);
         } else if (seconds < 3600) {
             return seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
         }
 
-        return seconds / 3600 + "h " + String.format(Locale.ROOT, "%02d", seconds % 3600 / 60) + "m";
+        return JelloText.t("pathing.screen.w2.eta.hours", "{0}h {1}m", seconds / 3600, String.format(Locale.ROOT, "%02d", seconds % 3600 / 60));
     }
 
     /** "312 m", "4.8 km"; "–" when unknown. */
@@ -270,10 +275,10 @@ public final class W2Services {
         if (blocks < 0 || Double.isNaN(blocks)) {
             return "-";
         } else if (blocks < 1000) {
-            return Math.round(blocks) + " m";
+            return JelloText.t("pathing.screen.w2.distance.m", "{0} m", Math.round(blocks));
         }
 
-        return String.format(Locale.ROOT, "%.1f km", blocks / 1000.0);
+        return JelloText.t("pathing.screen.w2.distance.km", "{0} km", String.format(Locale.ROOT, "%.1f", blocks / 1000.0));
     }
 
     /** Straight-line distance from the player, with Overworld/Nether conversion; -1 for the End or no world. */
@@ -312,7 +317,7 @@ public final class W2Services {
 
     /** What Share and Copy put out: "Home: 120 64 -30 (Overworld)". */
     public static String shareText(Waypoint waypoint) {
-        return waypoint.name() + ": " + formatCoords(waypoint.pos(), waypoint.yKnown()) + " (" + dimensionName(waypoint.dim()) + ")";
+        return waypoint.name() + ": " + formatCoords(waypoint.pos(), waypoint.yKnown()) + " (" + dimensionName(waypoint.dim(), false) + ")";
     }
 
     // ---- input parsing ----

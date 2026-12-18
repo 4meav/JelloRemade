@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
@@ -40,40 +41,51 @@ public class MainMenuScreen extends Screen {
     private static Texture background;
     public List<FloatingBubble> bubbles = new ArrayList<>();
 
-    public static String[] goodbyeTitles = new String[]{
-            "Goodbye.",
-            "See you soon.",
-            "Bye!",
-            "Au revoir",
-            "See you!",
-            "Ciao!",
-            "Adios",
-            "Farewell",
-            "See you later!",
-            "Have a good day!",
-            "See you arround.",
-            "See you tomorrow!",
-            "Goodbye, friend.",
-            "Logging out.",
-            "Signing off!",
-            "Shutting down.",
-            "Was good to see you!"
-    };
-    public static String[] goodbyeMessages = new String[]{
-            "The two hardest things to say in life are hello for the first time and goodbye for the last.",
-            "Don’t cry because it’s over, smile because it happened.",
-            "It’s time to say goodbye, but I think goodbyes are sad and I’d much rather say hello. Hello to a new adventure.",
-            "We’ll meet again, Don’t know where, don’t know when, But I know we’ll meet again, some sunny day.",
-            "This is not a goodbye but a 'see you soon'.",
-            "You are my hardest goodbye.",
-            "Goodbyes are not forever, are not the end; it simply means I’ll miss you until we meet again.",
-            "Good friends never say goodbye. They simply say \"See you soon\".",
-            "Every goodbye always makes the next hello closer.",
-            "Where's the good in goodbye?",
-            "And I'm sorry, so sorry. But, I have to say goodbye."
-    };
-    public static String currentTitle;
-    public static String currentMessage;
+    private static String[] goodbyeTitles() {
+        return new String[]{
+            JelloText.t("screens.mainmenu.bye.title1", "Goodbye."),
+            JelloText.t("screens.mainmenu.bye.title2", "See you soon."),
+            JelloText.t("screens.mainmenu.bye.title3", "Bye!"),
+            JelloText.t("screens.mainmenu.bye.title4", "Au revoir"),
+            JelloText.t("screens.mainmenu.bye.title5", "See you!"),
+            JelloText.t("screens.mainmenu.bye.title6", "Ciao!"),
+            JelloText.t("screens.mainmenu.bye.title7", "Adios"),
+            JelloText.t("screens.mainmenu.bye.title8", "Farewell"),
+            JelloText.t("screens.mainmenu.bye.title9", "See you later!"),
+            JelloText.t("screens.mainmenu.bye.title10", "Have a good day!"),
+            JelloText.t("screens.mainmenu.bye.title11", "See you arround."),
+            JelloText.t("screens.mainmenu.bye.title12", "See you tomorrow!"),
+            JelloText.t("screens.mainmenu.bye.title13", "Goodbye, friend."),
+            JelloText.t("screens.mainmenu.bye.title14", "Logging out."),
+            JelloText.t("screens.mainmenu.bye.title15", "Signing off!"),
+            JelloText.t("screens.mainmenu.bye.title16", "Shutting down."),
+            JelloText.t("screens.mainmenu.bye.title17", "Was good to see you!")
+        };
+    }
+
+    private static String[] goodbyeMessages() {
+        return new String[]{
+            JelloText.t("screens.mainmenu.bye.msg1", "The two hardest things to say in life are hello for the first time and goodbye for the last."),
+            JelloText.t("screens.mainmenu.bye.msg2", "Don’t cry because it’s over, smile because it happened."),
+            JelloText.t("screens.mainmenu.bye.msg3", "It’s time to say goodbye, but I think goodbyes are sad and I’d much rather say hello. Hello to a new adventure."),
+            JelloText.t("screens.mainmenu.bye.msg4", "We’ll meet again, Don’t know where, don’t know when, But I know we’ll meet again, some sunny day."),
+            JelloText.t("screens.mainmenu.bye.msg5", "This is not a goodbye but a 'see you soon'."),
+            JelloText.t("screens.mainmenu.bye.msg6", "You are my hardest goodbye."),
+            JelloText.t("screens.mainmenu.bye.msg7", "Goodbyes are not forever, are not the end; it simply means I’ll miss you until we meet again."),
+            JelloText.t("screens.mainmenu.bye.msg8", "Good friends never say goodbye. They simply say \"See you soon\"."),
+            JelloText.t("screens.mainmenu.bye.msg9", "Every goodbye always makes the next hello closer."),
+            JelloText.t("screens.mainmenu.bye.msg10", "Where's the good in goodbye?"),
+            JelloText.t("screens.mainmenu.bye.msg11", "And I'm sorry, so sorry. But, I have to say goodbye.")
+        };
+    }
+
+    /** Picked once per run; the words are looked up when drawn, so they follow the language. */
+    private static final int TITLE_INDEX = new Random().nextInt(17);
+    private static final int MESSAGE_INDEX;
+    /** French easter-egg quotes, added to the pool when the display language is French. */
+    private static final String[] FRENCH_MESSAGES = {"Mon salut jamais dans la fuite, avant d'm'éteindre, faut m'débrancher", "Prêt à partir pour mon honneur"};
+    private static final boolean FRENCH;
+
     public static float field20982;
     public Alert alert;
 
@@ -244,7 +256,7 @@ public class MainMenuScreen extends Screen {
                         ResourceRegistry.JelloMediumFont50,
                         (float) (this.widthA / 2),
                         (float) (this.heightA / 2 - 30),
-                        currentTitle,
+                        goodbyeTitles()[TITLE_INDEX],
                         RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), this.animation.calcPercent()),
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
@@ -253,7 +265,7 @@ public class MainMenuScreen extends Screen {
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.widthA / 2),
                         (float) (this.heightA / 2 + 30),
-                        "\"" + currentMessage + "\"",
+                        "\"" + currentMessage() + "\"",
                         RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), this.animation.calcPercent() * 0.5F),
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
@@ -272,14 +284,17 @@ public class MainMenuScreen extends Screen {
 
     static {
         Locale locale = Locale.getDefault(Category.DISPLAY);
-        if (locale == Locale.FRANCE || locale == Locale.FRENCH) {
-            goodbyeMessages = ArrayUtils.addAll(
-                    goodbyeMessages,
-                    "Mon salut jamais dans la fuite, avant d'm'éteindre, faut m'débrancher", "Prêt à partir pour mon honneur");
+        FRENCH = locale == Locale.FRANCE || locale == Locale.FRENCH;
+        MESSAGE_INDEX = new Random().nextInt(11 + (FRENCH ? FRENCH_MESSAGES.length : 0));
+    }
+
+    private static String currentMessage() {
+        String[] messages = goodbyeMessages();
+        if (MESSAGE_INDEX < messages.length) {
+            return messages[MESSAGE_INDEX];
         }
 
-        currentTitle = goodbyeTitles[new Random().nextInt(goodbyeTitles.length)];
-        currentMessage = goodbyeMessages[new Random().nextInt(goodbyeMessages.length)];
+        return FRENCH_MESSAGES[MESSAGE_INDEX - messages.length];
     }
 
     /** PORT: upstream used System.nanoTime(); in capture mode (lane V) time comes from SigmaClock so frames repeat. */

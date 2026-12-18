@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -23,14 +24,14 @@ import java.util.Locale;
  */
 public class MarkerCommand extends Command {
     public MarkerCommand() {
-        super("marker", "Box and sphere building guides", "markers");
+        super("marker", () -> JelloText.t("command.marker.desc", "Box and sphere building guides"), "markers");
         this.registerSubCommands("box", "sphere", "list", "remove", "undo", "clear");
     }
 
     @Override
     public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
         if (mc.player == null || mc.level == null) {
-            throw new CommandException("You are not in a world");
+            throw new CommandException(JelloText.t("command.notInWorld", "You are not in a world"));
         }
 
         if (args.length == 0) {
@@ -43,29 +44,29 @@ public class MarkerCommand extends Command {
             case "list" -> this.list(executor);
             case "remove" -> {
                 if (args.length != 2) {
-                    throw new CommandException("Which one? .marker remove <n> (see .marker list)");
+                    throw new CommandException(JelloText.t("command.marker.which", "Which one? .marker remove <n> (see .marker list)"));
                 }
 
                 int n = parseInt(args[1]);
                 if (!Marker.remove(n - 1)) {
-                    throw new CommandException("There is no marker " + n);
+                    throw new CommandException(JelloText.t("command.marker.noSuch", "There is no marker {0}", n));
                 }
 
-                executor.send("Removed marker " + n);
+                executor.send(JelloText.t("command.marker.removed", "Removed marker {0}", n));
             }
             case "undo" -> {
                 int size = Marker.marks().size();
                 if (size == 0 || !Marker.remove(size - 1)) {
-                    throw new CommandException("There are no markers");
+                    throw new CommandException(JelloText.t("command.marker.noneThere", "There are no markers"));
                 }
 
-                executor.send("Removed the last marker");
+                executor.send(JelloText.t("command.marker.removedLast", "Removed the last marker"));
             }
             case "clear" -> {
                 Marker.clear();
-                executor.send("Removed every marker");
+                executor.send(JelloText.t("command.marker.removedAll", "Removed every marker"));
             }
-            default -> throw new CommandException("Unknown option " + args[0].getArguments());
+            default -> throw new CommandException(JelloText.t("command.marker.unknownOption", "Unknown option {0}", args[0].getArguments()));
         }
     }
 
@@ -77,12 +78,12 @@ public class MarkerCommand extends Command {
             mark = Marker.Mark.box(a, b, mc.level.dimension());
             if (mark.max().getX() - mark.min().getX() >= Marker.MAX_BOX || mark.max().getY() - mark.min().getY() >= Marker.MAX_BOX
                     || mark.max().getZ() - mark.min().getZ() >= Marker.MAX_BOX) {
-                throw new CommandException("A box can be at most " + Marker.MAX_BOX + " blocks on a side");
+                throw new CommandException(JelloText.t("command.marker.boxMax", "A box can be at most {0} blocks on a side", Marker.MAX_BOX));
             }
         } else if (args.length == 2) {
             int n = parseInt(args[1]);
             if (n < 1 || n > Marker.MAX_BOX) {
-                throw new CommandException("Size must be 1 to " + Marker.MAX_BOX);
+                throw new CommandException(JelloText.t("command.marker.sizeRange", "Size must be 1 to {0}", Marker.MAX_BOX));
             }
 
             BlockPos min = Marker.target().offset(-(n - 1) / 2, 1, -(n - 1) / 2);
@@ -101,7 +102,7 @@ public class MarkerCommand extends Command {
 
         int radius = parseInt(args[1]);
         if (radius < 1 || radius > Marker.MAX_RADIUS) {
-            throw new CommandException("Radius must be 1 to " + Marker.MAX_RADIUS);
+            throw new CommandException(JelloText.t("command.marker.radiusRange", "Radius must be 1 to {0}", Marker.MAX_RADIUS));
         }
 
         BlockPos center = args.length == 5
@@ -117,13 +118,13 @@ public class MarkerCommand extends Command {
             module.setState(true);
         }
 
-        executor.send("Marker " + Marker.marks().size() + ": " + mark.describe());
+        executor.send(JelloText.t("command.marker.placed", "Marker {0}: {1}", Marker.marks().size(), mark.describe()));
     }
 
     private void list(ChatCommandExecutor executor) {
         List<Marker.Mark> marks = Marker.marks();
         if (marks.isEmpty()) {
-            executor.send("No markers");
+            executor.send(JelloText.t("command.marker.none", "No markers"));
             return;
         }
 
@@ -136,7 +137,7 @@ public class MarkerCommand extends Command {
         try {
             return Integer.parseInt(argument.getArguments());
         } catch (NumberFormatException exception) {
-            throw new CommandException("Not a whole number: " + argument.getArguments());
+            throw new CommandException(JelloText.t("command.marker.notWhole", "Not a whole number: {0}", argument.getArguments()));
         }
     }
 
@@ -151,14 +152,14 @@ public class MarkerCommand extends Command {
             try {
                 return own + Integer.parseInt(text.substring(1));
             } catch (NumberFormatException exception) {
-                throw new CommandException("Not a coordinate: " + text);
+                throw new CommandException(JelloText.t("command.marker.notCoord", "Not a coordinate: {0}", text));
             }
         }
 
         try {
             return Integer.parseInt(text);
         } catch (NumberFormatException exception) {
-            throw new CommandException("Not a coordinate: " + text);
+            throw new CommandException(JelloText.t("command.marker.notCoord", "Not a coordinate: {0}", text));
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -54,7 +55,7 @@ public class SelfTrap extends BlockPlaceModule {
 
     @Override
     protected @Nullable String label(int wanted, int pending) {
-        return pending == 0 ? null : "SelfTrap · " + pending + " to place";
+        return pending == 0 ? null : JelloText.t("modtext.selftrap.toPlace", "SelfTrap · {0} to place", pending);
     }
 
     @EventTarget

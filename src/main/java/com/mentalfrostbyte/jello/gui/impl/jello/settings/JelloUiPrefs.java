@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
@@ -15,6 +16,11 @@ public final class JelloUiPrefs {
     public static final String KEY = "jelloUi";
     /** Multiplayer sort orders, in the dropdown's order. */
     public static final String[] SORTS = {"Last Played", "Name", "Ping", "Players", "Custom order"};
+
+    /** The sort orders as the dropdown shows them (translated), in the order of {@link #SORTS}. */
+    public static String[] sortNames() {
+        return new String[]{JelloText.t("screens.multiplayer.sort.lastPlayed", "Last Played"), JelloText.t("screens.multiplayer.sort.name", "Name"), JelloText.t("screens.multiplayer.sort.ping", "Ping"), JelloText.t("screens.multiplayer.sort.players", "Players"), JelloText.t("screens.multiplayer.sort.custom", "Custom order")};
+    }
     public static final int SORT_CUSTOM = 4;
 
     private static boolean loaded;

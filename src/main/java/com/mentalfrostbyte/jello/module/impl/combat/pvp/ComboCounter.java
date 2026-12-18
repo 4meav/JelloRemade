@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 
@@ -10,6 +11,6 @@ public class ComboCounter extends Module {
     public ComboCounter() {
         super(ModuleCategory.GUI, "Combo Counter", "Shows your hits in a row without taking damage");
         PvpTracker.ensureRegistered();
-        PvpHudElement.register(this, "pvp.combo", "Combo Counter", () -> List.of(new PvpHudElement.Row("Combo", String.valueOf(PvpTracker.combo()))));
+        PvpHudElement.register(this, "pvp.combo", "Combo Counter", () -> List.of(new PvpHudElement.Row(JelloText.t("modtext.combocounter.combo", "Combo"), String.valueOf(PvpTracker.combo()))));
     }
 }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.module.Module;
@@ -38,9 +39,9 @@ public class Class6984 {
 
     public String method21597() {
         if (this.profile != null) {
-            return "Profile";
+            return JelloText.t("screens.keybinds.profile", "Profile");
         }
-        return this.field30212 == null ? "Screen" : this.field30212.getCategoryBasedOnMode().name();
+        return this.field30212 == null ? JelloText.t("screens.keybinds.screen", "Screen") : this.field30212.getCategoryBasedOnMode().name();
     }
 
     /** Binds the GLFW key {@code var1}; 0 (the popover's "remove") unbinds. */

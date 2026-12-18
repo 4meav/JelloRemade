@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
@@ -33,8 +34,8 @@ public final class ShotActions {
     /** The trash's name on this system, for messages. */
     public static String trashName() {
         return switch (Util.getPlatform()) {
-            case WINDOWS -> "Recycle Bin";
-            default -> "Trash";
+            case WINDOWS -> JelloText.t("screenshots.trash.windows", "Recycle Bin");
+            default -> JelloText.t("screenshots.trash.other", "Trash");
         };
     }
 

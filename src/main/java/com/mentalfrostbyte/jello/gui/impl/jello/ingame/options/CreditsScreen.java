@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.JelloOptionsHolder;
@@ -53,7 +54,7 @@ public class CreditsScreen extends Screen {
          (float)this.heightA,
          RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), this.animation.calcPercent() * 0.95F)
       );
-      GuiUx.text(ResourceRegistry.JelloMediumFont40, 40.0F, 40.0F, "Credits and third party licensing information", ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      GuiUx.text(ResourceRegistry.JelloMediumFont40, 40.0F, 40.0F, JelloText.t("screens.credits.title", "Credits and third party licensing information"), ClientColors.LIGHT_GREYISH_BLUE.getColor());
       super.draw(this.animation.calcPercent());
    }
 

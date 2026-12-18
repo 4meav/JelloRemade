@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.via;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloLabel;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
@@ -126,7 +127,7 @@ public final class JelloPortal {
             this.shownPinFor = selected;
             this.shownPin = pin;
             this.slider.setTooltip(pin == null ? null : Tooltip.create(Component.literal(
-                    "\"" + selected.name + "\" connects with " + pin.name() + " (set for this server in " + ViaCompat.modName() + ")")));
+                    JelloText.t("screens.portal.pinned", "\"{0}\" connects with {1} (set for this server in {2})", selected.name, pin.name(), ViaCompat.modName()))));
         }
     }
 

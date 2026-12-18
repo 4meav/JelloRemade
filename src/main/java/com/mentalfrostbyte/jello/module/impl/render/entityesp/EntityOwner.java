@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.entityesp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -78,7 +79,7 @@ public class EntityOwner extends Module {
             double[] screen = RenderUtil.worldToScreen(rel.x, rel.y + entity.getBbHeight() + above, rel.z);
             if (screen != null && screen[2] >= 0.0 && screen[2] < 1.0) {
                 this.labels.add(new Label(entity, screen[0], screen[1], screen[2], ownerName(entity, owner),
-                        ownable ? "Owner" : "Shooter"));
+                        ownable ? JelloText.t("modtext.espe.owner", "Owner") : JelloText.t("modtext.espe.shooter", "Shooter")));
             }
         }
         this.labels.sort(Comparator.comparingDouble(Label::depth).reversed());
@@ -139,6 +140,6 @@ public class EntityOwner extends Module {
                 return name;
             }
         }
-        return UNKNOWN;
+        return JelloText.t("modtext.espe.unknown", "Unknown");
     }
 }

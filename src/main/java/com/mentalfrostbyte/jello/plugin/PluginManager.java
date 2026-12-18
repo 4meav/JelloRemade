@@ -210,22 +210,22 @@ public final class PluginManager {
     static String checkCompatible(PluginInfo info) {
         int api = info.apiVersion();
         if (api <= 0) {
-            return "Its fabric.mod.json does not say which plugin API it was built for (\"" + JelloPluginApi.METADATA_KEY
-                    + "\": {\"api\": " + JelloPluginApi.VERSION + "}).";
+            return JelloText.t("plugin.incompatible.noApi", "Its fabric.mod.json does not say which plugin API it was built for (\"{0}\": {\"api\": {1}}).",
+                    JelloPluginApi.METADATA_KEY, JelloPluginApi.VERSION);
         }
         if (api > JelloPluginApi.VERSION) {
-            return "Needs a newer Jello: built for plugin API " + api + ", this Jello has API " + JelloPluginApi.VERSION + ".";
+            return JelloText.t("plugin.incompatible.newer", "Needs a newer Jello: built for plugin API {0}, this Jello has API {1}.", api, JelloPluginApi.VERSION);
         }
         if (api < JelloPluginApi.MIN_SUPPORTED) {
-            return "Built for plugin API " + api + ", which this Jello no longer runs. Ask its author for an update.";
+            return JelloText.t("plugin.incompatible.older", "Built for plugin API {0}, which this Jello no longer runs. Ask its author for an update.", api);
         }
         if (info.minJello() != null) {
             try {
                 if (SemanticVersion.parse(Client.RELEASE_TARGET).compareTo(SemanticVersion.parse(info.minJello())) < 0) {
-                    return "Needs Jello " + info.minJello() + " or newer; this is Jello " + Client.RELEASE_TARGET + ".";
+                    return JelloText.t("plugin.incompatible.minJello", "Needs Jello {0} or newer; this is Jello {1}.", info.minJello(), Client.RELEASE_TARGET);
                 }
             } catch (VersionParsingException exception) {
-                return "Its minimum Jello version \"" + info.minJello() + "\" is not a version number.";
+                return JelloText.t("plugin.incompatible.badMin", "Its minimum Jello version \"{0}\" is not a version number.", info.minJello());
             }
         }
         return null;
@@ -292,9 +292,9 @@ public final class PluginManager {
             config(plugin, true).addProperty("enabled", true);
         }
         if (NEW_PLUGINS.size() == 1) {
-            notifyUser("New plugin is on", NEW_PLUGINS.getFirst().info.name() + ". Turn it off in Settings.");
+            notifyUser(JelloText.t("plugin.new.one", "New plugin is on"), JelloText.t("plugin.new.oneDetail", "{0}. Turn it off in Settings.", NEW_PLUGINS.getFirst().info.name()));
         } else {
-            notifyUser(NEW_PLUGINS.size() + " new plugins are on", "Turn them off in Jello Settings.");
+            notifyUser(JelloText.t("plugin.new.many", "{0} new plugins are on", NEW_PLUGINS.size()), JelloText.t("plugin.new.manyDetail", "Turn them off in Jello Settings."));
         }
         NEW_PLUGINS.clear();
         Client.getInstance().saveClientData();
@@ -496,7 +496,7 @@ public final class PluginManager {
                     }
                 }
             }
-            notifyUser("Plugin turned off", plugin.info.name() + " had an error.");
+            notifyUser(JelloText.t("plugin.error.title", "Plugin turned off"), JelloText.t("plugin.error.detail", "{0} had an error.", plugin.info.name()));
         });
     }
 

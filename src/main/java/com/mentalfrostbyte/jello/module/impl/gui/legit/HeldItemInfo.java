@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.legit;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -117,8 +118,8 @@ public class HeldItemInfo extends Module {
 
         @Override
         protected Content sample() {
-            return new Content(List.of(new Section("Diamond Sword",
-                    List.of("Sharpness V · Unbreaking III · Looting III", "Fire Aspect II · Mending"), "1161 / 1561", 1161 / 1561.0F)), 1.0F);
+            return new Content(List.of(new Section(JelloText.t("modtext.helditeminfo.sampleItem", "Diamond Sword"),
+                    List.of(JelloText.t("modtext.helditeminfo.sampleLine1", "Sharpness V · Unbreaking III · Looting III"), JelloText.t("modtext.helditeminfo.sampleLine2", "Fire Aspect II · Mending")), "1161 / 1561", 1161 / 1561.0F)), 1.0F);
         }
 
         @Override

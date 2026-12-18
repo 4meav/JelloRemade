@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -34,6 +35,19 @@ public class Direction extends Module {
             {"North", "-Z"}, {"North-east", "+X -Z"}, {"East", "+X"}, {"South-east", "+X +Z"}
     };
 
+    private static String directionName(int index) {
+        return switch (index) {
+            case 0 -> JelloText.t("modtext.direction.south", "South");
+            case 1 -> JelloText.t("modtext.direction.southwest", "South-west");
+            case 2 -> JelloText.t("modtext.direction.west", "West");
+            case 3 -> JelloText.t("modtext.direction.northwest", "North-west");
+            case 4 -> JelloText.t("modtext.direction.north", "North");
+            case 5 -> JelloText.t("modtext.direction.northeast", "North-east");
+            case 6 -> JelloText.t("modtext.direction.east", "East");
+            default -> JelloText.t("modtext.direction.southeast", "South-east");
+        };
+    }
+
     public Direction() {
         super(ModuleCategory.GUI, "Direction", "Shows which way you are facing");
         this.registerSetting(new ModeSetting(DIRECTIONS, "Eight directions, or only the four main ones", 0, "8", "4"));
@@ -57,7 +71,7 @@ public class Direction extends Module {
             return null;
         }
         int index = this.index(Mth.wrapDegrees(mc.player.getYRot()));
-        return InfoText.Line.of(EIGHT[index][0], "· towards " + EIGHT[index][1]);
+        return InfoText.Line.of(directionName(index), JelloText.t("modtext.direction.towards", "· towards {0}", EIGHT[index][1]));
     }
 
     private String degrees(float value) {
@@ -91,12 +105,12 @@ public class Direction extends Module {
                 return null;
             }
             float yaw = Mth.wrapDegrees(mc.player.getYRot());
-            return angles(EIGHT[index(yaw)][0], yaw, Mth.wrapDegrees(mc.player.getXRot()));
+            return angles(directionName(index(yaw)), yaw, Mth.wrapDegrees(mc.player.getXRot()));
         }
 
         @Override
         protected Angles sample() {
-            return angles("North", 180.0F, 6.0F);
+            return angles(JelloText.t("modtext.direction.north", "North"), 180.0F, 6.0F);
         }
 
         private int pair(String label, @Nullable String value) {
@@ -106,7 +120,7 @@ public class Direction extends Module {
 
         @Override
         protected Size measure(Angles angles) {
-            int width = HudUx.width(HudUx.LIGHT18, angles.name()) + this.pair("Yaw", angles.yaw()) + this.pair("Pitch", angles.pitch());
+            int width = HudUx.width(HudUx.LIGHT18, angles.name()) + this.pair(JelloText.t("modtext.direction.yaw", "Yaw"), angles.yaw()) + this.pair(JelloText.t("modtext.direction.pitch", "Pitch"), angles.pitch());
             int height = 22 + (getBooleanValueFromSettingName(PITCH_BAR) ? 7 : 0);
             return new Size(width + NAME_GAP - PAIR_GAP + LegitHud.PAD * 2, height + LegitHud.PAD * 2);
         }
@@ -120,8 +134,8 @@ public class Direction extends Module {
             float x = LegitHud.PAD;
             HudUx.text(HudUx.LIGHT18, x, y, angles.name(), LegitHud.TEXT);
             x += HudUx.width(HudUx.LIGHT18, angles.name()) + NAME_GAP - PAIR_GAP;
-            x = this.draw(x, y, "Yaw", angles.yaw());
-            this.draw(x, y, "Pitch", angles.pitch());
+            x = this.draw(x, y, JelloText.t("modtext.direction.yaw", "Yaw"), angles.yaw());
+            this.draw(x, y, JelloText.t("modtext.direction.pitch", "Pitch"), angles.pitch());
             if (getBooleanValueFromSettingName(PITCH_BAR)) {
                 LegitHud.bar(LegitHud.PAD, LegitHud.PAD + 25, size.width() - LegitHud.PAD * 2, (angles.pitchDegrees() + 90.0F) / 180.0F, 0.0F, 1.0F);
             }
@@ -142,7 +156,7 @@ public class Direction extends Module {
     /** The column member: the angles box while yaw or pitch shows, else the plain line. */
     private final class Element implements HudColumn.Member {
         private final InfoText plain = new InfoText(Direction.this, "sigma.direction", null, () -> 0, () -> 0, 20, 20, false,
-                Direction.this::line, () -> InfoText.Line.of("North", "· towards -Z"));
+                Direction.this::line, () -> InfoText.Line.of(JelloText.t("modtext.direction.north", "North"), JelloText.t("modtext.direction.towards", "· towards {0}", "-Z")));
         private final AnglesBox box = new AnglesBox();
 
         private HudColumn.Member current() {

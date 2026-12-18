@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
@@ -180,7 +181,7 @@ public final class EmoteWheelScreen extends Screen {
             }
             boolean over = i == this.hovered;
             TrueTypeFont font = over ? labelOn : label;
-            RenderUtil.drawString(font, lx - font.getWidth(emote.title) / 2.0F, ly - font.getHeight() / 2.0F, emote.title,
+            RenderUtil.drawString(font, lx - font.getWidth(emote.label()) / 2.0F, ly - font.getHeight() / 2.0F, emote.label(),
                     UxRender.alpha(over ? 0xFFFFFFFF : INK, appear));
         }
 
@@ -198,14 +199,14 @@ public final class EmoteWheelScreen extends Screen {
             EmoteFigure.draw(Emote.WAVE, 0.6F, cx, iconY, 50.0F * s, UxRender.alpha(0xFFB7C3D3, appear));
         }
         TrueTypeFont nameFont = WardrobeFonts.light(28.0F * s);
-        String name = shown != null ? shown.title : "Pick one";
+        String name = shown != null ? shown.label() : JelloText.t("wardrobe.pickOne", "Pick one");
         RenderUtil.drawString(nameFont, cx - nameFont.getWidth(name) / 2.0F, cy + 12.0F * s, name, UxRender.alpha(INK, appear));
         TrueTypeFont small = WardrobeFonts.light(13.0F * s);
         int pages = this.pages();
-        String pageText = pages > 1 ? "Page " + (this.page + 1) + " of " + pages + " · scroll for more" : "Release on one to play it";
+        String pageText = pages > 1 ? JelloText.t("wardrobe.wheel.pageScroll", "Page {0} of {1} · scroll for more", this.page + 1, pages) : JelloText.t("wardrobe.wheel.release", "Release on one to play it");
         if (small.getWidth(pageText) > inner * 1.7F) {
             // Small windows: the short form stays inside the centre circle.
-            pageText = pages > 1 ? "Page " + (this.page + 1) + " of " + pages : "Release to play";
+            pageText = pages > 1 ? JelloText.t("wardrobe.wheel.page", "Page {0} of {1}", this.page + 1, pages) : JelloText.t("wardrobe.wheel.releaseShort", "Release to play");
         }
         RenderUtil.drawString(small, cx - small.getWidth(pageText) / 2.0F, cy + 12.0F * s + nameFont.getHeight() + 4.0F * s, pageText,
                 UxRender.alpha(GREY, appear));
@@ -222,8 +223,8 @@ public final class EmoteWheelScreen extends Screen {
         String key = EmoteWheel.KEY.getTranslatedKeyMessage().getString();
         TrueTypeFont bold = WardrobeFonts.medium(15.0F * s);
         TrueTypeFont light = WardrobeFonts.light(14.0F * s);
-        String title = "Emotes";
-        String hint = "Hold " + key + " · release on one to play it";
+        String title = JelloText.t("wardrobe.category.emotes", "Emotes");
+        String hint = JelloText.t("wardrobe.wheel.holdRelease", "Hold {0} · release on one to play it", key);
         float h = 44.0F * s;
         float icon = 28.0F * s;
         float pad = 8.0F * s;
@@ -246,15 +247,17 @@ public final class EmoteWheelScreen extends Screen {
         TrueTypeFont bold = WardrobeFonts.medium(16.0F * s);
         TrueTypeFont light = WardrobeFonts.light(14.0F * s);
         String key = EmoteWheel.KEY.getTranslatedKeyMessage().getString();
-        String[] steps = {"Hold " + key + " to open the wheel", "Point at an emote, then let go", "Move or press a key to stop",
-                "Pick emotes in the Wardrobe"};
+        String[] steps = {JelloText.t("wardrobe.wheel.stepHold", "Hold {0} to open the wheel", key),
+                JelloText.t("wardrobe.wheel.stepPoint", "Point at an emote, then let go"),
+                JelloText.t("wardrobe.wheel.stepStop", "Move or press a key to stop"),
+                JelloText.t("wardrobe.wheel.stepPick", "Pick emotes in the Wardrobe")};
         float w = 252.0F * s;
         float row = 30.0F * s;
         float h = 52.0F * s + steps.length * row + 10.0F * s;
         float y = cy - h / 2.0F;
         UxRender.shadow(x, y, w, h, 12.0F * s, 16.0F * s, 4.0F * s, 0.14F * appear);
         UxRender.round(x, y, w, h, 12.0F * s, UxRender.alpha(0xF2FFFFFF, appear));
-        RenderUtil.drawString(bold, x + 18.0F * s, y + 16.0F * s, "How emotes work", UxRender.alpha(INK, appear));
+        RenderUtil.drawString(bold, x + 18.0F * s, y + 16.0F * s, JelloText.t("wardrobe.wheel.howTitle", "How emotes work"), UxRender.alpha(INK, appear));
         for (int i = 0; i < steps.length; i++) {
             float ry = y + 52.0F * s + i * row;
             float dot = 9.0F * s;

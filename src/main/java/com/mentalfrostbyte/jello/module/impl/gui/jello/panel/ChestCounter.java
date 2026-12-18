@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -42,6 +43,15 @@ public class ChestCounter extends PanelModule {
 
         private final String setting;
         private final String label;
+
+        private String displayLabel() {
+            return switch (this) {
+                case DOUBLE -> JelloText.t("modtext.chestcounter.double", "Double chests");
+                case SINGLE -> JelloText.t("modtext.chestcounter.single", "Single chests");
+                case BARREL -> JelloText.t("modtext.chestcounter.barrels", "Barrels");
+                case SHULKER -> JelloText.t("modtext.chestcounter.shulker", "Shulker boxes");
+            };
+        }
 
         Kind(String setting, String label) {
             this.setting = setting;
@@ -176,12 +186,12 @@ public class ChestCounter extends PanelModule {
         List<Kind> kinds = this.shown();
         Panels.card(0.0F, 0.0F, WIDTH, HEADER + ROW * kinds.size() + 8.0F);
         boolean onlyInView = this.getBooleanValueFromSettingName("Only in view");
-        Panels.text(12.0F, 7.0F, onlyInView ? "In view" : "Loaded", 16.0F, Panels.white(0.7F));
+        Panels.text(12.0F, 7.0F, onlyInView ? JelloText.t("modtext.chestcounter.inView", "In view") : JelloText.t("modtext.chestcounter.loaded", "Loaded"), 16.0F, Panels.white(0.7F));
         Panels.right(WIDTH - 12.0F, 7.0F, (int) this.getNumberValueBySettingName("Range") + " m", 16.0F, Panels.white(0.5F));
         float y = HEADER;
         for (Kind kind : kinds) {
             glyph(kind, 12.0F, y + 1.0F);
-            Panels.text(50.0F, y, kind.label, 18.0F, Panels.white(0.95F));
+            Panels.text(50.0F, y, kind.displayLabel(), 18.0F, Panels.white(0.95F));
             Panels.strongRight(WIDTH - 12.0F, y, Integer.toString(preview ? kind.ordinal() == 0 ? 4 : 1 : this.counts[kind.ordinal()]),
                     18.0F, Panels.white(0.95F));
             y += ROW;

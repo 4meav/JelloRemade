@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Base class of every {@code .command} (C9). Old commands port unchanged: implement
@@ -29,11 +31,16 @@ public abstract class Command {
 	public static final Minecraft mc = Minecraft.getInstance();
 
 	private final String name;
-	private final String descriptor;
+	private final Supplier<String> descriptor;
 	private final String[] alias;
 	private final List<String> subCommands = new ArrayList<>();
 
 	public Command(String name, String desc, String... alias) {
+		this(name, () -> desc, alias);
+	}
+
+	/** The description is read when shown, so it follows the language. */
+	public Command(String name, Supplier<String> desc, String... alias) {
 		this.name = name;
 		this.descriptor = desc;
 		this.alias = alias;
@@ -44,7 +51,7 @@ public abstract class Command {
 	}
 
 	public String getDescription() {
-		return this.descriptor;
+		return this.descriptor.get();
 	}
 
 	/** Usage hint, e.g. {@code "[add] [remove] "}, built from {@link #registerSubCommands}. */
@@ -123,7 +130,7 @@ public abstract class Command {
 			if (!exception.reason.isEmpty()) {
 				source.error(exception.reason);
 			}
-			source.send("Usage: ." + this.getName() + " " + this.getOptions());
+			source.send(JelloText.t("command.usage", "Usage: .{0} {1}", this.getName(), this.getOptions()));
 			return 0;
 		}
 	}

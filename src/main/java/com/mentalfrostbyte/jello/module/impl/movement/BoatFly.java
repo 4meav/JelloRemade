@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -43,7 +44,7 @@ public class BoatFly extends Module {
     public void onEnable() {
         if (mc.player != null && !MovementVersions.clientDrivesBoats(ViaCompat.targetVersion())) {
             if (Client.getInstance().notificationManager != null) {
-                Client.getInstance().notificationManager.send("BoatFly", "BoatFly needs a 1.9+ server");
+                Client.getInstance().notificationManager.send("BoatFly", JelloText.t("modtext.boatfly.needsVersion", "BoatFly needs a 1.9+ server"));
             }
             this.setEnabled(false);
             return;

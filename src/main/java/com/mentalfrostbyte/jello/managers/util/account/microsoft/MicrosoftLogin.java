@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers.util.account.microsoft;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -79,9 +80,9 @@ public final class MicrosoftLogin {
             throw unavailable(broken);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new AccountLoginException("Microsoft login cancelled.", exception);
+            throw new AccountLoginException(JelloText.t("managers.microsoft.cancelled", "Microsoft login cancelled."), exception);
         } catch (TimeoutException exception) {
-            throw new AccountLoginException("The code expired. Try again.", exception);
+            throw new AccountLoginException(JelloText.t("managers.microsoft.codeExpired", "The code expired. Try again."), exception);
         } catch (Exception exception) {
             throw new AccountLoginException(describe(exception), exception);
         }
@@ -95,7 +96,7 @@ public final class MicrosoftLogin {
         } catch (LinkageError broken) {
             throw unavailable(broken);
         } catch (Exception exception) {
-            throw new AccountLoginException("Microsoft session expired, log in again (" + describe(exception) + ")", exception);
+            throw new AccountLoginException(JelloText.t("managers.microsoft.sessionExpired", "Microsoft session expired, log in again ({0})", describe(exception)), exception);
         }
     }
 
@@ -114,7 +115,7 @@ public final class MicrosoftLogin {
     /** A message for the screens. MinecraftAuth's messages describe the HTTP error, not the tokens. */
     private static String describe(Exception exception) {
         if (MinecraftAuthBackend.isNoMinecraftProfile(exception)) {
-            return "This Microsoft account does not own Minecraft: Java Edition.";
+            return JelloText.t("managers.microsoft.noMinecraft", "This Microsoft account does not own Minecraft: Java Edition.");
         }
         String message = exception.getMessage();
         return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;

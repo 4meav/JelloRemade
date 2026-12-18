@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.party;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -37,7 +38,7 @@ public final class PartyListOptionsScreen extends Ui6Screen {
     private final @Nullable Screen parent;
 
     private PartyListOptionsScreen(@Nullable Screen parent) {
-        super(Component.literal("Party list"));
+        super(Component.literal(JelloText.t("hud.party.title", "Party list")));
         this.parent = parent;
     }
 
@@ -93,29 +94,30 @@ public final class PartyListOptionsScreen extends Ui6Screen {
             x += ui.textMiddle(medium, String.valueOf(letter), x, 120, section, Ui6Theme.inkMuted()) + 0.99F;
         }
 
-        ui.textMiddle(light, "Party list", LEFT, 142, title, Ui6Theme.ink());
+        ui.textMiddle(light, JelloText.t("hud.party.title", "Party list"), LEFT, 142, title, Ui6Theme.ink());
 
-        ui.textMiddle(medium, "Size", LEFT, 170, caption, Ui6Theme.inkMuted());
+        ui.textMiddle(medium, JelloText.t("hud.party.options.size", "Size"), LEFT, 170, caption, Ui6Theme.inkMuted());
         int size = PartyListOptions.compact() ? 0 : 1;
-        int chosen = Ui6Controls.segmented(ui, "size", new String[]{"Compact", "Expanded"}, size, LEFT, 183, RIGHT - LEFT, 31);
+        int chosen = Ui6Controls.segmented(ui, "size", new String[]{JelloText.t("hud.party.options.compact", "Compact"), JelloText.t("hud.party.options.expanded", "Expanded")}, size, LEFT, 183, RIGHT - LEFT, 31);
         if (chosen != size) {
             PartyListOptions.setCompact(chosen == 0);
         }
 
-        ui.textMiddle(medium, "Order", LEFT, 232, caption, Ui6Theme.inkMuted());
+        ui.textMiddle(medium, JelloText.t("hud.party.options.order", "Order"), LEFT, 232, caption, Ui6Theme.inkMuted());
         int order = PartyListOptions.nearestFirst() ? 0 : 1;
-        int picked = Ui6Controls.segmented(ui, "order", new String[]{"Nearest first", "Party order"}, order, LEFT, 245,
+        int picked = Ui6Controls.segmented(ui, "order", new String[]{JelloText.t("hud.party.options.nearestFirst", "Nearest first"), JelloText.t("hud.party.options.partyOrder", "Party order")}, order, LEFT, 245,
                 RIGHT - LEFT, 31);
         if (picked != order) {
             PartyListOptions.setNearestFirst(picked == 0);
         }
 
-        row(ui, "Direction arrows", null, 303, PartyListOptions.arrows(), PartyListOptions::setArrows);
-        row(ui, "Distances", null, 339, PartyListOptions.distances(), PartyListOptions::setDistances);
-        row(ui, "Away and offline members", null, 375, PartyListOptions.awayAndOffline(),
+        row(ui, JelloText.t("hud.party.options.arrows", "Direction arrows"), null, 303, PartyListOptions.arrows(), PartyListOptions::setArrows);
+        row(ui, JelloText.t("hud.party.options.distances", "Distances"), null, 339, PartyListOptions.distances(), PartyListOptions::setDistances);
+        row(ui, JelloText.t("hud.party.options.awayOffline", "Away and offline members"), null, 375, PartyListOptions.awayAndOffline(),
                 PartyListOptions::setAwayAndOffline);
         Ui6Widgets.divider(ui, LEFT, 398, RIGHT - LEFT);
-        row(ui, "Party on the compass", "Off while this list is shown, so each friend is shown once", 412,
+        row(ui, JelloText.t("hud.party.options.compass", "Party on the compass"),
+                JelloText.t("hud.party.options.compassNote", "Off while this list is shown, so each friend is shown once"), 412,
                 PartyListOptions.compass(), PartyListOptions::setCompass);
     }
 

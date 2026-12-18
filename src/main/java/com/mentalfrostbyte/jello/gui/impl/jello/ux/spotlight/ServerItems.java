@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
@@ -53,17 +54,17 @@ final class ServerItems {
         UxStore.ServerPing ping = UxStore.serverPing(address);
         String status = address;
         if (ping != null && ping.ms() >= 0) {
-            status = (ping.version().isEmpty() ? "" : ping.version() + "  ·  ") + ping.online() + (ping.online() == 1 ? " player" : " players");
+            status = (ping.version().isEmpty() ? "" : ping.version() + "  ·  ") + (ping.online() == 1 ? JelloText.t("spotlight.server.player.one", "{0} player", ping.online()) : JelloText.t("spotlight.server.player.many", "{0} players", ping.online()));
         }
 
         PaletteItem item = new PaletteItem(PaletteItem.Kind.SERVER, key, data.name,
-                favourite ? "Favourite  ·  " + status : status, UxIcons.LIST);
+                favourite ? JelloText.t("spotlight.server.favouriteDetail", "Favourite  ·  {0}", status) : status, UxIcons.LIST);
         byte[] icon = data.getIconBytes();
         item.art = icon == null ? new PaletteItem.Art.Tile(TILE, UxIcons.LIST)
                 : new PaletteItem.Art.Picture(key + ":" + Arrays.hashCode(icon), () -> decode(icon));
         item.alt = "server " + address;
         if (ping != null) {
-            item.right = () -> ping.ms() < 0 ? "No reply" : ping.ms() + " ms";
+            item.right = () -> ping.ms() < 0 ? JelloText.t("spotlight.server.noReply", "No reply") : ping.ms() + " ms";
             item.rightTabular = ping.ms() >= 0;
         }
 
@@ -75,26 +76,26 @@ final class ServerItems {
                 return null;
             }
 
-            return "Press Return again to leave this " + (mc.getSingleplayerServer() != null ? "world" : "server") + " and join";
+            return mc.getSingleplayerServer() != null ? JelloText.t("spotlight.server.leaveWorld", "Press Return again to leave this world and join") : JelloText.t("spotlight.server.leaveServer", "Press Return again to leave this server and join");
         };
         item.tab = () -> UxStore.togglePin(key);
-        item.more.add(new PaletteItem.Action("Join", UxIcons.GO, "Return", item.run));
-        item.more.add(new PaletteItem.Action("Copy address", UxIcons.COPY, address, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.server.join", "Join"), UxIcons.GO, JelloText.t("spotlight.key.return", "Return"), item.run));
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.server.copyAddress", "Copy address"), UxIcons.COPY, address, host -> {
             Minecraft.getInstance().keyboardHandler.setClipboard(address);
-            StatusPill.post(UxIcons.COPY, "Copied", address);
+            StatusPill.post(UxIcons.COPY, JelloText.t("spotlight.copied", "Copied"), address);
             host.closeQuietly();
         }));
-        item.more.add(new PaletteItem.Action(favourite ? "Unfavourite" : "Favourite", UxIcons.PIN, "Tab", host -> {
+        item.more.add(new PaletteItem.Action(favourite ? JelloText.t("spotlight.server.unfavourite", "Unfavourite") : JelloText.t("spotlight.server.favourite", "Favourite"), UxIcons.PIN, JelloText.t("spotlight.key.tab", "Tab"), host -> {
             UxStore.togglePin(key);
             host.rebuild();
         }));
-        item.more.add(new PaletteItem.Action("Edit", UxIcons.EDIT, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.server.edit", "Edit"), UxIcons.EDIT, host -> {
             host.closeQuietly();
             Minecraft mc = Minecraft.getInstance();
             mc.gui.setScreen(new JoinMultiplayerScreen(new TitleScreen()));
         }));
         if (UxStore.recents().contains(key)) {
-            item.more.add(new PaletteItem.Action("Remove from recent", UxIcons.CROSS, host -> {
+            item.more.add(new PaletteItem.Action(JelloText.t("spotlight.server.removeRecent", "Remove from recent"), UxIcons.CROSS, host -> {
                 UxStore.removeRecent(key);
                 host.rebuild();
             }));
@@ -132,12 +133,12 @@ final class ServerItems {
         host.closeQuietly();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && isHere(data.ip)) {
-            StatusPill.post(UxIcons.INFO, "You are already on " + data.name, null);
+            StatusPill.post(UxIcons.INFO, JelloText.t("spotlight.server.alreadyOn", "You are already on {0}", data.name), null);
             return;
         }
 
         if (!ServerAddress.isValidAddress(data.ip.trim())) {
-            StatusPill.post(UxIcons.ALERT, "Can't join " + data.name, "That address is not valid");
+            StatusPill.post(UxIcons.ALERT, JelloText.t("spotlight.server.cantJoin", "Can't join {0}", data.name), JelloText.t("spotlight.server.badAddress", "That address is not valid"));
             return;
         }
 

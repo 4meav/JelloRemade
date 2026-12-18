@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -36,7 +37,7 @@ public class BedAura extends BlastAura {
     @Override
     protected @Nullable Plan plan(LocalPlayer player, ClientLevel level, LivingEntity target) {
         if (level.dimension() == Level.OVERWORLD) {
-            this.status = "Overworld";
+            this.status = JelloText.t("modtext.bedaura.overworld", "Overworld");
             return null;
         }
         Vec3 eye = player.getEyePosition();
@@ -59,7 +60,7 @@ public class BedAura extends BlastAura {
             }
             float self = ExplosionDamage.estimate(player, centre, ExplosionDamage.BED, p -> level.getBlockState(p).getBlock() instanceof BedBlock);
             Direction face = Direction.getApproximateNearest(eye.subtract(centre));
-            best = new Plan("setting off", head, centre, null, damage, self,
+            best = new Plan(JelloText.t("modtext.bedaura.settingOff", "setting off"), head, centre, null, damage, self,
                     () -> CombatHelper.clickBlock(player, InteractionHand.MAIN_HAND, head, face));
         }
         if (best != null) {
@@ -67,7 +68,7 @@ public class BedAura extends BlastAura {
         }
         int beds = CombatHelper.findHotbar(stack -> stack.is(ItemTags.BEDS));
         if (beds == CombatHelper.NONE) {
-            this.status = "no beds";
+            this.status = JelloText.t("modtext.bedaura.noBeds", "no beds");
             return null;
         }
 
@@ -94,7 +95,7 @@ public class BedAura extends BlastAura {
                     continue;
                 }
                 float self = ExplosionDamage.estimate(player, centre, ExplosionDamage.BED);
-                best = new Plan("placing", head, hit, facing.toYRot(), damage, self,
+                best = new Plan(JelloText.t("modtext.bedaura.placing", "placing"), head, hit, facing.toYRot(), damage, self,
                         () -> CombatHelper.withSlot(beds, true, () -> CombatHelper.clickBlock(player, InteractionHand.MAIN_HAND, ground, Direction.UP)));
                 break;
             }

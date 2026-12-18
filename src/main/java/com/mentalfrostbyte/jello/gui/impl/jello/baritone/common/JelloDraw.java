@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -38,15 +39,15 @@ public final class JelloDraw {
 
     public static String stateLabel(PathStatus.State state) {
         return switch (state) {
-            case IDLE -> "Idle";
-            case PLANNING -> "Calculating";
-            case PATHING -> "Pathing";
-            case PAUSED -> "Paused";
-            case PORTAL_TRANSIT -> "Through portal";
-            case ARRIVED -> "Arrived";
-            case FAILED -> "Failed";
-            case CANCELLED -> "Stopped";
-            case GUIDING -> "Guide mode";
+            case IDLE -> JelloText.t("pathing.screen.common.state.idle", "Idle");
+            case PLANNING -> JelloText.t("pathing.screen.common.state.calculating", "Calculating");
+            case PATHING -> JelloText.t("pathing.screen.common.state.pathing", "Pathing");
+            case PAUSED -> JelloText.t("pathing.screen.common.state.paused", "Paused");
+            case PORTAL_TRANSIT -> JelloText.t("pathing.screen.common.state.portal", "Through portal");
+            case ARRIVED -> JelloText.t("pathing.screen.common.state.arrived", "Arrived");
+            case FAILED -> JelloText.t("pathing.screen.common.state.failed", "Failed");
+            case CANCELLED -> JelloText.t("pathing.screen.common.state.stopped", "Stopped");
+            case GUIDING -> JelloText.t("pathing.screen.common.state.guide", "Guide mode");
         };
     }
 
@@ -144,19 +145,25 @@ public final class JelloDraw {
         return out.toString();
     }
 
+    /** True when {@link #processLabel} would say "mining" for this process. */
+    public static boolean isMining(String process) {
+        String p = process.toLowerCase(java.util.Locale.ROOT);
+        return !(p.isEmpty() || p.contains("goal") || p.contains("get to block") || p.contains("gettoblock")) && p.contains("mine");
+    }
+
     /** The backend's process name in words: "Custom Goal GoalXZ{x=1,z=2}" is "of the way", "Mine" is "mining". */
     public static String processLabel(String process) {
         String p = process.toLowerCase(java.util.Locale.ROOT);
         if (p.isEmpty() || p.contains("goal") || p.contains("get to block") || p.contains("gettoblock")) {
-            return "of the way";
+            return JelloText.t("pathing.screen.common.process.ofTheWay", "of the way");
         } else if (p.contains("mine")) {
-            return "mining";
+            return JelloText.t("pathing.screen.common.process.mining", "mining");
         } else if (p.contains("follow")) {
-            return "following";
+            return JelloText.t("pathing.screen.common.process.following", "following");
         } else if (p.contains("explore")) {
-            return "exploring";
+            return JelloText.t("pathing.screen.common.process.exploring", "exploring");
         } else if (p.contains("elytra")) {
-            return "flying";
+            return JelloText.t("pathing.screen.common.process.flying", "flying");
         }
         int brace = p.indexOf('{');
         return brace > 0 ? p.substring(0, brace).trim() : p;
@@ -178,13 +185,13 @@ public final class JelloDraw {
     public static String ago(long atMs) {
         long seconds = Math.max(0L, (System.currentTimeMillis() - atMs) / 1000L);
         if (seconds < 60L) {
-            return "now";
+            return JelloText.t("pathing.screen.common.ago.now", "now");
         } else if (seconds < 3600L) {
-            return seconds / 60L + "m ago";
+            return JelloText.t("pathing.screen.common.ago.minutes", "{0}m ago", seconds / 60L);
         } else if (seconds < 86400L) {
-            return seconds / 3600L + "h ago";
+            return JelloText.t("pathing.screen.common.ago.hours", "{0}h ago", seconds / 3600L);
         }
-        return seconds / 86400L + "d ago";
+        return JelloText.t("pathing.screen.common.ago.days", "{0}d ago", seconds / 86400L);
     }
 
     /** Vanilla item icon (accepted 26.x look, plan section 9) at the given size. */

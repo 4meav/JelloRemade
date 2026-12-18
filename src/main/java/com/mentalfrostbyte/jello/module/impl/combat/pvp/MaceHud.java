@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.module.Module;
@@ -101,14 +102,14 @@ public class MaceHud extends Module {
 
     private String enchantment(ItemStack mace) {
         if (!this.enchants.getCurrentValue()) {
-            return "Mace";
+            return JelloText.t("modtext.macehud.mace", "Mace");
         }
         int density = MaceDamage.level(mace, Enchantments.DENSITY);
         if (density > 0) {
-            return "Density " + roman(density);
+            return JelloText.t("modtext.macehud.density", "Density {0}", roman(density));
         }
         int breach = MaceDamage.level(mace, Enchantments.BREACH);
-        return breach > 0 ? "Breach " + roman(breach) : "Mace";
+        return breach > 0 ? JelloText.t("modtext.macehud.breach", "Breach {0}", roman(breach)) : JelloText.t("modtext.macehud.mace", "Mace");
     }
 
     private static String roman(int level) {

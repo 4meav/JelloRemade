@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.waypoint.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -108,7 +109,7 @@ public final class AutoWaypoints {
         if (!(screen instanceof DeathScreen) || self == null || !PathingService.get().isAvailable() || !self.config.deathWaypoints()) {
             return;
         }
-        Screens.getWidgets(screen).add(Button.builder(Component.literal("Go back"), button -> {
+        Screens.getWidgets(screen).add(Button.builder(Component.literal(JelloText.t("waypoints.deathScreen.goBack", "Go back")), button -> {
             Minecraft mc = Minecraft.getInstance();
             Waypoint death = latestDeath();
             if (mc.player != null && death != null) {
@@ -136,7 +137,7 @@ public final class AutoWaypoints {
         if (death.isPresent()) {
             GotoHandle handle = goBack(death.get());
             if (!handle.accepted()) {
-                PathingNotifier.send("Go back", Objects.requireNonNullElse(handle.failureReason(), "Can't go back"));
+                PathingNotifier.send(JelloText.t("waypoints.notice.goBack", "Go back"), Objects.requireNonNullElse(handle.failureReason(), JelloText.t("waypoints.notice.cantGoBack", "Can't go back")));
             }
         }
     }
@@ -205,7 +206,7 @@ public final class AutoWaypoints {
         store.add(death);
         this.lastDeathId = death.id();
         if (this.pathing.isAvailable()) {
-            PathingNotifier.send("You died", "Saved " + death.name() + ". Go back from the death screen, Maps or the Hub.");
+            PathingNotifier.send(PathingNotifier.diedTitle(), JelloText.t("waypoints.notice.savedDeath", "Saved {0}. Go back from the death screen, Maps or the Hub.", death.name()));
         }
         List<Waypoint> deaths = store.all().stream().filter(waypoint -> waypoint.type() == Waypoint.Type.DEATH)
                 .sorted(Comparator.comparingLong((Waypoint waypoint) -> createdAt(store, waypoint)).reversed()).toList();
@@ -241,7 +242,7 @@ public final class AutoWaypoints {
                 return waypoint;
             }
         }
-        Waypoint created = Waypoint.create("Portal to " + DimensionMath.displayName(leadsTo), pos, dim, PORTAL_COLOR,
+        Waypoint created = Waypoint.create("Portal to " + DimensionMath.englishName(leadsTo), pos, dim, PORTAL_COLOR,
                 WaypointIcons.PORTAL, Waypoint.Type.PORTAL);
         store.add(created);
         return created;

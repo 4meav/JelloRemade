@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -19,6 +20,22 @@ public final class PathingNotifier {
     private PathingNotifier() {
     }
 
+    public static String arrivedTitle() {
+        return JelloText.t("pathing.notice.arrived", "Arrived");
+    }
+
+    public static String gotoFailedTitle() {
+        return JelloText.t("pathing.notice.gotoFailed", "Goto failed");
+    }
+
+    public static String diedTitle() {
+        return JelloText.t("pathing.notice.died", "You died");
+    }
+
+    public static String baritoneErrorTitle() {
+        return JelloText.t("pathing.notice.baritoneError", "Baritone error");
+    }
+
     public static void send(String title, String message) {
         Minecraft mc = Minecraft.getInstance();
         if (!mc.isSameThread()) {
@@ -29,13 +46,13 @@ public final class PathingNotifier {
         NotificationManager notifications = Client.getInstance().getNotificationManager();
         if (notifications != null) {
             boolean baritone = title.startsWith("Baritone");
-            boolean result = title.equals("Arrived") || title.equals("Goto failed");
-            boolean bad = result && !title.equals("Arrived") || title.endsWith("error") || title.equals("You died");
+            boolean result = title.equals(arrivedTitle()) || title.equals(gotoFailedTitle());
+            boolean bad = result && !title.equals(arrivedTitle()) || title.equals(baritoneErrorTitle()) || title.equals(diedTitle());
             notifications.post(Notice.of(baritone ? NoticeKind.BARITONE : NoticeKind.PATHING, title, message)
                     .pillShowsItself(result)
-                    .pill(bad ? UxIcons.ALERT : title.equals("Arrived") ? UxIcons.CHECK : UxIcons.GO,
-                            bad ? UxRender.RED : title.equals("Arrived") ? UxRender.GREEN : UxRender.ACCENT, 3200L)
-                    .priority(title.equals("You died") ? Notice.Priority.HIGH : Notice.Priority.NORMAL)
+                    .pill(bad ? UxIcons.ALERT : title.equals(arrivedTitle()) ? UxIcons.CHECK : UxIcons.GO,
+                            bad ? UxRender.RED : title.equals(arrivedTitle()) ? UxRender.GREEN : UxRender.ACCENT, 3200L)
+                    .priority(title.equals(diedTitle()) ? Notice.Priority.HIGH : Notice.Priority.NORMAL)
                     .onClick(AiScreens::openHub));
         }
     }

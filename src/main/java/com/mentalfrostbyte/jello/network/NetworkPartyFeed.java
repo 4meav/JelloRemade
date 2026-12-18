@@ -115,10 +115,10 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
         NetworkClient client = NetworkClient.get();
         Position position = client.positionOf(member.uuid());
         if (!client.positionAllowedHere()) {
-            return "Hidden on this server";
+            return JelloText.t("orbit.party.hiddenHere", "Hidden on this server");
         }
 
-        return position == null || client.sameWorld(position.server()) ? "Position hidden" : "On another server";
+        return position == null || client.sameWorld(position.server()) ? JelloText.t("orbit.party.positionHidden", "Position hidden") : JelloText.t("orbit.party.otherServer", "On another server");
     }
 
     private static @Nullable ResourceKey<Level> dimension(String id) {
@@ -129,7 +129,7 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
     private static String nameOf(UUID uuid) {
         Party party = party();
         NetModels.Member member = party == null ? null : party.member(uuid);
-        return member == null ? "Someone" : member.name();
+        return member == null ? JelloText.t("orbit.party.someone", "Someone") : member.name();
     }
 
     // ------------------------------------------------------------------------------------------------ the Atlas

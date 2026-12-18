@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.editor;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -79,7 +80,9 @@ public class HudEditorScreen extends Screen {
     private static final int HANDLE = 7;
     /** How long the size label stays after a wheel step. */
     private static final long SCALE_LABEL_MS = 1200L;
-    private static final String RESET_ALL = "Reset to Jello defaults";
+    private static String resetAllLabel() {
+        return JelloText.t("hud.editor.resetAll", "Reset to Jello defaults");
+    }
 
     private SigmaHudElement resizing;
     private float resizeStartScale;
@@ -606,7 +609,7 @@ public class HudEditorScreen extends Screen {
 
         Box label = this.selected != null ? this.boxOf(boxes, this.selected) : hover;
         if (label != null) {
-            String text = label.element.displayName() + (label.scale != 1.0F ? "  ·  " + percent(label.scale) : "") + (label.shown ? "" : " (hidden)");
+            String text = label.element.displayName() + (label.scale != 1.0F ? "  ·  " + percent(label.scale) : "") + (label.shown ? "" : JelloText.t("hud.editor.hidden", " (hidden)"));
             int textWidth = ResourceRegistry.JelloLightFont14.getWidth(text);
             int textY = label.y >= 18 ? label.y - 17 : label.y + label.height + 3;
             RenderUtil.drawRect((float) label.x, (float) textY, (float) (label.x + textWidth + 8), (float) (textY + 15), 0xA0000000);
@@ -630,15 +633,16 @@ public class HudEditorScreen extends Screen {
             this.drawScaleLabel(scaled, screenWidth, screenHeight);
         }
 
+        String helpFirst = JelloText.t("hud.editor.helpMove", "Drag to move · Wheel or corner handle resize (Shift: 5 %)");
+        String helpRest = JelloText.t("hud.editor.helpKeys", "Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer · Double-click Text to edit · Esc to close");
         String help = this.textField != null
-                ? "Placeholders: " + TextElement.PLACEHOLDERS + " · Enter or Esc to finish"
-                : "Drag to move · Wheel or corner handle resize (Shift: 5 %) · Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer · Double-click Text to edit · Esc to close";
+                ? JelloText.t("hud.editor.helpField", "Placeholders: {0} · Enter or Esc to finish", TextElement.PLACEHOLDERS)
+                : helpFirst + " · " + helpRest;
         // two lines when one does not fit the window
         List<String> lines = new ArrayList<>();
-        if (ResourceRegistry.JelloLightFont14.getWidth(help) > screenWidth - 40 && help.contains(" · Right-click")) {
-            int cut = help.indexOf(" · Right-click");
-            lines.add(help.substring(0, cut));
-            lines.add(help.substring(cut + 3));
+        if (ResourceRegistry.JelloLightFont14.getWidth(help) > screenWidth - 40 && this.textField == null) {
+            lines.add(helpFirst);
+            lines.add(helpRest);
         } else {
             lines.add(help);
         }
@@ -682,14 +686,14 @@ public class HudEditorScreen extends Screen {
     }
 
     private void drawResetButton(int screenWidth, int y) {
-        float textW = UxRender.width(UxRender.LIGHT14, RESET_ALL);
+        float textW = UxRender.width(UxRender.LIGHT14, resetAllLabel());
         int w = (int) textW + 32;
         int h = 26;
         int x = (screenWidth - w) / 2;
         boolean hovered = !this.confirming && this.mouseX >= x && this.mouseY >= y && this.mouseX < x + w && this.mouseY < y + h;
         UxRender.shadow(x, y, w, h, h / 2.0F, 8, 2, 0.15F);
         UxRender.round(x, y, w, h, h / 2.0F, hovered ? 0xFFFFFFFF : 0xF0FFFFFF);
-        UxRender.textCentered(UxRender.LIGHT14, x + w / 2.0F, y + (h - UxRender.height(UxRender.LIGHT14)) / 2.0F, RESET_ALL,
+        UxRender.textCentered(UxRender.LIGHT14, x + w / 2.0F, y + (h - UxRender.height(UxRender.LIGHT14)) / 2.0F, resetAllLabel(),
                 hovered ? ACCENT : UxRender.alpha(UxRender.TEXT, 0.75F));
         this.resetButton = new int[] {x, y, w, h};
     }
@@ -703,21 +707,21 @@ public class HudEditorScreen extends Screen {
         int y = (screenHeight - h) / 2;
         float lift = (1.0F - a) * 8.0F;
         UxRender.panel(x, y + lift, w, h, 14, a);
-        UxRender.text(UxRender.LIGHT25, x + 24, y + lift + 20, "Reset the HUD?", UxRender.alpha(UxRender.TEXT, 0.9F * a));
-        UxRender.textFit(UxRender.LIGHT14, x + 24, y + lift + 56, "Every element goes back to its default place, size,", w - 48, UxRender.alpha(UxRender.TEXT, 0.6F * a));
-        UxRender.textFit(UxRender.LIGHT14, x + 24, y + lift + 74, "layer and shown state. This can't be undone.", w - 48, UxRender.alpha(UxRender.TEXT, 0.6F * a));
+        UxRender.text(UxRender.LIGHT25, x + 24, y + lift + 20, JelloText.t("hud.editor.resetTitle", "Reset the HUD?"), UxRender.alpha(UxRender.TEXT, 0.9F * a));
+        UxRender.textFit(UxRender.LIGHT14, x + 24, y + lift + 56, JelloText.t("hud.editor.resetBody1", "Every element goes back to its default place, size,"), w - 48, UxRender.alpha(UxRender.TEXT, 0.6F * a));
+        UxRender.textFit(UxRender.LIGHT14, x + 24, y + lift + 74, JelloText.t("hud.editor.resetBody2", "layer and shown state. This can't be undone."), w - 48, UxRender.alpha(UxRender.TEXT, 0.6F * a));
         int bh = 30;
         int by = y + h - bh - 18;
-        int resetW = UxRender.width(UxRender.LIGHT14, "Reset") + 36;
-        int cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 36;
+        int resetW = UxRender.width(UxRender.LIGHT14, JelloText.t("hud.editor.reset", "Reset")) + 36;
+        int cancelW = UxRender.width(UxRender.LIGHT14, JelloText.t("hud.editor.cancel", "Cancel")) + 36;
         int rx = x + w - 24 - resetW;
         int cx = rx - 10 - cancelW;
         boolean overReset = this.mouseX >= rx && this.mouseY >= by && this.mouseX < rx + resetW && this.mouseY < by + bh;
         boolean overCancel = this.mouseX >= cx && this.mouseY >= by && this.mouseX < cx + cancelW && this.mouseY < by + bh;
         UxRender.round(cx, by + lift, cancelW, bh, bh / 2.0F, UxRender.alpha(UxRender.TEXT, (overCancel ? 0.10F : 0.06F) * a));
-        UxRender.textCentered(UxRender.LIGHT14, cx + cancelW / 2.0F, by + lift + (bh - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Cancel", UxRender.alpha(UxRender.TEXT, 0.7F * a));
+        UxRender.textCentered(UxRender.LIGHT14, cx + cancelW / 2.0F, by + lift + (bh - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("hud.editor.cancel", "Cancel"), UxRender.alpha(UxRender.TEXT, 0.7F * a));
         UxRender.round(rx, by + lift, resetW, bh, bh / 2.0F, UxRender.alpha(ACCENT, (overReset ? 1.0F : 0.9F) * a));
-        UxRender.textCentered(UxRender.LIGHT14, rx + resetW / 2.0F, by + lift + (bh - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Reset", UxRender.alpha(0xFFFFFFFF, a));
+        UxRender.textCentered(UxRender.LIGHT14, rx + resetW / 2.0F, by + lift + (bh - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("hud.editor.reset", "Reset"), UxRender.alpha(0xFFFFFFFF, a));
         this.confirmCancel = new int[] {cx, by, cancelW, bh};
         this.confirmReset = new int[] {rx, by, resetW, bh};
     }

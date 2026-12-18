@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.replay;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import io.netty.channel.Channel;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -162,7 +163,7 @@ public final class ReplayRecorder {
 			session = created;
 			created.thread.start();
 			if (notifications.getAsBoolean()) {
-				notifyUser("Replay", "Recording " + server);
+				notifyUser("Replay", JelloText.t("modtext.replay.recording", "Recording {0}", server));
 			}
 			return created;
 		} catch (IOException | RuntimeException e) {
@@ -265,7 +266,7 @@ public final class ReplayRecorder {
 				this.queue.clear();
 				this.queued.set(0L);
 				this.queue.add(STOP);
-				ReplayRecorder.notifyUser("Replay", "Recording stopped: disk too slow");
+				ReplayRecorder.notifyUser("Replay", JelloText.t("modtext.replay.diskSlow", "Recording stopped: disk too slow"));
 				return;
 			}
 			this.bytesIn.addAndGet(item.data().length);
@@ -299,8 +300,7 @@ public final class ReplayRecorder {
 				try {
 					this.writer.close();
 					if (!this.dead && notifications.getAsBoolean()) {
-						ReplayRecorder.notifyUser("Replay", "Saved " + ReplayTime.format(this.writer.lastTimeMs()) + " to "
-								+ this.file.getFileName());
+						ReplayRecorder.notifyUser("Replay", JelloText.t("modtext.replay.saved", "Saved {0} to {1}", ReplayTime.format(this.writer.lastTimeMs()), this.file.getFileName()));
 					}
 				} catch (IOException e) {
 					Client.logger.warn("Replay: cannot close {}", this.file, e);

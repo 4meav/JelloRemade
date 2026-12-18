@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * A {@link Command} with word-by-word tab completion (lane CMD): the default tree (no arguments, or one greedy string
@@ -24,6 +25,10 @@ import java.util.concurrent.CompletableFuture;
  */
 abstract class SuggestingCommand extends Command {
 	SuggestingCommand(String name, String desc, String... alias) {
+		super(name, desc, alias);
+	}
+
+	SuggestingCommand(String name, Supplier<String> desc, String... alias) {
 		super(name, desc, alias);
 	}
 

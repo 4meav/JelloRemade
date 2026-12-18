@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -102,7 +103,7 @@ public class InfoHUD extends Module {
 
     private float coordinatesWidth() {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
-        return Math.max(HudLook.text().width("Facing South", 20, HudLook.unit()), HudLook.strong().width(coordinates, 20, HudLook.unit()));
+        return Math.max(HudLook.text().width(JelloText.t("modtext.infohud.facingSouth", "Facing South"), 20, HudLook.unit()), HudLook.strong().width(coordinates, 20, HudLook.unit()));
     }
 
     public String getFormattedCoordinates(boolean precise) {

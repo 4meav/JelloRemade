@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.altmanager.submenus;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
@@ -33,23 +34,23 @@ public class DirectLoginScreen extends Screen {
       int var5 = (this.getWidthA() - var3) / 2;
       // PORT: as AddAltScreen: an offline name, or "Microsoft login" (was "Import user:pass") with the device code.
       this.addToList(
-         this.emailOrUsername = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", "Username", ResourceRegistry.DefaultClientFont)
+         this.emailOrUsername = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", JelloText.t("screens.classicAlt.username", "Username"), ResourceRegistry.DefaultClientFont)
       );
       var4 += 80;
       var4 += 190;
-      this.addToList(this.loginButton = new AltManagerButton(this, "login", var5, var4, var3, 40, "Login", ClientColors.MID_GREY.getColor()));
+      this.addToList(this.loginButton = new AltManagerButton(this, "login", var5, var4, var3, 40, JelloText.t("screens.common.login", "Login"), ClientColors.MID_GREY.getColor()));
       var4 += 50;
-      this.addToList(this.backButton = new AltManagerButton(this, "back", var5, var4, var3, 40, "Back", ClientColors.MID_GREY.getColor()));
+      this.addToList(this.backButton = new AltManagerButton(this, "back", var5, var4, var3, 40, JelloText.t("screens.common.back", "Back"), ClientColors.MID_GREY.getColor()));
       var4 += 50;
-      this.addToList(this.importButton = new AltManagerButton(this, "import", var5, var4, var3, 40, "Microsoft login", ClientColors.MID_GREY.getColor()));
+      this.addToList(this.importButton = new AltManagerButton(this, "import", var5, var4, var3, 40, JelloText.t("screens.classicAlt.microsoftLogin", "Microsoft login"), ClientColors.MID_GREY.getColor()));
       this.loginButton.onClick((var1, var2) -> {
-         this.status = "§bLogging in...";
+         this.status = "§b" + JelloText.t("screens.classicAlt.loggingIn", "Logging in...");
          Account account = Account.offline(this.emailOrUsername.getText());
          new Thread(() -> {
             if (!this.accountManager.login(account)) {
-               this.status = "§cLogin failed!";
+               this.status = "§c" + JelloText.t("screens.classicAlt.loginFailed", "Login failed!");
             } else {
-               this.status = "Logged in. (" + account.getEmail() + " - offline name)";
+               this.status = JelloText.t("screens.classicAlt.loggedInOffline", "Logged in. ({0} - offline name)", account.getEmail());
             }
          }).start();
       });
@@ -59,20 +60,20 @@ public class DirectLoginScreen extends Screen {
             this.microsoftLogin.cancel();
          }
 
-         this.status = "§bOpening Microsoft login...";
+         this.status = "§b" + JelloText.t("screens.classicAlt.openingLogin", "Opening Microsoft login...");
          // PORT: a Microsoft login is also saved as an alt (its session is the only way to log in again).
          this.microsoftLogin = MicrosoftLoginFlow.start(true, new MicrosoftLoginFlow.Listener() {
             @Override
             public void onCode(MicrosoftLogin.DeviceCode code) {
-               DirectLoginScreen.this.status = "§bEnter " + code.userCode() + " at " + code.verificationUri();
+               DirectLoginScreen.this.status = "§b" + JelloText.t("screens.classicAlt.enterCode", "Enter {0} at {1}", code.userCode(), code.verificationUri());
             }
 
             @Override
             public void onSuccess(Account account) {
-               DirectLoginScreen.this.status = "§bLogging in...";
+               DirectLoginScreen.this.status = "§b" + JelloText.t("screens.classicAlt.loggingIn", "Logging in...");
                new Thread(() -> DirectLoginScreen.this.status = DirectLoginScreen.this.accountManager.login(account)
-                  ? "Logged in. (" + account.getKnownName() + ")"
-                  : "§cLogin failed!").start();
+                  ? JelloText.t("screens.classicAlt.loggedIn", "Logged in. ({0})", account.getKnownName())
+                  : "§c" + JelloText.t("screens.classicAlt.loginFailed", "Login failed!")).start();
             }
 
             @Override
@@ -97,7 +98,7 @@ public class DirectLoginScreen extends Screen {
       RenderUtil.drawRoundedRect(0.0F, 0.0F, (float)this.getWidthA(), (float)this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.PALE_RED.getColor(), 0.1F));
       RenderUtil.drawRoundedRect(0.0F, 0.0F, (float)this.getWidthA(), (float)this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.95F));
       RenderUtil.drawString(
-         ResourceRegistry.DefaultClientFont, (float)(this.getWidthA() / 2), 38.0F, "Add Login", ClientColors.LIGHT_GREYISH_BLUE.getColor(), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.field14488
+         ResourceRegistry.DefaultClientFont, (float)(this.getWidthA() / 2), 38.0F, JelloText.t("screens.classicAlt.addLogin", "Add Login"), ClientColors.LIGHT_GREYISH_BLUE.getColor(), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.field14488
       );
       RenderUtil.drawString(
          ResourceRegistry.DefaultClientFont,

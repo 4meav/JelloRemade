@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.render.AiHud;
 import com.mentalfrostbyte.jello.ai.render.AiHudCard;
@@ -62,8 +63,8 @@ final class PathProgressElement implements SigmaHudElement {
 
         PathStatus status = PathingHud.shown();
         float alpha = PathingHud.lingerAlpha();
-        String title = status == null ? "Goto" : status.goal() == null ? status.process() : status.goal();
-        String line = status == null ? "No active goto" : stateLine(status);
+        String title = status == null ? JelloText.t("pathing.hud.goto", "Goto") : status.goal() == null ? status.process() : status.goal();
+        String line = status == null ? JelloText.t("pathing.hud.noGoto", "No active goto") : stateLine(status);
         HudUx.frame(() -> {
             HudUx.darkCard(0.0F, 0.0F, WIDTH, HEIGHT, alpha);
             HudUx.textFit(HudUx.LIGHT20, PADDING, PADDING - 2, title, WIDTH - PADDING * 2, HudLook.alpha(0xFFFFFF, alpha));
@@ -83,19 +84,19 @@ final class PathProgressElement implements SigmaHudElement {
 
     static String stateLine(PathStatus status) {
         String state = switch (status.state()) {
-            case PLANNING -> "Planning";
-            case PATHING -> status.process() == null || status.process().isBlank() ? "Pathing" : status.process();
-            case PAUSED -> "Paused";
-            case PORTAL_TRANSIT -> "Through the portal";
-            case ARRIVED -> "Arrived";
-            case FAILED -> "Failed";
-            case CANCELLED -> "Cancelled";
-            case GUIDING -> "Guide";
-            case IDLE -> "Idle";
+            case PLANNING -> JelloText.t("pathing.hud.planning", "Planning");
+            case PATHING -> status.process() == null || status.process().isBlank() ? JelloText.t("pathing.hud.pathing", "Pathing") : status.process();
+            case PAUSED -> JelloText.t("pathing.hud.paused", "Paused");
+            case PORTAL_TRANSIT -> JelloText.t("pathing.hud.portal", "Through the portal");
+            case ARRIVED -> JelloText.t("pathing.hud.arrived", "Arrived");
+            case FAILED -> JelloText.t("pathing.hud.failed", "Failed");
+            case CANCELLED -> JelloText.t("pathing.hud.cancelled", "Cancelled");
+            case GUIDING -> JelloText.t("pathing.hud.guide", "Guide");
+            case IDLE -> JelloText.t("pathing.hud.idle", "Idle");
         };
         StringBuilder line = new StringBuilder(state);
         if (status.legs() > 1) {
-            line.append(" · leg ").append(status.leg()).append('/').append(status.legs());
+            line.append(" · ").append(JelloText.t("pathing.hud.leg", "leg {0}/{1}", status.leg(), status.legs()));
         }
         if (status.message() != null && !status.message().isBlank()) {
             return line.append(" · ").append(status.message()).toString();
@@ -106,7 +107,7 @@ final class PathProgressElement implements SigmaHudElement {
         }
         String eta = PathingHud.duration(status.etaTicks());
         if (!eta.isEmpty() && status.isActive()) {
-            line.append(" · ETA ").append(eta);
+            line.append(" · ").append(JelloText.t("pathing.hud.eta", "ETA {0}", eta));
         }
         return line.toString();
     }

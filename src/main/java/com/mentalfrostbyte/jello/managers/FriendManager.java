@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -54,13 +55,13 @@ public class FriendManager extends Manager implements MinecraftUtil {
 		CommandManager commands = Client.getInstance().commandManager;
 		commands.resetPrefix();
 		if (this.isNetworkFriend(name) && !this.pureTextFriends.contains(name.toLowerCase(Locale.ROOT))) {
-			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + name + " is your friend on Jello.");
+			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + JelloText.t("notify.friend.network", "{0} is your friend on Jello.", name));
 		} else if (this.isFriend(name)) {
 			this.removeFriend(name);
-			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + name + " is no longer your friend.");
+			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + JelloText.t("notify.friend.removed", "{0} is no longer your friend.", name));
 		} else {
 			this.addFriend(name);
-			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + name + " is now your friend.");
+			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + JelloText.t("notify.friend.added", "{0} is now your friend.", name));
 		}
 	}
 

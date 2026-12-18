@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.world.construct;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.util.Mth;
 
 /**
@@ -26,6 +27,20 @@ public enum BuildDirection {
 		this.dx = dx;
 		this.dz = dz;
 		this.label = label;
+	}
+
+	/** The direction name for display; {@link #label} stays the English id. */
+	public String display() {
+		return switch (this) {
+			case SOUTH -> JelloText.t("modtext.builddirection.south", "South");
+			case SOUTH_WEST -> JelloText.t("modtext.builddirection.southWest", "South-west");
+			case WEST -> JelloText.t("modtext.builddirection.west", "West");
+			case NORTH_WEST -> JelloText.t("modtext.builddirection.northWest", "North-west");
+			case NORTH -> JelloText.t("modtext.builddirection.north", "North");
+			case NORTH_EAST -> JelloText.t("modtext.builddirection.northEast", "North-east");
+			case EAST -> JelloText.t("modtext.builddirection.east", "East");
+			case SOUTH_EAST -> JelloText.t("modtext.builddirection.southEast", "South-east");
+		};
 	}
 
 	/** The nearest of the eight directions to {@code yaw} (degrees, any range). */

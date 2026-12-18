@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.welcome;
 
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -74,7 +75,7 @@ public final class WelcomeScreen extends Ui6Screen {
     private boolean tabbed;
 
     WelcomeScreen(Facts facts, @Nullable Screen parent) {
-        super(Component.literal("Welcome to Jello 6"));
+        super(Component.literal(JelloText.t("welcome.welcome.title", "Welcome to Jello 6")));
         this.facts = facts;
         this.parent = parent;
         this.draft = WelcomeDraft.read(facts.firstRun(), facts.fresh());
@@ -188,7 +189,7 @@ public final class WelcomeScreen extends Ui6Screen {
         WelcomeArt.background(ui);
         ui.text(WelcomeKit.light(), "Jello", 24.0F, 18.0F, 34.0F, 0xF2FFFFFF);
         if (py + HEIGHT + 50.0F <= ui.height()) {
-            ui.textMiddle(WelcomeKit.body(), "Jello Remade · welcome tour", ui.width() * 0.5F, ui.height() - 30.0F, 14.0F,
+            ui.textMiddle(WelcomeKit.body(), JelloText.t("welcome.tour", "Jello Remade · welcome tour"), ui.width() * 0.5F, ui.height() - 30.0F, 14.0F,
                     0xCCFFFFFF, Ui6Canvas.Align.CENTER);
         }
 
@@ -223,8 +224,9 @@ public final class WelcomeScreen extends Ui6Screen {
     private void footer(Ui6Context ui, float x, float y) {
         float middle = y + FOOTER * 0.5F;
         if (this.index == 0) {
-            float w = WelcomeKit.buttonWidth(ui, "Skip setup", Button.TEXT, 0.0F, false);
-            if (WelcomeKit.button(ui, "skip", "Skip setup", x + 40.0F, middle - 23.0F, w, Button.TEXT, false)) {
+            String skipLabel = JelloText.t("welcome.footer.skipSetup", "Skip setup");
+            float w = WelcomeKit.buttonWidth(ui, skipLabel, Button.TEXT, 0.0F, false);
+            if (WelcomeKit.button(ui, "skip", skipLabel, x + 40.0F, middle - 23.0F, w, Button.TEXT, false)) {
                 this.askSkip = true;
             }
         } else {
@@ -234,7 +236,7 @@ public final class WelcomeScreen extends Ui6Screen {
         float right = x + WIDTH - 40.0F;
         switch (this.step()) {
             case WELCOME -> {
-                if (this.action(ui, "Continue", right, middle, Button.PRIMARY, 170.0F, true) != null) {
+                if (this.action(ui, JelloText.t("welcome.footer.continue", "Continue"), right, middle, Button.PRIMARY, 170.0F, true) != null) {
                     this.next();
                 }
             }
@@ -249,7 +251,7 @@ public final class WelcomeScreen extends Ui6Screen {
                 if (this.draft.joined || !this.facts.signIn()) {
                     this.backAndContinue(ui, right, middle);
                 } else {
-                    Float edge = this.action(ui, "Join Orbit", right, middle, Button.PRIMARY, 230.0F, true);
+                    Float edge = this.action(ui, JelloText.t("welcome.footer.joinOrbit", "Join Orbit"), right, middle, Button.PRIMARY, 230.0F, true);
                     if (edge != null) {
                         this.draft.join = true;
                         this.next();
@@ -260,7 +262,7 @@ public final class WelcomeScreen extends Ui6Screen {
                 }
             }
             case REPLAY -> {
-                if (this.action(ui, "Continue", right, middle, Button.PRIMARY, 150.0F, true) != null) {
+                if (this.action(ui, JelloText.t("welcome.footer.continue", "Continue"), right, middle, Button.PRIMARY, 150.0F, true) != null) {
                     this.next();
                     return;
                 }
@@ -268,12 +270,12 @@ public final class WelcomeScreen extends Ui6Screen {
                 this.declineAndBack(ui, this.lastLeft, middle, () -> this.draft.buffer = false);
             }
             case DONE -> {
-                if (this.action(ui, "Done", right, middle, Button.PRIMARY, 150.0F, false) != null) {
+                if (this.action(ui, JelloText.t("welcome.footer.done", "Done"), right, middle, Button.PRIMARY, 150.0F, false) != null) {
                     this.finish();
                     return;
                 }
 
-                if (this.action(ui, "Back", this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
+                if (this.action(ui, JelloText.t("welcome.footer.back", "Back"), this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
                     this.back();
                 }
             }
@@ -294,24 +296,24 @@ public final class WelcomeScreen extends Ui6Screen {
     }
 
     private void backAndContinue(Ui6Context ui, float right, float middle) {
-        if (this.action(ui, "Continue", right, middle, Button.PRIMARY, 150.0F, true) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.continue", "Continue"), right, middle, Button.PRIMARY, 150.0F, true) != null) {
             this.next();
             return;
         }
 
-        if (this.action(ui, "Back", this.lastLeft - 12.0F, middle, Button.OUTLINE, 100.0F, false) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.back", "Back"), this.lastLeft - 12.0F, middle, Button.OUTLINE, 100.0F, false) != null) {
             this.back();
         }
     }
 
     private void declineAndBack(Ui6Context ui, float primaryLeft, float middle, Runnable decline) {
-        if (this.action(ui, "Not now", primaryLeft - 12.0F, middle, Button.OUTLINE, 130.0F, false) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.notNow", "Not now"), primaryLeft - 12.0F, middle, Button.OUTLINE, 130.0F, false) != null) {
             decline.run();
             this.next();
             return;
         }
 
-        if (this.action(ui, "Back", this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.back", "Back"), this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
             this.back();
         }
     }
@@ -319,7 +321,7 @@ public final class WelcomeScreen extends Ui6Screen {
     private void importButtons(Ui6Context ui, float right, float middle) {
         float left = right;
         if (!this.chosen.isEmpty()) {
-            String label = "Import " + SetupImport.plural(this.chosen.size(), "item");
+            String label = JelloText.t("welcome.footer.import", "Import {0}", SetupImport.item(this.chosen.size()));
             if (this.action(ui, label, right, middle, Button.PRIMARY, 190.0F, true) != null) {
                 this.importSetup();
                 return;
@@ -328,12 +330,12 @@ public final class WelcomeScreen extends Ui6Screen {
             left = this.lastLeft - 12.0F;
         }
 
-        if (this.action(ui, "Start fresh", left, middle, Button.OUTLINE, 140.0F, false) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.startFresh", "Start fresh"), left, middle, Button.OUTLINE, 140.0F, false) != null) {
             this.next();
             return;
         }
 
-        if (this.action(ui, "Back", this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
+        if (this.action(ui, JelloText.t("welcome.footer.back", "Back"), this.lastLeft - 12.0F, middle, Button.TEXT, 0.0F, false) != null) {
             this.back();
         }
     }
@@ -373,20 +375,22 @@ public final class WelcomeScreen extends Ui6Screen {
         float y = rect.y() + 24.0F;
         ui.canvas().roundRect(rect.x(), rect.y(), rect.w(), rect.h(), WelcomeKit.radius("card"),
                 WelcomeKit.color("panel"));
-        WelcomeKit.text(ui, WelcomeKit.title(), "Skip setup?", x, y, 30.0F, 24.0F, WelcomeKit.color("ink"));
+        WelcomeKit.text(ui, WelcomeKit.title(), JelloText.t("welcome.skip.title", "Skip setup?"), x, y, 30.0F, 24.0F, WelcomeKit.color("ink"));
         WelcomeKit.lines(ui, WelcomeKit.body(),
-                this.afterSkip() + " You can run this tour again from Jello settings, About.", x,
+                JelloText.t("welcome.skip.text", "{0} You can run this tour again from Jello settings, About.", this.afterSkip()), x,
                 y + 42.0F, rect.w() - 56.0F, 15.0F, 21.0F, WelcomeKit.color("muted"), 4);
 
         float right = rect.right() - 24.0F;
         float top = rect.bottom() - 70.0F;
-        float keep = WelcomeKit.buttonWidth(ui, "Keep going", Button.PRIMARY, 140.0F, false);
-        if (WelcomeKit.button(ui, "keep", "Keep going", right - keep, top, keep, Button.PRIMARY, false)) {
+        String keepLabel = JelloText.t("welcome.skip.keepGoing", "Keep going");
+        float keep = WelcomeKit.buttonWidth(ui, keepLabel, Button.PRIMARY, 140.0F, false);
+        if (WelcomeKit.button(ui, "keep", keepLabel, right - keep, top, keep, Button.PRIMARY, false)) {
             this.askSkip = false;
         }
 
-        float skip = WelcomeKit.buttonWidth(ui, "Skip setup", Button.OUTLINE, 130.0F, false);
-        if (WelcomeKit.button(ui, "confirmSkip", "Skip setup", right - keep - 12.0F - skip, top, skip, Button.OUTLINE,
+        String skipLabel = JelloText.t("welcome.footer.skipSetup", "Skip setup");
+        float skip = WelcomeKit.buttonWidth(ui, skipLabel, Button.OUTLINE, 130.0F, false);
+        if (WelcomeKit.button(ui, "confirmSkip", skipLabel, right - keep - 12.0F - skip, top, skip, Button.OUTLINE,
                 false)) {
             this.skip();
         }
@@ -395,15 +399,15 @@ public final class WelcomeScreen extends Ui6Screen {
     /** What the player is left with after Skip. */
     private String afterSkip() {
         if (!this.facts.firstRun()) {
-            return "Nothing changes.";
+            return JelloText.t("welcome.skip.nothing", "Nothing changes.");
         }
 
         boolean network = !this.draft.joined;
         boolean replay = !this.draft.recordsAfterSkip();
-        String off = network && replay ? ", Orbit and replay off" : network ? ", Orbit off"
-                : replay ? ", replay off" : "";
-        return (this.keptHud() ? "Jello keeps your setup, with the Jello 6 look" : "Jello keeps its defaults: the Jello 6 look")
-                + off + ".";
+        String off = network && replay ? JelloText.t("welcome.skip.offBoth", ", Orbit and replay off") : network ? JelloText.t("welcome.skip.offOrbit", ", Orbit off")
+                : replay ? JelloText.t("welcome.skip.offReplay", ", replay off") : "";
+        return this.keptHud() ? JelloText.t("welcome.skip.keepsSetup", "Jello keeps your setup, with the Jello 6 look{0}.", off)
+                : JelloText.t("welcome.skip.keepsDefaults", "Jello keeps its defaults: the Jello 6 look{0}.", off);
     }
 
     // ------------------------------------------------------------------------------------------------ keys

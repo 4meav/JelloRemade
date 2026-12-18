@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
@@ -48,8 +49,9 @@ public class DebugSpeed extends Module {
                     text.append('0');
                 }
 
-                MinecraftUtil.addChatMessage(Client.getInstance().commandManager.getPrefix() + "(" + text + "x faster "
-                        + (walking ? "walking" : "jumping") + ")  Speed: " + speed);
+                MinecraftUtil.addChatMessage(Client.getInstance().commandManager.getPrefix() + (walking
+                        ? JelloText.t("modtext.debugspeed.walking", "({0}x faster walking)  Speed: {1}", text, speed)
+                        : JelloText.t("modtext.debugspeed.jumping", "({0}x faster jumping)  Speed: {1}", text, speed)));
             }
         }
 

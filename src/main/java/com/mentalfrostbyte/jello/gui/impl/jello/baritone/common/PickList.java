@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -33,7 +34,7 @@ public class PickList extends Element {
     private @Nullable String selected;
     public Consumer<Entry> onPick = entry -> {
     };
-    public String emptyText = "Nothing here";
+    public String emptyText = JelloText.t("pathing.screen.common.nothingHere", "Nothing here");
 
     public PickList(CustomGuiScreen parent, String name, int x, int y, int width, int height) {
         super(parent, name, x, y, width, height, false);

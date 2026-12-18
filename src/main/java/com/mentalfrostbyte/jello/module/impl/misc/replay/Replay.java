@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.replay;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -27,7 +28,7 @@ public class Replay extends Module {
 		ReplayRecorder.setArmed(true);
 		if (mc.getConnection() != null && !ReplayPlayback.isActive() && this.getBooleanValueFromSettingName("Notifications")
 				&& Client.getInstance().notificationManager != null) {
-			Client.getInstance().notificationManager.send(new Notification("Replay", "Recording starts with your next server join"));
+			Client.getInstance().notificationManager.send(new Notification("Replay", JelloText.t("modtext.replay.startsNext", "Recording starts with your next server join")));
 		}
 	}
 

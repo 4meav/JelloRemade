@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl.altmanager;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.LoadingIndicator;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
@@ -155,7 +156,7 @@ public class Account extends AnimatedIconPanel {
                     (float) (this.xA + this.widthA / 2),
                     (float) (this.yA + 32),
                     // PORT: upstream drew the password as asterisks; there is no password any more.
-                    this.field21249.needsMicrosoftLogin() ? "Needs Microsoft login" : "Microsoft",
+                    this.field21249.needsMicrosoftLogin() ? JelloText.t("screens.altmanager.needsLogin", "Needs Microsoft login") : "Microsoft",
                     -8355712,
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                     FontSizeAdjust.field14489,
@@ -166,7 +167,7 @@ public class Account extends AnimatedIconPanel {
                     ResourceRegistry.DefaultClientFont,
                     (float) (this.xA + this.widthA / 2),
                     (float) (this.yA + 29),
-                    "Cracked",
+                    JelloText.t("screens.altmanager.cracked", "Cracked"),
                     ClientColors.PALE_YELLOW.getColor(),
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                     FontSizeAdjust.field14489,

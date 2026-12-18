@@ -33,7 +33,9 @@ final class EngineRouter {
         }
     }
 
-    static final String LEGIT_GUIDE = "Jello Legit keeps automation off on this server: follow the arrow.";
+    static String legitGuide() {
+        return JelloText.t("pathing.router.legitGuide", "Jello Legit keeps automation off on this server: follow the arrow.");
+    }
 
     private final PathingConfig config;
     private final BaritoneProbe.Result probe;
@@ -88,15 +90,15 @@ final class EngineRouter {
     FallbackPathing guide(boolean legit) {
         if (legit) {
             if (this.legitGuide == null) {
-                this.legitGuide = new FallbackPathing(LEGIT_GUIDE, this.config, false);
+                this.legitGuide = new FallbackPathing(legitGuide(), this.config, false);
                 this.legitGuide.setEvents(this.events.apply(this.legitGuide));
                 this.legitGuide.setOwnRendering(this.ownRendering);
             }
             return this.legitGuide;
         }
         if (this.guide == null) {
-            String reason = this.probe.usable() ? "Baritone failed to start; see the log. Goto uses guide mode." : this.probe.reason();
-            this.guide = new FallbackPathing(reason == null ? "Guide mode" : reason, this.config, true);
+            String reason = this.probe.usable() ? JelloText.t("pathing.router.failedStart", "Baritone failed to start; see the log. Goto uses guide mode.") : this.probe.reason();
+            this.guide = new FallbackPathing(reason == null ? JelloText.t("pathing.router.guideMode", "Guide mode") : reason, this.config, true);
             this.guide.setEvents(this.events.apply(this.guide));
             this.guide.setOwnRendering(this.ownRendering);
         }
@@ -184,7 +186,7 @@ final class EngineRouter {
         if (this.canMove(legit)) {
             return JelloAi.get().available() ? this.jello().name() : "Baritone " + this.probe.version();
         }
-        return "Guide";
+        return JelloText.t("pathing.router.guide", "Guide");
     }
 
     /** Why the router cannot move the player; null when it can. */
@@ -194,10 +196,10 @@ final class EngineRouter {
         }
         JelloAi ai = JelloAi.get();
         if (!ai.available()) {
-            return legit ? LEGIT_GUIDE : this.probe.reason();
+            return legit ? legitGuide() : this.probe.reason();
         }
         return switch (ai.permission(Permission.Activity.WALK).value()) {
-            case GUIDE_ONLY, OFF -> LEGIT_GUIDE;
+            case GUIDE_ONLY, OFF -> legitGuide();
             default -> JelloText.t("ai.router.answerFirst",
                     "Open Jello AI and answer the question about this server's rules; until then, follow the arrow.");
         };

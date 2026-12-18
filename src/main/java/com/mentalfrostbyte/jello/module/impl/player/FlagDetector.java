@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.module.Module;
@@ -34,7 +35,7 @@ public class FlagDetector extends Module {
             int count = ++this.flagCount;
             mc.execute(() -> {
                 if (Client.getInstance().notificationManager != null) {
-                    Client.getInstance().notificationManager.send("FlagDetector", "Detected Flag x" + count);
+                    Client.getInstance().notificationManager.send("FlagDetector", JelloText.t("modtext.flagdetector.detected", "Detected Flag x{0}", count));
                 }
             });
         }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -257,7 +258,7 @@ public class BedPlates extends Module {
     private static void draw(Placed placed, boolean counts, float scale) {
         Bed bed = placed.bed();
         List<Cover> cover = bed.cover();
-        String name = colourName(bed.colour()) + " bed";
+        String name = JelloText.t("modtext.bedplates.bed", "{0} bed", colourName(bed.colour()));
         String distance = placed.distance() + " m";
         float header = 26.0F + Panels.strongWidth(name, 16.0F) + 12.0F + Panels.width(distance, 14.0F) + 12.0F;
         float width = Math.max(Math.max(150.0F, header), 24.0F + (ICON + GAP) * cover.size());
@@ -270,7 +271,7 @@ public class BedPlates extends Module {
         Panels.strong(26.0F, 6.0F, name, 16.0F, Panels.white(0.95F));
         Panels.right(width - 12.0F, 7.0F, distance, 14.0F, Panels.white(0.55F));
         if (cover.isEmpty()) {
-            Panels.centre(width / 2.0F, 38.0F, "Uncovered", 14.0F, Panels.GREEN);
+            Panels.centre(width / 2.0F, 38.0F, JelloText.t("modtext.bedplates.uncovered", "Uncovered"), 14.0F, Panels.GREEN);
         }
         float x = (width - (ICON + GAP) * cover.size() + GAP) / 2.0F;
         for (Cover part : cover) {

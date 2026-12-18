@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.FriendManager;
@@ -9,6 +10,7 @@ import com.mentalfrostbyte.jello.managers.util.command.CommandException;
 import com.mentalfrostbyte.jello.managers.util.command.CommandType;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -17,12 +19,10 @@ abstract class NameListCommand extends Command {
 	private static final Pattern NAME = Pattern.compile("[a-zA-Z0-9_]{2,16}");
 
 	private final String noun;
-	private final String plural;
 
-	NameListCommand(String noun, String plural, String desc, String... alias) {
+	NameListCommand(String noun, Supplier<String> desc, String... alias) {
 		super(noun, desc, alias);
 		this.noun = noun;
-		this.plural = plural;
 		this.registerSubCommands("add/remove/list/clear");
 	}
 
@@ -33,6 +33,21 @@ abstract class NameListCommand extends Command {
 	protected abstract List<String> list(FriendManager manager);
 
 	protected abstract boolean clear(FriendManager manager);
+
+	/** Printed by {@code add} for a name that was added. */
+	protected abstract String addedMessage(String name);
+
+	/** Printed by {@code add} for a name that is on the list already. */
+	protected abstract String alreadyMessage(String name);
+
+	/** Printed by {@code remove} for a name that was removed. */
+	protected abstract String removedMessage(String name);
+
+	/** The heading of {@code list}. */
+	protected abstract String listTitle(int count);
+
+	/** Printed by {@code clear} when it emptied the list. */
+	protected abstract String clearedMessage();
 
 	/** Printed when the list is empty. */
 	protected abstract String emptyMessage();
@@ -49,20 +64,20 @@ abstract class NameListCommand extends Command {
 		switch (args[0].getArguments().toLowerCase(Locale.ROOT)) {
 			case "add" -> {
 				if (args.length != 2) {
-					executor.send("Usage : ." + this.noun + " add <name>");
+					executor.send(JelloText.t("command.nameList.usageAdd", "Usage : .{0} add <name>", this.noun));
 				} else if (!NAME.matcher(args[1].getArguments()).matches()) {
-					executor.send("Invalid name \"" + args[1].getArguments() + "\"");
+					executor.send(JelloText.t("command.nameList.invalidName", "Invalid name \"{0}\"", args[1].getArguments()));
 				} else if (this.add(manager, args[1].getArguments())) {
-					executor.send("\"" + args[1].getArguments() + "\" is now your " + this.noun + ".");
+					executor.send(this.addedMessage(args[1].getArguments()));
 				} else {
-					executor.send("\"" + args[1].getArguments() + "\" is already your " + this.noun + ".");
+					executor.send(this.alreadyMessage(args[1].getArguments()));
 				}
 			}
 			case "remove" -> {
 				if (args.length != 2) {
-					executor.send("Usage : ." + this.noun + " remove <name>");
+					executor.send(JelloText.t("command.nameList.usageRemove", "Usage : .{0} remove <name>", this.noun));
 				} else if (this.remove(manager, args[1].getArguments())) {
-					executor.send("\"" + args[1].getArguments() + "\" is no longer your " + this.noun + ".");
+					executor.send(this.removedMessage(args[1].getArguments()));
 				} else {
 					executor.send(this.notListedMessage(args[1].getArguments()));
 				}
@@ -72,11 +87,11 @@ abstract class NameListCommand extends Command {
 				if (names.isEmpty()) {
 					executor.send(this.emptyMessage());
 				} else {
-					executor.send(Character.toUpperCase(this.plural.charAt(0)) + this.plural.substring(1) + " : (" + names.size() + ")");
+					executor.send(this.listTitle(names.size()));
 					executor.send(String.join(", ", names) + ".");
 				}
 			}
-			case "clear" -> executor.send(this.clear(manager) ? "Cleared all your " + this.plural + "." : this.emptyMessage());
+			case "clear" -> executor.send(this.clear(manager) ? this.clearedMessage() : this.emptyMessage());
 			default -> throw new CommandException();
 		}
 	}

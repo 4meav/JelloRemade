@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
@@ -264,20 +265,22 @@ final class MapPane {
         BlockPos pos = this.blockAt(px, py);
         List<AtlasScreen.Item> items = new ArrayList<>();
         if (AtlasParty.active()) {
-            items.add(new AtlasScreen.Item("ping", "Ping here", "Party", true, () -> this.screen.ping(pos, this.screen.dim)));
+            items.add(new AtlasScreen.Item("ping", JelloText.t("atlas.menu.pingHere", "Ping here"), JelloText.t("atlas.menu.party", "Party"), true, () -> this.screen.ping(pos, this.screen.dim)));
         }
-        items.add(new AtlasScreen.Item("play", "Go here", () -> this.goTo(pos)));
-        items.add(new AtlasScreen.Item("plus", "Add waypoint", () -> this.screen.addWaypoint(pos, this.screen.dim)));
-        items.add(new AtlasScreen.Item("route", this.screen.atlas.route().isEmpty() ? "Route here" : "Add stop here",
-                () -> this.screen.addStop(new RouteSession.Stop("Stop " + Math.max(1, this.screen.atlas.route().stops().size()),
+        items.add(new AtlasScreen.Item("play", JelloText.t("atlas.menu.goHere", "Go here"), () -> this.goTo(pos)));
+        items.add(new AtlasScreen.Item("plus", JelloText.t("atlas.menu.addWaypoint", "Add waypoint"), () -> this.screen.addWaypoint(pos, this.screen.dim)));
+        items.add(new AtlasScreen.Item("route", this.screen.atlas.route().isEmpty() ? JelloText.t("atlas.menu.routeHere", "Route here")
+                        : JelloText.t("atlas.menu.addStopHere", "Add stop here"),
+                () -> this.screen.addStop(new RouteSession.Stop(
+                        JelloText.t("atlas.map.stopN", "Stop {0}", Math.max(1, this.screen.atlas.route().stops().size())),
                         this.screen.dim, pos, Style.accent()))));
         if (AtlasParty.active()) {
-            items.add(new AtlasScreen.Item("share", "Share with party", () -> {
-                Waypoint waypoint = Waypoint.create("Shared spot", pos, this.screen.dim, Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL);
+            items.add(new AtlasScreen.Item("share", JelloText.t("atlas.menu.shareWithParty", "Share with party"), () -> {
+                Waypoint waypoint = Waypoint.create(JelloText.t("atlas.map.sharedSpot", "Shared spot"), pos, this.screen.dim, Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL);
                 this.screen.share(waypoint);
             }));
         }
-        items.add(new AtlasScreen.Item("copy", "Copy coordinates", () -> this.screen.copyCoords(pos)));
+        items.add(new AtlasScreen.Item("copy", JelloText.t("atlas.menu.copyCoords", "Copy coordinates"), () -> this.screen.copyCoords(pos)));
         this.screen.openMenu(px + 2, py + 2, items);
     }
 
@@ -288,8 +291,9 @@ final class MapPane {
 
     void goTo(BlockPos pos) {
         var handle = PathingService.get().goTo(pos, this.screen.dim,
-                new GotoOptions(GotoOptions.Precision.XZ_ONLY, 2, false, false, "Map point"));
-        this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? "Going there" : "Guiding there")
+                new GotoOptions(GotoOptions.Precision.XZ_ONLY, 2, false, false, JelloText.t("atlas.map.mapPoint", "Map point")));
+        this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? JelloText.t("atlas.map.goingThere", "Going there")
+                : JelloText.t("atlas.map.guidingThere", "Guiding there"))
                 : String.valueOf(handle.failureReason()));
     }
 
@@ -399,9 +403,10 @@ final class MapPane {
                 for (int[] crossing : segment.crossings()) {
                     float cx = this.sx(crossing[0] + 0.5);
                     float cy = this.sy(crossing[1] + 0.5);
-                    float tw = p.textWidth("Water", 10, Paint.Weight.MEDIUM) + 12;
+                    String waterText = JelloText.t("atlas.map.water", "Water");
+                    float tw = p.textWidth(waterText, 10, Paint.Weight.MEDIUM) + 12;
                     p.round(cx - tw / 2, cy - 19, tw, 16, 8, Style.card(0.92F));
-                    p.mid("Water", cx, cy - 11, 10, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                    p.mid(waterText, cx, cy - 11, 10, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
                 }
             }
         }
@@ -532,7 +537,8 @@ final class MapPane {
             }
             p.circle(cx, cy, 6, Style.card());
             p.circle(cx, cy, 4, color);
-            String text = ping.by() == null ? "You pinged" : ping.byName() + " pinged here";
+            String text = ping.by() == null ? JelloText.t("atlas.map.youPinged", "You pinged")
+                    : JelloText.t("atlas.map.pingedHere", "{0} pinged here", ping.byName());
             float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
             p.shadow(cx - tw / 2, cy - 49, tw, 22, 11, Style.Elevation.CARD);
             p.round(cx - tw / 2, cy - 49, tw, 22, 11, color);
@@ -700,7 +706,8 @@ final class MapPane {
         }
         boolean going = W2Services.isActiveGoal(waypoint);
         float bw = this.screen.widgets.button(p, "callout-go", left + 14, top + 70, 30, going ? "stop" : "play",
-                going ? "Stop" : waypoint.type() == Waypoint.Type.DEATH ? "Go back" : "Go here",
+                going ? JelloText.t("atlas.map.stop", "Stop") : waypoint.type() == Waypoint.Type.DEATH
+                        ? JelloText.t("atlas.map.goBack", "Go back") : JelloText.t("atlas.menu.goHere", "Go here"),
                 going ? Ui6Widgets.ButtonKind.DANGER : Ui6Widgets.ButtonKind.PRIMARY, () -> this.screen.goTo(waypoint));
         float mx = left + 14 + bw + 8;
         boolean hover = this.screen.hits.hover("callout-more");
@@ -818,7 +825,7 @@ final class MapPane {
         TerrainStore store = this.screen.store();
         String dimension = this.screen.dimensionId();
         if (store == null || !store.has(dimension, bx >> 4, bz >> 4)) {
-            return "Not explored";
+            return JelloText.t("atlas.map.notExplored", "Not explored");
         }
         if (!store.isLoaded(dimension, bx >> 4, bz >> 4)) {
             store.request(dimension, bx >> 4, bz >> 4);
@@ -826,7 +833,7 @@ final class MapPane {
         }
         ChunkData chunk = store.peek(dimension, bx >> 4, bz >> 4);
         if (chunk == null) {
-            return "Not explored";
+            return JelloText.t("atlas.map.notExplored", "Not explored");
         }
         String biome = Biomes.name(store.biomeName(chunk.biome[(bx & 15) >> 2 | (bz & 15) >> 2 << 2]));
         return biome + " · Y " + AtlasScreen.number(chunk.height[(bx & 15) + (bz & 15) * 16] + 1);

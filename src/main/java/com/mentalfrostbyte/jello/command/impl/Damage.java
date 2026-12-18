@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -10,7 +11,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 /** {@code .damage <hearts>}: self fall damage from a burst of small up/down position packets, as upstream. */
 public class Damage extends Command {
 	public Damage() {
-		super("damage", "Damages you", "dmg");
+		super("damage", () -> JelloText.t("command.damage.desc", "Damages you"), "dmg");
 		this.registerSubCommands("hearts");
 	}
 
@@ -20,10 +21,10 @@ public class Damage extends Command {
 			throw new CommandException();
 		}
 		if (args.length > 1) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		if (args[0].getCommandType() != CommandType.NUMBER) {
-			throw new CommandException("Invalid heart damage amount \"" + args[0].getArguments() + "\"");
+			throw new CommandException(JelloText.t("command.damage.invalid", "Invalid heart damage amount \"{0}\"", args[0].getArguments()));
 		}
 
 		double x = mc.player.getX();
@@ -35,7 +36,7 @@ public class Damage extends Command {
 		}
 		send(x, y, z);
 		send(x, y + 0.02, z);
-		executor.send("Sent damage packets");
+		executor.send(JelloText.t("command.damage.sent", "Sent damage packets"));
 	}
 
 	private static void send(double x, double y, double z) {

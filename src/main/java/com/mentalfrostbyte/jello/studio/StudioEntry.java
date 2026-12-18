@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
@@ -158,7 +159,7 @@ public final class StudioEntry {
 	public static void editReplay(Path replay) {
 		StudioProject project = StudioProject.fromReplay(replay);
 		if (project == null) {
-			BufferHud.show(null, "The replay cannot be read");
+			BufferHud.show(null, JelloText.t("studio.entry.replayUnreadable", "The replay cannot be read"));
 			return;
 		}
 		editProject(project);

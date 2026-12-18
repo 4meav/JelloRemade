@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.schematic.render.PlacementPreview;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -177,7 +178,7 @@ public final class SchematicManager {
     public CompletableFuture<Void> request(String relative) {
         SchematicFile file = this.file(relative);
         if (file == null) {
-            this.loaded.put(relative, new Loaded(0L, null, "File not found"));
+            this.loaded.put(relative, new Loaded(0L, null, JelloText.t("schematic.manager.notFound", "File not found")));
             return CompletableFuture.completedFuture(null);
         }
         Loaded entry = this.loaded.get(relative);
@@ -193,12 +194,12 @@ public final class SchematicManager {
             try {
                 return new Loaded(file.modified(), SchematicLoader.load(file.path()), null);
             } catch (IOException e) {
-                return new Loaded(file.modified(), null, "Could not read the file: " + e.getMessage());
+                return new Loaded(file.modified(), null, JelloText.t("schematic.manager.cantRead", "Could not read the file: {0}", e.getMessage()));
             } catch (SchematicException e) {
                 return new Loaded(file.modified(), null, e.getMessage());
             } catch (RuntimeException | OutOfMemoryError e) {
                 LOGGER.warn("Loading {} failed", file.path(), e);
-                return new Loaded(file.modified(), null, "Could not load: " + e);
+                return new Loaded(file.modified(), null, JelloText.t("schematic.manager.cantLoad", "Could not load: {0}", e));
             }
         }, this.loader).thenAcceptAsync(result -> {
             this.loading.remove(relative);

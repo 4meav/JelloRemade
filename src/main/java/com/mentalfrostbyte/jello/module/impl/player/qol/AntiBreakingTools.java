@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -66,7 +67,7 @@ public class AntiBreakingTools extends Module {
         long now = System.currentTimeMillis();
         if (now - this.lastBlockNoticeMs > 3000L) {
             this.lastBlockNoticeMs = now;
-            Client.getInstance().notificationManager.send("Anti Breaking Tools", "Stopped: tool is about to break", 2000);
+            Client.getInstance().notificationManager.send("Anti Breaking Tools", JelloText.t("modtext.antibreakingtools.stopped", "Stopped: tool is about to break"), 2000);
         }
         return true;
     }
@@ -92,7 +93,7 @@ public class AntiBreakingTools extends Module {
 
         if (this.getBooleanValueFromSettingName(WARN)) {
             Client.getInstance().notificationManager.send("Anti Breaking Tools",
-                    held.getHoverName().getString() + ": " + usesLeft(held) + " uses left", 3000);
+                    JelloText.t("modtext.antibreakingtools.usesLeft", "{0}: {1} uses left", held.getHoverName().getString(), usesLeft(held)), 3000);
         }
         if (this.getBooleanValueFromSettingName(SOUND)) {
             mc.getSoundManager().play(SoundCompat.ui(SoundEvents.ANVIL_LAND, 1.0F));

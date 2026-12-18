@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup;
@@ -29,8 +30,10 @@ public final class LegitAllowUi {
     static final int CHIP = 0xFFEFF1F4;
     static final int DANGER = 0xFFE5484D;
     static final int SOFT_BUTTON = 0xFFEFF1F4;
-    private static final String WARNING = "Only turn this on if this server's rules allow automated combat. Anti-cheat can "
-            + "detect it, and you can be banned. Jello cannot check a server's rules for you.";
+    private static String warning() {
+        return JelloText.t("clickgui.legit.warning", "Only turn this on if this server's rules allow automated combat. Anti-cheat can "
+                + "detect it, and you can be banned. Jello cannot check a server's rules for you.");
+    }
 
     private LegitAllowUi() {
     }
@@ -38,8 +41,8 @@ public final class LegitAllowUi {
     /** The settings popup's description of a Jello-only module, for its state. */
     public static String description(Module module) {
         return LegitAllowance.allowedHere(module)
-                ? "On for this server only. Everywhere else it is off again."
-                : "A Jello module. Jello Legit keeps it off unless you allow it here.";
+                ? JelloText.t("clickgui.legit.onHere", "On for this server only. Everywhere else it is off again.")
+                : JelloText.t("clickgui.legit.offElsewhere", "A Jello module. Jello Legit keeps it off unless you allow it here.");
     }
 
     static float corner(float six) {
@@ -100,7 +103,7 @@ public final class LegitAllowUi {
         public void draw(float partialTicks) {
             GuiUx.rect(this.getXA() + 8.0F, this.getYA() + 4.0F, this.getXA() + this.getWidthA() - 8.0F, this.getYA() + 5.0F,
                     divider(partialTicks));
-            GuiUx.text(ResourceRegistry.JelloLightFont12, this.getXA() + 19.0F, this.getYA() + 14.0F, "JELLO ONLY", muted(partialTicks));
+            GuiUx.text(ResourceRegistry.JelloLightFont12, this.getXA() + 19.0F, this.getYA() + 14.0F, JelloText.t("clickgui.legit.jelloOnly.caps", "JELLO ONLY"), muted(partialTicks));
         }
     }
 
@@ -119,11 +122,11 @@ public final class LegitAllowUi {
     public static int addBlock(CustomGuiScreen panel, Module module) {
         boolean allowed = LegitAllowance.allowedHere(module);
         int width = panel.getWidthA();
-        List<String> warning = wrap(ResourceRegistry.JelloLightFont14, WARNING, width - 40 - 66);
+        List<String> warning = wrap(ResourceRegistry.JelloLightFont14, warning(), width - 40 - 66);
         int warningHeight = allowed ? 0 : 28 + warning.size() * 22;
         int bottom = allowed ? 92 : 104 + warningHeight;
         panel.addToList(new Block(panel, module, width, bottom, warning));
-        panel.addToList(new Text(panel, "allowedHereLbl", 20, 50, 200, 24, Text.defaultColorHelper, "Allowed here"));
+        panel.addToList(new Text(panel, "allowedHereLbl", 20, 50, 200, 24, Text.defaultColorHelper, JelloText.t("clickgui.legit.allowedHere", "Allowed here")));
         Switch toggle = new Switch(panel, module, width - 20 - Switch.W, 50);
         toggle.setSize((self, parent) -> self.setXA(parent.getWidthA() - 20 - Switch.W));
         panel.addToList(toggle);
@@ -302,16 +305,16 @@ public final class LegitAllowUi {
             this.setReAddChildren(true);
             String server = LegitAllowance.display(LegitAllowance.server());
             this.boxWidth = cardWidth - 60;
-            this.title = wrap(ResourceRegistry.JelloMediumFont20, "Allow " + module.getName() + " on " + server + "?", this.boxWidth - 48);
-            this.body = wrap(ResourceRegistry.JelloLightFont14, "You are saying this server's rules allow it. If they do not, your "
-                    + "account can be banned there. This applies to this server only.", this.boxWidth - 48);
+            this.title = wrap(ResourceRegistry.JelloMediumFont20, JelloText.t("clickgui.legit.confirm.title", "Allow {0} on {1}?", module.getName(), server), this.boxWidth - 48);
+            this.body = wrap(ResourceRegistry.JelloLightFont14, JelloText.t("clickgui.legit.confirm.body", "You are saying this server's rules allow it. If they do not, your "
+                    + "account can be banned there. This applies to this server only."), this.boxWidth - 48);
             this.boxHeight = 24 + this.title.size() * 28 + 10 + this.body.size() * 22 + 22 + 40 + 24;
             this.boxX = 30;
             this.boxY = 178;
             int buttonY = this.boxY + this.boxHeight - 24 - 40;
             int right = this.boxX + this.boxWidth - 24;
-            this.addToList(new Pill(this, "keepOff", "Keep off", right - 130, buttonY, 130, 40, true, 0xFFFFFFFF, keepOff));
-            this.addToList(new Pill(this, "allowHere", "Allow here", right - 270, buttonY, 130, 40, false, DANGER, allow));
+            this.addToList(new Pill(this, "keepOff", JelloText.t("clickgui.legit.keepOff", "Keep off"), right - 130, buttonY, 130, 40, true, 0xFFFFFFFF, keepOff));
+            this.addToList(new Pill(this, "allowHere", JelloText.t("clickgui.legit.allowHere", "Allow here"), right - 270, buttonY, 130, 40, false, DANGER, allow));
         }
 
         @Override
@@ -347,7 +350,7 @@ public final class LegitAllowUi {
         public Footer(SettingGroup group, Module module, int x, int y, int width, int height, Runnable forget) {
             super(group, "allowFooter", x, y, width, height);
             this.module = module;
-            this.addToList(new Pill(this, "forget", "Forget", width - 100, (height - 40) / 2 + 6, 100, 40, false,
+            this.addToList(new Pill(this, "forget", JelloText.t("clickgui.legit.forget", "Forget"), width - 100, (height - 40) / 2 + 6, 100, 40, false,
                     GuiUx.six() ? GuiUx.palette().ink() : ClientColors.DEEP_TEAL.getColor(), forget));
         }
 
@@ -360,7 +363,8 @@ public final class LegitAllowUi {
             float x = this.getXA();
             float y = this.getYA();
             GuiUx.rect(x, y, x + this.getWidthA(), y + 1.0F, divider(partialTicks));
-            String count = "Allowed on " + servers.size() + (servers.size() == 1 ? " server:" : " servers:");
+            String count = servers.size() == 1 ? JelloText.t("clickgui.legit.allowedOn.one", "Allowed on 1 server:")
+                    : JelloText.t("clickgui.legit.allowedOn.many", "Allowed on {0} servers:", servers.size());
             List<String> shown = new ArrayList<>();
             servers.forEach(server -> shown.add(LegitAllowance.display(server)));
             String list = GuiUx.fit(ResourceRegistry.JelloLightFont14, String.join(", ", shown), this.getWidthA() - 130.0F);

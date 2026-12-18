@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic.mapart;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
@@ -35,6 +36,16 @@ public enum MapArtPalette {
 
     MapArtPalette(String label) {
         this.label = label;
+    }
+
+    /** {@link #label}, translated. */
+    public String labelText() {
+        return switch (this) {
+            case WOOL -> JelloText.t("schematic.mapart.wool", "Wool");
+            case CONCRETE -> JelloText.t("schematic.mapart.concrete", "Concrete");
+            case WOOL_AND_TERRACOTTA -> JelloText.t("schematic.mapart.woolTerracotta", "Wool + terracotta");
+            case ALL -> JelloText.t("schematic.mapart.all", "All blocks");
+        };
     }
 
     public List<Entry> entries() {

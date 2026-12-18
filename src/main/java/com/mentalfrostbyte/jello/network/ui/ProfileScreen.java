@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.jello.cosmetics.Cosmetic;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendProfile;
 import com.mentalfrostbyte.jello.network.NetModels.ServerRef;
@@ -161,7 +162,7 @@ public final class ProfileScreen extends NetScreen {
 
         Ui6Canvas c = ui.c();
         c.glass(0.0F, 0.0F, width, height, 0.0F, NetStyle.backdrop(true));
-        NetStyle.line(c, NetStyle.body(), "Esc to close", width - 30.0F, 28.0F, 15.0F, NetStyle.onDark(0.88F), Ui6Canvas.Align.RIGHT);
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.escClose", "Esc to close"), width - 30.0F, 28.0F, 15.0F, NetStyle.onDark(0.88F), Ui6Canvas.Align.RIGHT);
         float x = Math.round((width - WIDTH) / 2.0F);
         float y = cardTop(height);
         c.shadow(x, y, WIDTH, HEIGHT, NetStyle.cardRadius(), NetStyle.panelShadow());
@@ -182,7 +183,7 @@ public final class ProfileScreen extends NetScreen {
         Ui6Input.State back = ui.widget("profile.back", x + 12.0F, y + 10.0F, 92.0F, 28.0F);
         int color = Ui6Color.lerp(NetStyle.sub(), NetStyle.text(), ui.hover("profile.back", back.hovered()));
         NetIcons.BACK.draw(c, x + 17.0F, y + 17.0F, 14.0F, color);
-        NetStyle.line(c, NetStyle.body(), this.self ? "Orbit" : "Friends", x + 37.0F, y + 24.0F, 13.0F, color);
+        NetStyle.line(c, NetStyle.body(), this.self ? "Orbit" : JelloText.t("orbit.friends.friends", "Friends"), x + 37.0F, y + 24.0F, 13.0F, color);
         if (back.clicked()) {
             onClose();
         }
@@ -222,10 +223,10 @@ public final class ProfileScreen extends NetScreen {
     /** "Dragon wings", "Top hat", "Sunset cape". */
     private static String chip(Cosmetic cosmetic) {
         String kind = switch (cosmetic.category()) {
-            case CAPES -> "cape";
-            case WINGS -> "wings";
-            case HATS -> "hat";
-            case HALOS -> "halo";
+            case CAPES -> JelloText.t("orbit.profile.kindCape", "cape");
+            case WINGS -> JelloText.t("orbit.profile.kindWings", "wings");
+            case HATS -> JelloText.t("orbit.profile.kindHat", "hat");
+            case HALOS -> JelloText.t("orbit.profile.kindHalo", "halo");
             case PETS -> "";
             case EMOTES -> "";
         };
@@ -263,9 +264,9 @@ public final class ProfileScreen extends NetScreen {
         float name = NetStyle.line(c, NetStyle.body(), friend.name(), x + 78.0F, y + 48.0F, 32.0F, NetStyle.text());
         NetStyle.userChip(c, x + 88.0F + name, y + 38.0F, NetStyle.accentWash(), NetStyle.accentInk());
         if (this.self) {
-            NetStyle.line(c, NetStyle.body(), "This is how your friends see you", x + 78.0F, y + 82.0F, 14.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.selfSub", "This is how your friends see you"), x + 78.0F, y + 82.0F, 14.0F, NetStyle.sub());
         } else if (friend.since() > 0) {
-            NetStyle.line(c, NetStyle.body(), "Friends since " + Describe.month(friend.since()), x + 78.0F, y + 82.0F, 14.0F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.since", "Friends since {0}", Describe.month(friend.since())), x + 78.0F, y + 82.0F, 14.0F,
                     NetStyle.sub());
         }
 
@@ -281,8 +282,8 @@ public final class ProfileScreen extends NetScreen {
 
         float buttons = top + 2.0F;
         if (this.self) {
-            float edit = Ui6Widgets.buttonWidth(kit(), Ui6Icon.STAR, "Edit wardrobe", 42.0F);
-            if (Ui6Widgets.button(kit(), "profile.wardrobe", Ui6Icon.STAR, "Edit wardrobe", x, buttons, edit, 42.0F,
+            float edit = Ui6Widgets.buttonWidth(kit(), Ui6Icon.STAR, JelloText.t("orbit.profile.editWardrobe", "Edit wardrobe"), 42.0F);
+            if (Ui6Widgets.button(kit(), "profile.wardrobe", Ui6Icon.STAR, JelloText.t("orbit.profile.editWardrobe", "Edit wardrobe"), x, buttons, edit, 42.0F,
                     ButtonKind.TONAL)) {
                 com.mentalfrostbyte.jello.network.NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
                 com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open();
@@ -291,14 +292,14 @@ public final class ProfileScreen extends NetScreen {
             return;
         }
 
-        float message = Ui6Widgets.buttonWidth(kit(), Ui6Icon.CHAT, "Message", 42.0F);
-        if (Ui6Widgets.button(kit(), "profile.message", Ui6Icon.CHAT, "Message", x, buttons, message, 42.0F,
+        float message = Ui6Widgets.buttonWidth(kit(), Ui6Icon.CHAT, JelloText.t("orbit.friends.message", "Message"), 42.0F);
+        if (Ui6Widgets.button(kit(), "profile.message", Ui6Icon.CHAT, JelloText.t("orbit.friends.message", "Message"), x, buttons, message, 42.0F,
                 ButtonKind.TONAL)) {
             this.minecraft.gui.setScreen(FriendsScreen.openThread(this.uuid));
             return;
         }
 
-        String remove = "remove".equals(this.armed) ? "Click again to remove" : "Remove friend";
+        String remove = "remove".equals(this.armed) ? JelloText.t("orbit.profile.removeSure", "Click again to remove") : JelloText.t("orbit.profile.remove", "Remove friend");
         textButton(ui, "profile.remove", x + message + 30.0F, buttons + 3.0F, null, remove, NetStyle.sub(), NetStyle.soft(),
                 () -> {
                     if ("remove".equals(this.armed)) {
@@ -317,24 +318,24 @@ public final class ProfileScreen extends NetScreen {
         State state = friend.presence().state();
         ServerRef server = friend.presence().server();
         c.roundRect(x, top, width, 102.0F, NetStyle.cardRadius(), NetStyle.field());
-        String header = state == State.IN_GAME ? "PLAYING NOW" : state == State.ONLINE ? "ONLINE" : "OFFLINE";
+        String header = state == State.IN_GAME ? JelloText.t("orbit.profile.playingNow", "PLAYING NOW") : state == State.ONLINE ? JelloText.t("orbit.friends.groupOnline", "ONLINE") : JelloText.t("orbit.friends.groupOffline", "OFFLINE");
         NetStyle.line(c, NetStyle.medium(), header, x + 18.0F, top + 24.0F, 12.0F, NetStyle.sub());
 
         float right = x + width - 18.0F;
         float buttonY = top + 46.0F;
         if (state != State.OFFLINE && !this.self) {
-            float invite = Ui6Widgets.buttonWidth(kit(), Ui6Icon.USERS, "Invite to party", 40.0F);
+            float invite = Ui6Widgets.buttonWidth(kit(), Ui6Icon.USERS, JelloText.t("orbit.profile.inviteToParty", "Invite to party"), 40.0F);
             right -= invite;
-            if (Ui6Widgets.button(kit(), "profile.invite", Ui6Icon.USERS, "Invite to party", right, buttonY, invite, 40.0F,
+            if (Ui6Widgets.button(kit(), "profile.invite", Ui6Icon.USERS, JelloText.t("orbit.profile.inviteToParty", "Invite to party"), right, buttonY, invite, 40.0F,
                     ButtonKind.SECONDARY)) {
                 this.client.invite(friend);
             }
 
             right -= 10.0F;
             if (server != null && !server.address().isEmpty()) {
-                float join = Ui6Widgets.buttonWidth(kit(), null, "Join", 40.0F) + 10.0F;
+                float join = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.friends.join", "Join"), 40.0F) + 10.0F;
                 right -= join;
-                if (Ui6Widgets.button(kit(), "profile.join", "Join", right, buttonY, join, 40.0F, ButtonKind.PRIMARY)) {
+                if (Ui6Widgets.button(kit(), "profile.join", JelloText.t("orbit.friends.join", "Join"), right, buttonY, join, 40.0F, ButtonKind.PRIMARY)) {
                     this.client.connect(server);
                 }
             }
@@ -349,8 +350,7 @@ public final class ProfileScreen extends NetScreen {
         if (state == State.IN_GAME) {
             detail.append(Describe.dimension(friend.presence().dimension()));
             if (friend.presence().players() > 0 && server != null) {
-                detail.append(detail.isEmpty() ? "" : " · ").append(friend.presence().players())
-                        .append(friend.presence().players() == 1 ? " player" : " players");
+                detail.append(detail.isEmpty() ? "" : " · ").append(friend.presence().players() == 1 ? JelloText.t("orbit.profile.onePlayer", "1 player") : JelloText.t("orbit.profile.players", "{0} players", friend.presence().players()));
             }
         }
 
@@ -364,7 +364,7 @@ public final class ProfileScreen extends NetScreen {
 
     private float drawMutual(Ui6Canvas c, FriendProfile profile, float x, float top) {
         int count = profile.mutualCount();
-        NetStyle.line(c, NetStyle.medium(), count + (count == 1 ? " MUTUAL FRIEND" : " MUTUAL FRIENDS"), x, top + 8.0F, 12.0F,
+        NetStyle.line(c, NetStyle.medium(), count == 1 ? JelloText.t("orbit.profile.mutualOne", "1 MUTUAL FRIEND") : JelloText.t("orbit.profile.mutualMany", "{0} MUTUAL FRIENDS", count), x, top + 8.0F, 12.0F,
                 NetStyle.sub());
         List<UserRef> mutual = profile.mutual().subList(0, Math.min(4, profile.mutual().size()));
         float face = x;
@@ -377,7 +377,7 @@ public final class ProfileScreen extends NetScreen {
         String names = mutual.stream().limit(2).map(UserRef::name).collect(Collectors.joining(", "));
         int more = count - Math.min(2, mutual.size());
         if (more > 0) {
-            names += " and " + more + " more";
+            names = JelloText.t("orbit.profile.mutualMore", "{0} and {1} more", names, more);
         }
 
         NetStyle.line(c, NetStyle.body(), names, face + 20.0F, top + 43.0F, 14.0F, NetStyle.bodyText());
@@ -396,18 +396,18 @@ public final class ProfileScreen extends NetScreen {
         float row = top + 25.0F;
         for (SharedFolder folder : folders) {
             NetIcons.FOLDER.draw(c, x + 16.0F, row - 8.0F, 16.0F, NetStyle.accentInk());
-            NetStyle.line(c, NetStyle.body(), folder.name() + ", a shared waypoint folder", x + 42.0F, row, 14.0F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.sharedFolder", "{0}, a shared waypoint folder", folder.name()), x + 42.0F, row, 14.0F,
                     NetStyle.bodyText());
-            NetStyle.line(c, NetStyle.body(), folder.waypointCount() + " waypoints", x + width - 16.0F, row, 14.0F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.waypoints", "{0} waypoints", folder.waypointCount()), x + width - 16.0F, row, 14.0F,
                     NetStyle.sub(), Ui6Canvas.Align.RIGHT);
             row += 32.0F;
         }
 
         if (profile.lastTogetherAt() > 0) {
             NetIcons.USERS.draw(c, x + 16.0F, row - 8.0F, 16.0F, NetStyle.accentInk());
-            NetStyle.line(c, NetStyle.body(), "Last played together", x + 42.0F, row, 14.0F, NetStyle.bodyText());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.lastTogether", "Last played together"), x + 42.0F, row, 14.0F, NetStyle.bodyText());
             ServerRef server = profile.lastTogetherServer();
-            String when = Describe.day(profile.lastTogetherAt()) + (server == null ? "" : ", " + server.name());
+            String when = server == null ? Describe.day(profile.lastTogetherAt()) : JelloText.t("orbit.profile.dayAt", "{0}, {1}", Describe.day(profile.lastTogetherAt()), server.name());
             NetStyle.line(c, NetStyle.body(), when, x + width - 16.0F, row, 14.0F, NetStyle.sub(), Ui6Canvas.Align.RIGHT);
         }
 
@@ -420,8 +420,8 @@ public final class ProfileScreen extends NetScreen {
         c.rect(x, top, width, 1.0F, NetStyle.divider());
         float row = top + 14.0F;
         if ("report".equals(this.armed)) {
-            String[][] reasons = {{"harassment", "Harassment"}, {"spam", "Spam"}, {"offensive_name", "Offensive name"},
-                    {"cheating", "Cheating"}, {"other", "Other"}};
+            String[][] reasons = {{"harassment", JelloText.t("orbit.friends.reasonHarassment", "Harassment")}, {"spam", JelloText.t("orbit.friends.reasonSpam", "Spam")}, {"offensive_name", JelloText.t("orbit.friends.reasonName", "Offensive name")},
+                    {"cheating", JelloText.t("orbit.profile.reasonCheating", "Cheating")}, {"other", JelloText.t("orbit.profile.reasonOther", "Other")}};
             float at = x;
             for (String[] reason : reasons) {
                 float w = Ui6Widgets.buttonWidth(kit(), null, reason[1], 30.0F);
@@ -437,7 +437,7 @@ public final class ProfileScreen extends NetScreen {
             return;
         }
 
-        String block = "block".equals(this.armed) ? "Click again to block" : "Block";
+        String block = "block".equals(this.armed) ? JelloText.t("orbit.profile.blockSure", "Click again to block") : JelloText.t("orbit.friends.block", "Block");
         float after = textButton(ui, "profile.block", x, row, NetIcons.BLOCK, block, NetStyle.danger(), NetStyle.dangerWash(), () -> {
             if ("block".equals(this.armed)) {
                 this.client.block(this.uuid);
@@ -446,11 +446,11 @@ public final class ProfileScreen extends NetScreen {
                 this.armed = "block";
             }
         });
-        textButton(ui, "profile.report", after + 22.0F, row, NetIcons.FLAG, "Report", NetStyle.danger(), NetStyle.dangerWash(),
+        textButton(ui, "profile.report", after + 22.0F, row, NetIcons.FLAG, JelloText.t("orbit.profile.report", "Report"), NetStyle.danger(), NetStyle.dangerWash(),
                 () -> this.armed = "report");
-        NetStyle.line(c, NetStyle.body(), "Blocked players can't see you,", x + width, row + 9.0F, 13.0F, NetStyle.sub(),
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.blocked1", "Blocked players can't see you,"), x + width, row + 9.0F, 13.0F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
-        NetStyle.line(c, NetStyle.body(), "invite you or message you.", x + width, row + 27.0F, 13.0F, NetStyle.sub(),
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.profile.blocked2", "invite you or message you."), x + width, row + 27.0F, 13.0F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
     }
 

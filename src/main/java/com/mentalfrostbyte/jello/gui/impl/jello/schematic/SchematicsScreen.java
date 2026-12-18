@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.schematic;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
@@ -76,10 +77,10 @@ public class SchematicsScreen extends JelloCardScreen {
     private @Nullable String error;
 
     public SchematicsScreen() {
-        super("Schematics", "Schematics", WIDTH, HEIGHT, SIDEBAR);
+        super("Schematics", JelloText.t("screens.schematics.title", "Schematics"), WIDTH, HEIGHT, SIDEBAR);
         this.manager.refresh();
-        this.card.sidebarLabel = "Files";
-        this.card.subtitle = SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : "Baritone not found";
+        this.card.sidebarLabel = JelloText.t("screens.schematics.files", "Files");
+        this.card.subtitle = SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : JelloText.t("screens.schematics.noBaritone", "Baritone not found");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         this.columnX = SIDEBAR + 30;
@@ -87,22 +88,22 @@ public class SchematicsScreen extends JelloCardScreen {
         this.buttonsY = h - 70;
 
         // Files.
-        this.card.addToList(this.search = field(this.card, "search", 20, 62, SIDEBAR - 40, "Search"));
+        this.card.addToList(this.search = field(this.card, "search", 20, 62, SIDEBAR - 40, JelloText.t("screens.maps.search", "Search")));
         this.card.addToList(this.files = new PickList(this.card, "files", 14, 104, SIDEBAR - 20, h - 104 - 76));
-        this.files.emptyText = "No schematics yet";
+        this.files.emptyText = JelloText.t("screens.schematics.empty", "No schematics yet");
         this.files.onPick = entry -> {
             this.error = null;
             this.manager.select(entry.key(), null);
         };
-        String picture = "+ From picture";
+        String picture = JelloText.t("screens.schematics.fromPicture", "+ From picture");
         add(this.card, new TextButton(this.card, "picture", 30, h - 66, GuiUx.width(ResourceRegistry.JelloLightFont14, picture), 20,
                 ColorHelper.field27961, picture, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.navigate(new MapArtScreen()));
-        String folder = "Open folder";
+        String folder = JelloText.t("screens.schematics.openFolder", "Open folder");
         add(this.card, new TextButton(this.card, "folder", 30, h - 40, GuiUx.width(ResourceRegistry.JelloLightFont14, folder), 20,
                 ColorHelper.field27961, folder, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> Blaze3D.openPath(this.manager.schematicsDir()));
-        String refresh = "Refresh";
+        String refresh = JelloText.t("screens.schematics.refresh", "Refresh");
         add(this.card, new TextButton(this.card, "refresh", 30 + GuiUx.width(ResourceRegistry.JelloLightFont14, folder) + 20, h - 40,
                 GuiUx.width(ResourceRegistry.JelloLightFont14, refresh), 20, ColorHelper.field27961, refresh, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.manager.refresh());
@@ -118,16 +119,16 @@ public class SchematicsScreen extends JelloCardScreen {
         this.originY.addChangeListener(field -> this.applyOrigin());
         this.originZ.addChangeListener(field -> this.applyOrigin());
         int linkX = 3 * (fieldW + 8) + 8;
-        linkX = this.link("here", "Here", linkX, 110, () -> this.moveTo(this.playerPos()));
-        linkX = this.link("lookedAt", "Looked at", linkX, 110, () -> {
+        linkX = this.link("here", JelloText.t("screens.schematics.here", "Here"), linkX, 110, () -> this.moveTo(this.playerPos()));
+        linkX = this.link("lookedAt", JelloText.t("screens.schematics.lookedAt", "Looked at"), linkX, 110, () -> {
             BlockPos looked = lookedAt();
             if (looked == null) {
-                this.error = "Look at a block first";
+                this.error = JelloText.t("screens.schematics.lookFirst", "Look at a block first");
             } else {
                 this.moveTo(looked);
             }
         });
-        this.link("unload", "Hide", this.columnW - GuiUx.width(ResourceRegistry.JelloLightFont14, "Hide"), 30, () -> {
+        this.link("unload", JelloText.t("screens.schematics.hide", "Hide"), this.columnW - GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("screens.schematics.hide", "Hide")), 30, () -> {
             this.manager.deselect();
             this.files.select(null);
         });
@@ -157,10 +158,10 @@ public class SchematicsScreen extends JelloCardScreen {
         }));
 
         this.controls.addToList(this.layerFrom = field(this.controls, "layerFrom", 0, 222, 64, "1"));
-        this.controls.addToList(this.layerTo = field(this.controls, "layerTo", 96, 222, 64, "top"));
+        this.controls.addToList(this.layerTo = field(this.controls, "layerTo", 96, 222, 64, JelloText.t("screens.schematics.top", "top")));
         this.layerFrom.addChangeListener(field -> this.applyLayers());
         this.layerTo.addChangeListener(field -> this.applyLayers());
-        this.link("allLayers", "All", 172, 228, () -> {
+        this.link("allLayers", JelloText.t("screens.schematics.all", "All"), 172, 228, () -> {
             Placement placement = this.manager.active();
             if (placement != null) {
                 placement.setLayers(0, Placement.ALL);
@@ -181,14 +182,14 @@ public class SchematicsScreen extends JelloCardScreen {
         int printW = 110;
         int buildW = Math.max(110, Math.min(240, this.columnW - stopW - pauseW - printW - 3 * gap));
         int x = this.columnW - stopW;
-        this.controls.addToList(this.stop = new ActionButton(this.controls, "stop", x, this.buttonsY, stopW, 44, ActionButton.RED, "Stop"));
+        this.controls.addToList(this.stop = new ActionButton(this.controls, "stop", x, this.buttonsY, stopW, 44, ActionButton.RED, JelloText.t("screens.common.stop", "Stop")));
         x -= gap + pauseW;
-        this.controls.addToList(this.pause = new ActionButton(this.controls, "pause", x, this.buttonsY, pauseW, 44, ActionButton.GREY, "Pause"));
+        this.controls.addToList(this.pause = new ActionButton(this.controls, "pause", x, this.buttonsY, pauseW, 44, ActionButton.GREY, JelloText.t("screens.schematics.pause", "Pause")));
         x -= gap + printW;
-        this.controls.addToList(this.print = new ActionButton(this.controls, "print", x, this.buttonsY, printW, 44, ActionButton.BLUE, "Print"));
+        this.controls.addToList(this.print = new ActionButton(this.controls, "print", x, this.buttonsY, printW, 44, ActionButton.BLUE, JelloText.t("screens.schematics.print", "Print")));
         x -= gap + buildW;
         this.controls.addToList(this.build = new ActionButton(this.controls, "build", x, this.buttonsY, buildW, 44, ActionButton.BLUE,
-                buildW >= 230 ? "Build with Baritone" : "Build"));
+                buildW >= 230 ? JelloText.t("screens.schematics.buildWith", "Build with Baritone") : JelloText.t("screens.schematics.build", "Build")));
         this.build.onClick((screen, button) -> this.startBuild());
         this.print.onClick((screen, button) -> this.togglePrinter());
         this.pause.onClick((screen, button) -> {
@@ -269,7 +270,7 @@ public class SchematicsScreen extends JelloCardScreen {
         Placement placement = this.manager.active();
         Integer from = parse(this.layerFrom.getText());
         String toText = this.layerTo.getText().trim();
-        Integer to = toText.isEmpty() || toText.equalsIgnoreCase("top") ? Integer.valueOf(Placement.ALL) : parse(toText);
+        Integer to = toText.isEmpty() || toText.equalsIgnoreCase("top") || toText.equalsIgnoreCase(JelloText.t("screens.schematics.top", "top")) ? Integer.valueOf(Placement.ALL) : parse(toText);
         if (placement != null && from != null && to != null && from >= 1) {
             placement.setLayers(from - 1, to == Placement.ALL ? Placement.ALL : to - 1);
             this.manager.changed();
@@ -288,11 +289,11 @@ public class SchematicsScreen extends JelloCardScreen {
         PlacementView view = this.manager.activeView();
         SchematicBuilder builder = SchematicBuilder.get();
         if (view == null) {
-            this.error = "The schematic is still loading";
+            this.error = JelloText.t("screens.schematics.err.loading", "The schematic is still loading");
         } else if (!builder.isAvailable()) {
-            this.error = "Building needs Baritone: " + builder.unavailableReason();
+            this.error = JelloText.t("screens.schematics.err.needsBaritone", "Building needs Baritone: {0}", builder.unavailableReason());
         } else if (!builder.start(view, false)) {
-            this.error = "Baritone refused to build it";
+            this.error = JelloText.t("screens.schematics.err.refused", "Baritone refused to build it");
         } else {
             Printer printer = printer();
             if (printer != null && printer.isEnabled()) {
@@ -304,7 +305,7 @@ public class SchematicsScreen extends JelloCardScreen {
     private void togglePrinter() {
         Printer printer = printer();
         if (printer == null) {
-            this.error = "The Printer module is not installed";
+            this.error = JelloText.t("screens.schematics.err.noPrinter", "The Printer module is not installed");
             return;
         }
         if (printer.isEnabled()) {
@@ -312,7 +313,7 @@ public class SchematicsScreen extends JelloCardScreen {
             return;
         }
         if (printer.isInDevelopment()) {
-            this.error = "The Printer is still in development";
+            this.error = JelloText.t("screens.schematics.err.printerDev", "The Printer is still in development");
             return;
         }
         SchematicBuilder.get().stop();
@@ -347,7 +348,7 @@ public class SchematicsScreen extends JelloCardScreen {
             show(this.originY, String.valueOf(placement.origin().getY()));
             show(this.originZ, String.valueOf(placement.origin().getZ()));
             show(this.layerFrom, String.valueOf(placement.layerMin() + 1));
-            show(this.layerTo, placement.layerMax() == Placement.ALL ? "top" : String.valueOf(placement.layerMax() + 1));
+            show(this.layerTo, placement.layerMax() == Placement.ALL ? JelloText.t("screens.schematics.top", "top") : String.valueOf(placement.layerMax() + 1));
             this.rotation.select(ROTATIONS.indexOf(placement.rotation()));
             this.mirror.select(MIRRORS.indexOf(placement.mirror()));
         }
@@ -358,12 +359,12 @@ public class SchematicsScreen extends JelloCardScreen {
         Printer printer = printer();
         boolean printing = printer != null && printer.isEnabled();
         if (printing) {
-            this.print.restyle("Printing", ActionButton.ORANGE);
+            this.print.restyle(JelloText.t("screens.schematics.printing", "Printing"), ActionButton.ORANGE);
         } else {
-            this.print.restyle("Print", ActionButton.BLUE);
+            this.print.restyle(JelloText.t("screens.schematics.print", "Print"), ActionButton.BLUE);
         }
         this.print.setEnabled(loaded && printer != null);
-        this.pause.restyle(builder.state() == SchematicBuilder.State.PAUSED ? "Resume" : "Pause", ActionButton.GREY);
+        this.pause.restyle(builder.state() == SchematicBuilder.State.PAUSED ? JelloText.t("screens.schematics.resume", "Resume") : JelloText.t("screens.schematics.pause", "Pause"), ActionButton.GREY);
         this.pause.setEnabled(builder.isRunning());
         this.stop.setEnabled(builder.isRunning() || printing);
     }
@@ -418,30 +419,30 @@ public class SchematicsScreen extends JelloCardScreen {
             if (schematic != null) {
                 info = JelloDraw.join(schematic.format().displayName(),
                         schematic.sizeX() + " x " + schematic.sizeY() + " x " + schematic.sizeZ(),
-                        number(schematic.blockCount()) + " blocks",
-                        schematic.regionCount() > 1 ? schematic.regionCount() + " regions" : "",
-                        schematic.author() != null && !schematic.author().isBlank() ? "by " + schematic.author() : "",
-                        schematic.unknownBlocks().isEmpty() ? "" : schematic.unknownBlocks().size() + " unknown block types");
+                        JelloText.t("screens.schematics.blocks", "{0} blocks", number(schematic.blockCount())),
+                        schematic.regionCount() > 1 ? JelloText.t("screens.schematics.regions", "{0} regions", schematic.regionCount()) : "",
+                        schematic.author() != null && !schematic.author().isBlank() ? JelloText.t("screens.schematics.by", "by {0}", schematic.author()) : "",
+                        schematic.unknownBlocks().isEmpty() ? "" : JelloText.t("screens.schematics.unknown", "{0} unknown block types", schematic.unknownBlocks().size()));
             } else if (loadError != null) {
                 info = loadError;
                 infoColor = JelloDraw.RED;
             } else {
-                info = "Loading...";
+                info = JelloText.t("screens.schematics.loadingDots", "Loading...");
             }
             GuiUx.text(ResourceRegistry.JelloLightFont14, x, y + 56, JelloDraw.fit(ResourceRegistry.JelloLightFont14, info, width),
                     RenderUtil2.applyAlpha(infoColor, 0.6F * partialTicks));
 
-            JelloDraw.note(x, y + 86, "Origin", partialTicks);
-            JelloDraw.note(x, y + 150, "Rotation (clockwise)", partialTicks);
+            JelloDraw.note(x, y + 86, JelloText.t("screens.schematics.origin", "Origin"), partialTicks);
+            JelloDraw.note(x, y + 150, JelloText.t("screens.schematics.rotation", "Rotation (clockwise)"), partialTicks);
             int half = Math.max(200, width / 2);
-            JelloDraw.note(x + half, y + 150, "Mirror", partialTicks);
-            String layers = schematic != null ? "Layers (1 = bottom, of " + schematic.sizeY() + ")" : "Layers (1 = bottom)";
+            JelloDraw.note(x + half, y + 150, JelloText.t("screens.schematics.mirror", "Mirror"), partialTicks);
+            String layers = schematic != null ? JelloText.t("screens.schematics.layersOf", "Layers (1 = bottom, of {0})", schematic.sizeY()) : JelloText.t("screens.schematics.layers", "Layers (1 = bottom)");
             JelloDraw.note(x, y + 204, layers, partialTicks);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, x + 72, y + 230, "to", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
-            JelloDraw.note(x + half, y + 204, "Preview", partialTicks);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 30, y + 238, "Box", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + 72, y + 230, JelloText.t("screens.schematics.to", "to"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
+            JelloDraw.note(x + half, y + 204, JelloText.t("screens.schematics.preview", "Preview"), partialTicks);
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 30, y + 238, JelloText.t("screens.schematics.box", "Box"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
                     FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 130, y + 238, "Ghost blocks", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 130, y + 238, JelloText.t("screens.schematics.ghosts", "Ghost blocks"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
                     FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             // Progress and state above the buttons.
@@ -451,10 +452,10 @@ public class SchematicsScreen extends JelloCardScreen {
             float fraction = progress.fraction();
             JelloDraw.bar(x, barY, width, schematic == null ? 0.0F : fraction, progress.done() ? JelloDraw.GREEN : JelloDraw.BLUE, partialTicks);
             String status = schematic == null ? "" : JelloDraw.join(
-                    progress.total() == 0L && !progress.complete() ? "Checking the world..." : Math.round(fraction * 100.0F) + "% built",
-                    number(progress.correct()) + " of " + number(progress.total()),
-                    progress.wrong() > 0L ? number(progress.wrong()) + " wrong" : "",
-                    progress.unloaded() > 0L ? number(progress.unloaded()) + " not loaded" : "",
+                    progress.total() == 0L && !progress.complete() ? JelloText.t("screens.schematics.checking", "Checking the world...") : JelloText.t("screens.schematics.built", "{0}% built", Math.round(fraction * 100.0F)),
+                    JelloText.t("screens.schematics.of", "{0} of {1}", number(progress.correct()), number(progress.total())),
+                    progress.wrong() > 0L ? JelloText.t("screens.schematics.wrong", "{0} wrong", number(progress.wrong())) : "",
+                    progress.unloaded() > 0L ? JelloText.t("screens.schematics.notLoaded", "{0} not loaded", number(progress.unloaded())) : "",
                     stateText());
             String error = screen.error;
             GuiUx.text(ResourceRegistry.JelloLightFont14, x, statusY,
@@ -472,13 +473,13 @@ public class SchematicsScreen extends JelloCardScreen {
             SchematicBuilder builder = SchematicBuilder.get();
             Printer printer = printer();
             if (builder.state() == SchematicBuilder.State.BUILDING) {
-                return "Baritone is building";
+                return JelloText.t("screens.schematics.state.building", "Baritone is building");
             } else if (builder.state() == SchematicBuilder.State.PAUSED) {
-                return "Baritone paused";
+                return JelloText.t("screens.schematics.state.paused", "Baritone paused");
             } else if (printer != null && printer.isEnabled()) {
-                return printer.missingItem() != null ? "Printing, out of " + new ItemStack(printer.missingItem()).getHoverName().getString() : "Printing";
+                return printer.missingItem() != null ? JelloText.t("screens.schematics.outOf", "Printing, out of {0}", new ItemStack(printer.missingItem()).getHoverName().getString()) : JelloText.t("screens.schematics.printing", "Printing");
             } else if (builder.state() == SchematicBuilder.State.DONE) {
-                return "Baritone finished";
+                return JelloText.t("screens.schematics.state.finished", "Baritone finished");
             }
             return "";
         }
@@ -490,12 +491,12 @@ public class SchematicsScreen extends JelloCardScreen {
                 // Short window: one summary line instead of the list.
                 if (bottom - top >= 14 && !materials.isEmpty()) {
                     long lacking = materials.stream().filter(e -> e.need() > 0L && e.status(infinite) != Materials.Status.ENOUGH).count();
-                    JelloDraw.note(x, bottom - 14, "Materials: " + materials.size() + " kinds" + (lacking > 0L ? ", " + lacking + " not enough" : ", all in your inventory"), alpha);
+                    JelloDraw.note(x, bottom - 14, JelloText.t("screens.schematics.materials.summary", "Materials: {0} kinds{1}", materials.size(), (lacking > 0L ? JelloText.t("screens.schematics.materials.lacking", ", {0} not enough", lacking) : JelloText.t("screens.schematics.materials.all", ", all in your inventory"))), alpha);
                 }
                 return;
             }
             JelloDraw.rule(x, top - 8, width, alpha);
-            JelloDraw.note(x, top, materials.isEmpty() ? "Materials" : "Materials (have / still needed)", alpha);
+            JelloDraw.note(x, top, materials.isEmpty() ? JelloText.t("screens.schematics.materials", "Materials") : JelloText.t("screens.schematics.materials.have", "Materials (have / still needed)"), alpha);
             int rows = (bottom - top - 20) / ROW;
             int columns = width >= 420 ? 2 : 1;
             int columnWidth = width / columns;
@@ -514,7 +515,7 @@ public class SchematicsScreen extends JelloCardScreen {
                     color = JelloDraw.GREY;
                 }
                 JelloDraw.item(new ItemStack(entry.item()), cx, cy + 1, 18);
-                String count = entry.need() == 0L ? "done" : (infinite ? "creative" : number(entry.have())) + " / " + number(entry.need());
+                String count = entry.need() == 0L ? JelloText.t("screens.schematics.done", "done") : (infinite ? JelloText.t("screens.schematics.creative", "creative") : number(entry.have())) + " / " + number(entry.need());
                 int countWidth = GuiUx.width(ResourceRegistry.JelloLightFont14, count);
                 String label = new ItemStack(entry.item()).getHoverName().getString();
                 GuiUx.text(ResourceRegistry.JelloLightFont14, cx + 24, cy + 3,
@@ -527,7 +528,7 @@ public class SchematicsScreen extends JelloCardScreen {
                 int i = shown;
                 int cx = x + (i / rows) * columnWidth;
                 int cy = top + 20 + (i % rows) * ROW;
-                JelloDraw.note(cx + 24, cy + 3, "and " + (materials.size() - shown) + " more", alpha);
+                JelloDraw.note(cx + 24, cy + 3, JelloText.t("screens.schematics.andMore", "and {0} more", materials.size() - shown), alpha);
             }
         }
     }

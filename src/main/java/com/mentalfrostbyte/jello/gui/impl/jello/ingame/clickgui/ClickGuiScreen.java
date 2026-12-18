@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
@@ -124,10 +125,10 @@ public class ClickGuiScreen extends Screen {
         } else if (this.dependenciesAlert == null) {
             this.runThisOnDimensionUpdate(() -> {
                 List<AlertComponent> alerts = new ArrayList<>();
-                alerts.add(new AlertComponent(ComponentType.HEADER, "Music", 40));
-                alerts.add(new AlertComponent(ComponentType.FIRST_LINE, "Jello Music requires:", 20));
+                alerts.add(new AlertComponent(ComponentType.HEADER, JelloText.t("clickgui.music.alert.title", "Music"), 40));
+                alerts.add(new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("clickgui.music.alert.requires", "Jello Music requires:"), 20));
                 alerts.add(new AlertComponent(ComponentType.FIRST_LINE, "- yt-dlp (github.com/yt-dlp)", 30));
-                alerts.add(new AlertComponent(ComponentType.BUTTON, "Download", 55));
+                alerts.add(new AlertComponent(ComponentType.BUTTON, JelloText.t("clickgui.music.alert.download", "Download"), 55));
                 this.showAlert(this.dependenciesAlert = new Alert(this, "music", true, "Dependencies.", alerts.toArray(new AlertComponent[0])));
 
                 this.dependenciesAlert.onPress(thread -> Client.getInstance().musicManager.installYtDlp());

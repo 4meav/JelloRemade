@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
@@ -22,46 +23,46 @@ public class Bind extends Command {
 	private static final String KEYBOARD = "key.keyboard.";
 
 	public Bind() {
-		super("bind", "Bind a module to a key");
+		super("bind", () -> JelloText.t("command.bind.desc", "Bind a module to a key"));
 		this.registerSubCommands("module", "key/none");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length == 0) {
-			CommandManager.runRunnable(() -> mc.gui.setScreen(new KeyboardHolder(Component.literal("Keybind Manager"))));
+			CommandManager.runRunnable(() -> mc.gui.setScreen(new KeyboardHolder(Component.literal(JelloText.t("command.bind.manager", "Keybind Manager")))));
 			return;
 		}
 		if (args.length > 2) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 
 		Module module = findModule(args[0].getArguments());
 		if (module == null) {
-			throw new CommandException("Module " + args[0].getArguments() + " not found");
+			throw new CommandException(JelloText.t("command.moduleNotFound", "Module {0} not found", args[0].getArguments()));
 		}
 		KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
 
 		if (args.length == 1) {
 			String key = keys.getKeybindFor(module);
 			executor.send(key == null
-					? module.getFormattedName() + " is not bound"
-					: module.getFormattedName() + " is bound to: " + displayName(key));
+					? JelloText.t("command.bind.notBound", "{0} is not bound", module.getFormattedName())
+					: JelloText.t("command.bind.boundTo", "{0} is bound to: {1}", module.getFormattedName(), displayName(key)));
 			return;
 		}
 
 		String typed = args[1].getArguments().toLowerCase(Locale.ROOT);
 		if (typed.equals("none")) {
 			keys.unbind(module);
-			executor.send("Keybind was reset for module " + module.getFormattedName());
+			executor.send(JelloText.t("command.bind.reset", "Keybind was reset for module {0}", module.getFormattedName()));
 			return;
 		}
 		String keyName = keyName(typed);
 		if (keyName == null) {
-			throw new CommandException("Key " + args[1].getArguments() + " not found");
+			throw new CommandException(JelloText.t("command.bind.keyNotFound", "Key {0} not found", args[1].getArguments()));
 		}
 		keys.bindModule(keyName, module);
-		executor.send("Key " + args[1].getArguments() + " was set for module " + module.getFormattedName());
+		executor.send(JelloText.t("command.bind.keySet", "Key {0} was set for module {1}", args[1].getArguments(), module.getFormattedName()));
 	}
 
 	/** {@code right_shift} → {@code key.keyboard.right.shift} (or the keypad key), or null if there is no such key. */

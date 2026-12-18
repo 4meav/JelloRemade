@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.multiplayer;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -95,9 +96,9 @@ final class VersionPicker {
 
     static String name(TargetVersion version) {
         if (version.isAutoDetect()) {
-            return "Auto-detect";
+            return JelloText.t("screens.multiplayer.version.auto", "Auto-detect");
         }
-        return version.isNative() ? version.name() + " · this game" : version.name();
+        return version.isNative() ? JelloText.t("screens.multiplayer.version.thisGame", "{0} · this game", version.name()) : version.name();
     }
 
     /** The list's rows: Auto-detect first, then the releases newest first. */
@@ -268,7 +269,7 @@ final class VersionPicker {
         if (ViaCompat.setTargetVersion(version)) {
             this.current = version;
         } else {
-            this.notice.accept(ViaCompat.modName() + " didn't take " + name(version));
+            this.notice.accept(JelloText.t("screens.multiplayer.version.didntTake", "{0} didn't take {1}", ViaCompat.modName(), name(version)));
         }
     }
 
@@ -277,6 +278,6 @@ final class VersionPicker {
         if (pin != null) {
             return pin.name();
         }
-        return current.isAutoDetect() ? "found when you join" : current.name();
+        return current.isAutoDetect() ? JelloText.t("screens.multiplayer.version.found", "found when you join") : current.name();
     }
 }

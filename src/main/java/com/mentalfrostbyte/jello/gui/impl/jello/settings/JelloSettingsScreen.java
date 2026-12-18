@@ -401,8 +401,8 @@ public class JelloSettingsScreen extends Screen {
         performance.rows.add(graphics);
         this.header(performance, JelloText.t("settings.performance.mods", "Speed-up mods"));
         for (PerformanceMods.Mod mod : PerformanceMods.Mod.values()) {
-            Row row = new Row(Kind.MOD, mod.title, PerformanceMods.switchable(mod) ? mod.description
-                    : JelloText.t("settings.performance.noSwitch", "{0}. It has no off switch.", mod.description));
+            Row row = new Row(Kind.MOD, mod.title, PerformanceMods.switchable(mod) ? mod.description()
+                    : JelloText.t("settings.performance.noSwitch", "{0}. It has no off switch.", mod.description()));
             row.mod = mod;
             if (PerformanceMods.switchable(mod)) {
                 row.get = () -> PerformanceMods.wanted(mod);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -89,7 +90,7 @@ public class AutoTrap extends BlockPlaceModule {
 
     @Override
     protected @Nullable String label(int wanted, int pending) {
-        return pending == 0 ? "AutoTrap · closed" : "AutoTrap · " + pending + " to place";
+        return pending == 0 ? JelloText.t("modtext.autotrap.closed", "AutoTrap · closed") : JelloText.t("modtext.autotrap.toPlace", "AutoTrap · {0} to place", pending);
     }
 
     @Override
@@ -105,7 +106,7 @@ public class AutoTrap extends BlockPlaceModule {
 
     /** "n left" for the crystal HUD. */
     public String status() {
-        return this.target == null ? "no target" : this.lastPending.size() + " left";
+        return this.target == null ? JelloText.t("modtext.autotrap.noTarget", "no target") : JelloText.t("modtext.autotrap.left", "{0} left", this.lastPending.size());
     }
 
     @EventTarget

@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 
@@ -19,28 +20,46 @@ import java.util.function.Supplier;
 public final class PaletteItem {
     /** Result groups, in the order they appear when scores tie. */
     public enum Kind {
-        QUICK("Quick answer", UxIcons.RETURN),
-        PLACE("Places", UxIcons.WAYPOINT),
-        PERSON("People", UxIcons.FRIEND),
-        PARTY("Party", UxIcons.FRIEND),
-        STUDIO("Studio", UxIcons.PLAY),
-        SERVER("Servers", UxIcons.LIST),
-        SCREEN("Screens", UxIcons.HUD),
-        ACTION("Actions", UxIcons.CHEVRON_RIGHT),
-        MODULE("Modules", UxIcons.MODULE),
-        SETTING("Settings", UxIcons.SETTING),
-        COMMAND("Commands", UxIcons.COMMAND),
-        FRIEND("Friends", UxIcons.FRIEND);
+        QUICK(UxIcons.RETURN),
+        PLACE(UxIcons.WAYPOINT),
+        PERSON(UxIcons.FRIEND),
+        PARTY(UxIcons.FRIEND),
+        STUDIO(UxIcons.PLAY),
+        SERVER(UxIcons.LIST),
+        SCREEN(UxIcons.HUD),
+        ACTION(UxIcons.CHEVRON_RIGHT),
+        MODULE(UxIcons.MODULE),
+        SETTING(UxIcons.SETTING),
+        COMMAND(UxIcons.COMMAND),
+        FRIEND(UxIcons.FRIEND);
 
-        public final String label;
-        /** The section header, drawn in capitals. */
-        public final String header;
         public final UxIcons icon;
 
-        Kind(String label, UxIcons icon) {
-            this.label = label;
-            this.header = label.toUpperCase(Locale.ROOT);
+        Kind(UxIcons icon) {
             this.icon = icon;
+        }
+
+        /** The group's name in the current language. */
+        public String label() {
+            return switch (this) {
+                case QUICK -> JelloText.t("spotlight.kind.quick", "Quick answer");
+                case PLACE -> JelloText.t("spotlight.kind.place", "Places");
+                case PERSON -> JelloText.t("spotlight.kind.person", "People");
+                case PARTY -> JelloText.t("spotlight.kind.party", "Party");
+                case STUDIO -> JelloText.t("spotlight.kind.studio", "Studio");
+                case SERVER -> JelloText.t("spotlight.kind.server", "Servers");
+                case SCREEN -> JelloText.t("spotlight.kind.screen", "Screens");
+                case ACTION -> JelloText.t("spotlight.kind.action", "Actions");
+                case MODULE -> JelloText.t("spotlight.kind.module", "Modules");
+                case SETTING -> JelloText.t("spotlight.kind.setting", "Settings");
+                case COMMAND -> JelloText.t("spotlight.kind.command", "Commands");
+                case FRIEND -> JelloText.t("spotlight.kind.friend", "Friends");
+            };
+        }
+
+        /** The section header, drawn in capitals. */
+        public String header() {
+            return this.label().toUpperCase(Locale.ROOT);
         }
     }
 
@@ -165,6 +184,14 @@ public final class PaletteItem {
 
     boolean isVisible() {
         return this.visible == null || this.visible.getAsBoolean();
+    }
+
+    /** Keeps the English title searchable when the shown one is translated (an alias at half weight). */
+    public PaletteItem english(String english) {
+        if (!english.equals(this.title)) {
+            this.alt = this.alt.isEmpty() ? english : this.alt + " " + english;
+        }
+        return this;
     }
 
     void prepare() {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -68,27 +69,34 @@ public final class PerformanceMods implements ClientModInitializer {
 
     /** One bundled mod: its id, how the page names it, the version and authors bundled, and its off switch if any. */
     public enum Mod {
-        SODIUM("sodium", "Sodium", "0.9.4+mc26.4", "JellySquid", "Draws the world much faster", null),
-        LITHIUM("lithium", "Lithium", "0.27.1+mc26.4", "JellySquid, 2No2Name", "Faster game logic in singleplayer",
+        SODIUM("sodium", "Sodium", "0.9.4+mc26.4", "JellySquid", null),
+        LITHIUM("lithium", "Lithium", "0.27.1+mc26.4", "JellySquid, 2No2Name",
                 new PropertiesSwitch("lithium.properties", PerformanceMods::lithiumGroups)),
-        FERRITECORE("ferritecore", "FerriteCore", "9.0.0", "malte0811", "Uses less memory",
+        FERRITECORE("ferritecore", "FerriteCore", "9.0.0", "malte0811",
                 new PropertiesSwitch("ferritecore.mixin.properties", () -> FERRITECORE_OPTIONS)),
-        IMMEDIATELYFAST("immediatelyfast", "ImmediatelyFast", "1.18.0+26.4", "RK_01", "Faster HUD, text and map drawing",
+        IMMEDIATELYFAST("immediatelyfast", "ImmediatelyFast", "1.18.0+26.4", "RK_01",
                 new JsonSwitch("immediatelyfast.json", IMMEDIATELYFAST_FEATURES));
 
         public final String id;
         public final String title;
         final String bundledVersion;
         final String bundledAuthors;
-        public final String description;
+        public String description() {
+            return switch (this) {
+                case SODIUM -> JelloText.t("settings.performance.mod.sodium", "Draws the world much faster");
+                case LITHIUM -> JelloText.t("settings.performance.mod.lithium", "Faster game logic in singleplayer");
+                case FERRITECORE -> JelloText.t("settings.performance.mod.ferritecore", "Uses less memory");
+                case IMMEDIATELYFAST -> JelloText.t("settings.performance.mod.immediatelyfast", "Faster HUD, text and map drawing");
+            };
+        }
+
         final @Nullable Switch off;
 
-        Mod(String id, String title, String bundledVersion, String bundledAuthors, String description, @Nullable Switch off) {
+        Mod(String id, String title, String bundledVersion, String bundledAuthors, @Nullable Switch off) {
             this.id = id;
             this.title = title;
             this.bundledVersion = bundledVersion;
             this.bundledAuthors = bundledAuthors;
-            this.description = description;
             this.off = off;
         }
     }

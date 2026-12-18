@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.play;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.studio.media.Library;
 import com.mentalfrostbyte.jello.studio.model.CameraPath;
@@ -245,12 +246,12 @@ public final class Director {
 		this.reloadPending = false;
 		String replay = this.replayAt(this.time);
 		if (replay == null) {
-			this.error = "This project has no clips";
+			this.error = JelloText.t("studio.play.noClips", "This project has no clips");
 			return;
 		}
 		Path file = Library.resolve(replay);
 		if (!Files.isRegularFile(file)) {
-			this.error = "The replay this clip was cut from is gone";
+			this.error = JelloText.t("studio.play.replayGone", "The replay this clip was cut from is gone");
 			return;
 		}
 		this.openReplay = replay;
@@ -264,7 +265,7 @@ public final class Director {
 		}
 		ReplayPlayback.Session s = ReplayPlayback.current();
 		if (s == null || !s.studio()) {
-			this.error = "The replay stopped";
+			this.error = JelloText.t("studio.export.replayStopped", "The replay stopped");
 			this.playing = false;
 			return;
 		}

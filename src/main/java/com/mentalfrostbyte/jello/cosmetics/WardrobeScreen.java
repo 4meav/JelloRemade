@@ -413,7 +413,7 @@ public final class WardrobeScreen extends Ui6Screen {
             if (state.clicked()) {
                 this.select(category.ordinal());
             }
-            ui.tooltip("slot " + i, state.hovered(), worn != null ? worn.name() : JelloText.t("wardrobe.pickOne", "Pick one"));
+            ui.tooltip("slot " + i, state.hovered(), worn != null ? worn.label() : JelloText.t("wardrobe.pickOne", "Pick one"));
             if (worn != null && (state.hovered() || ui.input.widget("off " + i, sx + box - 22.0F, sy - 8.0F, 22.0F, 22.0F, false).hovered())) {
                 float ox = sx + box - 11.0F;
                 float oy = sy + 3.0F;
@@ -506,8 +506,8 @@ public final class WardrobeScreen extends Ui6Screen {
         List<Tile> tiles = new ArrayList<>();
         if (current == CosmeticCategory.EMOTES) {
             for (Emote emote : Emote.values()) {
-                if (query.isEmpty() || emote.title.toLowerCase(Locale.ROOT).contains(query)) {
-                    tiles.add(new Tile(null, emote, emote.title));
+                if (query.isEmpty() || emote.label().toLowerCase(Locale.ROOT).contains(query)) {
+                    tiles.add(new Tile(null, emote, emote.label()));
                 }
             }
             return tiles;
@@ -516,8 +516,8 @@ public final class WardrobeScreen extends Ui6Screen {
             tiles.add(new Tile(null, null, JelloText.t("wardrobe.none", "None")));
         }
         for (Cosmetic cosmetic : Cosmetic.of(current)) {
-            if (query.isEmpty() || cosmetic.name().toLowerCase(Locale.ROOT).contains(query)) {
-                tiles.add(new Tile(cosmetic, null, cosmetic.name()));
+            if (query.isEmpty() || cosmetic.label().toLowerCase(Locale.ROOT).contains(query)) {
+                tiles.add(new Tile(cosmetic, null, cosmetic.label()));
             }
         }
         return tiles;

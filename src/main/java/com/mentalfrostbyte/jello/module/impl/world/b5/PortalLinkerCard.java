@@ -269,9 +269,9 @@ final class PortalLinkerCard extends JelloHudElement {
     /** The board's example, for the HUD editor. */
     private static PortalLinker.Shown sample() {
         BlockPos exit = new BlockPos(808, 70, -1200);
-        List<PortalLink.Known> known = List.of(new PortalLink.Known("Home gate", new BlockPos(812, 71, -1197)),
-                new PortalLink.Known("Portal to The Nether", new BlockPos(650, 64, -1060)),
-                new PortalLink.Known("Portal to The Nether", new BlockPos(760, 66, -1330)));
+        List<PortalLink.Known> known = List.of(new PortalLink.Known(JelloText.t("portallinker.sample.home", "Home gate"), new BlockPos(812, 71, -1197)),
+                new PortalLink.Known(JelloText.t("portallinker.sample.nether", "Portal to The Nether"), new BlockPos(650, 64, -1060)),
+                new PortalLink.Known(JelloText.t("portallinker.sample.nether", "Portal to The Nether"), new BlockPos(760, 66, -1330)));
         return new PortalLinker.Shown("nether", new BlockPos(101, 70, -150), Level.OVERWORLD, PortalLink.link(exit, false, known));
     }
 }

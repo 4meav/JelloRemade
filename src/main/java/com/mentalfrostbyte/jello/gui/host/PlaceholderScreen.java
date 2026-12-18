@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.host;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
@@ -48,10 +49,10 @@ public class PlaceholderScreen extends Screen {
             Button multiplayer;
             Button options;
             Button quit;
-            this.addToList(singleplayer = new Button(this, "singleplayer", x, y, buttonWidth, buttonHeight, ColorHelper.field27961, "Singleplayer"));
-            this.addToList(multiplayer = new Button(this, "multiplayer", x, y + 50, buttonWidth, buttonHeight, ColorHelper.field27961, "Multiplayer"));
-            this.addToList(options = new Button(this, "options", x, y + 100, buttonWidth, buttonHeight, ColorHelper.field27961, "Options"));
-            this.addToList(quit = new Button(this, "quit", x, y + 150, buttonWidth, buttonHeight, ColorHelper.field27961, "Quit"));
+            this.addToList(singleplayer = new Button(this, "singleplayer", x, y, buttonWidth, buttonHeight, ColorHelper.field27961, JelloText.t("screens.common.singleplayer", "Singleplayer")));
+            this.addToList(multiplayer = new Button(this, "multiplayer", x, y + 50, buttonWidth, buttonHeight, ColorHelper.field27961, JelloText.t("screens.common.multiplayer", "Multiplayer")));
+            this.addToList(options = new Button(this, "options", x, y + 100, buttonWidth, buttonHeight, ColorHelper.field27961, JelloText.t("screens.common.options", "Options")));
+            this.addToList(quit = new Button(this, "quit", x, y + 150, buttonWidth, buttonHeight, ColorHelper.field27961, JelloText.t("screens.common.quit", "Quit")));
             singleplayer.onClick((var0, var1) -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(SigmaScreenHost.current())));
             multiplayer.onClick((var0, var1) -> Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(SigmaScreenHost.current())));
             options.onClick((var0, var1) -> Minecraft.getInstance().gui.setScreen(new OptionsScreen(SigmaScreenHost.current(), Minecraft.getInstance().options)));
@@ -59,7 +60,7 @@ public class PlaceholderScreen extends Screen {
         } else {
             Button close;
             this.addToList(new Checkbox(this, "check", x, y, 40, 24));
-            this.addToList(close = new Button(this, "close", x, y + 50, buttonWidth, buttonHeight, ColorHelper.field27961, "Close"));
+            this.addToList(close = new Button(this, "close", x, y + 50, buttonWidth, buttonHeight, ColorHelper.field27961, JelloText.t("screens.common.close", "Close")));
             close.onClick((var0, var1) -> Minecraft.getInstance().gui.setScreen(null));
         }
     }

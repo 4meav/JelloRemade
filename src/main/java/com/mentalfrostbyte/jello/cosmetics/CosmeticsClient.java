@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
@@ -45,7 +46,8 @@ public final class CosmeticsClient implements ClientModInitializer {
             return InteractionResult.PASS;
         });
         EmoteWheel.register();
-        PaletteIndex.registerAction(() -> PaletteIndex.screen("open:wardrobe", "Wardrobe", "Capes, wings, hats, halos, pets and emotes",
+        PaletteIndex.registerAction(() -> PaletteIndex.screen("open:wardrobe", JelloText.t("wardrobe.title", "Wardrobe"),
+                JelloText.t("wardrobe.palette.sub", "Capes, wings, hats, halos, pets and emotes"),
                 UxIcons.FRIEND, WardrobeScreen::open));
     }
 

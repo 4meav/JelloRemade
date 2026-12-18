@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.preview;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.gui.InventoryPreview;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.NonNullList;
@@ -98,8 +99,8 @@ public final class Previews {
     public static PreviewContent enderChest() {
         EnderChestCache.Entry entry = EnderChestCache.current();
         if (entry == null) {
-            return PreviewContent.grid("Ender Chest", "not seen yet", EnderChestCache.emptySlots(), 9, ENDER_TEAL);
+            return PreviewContent.grid(JelloText.t("preview.enderChest", "Ender Chest"), JelloText.t("preview.notSeen", "not seen yet"), EnderChestCache.emptySlots(), 9, ENDER_TEAL);
         }
-        return PreviewContent.grid("Ender Chest", PreviewPanel.ago(entry.savedAt()), entry.slots(), 9, ENDER_TEAL);
+        return PreviewContent.grid(JelloText.t("preview.enderChest", "Ender Chest"), PreviewPanel.ago(entry.savedAt()), entry.slots(), 9, ENDER_TEAL);
     }
 }

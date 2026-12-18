@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
@@ -164,7 +165,7 @@ public class TargetCard extends Module {
             float max = preview ? 20.0F : Math.max(1.0F, this.maxHealth.get());
             float meters = preview ? 6.2F : this.distance.get();
             int armour = preview ? 15 : Math.round(this.armour.get());
-            String item = preview ? "Diamond Sword" : itemName(entity.getMainHandItem());
+            String item = preview ? JelloText.t("modtext.targetcard.sampleItem", "Diamond Sword") : itemName(entity.getMainHandItem());
 
             HudUx.panel(0.0F, 0.0F, W, H, 12.0F, alpha);
             HudUx.round(PAD, PAD, TILE, TILE, 9.0F, HudUx.alpha(TILE_BG, alpha));
@@ -196,7 +197,7 @@ public class TargetCard extends Module {
             heart(cursor + 5.0F, rowY + 7.5F, 9.0F, soft);
             cursor += 10.0F + 12.0F;
             if (armour > 0) {
-                String armourText = "Armour " + armour;
+                String armourText = JelloText.t("modtext.targetcard.armour", "Armour {0}", armour);
                 HudUx.text(HudUx.LIGHT14, cursor, rowY, armourText, soft);
                 cursor += HudUx.width(HudUx.LIGHT14, armourText) + 12.0F;
             }

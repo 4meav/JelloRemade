@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -115,13 +116,13 @@ public final class SkinServices {
     public static Remote playerSkin(String name) throws SkinException {
         String clean = name.strip();
         if (!clean.matches("[A-Za-z0-9_]{1,16}")) {
-            throw new SkinException("\"" + clean + "\" isn't a Minecraft name.");
+            throw new SkinException(JelloText.t("screens.skins.err.badName", "\"{0}\" isn't a Minecraft name.", clean));
         }
         Minecraft minecraft = Minecraft.getInstance();
         try {
             Optional<GameProfile> found = minecraft.services().profileResolver().fetchByName(clean);
             if (found.isEmpty()) {
-                throw new SkinException("No player is called " + clean + ".");
+                throw new SkinException(JelloText.t("screens.skins.err.noPlayer", "No player is called {0}.", clean));
             }
             GameProfile profile = found.get();
             ProfileResult full = minecraft.services().sessionService().fetchProfile(profile.id(), false);
@@ -129,14 +130,14 @@ public final class SkinServices {
             MinecraftProfileTexture skin = textures.skin();
             String shown = profile.name() == null || profile.name().isBlank() ? clean : profile.name();
             if (skin == null) {
-                throw new SkinException(shown + " uses a default skin, so there's nothing to copy.");
+                throw new SkinException(JelloText.t("screens.skins.err.defaultSkin", "{0} uses a default skin, so there's nothing to copy.", shown));
             }
             byte[] png = download(skin.getUrl());
             SkinLibrary.decode(png);
             return new Remote(shown, png, "slim".equals(skin.getMetadata("model")), hashOf(skin.getUrl()));
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not copy a player's skin: {}", e.toString());
-            throw new SkinException("Couldn't reach Minecraft's servers. Check your connection.");
+            throw new SkinException(JelloText.t("screens.skins.err.unreachable", "Couldn't reach Minecraft's servers. Check your connection."));
         }
     }
 
@@ -159,7 +160,7 @@ public final class SkinServices {
             body.write(png);
             body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new SkinException("That skin file couldn't be read.");
+            throw new SkinException(JelloText.t("screens.skins.err.fileRead", "That skin file couldn't be read."));
         }
 
         int status;
@@ -181,7 +182,7 @@ public final class SkinServices {
         } catch (IOException e) {
             // e names the host at most; never the request's headers.
             LOGGER.warn("Skin upload failed: {}", e.getClass().getSimpleName());
-            throw new SkinException("Couldn't reach Minecraft's servers. Check your connection.");
+            throw new SkinException(JelloText.t("screens.skins.err.unreachable", "Couldn't reach Minecraft's servers. Check your connection."));
         }
 
         if (status == 200 || status == 204) {
@@ -189,10 +190,10 @@ public final class SkinServices {
         }
         LOGGER.warn("Skin upload refused: HTTP {}", status);
         throw new SkinException(switch (status) {
-            case 401, 403 -> "Minecraft didn't accept this account's sign-in. Log in again from the Alt Manager.";
-            case 429 -> "Too many skin changes in a row. Wait a minute, then try again.";
-            case 400 -> "Minecraft rejected this skin file.";
-            default -> "Minecraft's skin service answered with error " + status + ". Try again later.";
+            case 401, 403 -> JelloText.t("screens.skins.err.signIn", "Minecraft didn't accept this account's sign-in. Log in again from the Alt Manager.");
+            case 429 -> JelloText.t("screens.skins.err.rate", "Too many skin changes in a row. Wait a minute, then try again.");
+            case 400 -> JelloText.t("screens.skins.err.rejected", "Minecraft rejected this skin file.");
+            default -> JelloText.t("screens.skins.err.service", "Minecraft's skin service answered with error {0}. Try again later.", status);
         });
     }
 

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -117,7 +118,7 @@ public class MiddleClickExtra extends Module {
         String name = pos.getX() + " " + pos.getY() + " " + pos.getZ();
         WaypointStore.current().add(Waypoint.create(name, pos, mc.level.dimension(), WaypointColors.GRAY.color,
                 WaypointIcons.PIN, Waypoint.Type.MANUAL));
-        MinecraftUtil.addChatMessage("Added waypoint \"" + name + "\"");
+        MinecraftUtil.addChatMessage(JelloText.t("modtext.middleclickextra.added", "Added waypoint \"{0}\"", name));
         return true;
     }
 

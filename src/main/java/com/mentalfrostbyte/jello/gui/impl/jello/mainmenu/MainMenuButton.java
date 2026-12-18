@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.image.types.SmallImage;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -35,7 +36,19 @@ public class MainMenuButton extends SmallImage {
 
     /** The words under the button while it is hovered. */
     protected String label() {
-        return this.getText() != null ? this.getText() : this.name;
+        if (this.getText() != null) {
+            return this.getText();
+        }
+
+        return switch (this.name) {
+            case "Singleplayer" -> JelloText.t("screens.common.singleplayer", "Singleplayer");
+            case "Multiplayer" -> JelloText.t("screens.common.multiplayer", "Multiplayer");
+            case "Realms" -> JelloText.t("screens.mainmenu.realms", "Realms");
+            case "Options" -> JelloText.t("screens.common.options", "Options");
+            case "Alt Manager" -> JelloText.t("screens.altmanager.title", "Alt Manager");
+            case "Jello Settings" -> JelloText.t("screens.mainmenu.settings", "Jello Settings");
+            default -> this.name;
+        };
     }
 
     /** How opaque the round icon is: below 1 for a button that is there but cannot do its job yet (Orbit). */

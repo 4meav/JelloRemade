@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -69,7 +70,7 @@ abstract class BlastAura extends Module {
         this.plan = null;
         this.target = null;
         this.labels.clear();
-        this.status = "off";
+        this.status = JelloText.t("modtext.blastaura.off", "off");
         super.onDisable();
     }
 
@@ -94,7 +95,7 @@ abstract class BlastAura extends Module {
         this.target = AutoTrap.pick(this.range() + 6.0, this.getStringSettingValueByName("Target"));
         this.plan = null;
         if (this.target == null) {
-            this.status = "no target";
+            this.status = JelloText.t("modtext.blastaura.noTarget", "no target");
             return;
         }
         if (this.cooldown > 0) {
@@ -103,7 +104,7 @@ abstract class BlastAura extends Module {
                 return;
             }
         }
-        this.status = "waiting";
+        this.status = JelloText.t("modtext.blastaura.waiting", "waiting");
         this.plan = this.plan(player, level, this.target);
         if (this.plan == null) {
             return;
@@ -139,7 +140,7 @@ abstract class BlastAura extends Module {
                     new CombatRender.Part(t.getName().getString(), CombatRender.WHITE),
                     new CombatRender.Part("  |  ", 0xFF8E949C),
                     new CombatRender.Part(String.format(Locale.ROOT, "-%.1f ", p.self()), CombatRender.ORANGE),
-                    new CombatRender.Part("you", CombatRender.WHITE));
+                    new CombatRender.Part(JelloText.t("modtext.blastaura.you", "you"), CombatRender.WHITE));
         }
     }
 

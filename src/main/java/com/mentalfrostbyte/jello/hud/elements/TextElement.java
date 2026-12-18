@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -48,7 +49,7 @@ public final class TextElement extends TextListElement {
 
     @Override
     public String displayName() {
-        return "Text";
+        return JelloText.t("hud.element.text", "Text");
     }
 
     /**
@@ -191,7 +192,7 @@ public final class TextElement extends TextListElement {
             }
             case "server" -> {
                 ServerData server = mc.getCurrentServer();
-                yield mc.isLocalServer() ? "Singleplayer" : server != null ? server.ip : "-";
+                yield mc.isLocalServer() ? JelloText.t("hud.text.singleplayer", "Singleplayer") : server != null ? server.ip : "-";
             }
             case "x" -> player != null ? String.valueOf(player.getBlockX()) : "-";
             case "y" -> player != null ? String.valueOf(player.getBlockY()) : "-";

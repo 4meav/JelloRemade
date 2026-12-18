@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -83,23 +84,23 @@ final class Drops {
         Block block = state.getBlock();
         ItemStack self = new ItemStack(block.asItem());
         if (!harvests) {
-            return new Result(ItemStack.EMPTY, "No drops", "wrong tool", true);
+            return new Result(ItemStack.EMPTY, JelloText.t("modtext.lookinfo.noDrops", "No drops"), JelloText.t("modtext.lookinfo.wrongTool", "wrong tool"), true);
         }
         if (silk && !self.isEmpty()) {
-            return new Result(self, "Drops 1 " + name(self), "Silk Touch", false);
+            return new Result(self, JelloText.t("modtext.lookinfo.dropsOne", "Drops 1 {0}", name(self)), JelloText.t("modtext.lookinfo.silkTouch", "Silk Touch"), false);
         }
         if (silkOnly(state)) {
-            return new Result(ItemStack.EMPTY, "No drops", "needs Silk Touch", false);
+            return new Result(ItemStack.EMPTY, JelloText.t("modtext.lookinfo.noDrops", "No drops"), JelloText.t("modtext.lookinfo.needsSilk", "needs Silk Touch"), false);
         }
 
         Rule rule = RULES.get(block);
         if (rule == null) {
-            return self.isEmpty() ? new Result(ItemStack.EMPTY, "No drops", "", false) : new Result(self, "Drops 1 " + name(self), "", false);
+            return self.isEmpty() ? new Result(ItemStack.EMPTY, JelloText.t("modtext.lookinfo.noDrops", "No drops"), "", false) : new Result(self, JelloText.t("modtext.lookinfo.dropsOne", "Drops 1 {0}", name(self)), "", false);
         }
 
         ItemStack item = new ItemStack(rule.item());
         String count = rule.min() == rule.max() ? String.valueOf(rule.min()) : rule.min() + "-" + rule.max();
-        String text = "Drops " + count + " " + name(item);
+        String text = JelloText.t("modtext.lookinfo.dropsMany", "Drops {0} {1}", count, name(item));
         if (fortune <= 0 || rule.fortune() == Fortune.NONE) {
             return new Result(item, text, "", false);
         }
@@ -111,7 +112,7 @@ final class Drops {
         if (rule.cap() > 0) {
             max = Math.min(max, rule.cap());
         }
-        return new Result(item, text, "Fortune " + roman(fortune) + " up to " + max, false);
+        return new Result(item, text, JelloText.t("modtext.lookinfo.fortune", "Fortune {0} up to {1}", roman(fortune), max), false);
     }
 
     private static String name(ItemStack stack) {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -33,30 +34,30 @@ public class Locate extends Command {
 	private static final Logger LOGGER = LogUtils.getLogger();
 
 	public Locate() {
-		super("locate", "Finds the nearest structures from the world seed");
+		super("locate", () -> JelloText.t("command.locate.desc", "Finds the nearest structures from the world seed"));
 		this.registerSubCommands("structure", "count");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length == 0) {
-			executor.send("Usage : .locate <structure> [count]");
+			executor.send(JelloText.t("command.locate.usage", "Usage : .locate <structure> [count]"));
 			executor.send(String.join(", ", StructureLocator.aliases()));
 			return;
 		}
 		OptionalLong seed = SeedStore.current();
 		if (seed.isEmpty()) {
-			throw new CommandException("No seed for this server. Use .seed <seed>");
+			throw new CommandException(JelloText.t("command.locate.noSeed", "No seed for this server. Use .seed <seed>"));
 		}
 		String query = args[0].getArguments();
 		int count = args.length > 1 && args[1].getCommandType() == CommandType.NUMBER ? Math.clamp(args[1].getInt(), 1, 10) : 3;
 		ResourceKey<Level> level = mc.level.dimension();
 		BlockPos from = mc.player.blockPosition();
-		executor.send("Locating " + query + "...");
+		executor.send(JelloText.t("command.locate.locating", "Locating {0}...", query));
 		locate(seed.getAsLong(), level, query, from, count).whenComplete((lines, error) -> mc.execute(() -> {
 			if (error != null) {
 				LOGGER.error(".locate {} failed", query, error);
-				MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " Could not locate " + query + ": " + error.getMessage());
+				MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + JelloText.t("command.locate.failed", "Could not locate {0}: {1}", query, error.getMessage()));
 				return;
 			}
 			for (int i = 0; i < lines.size(); i++) {
@@ -70,16 +71,16 @@ public class Locate extends Command {
 		return SeedWorld.preload().thenComposeAsync(ignored -> {
 			SeedWorld.Dimension dimension = SeedWorld.dimension(seed, level).orElse(null);
 			if (dimension == null) {
-				return CompletableFuture.completedFuture(List.of(Component.literal("No vanilla worldgen for " + level.identifier())));
+				return CompletableFuture.completedFuture(List.of(Component.literal(JelloText.t("command.locate.noWorldgen", "No vanilla worldgen for {0}", level.identifier()))));
 			}
 			List<Holder<Structure>> wanted = StructureLocator.resolve(dimension, query);
 			if (wanted.isEmpty()) {
-				return CompletableFuture.completedFuture(List.of(Component.literal("Unknown structure \"" + query + "\". Try: "
-						+ String.join(", ", StructureLocator.aliases()))));
+				return CompletableFuture.completedFuture(List.of(Component.literal(JelloText.t("command.locate.unknown", "Unknown structure \"{0}\". Try: {1}", query,
+						String.join(", ", StructureLocator.aliases())))));
 			}
 			return StructureLocator.locate(dimension, wanted, from, count).thenApply(found -> {
 				if (found.isEmpty()) {
-					return List.of(Component.literal("No " + query + " found in " + level.identifier().getPath() + " near you"));
+					return List.of(Component.literal(JelloText.t("command.locate.none", "No {0} found in {1} near you", query, level.identifier().getPath())));
 				}
 				return found.stream().map(result -> StructureLocator.describe(result, level)).toList();
 			});

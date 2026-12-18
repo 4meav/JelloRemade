@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import net.minecraft.client.Minecraft;
@@ -58,7 +59,7 @@ public class PotionStatus extends PvpHudModule {
 
     @Override
     protected List<Row> sampleRows() {
-        return List.of(Row.swatch(0xFF7CAFC6, "Speed II", "1:23"), Row.swatch(0xFFE49A3A, "Fire Resistance", "4:50"),
-                Row.swatch(0xFF932423, "Strength", "0:31"));
+        return List.of(Row.swatch(0xFF7CAFC6, JelloText.t("modtext.potionstatus.sampleSpeed", "Speed II"), "1:23"), Row.swatch(0xFFE49A3A, JelloText.t("modtext.potionstatus.sampleFire", "Fire Resistance"), "4:50"),
+                Row.swatch(0xFF932423, JelloText.t("modtext.potionstatus.sampleStrength", "Strength"), "0:31"));
     }
 }

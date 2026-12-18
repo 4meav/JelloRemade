@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -61,7 +62,7 @@ final class DamageNumberPainter {
         if (!burst) {
             return;
         }
-        CombatDraw.tracked(c, CombatDraw.bold(), "CRIT", x, y + size * 0.66F, 13.0F * k, 0.14F, color, true);
+        CombatDraw.tracked(c, CombatDraw.bold(), JelloText.t("modtext.damagenumbers.crit", "CRIT"), x, y + size * 0.66F, 13.0F * k, 0.14F, color, true);
     }
 
     private static void combo(Ui6Canvas c, Combo combo, float k) {

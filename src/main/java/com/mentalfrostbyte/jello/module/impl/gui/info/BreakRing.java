@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -50,7 +51,7 @@ final class BreakRing implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Break ring";
+        return JelloText.t("module.lookinfo.setting.break_ring", "Break ring");
     }
 
     @Override
@@ -165,7 +166,7 @@ final class BreakRing implements SigmaHudElement {
         }
 
         float y = cy + RADIUS + 10;
-        String name = preview ? "Iron Ore" : this.name;
+        String name = preview ? JelloText.t("modtext.lookinfo.sampleOre", "Iron Ore") : this.name;
         if (d > 0.5F) {
             int green = HudUx.alpha(HudUx.GREEN, a);
             InfoStyle.check(cx - 7, y + 2, 14, 1.8F, green);
@@ -177,7 +178,7 @@ final class BreakRing implements SigmaHudElement {
         String percent = Math.round(p * 100.0F) + "%";
         HudUx.tabular(HudUx.LIGHT18, cx - HudUx.tabularWidth(HudUx.LIGHT18, percent) / 2.0F, y, percent, HudUx.alpha(0xFFFFFFFF, a));
         y += HudUx.height(HudUx.LIGHT18) + 2;
-        String detail = name + "  ·  " + InfoStyle.seconds(preview ? 0.3F : this.secondsLeft) + " left";
+        String detail = name + "  ·  " + JelloText.t("modtext.lookinfo.left", "{0} left", InfoStyle.seconds(preview ? 0.3F : this.secondsLeft));
         HudUx.textCentered(HudUx.LIGHT14, cx, y, detail, HudUx.alpha(0xFFFFFFFF, 0.7F * a));
     }
 }

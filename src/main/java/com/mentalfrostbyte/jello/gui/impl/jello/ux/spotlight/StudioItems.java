@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.network.ui.Describe;
@@ -85,12 +86,13 @@ public final class StudioItems {
     private static PaletteItem save() {
         StudioPrefs prefs = StudioPrefs.get();
         boolean buffering = prefs.buffer;
-        String subtitle = !buffering ? "Instant replay  ·  the buffer is off"
-                : "Instant replay  ·  the buffer holds " + Math.round(InstantReplay.bufferedSeconds()) + " s now";
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.STUDIO, "studio:save", "Save last " + prefs.bufferSeconds + " s", subtitle,
+        String subtitle = !buffering ? JelloText.t("spotlight.studio.bufferOff", "Instant replay  ·  the buffer is off")
+                : JelloText.t("spotlight.studio.bufferHolds", "Instant replay  ·  the buffer holds {0} s now", Math.round(InstantReplay.bufferedSeconds()));
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.STUDIO, "studio:save", JelloText.t("spotlight.studio.saveLast", "Save last {0} s", prefs.bufferSeconds), subtitle,
                 UxIcons.PLAY);
         item.art = new PaletteItem.Art.Tile(RECORD_RED, UxIcons.STOP);
         item.alt = "instant replay save clip record studio buffer";
+        item.english("Save last " + prefs.bufferSeconds + " s");
         item.boost = 600;
         item.keywordBoost = 900;
         item.suggested = buffering;
@@ -102,12 +104,12 @@ public final class StudioItems {
             host.closeQuietly();
             StudioEntry.saveReplay();
         };
-        item.more.add(new PaletteItem.Action("Save now", UxIcons.CHECK, StudioEntry.saveKeyName(), item.run));
-        item.more.add(new PaletteItem.Action(buffering ? "Turn the buffer off" : "Turn the buffer on", UxIcons.POWER, "Tab", host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.studio.saveNow", "Save now"), UxIcons.CHECK, StudioEntry.saveKeyName(), item.run));
+        item.more.add(new PaletteItem.Action(buffering ? JelloText.t("spotlight.studio.bufferTurnOff", "Turn the buffer off") : JelloText.t("spotlight.studio.bufferTurnOn", "Turn the buffer on"), UxIcons.POWER, JelloText.t("spotlight.key.tab", "Tab"), host -> {
             toggleBuffer();
             host.rebuild();
         }));
-        item.more.add(new PaletteItem.Action("Studio settings", UxIcons.SETTING, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.studio.settings", "Studio settings"), UxIcons.SETTING, host -> {
             host.closeQuietly();
             StudioEntry.openSettings();
         }));
@@ -135,16 +137,16 @@ public final class StudioItems {
             host.closeQuietly();
             StudioEntry.openItem(found);
         };
-        item.more.add(new PaletteItem.Action(found.kind == Library.Kind.EXPORT ? "Open" : "Open in Studio", UxIcons.PLAY, "Return",
+        item.more.add(new PaletteItem.Action(found.kind == Library.Kind.EXPORT ? JelloText.t("spotlight.studio.open", "Open") : JelloText.t("spotlight.studio.openIn", "Open in Studio"), UxIcons.PLAY, JelloText.t("spotlight.key.return", "Return"),
                 item.run));
         if (found.kind != Library.Kind.EXPORT) {
-            item.more.add(new PaletteItem.Action("Export", UxIcons.GO, host -> {
+            item.more.add(new PaletteItem.Action(JelloText.t("spotlight.studio.export", "Export"), UxIcons.GO, host -> {
                 host.closeQuietly();
                 export(found);
             }));
         }
 
-        item.more.add(new PaletteItem.Action("Show in folder", UxIcons.LIST, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.studio.showInFolder", "Show in folder"), UxIcons.LIST, host -> {
             host.closeQuietly();
             Path folder = found.file.toAbsolutePath().getParent();
             if (folder != null) {
@@ -185,10 +187,11 @@ public final class StudioItems {
     }
 
     private static PaletteItem bufferSetting() {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:studio/replay-buffer", "Replay buffer",
-                "Keeps the last seconds, ready to save", UxIcons.SETTING);
-        item.path = new String[]{"Studio"};
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:studio/replay-buffer", JelloText.t("spotlight.studio.buffer.title", "Replay buffer"),
+                JelloText.t("spotlight.studio.buffer.detail", "Keeps the last seconds, ready to save"), UxIcons.SETTING);
+        item.path = new String[]{JelloText.t("spotlight.screen.studio", "Studio")};
         item.alt = "studio replay buffer instant replay";
+        item.english("Replay buffer");
         item.state = () -> StudioPrefs.get().buffer;
         item.tab = StudioItems::toggleBuffer;
         item.run = host -> {
@@ -200,10 +203,11 @@ public final class StudioItems {
     }
 
     private static PaletteItem lengthSetting() {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:studio/replay-length", "Replay length",
-                "How far back a save goes", UxIcons.SETTING);
-        item.path = new String[]{"Studio"};
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:studio/replay-length", JelloText.t("spotlight.studio.length.title", "Replay length"),
+                JelloText.t("spotlight.studio.length.detail", "How far back a save goes"), UxIcons.SETTING);
+        item.path = new String[]{JelloText.t("spotlight.screen.studio", "Studio")};
         item.alt = "studio replay length seconds buffer";
+        item.english("Replay length");
         item.right = () -> StudioPrefs.get().bufferSeconds + " s";
         item.run = host -> {
             host.closeQuietly();

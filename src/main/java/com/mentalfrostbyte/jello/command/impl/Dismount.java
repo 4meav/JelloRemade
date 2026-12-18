@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -25,21 +26,21 @@ public class Dismount extends Command {
 	private static int holdTicks;
 
 	public Dismount() {
-		super("dismount", "Leave the vehicle you are riding", "unmount");
+		super("dismount", () -> JelloText.t("command.dismount.desc", "Leave the vehicle you are riding"), "unmount");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length != 0) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		LocalPlayer player = mc.player;
 		if (player == null || mc.getConnection() == null) {
-			throw new CommandException("You are not in a world");
+			throw new CommandException(JelloText.t("command.notInWorld", "You are not in a world"));
 		}
 		Entity vehicle = player.getVehicle();
 		if (vehicle == null) {
-			throw new CommandException("You are not riding anything");
+			throw new CommandException(JelloText.t("command.dismount.notRiding", "You are not riding anything"));
 		}
 		Input input = player.input.keyPresses;
 		mc.getConnection().send(new ServerboundPlayerInputPacket(new Input(input.forward(), input.backward(), input.left(),
@@ -49,7 +50,7 @@ public class Dismount extends Command {
 			tickHooked = true;
 			ClientTickEvents.END_CLIENT_TICK.register(Dismount::tick);
 		}
-		executor.send("Dismounting from " + vehicle.getName().getString());
+		executor.send(JelloText.t("command.dismount.from", "Dismounting from {0}", vehicle.getName().getString()));
 	}
 
 	/** Once the server has dismounted us (or the hold ran out), re-sends the real input so the sneak is released. */

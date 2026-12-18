@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -36,15 +37,17 @@ public final class Chains {
             client.commandManager.register(new RoutineCommand());
         }
         PaletteIndex.registerAction(() -> W2Services.inWorld() && enabled()
-                ? PaletteIndex.action("chain:new", ChainRunner.get().isRunning() ? "Open the running chain" : "New chain",
-                "Chain Baritone jobs and what happens after them", UxIcons.GO, () -> ChainScreen.open(false))
+                ? PaletteIndex.action("chain:new", ChainRunner.get().isRunning()
+                ? JelloText.t("pathing.screen.chain.palette.open", "Open the running chain") : JelloText.t("pathing.screen.chain.palette.new", "New chain"),
+                JelloText.t("pathing.screen.chain.palette.newSub", "Chain Baritone jobs and what happens after them"), UxIcons.GO, () -> ChainScreen.open(false))
                 : null);
         PaletteIndex.registerAction(() -> {
             PathStatus status = PathingService.get().status();
             if (!status.isActive() || ChainRunner.get().isRunning() || !enabled()) {
                 return null;
             }
-            return PaletteIndex.action("chain:disconnect", "Disconnect when done", "After " + (status.goal() == null ? "this job" : status.goal()),
+            return PaletteIndex.action("chain:disconnect", JelloText.t("pathing.screen.chain.palette.disconnect", "Disconnect when done"),
+                    JelloText.t("pathing.screen.chain.palette.after", "After {0}", status.goal() == null ? JelloText.t("pathing.screen.chain.palette.thisJob", "this job") : status.goal()),
                     UxIcons.POWER, Chains::disconnectWhenDone);
         });
         PaletteIndex.registerAction(() -> {
@@ -52,12 +55,13 @@ public final class Chains {
             if (!status.isActive() || ChainRunner.get().isRunning() || !enabled()) {
                 return null;
             }
-            return PaletteIndex.action("chain:then", "Then...", "Add steps after " + (status.goal() == null ? "this job" : status.goal()),
+            return PaletteIndex.action("chain:then", JelloText.t("pathing.screen.chain.then", "Then..."),
+                    JelloText.t("pathing.screen.chain.palette.addAfter", "Add steps after {0}", status.goal() == null ? JelloText.t("pathing.screen.chain.palette.thisJob", "this job") : status.goal()),
                     UxIcons.PLUS, () -> ChainScreen.open(false));
         });
         PaletteIndex.registerAction(() -> ChainRunner.get().isRunning() && enabled()
-                ? PaletteIndex.action("chain:stop", "Stop chain", ChainRunner.get().progressLabel(), UxIcons.STOP,
-                () -> ChainRunner.get().cancel("Stopped", true))
+                ? PaletteIndex.action("chain:stop", JelloText.t("pathing.screen.chain.stop", "Stop chain"), ChainRunner.get().progressLabel(), UxIcons.STOP,
+                () -> ChainRunner.get().cancel(JelloText.t("pathing.screen.chain.stopped", "Stopped"), true))
                 : null);
         // one result per routine: a supplier each, looked up by position so new routines show without a restart
         for (int i = 0; i < 24; i++) {
@@ -72,9 +76,9 @@ public final class Chains {
             return null;
         }
         Routines.Routine routine = routines.get(index);
-        PaletteItem item = PaletteIndex.action("routine:" + routine.name(), "Run " + routine.name(), routine.sentence(), UxIcons.PLAY, () -> run(routine));
-        item.alt = "routine chain";
-        item.more.add(new PaletteItem.Action("Edit routine", UxIcons.EDIT, palette -> {
+        PaletteItem item = PaletteIndex.action("routine:" + routine.name(), JelloText.t("pathing.screen.chain.palette.run", "Run {0}", routine.name()), routine.sentence(), UxIcons.PLAY, () -> run(routine));
+        item.alt = JelloText.t("pathing.screen.chain.palette.alt", "routine chain");
+        item.more.add(new PaletteItem.Action(JelloText.t("pathing.screen.chain.palette.edit", "Edit routine"), UxIcons.EDIT, palette -> {
             palette.closeQuietly();
             ChainScreen.openRoutine(routine);
         }));
@@ -94,9 +98,9 @@ public final class Chains {
             return false;
         }
         if (armed) {
-            StatusPill.post(routine.trigger().kind().icon(), "Armed " + routine.name(), routine.trigger().phrase(), UxRender.ACCENT, 2600L);
+            StatusPill.post(routine.trigger().kind().icon(), JelloText.t("pathing.screen.chain.armed", "Armed {0}", routine.name()), routine.trigger().phrase(), UxRender.ACCENT, 2600L);
         } else {
-            StatusPill.post(UxIcons.PAUSE, routine.name() + " is off", "It runs only when you start it", UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L);
+            StatusPill.post(UxIcons.PAUSE, JelloText.t("pathing.screen.chain.isOff", "{0} is off", routine.name()), JelloText.t("pathing.screen.chain.runsOnlyStart", "It runs only when you start it"), UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L);
         }
         return true;
     }
@@ -105,7 +109,7 @@ public final class Chains {
     static void runTriggered(Routines.Routine routine, String reason) {
         String problem = ChainRunner.get().runTriggered(routine, reason);
         if (problem != null) {
-            StatusPill.post(UxIcons.ALERT, reason + ": can't run " + routine.name(), problem, UxRender.RED, 3600L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("pathing.screen.chain.triggeredCantRun", "{0}: can't run {1}", reason, routine.name()), problem, UxRender.RED, 3600L);
         }
     }
 
@@ -113,7 +117,7 @@ public final class Chains {
     public static void run(Routines.Routine routine) {
         String problem = ChainRunner.get().run(routine.name(), routine.steps());
         if (problem != null) {
-            StatusPill.post(UxIcons.ALERT, "Can't run " + routine.name(), problem, UxRender.RED, 3200L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("pathing.screen.chain.cantRun", "Can't run {0}", routine.name()), problem, UxRender.RED, 3200L);
         }
     }
 
@@ -121,9 +125,10 @@ public final class Chains {
     public static void disconnectWhenDone() {
         String problem = ChainRunner.get().attach(List.of(ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.SUCCESS)));
         if (problem != null) {
-            StatusPill.post(UxIcons.ALERT, "Can't add that", problem, UxRender.RED, 3200L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("pathing.screen.chain.cantAdd", "Can't add that"), problem, UxRender.RED, 3200L);
         } else {
-            StatusPill.post(UxIcons.POWER, "Disconnecting when done", "A 5 s countdown comes first", UxRender.ACCENT, 2600L);
+            StatusPill.post(UxIcons.POWER, JelloText.t("pathing.screen.chain.disconnectingWhenDone", "Disconnecting when done"),
+                    JelloText.t("pathing.screen.chain.countdownFirst", "A 5 s countdown comes first"), UxRender.ACCENT, 2600L);
         }
     }
 }

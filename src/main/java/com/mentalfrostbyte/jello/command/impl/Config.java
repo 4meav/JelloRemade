@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.managers.ProfileAutoSwitch;
@@ -40,7 +41,7 @@ public class Config extends SuggestingCommand {
 	private static final List<String> SUBCOMMANDS = List.of("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly", "code", "import");
 
 	public Config() {
-		super("config", "Manage configs", "configs", "profiles", "profile");
+		super("config", () -> JelloText.t("command.config.desc", "Manage configs"), "configs", "profiles", "profile");
 		this.registerSubCommands("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly", "code", "import");
 		// TODO(release-remove): the module presets dev harness (SIGMA_PROFILE_TEST, development launches only).
 		ProfileDevHarness.installIfRequested();
@@ -70,13 +71,13 @@ public class Config extends SuggestingCommand {
 	/** load, save, remove and list, as upstream. */
 	private void legacy(ProfileManager profiles, String action, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length > 2) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		String name = args.length == 2 ? args[1].getArguments().toLowerCase(Locale.ROOT) : null;
 		String noun = noun();
 
 		if (action.equals("list")) {
-			executor.send("§l" + profiles.getAllConfigs().size() + " " + noun + " :");
+			executor.send("§l" + JelloText.t("command.config.listHeader", "{0} {1} :", profiles.getAllConfigs().size(), noun));
 			for (Profile profile : profiles.getAllConfigs()) {
 				boolean current = profiles.getCurrentConfig() == profile;
 				if (Client.getInstance().clientMode != ClientMode.CLASSIC || !current) {
@@ -85,23 +86,23 @@ public class Config extends SuggestingCommand {
 			}
 		} else if (action.equals("load")) {
 			if (name == null) {
-				executor.send("Usage : .config load <name>");
+				executor.send(JelloText.t("command.config.usageLoad", "Usage : .config load <name>"));
 				return;
 			}
 			Profile profile = profiles.getConfigByName(name);
 			if (profile == null) {
-				executor.send(noun + " not found!");
+				executor.send(JelloText.t("command.config.notFoundBang", "{0} not found!", noun));
 			} else {
 				profiles.loadConfig(profile);
-				executor.send(noun + " was loaded!");
+				executor.send(JelloText.t("command.config.loaded", "{0} was loaded!", noun));
 			}
 		} else if (SAVE.contains(action)) {
 			if (name == null) {
-				executor.send("Usage : .config save <name>");
+				executor.send(JelloText.t("command.config.usageSave", "Usage : .config save <name>"));
 				return;
 			}
 			if (!ProfileManager.isValidName(name)) {
-				throw new CommandException("Not a valid " + noun.toLowerCase(Locale.ROOT) + " name");
+				throw new CommandException(JelloText.t("command.config.invalidName", "Not a valid {0} name", noun.toLowerCase(Locale.ROOT)));
 			}
 			Profile current = profiles.getCurrentConfig();
 			if (current != null) {
@@ -116,14 +117,16 @@ public class Config extends SuggestingCommand {
 			} else {
 				profiles.saveConfig(new Profile(name, Client.getInstance().moduleManager.writeModulesOver(null).deepCopy()));
 			}
-			executor.send("Saved " + noun);
+			executor.send(JelloText.t("command.config.saved", "Saved {0}", noun));
 		} else if (REMOVE.contains(action)) {
 			if (name == null) {
-				executor.send("Usage : .config remove <name>");
+				executor.send(JelloText.t("command.config.usageRemove", "Usage : .config remove <name>"));
 				return;
 			}
 			Profile profile = profiles.getConfigByName(name);
-			executor.send(profile != null && profiles.removeConfig(profile.profileName) ? "Removed " + noun : noun + " not found!");
+			executor.send(profile != null && profiles.removeConfig(profile.profileName)
+					? JelloText.t("command.config.removed", "Removed {0}", noun)
+					: JelloText.t("command.config.notFoundBang", "{0} not found!", noun));
 		} else {
 			throw new CommandException();
 		}
@@ -131,7 +134,7 @@ public class Config extends SuggestingCommand {
 
 	private void rename(ProfileManager profiles, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length != 3) {
-			throw new CommandException("Usage: .config rename <name> <new name>");
+			throw new CommandException(JelloText.t("command.config.usageRename", "Usage: .config rename <name> <new name>"));
 		}
 		Profile profile = find(profiles, args[1]);
 		String oldName = profile.profileName;
@@ -139,104 +142,106 @@ public class Config extends SuggestingCommand {
 		if (refused != null) {
 			throw new CommandException(refused);
 		}
-		executor.send("Renamed " + oldName + " to " + profile.profileName);
+		executor.send(JelloText.t("command.config.renamed", "Renamed {0} to {1}", oldName, profile.profileName));
 	}
 
 	private void copy(ProfileManager profiles, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length != 2) {
-			throw new CommandException("Usage: .config copy <name>");
+			throw new CommandException(JelloText.t("command.config.usageCopy", "Usage: .config copy <name>"));
 		}
 		Profile copy = profiles.duplicateConfig(find(profiles, args[1]));
-		executor.send("Copied to " + copy.profileName);
+		executor.send(JelloText.t("command.config.copied", "Copied to {0}", copy.profileName));
 	}
 
 	private void bind(ProfileManager profiles, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length < 2 || args.length > 3) {
-			throw new CommandException("Usage: .config bind <name> [key|none]");
+			throw new CommandException(JelloText.t("command.config.usageBind", "Usage: .config bind <name> [key|none]"));
 		}
 		Profile profile = find(profiles, args[1]);
 		KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
 		if (args.length == 2) {
 			String key = keys.getKeybindForProfile(profile.profileName);
-			executor.send(key == null ? profile.profileName + " is not bound" : profile.profileName + " is bound to: " + Bind.displayName(key));
+			executor.send(key == null
+					? JelloText.t("command.bind.notBound", "{0} is not bound", profile.profileName)
+					: JelloText.t("command.bind.boundTo", "{0} is bound to: {1}", profile.profileName, Bind.displayName(key)));
 			return;
 		}
 		String typed = args[2].getArguments().toLowerCase(Locale.ROOT);
 		if (typed.equals("none")) {
 			keys.unbindProfile(profile.profileName);
-			executor.send("Keybind was reset for " + profile.profileName);
+			executor.send(JelloText.t("command.config.bindReset", "Keybind was reset for {0}", profile.profileName));
 			return;
 		}
 		String keyName = Bind.keyName(typed);
 		if (keyName == null) {
-			throw new CommandException("Key " + args[2].getArguments() + " not found");
+			throw new CommandException(JelloText.t("command.bind.keyNotFound", "Key {0} not found", args[2].getArguments()));
 		}
 		keys.bindProfile(keyName, profile.profileName);
-		executor.send("Key " + args[2].getArguments() + " now switches to " + profile.profileName);
+		executor.send(JelloText.t("command.config.keySwitches", "Key {0} now switches to {1}", args[2].getArguments(), profile.profileName));
 	}
 
 	private void server(ProfileManager profiles, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length != 2 && args.length != 4) {
-			throw new CommandException("Usage: .config server <name> [add|remove <address|here>]");
+			throw new CommandException(JelloText.t("command.config.usageServer", "Usage: .config server <name> [add|remove <address|here>]"));
 		}
 		Profile profile = find(profiles, args[1]);
 		if (args.length == 2) {
 			executor.send(profile.servers.isEmpty()
-					? profile.profileName + " has no server rules"
-					: profile.profileName + " switches on: " + String.join(", ", profile.servers));
+					? JelloText.t("command.config.noRules", "{0} has no server rules", profile.profileName)
+					: JelloText.t("command.config.switchesOn", "{0} switches on: {1}", profile.profileName, String.join(", ", profile.servers)));
 			return;
 		}
 		String typed = args[3].getArguments();
 		if (typed.equalsIgnoreCase("here")) {
 			typed = ProfileAutoSwitch.target(mc);
 			if (typed == null) {
-				throw new CommandException("Not on a server or in a world");
+				throw new CommandException(JelloText.t("command.config.notOnServer", "Not on a server or in a world"));
 			}
 		}
 		String rule = ProfileRules.normalizeRule(typed);
 		if (rule == null) {
-			throw new CommandException("Not a server address: " + args[3].getArguments());
+			throw new CommandException(JelloText.t("command.config.notAddress", "Not a server address: {0}", args[3].getArguments()));
 		}
 		switch (args[2].getArguments().toLowerCase(Locale.ROOT)) {
 			case "add" -> {
 				if (!profile.servers.contains(rule)) {
 					profile.servers.add(rule);
 				}
-				executor.send(profile.profileName + " now switches on " + rule);
+				executor.send(JelloText.t("command.config.nowSwitchesOn", "{0} now switches on {1}", profile.profileName, rule));
 			}
 			case "remove", "delete" -> {
 				if (!profile.servers.remove(rule)) {
-					throw new CommandException(profile.profileName + " has no rule " + rule);
+					throw new CommandException(JelloText.t("command.config.noRule", "{0} has no rule {1}", profile.profileName, rule));
 				}
-				executor.send("Removed " + rule + " from " + profile.profileName);
+				executor.send(JelloText.t("command.config.ruleRemoved", "Removed {0} from {1}", rule, profile.profileName));
 			}
-			default -> throw new CommandException("Usage: .config server <name> [add|remove <address|here>]");
+			default -> throw new CommandException(JelloText.t("command.config.usageServer", "Usage: .config server <name> [add|remove <address|here>]"));
 		}
 		profiles.saveConfigFile(profile);
 	}
 
 	private void modulesOnly(ProfileManager profiles, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length < 2 || args.length > 3) {
-			throw new CommandException("Usage: .config modulesonly <name> [on|off]");
+			throw new CommandException(JelloText.t("command.config.usageModulesOnly", "Usage: .config modulesonly <name> [on|off]"));
 		}
 		Profile profile = find(profiles, args[1]);
 		if (args.length == 3) {
 			switch (args[2].getArguments().toLowerCase(Locale.ROOT)) {
 				case "on", "true" -> profile.modulesOnly = true;
 				case "off", "false" -> profile.modulesOnly = false;
-				default -> throw new CommandException("Usage: .config modulesonly <name> [on|off]");
+				default -> throw new CommandException(JelloText.t("command.config.usageModulesOnly", "Usage: .config modulesonly <name> [on|off]"));
 			}
 			profiles.saveConfigFile(profile);
 		}
-		executor.send(profile.profileName + (profile.modulesOnly
-				? " only turns modules on and off"
-				: " loads modules and their settings"));
+		executor.send(profile.modulesOnly
+				? JelloText.t("command.config.modulesOnlyOn", "{0} only turns modules on and off", profile.profileName)
+				: JelloText.t("command.config.modulesOnlyOff", "{0} loads modules and their settings", profile.profileName));
 	}
 
 	private static Profile find(ProfileManager profiles, ChatCommandArguments name) throws CommandException {
 		Profile profile = profiles.getConfigByName(name.getArguments());
 		if (profile == null) {
-			throw new CommandException(noun() + " " + name.getArguments() + " not found");
+			throw new CommandException(JelloText.t("command.config.notFound", "{0} {1} not found", noun(), name.getArguments()));
 		}
 		return profile;
 	}
@@ -274,6 +279,8 @@ public class Config extends SuggestingCommand {
 	}
 
 	private static String noun() {
-		return Client.getInstance().clientMode.isJello() ? "Profile" : "Config";
+		return Client.getInstance().clientMode.isJello()
+				? JelloText.t("command.config.nounProfile", "Profile")
+				: JelloText.t("command.config.nounConfig", "Config");
 	}
 }

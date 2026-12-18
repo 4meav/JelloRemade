@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mojang.logging.LogUtils;
@@ -176,11 +177,12 @@ public final class Triggers {
     private static @Nullable String condition(ChainTrigger trigger, LocalPlayer player, boolean latched) {
         return switch (trigger.kind()) {
             case MANUAL, EVERY -> null;
-            case INVENTORY_FULL -> backpackFull(player.getInventory()) ? "Inventory full" : null;
-            case HEALTH_BELOW -> !player.isDeadOrDying() && player.getHealth() < trigger.amount() ? "Health below " + trigger.amount() : null;
+            case INVENTORY_FULL -> backpackFull(player.getInventory()) ? JelloText.t("pathing.screen.chain.trigger.inventoryFull", "Inventory full") : null;
+            case HEALTH_BELOW -> !player.isDeadOrDying() && player.getHealth() < trigger.amount()
+                    ? JelloText.t("pathing.screen.chain.trigger.healthBelowN", "Health below {0}", trigger.amount()) : null;
             case PLAYER_NEARBY -> {
                 Player near = nearestStranger(player, trigger.amount() + (latched ? PLAYER_HYSTERESIS : 0));
-                yield near == null ? null : near.getName().getString() + " nearby";
+                yield near == null ? null : JelloText.t("pathing.screen.chain.trigger.nearby", "{0} nearby", near.getName().getString());
             }
         };
     }

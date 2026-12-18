@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
@@ -203,11 +204,11 @@ public final class StatusPill implements SigmaHudElement {
         if (changes == 1 && changed != null) {
             boolean on = changed.isEnabled();
             routeToggle(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.MODULE,
-                            changed.getName(), on ? "Enabled" : "Disabled")
+                            changed.getName(), on ? JelloText.t("pill.module.enabled", "Enabled") : JelloText.t("pill.module.disabled", "Disabled"))
                     .pill(UxIcons.POWER, on ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 1800L).toastMs(1800));
         } else if (changes > 1) {
             routeToggle(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.MODULE,
-                            changes + " modules changed", null)
+                            JelloText.t("pill.module.changed", "{0} modules changed", changes), null)
                     .pill(UxIcons.POWER, UxRender.ACCENT, 1800L).toastMs(1800));
         }
     }
@@ -326,10 +327,10 @@ public final class StatusPill implements SigmaHudElement {
         if (r == null) {
             return null;
         }
-        String goal = r.goal() == null ? "destination" : r.goal();
+        String goal = r.goal() == null ? JelloText.t("pill.destination", "destination") : r.goal();
         return r.state() == PathStatus.State.ARRIVED
-                ? new Popup(UxIcons.CHECK, "Arrived", goal, UxRender.GREEN, RESULT_MS)
-                : new Popup(UxIcons.ALERT, "Path failed", r.message() != null ? r.message() : goal, UxRender.RED, RESULT_MS);
+                ? new Popup(UxIcons.CHECK, JelloText.t("pill.arrived", "Arrived"), goal, UxRender.GREEN, RESULT_MS)
+                : new Popup(UxIcons.ALERT, JelloText.t("pill.pathFailed", "Path failed"), r.message() != null ? r.message() : goal, UxRender.RED, RESULT_MS);
     }
 
     // =====================================================================================================
@@ -343,7 +344,7 @@ public final class StatusPill implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Status pill";
+        return JelloText.t("pill.statusPill", "Status pill");
     }
 
     @Override
@@ -491,18 +492,18 @@ public final class StatusPill implements SigmaHudElement {
         float tx = x + 68;
         float buttons = 2 * 32 + 8 + 16;
         int maxW = (int) (w - 68 - buttons);
-        String goal = s.goal() == null || s.goal().isEmpty() ? "destination" : s.goal();
-        String head = job ? (paused ? "Paused: " + goal : goal) : switch (s.state()) {
-            case PLANNING -> "Finding a route to " + goal;
-            case PAUSED -> "Paused: " + goal;
-            case PORTAL_TRANSIT -> "Through the portal to " + goal;
-            case GUIDING -> "Guiding to " + goal;
-            default -> "Going to " + goal;
+        String goal = s.goal() == null || s.goal().isEmpty() ? JelloText.t("pill.destination", "destination") : s.goal();
+        String head = job ? (paused ? JelloText.t("pill.paused", "Paused: {0}", goal) : goal) : switch (s.state()) {
+            case PLANNING -> JelloText.t("pill.finding", "Finding a route to {0}", goal);
+            case PAUSED -> JelloText.t("pill.paused", "Paused: {0}", goal);
+            case PORTAL_TRANSIT -> JelloText.t("pill.portal", "Through the portal to {0}", goal);
+            case GUIDING -> JelloText.t("pill.guiding", "Guiding to {0}", goal);
+            default -> JelloText.t("pill.going", "Going to {0}", goal);
         };
         if (job) {
             // a build counts blocks; other jobs show the ETA when Baritone has one, else just the phrase
-            String detail = build != null ? build.correct() + " of " + build.total() + " blocks"
-                    : s.etaTicks() >= 0 ? W2Services.formatEta(s.etaTicks()) + " left" : null;
+            String detail = build != null ? JelloText.t("pill.buildBlocks", "{0} of {1} blocks", build.correct(), build.total())
+                    : s.etaTicks() >= 0 ? JelloText.t("pill.etaLeft", "{0} left", W2Services.formatEta(s.etaTicks())) : null;
             if (ChainRunner.get().isRunning()) {
                 detail = detail == null ? ChainRunner.get().progressLabel() : detail + "  ·  " + ChainRunner.get().progressLabel();
             }
@@ -558,7 +559,7 @@ public final class StatusPill implements SigmaHudElement {
         float tx = x + 64;
         int maxW = (int) (w - 64 - 16 - 40);
         ChainRunner.Slot next = chain.next();
-        String detail = chain.progressLabel() + (next != null ? "  ·  then " + lower(next.phrase()) : "");
+        String detail = chain.progressLabel() + (next != null ? JelloText.t("pill.then", "  ·  then {0}", lower(next.phrase())) : "");
         fit(c, 18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
         fit(c, 14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
         this.button(c, x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
@@ -578,10 +579,10 @@ public final class StatusPill implements SigmaHudElement {
         (kind != null ? kind.icon() : UxIcons.PLAY).draw(c, x + 30, cy, 16, alpha(UxRender.mix(color, UxRender.WHITE, 0.35F), a));
         float tx = x + 58;
         int maxW = (int) (w - 58 - 16 - 40);
-        String name = chain.name() != null ? chain.name() : "a routine";
+        String name = chain.name() != null ? chain.name() : JelloText.t("pill.routine", "a routine");
         java.util.List<com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep> steps = new java.util.ArrayList<>();
         chain.slots().forEach(slot -> steps.add(slot.step));
-        fit(c, 18, tx, cy - 18, reason + "  ·  running " + name, maxW, alpha(UxRender.WHITE, a));
+        fit(c, 18, tx, cy - 18, JelloText.t("pill.running", "{0}  ·  running {1}", reason, name), maxW, alpha(UxRender.WHITE, a));
         fit(c, 14, tx, cy + 2, Routines.sentence(steps), maxW, alpha(UxRender.WHITE, 0.6F * a));
         this.button(c, x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
     }
@@ -596,15 +597,15 @@ public final class StatusPill implements SigmaHudElement {
         arc(c, ringX, cy, 20, 3.5F, 0, 360 * left, alpha(UxRender.mix(UxRender.RED, UxRender.ORANGE, left), a));
         String number = String.valueOf(chain.countdownLeft());
         centred(c, 20, ringX, cy - height(20) / 2.0F, number, alpha(UxRender.WHITE, a));
-        float cancelW = width("Cancel", 14) + 30;
+        float cancelW = width(JelloText.t("pill.cancel", "Cancel"), 14) + 30;
         float bx = x + w - 16 - cancelW;
         float tx = x + 68;
         int maxW = (int) (bx - tx - 10);
         fit(c, 18, tx, cy - 19, chain.countdownTitle(), maxW, alpha(UxRender.WHITE, a));
-        fit(c, 14, tx, cy + 2, "Move or press Cancel to stay", maxW, alpha(UxRender.WHITE, 0.6F * a));
+        fit(c, 14, tx, cy + 2, JelloText.t("pill.cancelHint", "Move or press Cancel to stay"), maxW, alpha(UxRender.WHITE, 0.6F * a));
         boolean hover = this.hover(bx, cy - 15, cancelW, 30);
         c.roundRect(bx, cy - 15, cancelW, 30, 15, alpha(UxRender.WHITE, (hover ? 1.0F : 0.92F) * a));
-        centred(c, 14, bx + cancelW / 2, cy - height(14) / 2.0F, "Cancel", alpha(UxRender.DARK, a));
+        centred(c, 14, bx + cancelW / 2, cy - height(14) / 2.0F, JelloText.t("pill.cancel", "Cancel"), alpha(UxRender.DARK, a));
     }
 
     private static String lower(String text) {
@@ -635,8 +636,8 @@ public final class StatusPill implements SigmaHudElement {
         float tx = x + 9 + art + 10;
         float barsW = spotify != null ? 22 : BARS * 5;
         int maxW = (int) (w - (tx - x) - barsW - 26);
-        String title = preview ? "Status pill" : src.title();
-        String artist = preview ? "Paths, music and events show here" : src.artist();
+        String title = preview ? JelloText.t("pill.statusPill", "Status pill") : src.title();
+        String artist = preview ? JelloText.t("pill.previewHint", "Paths, music and events show here") : src.artist();
         if (spotify != null) {
             spotify.seen();
             String[] lines = spotify.pillLines();
@@ -730,7 +731,7 @@ public final class StatusPill implements SigmaHudElement {
                 boolean chained = ChainRunner.get().isRunning();
                 W2Services.stopPathing();
                 if (!chained) {
-                    post(UxIcons.STOP, "Stopped", null, UxRender.RED, 1500L);
+                    post(UxIcons.STOP, JelloText.t("pill.stopped", "Stopped"), null, UxRender.RED, 1500L);
                 }
                 return true;
             }
@@ -745,7 +746,7 @@ public final class StatusPill implements SigmaHudElement {
             return true;
         }
         if (this.kind == Kind.COUNTDOWN) {
-            float cancelW = width("Cancel", 14) + 30;
+            float cancelW = width(JelloText.t("pill.cancel", "Cancel"), 14) + 30;
             if (this.hover(this.pillX + this.pillW - 16 - cancelW, this.pillH / 2.0F - 15, cancelW, 30)) {
                 ChainRunner.get().cancelCountdown();
             }

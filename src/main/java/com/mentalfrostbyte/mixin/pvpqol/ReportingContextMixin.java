@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.pvpqol;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.player.qol.SmartDisconnect;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -49,9 +50,9 @@ abstract class ReportingContextMixin {
                         minecraft.gui.setScreen(lastScreen);
                     }
                 },
-                Component.literal("Disconnect?"),
-                Component.literal("Leave the current world or server?"),
-                Component.literal("Disconnect"),
-                Component.literal("Cancel")));
+                Component.literal(JelloText.t("mixin.disconnect.title", "Disconnect?")),
+                Component.literal(JelloText.t("mixin.disconnect.body", "Leave the current world or server?")),
+                Component.literal(JelloText.t("mixin.disconnect.yes", "Disconnect")),
+                Component.literal(JelloText.t("mixin.disconnect.cancel", "Cancel"))));
     }
 }

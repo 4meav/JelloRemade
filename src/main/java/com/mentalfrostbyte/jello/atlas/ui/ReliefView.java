@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
@@ -29,10 +30,15 @@ final class ReliefView extends View {
     });
     private static final float PITCH = 52;
     /** Sun presets: name, where it shines from (x, z), degrees above the horizon, what the panel says. */
-    private static final String[] SUN_NAMES = {"Morning", "Noon", "Dusk"};
+    private static String[] sunNames() {
+        return new String[] {JelloText.t("atlas.relief.sunMorning", "Morning"), JelloText.t("atlas.relief.sunNoon", "Noon"), JelloText.t("atlas.relief.sunDusk", "Dusk")};
+    }
     private static final double[] SUN_AZIMUTH = {112.5, 180, 247.5};
     private static final double[] SUN_ELEVATION = {22, 66, 24};
-    private static final String[] SUN_FROM = {"from the east-southeast", "from the south", "from the west-southwest"};
+    private static String[] sunFrom() {
+        return new String[] {JelloText.t("atlas.relief.fromESE", "from the east-southeast"), JelloText.t("atlas.relief.fromS", "from the south"),
+                JelloText.t("atlas.relief.fromWSW", "from the west-southwest")};
+    }
 
     private float yaw;
     private float pitch = PITCH;
@@ -58,7 +64,7 @@ final class ReliefView extends View {
 
     @Override
     String subtitle() {
-        return com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(this.screen.dim) + " · 3D relief";
+        return com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(this.screen.dim) + " · " + JelloText.t("atlas.relief.relief3d", "3D relief");
     }
 
     @Override
@@ -159,7 +165,7 @@ final class ReliefView extends View {
     @Override
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
-        SideParts.title(p, x, y, "Relief", "Real heights", Style.accent(0.12F), Style.accentText());
+        SideParts.title(p, x, y, JelloText.t("atlas.relief.title", "Relief"), JelloText.t("atlas.relief.subtitle", "Real heights"), Style.accent(0.12F), Style.accentText());
         ReliefField field = this.field;
         float boxY = y + 66;
         p.round(x + 20, boxY, w - 41, 132, 12, Style.voidColor());
@@ -171,7 +177,7 @@ final class ReliefView extends View {
         p.round(x + 27, boxY + 116, w - 55, 10, 5, Style.card(0.4F));
         p.gradientAcross(x + 29, boxY + 118, w - 59, 6, 0xFF000000, 0xFFFFFFFF);
 
-        p.mid("Height exaggeration", x + 20, y + 221, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.relief.exaggeration", "Height exaggeration"), x + 20, y + 221, 13, Style.ink(), Paint.Weight.LIGHT);
         p.mid("×" + String.format(java.util.Locale.ROOT, "%.1f", settings.exaggeration), x + w - 21, y + 221, 13, Style.ink(),
                 Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
         this.screen.widgets.slider(p, "exaggeration", x + 20, y + 238, w - 41, (settings.exaggeration - 0.5F) / 2.5F,
@@ -180,16 +186,16 @@ final class ReliefView extends View {
         int sun = this.sunIndex();
         SideParts.rowBackground(this.screen, p, "sun", x, y + 252, w, 26, false);
         p.icon("sun", x + 20, y + 258, 14, Style.ink());
-        p.mid("Sun", x + 44, y + 265, 13, Style.ink(), Paint.Weight.LIGHT);
-        p.mid(SUN_NAMES[sun] + " · " + SUN_FROM[sun], x + w - 21, y + 265, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(JelloText.t("atlas.relief.sun", "Sun"), x + 44, y + 265, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(sunNames()[sun] + " · " + sunFrom()[sun], x + w - 21, y + 265, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         this.screen.hits.add("sun", x, y + 252, w, 26).click(() -> settings.sun = new float[] {0.5F, 0.82F, 0.15F}[sun]);
 
-        this.check(p, "shadows", x + 20, y + 293, "Cast shadows", settings.shadows, () -> settings.shadows = !settings.shadows);
-        this.check(p, "water", x + 196, y + 293, "Water", settings.water, () -> settings.water = !settings.water);
-        this.check(p, "contours", x + 20, y + 324, "Contour lines", settings.contours, () -> settings.contours = !settings.contours);
-        this.check(p, "labels", x + 192, y + 324, "Labels", settings.reliefLabels, () -> settings.reliefLabels = !settings.reliefLabels);
+        this.check(p, "shadows", x + 20, y + 293, JelloText.t("atlas.relief.shadows", "Cast shadows"), settings.shadows, () -> settings.shadows = !settings.shadows);
+        this.check(p, "water", x + 196, y + 293, JelloText.t("atlas.relief.water", "Water"), settings.water, () -> settings.water = !settings.water);
+        this.check(p, "contours", x + 20, y + 324, JelloText.t("atlas.relief.contours", "Contour lines"), settings.contours, () -> settings.contours = !settings.contours);
+        this.check(p, "labels", x + 192, y + 324, JelloText.t("atlas.relief.labels", "Labels"), settings.reliefLabels, () -> settings.reliefLabels = !settings.reliefLabels);
 
-        this.screen.widgets.section(p, "Peaks and lookouts", x + 20, y + 354);
+        this.screen.widgets.section(p, JelloText.t("atlas.relief.peaks", "Peaks and lookouts"), x + 20, y + 354);
         float at = y + 365;
         for (Peak peak : this.peaks(field)) {
             if (at + 38 > y + h - 55) {
@@ -217,7 +223,7 @@ final class ReliefView extends View {
         }
         for (int n = 0; n < field.height.length; n++) {
             if (field.known[n] && field.height[n] == field.maxY) {
-                out.add(new Peak("Summit", field.x0 + n % field.width * field.cell, Math.round(field.maxY) + 1,
+                out.add(new Peak(JelloText.t("atlas.relief.summit", "Summit"), field.x0 + n % field.width * field.cell, Math.round(field.maxY) + 1,
                         field.z0 + n / field.width * field.cell, Style.accentMuted(), "mapfold"));
                 break;
             }
@@ -337,7 +343,7 @@ final class ReliefView extends View {
             this.pins(p, field, camera);
             p.pop();
         } else {
-            p.mid(this.screen.store() == null ? "Nothing explored yet" : "Raising the terrain…", x + w / 2, y + h / 2, 16,
+            p.mid(this.screen.store() == null ? JelloText.t("atlas.footer.nothing", "Nothing explored yet") : JelloText.t("atlas.relief.raising", "Raising the terrain…"), x + w / 2, y + h / 2, 16,
                     Style.onDark(0.8F), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
         }
         this.overlay(p, x, y, w, h);
@@ -556,17 +562,17 @@ final class ReliefView extends View {
     }
 
     private void overlay(Paint p, float x, float y, float w, float h) {
-        float lead = p.textWidth("3D relief", 13, Paint.Weight.MEDIUM);
-        String rest = "· drag to orbit · scroll to zoom";
+        float lead = p.textWidth(JelloText.t("atlas.relief.relief3d", "3D relief"), 13, Paint.Weight.MEDIUM);
+        String rest = JelloText.t("atlas.relief.hint", "· drag to orbit · scroll to zoom");
         float total = 34 + lead + 7 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         p.round(x + 16, y + 16, total, 30, 15, Style.darkFill(0.7F), 1, Style.onDark(0.2F));
         p.icon("cube", x + 29, y + 24, 14, Style.onAccent(), 2);
-        p.mid("3D relief", x + 50, y + 31, 13, Style.onAccent(), Paint.Weight.MEDIUM);
+        p.mid(JelloText.t("atlas.relief.relief3d", "3D relief"), x + 50, y + 31, 13, Style.onAccent(), Paint.Weight.MEDIUM);
         p.mid(rest, x + 57 + lead, y + 31, 13, Style.onDark(0.85F), Paint.Weight.LIGHT);
 
         int sun = this.sunIndex();
-        String left = "Pitch " + Math.round(this.pitch) + "° · Yaw " + Math.round((this.yaw % 360 + 360) % 360) + "°";
-        String right = "Sun " + Math.round(SUN_ELEVATION[sun]) + "° above the horizon";
+        String left = JelloText.t("atlas.relief.pitchYaw", "Pitch {0}° · Yaw {1}°", Math.round(this.pitch), Math.round((this.yaw % 360 + 360) % 360));
+        String right = JelloText.t("atlas.relief.sunAbove", "Sun {0}° above the horizon", Math.round(SUN_ELEVATION[sun]));
         float lw = p.textWidth(left, 13, Paint.Weight.LIGHT);
         float rw = p.textWidth(right, 13, Paint.Weight.LIGHT);
         this.screen.widgets.pill(p, x + 16, y + h - 44, lw + rw + 43, 28);

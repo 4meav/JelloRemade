@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -58,7 +59,7 @@ public class AntiVanish extends Module {
 			}
 			for (ClientboundPlayerInfoUpdatePacket.Entry entry : packet.entries()) {
 				if (connection.getPlayerInfo(entry.profileId()) == null && this.vanished.add(entry.profileId())) {
-					notify("Vanished Warning", "A player is vanished !");
+					notify(JelloText.t("modtext.antivanish.vanishedTitle", "Vanished Warning"), JelloText.t("modtext.antivanish.vanished", "A player is vanished !"));
 				}
 			}
 		});
@@ -74,7 +75,7 @@ public class AntiVanish extends Module {
 			PlayerInfo info = connection.getPlayerInfo(iterator.next());
 			if (info != null) {
 				iterator.remove();
-				notify("Vanish Warning", info.getProfile().name() + " is no longer Vanished.");
+				notify(JelloText.t("modtext.antivanish.backTitle", "Vanish Warning"), JelloText.t("modtext.antivanish.back", "{0} is no longer Vanished.", info.getProfile().name()));
 			}
 		}
 	}

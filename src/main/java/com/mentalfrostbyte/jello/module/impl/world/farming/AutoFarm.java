@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.world.farming;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.farming.dev.FarmDevCheck;
@@ -564,7 +565,7 @@ public class AutoFarm extends Module {
         this.baritoneFarming = pathing.farm(radius) || pathing.executeCommand("farm " + radius);
         if (!this.baritoneFarming) {
             String reason = pathing.unavailableReason();
-            Client.getInstance().notificationManager.send("AutoFarm", reason != null ? reason : "Baritone could not start farming");
+            Client.getInstance().notificationManager.send("AutoFarm", reason != null ? reason : JelloText.t("modtext.autofarm.baritoneFailed", "Baritone could not start farming"));
             this.mode.setCurrentValue("Jello");
         }
     }

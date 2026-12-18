@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.baritone;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import baritone.api.Settings;
 import com.mentalfrostbyte.jello.pathing.impl.PathingNotifier;
 import net.minecraft.ChatFormatting;
@@ -68,7 +69,7 @@ final class BaritoneChatRouter {
         }
         this.lastMessage = text;
         this.lastMessageAt = now;
-        PathingNotifier.send(isError(message) ? "Baritone error" : "Baritone", text);
+        PathingNotifier.send(isError(message) ? PathingNotifier.baritoneErrorTitle() : "Baritone", text);
     }
 
     /** Baritone prefixes "[Baritone] " (or a message tag); the notification title already says it. */

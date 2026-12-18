@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -201,7 +202,7 @@ public class TabGUI extends Module {
             }
 
             Ui6Font font = HudLook.text();
-            c.text(font, var8.toString(), var1 + 11 + this.field23773.get(var8),
+            c.text(font, ModuleText.category(var8), var1 + 11 + this.field23773.get(var8),
                     var2 + this.field23778 / 2 - (int) (font.lineHeight(20, HudLook.unit()) / 2) + 2 + var6 * this.field23778, 20,
                     HudLook.color("tabgui.category", 0xFFFFFFFF));
             var6++;

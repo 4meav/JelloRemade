@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -132,11 +133,11 @@ public class DebugLineList extends Element {
             // side
             GuiUx.round(this.xA + this.widthA - PILL, middle - 9.0F, PILL, 18.0F, six ? 9.0F : 4.0F,
                     RenderUtil2.applyAlpha(ink, 0.12F * partialTicks));
-            GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - PILL / 2.0F, middle, line.right() ? "Right" : "Left",
+            GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - PILL / 2.0F, middle, line.right() ? JelloText.t("screens.debugLines.right", "Right") : JelloText.t("screens.debugLines.left", "Left"),
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.7F * partialTicks),
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
         }
-        GuiUx.text(ResourceRegistry.JelloLightFont14, (float) this.xA, this.yA + lines.size() * ROW + HINT / 2.0F, "Drag a line to reorder it",
+        GuiUx.text(ResourceRegistry.JelloLightFont14, (float) this.xA, this.yA + lines.size() * ROW + HINT / 2.0F, JelloText.t("screens.debugLines.dragHint", "Drag a line to reorder it"),
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F * partialTicks),
                 FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
         super.draw(partialTicks);

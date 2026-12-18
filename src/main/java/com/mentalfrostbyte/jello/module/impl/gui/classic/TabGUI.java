@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.classic;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.UnfinishedModes;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.Client;
@@ -58,7 +59,7 @@ public class TabGUI extends Module {
         ArrayList<String> categoryList = new ArrayList<>();
 
         for (ModuleCategory category : this.categories) {
-            categoryList.add(category.name());
+            categoryList.add(ModuleText.category(category));
         }
 
         categoryDrawParts.add(0, new CategoryDrawPart(categoryList, 0));
@@ -349,7 +350,7 @@ public class TabGUI extends Module {
         List<String> settings = new ArrayList<>();
 
         for (Setting<?> setting : this.getModuleSettings(module)) {
-            settings.add(setting.getName() + " " + setting.getCurrentValue());
+            settings.add(ModuleText.label(setting) + " " + setting.getCurrentValue());
         }
 
         return settings;

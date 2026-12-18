@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -36,7 +37,7 @@ public class AnchorAura extends BlastAura {
     @Override
     protected @Nullable Plan plan(LocalPlayer player, ClientLevel level, LivingEntity target) {
         if (level.dimension() == Level.NETHER) {
-            this.status = "Nether";
+            this.status = JelloText.t("modtext.anchoraura.nether", "Nether");
             return null;
         }
         int anchors = CombatHelper.findHotbar(Items.RESPAWN_ANCHOR);
@@ -62,10 +63,10 @@ public class AnchorAura extends BlastAura {
             Direction face = Direction.getApproximateNearest(eye.subtract(centre));
             if (state.getValue(RespawnAnchorBlock.CHARGE) > 0) {
                 int slot = detonateSlot(player.getInventory());
-                best = new Plan("setting off", spot, centre, null, damage, self,
+                best = new Plan(JelloText.t("modtext.anchoraura.settingOff", "setting off"), spot, centre, null, damage, self,
                         () -> CombatHelper.withSlot(slot, true, () -> CombatHelper.clickBlock(player, InteractionHand.MAIN_HAND, spot, face)));
             } else if (glowstone != CombatHelper.NONE) {
-                best = new Plan("charging", spot, centre, null, damage, self,
+                best = new Plan(JelloText.t("modtext.anchoraura.charging", "charging"), spot, centre, null, damage, self,
                         () -> CombatHelper.withSlot(glowstone, true, () -> CombatHelper.clickBlock(player, InteractionHand.MAIN_HAND, spot, face)));
             }
         }
@@ -73,7 +74,7 @@ public class AnchorAura extends BlastAura {
             return best;
         }
         if (anchors == CombatHelper.NONE || glowstone == CombatHelper.NONE) {
-            this.status = anchors == CombatHelper.NONE ? "no anchors" : "no glowstone";
+            this.status = anchors == CombatHelper.NONE ? JelloText.t("modtext.anchoraura.noAnchors", "no anchors") : JelloText.t("modtext.anchoraura.noGlowstone", "no glowstone");
             return null;
         }
 
@@ -94,7 +95,7 @@ public class AnchorAura extends BlastAura {
                 continue;
             }
             float self = ExplosionDamage.estimate(player, centre, ExplosionDamage.ANCHOR);
-            best = new Plan("placing", spot, click.hit(), null, damage, self,
+            best = new Plan(JelloText.t("modtext.anchoraura.placing", "placing"), spot, click.hit(), null, damage, self,
                     () -> CombatHelper.withSlot(anchors, true, () -> BlockPlacer.place(mc, player, click)));
         }
         return best;

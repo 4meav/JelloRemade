@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.EventReplaceText;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventGetLocationSkin;
 import com.mentalfrostbyte.jello.module.Module;
@@ -34,7 +35,7 @@ public class Streaming extends Module {
         if (this.getBooleanValueFromSettingName("Hide date")) {
             String todayFull = LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yyyy"));
             String todayShort = LocalDate.now().format(DateTimeFormatter.ofPattern("MM/dd/yy"));
-            event.setText(event.getText().replaceAll(Pattern.quote(todayFull) + "|" + Pattern.quote(todayShort), "HIDDEN"));
+            event.setText(event.getText().replaceAll(Pattern.quote(todayFull) + "|" + Pattern.quote(todayShort), JelloText.t("modtext.streaming.hidden", "HIDDEN")));
         }
 
         String serverName = this.getStringSettingValueByName("Server name");

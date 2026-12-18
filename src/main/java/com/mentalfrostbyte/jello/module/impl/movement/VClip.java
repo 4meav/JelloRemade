@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
@@ -83,7 +84,7 @@ public class VClip extends Module {
 
     private void clip(int blocks) {
         if (blocks == 0) {
-            MinecraftUtil.addChatMessage("§cCouldn't VClip");
+            MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.vclip.failed", "Couldn't VClip"));
             return;
         }
 
@@ -92,6 +93,6 @@ public class VClip extends Module {
         // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
         mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
         mc.player.setPos(mc.player.getX(), y, mc.player.getZ());
-        Client.getInstance().notificationManager.send("Successfuly VCliped", blocks + " Blocks", Resources.directionIconPNG, 2000);
+        Client.getInstance().notificationManager.send(JelloText.t("modtext.vclip.success", "Successfuly VCliped"), JelloText.t("modtext.vclip.blocks", "{0} Blocks", blocks), Resources.directionIconPNG, 2000);
     }
 }

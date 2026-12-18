@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers.util.account.microsoft;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -295,10 +296,10 @@ public class Account {
 			return new User(result.name(), result.uuid(), result.accessToken(), Optional.empty(), Optional.empty());
 		}
 		if (this.legacyPremium) {
-			throw new AccountLoginException("Microsoft no longer accepts passwords. Add this alt again with Microsoft login.");
+			throw new AccountLoginException(JelloText.t("managers.account.noPasswords", "Microsoft no longer accepts passwords. Add this alt again with Microsoft login."));
 		}
 		if (!isValidOfflineName(this.email)) {
-			throw new AccountLoginException("Not a valid offline name: " + this.email);
+			throw new AccountLoginException(JelloText.t("managers.account.badOfflineName", "Not a valid offline name: {0}", this.email));
 		}
 		UUID id = UUIDUtil.createOfflinePlayerUUID(this.email);
 		this.knownName = this.email;

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
@@ -505,7 +506,7 @@ final class WorldMarkers {
         if (point == null) {
             return;
         }
-        String text = ping.name() + " pinged here";
+        String text = JelloText.t("atlas.hud.pingedHere", "{0} pinged here", ping.name());
         float size = HudStyle.text();
         float width = HudStyle.medium().width(text, size) + 24;
         float left = point[0] - width / 2.0F;

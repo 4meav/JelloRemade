@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -31,7 +32,7 @@ public class StringListEditor extends Element {
     public StringListEditor(CustomGuiScreen parent, String name, int x, int y, int width, int height, List<String> values) {
         super(parent, name, x, y, width, height, false);
         this.values.addAll(values);
-        this.addToList(this.input = new TextField(this, "textbox", 0, 0, width, 32, TextField.field20741, "", "Add...", ResourceRegistry.JelloLightFont14));
+        this.addToList(this.input = new TextField(this, "textbox", 0, 0, width, 32, TextField.field20741, "", JelloText.t("screens.stringList.add", "Add..."), ResourceRegistry.JelloLightFont14));
         this.input.setFont(ResourceRegistry.JelloLightFont18);
         this.rebuild();
     }

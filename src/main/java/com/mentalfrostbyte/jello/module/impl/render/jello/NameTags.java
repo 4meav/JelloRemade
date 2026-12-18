@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.ui6.world.WorldLabels;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
@@ -268,13 +269,13 @@ public class NameTags extends Module {
         GL11.glTranslated(-boxWidth / 2, -boxHeight / 2, 0.0);
 
         WorldLabels.panel(0.0F, 0.0F, boxWidth, boxHeight, this.backgroundColor, 20.0F);
-        GuiUx.text(font, padding, padding - 5, "Furnace", text);
+        GuiUx.text(font, padding, padding - 5, JelloText.t("modtext.nametags.furnace", "Furnace"), text);
         if (outputItem == null) {
-            GuiUx.text(ResourceRegistry.JelloLightFont20, padding + 15, padding + 40, "Empty", RenderUtil.applyAlpha(text, 0.6F));
+            GuiUx.text(ResourceRegistry.JelloLightFont20, padding + 15, padding + 40, JelloText.t("modtext.nametags.empty", "Empty"), RenderUtil.applyAlpha(text, 0.6F));
         } else {
             WorldLabels.icon(outputItem, padding, padding + 27, 45.0F);
             GuiUx.text(ResourceRegistry.JelloLightFont20, padding + 51, 40.0F, outputItem.getHoverName().getString(), text);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, padding + 51, 62.0F, "Count: " + outputItem.getCount(), text);
+            GuiUx.text(ResourceRegistry.JelloLightFont14, padding + 51, 62.0F, JelloText.t("modtext.nametags.count", "Count: {0}", outputItem.getCount()), text);
         }
 
         WorldLabels.bar(0.0F, boxHeight - 12.0F, boxWidth, 6.0F, cooldownProgress, RenderUtil.applyAlpha(-106750, 0.3F));
@@ -342,9 +343,9 @@ public class NameTags extends Module {
         }
 
         GL11.glTranslated(-halfWidth, 0.0, 0.0);
-        String healthLabel = "Health: ";
-        if (GuiUx.width(ResourceRegistry.JelloLightFont14, "Health: 20.0") > GuiUx.width(font, name)) {
-            healthLabel = "H: ";
+        String healthLabel = JelloText.t("modtext.nametags.health", "Health: ");
+        if (GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("modtext.nametags.healthSample", "Health: 20.0")) > GuiUx.width(font, name)) {
+            healthLabel = JelloText.t("modtext.nametags.healthShort", "H: ");
         }
 
         GuiUx.text(font, 0.0F, -20.0F, name, text);

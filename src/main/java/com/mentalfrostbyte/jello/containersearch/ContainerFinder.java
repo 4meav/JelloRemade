@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.containersearch;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -94,15 +95,14 @@ public final class ContainerFinder {
 
         String prefix = CommandManager.CHAT_PREFIX + " ";
         if (results.isEmpty()) {
-            MinecraftUtil.addChatMessage(prefix + "No remembered container holds \"" + query.trim() + "\""
-                    + " (" + ContainerCache.all().size() + " remembered here; open a container to remember it)");
+            MinecraftUtil.addChatMessage(prefix + JelloText.t("containersearch.finder.none", "No remembered container holds \"{0}\" ({1} remembered here; open a container to remember it)", query.trim(), ContainerCache.all().size()));
         } else {
-            MinecraftUtil.addChatMessage(prefix + "\"" + query.trim() + "\" in " + results.size() + " container" + (results.size() == 1 ? "" : "s") + ":");
+            MinecraftUtil.addChatMessage(prefix + (results.size() == 1 ? JelloText.t("containersearch.finder.found.one", "\"{0}\" in {1} container:", query.trim(), results.size()) : JelloText.t("containersearch.finder.found.many", "\"{0}\" in {1} containers:", query.trim(), results.size())));
             for (int i = 0; i < Math.min(MAX_LINES, results.size()); i++) {
                 MinecraftUtil.addChatMessage(line(i, results.get(i)));
             }
             if (results.size() > MAX_LINES) {
-                MinecraftUtil.addChatMessage(Component.literal("  ... and " + (results.size() - MAX_LINES) + " more").withStyle(ChatFormatting.GRAY));
+                MinecraftUtil.addChatMessage(Component.literal("  " + JelloText.t("containersearch.finder.andMore", "... and {0} more", results.size() - MAX_LINES)).withStyle(ChatFormatting.GRAY));
             }
         }
 
@@ -115,7 +115,7 @@ public final class ContainerFinder {
                 }
             }
             if (count > 0) {
-                MinecraftUtil.addChatMessage(Component.literal("  Ender chest: " + count + " (any ender chest)").withStyle(ChatFormatting.LIGHT_PURPLE));
+                MinecraftUtil.addChatMessage(Component.literal("  " + JelloText.t("containersearch.finder.ender", "Ender chest: {0} (any ender chest)", count)).withStyle(ChatFormatting.LIGHT_PURPLE));
             }
         }
     }
@@ -125,13 +125,13 @@ public final class ContainerFinder {
         String where = result.here() ? Math.round(result.distance()) + " m" : result.entry().dimension().identifier().getPath();
         MutableComponent line = Component.literal("  " + (index + 1) + ". ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(result.entry().title()).withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(" x" + result.count() + (result.inside() ? " (in a shulker)" : "")).withStyle(ChatFormatting.AQUA))
+                .append(Component.literal(" x" + result.count() + (result.inside() ? " " + JelloText.t("containersearch.finder.inShulker", "(in a shulker)") : "")).withStyle(ChatFormatting.AQUA))
                 .append(Component.literal("  " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + ", " + where).withStyle(ChatFormatting.GRAY));
         if (worldFeatures() && result.here()) {
             String command = CommandManager.CHAT_COMMAND_CHAR + "find goto " + (index + 1);
-            line.append(Component.literal("  [Go here]").withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN)
+            line.append(Component.literal("  " + JelloText.t("containersearch.finder.goHere", "[Go here]")).withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN)
                     .withClickEvent(new ClickEvent.SuggestCommand(command))
-                    .withHoverEvent(new HoverEvent.ShowText(Component.literal("Puts " + command + " in the chat box")))));
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(JelloText.t("containersearch.finder.puts", "Puts {0} in the chat box", command))))));
         }
         return line;
     }
@@ -139,24 +139,24 @@ public final class ContainerFinder {
     /** "Go here" for the {@code index}-th (from 1) result of the last search; a message for the user. */
     public static String goTo(int index) {
         if (!worldFeatures()) {
-            return "Go here is Jello only";
+            return JelloText.t("containersearch.finder.jelloOnly", "Go here is Jello only");
         }
         if (index < 1 || index > last.size()) {
-            return last.isEmpty() ? "Search first: .find <item>" : "Pick 1 to " + last.size();
+            return last.isEmpty() ? JelloText.t("containersearch.finder.searchFirst", "Search first: .find <item>") : JelloText.t("containersearch.finder.pick", "Pick 1 to {0}", last.size());
         }
         Result result = last.get(index - 1);
         Minecraft minecraft = Minecraft.getInstance();
         if (!result.here() || minecraft.level == null) {
-            return "That container is in another dimension";
+            return JelloText.t("containersearch.finder.otherDimension", "That container is in another dimension");
         }
         String label = result.entry().title();
         GotoHandle handle = PathingService.get().goTo(result.entry().pos(), minecraft.level.dimension(), GotoOptions.defaults(label));
         if (handle.accepted()) {
             highlightedAt = System.currentTimeMillis();
             last = List.of(result);
-            return "Going to " + label;
+            return JelloText.t("containersearch.finder.going", "Going to {0}", label);
         }
-        return "Cannot go there: " + handle.failureReason();
+        return JelloText.t("containersearch.finder.cannotGo", "Cannot go there: {0}", handle.failureReason());
     }
 
     public static void clearHighlight() {

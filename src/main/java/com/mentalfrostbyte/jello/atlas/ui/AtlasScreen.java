@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
@@ -90,7 +91,7 @@ public final class AtlasScreen extends Screen {
     private boolean textInput;
     private @Nullable Menu menu;
     private @Nullable UUID renaming;
-    private final TextInput nameInput = new TextInput("atlas-rename", "Name", 32, null);
+    private final TextInput nameInput = new TextInput("atlas-rename", JelloText.t("atlas.screen.nameHint", "Name"), 32, null);
     private @Nullable String toast;
     private long toastAt;
     private long openedAt = System.currentTimeMillis();
@@ -217,7 +218,7 @@ public final class AtlasScreen extends Screen {
             String name = mc.getCurrentServer().name;
             return name == null || name.isBlank() || name.equals("Minecraft Server") ? mc.getCurrentServer().ip : name;
         }
-        return "World";
+        return JelloText.t("atlas.screen.world", "World");
     }
 
     /** Horizontal distance from the player to a waypoint, converted between the Overworld and the Nether. */
@@ -307,7 +308,8 @@ public final class AtlasScreen extends Screen {
         if (failure != null) {
             this.toast(failure);
         } else {
-            this.toast(W2Services.hasBaritone() ? "Going to " + waypoint.name() : "Guiding to " + waypoint.name());
+            this.toast(W2Services.hasBaritone() ? JelloText.t("atlas.screen.goingTo", "Going to {0}", waypoint.name())
+                    : JelloText.t("atlas.screen.guidingTo", "Guiding to {0}", waypoint.name()));
         }
     }
 
@@ -319,7 +321,7 @@ public final class AtlasScreen extends Screen {
             return;
         }
         BlockPos pos = mc.player.blockPosition();
-        String name = "Here";
+        String name = JelloText.t("atlas.screen.here", "Here");
         for (Waypoint waypoint : this.waypoints(this.playerDim())) {
             if (Math.hypot(waypoint.pos().getX() - pos.getX(), waypoint.pos().getZ() - pos.getZ()) < 12) {
                 name = waypoint.name();
@@ -347,7 +349,7 @@ public final class AtlasScreen extends Screen {
     Waypoint addWaypoint(BlockPos pos, ResourceKey<Level> dimension) {
         int[] colors = {Style.accent(), Style.warning(), Style.success(), Style.pink(), Style.teal(), Style.yellow(), Style.portal()};
         int count = WaypointStore.current().all().size();
-        Waypoint waypoint = Waypoint.create("Waypoint " + (count + 1), pos, dimension, colors[count % colors.length],
+        Waypoint waypoint = Waypoint.create(JelloText.t("atlas.screen.waypointN", "Waypoint {0}", count + 1), pos, dimension, colors[count % colors.length],
                 WaypointIcons.PIN, Waypoint.Type.MANUAL);
         WaypointStore.current().add(waypoint);
         this.select(waypoint, false);
@@ -370,7 +372,7 @@ public final class AtlasScreen extends Screen {
 
     void copyCoords(BlockPos pos) {
         this.minecraft.keyboardHandler.setClipboard(pos.getX() + " " + pos.getY() + " " + pos.getZ());
-        this.toast("Coordinates copied");
+        this.toast(JelloText.t("atlas.screen.coordsCopied", "Coordinates copied"));
     }
 
     void ping(BlockPos pos, ResourceKey<Level> dimension) {
@@ -380,10 +382,10 @@ public final class AtlasScreen extends Screen {
     void share(Waypoint waypoint) {
         AtlasPartyFeed feed = AtlasParty.current();
         if (feed == null || !feed.connected()) {
-            this.toast("Join a party to share waypoints");
+            this.toast(JelloText.t("atlas.screen.joinToShare", "Join a party to share waypoints"));
         } else {
             feed.share(waypoint);
-            this.toast("Shared " + waypoint.name() + " with your party");
+            this.toast(JelloText.t("atlas.screen.shared", "Shared {0} with your party", waypoint.name()));
         }
     }
 
@@ -422,17 +424,18 @@ public final class AtlasScreen extends Screen {
     /** The "…" menu of a waypoint. */
     void waypointMenu(float x, float y, Waypoint waypoint) {
         List<Item> items = new ArrayList<>();
-        items.add(new Item("route", "Route here", () -> this.routeTo(RouteSession.Stop.of(waypoint))));
-        items.add(new Item("plus", "Add to route", () -> this.addStop(RouteSession.Stop.of(waypoint))));
-        items.add(new Item("pin", "Rename", () -> this.rename(waypoint)));
-        items.add(new Item("eye", waypoint.visible() ? "Hide in the world" : "Show in the world",
+        items.add(new Item("route", JelloText.t("atlas.menu.routeHere", "Route here"), () -> this.routeTo(RouteSession.Stop.of(waypoint))));
+        items.add(new Item("plus", JelloText.t("atlas.menu.addToRoute", "Add to route"), () -> this.addStop(RouteSession.Stop.of(waypoint))));
+        items.add(new Item("pin", JelloText.t("atlas.menu.rename", "Rename"), () -> this.rename(waypoint)));
+        items.add(new Item("eye", waypoint.visible() ? JelloText.t("atlas.menu.hideInWorld", "Hide in the world")
+                        : JelloText.t("atlas.menu.showInWorld", "Show in the world"),
                 () -> WaypointStore.current().update(waypoint.withVisible(!waypoint.visible()))));
-        items.add(new Item("users", "Share with party", () -> this.share(waypoint)));
-        items.add(new Item("copy", "Copy coordinates", () -> this.copyCoords(waypoint.pos())));
-        items.add(new Item("close", "Delete", () -> {
+        items.add(new Item("users", JelloText.t("atlas.menu.shareWithParty", "Share with party"), () -> this.share(waypoint)));
+        items.add(new Item("copy", JelloText.t("atlas.menu.copyCoords", "Copy coordinates"), () -> this.copyCoords(waypoint.pos())));
+        items.add(new Item("close", JelloText.t("atlas.menu.delete", "Delete"), () -> {
             WaypointStore.current().remove(waypoint.id());
             this.selected = null;
-            this.toast("Deleted " + waypoint.name());
+            this.toast(JelloText.t("atlas.screen.deleted", "Deleted {0}", waypoint.name()));
         }));
         this.openMenu(x, y, items);
     }
@@ -502,7 +505,7 @@ public final class AtlasScreen extends Screen {
         p.mid("Jello Atlas", cardX, 49, 38, Style.onAccent(), Paint.Weight.BOLD);
         float titleW = p.textWidth("Jello Atlas", 38, Paint.Weight.BOLD);
         p.mid(this.worldLabel() + " · " + view.subtitle(), cardX + titleW + 16, 55, 16, Style.onDark(0.88F), Paint.Weight.LIGHT);
-        p.mid("Esc to close", cardX + cardW, 58, 14, Style.onDark(0.78F), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(JelloText.t("atlas.screen.escToClose", "Esc to close"), cardX + cardW, 58, 14, Style.onDark(0.78F), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         this.hits.add("esc", cardX + cardW - 90, 46, 90, 24).click(this::onClose);
         p.pop();
 
@@ -569,7 +572,7 @@ public final class AtlasScreen extends Screen {
         p.mid(label, x + 38, y + 11, 11.5F, Style.ink2(), Paint.Weight.MEDIUM);
         if (active) {
             float stopX = x + w - 20 - 71;
-            this.widgets.button(p, "strip-stop", stopX, y - 3, 71, 28, "stop", "Stop", Ui6Widgets.ButtonKind.DANGER, () -> {
+            this.widgets.button(p, "strip-stop", stopX, y - 3, 71, 28, "stop", JelloText.t("atlas.screen.stop", "Stop"), Ui6Widgets.ButtonKind.DANGER, () -> {
                 if (this.atlas.route().isGoing()) {
                     this.atlas.route().stop();
                 } else {
@@ -577,7 +580,7 @@ public final class AtlasScreen extends Screen {
                 }
             });
             if (W2Services.hasBaritone()) {
-                this.widgets.button(p, "strip-hub", stopX - 8 - 60, y - 3, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
+                this.widgets.button(p, "strip-hub", stopX - 8 - 60, y - 3, 60, 28, null, JelloText.t("atlas.screen.hub", "Hub »"), Ui6Widgets.ButtonKind.TONAL,
                         AiScreens::openHub); // B5-AI: the Jello AI hub
             }
         }
@@ -642,14 +645,14 @@ public final class AtlasScreen extends Screen {
         this.hits.block("rename-card", x, y, w, 136);
         p.shadow(x, y, w, 136, 16, Style.Elevation.WINDOW);
         p.round(x, y, w, 136, 16, Style.card(0.98F));
-        p.mid("Waypoint name", x + 20, y + 26, 18, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.screen.waypointName", "Waypoint name"), x + 20, y + 26, 18, Style.ink(), Paint.Weight.LIGHT);
         this.nameInput.draw(p, this.kit, x + 20, y + 48, w - 40, 34);
         if (outside || this.nameInput.submitted()) {
             this.finishRename(true);
         }
-        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, "Save", Ui6Widgets.ButtonKind.PRIMARY,
+        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, JelloText.t("atlas.screen.save", "Save"), Ui6Widgets.ButtonKind.PRIMARY,
                 () -> this.finishRename(true));
-        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, "Cancel", Ui6Widgets.ButtonKind.TONAL,
+        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, JelloText.t("atlas.screen.cancel", "Cancel"), Ui6Widgets.ButtonKind.TONAL,
                 () -> this.finishRename(false));
     }
 
@@ -678,7 +681,7 @@ public final class AtlasScreen extends Screen {
             if (hover || item.highlight()) {
                 p.round(x + 6, row, w - 12, 32, 8, item.highlight() ? Style.accent(0.14F) : Style.wash(0.07F));
             }
-            int color = item.highlight() ? Style.accentText() : "Delete".equals(item.label()) ? Style.danger() : Style.ink();
+            int color = item.highlight() ? Style.accentText() : JelloText.t("atlas.menu.delete", "Delete").equals(item.label()) ? Style.danger() : Style.ink();
             p.icon(item.icon(), x + 16, row + 8, 15, color);
             p.mid(item.label(), x + 40, row + 16, 13, color, item.highlight() ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT);
             if (item.chip() != null) {

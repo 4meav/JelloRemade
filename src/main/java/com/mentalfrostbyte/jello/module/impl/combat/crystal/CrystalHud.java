@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudColumn;
@@ -106,15 +107,15 @@ final class CrystalHud extends JelloHudElement implements HudColumn.Member {
         // target
         LivingEntity target = preview ? null : target();
         LocalPlayer player = Minecraft.getInstance().player;
-        String name = preview ? "BrickRoad7" : target == null ? "No target" : target.getName().getString();
+        String name = preview ? "BrickRoad7" : target == null ? JelloText.t("modtext.crystalhud.noTarget", "No target") : target.getName().getString();
         String detail = "";
         float fraction = 0.0F;
         if (preview) {
-            detail = "13 / 20 ♥ · 5.0 m";
+            detail = JelloText.t("modtext.crystalhud.detail", "{0} / {1} ♥ · {2} m", 13, 20, "5.0");
             fraction = 0.65F;
         } else if (target != null && player != null) {
             float hp = target.getHealth() + target.getAbsorptionAmount();
-            detail = String.format(Locale.ROOT, "%d / %d ♥ · %.1f m", Math.round(hp), Math.round(target.getMaxHealth()), player.distanceTo(target));
+            detail = JelloText.t("modtext.crystalhud.detail", "{0} / {1} ♥ · {2} m", Math.round(hp), Math.round(target.getMaxHealth()), String.format(Locale.ROOT, "%.1f", player.distanceTo(target)));
             fraction = Math.min(1.0F, hp / Math.max(1.0F, target.getMaxHealth()));
         }
         this.health.target(fraction);
@@ -131,10 +132,10 @@ final class CrystalHud extends JelloHudElement implements HudColumn.Member {
         // modules
         Client client = Client.getInstance();
         float y = 118.0F;
-        y = this.row(client.getModule(AutoCrystal.class), preview ? "placing" : null, y, alpha, preview, six);
+        y = this.row(client.getModule(AutoCrystal.class), preview ? JelloText.t("modtext.autocrystal.placing", "placing") : null, y, alpha, preview, six);
         y = this.row(client.getModule(Surround.class), preview ? "3 / 4" : null, y, alpha, preview, six);
-        y = this.row(client.getModule(AutoTrap.class), preview ? "4 left" : null, y, alpha, preview, six);
-        this.row(client.getModule(HoleFiller.class), preview ? "1 hole" : null, y, alpha, preview, six);
+        y = this.row(client.getModule(AutoTrap.class), preview ? JelloText.t("modtext.autotrap.left", "{0} left", 4) : null, y, alpha, preview, six);
+        this.row(client.getModule(HoleFiller.class), preview ? JelloText.t("modtext.holefiller.status.one", "1 hole") : null, y, alpha, preview, six);
     }
 
     private void count(ItemStack icon, int count, float x, float alpha) {
@@ -147,7 +148,7 @@ final class CrystalHud extends JelloHudElement implements HudColumn.Member {
             return y;
         }
         boolean on = preview || module.isEnabled();
-        String status = sample != null ? sample : !on ? "off" : statusOf(module);
+        String status = sample != null ? sample : !on ? JelloText.t("modtext.crystalhud.off", "off") : statusOf(module);
         int dot = HudUx.alpha(on ? ON : OFF, alpha);
         if (six) {
             HudUx.circle(PAD + 3.0F, y + 9.0F, 3.0F, dot);
@@ -172,7 +173,7 @@ final class CrystalHud extends JelloHudElement implements HudColumn.Member {
         if (module instanceof HoleFiller filler) {
             return filler.status();
         }
-        return "on";
+        return JelloText.t("modtext.crystalhud.on", "on");
     }
 
     /** AutoCrystal's target, else AutoTrap's, else the nearest enemy a crystal could reach. */

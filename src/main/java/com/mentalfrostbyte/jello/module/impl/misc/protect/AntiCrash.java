@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.protect;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -208,7 +209,7 @@ public class AntiCrash extends Module {
         if (p.count() <= max) {
             return p;
         }
-        this.clamped("huge particle burst", "huge particle burst (" + p.count() + ")");
+        this.clamped("huge particle burst", JelloText.t("modtext.anticrash.reason.particleBurst", "huge particle burst ({0})", p.count()));
         return new ClientboundLevelParticlesPacket(p.particle(), p.overrideLimiter(), p.alwaysShow(), p.x(), p.y(), p.z(),
                 p.xDist(), p.yDist(), p.zDist(), p.xMaxSpeed(), p.yMaxSpeed(), p.zMaxSpeed(), max, p.randomizationType());
     }
@@ -538,13 +539,47 @@ public class AntiCrash extends Module {
 
     // ---- shared ----------------------------------------------------------------------------------------------------
 
+    /** The text of a reason for the notification; the reason itself stays the English id of {@link #counts}. */
+    private static String reasonText(String reason) {
+        return switch (reason) {
+            case "malformed packet" -> JelloText.t("modtext.anticrash.reason.malformedPacket", "malformed packet");
+            case "invalid particles" -> JelloText.t("modtext.anticrash.reason.invalidParticles", "invalid particles");
+            case "particle spam" -> JelloText.t("modtext.anticrash.reason.particleSpam", "particle spam");
+            case "invalid explosion" -> JelloText.t("modtext.anticrash.reason.invalidExplosion", "invalid explosion");
+            case "explosion spam" -> JelloText.t("modtext.anticrash.reason.explosionSpam", "explosion spam");
+            case "huge explosion" -> JelloText.t("modtext.anticrash.reason.hugeExplosion", "huge explosion");
+            case "invalid entity velocity" -> JelloText.t("modtext.anticrash.reason.invalidEntityVelocity", "invalid entity velocity");
+            case "absurd entity velocity" -> JelloText.t("modtext.anticrash.reason.absurdEntityVelocity", "absurd entity velocity");
+            case "invalid entity position" -> JelloText.t("modtext.anticrash.reason.invalidEntityPosition", "invalid entity position");
+            case "invalid player position" -> JelloText.t("modtext.anticrash.reason.invalidPlayerPosition", "invalid player position");
+            case "absurd player velocity" -> JelloText.t("modtext.anticrash.reason.absurdPlayerVelocity", "absurd player velocity");
+            case "oversized screen title" -> JelloText.t("modtext.anticrash.reason.oversizedScreenTitle", "oversized screen title");
+            case "oversized entity name" -> JelloText.t("modtext.anticrash.reason.oversizedEntityName", "oversized entity name");
+            case "oversized sign" -> JelloText.t("modtext.anticrash.reason.oversizedSign", "oversized sign");
+            case "oversized block entity data" -> JelloText.t("modtext.anticrash.reason.oversizedBlockEntityData", "oversized block entity data");
+            case "oversized NBT" -> JelloText.t("modtext.anticrash.reason.oversizedNBT", "oversized NBT");
+            case "invalid map data" -> JelloText.t("modtext.anticrash.reason.invalidMapData", "invalid map data");
+            case "oversized map decorations" -> JelloText.t("modtext.anticrash.reason.oversizedMapDecorations", "oversized map decorations");
+            case "oversized chat message" -> JelloText.t("modtext.anticrash.reason.oversizedChatMessage", "oversized chat message");
+            case "title spam" -> JelloText.t("modtext.anticrash.reason.titleSpam", "title spam");
+            case "chat spam" -> JelloText.t("modtext.anticrash.reason.chatSpam", "chat spam");
+            case "oversized title" -> JelloText.t("modtext.anticrash.reason.oversizedTitle", "oversized title");
+            case "oversized tab list" -> JelloText.t("modtext.anticrash.reason.oversizedTabList", "oversized tab list");
+            case "oversized item name" -> JelloText.t("modtext.anticrash.reason.oversizedItemName", "oversized item name");
+            case "oversized lore" -> JelloText.t("modtext.anticrash.reason.oversizedLore", "oversized lore");
+            case "oversized book" -> JelloText.t("modtext.anticrash.reason.oversizedBook", "oversized book");
+            case "deeply nested items" -> JelloText.t("modtext.anticrash.reason.deeplyNestedItems", "deeply nested items");
+            default -> reason;
+        };
+    }
+
     private Packet<?> blocked(String reason) {
-        this.count(reason, "Blocked " + reason + " from server");
+        this.count(reason, JelloText.t("modtext.anticrash.blocked", "Blocked {0} from server", reasonText(reason)));
         return null;
     }
 
     private void clamped(String reason, String what) {
-        this.count(reason, "Blocked " + what + " from server");
+        this.count(reason, JelloText.t("modtext.anticrash.blocked", "Blocked {0} from server", reasonText(what)));
     }
 
     private void count(String reason, String message) {

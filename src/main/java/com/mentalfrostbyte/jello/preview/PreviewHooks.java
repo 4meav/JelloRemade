@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.preview;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.gui.InventoryPreview;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -89,7 +90,7 @@ public final class PreviewHooks {
         InventoryPreview module = InventoryPreview.active();
         if (module != null && module.on(InventoryPreview.SHIFT_ONLY) && !Minecraft.getInstance().hasShiftDown()
                 && Previews.hasPreview(stack, module)) {
-            lines.add(Component.literal("Hold Shift to preview").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.literal(JelloText.t("preview.holdShift", "Hold Shift to preview")).withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

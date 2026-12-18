@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -43,25 +44,26 @@ public class RoutineCommand extends Command {
             case "list" -> {
                 List<Routines.Routine> routines = Routines.all();
                 if (routines.isEmpty()) {
-                    executor.send("No routines yet. Save one from the chain builder (.routine open).");
+                    executor.send(JelloText.t("pathing.screen.chain.cmd.noRoutines", "No routines yet. Save one from the chain builder (.routine open)."));
                     return;
                 }
-                executor.send("Routines (" + routines.size() + "):");
+                executor.send(JelloText.t("pathing.screen.chain.cmd.routinesCount", "Routines ({0}):", routines.size()));
                 for (Routines.Routine routine : routines) {
-                    executor.send("§f" + routine.name() + (routine.live() ? " §a(armed)" : "") + "§7: " + routine.sentence());
+                    executor.send("§f" + routine.name() + (routine.live() ? " §a" + JelloText.t("pathing.screen.chain.cmd.armedTag", "(armed)") : "") + "§7: " + routine.sentence());
                 }
             }
             case "run" -> {
                 Routines.Routine routine = this.need(name);
                 String problem = ChainRunner.get().run(routine.name(), routine.steps());
-                executor.send(problem == null ? "Running " + routine.name() + ": " + routine.sentence() : "Can't run " + routine.name() + ": " + problem);
+                executor.send(problem == null ? JelloText.t("pathing.screen.chain.cmd.running", "Running {0}: {1}", routine.name(), routine.sentence())
+                        : JelloText.t("pathing.screen.chain.cmd.cantRun", "Can't run {0}: {1}", routine.name(), problem));
             }
             case "stop" -> {
                 if (ChainRunner.get().isRunning()) {
-                    ChainRunner.get().cancel("Stopped", true);
-                    executor.send("Stopped the chain");
+                    ChainRunner.get().cancel(JelloText.t("pathing.screen.chain.stopped", "Stopped"), true);
+                    executor.send(JelloText.t("pathing.screen.chain.cmd.stoppedChain", "Stopped the chain"));
                 } else {
-                    executor.send("No chain is running");
+                    executor.send(JelloText.t("pathing.screen.chain.cmd.noChain", "No chain is running"));
                 }
             }
             case "open" -> {
@@ -78,29 +80,29 @@ public class RoutineCommand extends Command {
             case "arm", "disarm" -> {
                 Routines.Routine routine = this.need(name);
                 if (routine.trigger().manual()) {
-                    throw new CommandException(routine.name() + " has no trigger. Pick When in the chain builder (.routine open " + routine.name() + ")");
+                    throw new CommandException(JelloText.t("pathing.screen.chain.cmd.noTrigger", "{0} has no trigger. Pick When in the chain builder (.routine open {0})", routine.name()));
                 }
                 boolean arm = sub.equals("arm");
                 Chains.setArmed(routine, arm);
-                executor.send(arm ? "Armed " + routine.name() + ": " + routine.trigger().phrase().toLowerCase(Locale.ROOT) + ", it runs on its own"
-                        : routine.name() + " is off: it runs only when you start it");
+                executor.send(arm ? JelloText.t("pathing.screen.chain.cmd.armed", "Armed {0}: {1}, it runs on its own", routine.name(), routine.trigger().phrase().toLowerCase(Locale.ROOT))
+                        : JelloText.t("pathing.screen.chain.cmd.disarmed", "{0} is off: it runs only when you start it", routine.name()));
             }
             case "remove", "delete" -> {
                 Routines.Routine routine = this.need(name);
                 Routines.remove(routine.name());
-                executor.send("Removed " + routine.name());
+                executor.send(JelloText.t("pathing.screen.chain.cmd.removed", "Removed {0}", routine.name()));
             }
-            default -> throw new CommandException("Unknown option \"" + args[0].getArguments() + "\"");
+            default -> throw new CommandException(JelloText.t("pathing.screen.chain.cmd.unknownOption", "Unknown option \"{0}\"", args[0].getArguments()));
         }
     }
 
     private Routines.Routine need(String name) throws CommandException {
         if (name.isEmpty()) {
-            throw new CommandException("Name a routine");
+            throw new CommandException(JelloText.t("pathing.screen.chain.cmd.nameRoutine", "Name a routine"));
         }
         Routines.Routine routine = Routines.find(name);
         if (routine == null) {
-            throw new CommandException("No routine named \"" + name + "\"");
+            throw new CommandException(JelloText.t("pathing.screen.chain.cmd.noRoutineNamed", "No routine named \"{0}\"", name));
         }
         return routine;
     }

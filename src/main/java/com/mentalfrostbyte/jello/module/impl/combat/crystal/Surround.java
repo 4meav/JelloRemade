@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -93,7 +94,7 @@ public class Surround extends BlockPlaceModule {
 
     @Override
     protected @Nullable String label(int wanted, int pending) {
-        return "Surround · " + (wanted - pending) + " of " + wanted;
+        return JelloText.t("modtext.surround.progress", "Surround · {0} of {1}", (wanted - pending), wanted);
     }
 
     /** "x of y" for the crystal HUD. */

@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.changelog;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.changelog.ChangelogData.Cell;
 import com.mentalfrostbyte.jello.changelog.ChangelogData.Chapter;
 import com.mentalfrostbyte.jello.changelog.ChangelogData.Item;
@@ -72,7 +73,7 @@ public final class ChangelogScreen extends Ui6Screen {
     private float pendingTarget = -1.0F;
 
     public ChangelogScreen(@Nullable Screen parent) {
-        super(Component.literal("Changelog"));
+        super(Component.literal(JelloText.t("changelog.title", "Changelog")));
         this.parent = parent;
     }
 
@@ -505,8 +506,8 @@ public final class ChangelogScreen extends Ui6Screen {
         Ui6Canvas c = ui.canvas();
         boolean live = top < h * 0.5F;
         int title = ChangelogArt.color("title");
-        ui.text(ChangelogArt.light(), "Changelog", 100.0F, top + 84.0F, 56.0F, title);
-        ui.text(ChangelogArt.light(), "You are currently using Jello " + Client.FULL_VERSION, 100.0F, top + 156.0F,
+        ui.text(ChangelogArt.light(), JelloText.t("changelog.title", "Changelog"), 100.0F, top + 84.0F, 56.0F, title);
+        ui.text(ChangelogArt.light(), JelloText.t("changelog.currentVersion", "You are currently using Jello {0}", Client.FULL_VERSION), 100.0F, top + 156.0F,
                 25.0F, Ui6Color.withAlpha(title, 0.72F));
 
         // What is new / Full list / close
@@ -517,13 +518,15 @@ public final class ChangelogScreen extends Ui6Screen {
             return;
         }
 
-        float full = ui.textWidth(ChangelogArt.light(), "Full list", 15.0F) + 32.0F;
+        String fullLabel = JelloText.t("changelog.fullList", "Full list");
+        float full = ui.textWidth(ChangelogArt.light(), fullLabel, 15.0F) + 32.0F;
         float fx = right - close - 12.0F - full;
-        this.pill(ui, "Full list", fx, top + 100.0F, full, 34.0F, 15.0F, ChangelogArt.color("button"), 0,
+        this.pill(ui, fullLabel, fx, top + 100.0F, full, 34.0F, 15.0F, ChangelogArt.color("button"), 0,
                 ChangelogArt.WHITE);
-        float newW = ui.textWidth(ChangelogArt.light(), "What is new", 15.0F) + 32.0F;
+        String newLabel = JelloText.t("changelog.whatIsNew", "What is new");
+        float newW = ui.textWidth(ChangelogArt.light(), newLabel, 15.0F) + 32.0F;
         float nx = fx - 10.0F - newW;
-        if (this.button(ui, new Id("whatIsNew", 0), "What is new", nx, top + 100.0F, newW, live)) {
+        if (this.button(ui, new Id("whatIsNew", 0), newLabel, nx, top + 100.0F, newW, live)) {
             this.jump(0, h);
         }
 
@@ -532,7 +535,8 @@ public final class ChangelogScreen extends Ui6Screen {
         float width = w - 200.0F - 40.0F;
         float[] parts = {1.25F, 1.1F, 0.85F};
         float sum = parts[0] + parts[1] + parts[2];
-        String[] names = {"New", "Improved", "Fixed"};
+        String[] names = {JelloText.t("changelog.group.new", "New"), JelloText.t("changelog.group.improved", "Improved"),
+                JelloText.t("changelog.group.fixed", "Fixed")};
         List<List<Item>> groups = List.of(this.data.added(), this.data.improved(), this.data.fixed());
         float colTop = top + 214.0F;
         float colH = 600.0F;
@@ -550,10 +554,11 @@ public final class ChangelogScreen extends Ui6Screen {
 
         // Older versions, then the Jello 5 history when it is open.
         float y = colTop + colH + 38.0F;
-        y += this.version(ui, "OLDER VERSIONS", this.data.older().isEmpty() ? null : this.data.older().get(0), 100.0F, y,
+        y += this.version(ui, JelloText.t("changelog.olderVersions", "OLDER VERSIONS"), this.data.older().isEmpty() ? null : this.data.older().get(0), 100.0F, y,
                 w - 200.0F) + 16.0F;
         if (!this.data.history().isEmpty()) {
-            String label = this.history ? "Hide the Jello 5 changelog" : "Show the Jello 5 changelog";
+            String label = this.history ? JelloText.t("changelog.hideHistory", "Hide the Jello 5 changelog")
+                    : JelloText.t("changelog.showHistory", "Show the Jello 5 changelog");
             float lw = ui.textWidth(ChangelogArt.light(), label, 16.0F) + 34.0F;
             if (this.button(ui, new Id("history", 0), label, 100.0F, y, lw, live)) {
                 this.history = !this.history;
@@ -693,7 +698,7 @@ public final class ChangelogScreen extends Ui6Screen {
         if (inChapters > 0.0F) {
             c.push();
             c.opacity(inChapters);
-            ChangelogArt.spaced(ui, ChangelogArt.light(), "WHAT IS NEW IN JELLO 6", w - 100.0F, 36.0F, 15.0F, 2.4F, label,
+            ChangelogArt.spaced(ui, ChangelogArt.light(), JelloText.t("changelog.whatIsNewHeader", "WHAT IS NEW IN JELLO 6"), w - 100.0F, 36.0F, 15.0F, 2.4F, label,
                     Align.RIGHT);
             int at = Math.max(1, Math.min(chapters, Math.round(s)));
             float x = 110.0F;
@@ -726,8 +731,8 @@ public final class ChangelogScreen extends Ui6Screen {
         if (inStory > 0.0F) {
             c.push();
             c.opacity(inStory);
-            float sw = ui.textWidth(ChangelogArt.light(), "Skip", 20.0F) + 48.0F;
-            if (this.button(ui, new Id("skip", 0), "Skip", w - 100.0F - sw, 84.0F, sw, 44.0F, 20.0F, inStory > 0.5F)) {
+            float sw = ui.textWidth(ChangelogArt.light(), JelloText.t("changelog.skip", "Skip"), 20.0F) + 48.0F;
+            if (this.button(ui, new Id("skip", 0), JelloText.t("changelog.skip", "Skip"), w - 100.0F - sw, 84.0F, sw, 44.0F, 20.0F, inStory > 0.5F)) {
                 this.onClose();
             }
 

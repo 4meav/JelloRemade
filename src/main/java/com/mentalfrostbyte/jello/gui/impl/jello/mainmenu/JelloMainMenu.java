@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
@@ -66,7 +67,6 @@ public class JelloMainMenu extends CustomGuiScreen {
         TrueTypeFont font = ResourceRegistry.JelloLightFont20;
         int var17 = 0;
         String prod = "© Meav Prod";
-        StringBuilder clientInfo = new StringBuilder().append("Jello ");
         this.addToList(
                 this.singleplayerButton = new MainMenuButton(
                         this,
@@ -80,7 +80,7 @@ public class JelloMainMenu extends CustomGuiScreen {
                 )
         );
         // The versions this install joins, as Jello 5 showed ViaMCP's: "1.8 to 26.4" with ViaFabric, "26.3" without.
-        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(VersionText.joinable()).toString();
+        String version = JelloText.t("screens.mainmenu.version", "Jello {0}  -  {1}", Client.FULL_VERSION, VersionText.joinable());
         this.addToList(
                 this.multiplayerButton = new MainMenuButton(
                         this,
@@ -129,18 +129,18 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.addToList(this.version = new Text(this, "Version", this.getWidthA() - GuiUx.width(font, version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
         this.copyright.shadow = true;
         this.version.shadow = true;
-        this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
-        this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Changelog", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), JelloText.t("screens.common.switch", "Switch"), ResourceRegistry.JelloLightFont20));
+        this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), JelloText.t("screens.mainmenu.changelog", "Changelog"), ResourceRegistry.JelloLightFont20));
         if (this.orbit) {
             this.skinsButton = null;
             this.wardrobeButton = null;
         } else {
-            this.addToList(this.skinsButton = new TextButton(this, "skins", 296, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Skins", ResourceRegistry.JelloLightFont20));
-            this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 366, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
+            this.addToList(this.skinsButton = new TextButton(this, "skins", 296, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), JelloText.t("screens.mainmenu.skins", "Skins"), ResourceRegistry.JelloLightFont20));
+            this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 366, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), JelloText.t("screens.jelloOptions.wardrobe", "Wardrobe"), ResourceRegistry.JelloLightFont20));
             this.skinsButton.onClick((var1x, var2x) -> this.displayScreen(new SkinsScreen()));
             this.wardrobeButton.onClick((var1x, var2x) -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open());
         }
-        this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), JelloText.t("screens.common.exit", "Exit"), ResourceRegistry.JelloLightFont20));
         this.quitButton.onClick((var1x, var2x) -> {
             ((MainMenuScreen) this.getParent()).method13341();
             new Thread(() -> {
@@ -207,7 +207,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         if (Changelog.unseen()) {
             // Jello 6: a New dot after "Changelog" until this version's changelog has been opened.
             float x = this.changelogButton.getXA() + this.changelogButton.getWidthA() / 2.0F
-                    + GuiUx.width(ResourceRegistry.JelloLightFont20, "Changelog") / 2.0F + 8.0F;
+                    + GuiUx.width(ResourceRegistry.JelloLightFont20, JelloText.t("screens.mainmenu.changelog", "Changelog")) / 2.0F + 8.0F;
             float y = this.changelogButton.getYA() + this.changelogButton.getHeightA() / 2.0F - 8.0F;
             GuiUx.circle(x, y, 7.0F, RenderUtil2.applyAlpha(GuiUx.accent(), partialTicks));
         }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -35,16 +36,16 @@ public final class BaritoneProbe {
         String mc = loader.getModContainer("minecraft").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
         if (loader.isModLoaded("baritone-meteor")) {
             // Our nested `baritone` and Meteor's fork both load and duplicate baritone.* (07 §D.2 (1)).
-            return new Result(false, "", "Two copies of Baritone are installed (Jello's and Meteor's). Remove baritone-meteor from mods to use pathing.");
+            return new Result(false, "", JelloText.t("pathing.probe.twoCopies", "Two copies of Baritone are installed (Jello's and Meteor's). Remove baritone-meteor from mods to use pathing."));
         }
         Optional<ModContainer> container = loader.getModContainer("baritone");
         if (container.isEmpty()) {
-            return new Result(false, "", "Baritone isn't loaded (switched off, or not available for Minecraft " + mc + "). Goto uses guide mode.");
+            return new Result(false, "", JelloText.t("pathing.probe.notLoaded", "Baritone isn't loaded (switched off, or not available for Minecraft {0}). Goto uses guide mode.", mc));
         }
         Version version = container.get().getMetadata().getVersion();
         String versionText = version.getFriendlyString();
         if (!atLeast(version, MIN_VERSION)) {
-            return new Result(false, versionText, "Baritone " + versionText + " is too old (Jello needs " + MIN_VERSION + "+). Goto uses guide mode.");
+            return new Result(false, versionText, JelloText.t("pathing.probe.tooOld", "Baritone {0} is too old (Jello needs {1}+). Goto uses guide mode.", versionText, MIN_VERSION));
         }
         try {
             ClassLoader classLoader = BaritoneProbe.class.getClassLoader();
@@ -52,7 +53,7 @@ public final class BaritoneProbe {
             Class.forName(API_PROBE_CLASS, false, classLoader);
         } catch (ClassNotFoundException | LinkageError e) {
             Client.logger.warn("Baritone {} is loaded but its API is missing; is it the obfuscated standalone build?", versionText, e);
-            return new Result(false, versionText, "The installed Baritone has no usable API (standalone build?). Install baritone-api-fabric.");
+            return new Result(false, versionText, JelloText.t("pathing.probe.noApi", "The installed Baritone has no usable API (standalone build?). Install baritone-api-fabric."));
         }
         return new Result(true, versionText, null);
     }

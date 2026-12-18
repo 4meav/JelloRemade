@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.party;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
 import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.HudLayout;
@@ -114,7 +115,7 @@ public final class PartyHud implements HudColumn.Member {
 
     @Override
     public String displayName() {
-        return "Party list";
+        return JelloText.t("hud.party.title", "Party list");
     }
 
     /** In Jello Legit the list starts hidden; the HUD editor shows it. */
@@ -366,8 +367,8 @@ public final class PartyHud implements HudColumn.Member {
             c.rect(x + WIDTH - 1.0F, at, 1.0F, h, dash);
         }
 
-        NetStyle.line(c, NetStyle.medium(), "Party list", x + 14.0F, y + 26.0F, 14.0F, NetStyle.onDark(0.92F));
-        List<String> lines = c.wrap(NetStyle.body(), "Shows while you are in a party. Right-click for options.",
+        NetStyle.line(c, NetStyle.medium(), JelloText.t("hud.party.title", "Party list"), x + 14.0F, y + 26.0F, 14.0F, NetStyle.onDark(0.92F));
+        List<String> lines = c.wrap(NetStyle.body(), JelloText.t("hud.party.placeholder", "Shows while you are in a party. Right-click for options."),
                 NetStyle.size(12.0F), WIDTH - 28.0F, 2);
         for (int i = 0; i < lines.size(); i++) {
             NetStyle.line(c, NetStyle.body(), lines.get(i), x + 14.0F, y + 48.0F + i * 17.0F, 12.0F, NetStyle.onDark(0.78F));
@@ -383,7 +384,7 @@ public final class PartyHud implements HudColumn.Member {
         float h = height(rows, compact, legitOff);
         c.glass(x, y, w, h, NetStyle.toastRadius(), NetStyle.darkGlass());
         if (!compact) {
-            NetStyle.line(c, NetStyle.medium(), "PARTY · " + party.members().size() + " OF 8", x + 14.0F, y + 13.5F, 12.0F,
+            NetStyle.line(c, NetStyle.medium(), JelloText.t("hud.party.header", "PARTY · {0} OF 8", party.members().size()), x + 14.0F, y + 13.5F, 12.0F,
                     NetStyle.onDark(0.82F));
         }
 
@@ -415,9 +416,11 @@ public final class PartyHud implements HudColumn.Member {
         c.circle(cx, cy, 15.0F, NetStyle.onDark(0.35F));
         c.circle(cx, cy, 14.0F, NetStyle.darkTint(0.9F));
         NetIcons.USER_PLUS.draw(c, cx - 7.5F, cy - 7.5F, 15.0F, NetStyle.onDark(0.85F));
-        NetStyle.line(c, NetStyle.medium(), "Just you so far", x + 54.0F, y + 14.0F, 14.0F, NetStyle.onDark());
+        NetStyle.line(c, NetStyle.medium(), JelloText.t("hud.party.alone", "Just you so far"), x + 54.0F, y + 14.0F, 14.0F, NetStyle.onDark());
         String key = NetworkEntry.friendsKeyLabel();
-        NetStyle.line(c, NetStyle.body(), key.isEmpty() ? "Invite friends from Orbit" : "Press " + key + " to invite friends",
+        NetStyle.line(c, NetStyle.body(), key.isEmpty()
+                ? JelloText.t("hud.party.inviteOrbit", "Invite friends from Orbit")
+                : JelloText.t("hud.party.inviteKey", "Press {0} to invite friends", key),
                 x + 54.0F, y + 31.0F, 12.0F, NetStyle.onDark(0.78F));
     }
 
@@ -454,14 +457,14 @@ public final class PartyHud implements HudColumn.Member {
         head(c, row, x + 14.0F, y + 7.0F, 30.0F);
         name(c, party, row, x + 54.0F, y + 14.0F, 118.0F);
         String second = switch (row.kind()) {
-            case HERE -> "Online";
-            case IN_VIEW -> "In view";
-            case AWAY -> "Away · " + row.awayMinutes() + " min";
-            case OTHER_DIMENSION -> "In the " + dimensionWord(row.dimension());
-            case OTHER_SERVER -> "On " + row.server();
-            case NOT_SHARED -> "Position not shared";
-            case OFFLINE -> "Offline";
-            case ONLINE_ONLY -> row.isAway() ? "Away" : "Online";
+            case HERE -> JelloText.t("hud.party.online", "Online");
+            case IN_VIEW -> JelloText.t("hud.party.inView", "In view");
+            case AWAY -> JelloText.t("hud.party.awayMinutes", "Away · {0} min", row.awayMinutes());
+            case OTHER_DIMENSION -> JelloText.t("hud.party.inDimension", "In the {0}", dimensionWord(row.dimension()));
+            case OTHER_SERVER -> JelloText.t("hud.party.onServer", "On {0}", row.server());
+            case NOT_SHARED -> JelloText.t("hud.party.notShared", "Position not shared");
+            case OFFLINE -> JelloText.t("hud.party.offline", "Offline");
+            case ONLINE_ONLY -> row.isAway() ? JelloText.t("hud.party.away", "Away") : JelloText.t("hud.party.online", "Online");
         };
         int secondColor = row.kind() == Kind.OTHER_DIMENSION ? NetStyle.warningBright(0.25F)
                 : NetStyle.onDark(row.kind() == Kind.OFFLINE ? 0.5F : 0.72F);
@@ -476,9 +479,9 @@ public final class PartyHud implements HudColumn.Member {
         float right = x + w - 10.0F;
         float middle = y + COMPACT_ROW / 2.0F;
         switch (row.kind()) {
-            case ONLINE_ONLY -> NetStyle.line(c, NetStyle.body(), row.isAway() ? "Away" : "Online", right, middle, 13.0F,
+            case ONLINE_ONLY -> NetStyle.line(c, NetStyle.body(), row.isAway() ? JelloText.t("hud.party.away", "Away") : JelloText.t("hud.party.online", "Online"), right, middle, 13.0F,
                     NetStyle.onDark(0.6F), Ui6Canvas.Align.RIGHT);
-            case OFFLINE -> NetStyle.line(c, NetStyle.body(), "Offline", right, middle, 12.0F, NetStyle.onDark(0.5F),
+            case OFFLINE -> NetStyle.line(c, NetStyle.body(), JelloText.t("hud.party.offline", "Offline"), right, middle, 12.0F, NetStyle.onDark(0.5F),
                     Ui6Canvas.Align.RIGHT);
             case OTHER_SERVER -> NetIcons.SERVER.draw(c, right - 13.0F, middle - 6.5F, 13.0F, NetStyle.onDark(0.55F));
             default -> rightEnd(c, row, right, middle, true);
@@ -537,7 +540,7 @@ public final class PartyHud implements HudColumn.Member {
         String key = NetworkEntry.friendsKeyLabel();
         float kw = key.isEmpty() ? 0.0F : Math.max(16.0F, NetStyle.width(c, NetStyle.medium(), key, 11.0F) + 8.0F);
         // Jello 5's font is wider: smaller, so it stays clear of the key
-        String text = "Positions off on this server";
+        String text = JelloText.t("hud.party.positionsOff", "Positions off on this server");
         float room = w - 10.0F - kw - 6.0F - 29.0F;
         float size = Math.min(11.0F, 11.0F * room / Math.max(1.0F, NetStyle.width(c, NetStyle.body(), text, 11.0F)));
         NetStyle.line(c, NetStyle.body(), text, x + 29.0F, middle, size, NetStyle.onDark(0.72F));

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
@@ -34,7 +35,7 @@ final class RouteView extends View {
 
     @Override
     String subtitle() {
-        return "Route planner";
+        return JelloText.t("atlas.route.subtitle", "Route planner");
     }
 
     @Override
@@ -75,7 +76,7 @@ final class RouteView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         RouteSession route = this.screen.atlas.route();
         int count = route.stops().size();
-        SideParts.title(p, x, y, "Route", count == 0 ? "No stops" : count + (count == 1 ? " stop" : " stops"), Style.accent(0.12F),
+        SideParts.title(p, x, y, "Route", count == 0 ? JelloText.t("atlas.route.noStops", "No stops") : count == 1 ? JelloText.t("atlas.route.stopOne", "1 stop") : JelloText.t("atlas.route.stopMany", "{0} stops", count), Style.accent(0.12F),
                 Style.accentText());
         float top = y + 67;
         Waypoint death = death();
@@ -83,7 +84,7 @@ final class RouteView extends View {
             this.deathCard(p, death, x + 14, top, w - 30);
             top += 80;
         }
-        this.screen.widgets.section(p, "Stops", x + 20, top + 10);
+        this.screen.widgets.section(p, JelloText.t("atlas.route.stops", "Stops"), x + 20, top + 10);
         top += 22;
         float bottomCard = y + h - 143;
         float listHeight = (route.isEmpty() ? y + h - 20 : bottomCard - 10) - top;
@@ -96,16 +97,16 @@ final class RouteView extends View {
     private void deathCard(Paint p, Waypoint death, float x, float y, float w) {
         p.round(x, y, w, 70, 14, Style.danger(0.12F), 1, Style.danger(0.4F));
         SideParts.disc(p, x + 27, y + 35, 15, Style.danger(), "skull", 15);
-        String time = death.name().startsWith("Death ") ? "You died " + death.name().substring(6) : death.name();
+        String time = death.name().startsWith("Death ") ? JelloText.t("atlas.route.youDied", "You died {0}", death.name().substring(6)) : death.name();
         p.mid(time, x + 54, y + 19, 14, Style.ink(), Paint.Weight.MEDIUM);
         Double distance = this.screen.distanceTo(death.pos(), death.dim());
-        String away = distance == null ? "in the " + com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(death.dim())
-                : AtlasScreen.meters(distance) + " from you";
-        p.mid(away + " · your", x + 54, y + 36, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
-        p.mid("items are there", x + 54, y + 51, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, "Go back", Ui6Widgets.ButtonKind.DANGER, () -> {
+        String away = distance == null ? JelloText.t("atlas.route.inThe", "in the {0}", com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(death.dim()))
+                : JelloText.t("atlas.route.fromYou", "{0} from you", AtlasScreen.meters(distance));
+        p.mid(JelloText.t("atlas.route.deathAway", "{0} · your", away), x + 54, y + 36, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.route.itemsThere", "items are there"), x + 54, y + 51, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
+        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, JelloText.t("atlas.route.goBack", "Go back"), Ui6Widgets.ButtonKind.DANGER, () -> {
             GotoHandle handle = AutoWaypoints.goBack(death);
-            this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? "Going back" : "Guiding back")
+            this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? JelloText.t("atlas.route.goingBack", "Going back") : JelloText.t("atlas.route.guidingBack", "Guiding back"))
                     : String.valueOf(handle.failureReason()));
         });
     }
@@ -122,7 +123,7 @@ final class RouteView extends View {
         p.clip(x, top, w, height);
         float at = top - this.scroll;
         if (stops.isEmpty()) {
-            p.mid("Right-click the map to add a stop.", x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.route.emptyHint", "Right-click the map to add a stop."), x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         for (int i = 0; i < stops.size(); i++) {
@@ -141,13 +142,13 @@ final class RouteView extends View {
             this.stopRow(p, route, this.dragging, x, row, w, top, height);
         }
         float buttons = at + (stops.isEmpty() ? 0 : stops.size() * ROW + (stops.size() - 1) * LEG) + 6;
-        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", "Add stop", Ui6Widgets.ButtonKind.TONAL,
+        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", JelloText.t("atlas.route.addStop", "Add stop"), Ui6Widgets.ButtonKind.TONAL,
                 () -> this.addMenu(x + 20, buttons + 30));
         p.push();
         if (route.stops().size() - route.next() < 2) {
             p.alpha(0.55F); // nothing to put in order yet
         }
-        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "sync", "Best order", Ui6Widgets.ButtonKind.TONAL,
+        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "sync", JelloText.t("atlas.route.bestOrder", "Best order"), Ui6Widgets.ButtonKind.TONAL,
                 () -> {
                     TerrainStore store = this.screen.store();
                     if (store != null) {
@@ -183,15 +184,16 @@ final class RouteView extends View {
         String note;
         String right;
         if (done) {
-            note = i == 0 ? "Start" : "Arrived";
-            right = "Done";
+            note = i == 0 ? JelloText.t("atlas.route.start", "Start") : JelloText.t("atlas.route.arrived", "Arrived");
+            right = JelloText.t("atlas.route.done", "Done");
         } else if (current) {
             double remaining = route.remaining(Minecraft.getInstance());
-            note = leg == null ? (route.isPlanning() ? "Planning…" : "No way there") : AtlasScreen.meters(remaining) + " left · ETA "
-                    + AtlasScreen.clock(remaining / RoutePlanner.WALK);
-            right = "Now";
+            note = leg == null ? (route.isPlanning() ? JelloText.t("atlas.route.planning", "Planning…") : JelloText.t("atlas.route.noWay", "No way there"))
+                    : JelloText.t("atlas.route.leftEta", "{0} left · ETA {1}", AtlasScreen.meters(remaining),
+                            AtlasScreen.clock(remaining / RoutePlanner.WALK));
+            right = JelloText.t("atlas.route.now", "Now");
         } else {
-            note = i == stops.size() - 1 ? "Last stop" : "Then on";
+            note = i == stops.size() - 1 ? JelloText.t("atlas.route.lastStop", "Last stop") : JelloText.t("atlas.route.thenOn", "Then on");
             right = leg == null ? "" : AtlasScreen.clock(leg.seconds());
         }
         p.mid(note, x + 82, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
@@ -202,7 +204,7 @@ final class RouteView extends View {
         this.screen.hits.add(id, x, from, w, tall).click(() -> {
             this.screen.showDimension(stop.dim());
             this.screen.camera.center(stop.pos().getX() + 0.5, stop.pos().getZ() + 0.5);
-        }).rightClick((a, b) -> this.screen.openMenu(a, b, List.of(new AtlasScreen.Item("close", "Remove stop", () -> {
+        }).rightClick((a, b) -> this.screen.openMenu(a, b, List.of(new AtlasScreen.Item("close", JelloText.t("atlas.route.removeStop", "Remove stop"), () -> {
             TerrainStore store = this.screen.store();
             if (store != null) {
                 route.remove(store, i);
@@ -236,7 +238,7 @@ final class RouteView extends View {
         for (float dash = y + 1; dash < y + LEG - 2; dash += 6) {
             p.rect(x + 57, dash, 1.6F, 3.5F, Style.accent(0.6F));
         }
-        String text = "Planning…";
+        String text = JelloText.t("atlas.route.planning", "Planning…");
         String icon = "walk";
         if (index < route.legs().size()) {
             RouteSession.Leg leg = route.legs().get(index);
@@ -265,7 +267,7 @@ final class RouteView extends View {
                     () -> this.screen.addStop(RouteSession.Stop.of(waypoint))));
         }
         if (items.isEmpty()) {
-            this.screen.toast("Right-click the map to add a stop");
+            this.screen.toast(JelloText.t("atlas.route.addHint", "Right-click the map to add a stop"));
             return;
         }
         this.screen.openMenu(x, y - 30 - items.size() * 34, items);
@@ -275,7 +277,7 @@ final class RouteView extends View {
         p.shadow(x, y, w, h, 14, Style.Elevation.CARD);
         p.round(x, y, w, h, 14, Style.card());
         boolean baritone = W2Services.hasBaritone();
-        String chip = !baritone ? "Guide only" : route.isGoing() ? "Baritone · pathing" : "Baritone · ready";
+        String chip = !baritone ? JelloText.t("atlas.route.guideOnly", "Guide only") : route.isGoing() ? JelloText.t("atlas.route.baritonePathing", "Baritone · pathing") : JelloText.t("atlas.route.baritoneReady", "Baritone · ready");
         int chipColor = baritone ? Style.accent() : Style.ink3();
         float cw = p.textWidth(chip, 11.5F, Paint.Weight.MEDIUM) + 30;
         p.round(x + 14, y + 13, cw, 22, 11, baritone ? Style.accent(0.12F) : Style.wash(0.08F));
@@ -283,16 +285,17 @@ final class RouteView extends View {
         p.mid(chip, x + 32, y + 24, 11.5F, baritone ? Style.accentText() : Style.ink2(), Paint.Weight.MEDIUM);
         int legs = route.stops().size() - 1;
         int leg = Math.min(route.next(), legs);
-        p.mid("Leg " + leg + " of " + legs, x + w - 14, y + 24, 11.5F, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(JelloText.t("atlas.route.legOf", "Leg {0} of {1}", leg, legs), x + w - 14, y + 24, 11.5F, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
 
         boolean arrived = route.next() >= route.stops().size();
         String title;
         double remaining = 0;
         double whole = 0;
         if (arrived) {
-            title = "Arrived";
+            title = JelloText.t("atlas.route.arrived", "Arrived");
         } else {
-            title = (route.isGoing() ? "Going to " : "Next: ") + route.stops().get(route.next()).name();
+            title = route.isGoing() ? JelloText.t("atlas.route.goingTo", "Going to {0}", route.stops().get(route.next()).name())
+                    : JelloText.t("atlas.route.next", "Next: {0}", route.stops().get(route.next()).name());
             if (route.next() - 1 < route.legs().size()) {
                 remaining = route.remaining(Minecraft.getInstance());
                 whole = route.legs().get(route.next() - 1).distance();
@@ -300,7 +303,7 @@ final class RouteView extends View {
         }
         p.mid(p.fit(title, 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 54, 17, Style.ink(), Paint.Weight.LIGHT);
         if (whole > 0) {
-            p.mid("ETA " + AtlasScreen.clock(remaining / RoutePlanner.WALK), x + w - 14, y + 54, 14, Style.ink(), Paint.Weight.MEDIUM,
+            p.mid(JelloText.t("atlas.route.eta", "ETA {0}", AtlasScreen.clock(remaining / RoutePlanner.WALK)), x + w - 14, y + 54, 14, Style.ink(), Paint.Weight.MEDIUM,
                     Ui6Canvas.Align.RIGHT);
         }
         float progress = arrived ? 1 : whole > 0 ? (float) Math.max(0, Math.min(1, 1 - remaining / whole)) : 0;
@@ -309,15 +312,15 @@ final class RouteView extends View {
         if (shown > 0.001F) {
             p.round(x + 14, y + 72, Math.max(6, (w - 28) * shown), 6, 3, Style.accent());
         }
-        p.mid("Total " + AtlasScreen.meters(route.totalDistance()) + " · " + AtlasScreen.clock(route.totalSeconds()), x + 14, y + 103,
+        p.mid(JelloText.t("atlas.route.total", "Total {0} · {1}", AtlasScreen.meters(route.totalDistance()), AtlasScreen.clock(route.totalSeconds())), x + 14, y + 103,
                 12, Style.ink3(), Paint.Weight.LIGHT);
         float hubX = x + w - 74;
-        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
+        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, JelloText.t("atlas.route.hub", "Hub »"), Ui6Widgets.ButtonKind.TONAL,
                 AiScreens::openHub); // B5-AI: the Jello AI Hub
         if (route.isGoing()) {
-            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", Ui6Widgets.ButtonKind.DANGER, route::stop);
+            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", JelloText.t("atlas.route.stop", "Stop"), Ui6Widgets.ButtonKind.DANGER, route::stop);
         } else {
-            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", "Go", Ui6Widgets.ButtonKind.PRIMARY, () -> {
+            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", JelloText.t("atlas.route.go", "Go"), Ui6Widgets.ButtonKind.PRIMARY, () -> {
                 if (!route.go() && route.problem() != null) {
                     this.screen.toast(route.problem());
                 }
@@ -342,12 +345,12 @@ final class RouteView extends View {
         this.deathMarker(p);
         this.stopMarkers(p, route);
         this.titlePill(p, route, x + 16, y + 16, w - 160);
-        map.coords(p, x + 16, y + h - 16, "Right-click to add a stop");
+        map.coords(p, x + 16, y + h - 16, JelloText.t("atlas.route.coordsHint", "Right-click to add a stop"));
     }
 
     private void titlePill(Paint p, RouteSession route, float x, float y, float max) {
         if (route.isEmpty()) {
-            String text = "Pick a place to go: right-click the map";
+            String text = JelloText.t("atlas.route.pickPlace", "Pick a place to go: right-click the map");
             this.screen.widgets.pill(p, x, y, p.textWidth(text, 13, Paint.Weight.LIGHT) + 50, 34);
             p.icon("route", x + 13, y + 10, 14, Style.accent(), 2);
             p.mid(text, x + 37, y + 17, 13, Style.ink(), Paint.Weight.LIGHT);
@@ -357,7 +360,7 @@ final class RouteView extends View {
         for (RouteSession.Stop stop : route.stops()) {
             names.append(names.isEmpty() ? "" : " → ").append(stop.name());
         }
-        String tail = "· " + AtlasScreen.meters(route.totalDistance()) + " · ETA " + AtlasScreen.clock(route.totalSeconds());
+        String tail = "· " + JelloText.t("atlas.route.tail", "{0} · ETA {1}", AtlasScreen.meters(route.totalDistance()), AtlasScreen.clock(route.totalSeconds()));
         float tw = p.textWidth(tail, 13, Paint.Weight.LIGHT);
         String head = p.fit(names.toString(), 14, Paint.Weight.MEDIUM, max - tw - 60);
         float hw = p.textWidth(head, 14, Paint.Weight.MEDIUM);

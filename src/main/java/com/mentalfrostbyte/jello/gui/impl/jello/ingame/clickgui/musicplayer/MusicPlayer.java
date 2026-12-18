@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
@@ -66,7 +67,7 @@ public class MusicPlayer extends AnimatedIconPanel {
     private final int height = 40;
     private final int field20847 = 64;
     private final int field20848 = 94;
-    private String field20849 = "Music Player";
+    private String field20849 = JelloText.t("clickgui.music.title", "Music Player");
     private final ScrollableContentPanel musicTabs;
     private ScrollableContentPanel field20852;
     private final CustomGuiScreen musicControls;
@@ -226,7 +227,7 @@ public class MusicPlayer extends AnimatedIconPanel {
         this.volumeSlider.setVolume(1.0F - (float) this.musicManager.getVolume() / 100.0F);
         this.addToList(
                 this.searchBox = new SearchBox(
-                        this, "search", this.width, 0, this.getWidthA() - this.width, this.getHeightA() - this.field20848, "Search..."
+                        this, "search", this.width, 0, this.getWidthA() - this.width, this.getHeightA() - this.field20848, JelloText.t("clickgui.music.search", "Search...")
                 )
         );
         this.searchBox.setSelfVisible(true);

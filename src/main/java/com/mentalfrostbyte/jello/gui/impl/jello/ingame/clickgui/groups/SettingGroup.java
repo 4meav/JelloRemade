@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -94,7 +95,7 @@ public class SettingGroup extends Element {
    private void drawDescription(float alpha) {
       int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), alpha * 0.7F);
       if (!LegitAllowance.jelloOnly(this.module)) {
-         GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), (float)(30 + this.y), this.module.getDescription(), color);
+         GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), (float)(30 + this.y), ModuleText.description(this.module), color);
          return;
       }
       float lineY = 30 + this.y;

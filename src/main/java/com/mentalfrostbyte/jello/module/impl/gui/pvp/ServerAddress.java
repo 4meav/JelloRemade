@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.multiplayer.ServerData;
 import com.mentalfrostbyte.jello.module.settings.impl.*;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,7 @@ public class ServerAddress extends PvpHudModule {
             return List.of();
         }
         ServerData server = mc.getCurrentServer();
-        return List.of(Row.text(mc.isLocalServer() ? "Singleplayer" : server != null ? server.ip : "Unknown"));
+        return List.of(Row.text(mc.isLocalServer() ? JelloText.t("modtext.serveraddress.singleplayer", "Singleplayer") : server != null ? server.ip : JelloText.t("modtext.serveraddress.unknown", "Unknown")));
     }
 
     @Override

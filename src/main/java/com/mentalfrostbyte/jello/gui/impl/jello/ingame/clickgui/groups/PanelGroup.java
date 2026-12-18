@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -199,7 +200,7 @@ public class PanelGroup extends AnimatedIconPanel {
                 ResourceRegistry.JelloLightFont25,
                 (float) (this.getXA() + 20),
                 (float) (this.getYA() + 30),
-                this.getCategory().name(),
+                ModuleText.category(this.getCategory()),
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.5F * this.field21195),
                 FontSizeAdjust.field14488,
                 FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
@@ -214,7 +215,7 @@ public class PanelGroup extends AnimatedIconPanel {
                 ResourceRegistry.JelloMediumFont20,
                 (float) (this.getXA() + 20),
                 (float) (this.getYA() + 30),
-                this.getCategory().name(),
+                ModuleText.category(this.getCategory()),
                 GuiUx.alpha(GuiUx.palette().ink(), partialTicks * this.field21195),
                 FontSizeAdjust.field14488,
                 FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2

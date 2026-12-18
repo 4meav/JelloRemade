@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.data.Snapshots;
@@ -77,7 +78,7 @@ final class TimelineView extends View {
 
     @Override
     String subtitle() {
-        return "Timeline";
+        return JelloText.t("atlas.timeline.subtitle", "Timeline");
     }
 
     @Override
@@ -122,7 +123,7 @@ final class TimelineView extends View {
         TerrainStore store = this.screen.store();
         double km2 = store == null ? 0 : store.chunkCount(RouteSession.dimensionId(Level.OVERWORLD)) * 256.0 / 1.0E6;
         this.scanToday(out);
-        out.add(new Entry(today, km2, "Today", todayNote(), null));
+        out.add(new Entry(today, km2, JelloText.t("atlas.timeline.today", "Today"), todayNote(), null));
         return out;
     }
 
@@ -135,10 +136,10 @@ final class TimelineView extends View {
             }
         }
         if (names.isEmpty()) {
-            return "Nothing new since the last snapshot";
+            return JelloText.t("atlas.timeline.nothingNew", "Nothing new since the last snapshot");
         }
         String out = "+ " + String.join(", + ", names.subList(0, Math.min(2, names.size())));
-        return names.size() > 2 ? out + ", + " + (names.size() - 2) + " more" : out;
+        return names.size() > 2 ? JelloText.t("atlas.timeline.more", "{0}, + {1} more", out, names.size() - 2) : out;
     }
 
     /** What has been built since the last snapshot, looked for now and then. */
@@ -221,9 +222,10 @@ final class TimelineView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         List<Entry> entries = this.entries();
         int current = this.index(entries);
-        SideParts.title(p, x, y, "Timeline", entries.size() + (entries.size() == 1 ? " snapshot" : " snapshots"), Style.success(0.14F), Style.successText());
-        p.mid("The Atlas keeps a snapshot every few in-game", x + 20, y + 67, 13, Style.ink3(), Paint.Weight.LIGHT);
-        p.mid("days, on this computer.", x + 20, y + 83, 13, Style.ink3(), Paint.Weight.LIGHT);
+        SideParts.title(p, x, y, JelloText.t("atlas.timeline.title", "Timeline"),
+                entries.size() == 1 ? JelloText.t("atlas.timeline.snapshotOne", "1 snapshot") : JelloText.t("atlas.timeline.snapshotMany", "{0} snapshots", entries.size()), Style.success(0.14F), Style.successText());
+        p.mid(JelloText.t("atlas.timeline.lead1", "The Atlas keeps a snapshot every few in-game"), x + 20, y + 67, 13, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.timeline.lead2", "days, on this computer."), x + 20, y + 83, 13, Style.ink3(), Paint.Weight.LIGHT);
 
         float top = y + 101;
         float chartHeight = 101;
@@ -258,7 +260,7 @@ final class TimelineView extends View {
                     p.icon("clock", tx + 31, ty + 18, 18, Style.onAccent());
                 }
             }
-            float dw = p.mid("Day " + entry.day(), x + 106, row + 17, 15, Style.ink(), Paint.Weight.MEDIUM);
+            float dw = p.mid(JelloText.t("atlas.timeline.day", "Day {0}", entry.day()), x + 106, row + 17, 15, Style.ink(), Paint.Weight.MEDIUM);
             p.mid("· " + SideParts.area(entry.km2()), x + 111 + dw, row + 17.5F, 12, Style.ink3(), Paint.Weight.LIGHT);
             p.mid(p.fit(entry.title(), 13, Paint.Weight.LIGHT, w - 116), x + 106, row + 35, 13, Style.ink(), Paint.Weight.LIGHT);
             p.mid(p.fit(entry.note(), 12, Paint.Weight.LIGHT, w - 116), x + 106, row + 51, 12, Style.ink3(), Paint.Weight.LIGHT);
@@ -282,7 +284,7 @@ final class TimelineView extends View {
     /** The explored area over the snapshots. */
     private void chart(Paint p, List<Entry> entries, float x, float y, float w, float h) {
         p.round(x, y, w, h, 12, Style.wash(0.05F));
-        p.mid("Explored area", x + 12, y + 17, 12, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(JelloText.t("atlas.timeline.explored", "Explored area"), x + 12, y + 17, 12, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(SideParts.area(entries.get(entries.size() - 1).km2()), x + w - 12, y + 17, 12, Style.ink3(), Paint.Weight.LIGHT,
                 Ui6Canvas.Align.RIGHT);
         double top = entries.stream().mapToDouble(Entry::km2).max().orElse(1);
@@ -353,12 +355,12 @@ final class TimelineView extends View {
         this.snapshot(p, entry, fade);
         this.features(p, entry, fade);
 
-        float dw = p.textWidth("Day " + entry.day(), 16, Paint.Weight.MEDIUM);
-        String rest = "· " + (current == 0 && entry.snapshot() != null ? "first night" : entry.title().toLowerCase(java.util.Locale.ROOT));
+        float dw = p.textWidth(JelloText.t("atlas.timeline.day", "Day {0}", entry.day()), 16, Paint.Weight.MEDIUM);
+        String rest = "· " + (current == 0 && entry.snapshot() != null ? JelloText.t("atlas.timeline.firstNight", "first night") : entry.title().toLowerCase(java.util.Locale.ROOT));
         float total = 36 + dw + 8 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         this.screen.widgets.pill(p, x + 16, y + 16, total, 34);
         p.icon("clock", x + 29, y + 26, 14, Style.accent(), 2);
-        p.mid("Day " + entry.day(), x + 51, y + 33, 16, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(JelloText.t("atlas.timeline.day", "Day {0}", entry.day()), x + 51, y + 33, 16, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(rest, x + 59 + dw, y + 33.5F, 13, Style.ink2(), Paint.Weight.LIGHT);
 
         map.dimensionToggle(p, x + w - 16, y + 16);
@@ -459,8 +461,8 @@ final class TimelineView extends View {
         });
         Entry entry = entries.get(current);
         int today = entries.get(entries.size() - 1).day();
-        p.mid("Day " + entry.day(), x + 75, cy - 8, 26, Style.ink(), Paint.Weight.BOLD);
-        p.mid("of " + Math.max(today, entry.day()) + " days", x + 75, cy + 15, 12, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(JelloText.t("atlas.timeline.day", "Day {0}", entry.day()), x + 75, cy - 8, 26, Style.ink(), Paint.Weight.BOLD);
+        p.mid(JelloText.t("atlas.timeline.ofDays", "of {0} days", Math.max(today, entry.day())), x + 75, cy + 15, 12, Style.ink3(), Paint.Weight.LIGHT);
 
         float left = x + 188;
         float right = x + w - 26;
@@ -472,7 +474,7 @@ final class TimelineView extends View {
         for (int i = 0; i < entries.size(); i++) {
             float at = left + (right - left) * (entries.get(i).day() - 1) / span;
             boolean on = i == current;
-            p.mid("Day " + entries.get(i).day(), at, y + 23, 12, on ? Style.accent() : Style.ink3(),
+            p.mid(JelloText.t("atlas.timeline.day", "Day {0}", entries.get(i).day()), at, y + 23, 12, on ? Style.accent() : Style.ink3(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             p.circle(at, y + 37, on ? 5 : 4, Style.accent());
             int index = i;

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.j6;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
@@ -67,8 +68,8 @@ public class Marker extends Module {
 
         public String describe() {
             return this.sphere
-                    ? "sphere r" + this.radius + " at " + this.min.toShortString()
-                    : "box " + this.min.toShortString() + " to " + this.max.toShortString();
+                    ? JelloText.t("modtext.marker.describeSphere", "sphere r{0} at {1}", this.radius, this.min.toShortString())
+                    : JelloText.t("modtext.marker.describeBox", "box {0} to {1}", this.min.toShortString(), this.max.toShortString());
         }
     }
 

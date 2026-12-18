@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -75,12 +76,12 @@ public class BiomeHud extends Module {
 
     public static String dimensionName(ResourceKey<Level> dimension) {
         if (dimension == Level.OVERWORLD) {
-            return "Overworld";
+            return JelloText.t("modtext.biomehud.overworld", "Overworld");
         }
         if (dimension == Level.NETHER) {
-            return "Nether";
+            return JelloText.t("modtext.biomehud.nether", "Nether");
         }
-        return dimension == Level.END ? "End" : title(dimension.identifier().getPath());
+        return dimension == Level.END ? JelloText.t("modtext.biomehud.end", "End") : title(dimension.identifier().getPath());
     }
 
     /** The dot colour of a dimension. */

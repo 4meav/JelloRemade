@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -83,8 +84,8 @@ public class AutoLog extends Module {
         mc.gui.setScreen(new DisconnectedScreen(
                 new JoinMultiplayerScreen(new TitleScreen()),
                 Component.translatable("disconnect.lost"),
-                Component.literal("AutoLog disconnected you. "
-                        + (!oneTimeUse ? "Disable it in a singleplayer world to reconnect." : "The mod is now disabled for you to reconnect."))));
+                Component.literal(JelloText.t("modtext.autolog.disconnected", "AutoLog disconnected you. ")
+                        + (!oneTimeUse ? JelloText.t("modtext.autolog.disableToReconnect", "Disable it in a singleplayer world to reconnect.") : JelloText.t("modtext.autolog.disabledToReconnect", "The mod is now disabled for you to reconnect.")))));
 
         if (oneTimeUse) {
             this.setEnabled(false);

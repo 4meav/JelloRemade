@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.multiplayer;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
@@ -37,7 +38,7 @@ final class ServerEntry {
     @Nullable ServerData inFlight;
     long pingStartedAt;
     long lastPingAt;
-    String failure = "Can't reach server";
+    String failure = JelloText.t("screens.multiplayer.cantReach", "Can't reach server");
 
     // Status, from the last successful ping.
     int online = -1;
@@ -165,21 +166,21 @@ final class ServerEntry {
         switch (this.status) {
             case ONLINE, INCOMPATIBLE -> {
                 this.countText = this.online >= 0 ? String.format(Locale.ROOT, "%,d / %,d", this.online, this.max) : "?";
-                this.countUnit = " players";
-                this.statusText = this.ping + " ms  ·  " + (versionName.isEmpty() ? "?" : versionName);
+                this.countUnit = JelloText.t("screens.multiplayer.unit.players", " players");
+                this.statusText = JelloText.t("screens.multiplayer.status.online", "{0} ms  ·  {1}", this.ping, (versionName.isEmpty() ? "?" : versionName));
                 this.dotColor = this.status == Status.INCOMPATIBLE ? UxRender.ORANGE
                         : this.ping < 100 ? UxRender.GREEN : this.ping < 200 ? UxRender.ORANGE : UxRender.RED;
             }
             case OFFLINE -> {
                 this.countText = "-";
                 this.countUnit = "";
-                this.statusText = "offline  ·  ";
+                this.statusText = JelloText.t("screens.multiplayer.status.offline", "offline  ·  ");
                 this.dotColor = UxRender.RED;
             }
             default -> {
                 this.countText = "";
                 this.countUnit = "";
-                this.statusText = "pinging...";
+                this.statusText = JelloText.t("screens.multiplayer.status.pinging", "pinging...");
                 this.dotColor = 0xFFBBBBBB;
             }
         }
@@ -189,7 +190,7 @@ final class ServerEntry {
 
         // The name ends before the player count, the MOTD (or the offline reason) before the status line and its dot.
         int countW = this.countText.isEmpty() ? 0 : GuiUx.width(Fonts.COUNT, this.countText) + GuiUx.width(Fonts.BODY, this.countUnit);
-        int statusW = GuiUx.width(Fonts.BODY, this.statusText) + 15 + (this.status == Status.OFFLINE ? GuiUx.width(Fonts.BODY, "Retry") : 0);
+        int statusW = GuiUx.width(Fonts.BODY, this.statusText) + 15 + (this.status == Status.OFFLINE ? GuiUx.width(Fonts.BODY, JelloText.t("screens.multiplayer.retry", "Retry")) : 0);
         this.cardName = fit(Fonts.CARD_NAME, this.name, Math.max(1, Math.min(cardNameWidth, cardTextWidth - countW - 20)));
         this.cardMotd = fit(Fonts.BODY, second.isEmpty() ? first : first + "  " + second, Math.max(1, Math.min(cardMotdWidth, cardTextWidth - statusW - 20)));
         this.cardDetailRoom = Math.max(1, cardTextWidth - statusW - 20);
@@ -198,9 +199,9 @@ final class ServerEntry {
         this.refreshProfile();
         this.refreshHistory();
         this.packLabel = switch (this.data.getResourcePackStatus()) {
-            case ENABLED -> "always accept";
-            case DISABLED -> "always decline";
-            case PROMPT -> "ask";
+            case ENABLED -> JelloText.t("screens.multiplayer.pack.accept", "always accept");
+            case DISABLED -> JelloText.t("screens.multiplayer.pack.decline", "always decline");
+            case PROMPT -> JelloText.t("screens.multiplayer.pack.ask", "ask");
         };
     }
 
@@ -215,7 +216,7 @@ final class ServerEntry {
             Profile profile = profiles.findForServer(this.data.ip);
             if (profile != null && profile.profileName != null) {
                 this.profileName = UxRender.safe(profile.profileName);
-                this.chip = "Profile  ·  " + this.profileName;
+                this.chip = JelloText.t("screens.multiplayer.profileChip", "Profile  ·  {0}", this.profileName);
             }
         } catch (RuntimeException ignored) {
             // Profiles not loaded yet: no chip.
@@ -230,10 +231,10 @@ final class ServerEntry {
             long minutes = played / 60_000L;
             if (minutes < 60) {
                 this.timeValue = Long.toString(minutes);
-                this.timeUnit = " min";
+                this.timeUnit = JelloText.t("screens.multiplayer.unit.min", " min");
             } else {
                 this.timeValue = Long.toString(minutes / 60);
-                this.timeUnit = " h";
+                this.timeUnit = JelloText.t("screens.multiplayer.unit.hour", " h");
             }
         }
         ServerHistory.Record record = ServerHistory.get(this.data.ip);
@@ -241,7 +242,7 @@ final class ServerEntry {
         this.positionText = record != null && record.hasPosition
                 ? String.format(Locale.ROOT, "X %,d  ·  Z %,d", record.x, record.z) + dimensionSuffix(record.dimension)
                 : null;
-        this.offlineDetail = this.lastPlayedText != null ? this.failure + "  ·  last played " + this.lastPlayedText : this.failure;
+        this.offlineDetail = this.lastPlayedText != null ? JelloText.t("screens.multiplayer.offlineDetail", "{0}  ·  last played {1}", this.failure, this.lastPlayedText) : this.failure;
         this.cardDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.cardDetailRoom);
         this.panelDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.panelDetailRoom);
     }
@@ -251,8 +252,8 @@ final class ServerEntry {
             return "";
         }
         return switch (dimension) {
-            case "the_nether" -> " (Nether)";
-            case "the_end" -> " (End)";
+            case "the_nether" -> " (" + JelloText.t("screens.multiplayer.dim.nether", "Nether") + ")";
+            case "the_end" -> " (" + JelloText.t("screens.multiplayer.dim.end", "End") + ")";
             default -> " (" + dimension + ")";
         };
     }
@@ -261,21 +262,21 @@ final class ServerEntry {
     static String ago(long epochMillis) {
         long seconds = Math.max(0L, (System.currentTimeMillis() - epochMillis) / 1000L);
         if (seconds < 60) {
-            return "just now";
+            return JelloText.t("screens.multiplayer.ago.now", "just now");
         }
         long minutes = seconds / 60;
         if (minutes < 60) {
-            return minutes == 1 ? "a minute ago" : minutes + " minutes ago";
+            return minutes == 1 ? JelloText.t("screens.multiplayer.ago.minute", "a minute ago") : JelloText.t("screens.multiplayer.ago.minutes", "{0} minutes ago", minutes);
         }
         long hours = minutes / 60;
         if (hours < 24) {
-            return hours == 1 ? "an hour ago" : hours + " hours ago";
+            return hours == 1 ? JelloText.t("screens.multiplayer.ago.hour", "an hour ago") : JelloText.t("screens.multiplayer.ago.hours", "{0} hours ago", hours);
         }
         long days = hours / 24;
         if (days < 60) {
-            return days == 1 ? "yesterday" : days + " days ago";
+            return days == 1 ? JelloText.t("screens.multiplayer.ago.yesterday", "yesterday") : JelloText.t("screens.multiplayer.ago.days", "{0} days ago", days);
         }
-        return days / 30 + " months ago";
+        return JelloText.t("screens.multiplayer.ago.months", "{0} months ago", days / 30);
     }
 
     /** Player names of the sample (anonymous ones left out), friends first. */

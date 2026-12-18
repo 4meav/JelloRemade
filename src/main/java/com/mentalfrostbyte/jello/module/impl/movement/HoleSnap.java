@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
@@ -33,7 +34,7 @@ public class HoleSnap extends Module {
         this.stuckTicks = 0;
         this.hole = mc.player == null ? null : this.findHole();
         if (mc.player != null && this.hole == null) {
-            this.stop("No safe hole in range");
+            this.stop(JelloText.t("modtext.holesnap.noHole", "No safe hole in range"));
         }
     }
 
@@ -49,7 +50,7 @@ public class HoleSnap extends Module {
         }
 
         if (HoleESP.holeKind(mc.level, this.hole) == null) {
-            this.stop("The hole is gone");
+            this.stop(JelloText.t("modtext.holesnap.holeGone", "The hole is gone"));
             return;
         }
 
@@ -71,7 +72,7 @@ public class HoleSnap extends Module {
 
         if (mc.player.horizontalCollision && distance > 0.1) {
             if (++this.stuckTicks > STUCK_TICKS) {
-                this.stop("The way to the hole is blocked");
+                this.stop(JelloText.t("modtext.holesnap.blocked", "The way to the hole is blocked"));
             }
         } else {
             this.stuckTicks = 0;

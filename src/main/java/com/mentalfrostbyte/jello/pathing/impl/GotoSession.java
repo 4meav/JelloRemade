@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -47,7 +48,7 @@ final class GotoSession implements GotoHandle {
             if (this.options.label() != null && !this.options.label().isBlank()) {
                 return this.options.label();
             }
-            return this.destination != null ? this.destination.label() : "nearest " + this.block.getName().getString();
+            return this.destination != null ? this.destination.label() : JelloText.t("pathing.goto.nearest", "nearest {0}", this.block.getName().getString());
         }
     }
 
@@ -93,7 +94,7 @@ final class GotoSession implements GotoHandle {
 
     @Override
     public void cancel() {
-        this.service.cancelSession(this, "Cancelled");
+        this.service.cancelSession(this, JelloText.t("pathing.goto.cancelled", "Cancelled"));
     }
 
     // ---- lifecycle ----
@@ -102,11 +103,11 @@ final class GotoSession implements GotoHandle {
     boolean start() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
-            return this.refuse("Not in a world");
+            return this.refuse(JelloText.t("pathing.goto.notInWorld", "Not in a world"));
         }
         if (this.request.block() != null) {
             if (!this.backend.pathToBlock(this.request.block())) {
-                return this.refuse("Going to a block type needs Baritone");
+                return this.refuse(JelloText.t("pathing.goto.blockNeedsBaritone", "Going to a block type needs Baritone"));
             }
             this.legs = List.of();
             this.state = PathStatus.State.PLANNING;
@@ -152,7 +153,7 @@ final class GotoSession implements GotoHandle {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) {
-            this.service.cancelSession(this, "Disconnected");
+            this.service.cancelSession(this, JelloText.t("pathing.goto.disconnected", "Disconnected"));
             return;
         }
         if (paused) {
@@ -207,14 +208,14 @@ final class GotoSession implements GotoHandle {
         boolean inPortal = player.portalProcess != null && player.portalProcess.isInsidePortalThisTick();
         if (inPortal && this.state != PathStatus.State.PORTAL_TRANSIT) {
             this.state = PathStatus.State.PORTAL_TRANSIT;
-            this.message = "Entering portal";
+            this.message = JelloText.t("pathing.goto.enteringPortal", "Entering portal");
             this.portalEnteredTick = this.ticks;
         } else if (this.state == PathStatus.State.PORTAL_TRANSIT && this.ticks - this.portalEnteredTick > PORTAL_TIMEOUT_TICKS) {
             if (++this.portalTries >= MAX_PORTAL_TRIES) {
-                this.fail("The portal didn't take you through");
+                this.fail(JelloText.t("pathing.goto.portalFailed", "The portal didn't take you through"));
                 return;
             }
-            this.message = "Re-entering portal (" + (this.portalTries + 1) + "/" + MAX_PORTAL_TRIES + ")";
+            this.message = JelloText.t("pathing.goto.reenteringPortal", "Re-entering portal ({0}/{1})", this.portalTries + 1, MAX_PORTAL_TRIES);
             this.beginLeg(this.currentLeg().goal());
         }
     }
@@ -241,7 +242,7 @@ final class GotoSession implements GotoHandle {
         this.legs = plan.legs();
         this.legIndex = 0;
         this.startDistance = -1;
-        this.message = "Re-planned from the " + DimensionMath.displayName(dimension);
+        this.message = JelloText.t("pathing.goto.replanned", "Re-planned from the {0}", DimensionMath.displayName(dimension));
         this.beginLeg(this.currentLeg().goal());
     }
 
@@ -266,10 +267,10 @@ final class GotoSession implements GotoHandle {
         }
         if (this.ticks - this.stuckAnchorTick > STUCK_TICKS) {
             if (++this.stuckRetries > MAX_STUCK_RETRIES) {
-                this.fail("Stuck: no progress for 15 seconds");
+                this.fail(JelloText.t("pathing.goto.stuck", "Stuck: no progress for 15 seconds"));
                 return;
             }
-            this.message = "Stuck, retrying (" + this.stuckRetries + "/" + MAX_STUCK_RETRIES + ")";
+            this.message = JelloText.t("pathing.goto.stuckRetrying", "Stuck, retrying ({0}/{1})", this.stuckRetries, MAX_STUCK_RETRIES);
             this.backend.forceCancel();
             this.beginLeg(this.activeGoal);
         }
@@ -307,7 +308,7 @@ final class GotoSession implements GotoHandle {
         }
         if (!this.backend.isAvailable()) {
             String why = this.backend instanceof FallbackPathing fallback ? fallback.stopReason() : null;
-            this.message = why == null ? "Auto-walk stopped" : "Auto-walk stopped: " + why;
+            this.message = why == null ? JelloText.t("pathing.goto.autoWalkStopped", "Auto-walk stopped") : JelloText.t("pathing.goto.autoWalkStoppedWhy", "Auto-walk stopped: {0}", why);
             return; // guide mode keeps guiding; the arrow still points at the target
         }
         String refused = this.backend.stopIsFinal() ? this.backend.stopReason() : null;
@@ -321,19 +322,19 @@ final class GotoSession implements GotoHandle {
         boolean portalLeg = !this.legs.isEmpty() && this.currentLeg().kind() == WaypointRouter.LegKind.PORTAL;
         if (portalLeg) {
             if (this.calcRetries > MAX_PORTAL_TRIES) {
-                this.fail("Couldn't find a path to the portal");
+                this.fail(JelloText.t("pathing.goto.noPortalPath", "Couldn't find a path to the portal"));
                 return;
             }
-            this.scheduleRetry(this.activeGoal, "Retry " + this.calcRetries + "/" + MAX_PORTAL_TRIES);
+            this.scheduleRetry(this.activeGoal, JelloText.t("pathing.goto.retryN", "Retry {0}/{1}", this.calcRetries, MAX_PORTAL_TRIES));
             return;
         }
         switch (this.calcRetries) {
-            case 1 -> this.scheduleRetry(this.activeGoal, "Retry 1/3");
-            case 2 -> this.scheduleRetry(this.activeGoal.widened(4), "Retry 2/3 (within 4 blocks)");
-            case 3 -> this.scheduleRetry(this.activeGoal.asXz(), "Retry 3/3 (any height)");
+            case 1 -> this.scheduleRetry(this.activeGoal, JelloText.t("pathing.goto.retry1", "Retry 1/3"));
+            case 2 -> this.scheduleRetry(this.activeGoal.widened(4), JelloText.t("pathing.goto.retry2", "Retry 2/3 (within 4 blocks)"));
+            case 3 -> this.scheduleRetry(this.activeGoal.asXz(), JelloText.t("pathing.goto.retry3", "Retry 3/3 (any height)"));
             default -> this.fail(this.request.options().walkOnly()
-                    ? "No walking path found. Try again without Walk only."
-                    : "No path found to " + this.request.label());
+                    ? JelloText.t("pathing.goto.noWalkPath", "No walking path found. Try again without Walk only.")
+                    : JelloText.t("pathing.goto.noPath", "No path found to {0}", this.request.label()));
         }
     }
 
@@ -369,7 +370,7 @@ final class GotoSession implements GotoHandle {
                 }
             }
         }
-        this.service.cancelSession(this, Objects.requireNonNullElse(this.backend.stopReason(), "Stopped from Baritone"));
+        this.service.cancelSession(this, Objects.requireNonNullElse(this.backend.stopReason(), JelloText.t("pathing.goto.stoppedBaritone", "Stopped from Baritone")));
     }
 
     /** GetToBlockProcess stops within reach of the block. */
@@ -448,7 +449,7 @@ final class GotoSession implements GotoHandle {
         }
         String goalText = this.request.label();
         if (routed && this.legIndex == 0) {
-            goalText = goalText + " (" + DimensionMath.displayName(this.request.destination().dimension()) + ", via portal)";
+            goalText = JelloText.t("pathing.goto.viaPortal", "{0} ({1}, via portal)", goalText, DimensionMath.displayName(this.request.destination().dimension()));
         }
         return new PathStatus(
                 this.state,

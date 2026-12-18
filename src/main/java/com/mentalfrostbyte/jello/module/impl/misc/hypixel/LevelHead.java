@@ -1,12 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -96,8 +98,13 @@ public class LevelHead extends Module {
 		if (entry == null || entry.level() < 0) {
 			return null;
 		}
-		return Component.literal("Level ").withStyle(ChatFormatting.GRAY)
+		String[] parts = JelloText.t("modtext.levelhead.level", "Level {0}", "\0").split("\0", -1);
+		MutableComponent text = Component.literal(parts[0]).withStyle(ChatFormatting.GRAY)
 			.append(Component.literal(Integer.toString(entry.level())).withStyle(ChatFormatting.GOLD));
+		if (parts.length > 1 && !parts[1].isEmpty()) {
+			text.append(Component.literal(parts[1]).withStyle(ChatFormatting.GRAY));
+		}
+		return text;
 	}
 
 	private String apiKey() {

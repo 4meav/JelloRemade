@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -109,9 +110,9 @@ public class MapHud extends PanelModule {
 
     private String source(MapId id) {
         if (id.equals(this.held)) {
-            return "Held";
+            return JelloText.t("modtext.maphud.held", "Held");
         }
-        return id.equals(this.chosen) ? "Chosen" : "Last held";
+        return id.equals(this.chosen) ? JelloText.t("modtext.maphud.chosen", "Chosen") : JelloText.t("modtext.maphud.lastHeld", "Last held");
     }
 
     private MapItemSavedData data() {
@@ -172,8 +173,8 @@ public class MapHud extends PanelModule {
             }
         }
         float y = size + PAD + 6.0F;
-        Panels.text(PAD + 2.0F, y, id == null ? "Map" : "Map #" + id.id(), 16.0F, Panels.white(0.95F));
-        Panels.right(size + PAD - 2.0F, y, id == null ? "None" : this.source(id), 16.0F, Panels.white(0.55F));
+        Panels.text(PAD + 2.0F, y, id == null ? JelloText.t("modtext.maphud.map", "Map") : JelloText.t("modtext.maphud.mapNumber", "Map #{0}", id.id()), 16.0F, Panels.white(0.95F));
+        Panels.right(size + PAD - 2.0F, y, id == null ? JelloText.t("modtext.maphud.none", "None") : this.source(id), 16.0F, Panels.white(0.55F));
     }
 
     /** An arrow pointing where a marker faces. */

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -22,52 +23,57 @@ import java.util.List;
  */
 public class ServerInfo extends SuggestingCommand {
 	public ServerInfo() {
-		super("server", "Show info about the current server", "serverinfo", "ip");
+		super("server", () -> JelloText.t("command.server.desc", "Show info about the current server"), "serverinfo", "ip");
 		this.registerSubCommands("copy");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length > 1 || args.length == 1 && !args[0].getArguments().equalsIgnoreCase("copy")) {
-			throw new CommandException(args.length > 1 ? "Too many arguments" : "Unknown option \"" + args[0].getArguments() + "\"");
+			throw new CommandException(args.length > 1
+					? JelloText.t("command.tooManyArgs", "Too many arguments")
+					: JelloText.t("command.server.unknownOption", "Unknown option \"{0}\"", args[0].getArguments()));
 		}
 		ClientPacketListener connection = mc.getConnection();
 		if (connection == null || mc.player == null) {
-			throw new CommandException("You are not connected to a server");
+			throw new CommandException(JelloText.t("command.server.notConnected", "You are not connected to a server"));
 		}
 		ServerData server = connection.getServerData();
 		IntegratedServer integrated = mc.getSingleplayerServer();
 
 		if (args.length == 1) {
 			if (server == null || mc.isLocalServer()) {
-				throw new CommandException("There is no server address in singleplayer");
+				throw new CommandException(JelloText.t("command.server.noAddress", "There is no server address in singleplayer"));
 			}
 			mc.keyboardHandler.setClipboard(server.ip);
-			executor.send("Copied §f" + server.ip + "§7 to the clipboard");
+			executor.send(JelloText.t("command.server.copied", "Copied §f{0}§7 to the clipboard", server.ip));
 			return;
 		}
 
 		if (mc.isLocalServer() && integrated != null) {
-			executor.send("Server: §fSingleplayer§7 (" + integrated.getWorldData().getLevelName()
-					+ (integrated.isPublished() ? ", open to LAN on port " + integrated.getPort() : "") + ")");
+			executor.send(integrated.isPublished()
+					? JelloText.t("command.server.singleLan", "Server: §fSingleplayer§7 ({0}, open to LAN on port {1})", integrated.getWorldData().getLevelName(), integrated.getPort())
+					: JelloText.t("command.server.single", "Server: §fSingleplayer§7 ({0})", integrated.getWorldData().getLevelName()));
 		} else if (server != null) {
-			executor.send("Server: §f" + server.ip + (server.name.isBlank() || server.name.equals(server.ip) ? "" : "§7 (" + server.name + ")"));
+			executor.send(JelloText.t("command.server.line", "Server: §f{0}", server.ip) + (server.name.isBlank() || server.name.equals(server.ip) ? "" : "§7 (" + server.name + ")"));
 		} else {
-			executor.send("Server: §f" + connection.getConnection().getRemoteAddress());
+			executor.send(JelloText.t("command.server.line", "Server: §f{0}", connection.getConnection().getRemoteAddress()));
 		}
 		String brand = connection.serverBrand();
-		executor.send("Brand: §f" + (brand == null || brand.isBlank() ? "unknown" : brand));
-		executor.send("Version: §f" + version(server, mc.isLocalServer()));
+		executor.send(JelloText.t("command.server.brand", "Brand: §f{0}", brand == null || brand.isBlank() ? JelloText.t("command.server.unknown", "unknown") : brand));
+		executor.send(JelloText.t("command.server.version", "Version: §f{0}", version(server, mc.isLocalServer())));
 		PlayerInfo self = connection.getPlayerInfo(mc.player.getUUID());
-		executor.send("Ping: §f" + (mc.isLocalServer() ? "0 ms (local)" : self == null ? "unknown" : self.getLatency() + " ms"));
-		executor.send("Players: §f" + players(connection.getOnlinePlayers().size(), server));
+		executor.send(JelloText.t("command.server.ping", "Ping: §f{0}", mc.isLocalServer()
+				? JelloText.t("command.server.pingLocal", "0 ms (local)")
+				: self == null ? JelloText.t("command.server.unknown", "unknown") : JelloText.t("command.server.pingMs", "{0} ms", self.getLatency())));
+		executor.send(JelloText.t("command.server.players", "Players: §f{0}", players(connection.getOnlinePlayers().size(), server)));
 	}
 
 	/** "1.21.4 (protocol 769)", from the server list ping, else the version this client speaks. */
 	private static String version(@Nullable ServerData server, boolean local) {
 		if (!local && server != null && server.version != null && server.protocol > 0 && !server.version.getString().isBlank()
 				&& server.protocol != SharedConstants.getProtocolVersion()) {
-			return server.version.getString() + " (protocol " + server.protocol + ")";
+			return JelloText.t("command.server.protocol", "{0} (protocol {1})", server.version.getString(), server.protocol);
 		}
 		TargetVersion target = local ? TargetVersion.NATIVE : ViaCompat.targetVersion();
 		return describe(target.name(), target.protocol(), !target.isNative() ? ViaCompat.modName() : null);
@@ -75,12 +81,14 @@ public class ServerInfo extends SuggestingCommand {
 
 	/** {@code via}: the multi-version mod translating, or null. */
 	static String describe(String name, int protocol, String via) {
-		return name + " (protocol " + protocol + ")" + (via != null ? " via " + via : "");
+		return JelloText.t("command.server.protocol", "{0} (protocol {1})", name, protocol)
+				+ (via != null ? JelloText.t("command.server.via", " via {0}", via) : "");
 	}
 
 	/** "3 online" or "3 online / 20 max" when the server list ping gave a maximum. */
 	static String players(int online, @Nullable ServerData server) {
-		return online + " online" + (server != null && server.players != null && server.players.max() > 0 ? " / " + server.players.max() + " max" : "");
+		return JelloText.t("command.server.online", "{0} online", online)
+				+ (server != null && server.players != null && server.players.max() > 0 ? JelloText.t("command.server.max", " / {0} max", server.players.max()) : "");
 	}
 
 	@Override

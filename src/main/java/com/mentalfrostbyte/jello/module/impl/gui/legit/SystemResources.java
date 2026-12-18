@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.legit;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -221,10 +222,14 @@ public class SystemResources extends Module {
                     new Stat(RAM, "9.4 / 16 GB", 0.59F, false, flat), new Stat(BATTERY, "82%", 0.82F, false, flat));
         }
 
+        private static String label(String name) {
+            return BATTERY.equals(name) ? JelloText.t("modtext.systemresources.battery", "Battery") : name;
+        }
+
         private int cellWidth(Stat stat) {
             boolean graphs = this.owner.getBooleanValueFromSettingName(GRAPHS);
             int value = HudUx.tabularWidth(HudUx.LIGHT18, stat.value());
-            int label = this.owner.horizontal() ? HudUx.width(HudUx.LIGHT18, stat.name()) : LABEL_WIDTH;
+            int label = this.owner.horizontal() ? HudUx.width(HudUx.LIGHT18, label(stat.name())) : LABEL_WIDTH;
             int width = label + LABEL_GAP + (graphs ? Math.max(VALUE_WIDTH, value) + LABEL_GAP + GRAPH_WIDTH : value);
             return width;
         }
@@ -256,8 +261,8 @@ public class SystemResources extends Module {
             float y = LegitHud.PAD;
             for (Stat stat : stats) {
                 float textY = y + (ROW - HudUx.height(HudUx.LIGHT18)) / 2.0F;
-                int label = horizontal ? HudUx.width(HudUx.LIGHT18, stat.name()) : LABEL_WIDTH;
-                HudUx.text(HudUx.LIGHT18, x, textY, stat.name(), LegitHud.LABEL);
+                int label = horizontal ? HudUx.width(HudUx.LIGHT18, label(stat.name())) : LABEL_WIDTH;
+                HudUx.text(HudUx.LIGHT18, x, textY, label(stat.name()), LegitHud.LABEL);
                 HudUx.tabular(HudUx.LIGHT18, x + label + LABEL_GAP, textY, stat.value(), stat.warn() ? WARN_COLOR : LegitHud.TEXT);
                 if (graphs) {
                     float left = x + this.cellWidth(stat) - GRAPH_WIDTH;

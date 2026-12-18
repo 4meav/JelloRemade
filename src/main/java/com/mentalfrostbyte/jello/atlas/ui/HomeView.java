@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.Atlas;
@@ -17,7 +18,7 @@ import java.util.Locale;
 
 /** The Atlas's home board: the waypoint list beside the map. */
 final class HomeView extends View {
-    private final TextInput search = new TextInput("atlas-search", "Search waypoints", 40, Ui6Icon.SEARCH);
+    private final TextInput search = new TextInput("atlas-search", JelloText.t("atlas.home.search", "Search waypoints"), 40, Ui6Icon.SEARCH);
     private float scroll;
     private float content;
 
@@ -37,7 +38,7 @@ final class HomeView extends View {
 
     @Override
     void side(Paint p, float x, float y, float w, float h) {
-        SideParts.title(p, x, y, "Waypoints", Integer.toString(SideParts.waypointCount()));
+        SideParts.title(p, x, y, JelloText.t("atlas.home.waypoints", "Waypoints"), Integer.toString(SideParts.waypointCount()));
         float plus = x + w - 35;
         float press = this.screen.widgets.ease("add", "press", this.screen.hits.pressed("add") ? 0.9F : 1);
         p.push();
@@ -108,9 +109,10 @@ final class HomeView extends View {
         }
         this.content = at + this.scroll - top;
         if (this.content < 1) {
-            p.mid(this.search.text().isBlank() ? "No waypoints here yet." : "Nothing matches.", x + 20, top + 24, 14, Style.ink3(),
+            p.mid(this.search.text().isBlank() ? JelloText.t("atlas.home.empty", "No waypoints here yet.")
+                    : JelloText.t("atlas.home.noMatch", "Nothing matches."), x + 20, top + 24, 14, Style.ink3(),
                     Paint.Weight.LIGHT);
-            p.mid("Right-click the map to add one.", x + 20, top + 44, 12, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(JelloText.t("atlas.home.rightClickAdd", "Right-click the map to add one."), x + 20, top + 44, 12, Style.ink3(), Paint.Weight.LIGHT);
         }
         p.pop();
     }
@@ -121,7 +123,7 @@ final class HomeView extends View {
         }
         boolean hover = this.screen.hits.hover("shared-head");
         p.icon("folder", x + 20, y + 9, 13, hover ? Style.accent() : Style.ink3(), 2);
-        this.screen.widgets.section(p, "Shared with party · " + count, x + 40, y + 16);
+        this.screen.widgets.section(p, JelloText.t("atlas.home.sharedWithParty", "Shared with party · {0}", count), x + 40, y + 16);
         float right = x + w - 20;
         List<AtlasPartyFeed.Member> members = feed.members();
         for (int i = Math.min(3, members.size()) - 1; i >= 0; i--) {
@@ -150,7 +152,7 @@ final class HomeView extends View {
             meta += " · " + waypoint.name().substring(6);
         }
         if (shared != null) {
-            meta = "by " + shared.ownerName();
+            meta = JelloText.t("atlas.home.by", "by {0}", shared.ownerName());
             AtlasPartyFeed feed = AtlasParty.current();
             java.awt.image.BufferedImage face = feed == null ? null : feed.members().stream()
                     .filter(m -> m.name().equals(shared.ownerName())).map(AtlasPartyFeed.Member::face).findFirst().orElse(null);
@@ -181,13 +183,14 @@ final class HomeView extends View {
     void savedPill(Paint p, float left, float top) {
         TerrainStore store = this.screen.store();
         Minecraft mc = Minecraft.getInstance();
-        String rest = "· " + (mc.level == null ? "" : "Day " + Atlas.day(mc.level) + " · ")
-                + SideParts.area(store == null ? 0 : store.exploredKm2()) + " explored";
-        float saved = p.textWidth("Saved", 13, Paint.Weight.MEDIUM);
+        String rest = "· " + (mc.level == null ? "" : JelloText.t("atlas.home.day", "Day {0}", Atlas.day(mc.level)) + " · ")
+                + JelloText.t("atlas.home.explored", "{0} explored", SideParts.area(store == null ? 0 : store.exploredKm2()));
+        String savedText = JelloText.t("atlas.home.saved", "Saved");
+        float saved = p.textWidth(savedText, 13, Paint.Weight.MEDIUM);
         float w = 34 + saved + 6 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         this.screen.widgets.pill(p, left, top, w, 30);
         p.icon("disk", left + 13, top + 8.5F, 13, Style.success(), 2);
-        p.mid("Saved", left + 32, top + 15, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(savedText, left + 32, top + 15, 13, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(rest, left + 32 + saved + 6, top + 15, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 }

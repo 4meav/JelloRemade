@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.workstation;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
@@ -80,7 +81,7 @@ public class AutoRename extends Module {
 				this.waitTicks = 0;
 			} else if (!this.warnedLevels) {
 				this.warnedLevels = true;
-				WorldActions.chat(this.getName(), "needs " + menu.getCost() + " levels");
+				WorldActions.chat(this.getName(), JelloText.t("modtext.autorename.needsLevels", "needs {0} levels", menu.getCost()));
 			}
 			return;
 		}

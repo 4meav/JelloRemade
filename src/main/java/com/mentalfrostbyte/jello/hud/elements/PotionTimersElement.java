@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -12,7 +13,10 @@ import java.util.List;
 public final class PotionTimersElement extends TextListElement {
     public static final String ID = "sigma.potions";
 
-    private static final List<Line> PREVIEW = List.of(new Line("Speed II", "1:23"), new Line("Fire Resistance", "4:50"), new Line("Strength", "0:31"));
+    private static List<Line> preview() {
+        return List.of(new Line(JelloText.t("hud.potions.speed", "Speed II"), "1:23"), new Line(JelloText.t("hud.potions.fire", "Fire Resistance"), "4:50"),
+                new Line(JelloText.t("hud.potions.strength", "Strength"), "0:31"));
+    }
 
     @Override
     public String id() {
@@ -21,7 +25,7 @@ public final class PotionTimersElement extends TextListElement {
 
     @Override
     public String displayName() {
-        return "Potion Timers";
+        return JelloText.t("hud.element.potionTimers", "Potion Timers");
     }
 
     @Override
@@ -47,7 +51,7 @@ public final class PotionTimersElement extends TextListElement {
 
     @Override
     protected List<Line> previewLines() {
-        return PREVIEW;
+        return preview();
     }
 
     private static String name(MobEffectInstance effect) {

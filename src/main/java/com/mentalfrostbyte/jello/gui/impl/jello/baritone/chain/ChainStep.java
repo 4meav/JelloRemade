@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -47,6 +48,24 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         public final String tile;
         /** True for Baritone jobs (they move the player and end through pathing). */
         public final boolean baritone;
+
+        /** The add-step tile's label, translated. */
+        public String tileText() {
+            return switch (this) {
+                case GOTO_WAYPOINT -> JelloText.t("pathing.screen.chain.kind.waypoint", "Waypoint");
+                case GOTO_COORDS -> JelloText.t("pathing.screen.chain.kind.coordinates", "Coordinates");
+                case GO_BACK -> JelloText.t("pathing.screen.chain.kind.goBack", "Go back");
+                case MINE -> JelloText.t("pathing.screen.chain.kind.mine", "Mine");
+                case FOLLOW -> JelloText.t("pathing.screen.chain.kind.follow", "Follow");
+                case BUILD -> JelloText.t("pathing.screen.chain.kind.build", "Build");
+                case DEPOSIT -> JelloText.t("pathing.screen.chain.kind.deposit", "Deposit");
+                case DISCONNECT -> JelloText.t("pathing.screen.chain.kind.disconnect", "Disconnect");
+                case TOGGLE -> JelloText.t("pathing.screen.chain.kind.module", "Module");
+                case COMMAND -> JelloText.t("pathing.screen.chain.kind.command", "Command");
+                case WAIT -> JelloText.t("pathing.screen.chain.kind.wait", "Wait");
+                case NOTIFY -> JelloText.t("pathing.screen.chain.kind.notify", "Notify");
+            };
+        }
 
         Kind(String tile, boolean baritone) {
             this.tile = tile;
@@ -108,9 +127,9 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         /** The word that joins this step to the one before it in the sentence. */
         public String connector() {
             return switch (this) {
-                case SUCCESS -> "then";
-                case FAILURE -> "if that fails";
-                case ALWAYS -> "either way";
+                case SUCCESS -> JelloText.t("pathing.screen.chain.when.then", "then");
+                case FAILURE -> JelloText.t("pathing.screen.chain.when.ifFails", "if that fails");
+                case ALWAYS -> JelloText.t("pathing.screen.chain.when.eitherWay", "either way");
             };
         }
     }
@@ -138,6 +157,24 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
             this.label = label;
             this.drop = drop;
             this.blocks = List.of(blocks);
+        }
+
+        /** The preset's name, translated. */
+        public String text() {
+            return switch (this) {
+                case DIAMOND -> JelloText.t("pathing.screen.chain.preset.diamond", "diamond ore");
+                case IRON -> JelloText.t("pathing.screen.chain.preset.iron", "iron ore");
+                case GOLD -> JelloText.t("pathing.screen.chain.preset.gold", "gold ore");
+                case COAL -> JelloText.t("pathing.screen.chain.preset.coal", "coal ore");
+                case REDSTONE -> JelloText.t("pathing.screen.chain.preset.redstone", "redstone ore");
+                case LAPIS -> JelloText.t("pathing.screen.chain.preset.lapis", "lapis ore");
+                case EMERALD -> JelloText.t("pathing.screen.chain.preset.emerald", "emerald ore");
+                case COPPER -> JelloText.t("pathing.screen.chain.preset.copper", "copper ore");
+                case DEBRIS -> JelloText.t("pathing.screen.chain.preset.debris", "ancient debris");
+                case QUARTZ -> JelloText.t("pathing.screen.chain.preset.quartz", "nether quartz");
+                case LOGS -> JelloText.t("pathing.screen.chain.preset.logs", "oak logs");
+                case OBSIDIAN -> JelloText.t("pathing.screen.chain.preset.obsidian", "obsidian");
+            };
         }
 
         /** The ore block's own item, for the picker. */
@@ -226,12 +263,12 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
     /** What to pick to complete this step, for the Run button's hint. */
     public String missing() {
         return switch (this.kind) {
-            case GOTO_WAYPOINT -> "Pick a waypoint";
-            case GOTO_COORDS -> "Type coordinates";
-            case BUILD -> "Pick a schematic";
-            case TOGGLE -> "Pick a module";
-            case COMMAND -> "Type a command";
-            default -> "Finish this step";
+            case GOTO_WAYPOINT -> JelloText.t("pathing.screen.chain.missing.waypoint", "Pick a waypoint");
+            case GOTO_COORDS -> JelloText.t("pathing.screen.chain.missing.coordinates", "Type coordinates");
+            case BUILD -> JelloText.t("pathing.screen.chain.missing.schematic", "Pick a schematic");
+            case TOGGLE -> JelloText.t("pathing.screen.chain.missing.module", "Pick a module");
+            case COMMAND -> JelloText.t("pathing.screen.chain.missing.command", "Type a command");
+            default -> JelloText.t("pathing.screen.chain.missing.default", "Finish this step");
         };
     }
 
@@ -240,28 +277,38 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         return switch (this.kind) {
             case GOTO_WAYPOINT -> {
                 Waypoint waypoint = this.waypoint();
-                yield "Go to " + (waypoint != null ? waypoint.name() : this.label.isEmpty() ? "..." : this.label);
+                yield JelloText.t("pathing.screen.chain.phrase.goTo", "Go to {0}", waypoint != null ? waypoint.name() : this.label.isEmpty() ? "..." : this.label);
             }
-            case GOTO_COORDS -> "Go to " + (this.target.isEmpty() ? "..." : this.target.trim());
-            case GO_BACK -> this.amount == 1 ? "Go back to your last death" : "Go back";
+            case GOTO_COORDS -> JelloText.t("pathing.screen.chain.phrase.goTo", "Go to {0}", this.target.isEmpty() ? "..." : this.target.trim());
+            case GO_BACK -> this.amount == 1 ? JelloText.t("pathing.screen.chain.phrase.goBackDeath", "Go back to your last death")
+                    : JelloText.t("pathing.screen.chain.kind.goBack", "Go back");
             case MINE -> {
                 MinePreset preset = MinePreset.byId(this.target);
-                yield "Mine " + this.amount + " " + (preset != null ? preset.label : "...");
+                yield JelloText.t("pathing.screen.chain.phrase.mine", "Mine {0} {1}", this.amount, preset != null ? preset.text() : "...");
             }
-            case FOLLOW -> "Follow " + (this.target.isEmpty() ? "the nearest player" : this.target) + " for " + this.amount + " min";
-            case BUILD -> "Build " + (this.label.isEmpty() ? this.target.isEmpty() ? "..." : this.target : this.label);
-            case DEPOSIT -> "Deposit";
-            case DISCONNECT -> this.amount == 1 ? "Disconnect right away" : "Disconnect";
-            case TOGGLE -> (this.amount == 1 ? "Turn on " : "Turn off ") + (this.target.isEmpty() ? "..." : this.target);
-            case COMMAND -> "Run " + (this.target.isEmpty() ? "..." : command(this.target));
-            case WAIT -> "Wait " + duration(this.amount);
-            case NOTIFY -> "Notify me";
+            case FOLLOW -> JelloText.t("pathing.screen.chain.phrase.follow", "Follow {0} for {1} min",
+                    this.target.isEmpty() ? JelloText.t("pathing.screen.chain.phrase.nearestPlayer", "the nearest player") : this.target, this.amount);
+            case BUILD -> JelloText.t("pathing.screen.chain.phrase.build", "Build {0}", this.buildTarget());
+            case DEPOSIT -> JelloText.t("pathing.screen.chain.kind.deposit", "Deposit");
+            case DISCONNECT -> this.amount == 1 ? JelloText.t("pathing.screen.chain.phrase.disconnectNow", "Disconnect right away")
+                    : JelloText.t("pathing.screen.chain.kind.disconnect", "Disconnect");
+            case TOGGLE -> this.amount == 1 ? JelloText.t("pathing.screen.chain.phrase.turnOn", "Turn on {0}", this.target.isEmpty() ? "..." : this.target)
+                    : JelloText.t("pathing.screen.chain.phrase.turnOff", "Turn off {0}", this.target.isEmpty() ? "..." : this.target);
+            case COMMAND -> JelloText.t("pathing.screen.chain.phrase.run", "Run {0}", this.target.isEmpty() ? "..." : command(this.target));
+            case WAIT -> JelloText.t("pathing.screen.chain.phrase.wait", "Wait {0}", duration(this.amount));
+            case NOTIFY -> JelloText.t("pathing.screen.chain.phrase.notify", "Notify me");
         };
+    }
+
+    /** What a Build step builds: the schematic's name, its path, or "..." when none is picked. */
+    public String buildTarget() {
+        return this.label.isEmpty() ? this.target.isEmpty() ? "..." : this.target : this.label;
     }
 
     /** "10 s", "1 min", "5 min". */
     public static String duration(int seconds) {
-        return seconds >= 60 && seconds % 60 == 0 ? seconds / 60 + " min" : seconds + " s";
+        return seconds >= 60 && seconds % 60 == 0 ? JelloText.t("pathing.screen.chain.duration.min", "{0} min", seconds / 60)
+                : JelloText.t("pathing.screen.chain.duration.sec", "{0} s", seconds);
     }
 
     /** A command line with its dot. */

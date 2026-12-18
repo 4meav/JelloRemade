@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.world.villager;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.construct.BlockBreaker;
@@ -109,7 +110,7 @@ public class AutoLibrarian extends Module {
 		}
 		if (this.villager == null || this.lectern == null) {
 			if (!this.findSetup(player, level)) {
-				WorldActions.chat(this.getName(), "stand next to a villager and its lectern, with spare lecterns");
+				WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.setup", "stand next to a villager and its lectern, with spare lecterns"));
 				this.setEnabled(false);
 				return;
 			}
@@ -117,7 +118,7 @@ public class AutoLibrarian extends Module {
 		Villager target = this.villager;
 		BlockPos lecternPos = this.lectern;
 		if (target.isRemoved() || player.distanceTo(target) > VILLAGER_RANGE) {
-			WorldActions.chat(this.getName(), "lost the villager");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.lost", "lost the villager"));
 			this.setEnabled(false);
 			return;
 		}
@@ -166,7 +167,7 @@ public class AutoLibrarian extends Module {
 				if (!this.isLibrarian(target)) {
 					this.setStage(Stage.PLACE);
 				} else if (this.stageTicks > JOB_TIMEOUT) {
-					WorldActions.chat(this.getName(), "the villager keeps its job; it has probably been traded with");
+					WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.keepsJob", "the villager keeps its job; it has probably been traded with"));
 					this.setEnabled(false);
 				}
 			}
@@ -177,7 +178,7 @@ public class AutoLibrarian extends Module {
 				}
 				if (!WorldActions.has(player, stack -> stack.is(Items.LECTERN))) {
 					if (this.stageTicks > 100) {
-						WorldActions.chat(this.getName(), "no lectern in the inventory");
+						WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.noLectern", "no lectern in the inventory"));
 						this.setEnabled(false);
 					}
 					return;
@@ -195,7 +196,7 @@ public class AutoLibrarian extends Module {
 				} else if (!level.getBlockState(lecternPos).is(Blocks.LECTERN)) {
 					this.setStage(Stage.PLACE);
 				} else if (this.stageTicks > JOB_TIMEOUT) {
-					WorldActions.chat(this.getName(), "the villager did not take the lectern");
+					WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.noTake", "the villager did not take the lectern"));
 					this.setEnabled(false);
 				}
 			}
@@ -204,7 +205,7 @@ public class AutoLibrarian extends Module {
 
 	private void checkOffers(LocalPlayer player, ClientboundMerchantOffersPacket packet) {
 		if (packet.getVillagerXp() > 0) {
-			WorldActions.chat(this.getName(), "this villager has been traded with, so its offers are fixed");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.fixed", "this villager has been traded with, so its offers are fixed"));
 			this.setEnabled(false);
 			return;
 		}
@@ -214,7 +215,7 @@ public class AutoLibrarian extends Module {
 			MerchantOffer offer = list.get(index);
 			String match = this.matchingBook(offer);
 			if (match != null) {
-				WorldActions.chat(this.getName(), "found " + match + " for " + offer.getCostA().getCount() + " emeralds after " + this.rerolls + " tries");
+				WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.found", "found {0} for {1} emeralds after {2} tries", match, offer.getCostA().getCount(), this.rerolls));
 				if (this.lockTrade.getCurrentValue()) {
 					this.buy(player, packet.getContainerId(), index);
 				}
@@ -222,7 +223,7 @@ public class AutoLibrarian extends Module {
 				return;
 			}
 		}
-		WorldActions.chat(this.getName(), "try " + this.rerolls + ": " + this.describeBooks(list));
+		WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.try", "try {0}: {1}", this.rerolls, this.describeBooks(list)));
 		player.closeContainer();
 		this.setStage(Stage.BREAK);
 	}
@@ -243,7 +244,7 @@ public class AutoLibrarian extends Module {
 			}
 		}
 		if (empty == -1) {
-			WorldActions.chat(this.getName(), "inventory full, not buying");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.inventoryFull", "inventory full, not buying"));
 			return;
 		}
 		menu.setSelectionHint(index);
@@ -283,10 +284,10 @@ public class AutoLibrarian extends Module {
 					text.append(", ");
 				}
 				text.append(entry.getKey().getRegisteredName()).append(' ').append(entry.getIntValue())
-						.append(" (").append(offer.getCostA().getCount()).append(" emeralds)");
+						.append(JelloText.t("modtext.autolibrarian.cost", " ({0} emeralds)", offer.getCostA().getCount()));
 			}
 		}
-		return text.isEmpty() ? "no book" : text.toString();
+		return text.isEmpty() ? JelloText.t("modtext.autolibrarian.noBook", "no book") : text.toString();
 	}
 
 	private static String normalise(String name) {

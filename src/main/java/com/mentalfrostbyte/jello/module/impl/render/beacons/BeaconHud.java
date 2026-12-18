@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.beacons;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -266,12 +267,12 @@ final class BeaconHud {
         UxRender.text(UxRender.LIGHT14, x + 16.0F, row, go, alpha(UxRender.ACCENT, a));
         UxIcons.RETURN.draw(x + 16.0F + goW + 9.0F, row + lh / 2.0F, 11.0F, alpha(UxRender.ACCENT, a));
         // "Hide beam", then its key (Backspace or Delete) as a small keycap
-        String key = "Del";
+        String key = JelloText.t("modtext.beacons.keyDel", "Del");
         float keyW = UxRender.width(UxRender.LIGHT12, key) + 8.0F, keyH = UxRender.height(UxRender.LIGHT12) + 2.0F;
         float keyX = x + CARD_W - 16.0F - keyW, keyY = row + lh / 2.0F - keyH / 2.0F;
         UxRender.roundStroke(keyX, keyY, keyW, keyH, 3.0F, 1.0F, alpha(UxRender.TEXT, 0.25F * a));
         UxRender.text(UxRender.LIGHT12, keyX + 4.0F, keyY + 1.0F, key, alpha(UxRender.TEXT, 0.45F * a));
-        String hide = "Hide beam";
+        String hide = JelloText.t("modtext.beacons.hideBeam", "Hide beam");
         UxRender.text(UxRender.LIGHT14, keyX - 6.0F - UxRender.width(UxRender.LIGHT14, hide), row, hide, alpha(UxRender.TEXT, 0.5F * a));
     }
 

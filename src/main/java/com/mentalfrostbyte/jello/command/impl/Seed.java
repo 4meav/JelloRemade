@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -18,7 +19,7 @@ import java.util.stream.Collectors;
  */
 public class Seed extends Command {
 	public Seed() {
-		super("seed", "Sets the world seed for OreSim, SlimeChunks and .locate");
+		super("seed", () -> JelloText.t("command.seed.desc", "Sets the world seed for OreSim, SlimeChunks and .locate"));
 		this.registerSubCommands("seed/clear");
 	}
 
@@ -28,35 +29,37 @@ public class Seed extends Command {
 		if (args.length == 0) {
 			OptionalLong seed = SeedStore.current();
 			if (SeedStore.isSingleplayer()) {
-				executor.send("Singleplayer seed: " + seed.orElse(0L));
+				executor.send(JelloText.t("command.seed.single", "Singleplayer seed: {0}", seed.orElse(0L)));
 			} else if (server == null) {
-				throw new CommandException("Not in a world");
+				throw new CommandException(JelloText.t("command.seed.notInWorld", "Not in a world"));
 			} else if (seed.isPresent()) {
-				executor.send("Seed for " + server + ": " + seed.getAsLong());
+				executor.send(JelloText.t("command.seed.forServer", "Seed for {0}: {1}", server, seed.getAsLong()));
 			} else {
-				executor.send("No seed set for " + server + ". Use .seed <seed>");
+				executor.send(JelloText.t("command.seed.noneSet", "No seed set for {0}. Use .seed <seed>", server));
 			}
 			return;
 		}
 
 		if (SeedStore.isSingleplayer()) {
-			throw new CommandException("Singleplayer uses the world's own seed (" + SeedStore.current().orElse(0L) + ")");
+			throw new CommandException(JelloText.t("command.seed.singleOwn", "Singleplayer uses the world's own seed ({0})", SeedStore.current().orElse(0L)));
 		}
 		if (server == null) {
-			throw new CommandException("Join a server first");
+			throw new CommandException(JelloText.t("command.seed.joinFirst", "Join a server first"));
 		}
 
 		String text = Arrays.stream(args).map(ChatCommandArguments::getArguments).collect(Collectors.joining(" "));
 		if (text.equalsIgnoreCase("clear")) {
-			executor.send(SeedStore.clear() ? "Cleared the seed for " + server : "No seed was set for " + server);
+			executor.send(SeedStore.clear()
+					? JelloText.t("command.seed.cleared", "Cleared the seed for {0}", server)
+					: JelloText.t("command.seed.wasNone", "No seed was set for {0}", server));
 			return;
 		}
 		OptionalLong seed = SeedStore.parse(text);
 		if (seed.isEmpty()) {
-			throw new CommandException("Usage : .seed <seed>");
+			throw new CommandException(JelloText.t("command.seed.usage", "Usage : .seed <seed>"));
 		}
 		SeedStore.set(seed.getAsLong());
 		SeedWorld.preload();
-		executor.send("Seed for " + server + " set to " + seed.getAsLong());
+		executor.send(JelloText.t("command.seed.set", "Seed for {0} set to {1}", server, seed.getAsLong()));
 	}
 }

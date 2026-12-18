@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.studio.media.AudioTrack;
 import com.mentalfrostbyte.jello.studio.media.Library;
 import com.mentalfrostbyte.jello.studio.model.StudioProject;
@@ -79,7 +80,7 @@ final class EditorTimeline {
 
 		ui.rect(0.0F, top, width, height, StudioStyle.darkPanel());
 		ui.rect(0.0F, top, width, 1.0F, StudioStyle.darkEdge());
-		ui.mid("Tracks", 14.0F, top + 15.0F, 12.0F, StudioStyle.darkFaint());
+		ui.mid(JelloText.t("studio.timeline.tracks", "Tracks"), 14.0F, top + 15.0F, 12.0F, StudioStyle.darkFaint());
 		this.editor.iconButton(ui, "add-track", Icons.PLUS, LABELS - 40.0F, top + 1.0F, true, () -> this.addMenu = !this.addMenu);
 		ui.scroll("timeline", 0.0F, top, width, height, delta -> {
 			if (com.mentalfrostbyte.jello.util.client.Shortcuts.down()) { // Command on a Mac
@@ -96,17 +97,17 @@ final class EditorTimeline {
 		float bottom = top + height - (compact ? 24.0F : 30.0F);
 		this.ruler(ui, top, width, bottom);
 		if (compact) {
-			y = this.clips(ui, y, 46.0F, "Footage", project.clips.size() + " clips");
+			y = this.clips(ui, y, 46.0F, JelloText.t("studio.timeline.footage", "Footage"), JelloText.t("studio.timeline.clipsCount", "{0} clips", project.clips.size()));
 			y = this.camera(ui, y, 34.0F);
-			y = this.titles(ui, y, 88.0F, "Titles & planes", project.planes.size() + " planes · " + project.titles.size() + " titles");
+			y = this.titles(ui, y, 88.0F, JelloText.t("studio.timeline.titlesPlanes", "Titles & planes"), JelloText.t("studio.timeline.planesTitles", "{0} planes · {1} titles", project.planes.size(), project.titles.size()));
 			this.music(ui, y, 42.0F);
 		} else {
 			y = this.camera(ui, y, 46.0F);
 			y = this.speed(ui, y, 64.0F);
-			y = this.clips(ui, y, 50.0F, "Cuts & clips", project.clips.size() + " clips · " + Math.max(0, project.clips.size() - 1) + " cuts");
+			y = this.clips(ui, y, 50.0F, JelloText.t("studio.timeline.cutsClips", "Cuts & clips"), JelloText.t("studio.timeline.clipsCuts", "{0} clips · {1} cuts", project.clips.size(), Math.max(0, project.clips.size() - 1)));
 			y = this.music(ui, y, 62.0F);
 			y = this.visualizer(ui, y, 36.0F);
-			y = this.titles(ui, y, 46.0F, "Titles", project.titles.size() + " titles · " + project.planes.size() + " planes");
+			y = this.titles(ui, y, 46.0F, JelloText.t("studio.timeline.titles", "Titles"), JelloText.t("studio.timeline.titlesPlanesCount", "{0} titles · {1} planes", project.titles.size(), project.planes.size()));
 			this.effects(ui, y, 44.0F);
 		}
 		this.playhead(ui, top, bottom);
@@ -167,7 +168,7 @@ final class EditorTimeline {
 
 	private float camera(Ui ui, float y, float h) {
 		StudioProject project = this.editor.project;
-		this.row(ui, y, h, Icons.VIDEO, "Camera", project.camera.size() + " keyframes · K adds");
+		this.row(ui, y, h, Icons.VIDEO, JelloText.t("studio.timeline.camera", "Camera"), JelloText.t("studio.timeline.keyframes", "{0} keyframes · K adds", project.camera.size()));
 		if (h >= 42.0F) {
 			this.editor.iconButton(ui, "add-key", Icons.PLUS, LABELS - 40.0F, y + h / 2.0F - 15.0F, true, this.editor::addCameraKey);
 		}
@@ -179,7 +180,7 @@ final class EditorTimeline {
 				ui.rect(a, mid - 3.0F, b - a, 6.0F, Ui.alpha(Ui.accent(), 0.35F));
 			}
 			if (project.camera.isEmpty()) {
-				ui.mid("No keys: the video looks through the recording player's eyes", LABELS + 16.0F, mid, 11.0F, StudioStyle.darkFaint());
+				ui.mid(JelloText.t("studio.timeline.noKeysTheVideoLooks", "No keys: the video looks through the recording player's eyes"), LABELS + 16.0F, mid, 11.0F, StudioStyle.darkFaint());
 			}
 			for (StudioProject.CameraKey key : project.camera) {
 				float x = this.tx(key.t);
@@ -241,9 +242,9 @@ final class EditorTimeline {
 			low = Math.min(low, key.speed);
 			high = Math.max(high, key.speed);
 		}
-		String range = project.speed.isEmpty() ? "1× throughout"
-				: "ramp " + String.format(Locale.ROOT, "%.1f× – %.1f×", low, high);
-		this.row(ui, y, h, Icons.DOT, "Speed", range);
+		String range = project.speed.isEmpty() ? JelloText.t("studio.timeline.1Throughout", "1× throughout")
+				: JelloText.t("studio.timeline.ramp", "ramp {0}", String.format(Locale.ROOT, "%.1f× – %.1f×", low, high));
+		this.row(ui, y, h, Icons.DOT, JelloText.t("studio.timeline.speed", "Speed"), range);
 		this.editor.iconButton(ui, "add-speed", Icons.PLUS, LABELS - 40.0F, y + h / 2.0F - 15.0F, true, () -> {
 			double t = this.editor.snap(this.editor.time());
 			StudioProject.SpeedKey key = new StudioProject.SpeedKey(t, project.speedAt(t));
@@ -406,9 +407,9 @@ final class EditorTimeline {
 
 	private float music(Ui ui, float y, float h) {
 		StudioProject.Music music = this.editor.project.music;
-		this.row(ui, y, h, Icons.MUSIC, "Music", music == null ? "none" : this.editor.project.snapToBeat ? "snap to beat on" : "snap off");
+		this.row(ui, y, h, Icons.MUSIC, JelloText.t("studio.timeline.music", "Music"), music == null ? JelloText.t("studio.timeline.none", "none") : this.editor.project.snapToBeat ? JelloText.t("studio.timeline.snapToBeatOn", "snap to beat on") : JelloText.t("studio.timeline.snapOff", "snap off"));
 		if (music == null || music.file.isEmpty()) {
-			ui.mid("Pick a song in Media to add it here", LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
+			ui.mid(JelloText.t("studio.timeline.pickASongInMedia", "Pick a song in Media to add it here"), LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
 			return y + h;
 		}
 		AudioTrack track = AudioTrack.of(Library.resolve(music.file));
@@ -430,8 +431,8 @@ final class EditorTimeline {
 					ui.circle(x + 0.5F, y + 4.0F, 2.5F, StudioStyle.camera());
 				}
 			}
-			String label = (music.title.isEmpty() ? "Song" : music.title) + "  ·  "
-					+ (track.ready() ? track.beats().length + " beats found" : track.failed() ? "no waveform without ffmpeg" : "finding beats…");
+			String label = JelloText.t("studio.timeline.songLine", "{0}  ·  {1}", music.title.isEmpty() ? JelloText.t("studio.timeline.song", "Song") : music.title,
+					track.ready() ? JelloText.t("studio.timeline.beatsFound", "{0} beats found", track.beats().length) : track.failed() ? JelloText.t("studio.timeline.noWaveform", "no waveform without ffmpeg") : JelloText.t("studio.timeline.findingBeats", "finding beats…"));
 			float w = ui.width(label, 11.0F, Ui.Weight.MEDIUM) + 16.0F;
 			ui.round(LABELS + 8.0F, y + 6.0F, w, 20.0F, 6.0F, StudioStyle.tag(0.85F));
 			ui.mid(label, LABELS + 16.0F, y + 16.0F, 11.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
@@ -473,7 +474,7 @@ final class EditorTimeline {
 	private float visualizer(Ui ui, float y, float h) {
 		StudioProject.Music music = this.editor.project.music;
 		boolean on = music != null && music.visualizer;
-		this.row(ui, y, h, Icons.GRID, "Visualizer", "");
+		this.row(ui, y, h, Icons.GRID, JelloText.t("studio.timeline.visualizer", "Visualizer"), "");
 		if (music == null || music.file.isEmpty()) {
 			return y + h;
 		}
@@ -488,10 +489,10 @@ final class EditorTimeline {
 					float tall = 2.0F + level * (h - 14.0F);
 					ui.rect(x, y + h - 5.0F - tall, 4.0F, tall, Ui.alpha(StudioStyle.music(), 0.65F));
 				}
-				ui.mid("Jello spectrum", from + 10.0F, y + h / 2.0F, 11.0F, StudioStyle.music(), Ui.Weight.MEDIUM);
+				ui.mid(JelloText.t("studio.timeline.jelloSpectrum", "Jello spectrum"), from + 10.0F, y + h / 2.0F, 11.0F, StudioStyle.music(), Ui.Weight.MEDIUM);
 			});
 		} else {
-			ui.mid("Off. Click to draw the spectrum along the bottom of the video.", LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
+			ui.mid(JelloText.t("studio.timeline.offClickToDrawThe", "Off. Click to draw the spectrum along the bottom of the video."), LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
 		}
 		ui.click("viz", LABELS, y, this.width - LABELS, h, () -> this.editor.edit(() -> music.visualizer = !on));
 		return y + h;
@@ -553,12 +554,13 @@ final class EditorTimeline {
 		float lane = (h - 6.0F) / 2.0F;
 		ui.clip(LABELS, y, this.width - LABELS, h, () -> {
 			for (StudioProject.Plane plane : project.planes) {
-				this.span(ui, plane, "UI plane · " + plane.label, Icons.LAYERS, StudioStyle.titles(), plane.start, plane.end,
+				this.span(ui, plane, JelloText.t("studio.timeline.uiPlane", "UI plane · {0}", EditorScreen.planeName(plane.label)), Icons.LAYERS, StudioStyle.titles(), plane.start, plane.end,
 						y + 3.0F, lane - 1.0F, v -> plane.start = v, v -> plane.end = v);
 			}
 			for (StudioProject.Title title : project.titles) {
-				String label = (title.kind.equals("beat") ? "Beat word · " : title.kind.equals("lower") ? "Lower third · " : "Title · ")
-						+ title.text;
+				String label = title.kind.equals("beat") ? JelloText.t("studio.timeline.beatWordTitle", "Beat word · {0}", title.text)
+						: title.kind.equals("lower") ? JelloText.t("studio.timeline.lowerThirdTitle", "Lower third · {0}", title.text)
+						: JelloText.t("studio.timeline.titleTitle", "Title · {0}", title.text);
 				this.span(ui, title, label, Icons.TYPE, StudioStyle.titles(), title.start, title.end, y + 4.0F + lane, lane - 1.0F,
 						v -> title.start = v, v -> title.end = v);
 			}
@@ -568,7 +570,7 @@ final class EditorTimeline {
 
 	private void effects(Ui ui, float y, float h) {
 		StudioProject project = this.editor.project;
-		this.row(ui, y, h, Icons.FLASH, "FX", "fades · DoF · roll");
+		this.row(ui, y, h, Icons.FLASH, JelloText.t("studio.timeline.fx", "FX"), JelloText.t("studio.timeline.fadesDofRoll", "fades · DoF · roll"));
 		float lane = (h - 6.0F) / 2.0F;
 		ui.clip(LABELS, y, this.width - LABELS, h, () -> {
 			for (StudioProject.Fx fx : project.fx) {
@@ -581,11 +583,11 @@ final class EditorTimeline {
 
 	static String fxName(StudioProject.Fx fx) {
 		return switch (fx.type) {
-			case "fadein" -> "Fade in";
-			case "fadeout" -> "Fade out";
-			case "flash" -> "Flash";
-			case "dof" -> "Depth of field · " + Math.round(fx.a) + " m";
-			case "roll" -> "Dutch roll " + Math.round(fx.a) + "° → " + Math.round(fx.b) + "°";
+			case "fadein" -> JelloText.t("studio.timeline.fadeIn", "Fade in");
+			case "fadeout" -> JelloText.t("studio.timeline.fadeOut", "Fade out");
+			case "flash" -> JelloText.t("studio.timeline.flash", "Flash");
+			case "dof" -> JelloText.t("studio.timeline.dofAt", "Depth of field · {0} m", Math.round(fx.a));
+			case "roll" -> JelloText.t("studio.timeline.rollRange", "Dutch roll {0}° → {1}°", Math.round(fx.a), Math.round(fx.b));
 			default -> fx.type;
 		};
 	}
@@ -619,10 +621,10 @@ final class EditorTimeline {
 			}
 		}
 		ui.icon(Icons.FOLDER, 14.0F, mid - 6.0F, 12.0F, StudioStyle.darkFaint());
-		ui.mid("Autosaved" + (bytes > 0 ? " · replay data " + com.mentalfrostbyte.jello.studio.buffer.BufferHud.megabytes(bytes) : "")
-				+ " · space plays, K keys the camera, C cuts, F flies", 34.0F, mid, 11.0F, StudioStyle.darkFaint());
+		ui.mid(JelloText.t("studio.timeline.autosaved", "Autosaved") + (bytes > 0 ? JelloText.t("studio.timeline.replayData", " · replay data {0}", com.mentalfrostbyte.jello.studio.buffer.BufferHud.megabytes(bytes)) : "")
+				+ JelloText.t("studio.timeline.keysHint", " · space plays, K keys the camera, C cuts, F flies"), 34.0F, mid, 11.0F, StudioStyle.darkFaint());
 		float v = (float) (Math.log(this.pps / 8.0F) / Math.log(30.0));
-		ui.mid(Math.round(this.pps) + " px / s", width - 64.0F, mid, 11.0F, StudioStyle.darkFaint());
+		ui.mid(JelloText.t("studio.timeline.pxPerS", "{0} px / s", Math.round(this.pps)), width - 64.0F, mid, 11.0F, StudioStyle.darkFaint());
 		ui.slider("zoom", width - 180.0F, mid, 100.0F, v, true, value -> this.pps = (float) (8.0 * Math.pow(30.0, value)));
 	}
 
@@ -632,10 +634,10 @@ final class EditorTimeline {
 			ui.click("tl-menu-away", 0.0F, 0.0F, this.width, 4000.0F, () -> this.menuFor = null);
 			boolean copy = target instanceof StudioProject.Title || target instanceof StudioProject.Fx
 					|| target instanceof StudioProject.Plane || target instanceof StudioProject.Clip;
-			String[] rows = copy ? new String[]{"Duplicate", "Delete"} : new String[]{"Delete"};
+			String[] rows = copy ? new String[]{JelloText.t("studio.timeline.duplicate", "Duplicate"), JelloText.t("studio.timeline.delete", "Delete")} : new String[]{JelloText.t("studio.timeline.delete", "Delete")};
 			this.menu(ui, this.menuX, this.menuY - rows.length * 30.0F - 12.0F, rows, i -> {
 				this.menuFor = null;
-				if (rows[i].equals("Delete")) {
+				if (rows[i].equals(JelloText.t("studio.timeline.delete", "Delete"))) {
 					this.editor.delete(target);
 				} else {
 					this.duplicate(target);
@@ -644,7 +646,7 @@ final class EditorTimeline {
 		}
 		if (this.addMenu) {
 			ui.click("add-away", 0.0F, 0.0F, this.width, 4000.0F, () -> this.addMenu = false);
-			String[] rows = {"Camera key at playhead", "Title", "Fade in", "Fade out", "Flash", "Depth of field", "Dutch roll"};
+			String[] rows = {JelloText.t("studio.timeline.cameraKeyAtPlayhead", "Camera key at playhead"), JelloText.t("studio.timeline.title", "Title"), JelloText.t("studio.timeline.fadeIn", "Fade in"), JelloText.t("studio.timeline.fadeOut", "Fade out"), JelloText.t("studio.timeline.flash", "Flash"), JelloText.t("studio.timeline.depthOfField", "Depth of field"), JelloText.t("studio.timeline.dutchRoll", "Dutch roll")};
 			this.menu(ui, 14.0F, top - rows.length * 30.0F - 14.0F, rows, i -> {
 				this.addMenu = false;
 				switch (i) {
@@ -672,7 +674,7 @@ final class EditorTimeline {
 			if (ui.hovered(id)) {
 				ui.round(left + 6.0F, at, w - 12.0F, 30.0F, 6.0F, StudioStyle.darkRaised());
 			}
-			ui.mid(rows[i], left + 16.0F, at + 15.0F, 13.0F, rows[i].equals("Delete") ? StudioStyle.focus() : StudioStyle.darkInk());
+			ui.mid(rows[i], left + 16.0F, at + 15.0F, 13.0F, rows[i].equals(JelloText.t("studio.timeline.delete", "Delete")) ? StudioStyle.focus() : StudioStyle.darkInk());
 			int index = i;
 			ui.click(id, left + 6.0F, at, w - 12.0F, 30.0F, () -> pick.accept(index));
 		}

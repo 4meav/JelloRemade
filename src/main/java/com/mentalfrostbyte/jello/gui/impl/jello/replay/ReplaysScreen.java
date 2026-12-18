@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.replay;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -54,22 +55,22 @@ public class ReplaysScreen extends JelloCardScreen {
     private long deleteArmedAt;
 
     public ReplaysScreen() {
-        super("Replays", "Replays", WIDTH, HEIGHT, SIDEBAR);
-        this.card.sidebarLabel = "Recordings";
-        this.card.subtitle = "experimental viewer";
+        super("Replays", JelloText.t("screens.replay.title", "Replays"), WIDTH, HEIGHT, SIDEBAR);
+        this.card.sidebarLabel = JelloText.t("screens.replay.recordings", "Recordings");
+        this.card.subtitle = JelloText.t("screens.replay.experimental", "experimental viewer");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         this.columnX = SIDEBAR + 30;
         this.columnW = w - this.columnX - 30;
 
         this.card.addToList(this.files = new PickList(this.card, "files", 14, 62, SIDEBAR - 20, h - 62 - 50));
-        this.files.emptyText = "No recordings yet";
+        this.files.emptyText = JelloText.t("screens.replay.empty", "No recordings yet");
         this.files.onPick = entry -> {
             this.error = null;
             this.deleteArmedAt = 0L;
             this.select(entry.key());
         };
-        String folder = "Open folder";
+        String folder = JelloText.t("screens.replay.openFolder", "Open folder");
         add(this.card, new TextButton(this.card, "folder", 30, h - 40, ResourceRegistry.JelloLightFont14.getWidth(folder), 20,
                 ColorHelper.field27961, folder, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> {
@@ -80,7 +81,7 @@ public class ReplaysScreen extends JelloCardScreen {
                     }
                     Blaze3D.openPath(ReplayRecorder.directory());
                 });
-        String refresh = "Refresh";
+        String refresh = JelloText.t("screens.replay.refresh", "Refresh");
         add(this.card, new TextButton(this.card, "refresh", 30 + ResourceRegistry.JelloLightFont14.getWidth(folder) + 20, h - 40,
                 ResourceRegistry.JelloLightFont14.getWidth(refresh), 20, ColorHelper.field27961, refresh, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.refresh());
@@ -90,8 +91,8 @@ public class ReplaysScreen extends JelloCardScreen {
         int buttonsY = h - 70;
         int deleteW = 130;
         int playW = Math.max(150, Math.min(260, this.columnW - deleteW - 12));
-        this.column.addToList(this.delete = new ActionButton(this.column, "delete", this.columnW - deleteW, buttonsY, deleteW, 44, ActionButton.RED, "Delete"));
-        this.column.addToList(this.play = new ActionButton(this.column, "play", this.columnW - deleteW - 12 - playW, buttonsY, playW, 44, ActionButton.BLUE, "Play"));
+        this.column.addToList(this.delete = new ActionButton(this.column, "delete", this.columnW - deleteW, buttonsY, deleteW, 44, ActionButton.RED, JelloText.t("screens.replay.delete", "Delete")));
+        this.column.addToList(this.play = new ActionButton(this.column, "play", this.columnW - deleteW - 12 - playW, buttonsY, playW, 44, ActionButton.BLUE, JelloText.t("screens.replay.play", "Play")));
         this.play.onClick((screen, button) -> this.play());
         this.delete.onClick((screen, button) -> this.delete());
         this.refresh();
@@ -151,7 +152,7 @@ public class ReplaysScreen extends JelloCardScreen {
         }
         this.deleteArmedAt = 0L;
         if (!ReplayStore.delete(info.file())) {
-            this.error = "Could not delete " + info.name();
+            this.error = JelloText.t("screens.replay.deleteFailed", "Could not delete {0}", info.name());
         }
         this.selected = null;
         this.files.select(null);
@@ -167,8 +168,8 @@ public class ReplaysScreen extends JelloCardScreen {
         List<PickList.Entry> entries = new ArrayList<>();
         for (ReplayStore.Info info : this.infos) {
             ReplayFile.Header header = info.header();
-            String detail = header == null ? "unreadable" : JelloDraw.join(
-                    info.recording() ? "recording" : ReplayTime.format(header.durationMs()),
+            String detail = header == null ? JelloText.t("screens.replay.unreadable", "unreadable") : JelloDraw.join(
+                    info.recording() ? JelloText.t("screens.replay.recording", "recording") : ReplayTime.format(header.durationMs()),
                     ReplayTime.size(info.size()),
                     DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(info.modified())));
             String title = header == null ? info.name() : header.server() + " - " + header.playerName();
@@ -181,7 +182,7 @@ public class ReplaysScreen extends JelloCardScreen {
         this.play.setEnabled(playable);
         this.delete.setEnabled(info != null && !info.recording());
         boolean armed = System.currentTimeMillis() - this.deleteArmedAt <= 4000L;
-        this.delete.restyle(armed ? "Sure?" : "Delete", ActionButton.RED);
+        this.delete.restyle(armed ? JelloText.t("screens.replay.sure", "Sure?") : JelloText.t("screens.replay.delete", "Delete"), ActionButton.RED);
         this.column.setSelfVisible(info != null);
     }
 
@@ -206,27 +207,27 @@ public class ReplaysScreen extends JelloCardScreen {
                     JelloDraw.fit(ResourceRegistry.JelloLightFont25, info.name(), width - 20),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             if (header == null) {
-                JelloDraw.note(x, y + 62, "This file is not a readable Jello replay.", partialTicks);
+                JelloDraw.note(x, y + 62, JelloText.t("screens.replay.unreadableFile", "This file is not a readable Jello replay."), partialTicks);
             } else {
-                JelloDraw.stat(x, y + 80, "Server", header.server(), partialTicks);
-                JelloDraw.stat(x + width / 2, y + 80, "Recorded by", header.playerName(), partialTicks);
-                JelloDraw.stat(x, y + 140, "Length", info.recording() ? "recording..." : ReplayTime.format(screen.selectedDuration), partialTicks);
-                JelloDraw.stat(x + width / 2, y + 140, "Size", ReplayTime.size(info.size()), partialTicks);
-                JelloDraw.stat(x, y + 200, "Game version", header.gameVersion(), partialTicks);
-                JelloDraw.stat(x + width / 2, y + 200, "Recorded", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                JelloDraw.stat(x, y + 80, JelloText.t("screens.replay.stat.server", "Server"), header.server(), partialTicks);
+                JelloDraw.stat(x + width / 2, y + 80, JelloText.t("screens.replay.stat.by", "Recorded by"), header.playerName(), partialTicks);
+                JelloDraw.stat(x, y + 140, JelloText.t("screens.replay.stat.length", "Length"), info.recording() ? JelloText.t("screens.replay.recordingDots", "recording...") : ReplayTime.format(screen.selectedDuration), partialTicks);
+                JelloDraw.stat(x + width / 2, y + 140, JelloText.t("screens.replay.stat.size", "Size"), ReplayTime.size(info.size()), partialTicks);
+                JelloDraw.stat(x, y + 200, JelloText.t("screens.replay.stat.version", "Game version"), header.gameVersion(), partialTicks);
+                JelloDraw.stat(x + width / 2, y + 200, JelloText.t("screens.replay.stat.recorded", "Recorded"), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                         .format(new Date(header.startMillis())), partialTicks);
             }
             JelloDraw.rule(x, y + 270, width, partialTicks);
             int noteY = y + 290;
             String recording = ReplayRecorder.status();
             if (recording != null) {
-                JelloDraw.note(x, noteY, "Recording now: " + recording, partialTicks);
+                JelloDraw.note(x, noteY, JelloText.t("screens.replay.recordingNow", "Recording now: {0}", recording), partialTicks);
                 noteY += 22;
             } else if (!ReplayRecorder.isArmed()) {
-                JelloDraw.note(x, noteY, "Turn the Replay module on before you join a server to record it.", partialTicks);
+                JelloDraw.note(x, noteY, JelloText.t("screens.replay.turnOn", "Turn the Replay module on before you join a server to record it."), partialTicks);
                 noteY += 22;
             }
-            JelloDraw.note(x, noteY, "In a replay: WASD flies, R opens the controls, P pauses, arrows seek and change speed.", partialTicks);
+            JelloDraw.note(x, noteY, JelloText.t("screens.replay.keys", "In a replay: WASD flies, R opens the controls, P pauses, arrows seek and change speed."), partialTicks);
             String error = screen.error;
             if (error != null) {
                 RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, y + screen.card.getHeightA() - 100,

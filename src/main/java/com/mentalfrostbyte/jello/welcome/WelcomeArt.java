@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.welcome;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -302,7 +303,7 @@ public final class WelcomeArt {
         Ui6Font small = six ? WelcomeKit.body() : WelcomeKit.light();
         float left = cx + 16.0F;
         float right = cx + cw - 16.0F;
-        ui.textMiddle(WelcomeKit.title(), "Quick settings", left, cy + 23.0F, 14.0F, ink);
+        ui.textMiddle(WelcomeKit.title(), JelloText.t("welcome.art.quickSettings", "Quick settings"), left, cy + 23.0F, 14.0F, ink);
         ui.textMiddle(small, "Sprint", left, cy + 51.0F, 13.0F, ink);
         ui.textMiddle(small, "Zoom", left, cy + 79.0F, 13.0F, ink);
         if (six) {
@@ -326,7 +327,7 @@ public final class WelcomeArt {
                 new ShadowStyle(0.0F, 1.0F, 4.0F, 0.0F, 0x66000000));
         c.circle(track + length * 0.62F, cy + 107.0F, knob, WHITE);
         c.roundRect(left, cy + 128.0F, 84.0F, 28.0F, six ? 14.0F : 8.0F, six ? 0xFF1B6FD1 : 0xFF1D75D8);
-        ui.textMiddle(WelcomeKit.body(), "Done", left + 42.0F, cy + 142.0F, 13.0F, WHITE, Ui6Canvas.Align.CENTER);
+        ui.textMiddle(WelcomeKit.body(), JelloText.t("welcome.art.done", "Done"), left + 42.0F, cy + 142.0F, 13.0F, WHITE, Ui6Canvas.Align.CENTER);
     }
 
     // ------------------------------------------------------------------------------------------------ the HUD preview
@@ -403,7 +404,7 @@ public final class WelcomeArt {
 
         if (partyPanel) {
             c.roundRect(x + 432.0F, y + 96.0F, 109.0F, 73.0F, 10.0F, PILL, 1.0F, PILL_EDGE);
-            ui.textMiddle(text, "Party", x + 441.0F, y + 109.0F, 10.5F, 0xCCFFFFFF);
+            ui.textMiddle(text, JelloText.t("welcome.art.party", "Party"), x + 441.0F, y + 109.0F, 10.5F, 0xCCFFFFFF);
             for (int i = 0; i < 3; i++) {
                 float row = y + 124.0F + i * 15.0F;
                 if (party != null && i < party.size()) {
@@ -419,7 +420,7 @@ public final class WelcomeArt {
         }
 
         if (pill) {
-            String label = "Replay · " + saveKey;
+            String label = JelloText.t("welcome.art.replay", "Replay · {0}", saveKey);
             float width = ui.textWidth(text, label, 10.5F) + 30.0F;
             c.roundRect(x + 85.0F, y + 11.0F, width, 20.0F, 10.0F, PILL, 1.0F, PILL_EDGE);
             c.circle(x + 97.0F, y + 21.0F, 3.5F, 0xFF3D99F6);

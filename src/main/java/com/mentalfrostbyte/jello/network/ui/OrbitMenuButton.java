@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.network.ui;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuButton;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetworkClient;
@@ -84,16 +85,16 @@ public class OrbitMenuButton extends MainMenuButton {
     protected String label() {
         NetworkClient client = NetworkClient.get();
         return switch (look(client)) {
-            case NO_ACCOUNT -> "Needs a Microsoft account";
-            case NOT_JOINED -> "Join Orbit";
-            case SIGNING_IN -> "Signing in...";
-            case OFFLINE -> "Offline · retrying";
+            case NO_ACCOUNT -> JelloText.t("orbit.menu.noAccount", "Needs a Microsoft account");
+            case NOT_JOINED -> JelloText.t("orbit.menu.join", "Join Orbit");
+            case SIGNING_IN -> JelloText.t("orbit.menu.signingIn", "Signing in...");
+            case OFFLINE -> JelloText.t("orbit.menu.offline", "Offline · retrying");
             case ONLINE -> {
                 int news = news(client);
                 int friends = inOrbit(client);
-                yield !client.invites().isEmpty() ? "Orbit · party invite"
-                        : news > 0 ? "Orbit · " + news + " new"
-                        : friends > 0 ? friends + " in orbit" : "Orbit";
+                yield !client.invites().isEmpty() ? JelloText.t("orbit.menu.partyInvite", "Orbit · party invite")
+                        : news > 0 ? JelloText.t("orbit.menu.news", "Orbit · {0} new", news)
+                        : friends > 0 ? JelloText.t("orbit.menu.inOrbit", "{0} in orbit", friends) : "Orbit";
             }
         };
     }

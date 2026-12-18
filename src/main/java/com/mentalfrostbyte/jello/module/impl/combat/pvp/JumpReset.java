@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -48,13 +49,19 @@ public class JumpReset extends Module {
     private static final int RED = 0xFFFF6B63;
 
     public enum Verdict {
-        PERFECT("Perfect", GREEN), EARLY("Early", ORANGE), LATE("Late", ORANGE), MISSED("Missed", RED);
+        PERFECT(GREEN), EARLY(ORANGE), LATE(ORANGE), MISSED(RED);
 
-        final String label;
         final int color;
 
-        Verdict(String label, int color) {
-            this.label = label;
+        String label() {
+            return switch (this) {
+                case PERFECT -> JelloText.t("modtext.jumpreset.perfect", "Perfect");
+                case EARLY -> JelloText.t("modtext.jumpreset.early", "Early");
+                case LATE -> JelloText.t("modtext.jumpreset.late", "Late");
+                case MISSED -> JelloText.t("modtext.jumpreset.missed", "Missed");
+            };
+        }
+        Verdict(int color) {
             this.color = color;
         }
     }
@@ -158,10 +165,10 @@ public class JumpReset extends Module {
         }
         this.streak = verdict == Verdict.PERFECT ? this.streak + 1 : 0;
         String detail = switch (verdict) {
-            case PERFECT -> "same tick as the hit";
-            case EARLY -> -delta + (delta == -1 ? " tick before the hit" : " ticks before the hit");
-            case LATE -> delta + (delta == 1 ? " tick after the hit" : " ticks after the hit");
-            case MISSED -> "no jump";
+            case PERFECT -> JelloText.t("modtext.jumpreset.sameTick", "same tick as the hit");
+            case EARLY -> delta == -1 ? JelloText.t("modtext.jumpreset.tickBefore.one", "{0} tick before the hit", -delta) : JelloText.t("modtext.jumpreset.tickBefore.many", "{0} ticks before the hit", -delta);
+            case LATE -> delta == 1 ? JelloText.t("modtext.jumpreset.tickAfter.one", "{0} tick after the hit", delta) : JelloText.t("modtext.jumpreset.tickAfter.many", "{0} ticks after the hit", delta);
+            case MISSED -> JelloText.t("modtext.jumpreset.noJump", "no jump");
         };
         this.result = new Result(verdict, detail, new ArrayList<>(this.history), this.streak);
         this.resultAt = System.currentTimeMillis();
@@ -212,7 +219,7 @@ public class JumpReset extends Module {
         @Override
         protected Result sample() {
             Verdict p = Verdict.PERFECT;
-            return new Result(p, "same tick as the hit", List.of(p, p, p, Verdict.LATE, p, p, p, Verdict.EARLY, p, p), 4);
+            return new Result(p, JelloText.t("modtext.jumpreset.sameTick", "same tick as the hit"), List.of(p, p, p, Verdict.LATE, p, p, p, Verdict.EARLY, p, p), 4);
         }
 
         @Override
@@ -231,9 +238,9 @@ public class JumpReset extends Module {
             float centre = size.width() / 2.0F;
             if (this.owner.getBooleanValueFromSettingName(RESULT)) {
                 float textY = y + (22 - HudUx.height(HudUx.LIGHT18)) / 2.0F;
-                int first = HudUx.width(HudUx.LIGHT18, result.verdict().label);
+                int first = HudUx.width(HudUx.LIGHT18, result.verdict().label());
                 float x = centre - (first + 8 + HudUx.width(HudUx.LIGHT18, result.detail())) / 2.0F;
-                HudUx.text(HudUx.LIGHT18, x, textY, result.verdict().label, result.verdict().color);
+                HudUx.text(HudUx.LIGHT18, x, textY, result.verdict().label(), result.verdict().color);
                 HudUx.text(HudUx.LIGHT18, x + first + 8, textY, result.detail(), LegitHud.LABEL);
                 y += 26.0F;
             }
@@ -243,7 +250,7 @@ public class JumpReset extends Module {
             if (!dots && !streak) {
                 return;
             }
-            String count = streak ? result.streak() + " in a row" : "";
+            String count = streak ? JelloText.t("modtext.jumpreset.inARow", "{0} in a row", result.streak()) : "";
             float dotsWidth = dots ? result.history().size() * 12.0F - 4.0F : 0.0F;
             float countWidth = streak ? HudUx.width(HudUx.LIGHT14, count) : 0.0F;
             float x = centre - (dotsWidth + (dots && streak ? 12.0F : 0.0F) + countWidth) / 2.0F;

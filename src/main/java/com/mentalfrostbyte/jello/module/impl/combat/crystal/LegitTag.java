@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.JelloHudElement;
@@ -47,7 +48,7 @@ final class LegitTag extends JelloHudElement {
 
     private String text(boolean preview) {
         String server = preview ? "smp.example.net" : LegitAllowance.display(LegitAllowance.server());
-        return this.module.getName() + " · allowed on " + server;
+        return JelloText.t("modtext.legittag.allowedOn", "{0} · allowed on {1}", this.module.getName(), server);
     }
 
     private static HudUx.Font font() {

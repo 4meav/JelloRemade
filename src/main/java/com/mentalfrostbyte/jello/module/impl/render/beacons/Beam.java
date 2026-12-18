@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.beacons;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.core.BlockPos;
 
@@ -113,11 +114,11 @@ final class Beam {
         if (key != this.travelKey) {
             this.travelKey = key;
             if (seconds < 60) {
-                this.travel = "~ " + seconds + " s walking";
+                this.travel = JelloText.t("modtext.beacons.walkSeconds", "~ {0} s walking", seconds);
             } else if (seconds < 3600) {
-                this.travel = "~ " + Math.round(seconds / 60.0F) + " min walking";
+                this.travel = JelloText.t("modtext.beacons.walkMinutes", "~ {0} min walking", Math.round(seconds / 60.0F));
             } else {
-                this.travel = "~ " + seconds / 3600 + " h " + seconds / 60 % 60 + " min walking";
+                this.travel = JelloText.t("modtext.beacons.walkHours", "~ {0} h {1} min walking", seconds / 3600, seconds / 60 % 60);
             }
         }
         return this.travel;

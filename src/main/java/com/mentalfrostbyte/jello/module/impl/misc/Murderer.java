@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -96,7 +97,7 @@ public class Murderer extends Module {
 			this.murdererName = name;
 			this.foundMurderer = true;
 			if (this.getBooleanValueFromSettingName("Chat Message")) {
-				MinecraftUtil.addChatMessage("Murderer is " + name + ", detected by Jello client");
+				MinecraftUtil.addChatMessage(JelloText.t("modtext.murderer.detected", "Murderer is {0}, detected by Jello client", name));
 			}
 			this.requestHead(player.getUUID());
 		}

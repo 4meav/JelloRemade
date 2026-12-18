@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DevRuns;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.Util;
@@ -56,6 +57,17 @@ final class SetupImport {
         Item(String label) {
             this.label = label;
         }
+
+        /** The name shown to players, in the current language. */
+        String label() {
+            return switch (this) {
+                case MODULES -> JelloText.t("welcome.setup.item.modules", "Modules and settings");
+                case BINDS -> JelloText.t("welcome.setup.item.binds", "Key binds");
+                case HUD -> JelloText.t("welcome.setup.item.hud", "HUD layout");
+                case WAYPOINTS -> JelloText.t("welcome.setup.item.waypoints", "Waypoints");
+                case FRIENDS -> JelloText.t("welcome.setup.item.friends", "Friends list");
+            };
+        }
     }
 
     /** What a setup holds; {@code root} is its game folder. */
@@ -88,16 +100,18 @@ final class SetupImport {
 
         String describe(Item item) {
             return switch (item) {
-                case MODULES -> plural(this.modules, "module") + " and their settings"
-                        + (this.profiles.isEmpty() ? "." : ", across " + plural(this.profiles.size(), "profile") + ": "
-                        + String.join(", ", this.profiles) + ".");
-                case BINDS -> plural(this.binds, "key bind")
-                        + (this.clickGuiBind ? ", including your ClickGUI key." : ".");
-                case HUD -> "Your HUD positions, sizes and text, exactly where you left them.";
-                case WAYPOINTS -> plural(this.waypoints, "waypoint") + " from " + plural(this.worlds, "world")
-                        + ". They show up on the Atlas map.";
-                case FRIENDS -> plural(this.friends, "name")
-                        + ", kept on this PC as a local list. Nobody is contacted.";
+                case MODULES -> this.profiles.isEmpty()
+                        ? JelloText.t("welcome.setup.desc.modules", "{0} and their settings.", module(this.modules))
+                        : JelloText.t("welcome.setup.desc.modulesProfiles", "{0} and their settings, across {1}: {2}.",
+                        module(this.modules), profile(this.profiles.size()), String.join(", ", this.profiles));
+                case BINDS -> this.clickGuiBind
+                        ? JelloText.t("welcome.setup.desc.bindsGui", "{0}, including your ClickGUI key.", keyBind(this.binds))
+                        : JelloText.t("welcome.setup.desc.binds", "{0}.", keyBind(this.binds));
+                case HUD -> JelloText.t("welcome.setup.desc.hud", "Your HUD positions, sizes and text, exactly where you left them.");
+                case WAYPOINTS -> JelloText.t("welcome.setup.desc.waypoints", "{0} from {1}. They show up on the Atlas map.",
+                        waypoint(this.waypoints), world(this.worlds));
+                case FRIENDS -> JelloText.t("welcome.setup.desc.friends",
+                        "{0}, kept on this PC as a local list. Nobody is contacted.", name(this.friends));
             };
         }
     }
@@ -381,7 +395,38 @@ final class SetupImport {
         }
     }
 
-    static String plural(int count, String word) {
-        return count + " " + word + (count == 1 ? "" : "s");
+    static String module(int n) {
+        return n == 1 ? JelloText.t("welcome.count.module.one", "{0} module", n)
+                : JelloText.t("welcome.count.module.many", "{0} modules", n);
+    }
+
+    static String profile(int n) {
+        return n == 1 ? JelloText.t("welcome.count.profile.one", "{0} profile", n)
+                : JelloText.t("welcome.count.profile.many", "{0} profiles", n);
+    }
+
+    static String keyBind(int n) {
+        return n == 1 ? JelloText.t("welcome.count.keyBind.one", "{0} key bind", n)
+                : JelloText.t("welcome.count.keyBind.many", "{0} key binds", n);
+    }
+
+    static String waypoint(int n) {
+        return n == 1 ? JelloText.t("welcome.count.waypoint.one", "{0} waypoint", n)
+                : JelloText.t("welcome.count.waypoint.many", "{0} waypoints", n);
+    }
+
+    static String world(int n) {
+        return n == 1 ? JelloText.t("welcome.count.world.one", "{0} world", n)
+                : JelloText.t("welcome.count.world.many", "{0} worlds", n);
+    }
+
+    static String name(int n) {
+        return n == 1 ? JelloText.t("welcome.count.name.one", "{0} name", n)
+                : JelloText.t("welcome.count.name.many", "{0} names", n);
+    }
+
+    static String item(int n) {
+        return n == 1 ? JelloText.t("welcome.count.item.one", "{0} item", n)
+                : JelloText.t("welcome.count.item.many", "{0} items", n);
     }
 }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.module.Module;
@@ -82,18 +83,18 @@ public class BlockInfo extends Module {
         if (this.getBooleanValueFromSettingName(TOOL)) {
             float hardness = state.getDestroySpeed(mc.level, hit.getBlockPos());
             if (hardness < 0.0F) {
-                lines.add(new Line("Unbreakable", RED));
+                lines.add(new Line(JelloText.t("modtext.blockinfo.unbreakable", "Unbreakable"), RED));
             } else {
                 String tool = toolOf(state);
                 String tier = tierOf(state);
-                String text = tool == null ? "Any tool" : tool;
+                String text = tool == null ? JelloText.t("modtext.blockinfo.anyTool", "Any tool") : tool;
                 if (tier != null) {
-                    text += " (" + tier + " or better)";
+                    text += JelloText.t("modtext.blockinfo.orBetter", " ({0} or better)", tier);
                 }
-                lines.add(new Line(text + "  |  Hardness " + trim(hardness), GRAY));
+                lines.add(new Line(JelloText.t("modtext.blockinfo.hardness", "{0}  |  Hardness {1}", text, trim(hardness)), GRAY));
                 ItemStack held = mc.player.getMainHandItem();
                 boolean harvests = !state.requiresCorrectToolForDrops() || held.isCorrectToolForDrops(state);
-                lines.add(harvests ? new Line("Your held item harvests this", GREEN) : new Line("Wrong tool: no drops", RED));
+                lines.add(harvests ? new Line(JelloText.t("modtext.blockinfo.harvests", "Your held item harvests this"), GREEN) : new Line(JelloText.t("modtext.blockinfo.wrongTool", "Wrong tool: no drops"), RED));
             }
         }
         return new Info(block.getName().getString(), new ItemStack(block.asItem()), lines);
@@ -110,24 +111,24 @@ public class BlockInfo extends Module {
 
     private static @Nullable String toolOf(BlockState state) {
         if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
-            return "Pickaxe";
+            return JelloText.t("modtext.blockinfo.pickaxe", "Pickaxe");
         } else if (state.is(BlockTags.MINEABLE_WITH_AXE)) {
-            return "Axe";
+            return JelloText.t("modtext.blockinfo.axe", "Axe");
         } else if (state.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
-            return "Shovel";
+            return JelloText.t("modtext.blockinfo.shovel", "Shovel");
         } else if (state.is(BlockTags.MINEABLE_WITH_HOE)) {
-            return "Hoe";
+            return JelloText.t("modtext.blockinfo.hoe", "Hoe");
         }
         return null;
     }
 
     private static @Nullable String tierOf(BlockState state) {
         if (state.is(BlockTags.NEEDS_DIAMOND_TOOL)) {
-            return "Diamond";
+            return JelloText.t("modtext.blockinfo.diamond", "Diamond");
         } else if (state.is(BlockTags.NEEDS_IRON_TOOL)) {
-            return "Iron";
+            return JelloText.t("modtext.blockinfo.iron", "Iron");
         } else if (state.is(BlockTags.NEEDS_STONE_TOOL)) {
-            return "Stone";
+            return JelloText.t("modtext.blockinfo.stone", "Stone");
         }
         return null;
     }

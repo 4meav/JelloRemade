@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.UnfinishedModes;
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
@@ -67,7 +68,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
     private int method13531(CustomGuiScreen panel, Setting setting, int var3, int var4, int var5) {
         switch (setting.getSettingType()) {
             case BOOLEAN:
-                Text var37 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text var37 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 Checkbox var45 = new Checkbox(panel, setting.getName() + "checkbox", panel.getWidthA() - 24 - var5, var4 + 6, 24, 24);
                 this.field21223.put(var37, setting);
                 var45.method13705((Boolean) setting.getCurrentValue(), false);
@@ -83,7 +84,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var4 += 24 + var5;
                 break;
             case NUMBER:
-                Text var36 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text var36 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 this.field21223.put(var36, setting);
                 NumberSetting numbaSetting = (NumberSetting) setting;
                 Slider var47 = new Slider(panel, setting.getName() + "slider", panel.getWidthA() - 126 - var5, var4 + 6, 126, 24);
@@ -116,7 +117,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 int var27 = 27;
                 Text var43;
                 this.addToList(
-                        var43 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, var27, Text.defaultColorHelper, setting.getName())
+                        var43 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, var27, Text.defaultColorHelper, ModuleText.label(setting))
                 );
                 this.field21223.put(var43, setting);
                 TextField var35;
@@ -143,7 +144,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var4 += var27 + var5;
                 break;
             case MODE:
-                Text var34 = new Text(panel, setting.getName() + "lbl", var3, var4 + 2, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                Text var34 = new Text(panel, setting.getName() + "lbl", var3, var4 + 2, this.field21222, 27, Text.defaultColorHelper, ModuleText.label(setting));
                 // Beta 5: unfinished modes are left out unless Jello Settings' "Show unfinished" is on (UnfinishedModes);
                 // the dropdown's index is into this list.
                 ModeSetting modes = (ModeSetting) setting;
@@ -190,7 +191,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var4 += var17.getHeightA() + var5;
                 break;
             case TEXTBOX:
-                Text var32 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                Text var32 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, ModuleText.label(setting));
                 Textbox var40 = new Textbox(
                         panel, setting.getName() + "btn", panel.getWidthA() - var5, var4 + 6, 123, 27, ((TextBoxSetting) setting).getOptions(), (Integer) setting.getCurrentValue()
                 );
@@ -207,7 +208,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var4 += 27 + var5;
                 break;
             case BOOLEAN2:
-                Text var31 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 200, Text.defaultColorHelper, setting.getName());
+                Text var31 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 200, Text.defaultColorHelper, ModuleText.label(setting));
                 Picker var39 = new Picker(
                         panel,
                         setting.getName() + "picker",
@@ -227,7 +228,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 break;
             case COLOR:
                 ColorSetting var30 = (ColorSetting) setting;
-                Text var38 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text var38 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 ColorPicker var46 = new ColorPicker(
                         panel, setting.getName() + "color", panel.getWidthA() - 160 - var5 + 10, var4, 160, 114, (Integer) setting.getCurrentValue(), var30.rainbow
                 );
@@ -246,7 +247,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 break;
             case SPEEDRAMP:
                 SpeedRampSetting.SpeedRamp var10 = (SpeedRampSetting.SpeedRamp) setting.getCurrentValue();
-                Text var11 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text var11 = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 Bezier var12 = new Bezier(
                         panel,
                         setting.getName() + "color",
@@ -279,7 +280,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 // New in the port: block/item/entity-type lists, laid out like the BOOLEAN2 picker.
                 @SuppressWarnings("unchecked")
                 RegistryListSetting<Object> listSetting = (RegistryListSetting<Object>) setting;
-                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 RegistryPicker<Object> picker = new RegistryPicker<>(
                         panel,
                         setting.getName() + "picker",
@@ -302,7 +303,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             case KEYBIND: {
                 // New in the port: a key stored by name, edited with a key field as wide as the MODE dropdown.
                 KeybindSetting keybindSetting = (KeybindSetting) setting;
-                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, ModuleText.label(setting));
                 KeybindField field = new KeybindField(
                         panel, setting.getName() + "key", panel.getWidthA() - var5 - 123, var4 + 27 / 4 - 1, 123, 27, keybindSetting.getCurrentValue()
                 );
@@ -317,9 +318,9 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             }
             case BUTTON: {
                 ButtonSetting buttonSetting = (ButtonSetting) setting;
-                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, ModuleText.label(setting));
                 ButtonField button = new ButtonField(
-                        panel, setting.getName() + "button", panel.getWidthA() - var5 - 123, var4 + 6 - 1, 123, 27, buttonSetting.text()
+                        panel, setting.getName() + "button", panel.getWidthA() - var5 - 123, var4 + 6 - 1, 123, 27, ModuleText.button(buttonSetting)
                 );
                 this.field21223.put(label, setting);
                 button.onPress(element -> buttonSetting.press());
@@ -331,7 +332,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             }
             case DEBUG_LINES: {
                 DebugLinesSetting lines = (DebugLinesSetting) setting;
-                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 int height = DebugLineList.heightFor(lines);
                 DebugLineList list = new DebugLineList(panel, setting.getName() + "list", var3, var4 + 26, panel.getWidthA() - var3 - var5, height, lines);
                 this.field21223.put(label, setting);
@@ -344,7 +345,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             case STRING_LIST: {
                 // New in the port: free-text lists, laid out like the BOOLEAN2 picker.
                 StringListSetting stringListSetting = (StringListSetting) setting;
-                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, ModuleText.label(setting));
                 StringListEditor editor = new StringListEditor(
                         panel, setting.getName() + "list", panel.getWidthA() - var5, var4 + 5, 175, 160, stringListSetting.getCurrentValue()
                 );
@@ -507,8 +508,8 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             Setting var8 = (Setting) var6.getValue();
             if (var7.method13298() && var7.isVisible()) {
                 var4 = true;
-                this.field21226 = var8.getDescription();
-                this.field21227 = var8.getName();
+                this.field21226 = ModuleText.description(var8);
+                this.field21227 = ModuleText.label(var8);
                 break;
             }
         }

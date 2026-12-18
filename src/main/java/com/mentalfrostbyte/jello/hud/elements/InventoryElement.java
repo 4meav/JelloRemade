@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -30,7 +31,7 @@ public final class InventoryElement implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Inventory";
+        return JelloText.t("hud.element.inventory", "Inventory");
     }
 
     /** Under the Compass. */

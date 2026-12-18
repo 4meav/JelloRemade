@@ -111,8 +111,10 @@ public class JelloMultiplayerScreen extends Screen {
     private static final int TAB_LAN = 1;
     private static final int TAB_RECENT = 2;
     /** The direct-connect hint, longest first: the first that fits the field is shown. */
-    private static final String[] DIRECT_HINTS = {"Type an address and press Enter to join without saving",
-            "Type an address and press Enter to join", "Type an address and press Enter", "Address, then Enter to join", "Address"};
+    private static String[] directHints() {
+        return new String[]{JelloText.t("screens.multiplayer.hint1", "Type an address and press Enter to join without saving"),
+                JelloText.t("screens.multiplayer.hint2", "Type an address and press Enter to join"), JelloText.t("screens.multiplayer.hint3", "Type an address and press Enter"), JelloText.t("screens.multiplayer.hint4", "Address, then Enter to join"), JelloText.t("screens.multiplayer.hint5", "Address")};
+    }
     private static final int ACCENT = ColorHelper.field27961.getPrimaryColor();
     private static final int WHITE = ClientColors.LIGHT_GREYISH_BLUE.getColor();
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.85F);
@@ -177,9 +179,9 @@ public class JelloMultiplayerScreen extends Screen {
     private int dragGrab;
     private @Nullable ServerEntry lastClicked;
     private long lastClickAt;
-    private String tabSavedLabel = "Saved";
-    private String tabLanLabel = "LAN";
-    private final String tabRecentLabel = "Recent";
+    private String tabSavedLabel = JelloText.t("screens.multiplayer.tab.saved", "Saved");
+    private String tabLanLabel = JelloText.t("screens.multiplayer.tab.lanName", "LAN");
+    private final String tabRecentLabel = JelloText.t("screens.multiplayer.tab.recent", "Recent");
     private @Nullable String notice;
     private long noticeUntil;
     private long copiedUntil;
@@ -305,10 +307,10 @@ public class JelloMultiplayerScreen extends Screen {
         int listRight = this.listX + this.listW;
         // The search and the sort sit right of the title; when the list is too narrow for both (Minecraft's default
         // 854x480 window), the sort moves down to the tabs' line.
-        int titleRight = this.listX + GuiUx.afterJello(Fonts.TITLE) + GuiUx.width(Fonts.SUBTITLE, "Multiplayer") + 40;
+        int titleRight = this.listX + GuiUx.afterJello(Fonts.TITLE) + GuiUx.width(Fonts.SUBTITLE, JelloText.t("screens.common.multiplayer", "Multiplayer")) + 40;
         boolean narrow = listRight - titleRight < 190 + 40 + 170;
         int searchW = narrow ? Math.max(120, Math.min(190, listRight - titleRight)) : 190;
-        this.addToList(this.search = new TextField(this, "search", listRight - searchW, 50, searchW, 32, TextField.field20741, "", "Search...",
+        this.addToList(this.search = new TextField(this, "search", listRight - searchW, 50, searchW, 32, TextField.field20741, "", JelloText.t("screens.common.search", "Search..."),
                 Fonts.BODY));
         this.search.setFont(Fonts.BODY);
         this.search.addChangeListener(field -> {
@@ -316,19 +318,20 @@ public class JelloMultiplayerScreen extends Screen {
             this.rebuildVisible();
         });
         this.addToList(this.sortDropdown = narrow
-                ? new Dropdown(this, "sort", listRight - 150, TABS_Y - 5, 150, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.SORTS)), this.sort)
-                : new Dropdown(this, "sort", listRight - 190 - 40 - 170, 50, 170, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.SORTS)), this.sort));
+                ? new Dropdown(this, "sort", listRight - 150, TABS_Y - 5, 150, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.sortNames())), this.sort)
+                : new Dropdown(this, "sort", listRight - 190 - 40 - 170, 50, 170, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.sortNames())), this.sort));
         this.sortDropdown.onPress(element -> {
             this.sort = this.sortDropdown.getIndex();
             JelloUiPrefs.setMultiplayerSort(this.sort);
             this.rebuildVisible();
         });
         TextButton add;
-        this.addToList(add = new TextButton(this, "add", w - PAD - 90, 46, 90, 40, ColorHelper.field27961, "Add +",
+        this.addToList(add = new TextButton(this, "add", w - PAD - 90, 46, 90, 40, ColorHelper.field27961, JelloText.t("screens.altmanager.addPlus", "Add +"),
                 com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont28));
         add.onClick((screen, button) -> this.showAdd());
-        String hint = DIRECT_HINTS[DIRECT_HINTS.length - 1];
-        for (String candidate : DIRECT_HINTS) {
+        String[] hints = directHints();
+        String hint = hints[hints.length - 1];
+        for (String candidate : hints) {
             if (GuiUx.width(Fonts.TAB, candidate) <= this.listW - 200 - DIRECT_CHIP_ROOM - 12) {
                 hint = candidate;
                 break;
@@ -340,24 +343,24 @@ public class JelloMultiplayerScreen extends Screen {
         this.direct.setRoundedThingy(false);
 
         this.addToList(this.addDialog = new Alert(this, "add server", true, "Add Server",
-                new AlertComponent(ComponentType.HEADER, "Add Server", 50),
-                new AlertComponent(ComponentType.FIRST_LINE, "Its name and address", 25),
-                new AlertComponent(ComponentType.SECOND_LINE, "Server Name", 50),
-                new AlertComponent(ComponentType.SECOND_LINE, "Server Address", 50),
-                new AlertComponent(ComponentType.BUTTON, "Add", 50)));
+                new AlertComponent(ComponentType.HEADER, JelloText.t("screens.multiplayer.add.title", "Add Server"), 50),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.multiplayer.add.sub", "Its name and address"), 25),
+                new AlertComponent(ComponentType.SECOND_LINE, nameLabel(), 50),
+                new AlertComponent(ComponentType.SECOND_LINE, addressLabel(), 50),
+                new AlertComponent(ComponentType.BUTTON, JelloText.t("screens.common.add", "Add"), 50)));
         this.addDialog.onPress(element -> this.finishAdd());
         this.addToList(this.editDialog = new Alert(this, "edit server", true, "Edit Server",
-                new AlertComponent(ComponentType.HEADER, "Edit Server", 50),
-                new AlertComponent(ComponentType.FIRST_LINE, "Change name or address", 25),
-                new AlertComponent(ComponentType.SECOND_LINE, "Server Name", 50),
-                new AlertComponent(ComponentType.SECOND_LINE, "Server Address", 50),
-                new AlertComponent(ComponentType.BUTTON, "Save", 50)));
+                new AlertComponent(ComponentType.HEADER, JelloText.t("screens.multiplayer.edit.title", "Edit Server"), 50),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.multiplayer.edit.sub", "Change name or address"), 25),
+                new AlertComponent(ComponentType.SECOND_LINE, nameLabel(), 50),
+                new AlertComponent(ComponentType.SECOND_LINE, addressLabel(), 50),
+                new AlertComponent(ComponentType.BUTTON, JelloText.t("screens.common.save", "Save"), 50)));
         this.editDialog.onPress(element -> this.finishEdit());
         this.addToList(this.removeDialog = new Alert(this, "remove server", true, "Remove",
-                new AlertComponent(ComponentType.HEADER, "Remove?", 50),
-                new AlertComponent(ComponentType.FIRST_LINE, "Are you sure you want", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "to remove this server?", 40),
-                new AlertComponent(ComponentType.BUTTON, "Remove", 50)));
+                new AlertComponent(ComponentType.HEADER, JelloText.t("screens.multiplayer.remove.title", "Remove?"), 50),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.multiplayer.remove.line1", "Are you sure you want"), 15),
+                new AlertComponent(ComponentType.FIRST_LINE, JelloText.t("screens.multiplayer.remove.line2", "to remove this server?"), 40),
+                new AlertComponent(ComponentType.BUTTON, JelloText.t("screens.common.remove", "Remove"), 50)));
         this.removeDialog.onPress(element -> this.finishRemove());
         // An Alert focuses every widget added before it (CustomGuiScreen.method13243) when it is built and again when it
         // has faded out; nothing starts focused, and unfocusWidgets undoes the fade-out's.
@@ -499,7 +502,7 @@ public class JelloMultiplayerScreen extends Screen {
     private void tickEntry(ServerEntry entry, long now) {
         ServerData target = entry.inFlight;
         if (target != null && (failed(target) || now - entry.pingStartedAt > PING_TIMEOUT_MS)) {
-            this.onPingFailed(entry, target, "Can't reach server");
+            this.onPingFailed(entry, target, JelloText.t("screens.multiplayer.cantReach", "Can't reach server"));
         }
         byte[] bytes = entry.data.getIconBytes();
         if (bytes != entry.iconBytes && !Arrays.equals(bytes, entry.iconBytes)) {
@@ -553,11 +556,11 @@ public class JelloMultiplayerScreen extends Screen {
                 this.pinger.pingServer(target, () -> this.mc.execute(() -> this.onIcon(entry, target)),
                         () -> this.mc.execute(() -> this.onPong(entry, target)), EventLoopGroupHolder.remote(nativeTransport));
             } catch (UnknownHostException e) {
-                this.mc.execute(() -> this.onPingFailed(entry, target, "Unknown host"));
+                this.mc.execute(() -> this.onPingFailed(entry, target, JelloText.t("screens.multiplayer.unknownHost", "Unknown host")));
             } catch (Exception e) {
                 // a proxied ping that failed at its proxy says why (I3), e.g. "Proxy: wrong username or password"
                 ProxyException proxy = ProxyException.in(e);
-                String why = proxy != null ? proxy.pingLabel() : "Can't reach server";
+                String why = proxy != null ? proxy.pingLabel() : JelloText.t("screens.multiplayer.cantReach", "Can't reach server");
                 this.mc.execute(() -> this.onPingFailed(entry, target, why));
             }
         });
@@ -708,7 +711,7 @@ public class JelloMultiplayerScreen extends Screen {
         }
         this.lan.clear();
         this.lan.addAll(kept);
-        this.tabLanLabel = "LAN " + this.lan.size();
+        this.tabLanLabel = JelloText.t("screens.multiplayer.tab.lan", "LAN {0}", this.lan.size());
         if (this.tab == TAB_LAN) {
             this.rebuildVisible();
         }
@@ -730,8 +733,8 @@ public class JelloMultiplayerScreen extends Screen {
         for (ServerEntry entry : this.lan) {
             this.refresh(entry);
         }
-        this.tabSavedLabel = "Saved " + this.saved.size();
-        this.tabLanLabel = "LAN " + this.lan.size();
+        this.tabSavedLabel = JelloText.t("screens.multiplayer.tab.savedCount", "Saved {0}", this.saved.size());
+        this.tabLanLabel = JelloText.t("screens.multiplayer.tab.lan", "LAN {0}", this.lan.size());
     }
 
     /** Applies the tab, search and sort; keeps the selection if it is still shown, else selects the first card. */
@@ -804,7 +807,7 @@ public class JelloMultiplayerScreen extends Screen {
             this.headFriend[i] = ServerEntry.isFriend(player.name());
             this.requestFace(player.id());
         }
-        this.onlineHeader = friends > 0 ? "ONLINE NOW  ·  " + friends + (friends == 1 ? " FRIEND" : " FRIENDS") : "ONLINE NOW";
+        this.onlineHeader = friends > 0 ? (friends == 1 ? JelloText.t("screens.multiplayer.online.one", "ONLINE NOW  ·  {0} FRIEND", friends) : JelloText.t("screens.multiplayer.online.many", "ONLINE NOW  ·  {0} FRIENDS", friends)) : JelloText.t("screens.multiplayer.online.now", "ONLINE NOW");
         int named = Math.min(2, players.size());
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < named; i++) {
@@ -862,7 +865,7 @@ public class JelloMultiplayerScreen extends Screen {
             return;
         }
         if (!ServerAddress.isValidAddress(address)) {
-            this.notice("Not a valid address: " + UxRender.safe(address));
+            this.notice(JelloText.t("screens.multiplayer.badAddress", "Not a valid address: {0}", UxRender.safe(address)));
             return;
         }
         this.connect(new ServerData(I18n.get("selectServer.defaultName"), address, ServerData.Type.OTHER));
@@ -879,10 +882,10 @@ public class JelloMultiplayerScreen extends Screen {
 
     private void finishAdd() {
         Map<String, String> input = this.addDialog.getInputMap();
-        String name = input != null ? input.getOrDefault("Server Name", "").trim() : "";
-        String ip = input != null ? input.getOrDefault("Server Address", "").trim() : "";
+        String name = input != null ? input.getOrDefault(nameLabel(), "").trim() : "";
+        String ip = input != null ? input.getOrDefault(addressLabel(), "").trim() : "";
         if (ip.isEmpty() || !ServerAddress.isValidAddress(ip)) {
-            this.notice(ip.isEmpty() ? "No address given; nothing added" : "Not a valid address: " + UxRender.safe(ip));
+            this.notice(ip.isEmpty() ? JelloText.t("screens.multiplayer.noAddress", "No address given; nothing added") : JelloText.t("screens.multiplayer.badAddress", "Not a valid address: {0}", UxRender.safe(ip)));
             return;
         }
         ServerData data = new ServerData(name.isEmpty() ? ip : name, ip, ServerData.Type.OTHER);
@@ -891,7 +894,7 @@ public class JelloMultiplayerScreen extends Screen {
         ServerEntry entry = new ServerEntry(data, true);
         this.saved.add(entry);
         this.refresh(entry);
-        this.tabSavedLabel = "Saved " + this.saved.size();
+        this.tabSavedLabel = JelloText.t("screens.multiplayer.tab.savedCount", "Saved {0}", this.saved.size());
         this.tab = TAB_SAVED;
         this.ping(entry, false);
         this.rebuildVisible();
@@ -928,10 +931,10 @@ public class JelloMultiplayerScreen extends Screen {
         if (entry == null || input == null) {
             return;
         }
-        String name = input.getOrDefault("Server Name", "").trim();
-        String ip = input.getOrDefault("Server Address", "").trim();
+        String name = input.getOrDefault(nameLabel(), "").trim();
+        String ip = input.getOrDefault(addressLabel(), "").trim();
         if (!ServerAddress.isValidAddress(ip)) {
-            this.notice("Not a valid address: " + UxRender.safe(ip));
+            this.notice(JelloText.t("screens.multiplayer.badAddress", "Not a valid address: {0}", UxRender.safe(ip)));
             return;
         }
         boolean moved = !ip.equals(entry.data.ip);
@@ -972,7 +975,7 @@ public class JelloMultiplayerScreen extends Screen {
         entry.inFlight = null;
         this.dropIcon(entry);
         this.recent.remove(entry);
-        this.tabSavedLabel = "Saved " + this.saved.size();
+        this.tabSavedLabel = JelloText.t("screens.multiplayer.tab.savedCount", "Saved {0}", this.saved.size());
         if (this.selected == entry) {
             this.selected = null;
         }
@@ -991,9 +994,9 @@ public class JelloMultiplayerScreen extends Screen {
         ServerEntry stored = new ServerEntry(data, true);
         this.saved.add(stored);
         this.refresh(stored);
-        this.tabSavedLabel = "Saved " + this.saved.size();
+        this.tabSavedLabel = JelloText.t("screens.multiplayer.tab.savedCount", "Saved {0}", this.saved.size());
         this.ping(stored, false);
-        this.notice("Saved " + entry.name);
+        this.notice(JelloText.t("screens.multiplayer.savedNotice", "Saved {0}", entry.name));
     }
 
     private void cyclePack(ServerEntry entry) {
@@ -1035,12 +1038,20 @@ public class JelloMultiplayerScreen extends Screen {
         }
     }
 
+    private static String nameLabel() {
+        return JelloText.t("screens.multiplayer.field.name", "Server Name");
+    }
+
+    private static String addressLabel() {
+        return JelloText.t("screens.multiplayer.field.address", "Server Address");
+    }
+
     private void fill(Alert dialog, String name, String address) {
         for (CustomGuiScreen child : dialog.screen.getChildren()) {
             if (child instanceof TextField field) {
-                if ("Server Name".equals(field.getPlaceholder())) {
+                if (nameLabel().equals(field.getPlaceholder())) {
                     field.setText(name == null ? "" : name);
-                } else if ("Server Address".equals(field.getPlaceholder())) {
+                } else if (addressLabel().equals(field.getPlaceholder())) {
                     field.setText(address == null ? "" : address);
                 }
             }
@@ -1075,7 +1086,7 @@ public class JelloMultiplayerScreen extends Screen {
             if (this.canDrag()) {
                 this.dragging = true;
             } else if (this.tab == TAB_SAVED && this.notice == null) {
-                this.notice("Sort by Custom order to drag servers");
+                this.notice(JelloText.t("screens.multiplayer.sortHint", "Sort by Custom order to drag servers"));
                 this.pressEntry = null;
             }
         }
@@ -1247,7 +1258,7 @@ public class JelloMultiplayerScreen extends Screen {
 
     private boolean overRetry(int x, int y, int top) {
         int right = this.listX + this.listW - 23;
-        int width = GuiUx.width(Fonts.BODY, "Retry");
+        int width = GuiUx.width(Fonts.BODY, JelloText.t("screens.multiplayer.retry", "Retry"));
         return x >= right - width - 4 && x <= right + 4 && y >= top + 52 && y <= top + 82;
     }
 
@@ -1416,7 +1427,7 @@ public class JelloMultiplayerScreen extends Screen {
     private void drawTitle() {
         int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F);
         GuiUx.text(Fonts.TITLE, this.listX, 30, "Jello", color);
-        GuiUx.text(Fonts.SUBTITLE, this.listX + GuiUx.afterJello(Fonts.TITLE), 45, "Multiplayer", color);
+        GuiUx.text(Fonts.SUBTITLE, this.listX + GuiUx.afterJello(Fonts.TITLE), 45, JelloText.t("screens.common.multiplayer", "Multiplayer"), color);
     }
 
     /**
@@ -1459,9 +1470,9 @@ public class JelloMultiplayerScreen extends Screen {
         int count = this.visible.size();
         int top = CARDS_TOP;
         if (count == 0) {
-            String empty = this.tab == TAB_SAVED ? (this.query.isBlank() ? "No saved servers yet. Add one, or type an address below." : "No server matches the search.")
-                    : this.tab == TAB_LAN ? "No LAN worlds found on this network."
-                    : "Nothing played yet. Servers you join show up here.";
+            String empty = this.tab == TAB_SAVED ? (this.query.isBlank() ? JelloText.t("screens.multiplayer.empty.saved", "No saved servers yet. Add one, or type an address below.") : JelloText.t("screens.multiplayer.empty.search", "No server matches the search."))
+                    : this.tab == TAB_LAN ? JelloText.t("screens.multiplayer.empty.lan", "No LAN worlds found on this network.")
+                    : JelloText.t("screens.multiplayer.empty.recent", "Nothing played yet. Servers you join show up here.");
             GuiUx.text(Fonts.BODY, this.listX + 4, top + 20, empty, GREY);
             return;
         }
@@ -1537,7 +1548,7 @@ public class JelloMultiplayerScreen extends Screen {
         ProxyChoices.Tag tag = ProxyChoices.cardTag(e.data.ip);
         if (tag != null) {
             String line = offline ? e.cardDetail : e.cardMotd;
-            int statusLeft = x + w - 23 - (offline ? GuiUx.width(Fonts.BODY, "Retry") : 0) - GuiUx.width(Fonts.BODY, e.statusText) - 26;
+            int statusLeft = x + w - 23 - (offline ? GuiUx.width(Fonts.BODY, JelloText.t("screens.multiplayer.retry", "Retry")) : 0) - GuiUx.width(Fonts.BODY, e.statusText) - 26;
             float th = 22;
             float tw = ProxyUi.tagWidth(Fonts.SMALL, th, tag.text());
             int lineX = x + 107 + (line == null || line.isEmpty() ? 0 : GuiUx.width(Fonts.BODY, line) + 14);
@@ -1564,8 +1575,8 @@ public class JelloMultiplayerScreen extends Screen {
         }
         int statusRight = right;
         if (offline) {
-            int retryW = GuiUx.width(Fonts.BODY, "Retry");
-            GuiUx.text(Fonts.BODY, right - retryW, y + 56, "Retry", hover ? ACCENT : GREY);
+            int retryW = GuiUx.width(Fonts.BODY, JelloText.t("screens.multiplayer.retry", "Retry"));
+            GuiUx.text(Fonts.BODY, right - retryW, y + 56, JelloText.t("screens.multiplayer.retry", "Retry"), hover ? ACCENT : GREY);
             statusRight -= retryW;
         }
         int statusW = GuiUx.width(Fonts.BODY, e.statusText);
@@ -1587,25 +1598,25 @@ public class JelloMultiplayerScreen extends Screen {
         UxIcons icon = null;
         if (ViaJoinWarning.bannedHere(e.data.ip) != null) {
             // ViaFabricPlus is loaded and its rules ban it: joining asks first.
-            text = "Bans " + ViaCompat.modName();
+            text = JelloText.t("screens.multiplayer.rules.bans", "Bans {0}", ViaCompat.modName());
             color = UxRender.RED;
             icon = UxIcons.LOCK;
         } else if (s.server().unchecked()) {
-            text = "Rules not checked";
+            text = JelloText.t("screens.multiplayer.rules.unchecked", "Rules not checked");
             color = GREY;
         } else if (!s.off().isEmpty()) {
-            text = s.off().size() + " of your mods off here";
+            text = JelloText.t("screens.multiplayer.rules.off", "{0} of your mods off here", s.off().size());
             color = UxRender.RED;
             icon = UxIcons.LOCK;
         } else if (s.noList()) {
-            text = "No mod list published";
+            text = JelloText.t("screens.multiplayer.rules.noList", "No mod list published");
             color = GREY;
         } else if (s.unclear() > 0) {
-            text = s.unclear() + " not covered by its rules";
+            text = JelloText.t("screens.multiplayer.rules.unclear", "{0} not covered by its rules", s.unclear());
             color = UxRender.ORANGE;
             icon = UxIcons.ALERT;
         } else {
-            text = "Your mods are allowed";
+            text = JelloText.t("screens.multiplayer.rules.allowed", "Your mods are allowed");
             color = UxRender.GREEN;
         }
         int pad = 8;
@@ -1679,7 +1690,7 @@ public class JelloMultiplayerScreen extends Screen {
             UxRender.rect(x, dy, 1, len, color);
             UxRender.rect(x + w - 1, dy, 1, len, color);
         }
-        String label = "Direct connect";
+        String label = JelloText.t("screens.multiplayer.directConnect", "Direct connect");
         int lw = GuiUx.width(Fonts.BODY, label);
         int right = x + w - 18;
         // A return-key arrow after the label.
@@ -1728,7 +1739,7 @@ public class JelloMultiplayerScreen extends Screen {
         this.rulesY = -1;
         this.proxyY = -1;
         if (e == null) {
-            String text = "Select a server";
+            String text = JelloText.t("screens.multiplayer.select", "Select a server");
             GuiUx.text(Fonts.TAB, x + (w - GuiUx.width(Fonts.TAB, text)) / 2.0F, y + this.panelH / 2.0F - 12, text, GREY);
             return;
         }
@@ -1745,15 +1756,15 @@ public class JelloMultiplayerScreen extends Screen {
                 && this.mouseY <= this.joinY + this.joinH && !this.dialogOpen();
         UxRender.shadow(this.joinX, this.joinY, this.joinW, this.joinH, 31, 18, 4, overJoin ? 0.22F : 0.14F);
         UxRender.round(this.joinX, this.joinY, this.joinW, this.joinH, 31, overJoin ? UxRender.mix(ACCENT, 0xFF000000, 0.08F) : ACCENT);
-        String join = "Join server";
+        String join = JelloText.t("screens.multiplayer.join", "Join server");
         GuiUx.text(Fonts.JOIN, this.joinX + (this.joinW - GuiUx.width(Fonts.JOIN, join)) / 2.0F, this.joinY + 16, join, WHITE);
 
         this.actionsY = this.joinY - 44;
-        String first = e.saved ? "Edit" : "Save";
-        String copy = Util.getMillis() < this.copiedUntil ? "Copied!" : "Copy address";
+        String first = e.saved ? JelloText.t("screens.common.edit", "Edit") : JelloText.t("screens.common.save", "Save");
+        String copy = Util.getMillis() < this.copiedUntil ? JelloText.t("screens.multiplayer.copied", "Copied!") : JelloText.t("screens.multiplayer.copyAddress", "Copy address");
         int firstW = GuiUx.width(Fonts.BODY, first);
         int copyW = GuiUx.width(Fonts.BODY, copy);
-        int removeW = e.saved ? GuiUx.width(Fonts.BODY, "Remove") : 0;
+        int removeW = e.saved ? GuiUx.width(Fonts.BODY, JelloText.t("screens.common.remove", "Remove")) : 0;
         int gapW = 42;
         int total = firstW + gapW + copyW + (e.saved ? gapW + removeW : 0);
         int ax = x + (w - total) / 2;
@@ -1766,7 +1777,7 @@ public class JelloMultiplayerScreen extends Screen {
         GuiUx.text(Fonts.BODY, this.editX1, this.actionsY, first, this.hoverColor(this.editX1, this.editX2, this.actionsY));
         GuiUx.text(Fonts.BODY, this.copyX1, this.actionsY, copy, this.hoverColor(this.copyX1, this.copyX2, this.actionsY));
         if (e.saved) {
-            GuiUx.text(Fonts.BODY, this.removeX1, this.actionsY, "Remove", this.hoverColor(this.removeX1, this.removeX2, this.actionsY));
+            GuiUx.text(Fonts.BODY, this.removeX1, this.actionsY, JelloText.t("screens.common.remove", "Remove"), this.hoverColor(this.removeX1, this.removeX2, this.actionsY));
         }
         int contentBottom = this.actionsY - 20;
 
@@ -1798,13 +1809,13 @@ public class JelloMultiplayerScreen extends Screen {
             int col = innerW / 3;
             int sx = inner;
             if (e.isOnline()) {
-                this.drawStat(sx, cy, "Players", e.playersValue, e.playersUnit, col - 12);
+                this.drawStat(sx, cy, JelloText.t("screens.multiplayer.stat.players", "Players"), e.playersValue, e.playersUnit, col - 12);
                 sx += col;
-                this.drawStat(sx, cy, "Ping", e.pingValue, " ms", col - 12);
+                this.drawStat(sx, cy, JelloText.t("screens.multiplayer.stat.ping", "Ping"), e.pingValue, JelloText.t("screens.multiplayer.unit.ms", " ms"), col - 12);
                 sx += col;
             }
             if (e.hasTime) {
-                this.drawStat(sx, cy, "Your time", e.timeValue, e.timeUnit, inner + innerW - sx);
+                this.drawStat(sx, cy, JelloText.t("screens.multiplayer.stat.time", "Your time"), e.timeValue, e.timeUnit, inner + innerW - sx);
             }
             cy += 70;
         }
@@ -1826,7 +1837,7 @@ public class JelloMultiplayerScreen extends Screen {
         cy += PROXY_FIELD_H + 26;
 
         if (e.isOnline() || e.pingCount > 0) {
-            GuiUx.text(Fonts.SMALL, inner, cy, "Ping, last 2 minutes", GREY);
+            GuiUx.text(Fonts.SMALL, inner, cy, JelloText.t("screens.multiplayer.pingGraph", "Ping, last 2 minutes"), GREY);
             this.drawSparkline(e, inner, cy + 20, innerW, 34);
             cy += 20 + 34 + 26;
         }
@@ -1841,15 +1852,15 @@ public class JelloMultiplayerScreen extends Screen {
             cy += 22 + 34 + 26;
         }
 
-        GuiUx.text(Fonts.SMALL, inner, cy, "ON JOIN", GREY);
+        GuiUx.text(Fonts.SMALL, inner, cy, JelloText.t("screens.multiplayer.onJoin", "ON JOIN"), GREY);
         cy += 24;
         int lx = inner;
         if (e.profileName != null) {
-            lx = this.text(lx, cy, "Switch to profile ", INK);
+            lx = this.text(lx, cy, JelloText.t("screens.multiplayer.switchProfile", "Switch to profile "), INK);
             lx = this.text(lx, cy, e.profileName, ACCENT);
-            lx = this.text(lx, cy, "  ·  resource pack: ", INK);
+            lx = this.text(lx, cy, JelloText.t("screens.multiplayer.resourcePackAfter", "  ·  resource pack: "), INK);
         } else {
-            lx = this.text(lx, cy, "Resource pack: ", INK);
+            lx = this.text(lx, cy, JelloText.t("screens.multiplayer.resourcePack", "Resource pack: "), INK);
         }
         this.packX1 = lx;
         this.packX2 = lx + GuiUx.width(Fonts.BODY, e.packLabel);
@@ -1860,7 +1871,7 @@ public class JelloMultiplayerScreen extends Screen {
         this.updateVersionLine(e, innerW);
         if (this.portal != null) {
             // The Jello Portal's version, or the one pinned to this server in ViaFabricPlus' server settings.
-            lx = this.text(inner, cy, "Version: ", INK);
+            lx = this.text(inner, cy, JelloText.t("screens.multiplayer.version", "Version: "), INK);
             lx = this.text(lx, cy, this.versionValue, ACCENT);
             this.text(lx, cy, this.versionNote, GREY);
             cy += 28;
@@ -1869,11 +1880,11 @@ public class JelloMultiplayerScreen extends Screen {
         if (rules != null && !rules.server().unchecked() && !rules.off().isEmpty()) {
             // Jello Legit: the modules its rules ban, off while there and back on as you leave.
             String names = String.join(", ", rules.off());
-            String line = "Turns off " + names + " (" + rules.server().name() + "'s rules)";
+            String line = JelloText.t("screens.multiplayer.turnsOff", "Turns off {0} ({1}'s rules)", names, rules.server().name());
             int room = innerW;
             while (GuiUx.width(Fonts.BODY, line) > room && names.contains(", ")) {
                 names = names.substring(0, names.lastIndexOf(", "));
-                line = "Turns off " + names + " and more (" + rules.server().name() + "'s rules)";
+                line = JelloText.t("screens.multiplayer.turnsOffMore", "Turns off {0} and more ({1}'s rules)", names, rules.server().name());
             }
             this.text(inner, cy, line, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
             cy += 28;
@@ -1884,7 +1895,7 @@ public class JelloMultiplayerScreen extends Screen {
         }
         if (rules != null) {
             // The whole list for this server, on the Server rules page.
-            String label = "Show allowed mods";
+            String label = JelloText.t("screens.multiplayer.showAllowed", "Show allowed mods");
             this.rulesX1 = inner;
             this.rulesX2 = inner + GuiUx.width(Fonts.BODY, label) + 20;
             this.rulesY = cy - 2;
@@ -1895,10 +1906,10 @@ public class JelloMultiplayerScreen extends Screen {
             cy += 28;
         }
         if (e.lastPlayedText != null) {
-            lx = this.text(inner, cy, "Last played ", INK);
+            lx = this.text(inner, cy, JelloText.t("screens.multiplayer.lastPlayed", "Last played "), INK);
             lx = this.text(lx, cy, e.lastPlayedText, INK);
             if (e.positionText != null) {
-                lx = this.text(lx, cy, " at ", INK);
+                lx = this.text(lx, cy, JelloText.t("screens.multiplayer.at", " at "), INK);
                 this.text(lx, cy, e.positionText, ACCENT);
             }
         }
@@ -1918,14 +1929,14 @@ public class JelloMultiplayerScreen extends Screen {
         this.versionAt = current;
         this.versionAtMillis = now;
         ServerRules.Server ban = ViaJoinWarning.bannedHere(e.data.ip);
-        this.viaBanLine = ban == null ? null : GuiUx.fit(Fonts.BODY, ban.name() + "'s rules ban " + ViaCompat.modName() + ", which is on", room);
+        this.viaBanLine = ban == null ? null : GuiUx.fit(Fonts.BODY, JelloText.t("screens.multiplayer.viaBan", "{0}'s rules ban {1}, which is on", ban.name(), ViaCompat.modName()), room);
         if (current == null) {
             return;
         }
         TargetVersion pin = ViaCompat.serverVersion(e.data);
         this.versionValue = VersionPicker.joinsWith(current, pin);
-        int left = room - GuiUx.width(Fonts.BODY, "Version: ") - GuiUx.width(Fonts.BODY, this.versionValue);
-        this.versionNote = pin == null ? "" : GuiUx.fit(Fonts.BODY, " (set for this server in " + ViaCompat.modName() + ")", Math.max(0, left));
+        int left = room - GuiUx.width(Fonts.BODY, JelloText.t("screens.multiplayer.version", "Version: ")) - GuiUx.width(Fonts.BODY, this.versionValue);
+        this.versionNote = pin == null ? "" : GuiUx.fit(Fonts.BODY, JelloText.t("screens.multiplayer.versionSet", " (set for this server in {0})", ViaCompat.modName()), Math.max(0, left));
     }
 
     private int text(int x, int y, String text, int color) {

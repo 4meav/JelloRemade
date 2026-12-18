@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.waypoint.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -47,6 +48,20 @@ public final class DimensionMath {
     }
 
     public static String displayName(ResourceKey<Level> dimension) {
+        if (dimension.equals(Level.OVERWORLD)) {
+            return JelloText.t("waypoints.dimension.overworld", "Overworld");
+        }
+        if (dimension.equals(Level.NETHER)) {
+            return JelloText.t("waypoints.dimension.nether", "Nether");
+        }
+        if (dimension.equals(Level.END)) {
+            return JelloText.t("waypoints.dimension.end", "End");
+        }
+        return dimension.identifier().getPath();
+    }
+
+    /** {@link #displayName} in English, for names that are saved (waypoint names). */
+    public static String englishName(ResourceKey<Level> dimension) {
         if (dimension.equals(Level.OVERWORLD)) {
             return "Overworld";
         }

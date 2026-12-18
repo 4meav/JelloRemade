@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -88,7 +89,7 @@ public final class SkinLibrary {
             return;
         }
         installed = true;
-        PaletteIndex.registerAction(() -> PaletteIndex.action("open:skins", "Skins", "Your skin library: switch skins in one click", UxIcons.FRIEND,
+        PaletteIndex.registerAction(() -> PaletteIndex.action("open:skins", JelloText.t("screens.skins.title", "Skins"), JelloText.t("screens.skins.paletteSub", "Your skin library: switch skins in one click"), UxIcons.FRIEND,
                 () -> UxScreens.open(SkinsScreen::new)));
     }
 
@@ -207,10 +208,10 @@ public final class SkinLibrary {
      */
     public static BufferedImage decode(byte[] png) throws SkinException {
         if (png.length > MAX_BYTES) {
-            throw new SkinException("That file is too big to be a skin.");
+            throw new SkinException(JelloText.t("screens.skins.err.tooBig", "That file is too big to be a skin."));
         }
         if (png.length < 8 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') {
-            throw new SkinException("That isn't a PNG image.");
+            throw new SkinException(JelloText.t("screens.skins.err.notPng", "That isn't a PNG image."));
         }
         BufferedImage source;
         try {
@@ -219,12 +220,12 @@ public final class SkinLibrary {
             source = null;
         }
         if (source == null) {
-            throw new SkinException("That PNG couldn't be read.");
+            throw new SkinException(JelloText.t("screens.skins.err.pngRead", "That PNG couldn't be read."));
         }
         int w = source.getWidth();
         int h = source.getHeight();
         if (w != 64 || h != 64 && h != 32) {
-            throw new SkinException("Skins are 64x64 or 64x32 pixels; that image is " + w + "x" + h + ".");
+            throw new SkinException(JelloText.t("screens.skins.err.size", "Skins are 64x64 or 64x32 pixels; that image is {0}x{1}.", w, h));
         }
         BufferedImage skin = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < h; y++) {

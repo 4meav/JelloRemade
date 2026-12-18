@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.preview;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -212,12 +213,12 @@ public final class PreviewPanel {
     public static String ago(long atMillis) {
         long seconds = Math.max(0L, (System.currentTimeMillis() - atMillis) / 1000L);
         if (seconds < 60L) {
-            return "just now";
+            return JelloText.t("preview.ago.now", "just now");
         } else if (seconds < 3600L) {
-            return seconds / 60L + "m ago";
+            return JelloText.t("preview.ago.minutes", "{0}m ago", seconds / 60L);
         } else if (seconds < 86400L) {
-            return seconds / 3600L + "h ago";
+            return JelloText.t("preview.ago.hours", "{0}h ago", seconds / 3600L);
         }
-        return seconds / 86400L + "d ago";
+        return JelloText.t("preview.ago.days", "{0}d ago", seconds / 86400L);
     }
 }

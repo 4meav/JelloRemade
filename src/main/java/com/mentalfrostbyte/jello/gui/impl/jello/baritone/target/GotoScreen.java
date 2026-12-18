@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.target;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
@@ -71,8 +72,8 @@ public class GotoScreen extends JelloCardScreen {
     public GotoScreen(int tab) {
         super("BaritoneGoto", W2Services.gotoLabel(), WIDTH, HEIGHT, SIDEBAR);
         boolean baritone = W2Services.hasBaritone();
-        this.card.sidebarLabel = "Target";
-        this.card.subtitle = baritone ? W2Services.pathing().backendName() : "Guide mode: an arrow points the way";
+        this.card.sidebarLabel = JelloText.t("pathing.screen.goto.target", "Target");
+        this.card.subtitle = baritone ? W2Services.pathing().backendName() : JelloText.t("pathing.screen.goto.guideSubtitle", "Guide mode: an arrow points the way");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         int contentW = w - SIDEBAR;
@@ -89,11 +90,11 @@ public class GotoScreen extends JelloCardScreen {
 
         int initial = baritone || tab != BLOCK ? tab : COORDINATES;
         this.card.addToList(this.tabs = new NavList(this.card, "tabs", 0, 70, SIDEBAR,
-                Arrays.asList("Coordinates", "Waypoint", "Player", "Block", "Direction"), initial, this::showTab));
+                Arrays.asList(JelloText.t("pathing.screen.goto.tab.coordinates", "Coordinates"), JelloText.t("pathing.screen.goto.tab.waypoint", "Waypoint"), JelloText.t("pathing.screen.goto.tab.player", "Player"), JelloText.t("pathing.screen.goto.tab.block", "Block"), JelloText.t("pathing.screen.goto.tab.direction", "Direction")), initial, this::showTab));
         this.tabs.setEnabled(BLOCK, baritone);
         this.showTab(initial);
 
-        String back = "« Hub";
+        String back = "« " + JelloText.t("pathing.screen.common.hub", "Hub");
         add(this.card, new TextButton(this.card, "back", 30, h - 44, GuiUx.width(ResourceRegistry.JelloLightFont18, back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> { this.onClose(); AiScreens.openHub(); }); // B5-AI
@@ -102,7 +103,7 @@ public class GotoScreen extends JelloCardScreen {
         int optionsY = h - 128;
         this.card.addToList(new OptionsView(this.card, SIDEBAR, h - 150, contentW, 150));
         this.card.addToList(this.precision = FilterChips.small(this.card, "precision", SIDEBAR + 110, optionsY,
-                Arrays.asList("Exact", "Near", "XZ only"), 1, index -> {
+                Arrays.asList(JelloText.t("pathing.screen.goto.precision.exact", "Exact"), JelloText.t("pathing.screen.goto.precision.near", "Near"), JelloText.t("pathing.screen.goto.precision.xz", "XZ only")), 1, index -> {
                 }));
         this.card.addToList(this.walkOnly = new Checkbox(this.card, "walkOnly", SIDEBAR + 30, optionsY + 36, 24, 24));
         this.card.addToList(this.elytra = new Checkbox(this.card, "elytra", SIDEBAR + 170, optionsY + 36, 24, 24));
@@ -134,7 +135,7 @@ public class GotoScreen extends JelloCardScreen {
 
     private void go() {
         if (!W2Services.inWorld()) {
-            this.error = "Join a world first";
+            this.error = JelloText.t("pathing.screen.chain.joinWorld", "Join a world first");
             return;
         }
 
@@ -149,7 +150,7 @@ public class GotoScreen extends JelloCardScreen {
         if (handle.accepted()) {
             this.onClose(); AiScreens.openHub(); // B5-AI
         } else {
-            this.error = handle.failureReason() != null ? handle.failureReason() : "Couldn't start";
+            this.error = handle.failureReason() != null ? handle.failureReason() : JelloText.t("pathing.screen.goto.cantStart", "Couldn't start");
         }
     }
 
@@ -170,10 +171,10 @@ public class GotoScreen extends JelloCardScreen {
             int x = this.xA;
             int y = this.yA + 22;
             JelloDraw.rule(x + 30, this.yA + 4, this.widthA - 60, partialTicks);
-            JelloDraw.note(x + 30, y + 4, "Arrive", partialTicks);
+            JelloDraw.note(x + 30, y + 4, JelloText.t("pathing.screen.goto.arrive", "Arrive"), partialTicks);
             if (W2Services.hasBaritone()) {
-                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 62, y + 39, "Walk only", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
-                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 202, y + 39, "Use elytra", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 62, y + 39, JelloText.t("pathing.screen.goto.walkOnly", "Walk only"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 202, y + 39, JelloText.t("pathing.screen.goto.useElytra", "Use elytra"), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
             }
 
             Tab tab = GotoScreen.this.current();
@@ -231,10 +232,10 @@ public class GotoScreen extends JelloCardScreen {
             super(parent, "coordinates", width, height);
             int fieldW = (width - 60 - 20) / 3;
             this.addToList(this.x = field(this, "x", 30, 86, fieldW, "x"));
-            this.addToList(this.y = field(this, "y", 40 + fieldW, 86, fieldW, "y (any)"));
+            this.addToList(this.y = field(this, "y", 40 + fieldW, 86, fieldW, JelloText.t("pathing.screen.goto.yAny", "y (any)")));
             this.addToList(this.z = field(this, "z", 50 + fieldW * 2, 86, fieldW, "z"));
-            add(this, new TextButton(this, "here", 30, 128, GuiUx.width(ResourceRegistry.JelloLightFont14, "Use my position"), 20,
-                    ColorHelper.field27961, "Use my position", ResourceRegistry.JelloLightFont14))
+            add(this, new TextButton(this, "here", 30, 128, GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("pathing.screen.chain.usePosition", "Use my position")), 20,
+                    ColorHelper.field27961, JelloText.t("pathing.screen.chain.usePosition", "Use my position"), ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         BlockPos pos = W2Services.playerPos();
                         this.x.setText(String.valueOf(pos.getX()));
@@ -242,12 +243,12 @@ public class GotoScreen extends JelloCardScreen {
                         this.z.setText(String.valueOf(pos.getZ()));
                         this.dimension.select(Math.max(0, DIMENSIONS.indexOf(W2Services.playerDimension())));
                     });
-            add(this, new TextButton(this, "paste", 50 + GuiUx.width(ResourceRegistry.JelloLightFont14, "Use my position"), 128,
-                    GuiUx.width(ResourceRegistry.JelloLightFont14, "Paste"), 20, ColorHelper.field27961, "Paste", ResourceRegistry.JelloLightFont14))
+            add(this, new TextButton(this, "paste", 50 + GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("pathing.screen.chain.usePosition", "Use my position")), 128,
+                    GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("pathing.screen.goto.paste", "Paste")), 20, ColorHelper.field27961, JelloText.t("pathing.screen.goto.paste", "Paste"), ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         int[] parsed = W2Services.parseCoords(W2Services.clipboard());
                         if (parsed == null) {
-                            GotoScreen.this.error = "The clipboard has no coordinates";
+                            GotoScreen.this.error = JelloText.t("pathing.screen.goto.clipboard", "The clipboard has no coordinates");
                             return;
                         }
                         this.x.setText(String.valueOf(parsed[0]));
@@ -256,18 +257,18 @@ public class GotoScreen extends JelloCardScreen {
                         GotoScreen.this.error = null;
                     });
             int here = Math.max(0, DIMENSIONS.indexOf(W2Services.inWorld() ? W2Services.playerDimension() : Level.OVERWORLD));
-            this.addToList(this.dimension = FilterChips.small(this, "dimension", 30, 176, Arrays.asList("Overworld", "Nether", "End"), here, index -> {
+            this.addToList(this.dimension = FilterChips.small(this, "dimension", 30, 176, Arrays.asList(JelloText.t("pathing.screen.goto.dim.overworld", "Overworld"), JelloText.t("pathing.screen.goto.dim.nether", "Nether"), JelloText.t("pathing.screen.goto.dim.end", "End")), here, index -> {
             }));
         }
 
         @Override
         String title() {
-            return "Coordinates";
+            return JelloText.t("pathing.screen.goto.tab.coordinates", "Coordinates");
         }
 
         @Override
         void drawLabels(float partialTicks) {
-            JelloDraw.note(this.xA + 30, this.yA + 66, "X, Y and Z. ~ means your position; leave Y empty for any height.", partialTicks);
+            JelloDraw.note(this.xA + 30, this.yA + 66, JelloText.t("pathing.screen.goto.coordsNote", "X, Y and Z. ~ means your position; leave Y empty for any height."), partialTicks);
         }
 
         private @Nullable Integer axis(TextField field, int relativeTo) {
@@ -278,11 +279,11 @@ public class GotoScreen extends JelloCardScreen {
         @Nullable String problem() {
             BlockPos me = W2Services.inWorld() ? W2Services.playerPos() : BlockPos.ZERO;
             if (this.x.getText().isBlank() || this.z.getText().isBlank()) {
-                return "Enter X and Z";
+                return JelloText.t("pathing.screen.goto.enterXZ", "Enter X and Z");
             }
             if (this.axis(this.x, me.getX()) == null || this.axis(this.z, me.getZ()) == null
                     || !this.y.getText().isBlank() && this.axis(this.y, me.getY()) == null) {
-                return "Coordinates are whole numbers or ~";
+                return JelloText.t("pathing.screen.goto.coordsWhole", "Coordinates are whole numbers or ~");
             }
             return null;
         }
@@ -301,8 +302,8 @@ public class GotoScreen extends JelloCardScreen {
             ResourceKey<Level> dim = DIMENSIONS.get(this.dimension.selected());
             boolean yKnown = !this.y.getText().isBlank();
             double distance = W2Services.distanceTo(this.target(), dim, yKnown);
-            String where = dim.equals(W2Services.playerDimension()) ? "" : " · through a portal";
-            return (distance >= 0 ? W2Services.formatDistance(distance) + " away" : W2Services.dimensionName(dim)) + where;
+            String where = dim.equals(W2Services.playerDimension()) ? "" : " · " + JelloText.t("pathing.screen.goto.throughPortal", "through a portal");
+            return (distance >= 0 ? JelloText.t("pathing.screen.goto.away", "{0} away", W2Services.formatDistance(distance)) : W2Services.dimensionName(dim)) + where;
         }
 
         @Override
@@ -320,15 +321,15 @@ public class GotoScreen extends JelloCardScreen {
 
         WaypointTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "waypoint", width, height);
-            this.addToList(this.search = field(this, "search", 30, 62, width - 60, "Search"));
+            this.addToList(this.search = field(this, "search", 30, 62, width - 60, JelloText.t("pathing.screen.goto.search", "Search")));
             this.addToList(this.list = new PickList(this, "list", 30, 100, width - 60, height - 110));
-            this.list.emptyText = "No waypoints yet. Add one in Maps.";
+            this.list.emptyText = JelloText.t("pathing.screen.goto.noWaypoints", "No waypoints yet. Add one in Maps.");
             this.list.onPick = entry -> GotoScreen.this.error = null;
         }
 
         @Override
         String title() {
-            return "Waypoint";
+            return JelloText.t("pathing.screen.goto.tab.waypoint", "Waypoint");
         }
 
         @Override
@@ -355,7 +356,7 @@ public class GotoScreen extends JelloCardScreen {
 
         @Override
         @Nullable String problem() {
-            return this.chosen() == null ? "Pick a waypoint" : null;
+            return this.chosen() == null ? JelloText.t("pathing.screen.chain.missing.waypoint", "Pick a waypoint") : null;
         }
 
         @Override
@@ -372,7 +373,7 @@ public class GotoScreen extends JelloCardScreen {
         PlayerTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "player", width, height);
             this.addToList(this.list = new PickList(this, "list", 30, 62, width - 60, height - 110));
-            this.list.emptyText = "No other players in sight";
+            this.list.emptyText = JelloText.t("pathing.screen.goto.noPlayers", "No other players in sight");
             this.list.onPick = entry -> GotoScreen.this.error = null;
             this.addToList(this.follow = new Checkbox(this, "follow", 30, height - 38, 24, 24));
             this.follow.setSelfVisible(W2Services.hasBaritone());
@@ -380,13 +381,13 @@ public class GotoScreen extends JelloCardScreen {
 
         @Override
         String title() {
-            return "Player";
+            return JelloText.t("pathing.screen.goto.tab.player", "Player");
         }
 
         @Override
         void drawLabels(float partialTicks) {
             if (W2Services.hasBaritone()) {
-                GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 62, this.yA + this.heightA - 35, "Keep following",
+                GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 62, this.yA + this.heightA - 35, JelloText.t("pathing.screen.goto.keepFollowing", "Keep following"),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
             }
         }
@@ -423,7 +424,7 @@ public class GotoScreen extends JelloCardScreen {
 
         @Override
         @Nullable String problem() {
-            return this.chosen() == null ? (this.list.selected() == null ? "Pick a player" : "That player is out of sight") : null;
+            return this.chosen() == null ? (this.list.selected() == null ? JelloText.t("pathing.screen.goto.pickPlayer", "Pick a player") : JelloText.t("pathing.screen.goto.outOfSight", "That player is out of sight")) : null;
         }
 
         @Override
@@ -432,7 +433,7 @@ public class GotoScreen extends JelloCardScreen {
             if (this.follow.method13703() && W2Services.hasBaritone()) {
                 UUID id = player.getUUID();
                 return W2Services.pathing().follow(entity -> entity.getUUID().equals(id))
-                        ? W2Services.acceptedHandle() : GotoHandle.refused("Baritone refused to follow");
+                        ? W2Services.acceptedHandle() : GotoHandle.refused(JelloText.t("pathing.screen.goto.followRefused", "Baritone refused to follow"));
             }
             return W2Services.pathing().goTo(player.blockPosition(), mc.level.dimension(), GotoScreen.this.options(player.getName().getString(), true));
         }
@@ -446,15 +447,15 @@ public class GotoScreen extends JelloCardScreen {
 
         BlockTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "block", width, height);
-            this.addToList(this.search = field(this, "search", 30, 62, width - 60, "Search blocks"));
+            this.addToList(this.search = field(this, "search", 30, 62, width - 60, JelloText.t("pathing.screen.goto.searchBlocks", "Search blocks")));
             this.addToList(this.list = new PickList(this, "list", 30, 100, width - 60, height - 110));
-            this.list.emptyText = "No block matches";
+            this.list.emptyText = JelloText.t("pathing.screen.goto.noBlock", "No block matches");
             this.list.onPick = entry -> GotoScreen.this.error = null;
         }
 
         @Override
         String title() {
-            return "Nearest block";
+            return JelloText.t("pathing.screen.goto.nearestBlock", "Nearest block");
         }
 
         @Override
@@ -485,15 +486,15 @@ public class GotoScreen extends JelloCardScreen {
 
         @Override
         @Nullable String hint() {
-            return this.list.selected() != null ? "Goes to the nearest one Baritone knows about" : null;
+            return this.list.selected() != null ? JelloText.t("pathing.screen.goto.nearestHint", "Goes to the nearest one Baritone knows about") : null;
         }
 
         @Override
         @Nullable String problem() {
             if (!W2Services.hasBaritone()) {
-                return "Finding blocks needs Baritone";
+                return JelloText.t("pathing.screen.goto.blocksNeedBaritone", "Finding blocks needs Baritone");
             }
-            return this.list.selected() == null ? "Pick a block" : null;
+            return this.list.selected() == null ? JelloText.t("pathing.screen.goto.pickBlock", "Pick a block") : null;
         }
 
         @Override
@@ -511,21 +512,21 @@ public class GotoScreen extends JelloCardScreen {
         DirectionTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "direction", width, height);
             this.addToList(this.direction = FilterChips.small(this, "direction", 30, 86,
-                    Arrays.asList("Facing", "North", "East", "South", "West"), 0, index -> {
+                    Arrays.asList(JelloText.t("pathing.screen.goto.dir.facing", "Facing"), JelloText.t("pathing.screen.goto.dir.north", "North"), JelloText.t("pathing.screen.goto.dir.east", "East"), JelloText.t("pathing.screen.goto.dir.south", "South"), JelloText.t("pathing.screen.goto.dir.west", "West")), 0, index -> {
                     }));
-            this.addToList(this.distance = field(this, "distance", 30, 146, 160, "Blocks"));
+            this.addToList(this.distance = field(this, "distance", 30, 146, 160, JelloText.t("pathing.screen.goto.blocks", "Blocks")));
             this.distance.setText("1000");
         }
 
         @Override
         String title() {
-            return "Direction";
+            return JelloText.t("pathing.screen.goto.tab.direction", "Direction");
         }
 
         @Override
         void drawLabels(float partialTicks) {
-            JelloDraw.note(this.xA + 30, this.yA + 66, "Walk a straight line, any height.", partialTicks);
-            JelloDraw.note(this.xA + 30, this.yA + 128, "Distance", partialTicks);
+            JelloDraw.note(this.xA + 30, this.yA + 66, JelloText.t("pathing.screen.goto.straightLine", "Walk a straight line, any height."), partialTicks);
+            JelloDraw.note(this.xA + 30, this.yA + 128, JelloText.t("pathing.screen.goto.distance", "Distance"), partialTicks);
         }
 
         private @Nullable Integer blocks() {
@@ -558,12 +559,12 @@ public class GotoScreen extends JelloCardScreen {
 
         @Override
         @Nullable String hint() {
-            return this.problem() == null && W2Services.inWorld() ? "To " + W2Services.formatCoords(this.target(), false) : null;
+            return this.problem() == null && W2Services.inWorld() ? JelloText.t("pathing.screen.goto.to", "To {0}", W2Services.formatCoords(this.target(), false)) : null;
         }
 
         @Override
         @Nullable String problem() {
-            return this.blocks() == null ? "Distance is a whole number of blocks" : null;
+            return this.blocks() == null ? JelloText.t("pathing.screen.goto.distanceWhole", "Distance is a whole number of blocks") : null;
         }
 
         @Override

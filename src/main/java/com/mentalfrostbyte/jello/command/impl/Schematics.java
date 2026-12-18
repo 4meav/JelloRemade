@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
@@ -52,7 +53,7 @@ public class Schematics extends Command {
 			"mirror", List.of("none", "lr", "fb"), "layers", List.of("all"));
 
 	public Schematics() {
-		super("schematic", "Load, place, build and print schematics", "schem");
+		super("schematic", () -> JelloText.t("command.schematic.desc", "Load, place, build and print schematics"), "schem");
 		this.registerSubCommands("list/load/origin/rotate/mirror/layers/build/pause/resume/stop/print/info/hide");
 		// TODO(release-remove): commands exist before a mode is picked, the Printer (its other caller) only after.
 		SchemDevHarness.installIfRequested();
@@ -61,7 +62,7 @@ public class Schematics extends Command {
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length == 0) {
-			CommandManager.runRunnable(() -> mc.gui.setScreen(new SchematicsHolder(Component.literal("Schematics"))));
+			CommandManager.runRunnable(() -> mc.gui.setScreen(new SchematicsHolder(Component.literal(JelloText.t("command.schematic.title", "Schematics")))));
 			return;
 		}
 		SchematicManager manager = SchematicManager.get();
@@ -73,16 +74,18 @@ public class Schematics extends Command {
 			case "load" -> this.load(manager, join(rest), executor);
 			case "hide" -> {
 				manager.deselect();
-				executor.send("Schematic hidden");
+				executor.send(JelloText.t("command.schematic.hidden", "Schematic hidden"));
 			}
 			case "build", "pause", "resume", "stop" -> this.builder(manager, sub, executor);
 			case "print" -> {
 				Printer printer = Client.getInstance().moduleManager.getModuleByClass(Printer.class);
 				if (printer == null) {
-					throw new CommandException("The Printer module is not available");
+					throw new CommandException(JelloText.t("command.schematic.noPrinter", "The Printer module is not available"));
 				}
 				printer.toggle();
-				executor.send("Printer " + (printer.isEnabled() ? "enabled" : "disabled"));
+				executor.send(printer.isEnabled()
+						? JelloText.t("command.schematic.printerOn", "Printer enabled")
+						: JelloText.t("command.schematic.printerOff", "Printer disabled"));
 			}
 			case "info" -> this.info(manager, active(manager), executor);
 			case "origin" -> {
@@ -90,32 +93,34 @@ public class Schematics extends Command {
 				placement.setOrigin(origin(rest));
 				manager.changed();
 				BlockPos origin = placement.origin();
-				executor.send("Origin set to " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
+				executor.send(JelloText.t("command.schematic.originSet", "Origin set to {0} {1} {2}", origin.getX(), origin.getY(), origin.getZ()));
 			}
 			case "rotate" -> {
 				Rotation rotation = rest.length == 1 ? ROTATIONS.get(rest[0].getArguments()) : null;
 				if (rotation == null) {
-					throw new CommandException("Usage : .schematic rotate 0|90|180|270");
+					throw new CommandException(JelloText.t("command.schematic.usageRotate", "Usage : .schematic rotate 0|90|180|270"));
 				}
 				active(manager).setRotation(rotation);
 				manager.changed();
-				executor.send("Rotation set to " + Placement.rotationLabel(rotation));
+				executor.send(JelloText.t("command.schematic.rotationSet", "Rotation set to {0}", Placement.rotationLabel(rotation)));
 			}
 			case "mirror" -> {
 				Mirror mirror = rest.length == 1 ? MIRRORS.get(rest[0].getArguments().toLowerCase(Locale.ROOT)) : null;
 				if (mirror == null) {
-					throw new CommandException("Usage : .schematic mirror none|lr|fb");
+					throw new CommandException(JelloText.t("command.schematic.usageMirror", "Usage : .schematic mirror none|lr|fb"));
 				}
 				active(manager).setMirror(mirror);
 				manager.changed();
-				executor.send("Mirror set to " + Placement.mirrorLabel(mirror));
+				executor.send(JelloText.t("command.schematic.mirrorSet", "Mirror set to {0}", Placement.mirrorLabel(mirror)));
 			}
 			case "layers" -> {
 				Placement placement = active(manager);
 				this.layers(placement, rest);
 				manager.changed();
-				executor.send(placement.allLayers() ? "Showing all layers" : "Showing layers " + (placement.layerMin() + 1) + " to "
-						+ (placement.layerMax() == Placement.ALL ? "the top" : String.valueOf(placement.layerMax() + 1)));
+				executor.send(placement.allLayers()
+						? JelloText.t("command.schematic.layersAll", "Showing all layers")
+						: JelloText.t("command.schematic.layersRange", "Showing layers {0} to {1}", placement.layerMin() + 1,
+								placement.layerMax() == Placement.ALL ? JelloText.t("command.schematic.layersTop", "the top") : String.valueOf(placement.layerMax() + 1)));
 			}
 			default -> throw new CommandException();
 		}
@@ -128,10 +133,12 @@ public class Schematics extends Command {
 				.filter(file -> file.relative().toLowerCase(Locale.ROOT).contains(needle))
 				.toList();
 		if (files.isEmpty()) {
-			executor.send(filter.isEmpty() ? "No schematics in " + manager.schematicsDir() : "No schematics match \"" + filter + "\"");
+			executor.send(filter.isEmpty()
+					? JelloText.t("command.schematic.noneIn", "No schematics in {0}", manager.schematicsDir())
+					: JelloText.t("command.schematic.noneMatch", "No schematics match \"{0}\"", filter));
 			return;
 		}
-		executor.send("Schematics : (" + files.size() + ")");
+		executor.send(JelloText.t("command.schematic.listTitle", "Schematics : ({0})", files.size()));
 		for (SchematicManager.SchematicFile file : files) {
 			executor.send(file.relative() + "§8 " + file.format().displayName());
 		}
@@ -139,15 +146,15 @@ public class Schematics extends Command {
 
 	private void load(SchematicManager manager, String typed, ChatCommandExecutor executor) throws CommandException {
 		if (typed.isEmpty()) {
-			throw new CommandException("Usage : .schematic load <file>");
+			throw new CommandException(JelloText.t("command.schematic.usageLoad", "Usage : .schematic load <file>"));
 		}
 		if (mc.level == null) {
-			throw new CommandException("Join a world first");
+			throw new CommandException(JelloText.t("command.schematic.joinFirst", "Join a world first"));
 		}
 		manager.refresh();
 		String file = resolve(typed, manager.files().stream().map(SchematicManager.SchematicFile::relative).toList());
 		BlockPos origin = manager.select(file, null).origin();
-		executor.send("Loaded " + file + " at " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
+		executor.send(JelloText.t("command.schematic.loaded", "Loaded {0} at {1} {2} {3}", file, origin.getX(), origin.getY(), origin.getZ()));
 	}
 
 	private void builder(SchematicManager manager, String action, ChatCommandExecutor executor) throws CommandException {
@@ -157,22 +164,30 @@ public class Schematics extends Command {
 				PlacementView view = view(manager, active(manager));
 				if (!builder.start(view, false)) {
 					String reason = builder.unavailableReason();
-					throw new CommandException("Cannot build" + (reason != null ? ": " + reason : ""));
+					throw new CommandException(reason != null
+							? JelloText.t("command.schematic.cannotBuildReason", "Cannot build: {0}", reason)
+							: JelloText.t("command.schematic.cannotBuild", "Cannot build"));
 				}
-				executor.send("Building " + view.schematic().name() + " with " + builder.backendName());
+				executor.send(JelloText.t("command.schematic.building", "Building {0} with {1}", view.schematic().name(), builder.backendName()));
 			}
 			case "pause" -> {
 				builder.pause();
-				executor.send(builder.state() == SchematicBuilder.State.PAUSED ? "Build paused" : "No build is running");
+				executor.send(builder.state() == SchematicBuilder.State.PAUSED
+						? JelloText.t("command.schematic.paused", "Build paused")
+						: JelloText.t("command.schematic.noBuildRunning", "No build is running"));
 			}
 			case "resume" -> {
 				builder.resume();
-				executor.send(builder.state() == SchematicBuilder.State.BUILDING ? "Build resumed" : "No build is paused");
+				executor.send(builder.state() == SchematicBuilder.State.BUILDING
+						? JelloText.t("command.schematic.resumed", "Build resumed")
+						: JelloText.t("command.schematic.noBuildPaused", "No build is paused"));
 			}
 			default -> {
 				boolean running = builder.isRunning();
 				builder.stop();
-				executor.send(running ? "Build stopped" : "No build is running");
+				executor.send(running
+						? JelloText.t("command.schematic.stopped", "Build stopped")
+						: JelloText.t("command.schematic.noBuildRunning", "No build is running"));
 			}
 		}
 	}
@@ -183,11 +198,12 @@ public class Schematics extends Command {
 		BlockPos origin = placement.origin();
 		BuildProgress progress = manager.progress();
 		executor.send("§f" + schematic.name() + "§7 (" + placement.file() + ")");
-		executor.send("Size " + schematic.sizeX() + " x " + schematic.sizeY() + " x " + schematic.sizeZ() + ", " + schematic.blockCount() + " blocks");
-		executor.send("Origin " + origin.getX() + " " + origin.getY() + " " + origin.getZ() + ", rotation " + Placement.rotationLabel(placement.rotation())
-				+ ", mirror " + Placement.mirrorLabel(placement.mirror()));
-		executor.send(String.format(Locale.ROOT, "Built %.1f%% (%d of %d), %d missing, %d wrong%s", progress.fraction() * 100.0F, progress.correct(),
-				progress.total(), progress.missing(), progress.wrong(), progress.complete() ? "" : ", still scanning"));
+		executor.send(JelloText.t("command.schematic.size", "Size {0} x {1} x {2}, {3} blocks", schematic.sizeX(), schematic.sizeY(), schematic.sizeZ(), schematic.blockCount()));
+		executor.send(JelloText.t("command.schematic.originInfo", "Origin {0} {1} {2}, rotation {3}, mirror {4}", origin.getX(), origin.getY(), origin.getZ(),
+				Placement.rotationLabel(placement.rotation()), Placement.mirrorLabel(placement.mirror())));
+		executor.send(JelloText.t("command.schematic.built", "Built {0}% ({1} of {2}), {3} missing, {4} wrong{5}",
+				String.format(Locale.ROOT, "%.1f", progress.fraction() * 100.0F), progress.correct(), progress.total(), progress.missing(), progress.wrong(),
+				progress.complete() ? "" : JelloText.t("command.schematic.stillScanning", ", still scanning")));
 	}
 
 	private void layers(Placement placement, ChatCommandArguments[] rest) throws CommandException {
@@ -196,7 +212,7 @@ public class Schematics extends Command {
 			return;
 		}
 		if (rest.length < 1 || rest.length > 2 || Arrays.stream(rest).anyMatch(arg -> arg.getCommandType() != CommandType.NUMBER || arg.getInt() < 1)) {
-			throw new CommandException("Usage : .schematic layers <from> [to] | all (layers start at 1)");
+			throw new CommandException(JelloText.t("command.schematic.usageLayers", "Usage : .schematic layers <from> [to] | all (layers start at 1)"));
 		}
 		placement.setLayers(rest[0].getInt() - 1, rest.length == 2 ? rest[1].getInt() - 1 : Placement.ALL);
 	}
@@ -209,18 +225,18 @@ public class Schematics extends Command {
 			if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
 				return hit.getBlockPos().relative(hit.getDirection());
 			}
-			throw new CommandException("Look at a block first");
+			throw new CommandException(JelloText.t("command.schematic.lookFirst", "Look at a block first"));
 		}
 		if (rest.length == 3 && Arrays.stream(rest).allMatch(arg -> arg.getCommandType() == CommandType.NUMBER)) {
 			return new BlockPos(rest[0].getInt(), rest[1].getInt(), rest[2].getInt());
 		}
-		throw new CommandException("Usage : .schematic origin here|look|<x> <y> <z>");
+		throw new CommandException(JelloText.t("command.schematic.usageOrigin", "Usage : .schematic origin here|look|<x> <y> <z>"));
 	}
 
 	private static Placement active(SchematicManager manager) throws CommandException {
 		Placement placement = manager.active();
 		if (placement == null) {
-			throw new CommandException("No schematic loaded: .schematic load <file>");
+			throw new CommandException(JelloText.t("command.schematic.noneLoaded", "No schematic loaded: .schematic load <file>"));
 		}
 		return placement;
 	}
@@ -232,7 +248,9 @@ public class Schematics extends Command {
 			return view;
 		}
 		String error = manager.loadError(placement.file());
-		throw new CommandException(error != null ? "Could not load " + placement.file() + ": " + error : placement.file() + " is still loading");
+		throw new CommandException(error != null
+				? JelloText.t("command.schematic.loadFailed", "Could not load {0}: {1}", placement.file(), error)
+				: JelloText.t("command.schematic.stillLoading", "{0} is still loading", placement.file()));
 	}
 
 	/**
@@ -254,8 +272,9 @@ public class Schematics extends Command {
 		if (matches.size() == 1) {
 			return matches.getFirst();
 		}
-		throw new CommandException(matches.isEmpty() ? "No schematic \"" + typed + "\" in schematics/" : "\"" + typed + "\" matches several files: "
-				+ String.join(", ", matches));
+		throw new CommandException(matches.isEmpty()
+				? JelloText.t("command.schematic.noSuchFile", "No schematic \"{0}\" in schematics/", typed)
+				: JelloText.t("command.schematic.several", "\"{0}\" matches several files: {1}", typed, String.join(", ", matches)));
 	}
 
 	private static String stripExtension(String path) {

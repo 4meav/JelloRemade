@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.building;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
@@ -66,7 +67,7 @@ public class BlockIn extends Module {
 		int missing = WorldActions.placeSome(event, player, positions, WorldActions.blockItem(this.blocks.getCurrentValue()),
 				Math.round(this.perTick.getCurrentValue()), this.rotate.getCurrentValue());
 		if (missing == WorldActions.NO_BLOCKS) {
-			WorldActions.chat(this.getName(), "out of blocks");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.blockin.outOfBlocks", "out of blocks"));
 			this.setEnabled(false);
 		} else if (missing == 0 && this.disableWhenDone.getCurrentValue()) {
 			this.setEnabled(false);

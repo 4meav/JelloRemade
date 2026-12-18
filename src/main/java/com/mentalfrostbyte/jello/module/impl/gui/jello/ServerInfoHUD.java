@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -91,10 +92,10 @@ public class ServerInfoHUD extends Module {
         float tps = ServerClock.tps();
         String pingText = this.getBooleanValueFromSettingName("Ping") ? (ping < 0 ? "-" : Integer.toString(ping)) + " ms" : "";
         String tpsText = this.getBooleanValueFromSettingName("TPS")
-                ? (Float.isNaN(tps) ? "-" : String.format(Locale.ROOT, "%.1f", tps)) + " TPS" : "";
+                ? JelloText.t("modtext.serverinfohud.tps", "{0} TPS", Float.isNaN(tps) ? "-" : String.format(Locale.ROOT, "%.1f", tps)) : "";
         String gap = pingText.isEmpty() || tpsText.isEmpty() ? "" : "   ";
         float silent = this.silent();
-        String warning = silent > 0.0F ? String.format(Locale.ROOT, "No server reply  %.1f s", silent) : "";
+        String warning = silent > 0.0F ? JelloText.t("modtext.serverinfohud.noReply", "No server reply  {0} s", String.format(Locale.ROOT, "%.1f", silent)) : "";
         if (pingText.isEmpty() && tpsText.isEmpty() && warning.isEmpty()) {
             return;
         }

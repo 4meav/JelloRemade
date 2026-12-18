@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.world.hunting;
 
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
@@ -57,7 +58,7 @@ public class StrongholdFinder extends Module {
 
 	@Override
 	public void onEnable() {
-		WorldActions.chat(this.getName(), "throw an eye of ender, walk a few hundred blocks sideways, then throw another");
+		WorldActions.chat(this.getName(), JelloText.t("modtext.strongholdfinder.start", "throw an eye of ender, walk a few hundred blocks sideways, then throw another"));
 	}
 
 	@Override
@@ -113,13 +114,12 @@ public class StrongholdFinder extends Module {
 	private void addThrow(ClientLevel level, Throw added) {
 		this.throwsMade.add(added);
 		double angle = Math.toDegrees(Math.atan2(-added.dx(), added.dz()));
-		WorldActions.chat(this.getName(), "throw " + this.throwsMade.size() + " from " + Math.round(added.x()) + ", "
-				+ Math.round(added.z()) + " heading " + Math.round(angle) + "°");
+		WorldActions.chat(this.getName(), JelloText.t("modtext.strongholdfinder.throw", "throw {0} from {1}, {2} heading {3}°", this.throwsMade.size(), Math.round(added.x()), Math.round(added.z()), Math.round(angle)));
 		if (this.throwsMade.size() < 2) {
 			return;
 		}
 		if (!this.spreadEnough()) {
-			WorldActions.chat(this.getName(), "the throws point almost the same way; walk further sideways and throw again");
+			WorldActions.chat(this.getName(), JelloText.t("modtext.strongholdfinder.sameWay", "the throws point almost the same way; walk further sideways and throw again"));
 			return;
 		}
 		double[] point = this.intersect();
@@ -130,8 +130,7 @@ public class StrongholdFinder extends Module {
 		int z = (int) Math.round(point[1]);
 		LocalPlayer player = mc.player;
 		double distance = Math.sqrt(Math.pow(x - player.getX(), 2) + Math.pow(z - player.getZ(), 2));
-		WorldActions.chat(this.getName(), "stronghold near " + x + ", " + z + " (Nether " + Math.floorDiv(x, 8) + ", "
-				+ Math.floorDiv(z, 8) + "), " + Math.round(distance) + " blocks away");
+		WorldActions.chat(this.getName(), JelloText.t("modtext.strongholdfinder.near", "stronghold near {0}, {1} (Nether {2}, {3}), {4} blocks away", x, z, Math.floorDiv(x, 8), Math.floorDiv(z, 8), Math.round(distance)));
 		if (this.addWaypoint.getCurrentValue() && level.dimension() == Level.OVERWORLD) {
 			WaypointStore store = WaypointStore.current();
 			if (this.waypointId != null) {

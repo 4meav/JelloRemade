@@ -34,11 +34,13 @@ final class SideParts {
     static void dimensionChips(AtlasScreen screen, Paint p, float x, float y) {
         float at = x + 20;
         String[] names = {"Overworld", "Nether", "End"};
+        String[] labels = {JelloText.t("atlas.dimension.overworld", "Overworld"), JelloText.t("atlas.dimension.nether", "Nether"),
+                JelloText.t("atlas.dimension.end", "End")};
         var dims = java.util.List.of(Level.OVERWORLD, Level.NETHER, Level.END);
         for (int i = 0; i < names.length; i++) {
             var dimension = dims.get(i);
             int count = screen.waypoints(dimension).size();
-            at += screen.widgets.chip(p, "dim:" + names[i], at, y, 26, names[i], Integer.toString(count),
+            at += screen.widgets.chip(p, "dim:" + names[i], at, y, 26, labels[i], Integer.toString(count),
                     screen.dim.equals(dimension), Style.accent(), Style.card(), () -> screen.showDimension(dimension)) + 8;
         }
     }
