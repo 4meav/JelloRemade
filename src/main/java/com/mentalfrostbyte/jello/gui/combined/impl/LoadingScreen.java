@@ -72,7 +72,8 @@ public class LoadingScreen extends LoadingOverlay {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float delta = graphics.partialTicks();
         long var9 = Util.getMillis();
         // PORT: 1.16 waited for IAsyncReloader.asyncPartDone(); 26.3's ReloadInstance has no such stage,
         // so (like 26.3's own LoadingOverlay) the prepare timer starts on the first frame.

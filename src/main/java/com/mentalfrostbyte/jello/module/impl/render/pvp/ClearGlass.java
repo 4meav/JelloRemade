@@ -7,8 +7,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
@@ -91,17 +92,15 @@ public class ClearGlass extends Module {
     }
 
     private static @Nullable GpuTexture atlasTexture() {
-        AbstractTexture texture = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-        return texture == null ? null : texture.getTexture();
+        TextureHandle texture = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+        return texture == null ? null : texture.textureView().texture();
     }
 
     /** Writes every glass texture into the block atlas, with the frame removed or as the original. */
     private void write(boolean clear) {
-        if (!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS) instanceof TextureAtlas atlas)) {
-            return;
-        }
-
-        GpuTexture target = atlas.getTexture();
+        // 26.4.1: atlases live in the atlas manager; the texture manager only holds their texture
+        TextureAtlas atlas = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+        GpuTexture target = atlas.getTexture().texture();
         for (String name : SPRITES) {
             Identifier sprite = Identifier.withDefaultNamespace("block/" + name);
             TextureAtlasSprite found = atlas.getSprite(sprite);
@@ -160,7 +159,7 @@ public class ClearGlass extends Module {
                     break;
                 }
 
-                RenderSystem.getDevice().createCommandEncoder().writeToTexture(atlas, current, level, 0, x, y);
+                current.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), atlas, level, 0, x, y);
                 if (current.getWidth() < 2 || current.getHeight() < 2) {
                     break;
                 }

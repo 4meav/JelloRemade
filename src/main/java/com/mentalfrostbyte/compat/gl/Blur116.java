@@ -19,6 +19,7 @@ import org.lwjgl.system.MemoryStack;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * 1.16's two-pass {@code blur} post chain on the render API ({@link SigmaPipelines#BLUR116}): a horizontal box pass into
@@ -71,8 +72,8 @@ public final class Blur116 {
     private static void pass(GpuTextureView source, GpuTextureView destination, int radius, boolean vertical) {
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "Sigma blur116", destination, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(SigmaPipelines.BLUR116));
+                .createRenderPass(() -> "Sigma blur116", RenderPassLayouts.COLOR_ONLY, destination, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(SigmaPipelines.BLUR116, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("InSampler", source, sampler);
             pass.setUniform("SigmaBlur", params(radius, vertical));

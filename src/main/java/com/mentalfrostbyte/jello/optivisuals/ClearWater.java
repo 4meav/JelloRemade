@@ -20,7 +20,7 @@ public final class ClearWater {
 
     /** Water's tint with a lower alpha while Clear water is on; any other fluid's unchanged. */
     public static int tint(int tint, FluidState fluid) {
-        if (!VisualsPrefs.clearWater || !fluid.getType().is(FluidTags.WATER)) {
+        if (!VisualsPrefs.clearWater || !fluid.is(FluidTags.WATER)) {
             return tint;
         }
         int alpha = (tint >>> 24) * SURFACE_ALPHA / 0xFF;

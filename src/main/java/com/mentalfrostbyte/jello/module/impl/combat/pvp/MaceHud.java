@@ -19,6 +19,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * While you fall with a mace: how far you have fallen, what the smash would do to the player or mob you are aiming at,
@@ -89,7 +90,7 @@ public class MaceHud extends Module {
         }
         boolean lethal = reading != null && reading.lethal();
         if (lethal && !this.wasLethal && this.lethalSound.getCurrentValue()) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 2.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING, 2.0F));
         }
         this.wasLethal = lethal;
 

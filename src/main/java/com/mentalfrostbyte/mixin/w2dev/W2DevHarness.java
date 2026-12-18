@@ -61,6 +61,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * TODO(release-remove): lane W2's dev harness (approved by the integrator for Phase 1, removed at the Phase 2 freeze).
@@ -1046,7 +1047,7 @@ public final class W2DevHarness {
                 } else if (at < 15 && perfDragging) {
                     double x = cx - at * 24, y = cy - at * 10;
                     mc.mouseHandler.onMove(handle, x, y, 0.0, 0.0);
-                    if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+                    if (MouseCompat.xpos(mc.mouseHandler) != x || MouseCompat.ypos(mc.mouseHandler) != y) {
                         setCursor(mc, x, y);
                     }
                 } else if (perfDragging) {
@@ -1139,7 +1140,7 @@ public final class W2DevHarness {
 
     /** A real key press through vanilla's handler (Sigma's key dispatch hooks it); released on the next tick. */
     private static void pressKey(Minecraft mc, int key) {
-        KeyEvent event = new KeyEvent(key, 0, 0);
+        KeyEvent event = new KeyEvent(key, 0, 0, false);
         mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, event);
         pendingKeyRelease = event;
         LOGGER.info("[W2 harness] key {}", key);
@@ -1153,7 +1154,7 @@ public final class W2DevHarness {
     private static void click(Minecraft mc, double x, double y, int button) {
         long handle = mc.getWindow().handle();
         mc.mouseHandler.onMove(handle, x, y, 0.0, 0.0);
-        if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+        if (MouseCompat.xpos(mc.mouseHandler) != x || MouseCompat.ypos(mc.mouseHandler) != y) {
             setCursor(mc, x, y);
         }
         MouseButtonInfo info = new MouseButtonInfo(button, 0);
@@ -1207,7 +1208,7 @@ public final class W2DevHarness {
     /** Moves the cursor without a click (hover states). */
     private static void hover(Minecraft mc, double x, double y) {
         mc.mouseHandler.onMove(mc.getWindow().handle(), x, y, 0.0, 0.0);
-        if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+        if (MouseCompat.xpos(mc.mouseHandler) != x || MouseCompat.ypos(mc.mouseHandler) != y) {
             setCursor(mc, x, y);
         }
     }

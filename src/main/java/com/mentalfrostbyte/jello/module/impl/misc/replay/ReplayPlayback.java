@@ -31,6 +31,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.telemetry.TelemetryEventSender;
 import net.minecraft.client.telemetry.WorldSessionTelemetryManager;
+import net.minecraft.commands.SuggestionBox;
 import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -449,7 +450,8 @@ public final class ReplayPlayback {
 					Map.of(),
 					ServerLinks.EMPTY,
 					new HashMap<>(),
-					false);
+					false,
+					SuggestionBox.EMPTY);
 			conn.setupInboundProtocol(ConfigurationProtocols.CLIENTBOUND, new ClientConfigurationPacketListenerImpl(mc, conn, cookie));
 			conn.setupOutboundProtocol(ConfigurationProtocols.SERVERBOUND);
 		}

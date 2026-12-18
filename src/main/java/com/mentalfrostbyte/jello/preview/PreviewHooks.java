@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * Glue between the game and lane PREVIEW's modules. {@link #install()} registers the Fabric callbacks once (from the
@@ -56,8 +57,8 @@ public final class PreviewHooks {
             ContainerMemory.clear();
             EnderChestCache.clearLoaded();
         });
-        HudElementRegistry.attachElementAfter(VanillaHudElements.HELD_ITEM_TOOLTIP, id("held_item_preview"), HeldPreviewHud::extract);
-        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, id("container_memory"), ContainerMemory::extractHud);
+        HudCompat.attachElementAfter(VanillaHudElements.HELD_ITEM_TOOLTIP, id("held_item_preview"), HeldPreviewHud::extract);
+        HudCompat.attachElementAfter(VanillaHudElements.CROSSHAIR, id("container_memory"), ContainerMemory::extractHud);
     }
 
     private static Identifier id(String path) {

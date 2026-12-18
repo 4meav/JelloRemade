@@ -25,9 +25,9 @@ public class NoAddonHolder extends TitleScreen {
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor graphics, int var2, int var3, float delta) {
-      super.extractRenderState(graphics, var2, var3, delta);
-      float alpha = this.overLabel(var2, var3) ? 0.8F : 0.4F;
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      super.extractRenderState(graphics);
+      float alpha = this.overLabel(graphics.mouseX(), graphics.mouseY()) ? 0.8F : 0.4F;
       graphics.text(this.font, this.label(), LABEL_X, this.height - 10, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
       // PORT: the old GL11 push/translate/scale wrapped a vanilla drawString, so it moves to the
       // vanilla pose stack.

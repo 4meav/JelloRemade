@@ -10,7 +10,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -111,7 +111,7 @@ public class GlintColorizer extends Module {
                 }
             }
 
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, source);
+            source.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture);
             this.applied[index] = rgb >= 0 ? texture : null;
         } catch (IOException | RuntimeException e) {
             this.failed = true;
@@ -131,8 +131,8 @@ public class GlintColorizer extends Module {
     }
 
     private static @Nullable GpuTexture textureOf(Identifier id) {
-        AbstractTexture texture = mc.getTextureManager().getTexture(id);
-        return texture == null ? null : texture.getTexture();
+        TextureHandle texture = mc.getTextureManager().getTexture(id);
+        return texture == null ? null : texture.textureView().texture();
     }
 
     private static NativeImage load(Identifier id) throws IOException {

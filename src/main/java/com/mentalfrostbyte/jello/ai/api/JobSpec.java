@@ -1,0 +1,144 @@
+package com.mentalfrostbyte.jello.ai.api;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * One job for Jello AI: what the Go to, Mine setup, Area, Follow and Explore screens, the Atlas, keys and {@code .ai}
+ * commands build, and what the queue and history keep. Immutable; ids are registry id strings.
+ */
+public sealed interface JobSpec {
+
+    /** Short name of the target for lists and the HUD ("Village", "32 diamonds", "13 × 12 × 13"), never null. */
+    String label();
+
+    /** How close a goto has to get (board 07 "How close"). */
+    enum Precision {
+        /** Feet on the block. */
+        EXACT,
+        /** Within {@code radius} blocks. */
+        NEAR,
+        /** The X/Z column, any height. */
+        COLUMN
+    }
+
+    /**
+     * Walk to a spot. {@code yKnown} false when only X and Z were given (Atlas, "x z"): the engine picks the height.
+     *
+     * @param avoidWater "Keep out of water": swims only when there is no other way
+     * @param walkOnly   never break or place blocks on this trip
+     */
+    record GoTo(BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, String label, Precision precision,
+                int radius, boolean walkOnly, boolean avoidWater) implements JobSpec {
+        /** Within 2 blocks, breaking allowed, water allowed. */
+        public static GoTo near(BlockPos pos, ResourceKey<Level> dimension, String label) {
+            return new GoTo(pos, dimension, true, label, Precision.NEAR, 2, false, false);
+        }
+    }
+
+    /** Walk to the nearest known block of a type ("Block: nearest of a type"). Legit: seen blocks only. */
+    record GoToBlock(String blockId, String label, boolean walkOnly) implements JobSpec {
+    }
+
+    /**
+     * Follow a player by name, or the nearest mob of an entity type ({@code mob}: {@code target} is an entity type id
+     * such as "minecraft:zombie"). Keeps {@code distance} blocks.
+     */
+    record Follow(String target, boolean mob, int distance, String label) implements JobSpec {
+    }
+
+    /**
+     * Walk into chunks not seen yet. {@code direction} null = outward from where it starts; {@code limit} blocks walked,
+     * 0 = until stopped.
+     */
+    record Explore(@Nullable Direction direction, int limit, String label) implements JobSpec {
+    }
+
+    /**
+     * Mine blocks with a pattern (board 08 / 09).
+     *
+     * @param blocks        block ids to collect (ore and deepslate variants both listed by the screen)
+     * @param quantity      items to bring back, 0 = until stopped
+     * @param pattern       how
+     * @param y             Y level for BRANCH, STRIP and TUNNEL; Integer.MIN_VALUE = where the player stands
+     * @param branchEvery   blocks between side branches (BRANCH)
+     * @param branchLength  each side branch's length (BRANCH)
+     * @param width         tunnel width (TUNNEL), 1 otherwise
+     * @param height        tunnel height (TUNNEL), 2 otherwise
+     * @param facing        direction of the main tunnel; null = the way the player faces at start
+     * @param keepOtherOres mine other ores the tunnel opens
+     * @param rules         inventory, tool, torch, food and "when done" rules
+     */
+    record Mine(List<String> blocks, int quantity, Pattern pattern, int y, int branchEvery, int branchLength,
+                int width, int height, @Nullable Direction facing, boolean keepOtherOres, MineRules rules,
+                String label) implements JobSpec {
+        public Mine {
+            blocks = List.copyOf(blocks);
+        }
+    }
+
+    enum Pattern {
+        /** Target blocks in loaded chunks, nearest first by path cost (Jello mode; Jello Legit: seen only). */
+        NEAREST_KNOWN,
+        /** Only blocks the player has seen (Jello Legit's own pattern). */
+        SEEN,
+        /** Staircase to Y, a main tunnel, side branches every N blocks. */
+        BRANCH,
+        /** One 1 × 2 tunnel straight ahead. */
+        STRIP,
+        /** Width × height tunnel, floor filled, torches on the wall. */
+        TUNNEL
+    }
+
+    /**
+     * Clear or quarry a box (board 10, Atlas board 17). Corners are inclusive.
+     *
+     * @param staircase leave a staircase on the side nearest the player
+     * @param seal      seal lava and water with throwaway blocks
+     */
+    record Area(BlockPos corner1, BlockPos corner2, AreaOrder order, Keep keep, boolean staircase, boolean seal,
+                MineRules rules, String label) implements JobSpec {
+        public int sizeX() {
+            return Math.abs(this.corner1.getX() - this.corner2.getX()) + 1;
+        }
+
+        public int sizeY() {
+            return Math.abs(this.corner1.getY() - this.corner2.getY()) + 1;
+        }
+
+        public int sizeZ() {
+            return Math.abs(this.corner1.getZ() - this.corner2.getZ()) + 1;
+        }
+
+        public long volume() {
+            return (long) this.sizeX() * this.sizeY() * this.sizeZ();
+        }
+    }
+
+    enum AreaOrder {
+        /** Top layer first, so the player never stands over a hole. */
+        LAYERS,
+        /** Column by column. */
+        COLUMNS
+    }
+
+    /** What an area job keeps in the inventory. */
+    enum Keep {
+        ORES, EVERYTHING, NOTHING
+    }
+
+    /** Walk to a place and put items in its chest; keeps tools, food, torches and throwaway blocks. */
+    record Stash(Place place, String label) implements JobSpec {
+    }
+
+    /**
+     * A named spot (an Atlas place or waypoint) as it was when the spec was made.
+     */
+    record Place(String name, BlockPos pos, ResourceKey<Level> dimension) {
+    }
+}

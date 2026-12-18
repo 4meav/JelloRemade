@@ -32,7 +32,9 @@ cd "$ROOT"
 # -PcaptureOffline asks build.gradle's client run to start the JVM with the network off (dead local proxy), as the old
 # fork's run.sh does; Gradle ignores it until build.gradle defines that switch.
 # CAPTURE_GRADLE_ARGS: extra Gradle switches, e.g. -PwithViaFabric.
+# CAPTURE_BACKEND: vulkan or opengl, passed as --graphicsBackend (26.4+ tries Vulkan first, then OpenGL, by default).
+BACKEND_ARGS=""; if [ -n "${CAPTURE_BACKEND:-}" ]; then BACKEND_ARGS=" --graphicsBackend $CAPTURE_BACKEND"; fi
 ./gradlew runClient --console=plain -PcaptureOffline ${CAPTURE_GRADLE_ARGS:-} \
-  --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012" \
+  --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012$BACKEND_ARGS" \
   > "$OUT/client.log" 2>&1 || true
 echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"

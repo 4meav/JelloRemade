@@ -4,6 +4,7 @@ import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * The emotes: player-model animations written as functions of time ({@link #pose}). The first eight are the
@@ -98,7 +99,7 @@ public enum Emote {
         void pose(EmotePose p, float t) {
             p.arms(-0.55F, -0.25F, 0.75F);
             p.headAdd(0.0F, 0.0F, 0.22F);
-            p.lift = -0.6F * Mth.sin(Mth.PI * Mth.clamp(t / 2.2F, 0.0F, 1.0F));
+            p.lift = -0.6F * Mth.sin(Mth.PI * MthCompat.clamp(t / 2.2F, 0.0F, 1.0F));
         }
     },
     SALUTE("Salute", 0xFF3E6FD8, 2.5F) {
@@ -133,7 +134,7 @@ public enum Emote {
     SPIN("Spin", 0xFF4FC3F7, 2.4F) {
         @Override
         void pose(EmotePose p, float t) {
-            float u = Mth.clamp(t / 2.4F, 0.0F, 1.0F);
+            float u = MthCompat.clamp(t / 2.4F, 0.0F, 1.0F);
             float eased = u * u * (3.0F - 2.0F * u);
             p.spin = eased * TAU * 2.0F;
             p.arms(-0.1F, 0.0F, 1.35F);
@@ -213,7 +214,7 @@ public enum Emote {
     }
 
     static float smooth(float x) {
-        float u = Mth.clamp(x, 0.0F, 1.0F);
+        float u = MthCompat.clamp(x, 0.0F, 1.0F);
         return u * u * (3.0F - 2.0F * u);
     }
 }

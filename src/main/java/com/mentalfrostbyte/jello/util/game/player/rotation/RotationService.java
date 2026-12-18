@@ -12,6 +12,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.concurrent.ThreadLocalRandom;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * One rotation API for the port (C4). Merges upstream {@code RotationUtil}, {@code RotationUtils},
@@ -345,7 +346,7 @@ public final class RotationService implements MinecraftUtil {
 			fixedPitch = lastPitch + pitchSteps * gcd * (0.99F + ThreadLocalRandom.current().nextFloat() * 0.02F);
 		}
 
-		return new float[]{fixedYaw, Mth.clamp(fixedPitch, -90.0F, 90.0F)};
+		return new float[]{fixedYaw, MthCompat.clamp(fixedPitch, -90.0F, 90.0F)};
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
