@@ -510,6 +510,7 @@ final class MapPane {
 
     /** Party pings: three rings spreading from the spot, and who sent it. */
     private void pings(Paint p) {
+        if (AtlasPings.draw(this.screen, this, p)) return; // Orbit pings with their kinds (b5-orbit)
         AtlasPartyFeed feed = AtlasParty.current();
         if (feed == null || !feed.connected()) {
             return;

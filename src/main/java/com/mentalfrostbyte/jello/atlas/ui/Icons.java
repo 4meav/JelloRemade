@@ -79,6 +79,9 @@ public final class Icons {
         icon("walk", "<circle cx=\"13.5\" cy=\"4.5\" r=\"1.8\"></circle><path d=\"M10 21l2.2-6.5L9.5 12l1.5-4.5 3 2 3 1.5M11 7.5 8 9v3.5M12.2 14.5 15 16.5V21\"></path>");
         icon("drag", "<circle cx=\"9\" cy=\"7\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"7\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"9\" cy=\"12\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"12\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"9\" cy=\"17\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"17\" r=\"1.2\" fill=\"currentColor\"></circle>");
         icon("eye", "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z\"></path><circle cx=\"12\" cy=\"12\" r=\"2.8\"></circle>");
+        icon("ping.danger", "<path d=\"M12 7.5v6\"></path><circle cx=\"12\" cy=\"17\" r=\"1.3\" fill=\"currentColor\"></circle>");
+        icon("ping.loot", "<path d=\"M7.5 5.5h9l3 4L12 19 4.5 9.5z\"></path><path d=\"M4.5 9.5h15\"></path>");
+        icon("ping.omw", "<path d=\"M6 7l5 5-5 5M13 7l5 5-5 5\"></path>");
         icon("bolt", "<path d=\"M13 3 5 13.5h6L10 21l8-10.5h-6z\"></path>");
 
         // the white glyphs inside map pins, keyed by waypoint icon name

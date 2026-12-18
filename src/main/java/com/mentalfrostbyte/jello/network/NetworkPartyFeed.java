@@ -9,6 +9,13 @@ import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.hud.party.PartyListOptions;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.ping.PingAim;
+import com.mentalfrostbyte.jello.network.ping.PingColors;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingOptions;
+import com.mentalfrostbyte.jello.network.ping.PingText;
+import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
@@ -20,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +47,6 @@ import java.util.UUID;
  * thread.
  */
 public final class NetworkPartyFeed implements AtlasPartyFeed {
-    private static final int[] COLORS = {0xFF3D99F6, 0xFF1FA463, 0xFFD9A21B, 0xFF8E3FE0, 0xFFE5532D, 0xFF14998A, 0xFFD6437A};
     private static final double PLAIN_SIGHT = 64.0;
 
     private NetworkPartyFeed() {
@@ -145,7 +152,7 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
             out.add(new Member(member.uuid(), member.name(), member.online(),
                     place == null ? Member.NOWHERE : place.dimension(),
                     place == null ? BlockPos.ZERO : BlockPos.containing(place.feet()),
-                    place == null ? whyUnplaced(member) : "", COLORS[out.size() % COLORS.length],
+                    place == null ? whyUnplaced(member) : "", PingColors.of(member.uuid()),
                     Avatars.image(member.uuid())));
         }
 
@@ -198,20 +205,74 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
 
     @Override
     public List<Ping> pings() {
-        return party() == null ? List.of() : NetworkClient.get().pings().stream()
-                .filter(ping -> dimension(ping.dimension()) != null).map(NetworkPartyFeed::ping).toList();
+        // the player's own pings show without a party too: they stay on this PC
+        return Pings.visible().stream().filter(ping -> dimension(ping.dimension()) != null).map(NetworkPartyFeed::ping).toList();
     }
 
     private static Ping ping(PartyPing ping) {
-        boolean mine = NetworkClient.get().isMe(ping.from());
-        return new Ping(ping.id(), mine ? null : ping.from(), mine ? "You" : nameOf(ping.from()), dimension(ping.dimension()),
-                BlockPos.containing(ping.x(), ping.y(), ping.z()), ping.at(), ping.at() + PartyPing.SHOW_MILLIS);
+        boolean mine = ping.local() || NetworkClient.get().isMe(ping.from());
+        return new Ping(ping.id(), mine ? null : ping.from(), mine ? Pings.nameOf(ping.from()) : nameOf(ping.from()),
+                dimension(ping.dimension()), BlockPos.containing(ping.x(), ping.y(), ping.z()), ping.at(), ping.expiresAt());
     }
 
     @Override
     public @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension) {
         PartyPing sent = NetworkClient.get().ping(pos, dimension.identifier().toString());
         return sent == null ? null : ping(sent);
+    }
+
+    @Override
+    public @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension, String kind) {
+        PartyPing sent = Pings.placeAt(pos, dimension.identifier().toString(), PingKind.byWire(kind));
+        return sent == null ? null : ping(sent);
+    }
+
+    @Override
+    public List<LivePing> livePings() {
+        NetworkClient client = NetworkClient.get();
+        long now = System.currentTimeMillis();
+        List<PartyPing> visible = Pings.visible();
+        List<LivePing> out = new ArrayList<>();
+        for (PartyPing ping : visible) {
+            if (dimension(ping.dimension()) == null) {
+                continue;
+            }
+            List<UUID> going = new ArrayList<>();
+            boolean me = false;
+            for (PartyPing omw : client.pingBook().onTheWay(ping.id(), now)) {
+                if (client.isMe(omw.from()) || omw.local()) {
+                    me = true;
+                } else if (!going.contains(omw.from())) {
+                    going.add(omw.from());
+                }
+            }
+            out.add(new LivePing(ping(ping), ping.kind().wire(), ping.kind().label(), PingText.title(ping),
+                    PingColors.of(ping.from()), going, me, ping.joins(), Avatars.image(ping.from())));
+        }
+        return out;
+    }
+
+    @Override
+    public int pingColor() {
+        NetModels.UserRef me = NetworkClient.get().me();
+        Minecraft mc = Minecraft.getInstance();
+        UUID id = me != null ? me.uuid() : mc.player != null ? mc.player.getUUID() : null;
+        return id == null ? PingColors.of(List.of(), new UUID(0, 0), PingOptions.colourBlind()) : PingColors.of(id);
+    }
+
+    @Override
+    public @Nullable String pingKey() {
+        return Pings.keyLabel();
+    }
+
+    @Override
+    public void onMyWay(UUID id) {
+        Pings.onMyWay(id);
+    }
+
+    @Override
+    public void clearMine() {
+        Pings.clearMine();
     }
 
     @Override
@@ -259,20 +320,38 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
             return !PartyHud.shownNow() || PartyListOptions.compass();
         }
 
+        /** Pings draw as {@link #marks()} (kind, sender colour, target) since beta 5; the old pulse is not used. */
         @Override
         public List<PartySource.Ping> pings() {
-            if (party() == null) {
+            return List.of();
+        }
+
+        @Override
+        public List<PartySource.Mark> marks() {
+            List<PartyPing> pings = Pings.visible();
+            if (pings.isEmpty()) {
                 return List.of();
             }
 
+            Minecraft mc = Minecraft.getInstance();
             NetworkClient client = NetworkClient.get();
-            List<PartySource.Ping> out = new ArrayList<>();
-            for (PartyPing ping : client.pings()) {
+            float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            List<PartySource.Mark> out = new ArrayList<>(pings.size());
+            for (PartyPing ping : pings) {
                 ResourceKey<Level> dimension = dimension(ping.dimension());
-                if (dimension != null) {
-                    out.add(new PartySource.Ping(ping.from(), client.isMe(ping.from()) ? "You" : nameOf(ping.from()),
-                            new Vec3(ping.x(), ping.y(), ping.z()), dimension, ping.at()));
+                if (dimension == null) {
+                    continue;
                 }
+
+                boolean mine = ping.local() || client.isMe(ping.from());
+                Entity followed = PingAim.followed(mc, ping);
+                Vec3 pos = followed != null ? followed.getPosition(partial) : new Vec3(ping.x(), ping.y(), ping.z());
+                String who = Pings.nameOf(ping.from());
+                String title = ping.kind() != PingKind.OMW ? PingText.title(ping)
+                        : mine ? JelloText.t("orbit.ping.omw.you", "You are on the way")
+                        : JelloText.t("orbit.ping.omw.them", "{0} is on the way", who);
+                out.add(new PartySource.Mark(ping.id(), ping.from(), who, ping.kind(), title, pos, dimension,
+                        PingColors.of(ping.from()), ping.at(), ping.expiresAt(), mine, ping.far(), followed != null));
             }
 
             return out;
