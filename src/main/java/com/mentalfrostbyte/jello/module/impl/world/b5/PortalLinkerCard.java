@@ -44,6 +44,7 @@ final class PortalLinkerCard extends JelloHudElement {
     private long mapRevision = -1L;
     private long mapBuiltAt;
     private boolean mapComplete;
+    private boolean mapEmpty;
 
     PortalLinkerCard(PortalLinker module) {
         super(module, "jello.portal-linker", "Portal Linker", 400L);
@@ -110,9 +111,11 @@ final class PortalLinkerCard extends JelloHudElement {
             y += 26.0F;
         }
 
-        String footer = link.inArea() == 1
-                ? JelloText.t("portallinker.footer.one", "Search range {0} blocks · Atlas knows 1 portal in this area", link.radius())
-                : JelloText.t("portallinker.footer", "Search range {0} blocks · Atlas knows {1} portals in this area", link.radius(), link.inArea());
+        String footer = switch (link.inArea()) {
+            case 0 -> JelloText.t("portallinker.footer.none", "Search range {0} blocks · Atlas knows no portals in this area", link.radius());
+            case 1 -> JelloText.t("portallinker.footer.one", "Search range {0} blocks · Atlas knows 1 portal in this area", link.radius());
+            default -> JelloText.t("portallinker.footer", "Search range {0} blocks · Atlas knows {1} portals in this area", link.radius(), link.inArea());
+        };
         float footerY = H - 26.0F;
         HudUx.text(HudUx.LIGHT14, PAD, footerY, footer, HudUx.alpha(SOFT, alpha));
         String key = PortalLinker.atlasKey();
@@ -142,7 +145,7 @@ final class PortalLinkerCard extends JelloHudElement {
                     : JelloText.t("portallinker.catches", "Your portal at {0} catches it ({1} blocks off)", at, link.blocksOff(catches))));
         } else {
             lines.add(new Line(AMBER, JelloText.t("portallinker.none",
-                    "None of your portals is in range: the game builds a new one near {0}", PortalLinker.coords(link.exit()))));
+                    "None of your known portals is in range, so the game builds a new one near there")));
         }
         if (!link.outside().isEmpty()) {
             PortalLink.Known next = link.outside().get(0);
@@ -173,6 +176,10 @@ final class PortalLinkerCard extends JelloHudElement {
             HudUx.rect(x, y, MAP_W, H, HudUx.alpha(AtlasPeek.UNSEEN, alpha));
         }
 
+        if (!preview && (texture == null || this.mapEmpty)) {
+            HudUx.textCentered(HudUx.LIGHT12, x + MAP_W / 2.0F, y + 12.0F,
+                    JelloText.t("portallinker.map.unseen", "Atlas has not mapped this area"), HudUx.alpha(SOFT, alpha));
+        }
         HudUx.clip(x, y, MAP_W, H);
         try {
             // the searched square, dashed
@@ -236,7 +243,9 @@ final class PortalLinkerCard extends JelloHudElement {
         boolean stale = !key.equals(this.mapKey)
                 || (revision != this.mapRevision || !this.mapComplete) && now - this.mapBuiltAt > REFRESH_MS;
         if (stale) {
-            this.mapComplete = AtlasPeek.fill(dimension, minX, minZ, step, TEX_W, TEX_H, this.pixels);
+            AtlasPeek.Fill fill = AtlasPeek.fill(dimension, minX, minZ, step, TEX_W, TEX_H, this.pixels);
+            this.mapComplete = fill.complete();
+            this.mapEmpty = fill.seen() == 0;
             BufferedImage image = new BufferedImage(TEX_W, TEX_H, BufferedImage.TYPE_INT_ARGB);
             image.setRGB(0, 0, TEX_W, TEX_H, this.pixels, 0, TEX_W);
             try {

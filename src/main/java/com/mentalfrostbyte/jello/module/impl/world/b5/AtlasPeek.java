@@ -33,12 +33,13 @@ final class AtlasPeek {
      * Fills {@code argb} (row by row, {@code width} x {@code height}) with the surface colours of the area whose top-left
      * corner is (minX, minZ), {@code step} blocks a pixel. Regions not in memory are asked for and drawn as unseen.
      *
-     * @return true when every seen chunk was in memory (nothing is still loading)
+     * @return whether every seen chunk was in memory (nothing is still loading), and how many pixels are seen
      */
-    static boolean fill(ResourceKey<Level> dimension, double minX, double minZ, double step, int width, int height, int[] argb) {
+    static Fill fill(ResourceKey<Level> dimension, double minX, double minZ, double step, int width, int height, int[] argb) {
         TerrainStore store = available() ? Atlas.get().store() : null;
         String dim = RouteSession.dimensionId(dimension);
         boolean complete = true;
+        int seen = 0;
         for (int py = 0; py < height; py++) {
             int z = (int) Math.floor(minZ + (py + 0.5) * step);
             for (int px = 0; px < width; px++) {
@@ -49,6 +50,7 @@ final class AtlasPeek {
                         ChunkData chunk = store.chunk(dim, x >> 4, z >> 4);
                         if (chunk != null) {
                             color = 0xFF000000 | chunk.color[(x & 15) + (z & 15) * 16];
+                            seen++;
                         }
                     } else {
                         store.request(dim, x >> 4, z >> 4);
@@ -58,6 +60,9 @@ final class AtlasPeek {
                 argb[py * width + px] = color;
             }
         }
-        return complete;
+        return new Fill(complete, seen);
+    }
+
+    record Fill(boolean complete, int seen) {
     }
 }
