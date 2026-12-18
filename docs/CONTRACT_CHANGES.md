@@ -1144,4 +1144,11 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - 2 ms per module per tick;
   - rate-limited actions, and `chat.send` at most once every 3 s.
 - **For now:** only `catalogue()` is real. The other methods answer "The script engine isn't ready yet" until the engine lands, so b5-tell-jello can build the screen against this.
+- **Engine:** every method is real since `098a85dd`; "isn't ready yet" is gone. Without a running game, `install` answers "Script modules can only be installed while Jello is running".
+- **Addition (2026-12-18, for the card's chips):** `Block` gains a fifth component, `List<Value> values`, with a nested `Block.Value(String text, @Nullable String setting, int start, int end)`.
+  - Each value is a chip inside `text`: `text.substring(start, end)` equals `Value.text` (end exclusive, no quotes).
+  - `setting` is the setting's id when the value is a setting's value, so a slider can move the chip. It is null for a value written in the script.
+  - Values are numbers, items, keys, module names, text a condition looks for, and settings' values. Messages a script shows or sends are not values.
+  - Example: the IF row "Health is below 6 and no menu is open" has one value, ("6", "below", 16, 17). The SETTING row "Health below 6 · 3 hearts" has ("6", "below", 13, 14); the hearts stay as words.
+  - Code that reads `Block` keeps working. `Block(kind, text, line, depth)` stays as a constructor and gives no values, so a stand-in facade in tests still compiles (asked by b5-tell-jello).
 

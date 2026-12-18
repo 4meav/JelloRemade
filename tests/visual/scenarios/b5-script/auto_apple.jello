@@ -1,0 +1,9 @@
+module "Auto Apple" in Player
+
+setting below = slider(6, 1, 19)
+
+on health.changed {
+  if player.health >= below: stop
+  if screen.open: stop
+  inventory.eat("golden_apple")
+}

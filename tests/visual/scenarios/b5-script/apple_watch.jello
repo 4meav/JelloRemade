@@ -1,0 +1,12 @@
+module "Apple Watch" in Misc
+
+# Reports what Auto Apple sees, once a second, for the capture log; and shows the apples on the HUD.
+every 20 ticks {
+  let apples = inventory.count("golden_apple")
+  hud.text("Golden apples: " + apples)
+  if screen.open {
+    chat.local("health " + round(player.health) + " · apples " + apples + " · menu open")
+  } else {
+    chat.local("health " + round(player.health) + " · apples " + apples + " · no menu")
+  }
+}
