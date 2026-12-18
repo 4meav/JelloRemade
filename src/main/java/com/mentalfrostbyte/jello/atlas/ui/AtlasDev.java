@@ -43,6 +43,12 @@ public final class AtlasDev {
                 }
             }
             case "board" -> board(screen(mc), a[1]);
+            case "zoom-sweep" -> {
+                // zoom-sweep <from> <to> <ms> <label>: eases the zoom from one value to the other and logs the frame times
+                if (!sweep(screen(mc), Double.parseDouble(a[1]), Double.parseDouble(a[2]), Long.parseLong(a[3]), a[4])) {
+                    return false;
+                }
+            }
             case "storage" -> {
                 if (!StorageDev.run(mc, a)) {
                     return false;
@@ -152,6 +158,45 @@ public final class AtlasDev {
             default -> throw new UnsupportedOperationException("atlas " + a[0]);
         }
         return true;
+    }
+
+    private static long sweepStart;
+    private static long sweepLast;
+    private static final List<Long> SWEEP = new java.util.ArrayList<>();
+
+    private static boolean sweep(AtlasScreen screen, double from, double to, long ms, String label) {
+        long now = System.nanoTime();
+        if (sweepStart == 0) {
+            sweepStart = sweepLast = now;
+            SWEEP.clear();
+            screen.camera.jumpZoom(from);
+            return false;
+        }
+        SWEEP.add(now - sweepLast);
+        sweepLast = now;
+        double t = Math.min(1, (now - sweepStart) / 1.0E6 / ms);
+        screen.camera.jumpZoom(from * Math.pow(to / from, t));
+        if (t < 1) {
+            return false;
+        }
+        long[] frames = SWEEP.stream().mapToLong(Long::longValue).sorted().toArray();
+        double total = (now - sweepStart) / 1.0E6;
+        org.apache.logging.log4j.LogManager.getLogger("Jello").info(
+                "[atlas] zoom-sweep {}: zoom {} -> {}, {} frames in {} ms ({} fps), p50 {} ms, p95 {} ms, p99 {} ms, max {} ms, "
+                        + "frames over 50 ms: {}, heap {} MB", label, from, to, frames.length, Math.round(total),
+                Math.round(frames.length / (total / 1000)), ms(frames, 0.5), ms(frames, 0.95), ms(frames, 0.99), ms(frames, 1),
+                java.util.Arrays.stream(frames).filter(f -> f > 50_000_000L).count(),
+                (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20);
+        sweepStart = 0;
+        return true;
+    }
+
+    private static String ms(long[] sorted, double q) {
+        if (sorted.length == 0) {
+            return "-";
+        }
+        long v = sorted[Math.min(sorted.length - 1, (int) Math.floor(q * (sorted.length - 1)))];
+        return String.format(Locale.ROOT, "%.1f", v / 1.0E6);
     }
 
     private static AtlasScreen screen(Minecraft mc) {

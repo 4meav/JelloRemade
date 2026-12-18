@@ -141,14 +141,15 @@ public final class Atlas {
         this.checkSize();
     }
 
-    /** Opens this world's map again from its folder, after saving it (development scenarios). */
-    public void reopen() {
+    /** Opens this world's map again from its folder after saving it, running {@code whileClosed} between (development scenarios). */
+    public void reopen(Runnable whileClosed) {
         if (this.store != null) {
             this.store.close();
             this.store.saveAndWait();
         }
         this.store = null;
         this.worldKey = "";
+        whileClosed.run();
         this.open();
     }
 

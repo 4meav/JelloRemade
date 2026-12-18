@@ -1,6 +1,11 @@
 package com.mentalfrostbyte.jello.atlas.data.store;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,9 +27,10 @@ public final class WorldMaps {
      * @param server a server (true) or a singleplayer world
      * @param bytes  everything in the folder
      * @param chunks explored chunks
-     * @param played when it was last played (ms since the epoch), 0 when unknown
+     * @param played    when it was last played (ms since the epoch), 0 when unknown
+     * @param snapshots its timeline snapshots
      */
-    public record Entry(Path dir, String name, boolean server, long bytes, int chunks, long played) {
+    public record Entry(Path dir, String name, boolean server, long bytes, int chunks, long played, int snapshots) {
         public double km2() {
             return this.chunks * 256.0 / 1.0E6;
         }
@@ -73,7 +79,26 @@ public final class WorldMaps {
         String name = world.name().isEmpty() ? nameOf(folder) : world.name();
         int chunks = world.chunks() >= 0 ? world.chunks() : count(dir);
         long played = world.played() > 0 ? world.played() : sizes[1];
-        return new Entry(dir, name, server, sizes[0], chunks, played);
+        return new Entry(dir, name, server, sizes[0], chunks, played, snapshots(dir));
+    }
+
+    /** The timeline's snapshots: its index, or beta 4's where that has more (not merged in yet). */
+    private static int snapshots(Path dir) {
+        return Math.max(count(dir.resolve("timeline").resolve("index.json"), true),
+                count(dir.resolve("snapshots").resolve("index.json"), false));
+    }
+
+    private static int count(Path index, boolean wrapped) {
+        if (!Files.isRegularFile(index)) {
+            return 0;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(Files.readString(index, StandardCharsets.UTF_8));
+            JsonArray list = wrapped ? root.getAsJsonObject().getAsJsonArray("snapshots") : root.getAsJsonArray();
+            return list == null ? 0 : list.size();
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
     }
 
     /** A readable name from a folder name: {@code server_play.example.net}, {@code local_New_World}. */

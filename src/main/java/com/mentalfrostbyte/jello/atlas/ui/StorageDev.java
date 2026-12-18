@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.data.store.IoScheduler;
 import com.mentalfrostbyte.jello.atlas.data.store.RegionFile;
 import com.mentalfrostbyte.jello.atlas.data.store.StoreManifest;
-import com.mentalfrostbyte.jello.atlas.data.store.StoreStats;
 import com.mentalfrostbyte.jello.atlas.data.store.V1Reader;
 import net.minecraft.client.Minecraft;
 import org.apache.logging.log4j.LogManager;
@@ -29,6 +28,8 @@ import java.util.zip.DeflaterOutputStream;
  */
 final class StorageDev {
     private static volatile boolean busy;
+    /** A marker write: null when none is queued, then false until the writer reaches it. */
+    private static volatile @org.jspecify.annotations.Nullable Boolean flushed;
     private static long waitSince;
 
     private StorageDev() {
@@ -57,20 +58,43 @@ final class StorageDev {
                 });
             }
             case "reopen" -> {
+                // reopen [old-only]: old-only leaves just beta 4's files, as a world that has never been moved over
                 if (busy) {
                     return false;
                 }
-                atlas.reopen();
+                TerrainStore store = atlas.store();
+                Path dir = store == null ? null : store.dir();
+                boolean oldOnly = a.length > 2 && a[2].equals("old-only");
+                atlas.reopen(() -> {
+                    if (oldOnly && dir != null) {
+                        dropNew(dir);
+                    }
+                });
             }
             case "wait" -> {
+                // until the old files have moved over and every write is done (at most 2 min)
                 TerrainStore store = atlas.store();
                 long now = System.currentTimeMillis();
                 if (waitSince == 0) {
                     waitSince = now;
                 }
-                if (now - waitSince < 60_000 && (busy || store == null || store.converting())) {
+                boolean late = now - waitSince >= 120_000;
+                if (now - waitSince < 1500) {
                     return false;
                 }
+                if (!late && (busy || store == null || store.converting())) {
+                    flushed = null;
+                    return false;
+                }
+                if (!late && !writesDone()) {
+                    return false;
+                }
+                flushed = null;
+                if (store != null) {
+                    store.refreshStats();
+                }
+                LogManager.getLogger("Jello").info("[atlas] storage wait: {} ms, converting={}", now - waitSince,
+                        store != null && store.converting());
                 waitSince = 0;
             }
             case "fake-world" -> fakeWorld(atlas, a[2], a[3].replace('_', ' '), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
@@ -83,6 +107,16 @@ final class StorageDev {
         return true;
     }
 
+    /** True once every write queued before the first call has run. */
+    private static boolean writesDone() {
+        if (flushed == null) {
+            flushed = false;
+            IoScheduler.write(() -> flushed = true);
+            return false;
+        }
+        return flushed;
+    }
+
     private static AtlasScreen screen(Minecraft mc) {
         if (mc.gui.screen() instanceof AtlasScreen screen) {
             return screen;
@@ -92,8 +126,15 @@ final class StorageDev {
 
     private static void makeOld(TerrainStore store) throws IOException {
         int maxBiome = 0;
-        for (StoreStats.Dimension d : store.stats().dimensions()) {
-            int[] b = store.bounds(d.id());
+        List<String> dims = new ArrayList<>();
+        try (DirectoryStream<Path> folders = Files.newDirectoryStream(store.dir(), Files::isDirectory)) {
+            for (Path folder : folders) {
+                dims.add(folder.getFileName().toString());
+            }
+        }
+        int regions = 0;
+        for (String id : dims) {
+            int[] b = store.bounds(id);
             if (b == null) {
                 continue;
             }
@@ -104,8 +145,8 @@ final class StorageDev {
                     for (int i = 0; i < 1024; i++) {
                         int cx = rx * 32 + (i & 31);
                         int cz = rz * 32 + (i >> 5);
-                        if (store.has(d.id(), cx, cz)) {
-                            chunks[i] = store.chunkWithSlices(d.id(), cx, cz);
+                        if (store.has(id, cx, cz)) {
+                            chunks[i] = store.chunkWithSlices(id, cx, cz);
                             any |= chunks[i] != null;
                         }
                     }
@@ -117,9 +158,10 @@ final class StorageDev {
                                 }
                             }
                         }
-                        Path file = V1Reader.file(store.dir().resolve(d.id()), rx, rz);
+                        Path file = V1Reader.file(store.dir().resolve(id), rx, rz);
                         writeV1(file, chunks);
                         Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + 60_000));
+                        regions++;
                     }
                 }
             }
@@ -129,6 +171,7 @@ final class StorageDev {
             names.add(store.biomeName(i));
         }
         Files.write(store.dir().resolve("biomes.txt"), names, StandardCharsets.UTF_8);
+        LogManager.getLogger("Jello").info("[atlas] storage make-old: {} old region files in {}", regions, dims);
     }
 
     /** Beta 4's region file: a presence bitmap, then every chunk in one deflate stream. */
@@ -158,7 +201,23 @@ final class StorageDev {
         }
     }
 
-    /** Another world's map for the list: the first {@code regions} files of this world's Overworld, played days ago. */
+    /** Removes the new-format files and {@code store.json}, keeping the old files and the timeline. */
+    private static void dropNew(Path dir) {
+        try (DirectoryStream<Path> dims = Files.newDirectoryStream(dir, Files::isDirectory)) {
+            for (Path dim : dims) {
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(dim, "r.*" + RegionFile.SUFFIX)) {
+                    for (Path file : files) {
+                        Files.delete(file);
+                    }
+                }
+            }
+            Files.deleteIfExists(dir.resolve(StoreManifest.FILE));
+        } catch (IOException e) {
+            LogManager.getLogger("Jello").warn("Atlas dev: could not remove the new files", e);
+        }
+    }
+
+    /** Another world's map for the list: the first {@code regions} files of this world's Overworld and its timeline, played days ago. */
     private static void fakeWorld(Atlas atlas, String folder, String name, int regions, int daysAgo) {
         TerrainStore store = atlas.store();
         if (store == null) {
@@ -186,6 +245,17 @@ final class StorageDev {
                                 chunks += Long.bitCount(b);
                             }
                         }
+                    }
+                }
+            }
+            Path timeline = store.dir().resolve("timeline");
+            if (Files.isDirectory(timeline)) {
+                Files.createDirectories(dir.resolve("timeline"));
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(timeline, Files::isRegularFile)) {
+                    for (Path file : files) {
+                        Files.copy(file, dir.resolve("timeline").resolve(file.getFileName().toString()),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        bytes += Files.size(file);
                     }
                 }
             }

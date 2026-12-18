@@ -464,7 +464,7 @@ final class StorageView extends View {
                 StoreStats s = this.stats();
                 this.ask(this.clearSheet(entry.name(), s.total(), s.km2(), this.snapshotCount(), null));
             } else {
-                this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), -1, entry.dir()));
+                this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), entry.snapshots(), entry.dir()));
             }
         }));
         items.add(new AtlasScreen.Item("folder", JelloText.t("atlas.storage.showFolder", "Show in folder"),
@@ -485,8 +485,8 @@ final class StorageView extends View {
     }
 
     private Sheet clearSheet(String name, long bytes, double km2, int snapshots, @Nullable Path other) {
-        String body = snapshots < 0
-                ? JelloText.t("atlas.storage.clearBodyOther", "Frees {0}: the explored map ({1}), its caves and its timeline.", size(bytes), SideParts.area(km2))
+        String body = snapshots <= 0
+                ? JelloText.t("atlas.storage.clearBodyNone", "Frees {0}: the explored map ({1}) and its caves.", size(bytes), SideParts.area(km2))
                 : snapshots == 1
                 ? JelloText.t("atlas.storage.clearBodyOne", "Frees {0}: the explored map ({1}), its caves and 1 timeline snapshot.", size(bytes), SideParts.area(km2))
                 : JelloText.t("atlas.storage.clearBody", "Frees {0}: the explored map ({1}), its caves and {2} timeline snapshots.",
@@ -563,7 +563,7 @@ final class StorageView extends View {
                 for (WorldMaps.Entry entry : this.worlds) {
                     if (entry.dir().getFileName().toString().equals(folder)) {
                         this.chosen = entry.dir();
-                        this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), -1, entry.dir()));
+                        this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), entry.snapshots(), entry.dir()));
                     }
                 }
             }
