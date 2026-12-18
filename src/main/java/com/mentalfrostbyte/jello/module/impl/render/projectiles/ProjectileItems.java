@@ -7,6 +7,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
@@ -17,6 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,6 +112,26 @@ public enum ProjectileItems {
         double motionX = -Mth.sin(yaw) * Mth.cos(pitch) * power;
         double motionY = -Mth.sin(pitch) * power;
         double motionZ = Mth.cos(yaw) * Mth.cos(pitch) * power;
+        return this.simulate(player, null, motionX, motionY, motionZ, points);
+    }
+
+    /**
+     * The rest of the flight of a projectile already in the air (Projectiles' "Others"), from its interpolated position
+     * and its velocity, with this type's gravity, drag and size. Its owner and itself are not hit.
+     */
+    public List<Vec3> trace(Projectile projectile) {
+        this.rayTraceResult = null;
+        this.hit = null;
+        this.traceX = WorldRender.lerpX(projectile);
+        this.traceY = WorldRender.lerpY(projectile);
+        this.traceZ = WorldRender.lerpZ(projectile);
+        Vec3 motion = projectile.getDeltaMovement();
+        return this.simulate(projectile, projectile.getOwner(), motion.x, motion.y, motion.z, new ArrayList<>());
+    }
+
+    /** Steps the flight from {@code traceX/Y/Z}; {@code ignore} and {@code owner} (may be null) are never hit. */
+    private List<Vec3> simulate(Entity ignore, @Nullable Entity owner, double motionX, double motionY, double motionZ, List<Vec3> points) {
+        Minecraft mc = Minecraft.getInstance();
         points.add(new Vec3(this.traceX, this.traceY, this.traceZ));
 
         int minY = mc.level.getMinY();
@@ -120,15 +142,15 @@ public enum ProjectileItems {
             AABB box = new AABB(this.traceX - this.size, this.traceY - this.size, this.traceZ - this.size,
                     this.traceX + this.size, this.traceY + this.size, this.traceZ + this.size)
                     .move(motionX, motionY, motionZ).inflate(1.0);
-            List<Entity> entities = mc.level.getEntities(player, box, EntitySelector.NO_SPECTATORS.and(entity ->
-                    entity.isPickable() && !EspTargets.isBot(entity)
+            List<Entity> entities = mc.level.getEntities(ignore, box, EntitySelector.NO_SPECTATORS.and(entity ->
+                    entity.isPickable() && entity != owner && !EspTargets.isBot(entity)
                             && entity.getBoundingBox().inflate(this.size).clip(start, end).isPresent()));
             if (!entities.isEmpty()) {
                 this.hit = entities.getLast();
                 break;
             }
 
-            BlockHitResult trace = mc.level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            BlockHitResult trace = mc.level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ignore));
             if (trace.getType() != HitResult.Type.MISS) {
                 this.rayTraceResult = trace;
                 this.traceX = trace.getLocation().x;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Jello
+GenericName=Minecraft launcher
+Comment=Play Minecraft with the Jello client
+Exec=jello-launcher
+Icon=jello
+Terminal=false
+Categories=Game;
+StartupWMClass=jello

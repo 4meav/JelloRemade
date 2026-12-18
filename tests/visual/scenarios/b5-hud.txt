@@ -1,0 +1,56 @@
+# Beta 5 HUD (lane b5-modules-a): Captions live from /playsound, then Charge Meter, Captions and Flight HUD in the
+# HUD editor (samples), beside boards 01 and 02 of beta5/modules. 1920x1080, GUI 2. The three are in Jello Legit too.
+mode legit
+enable Charge Meter
+enable Captions
+enable Flight HUD
+disable Charge Meter
+disable Captions
+disable Flight HUD
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 1000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /gamerule spawn_mobs false
+cmd /gamerule doMobSpawning false
+cmd /fill -24 65 -28 20 65 12 minecraft:grass_block
+cmd /fill -24 66 -28 20 74 12 minecraft:air
+cmd /tp @s 6.5 66 -7.5 90 4
+sleep-real 3000
+cmd /kill @e[type=!player]
+disable Replay
+clear-chat
+
+# captions: facing west, so north (-z) is on the right and south (+z) on the left
+cmd /gamerule send_command_feedback false
+enable Captions
+sleep-real 500
+cmd /playsound minecraft:ambient.cave ambient @s 6.5 66 -7.5
+sleep-real 300
+cmd /playsound minecraft:block.chest.open block @s 2.5 66 -7.5
+sleep-real 300
+cmd /playsound minecraft:entity.zombie.ambient hostile @s 6.5 66 -15
+sleep-real 300
+cmd /playsound minecraft:entity.arrow.shoot player @s 6.5 66 -1
+sleep-real 300
+cmd /playsound minecraft:entity.player.hurt player @s 6.5 66 -1.5
+sleep-real 300
+cmd /playsound minecraft:entity.experience_orb.pickup player @s 6.5 66 -7.5
+clear-chat
+run 100
+frames 2
+capture captions-live
+
+# the HUD editor: every element with nothing to show draws its sample
+enable Charge Meter
+enable Flight HUD
+sleep-real 3500
+ui6 editor
+run 1500
+frames 2
+capture b5-hud-editor
+quit

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.misc.hypixel.ChatTweaks;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.Component;
@@ -18,8 +19,12 @@ import java.util.Locale;
  * ({@code "<name> message"}), which is what the old filter parsed. Overlay (action bar) messages are never filtered.
  * <p>P1: timestamps, stacking repeated lines as "(x2)", coordinate links that add a waypoint (C6), via a
  * {@code ChatComponent.addMessage} mixin in {@code sigma.misc.mixins.json}.
+ * <p>Beta 5: Jello and Jello Legit have this filter as Chat's "Spam filter" ("ChatCleaner" is a legacy name of Chat
+ * there); this module is in Classic only. Both use the hooks and the word lists here.
  */
 public class ChatCleaner extends Module {
+	/** The setting's name here and in Chat. */
+	public static final String SPAM_FILTER = "Spam filter";
 	private static final String[] SPAM_KEYWORDS = {
 		"> ", "http://", "https://", "discord.gg", "www.", "ʳᵘˢʰᵉʳʰᵃᶜᵏ", "♿", "/ignore", "#TeamRusher",
 		"Default Message", "wwe", "future", "iknowimez", "lol get gud"
@@ -37,11 +42,12 @@ public class ChatCleaner extends Module {
 		// Upstream's description, typo included: the ClickGUI shows it.
 		super(ModuleCategory.MISC, "ChatCleaner", "Cleans chat in atempt to avoid spam on anarchy servers");
 		this.addLegacyName("BetterChat");
-		this.registerSetting(new BooleanSetting("Spam filter", "Hide common anarchy-server spam (the old ChatCleaner)", true));
+		this.registerSetting(new BooleanSetting(SPAM_FILTER, "Hide common anarchy-server spam (the old ChatCleaner)", true));
 		registerHooks();
 	}
 
-	private static synchronized void registerHooks() {
+	/** Registers the chat hooks once; ChatCleaner and Chat both call this. */
+	public static synchronized void registerHooks() {
 		if (hooksRegistered) {
 			return;
 		}
@@ -51,11 +57,18 @@ public class ChatCleaner extends Module {
 	}
 
 	private static boolean allow(Component message) {
-		ChatCleaner module = Client.getInstance().getModule(ChatCleaner.class);
-		if (module == null || !module.isEnabled() || !module.getBooleanValueFromSettingName("Spam filter")) {
+		return !filtering() || !isSpam(cleanChatMessage(message.getString()));
+	}
+
+	/** True while this module (Classic) or Chat (Jello, Jello Legit) is on with its spam filter on. */
+	private static boolean filtering() {
+		Client client = Client.getInstance();
+		ChatCleaner cleaner = client.getModule(ChatCleaner.class);
+		if (cleaner != null && cleaner.isEnabled() && cleaner.getBooleanValueFromSettingName(SPAM_FILTER)) {
 			return true;
 		}
-		return !isSpam(cleanChatMessage(message.getString()));
+		ChatTweaks chat = ChatTweaks.active();
+		return chat != null && chat.getBooleanValueFromSettingName(SPAM_FILTER);
 	}
 
 	/** Strips the sender prefix ("<name> " or "name: ") and lower-cases, as upstream. */

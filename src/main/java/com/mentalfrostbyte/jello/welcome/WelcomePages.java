@@ -620,8 +620,10 @@ final class WelcomePages {
         top = shortcut(ui, "Spotlight", "`".equals(spotlight) ? "Search anything. The key left of 1 (backtick)."
                 : "Search anything.", spotlight, unbound, x, top);
         top = shortcut(ui, "Atlas map", "Open the full-screen map.", bound(KeyManager.MAPS_SCREEN), unbound, x, top);
-        top = shortcut(ui, "Save replay", "Keep the last " + span(s.draft.bufferSeconds) + " of play.", saveKey(s),
-                unbound, x, top);
+        if (s.steps.contains(Step.REPLAY)) {
+            top = shortcut(ui, "Save replay", "Keep the last " + span(s.draft.bufferSeconds) + " of play.", saveKey(s),
+                    unbound, x, top);
+        }
         top = shortcut(ui, "HUD editor", "Move and resize your HUD.", null, "No key yet. Type .hud in chat.", x, top);
         top = shortcut(ui, "Jello settings", "Screens, notifications, visuals and About.", null,
                 "No key yet. Main menu, Jello Settings.", x, top);
@@ -629,7 +631,9 @@ final class WelcomePages {
         float middle = top + 24.0F;
         ui.textMiddle(WelcomeKit.title(), "Also handy", x, middle, 14.0F, WelcomeKit.color("ink"));
         float at = x + ui.textWidth(WelcomeKit.title(), "Also handy", 14.0F) + 22.0F;
-        at = handy(ui, NetworkEntry.friendsKeyLabel(), "Friends", at, middle);
+        if (s.steps.contains(Step.NETWORK)) {
+            at = handy(ui, NetworkEntry.friendsKeyLabel(), "Friends", at, middle);
+        }
         InputConstants.Key wheel = KeyMappingHelper.getBoundKeyOf(EmoteWheel.KEY);
         handy(ui, EmoteWheel.KEY.isUnbound() ? "" : wheel.getDisplayName().getString(), "Emote wheel", at, middle);
     }
@@ -674,11 +678,15 @@ final class WelcomePages {
         }
 
         lines.add(new Line(Step.HUD, "HUD", hudSummary(d), Ui6Icon.LAYERS));
-        lines.add(new Line(Step.NETWORK, "Jello Orbit", networkSummary(s), Ui6Icon.USERS));
-        lines.add(new Line(Step.REPLAY, "Instant replay", d.buffer
-                ? "On, last " + length(d.bufferSeconds) + ", " + ("match".equals(d.quality) ? "game size" : d.quality)
-                + ", saved with " + saveKey(s)
-                : "Off. Nothing is recorded.", null));
+        if (s.steps.contains(Step.NETWORK)) {
+            lines.add(new Line(Step.NETWORK, "Jello Orbit", networkSummary(s), Ui6Icon.USERS));
+        }
+        if (s.steps.contains(Step.REPLAY)) {
+            lines.add(new Line(Step.REPLAY, "Instant replay", d.buffer
+                    ? "On, last " + length(d.bufferSeconds) + ", " + ("match".equals(d.quality) ? "game size" : d.quality)
+                    + ", saved with " + saveKey(s)
+                    : "Off. Nothing is recorded.", null));
+        }
 
         float top = y + 76.0F;
         for (Line line : lines) {

@@ -1,0 +1,45 @@
+# Lane b5-settings: Jello Settings after its text moved to JelloText keys (English, so it must look as before),
+# and the main menu with Jello Orbit on. 1920x1080, guiScale 2:
+# bash tests/visual/new-client-run.sh tests/visual/scenarios/b5-settings.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture mainmenu-6
+screen settings
+run 800
+frames 2
+capture screens-6
+mouse 340 335
+click
+run 700
+mouse 0 0
+frames 2
+capture interface-6
+mouse 340 396
+click
+run 700
+mouse 0 0
+frames 2
+capture notifications-6
+mouse 340 457
+click
+run 700
+mouse 0 0
+frames 2
+capture performance-6
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture about-6
+ui6 style 5
+mouse 340 335
+click
+run 700
+mouse 0 0
+frames 3
+capture interface-5
+quit

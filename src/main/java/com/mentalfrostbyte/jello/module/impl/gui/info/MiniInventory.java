@@ -43,7 +43,7 @@ public class MiniInventory extends Module {
 
     /**
      * The grid, a movable HUD element. Its default place is just above the hotbar, under the crosshair. A small window
-     * (854 x 480, say) has no room there between the Break ring and the held item's name, so the grid moves beside the
+     * (854 x 480, say) has no room there between the Break ring and the action bar, so the grid moves beside the
      * hotbar, on the side away from the offhand slot, shrunk to fit; if even that is too small to read, it hides. Once
      * the user moves it in the HUD editor it stays where they put it, at full size.
      */
@@ -56,8 +56,11 @@ public class MiniInventory extends Module {
         private static final float ITEM = 18.0F;
         private static final float WIDTH = PAD * 2 + COLUMNS * SLOT + (COLUMNS - 1) * GAP;
         private static final float HEIGHT = PAD * 2 + ROWS * SLOT + (ROWS - 1) * GAP;
-        /** Vanilla draws the held item's name 59 GUI pixels above the bottom (survival); the hotbar is 182 wide. */
-        private static final int ITEM_NAME_GUI = 59;
+        /**
+         * Vanilla draws the action bar message from 72 GUI pixels above the bottom (its top; the held item's name is
+         * lower, at 59, in survival); the hotbar is 182 wide.
+         */
+        private static final int ACTION_BAR_GUI = 72;
         private static final int HOTBAR_HALF_GUI = 91;
         private static final int OFFHAND_GUI = 29;
         private static final float MARGIN = 8.0F;
@@ -110,8 +113,9 @@ public class MiniInventory extends Module {
             int screenW = HudState.width();
             int screenH = HudState.height();
 
-            // Above the hotbar, clear of the held item's name, as long as that keeps it below the Break ring.
-            int aboveHotbar = (int) Math.ceil(ITEM_NAME_GUI * gui) + 4;
+            // Above the hotbar, clear of the action bar and the held item's name, as long as that keeps it below the
+            // Break ring.
+            int aboveHotbar = (int) Math.ceil(ACTION_BAR_GUI * gui) + 4;
             float ringBottom = screenH / 2.0F + BreakRing.HALF_HEIGHT * s + 4.0F;
             if (screenH - aboveHotbar - HEIGHT * s >= ringBottom) {
                 return new Place(0, aboveHotbar, 1.0F, false);
@@ -129,7 +133,7 @@ public class MiniInventory extends Module {
 
         int heightAboveHotbar() {
             Place place = this.place();
-            int aboveHotbar = (int) Math.ceil(ITEM_NAME_GUI * HudState.guiScale()) + 4;
+            int aboveHotbar = (int) Math.ceil(ACTION_BAR_GUI * HudState.guiScale()) + 4;
             if (HudLayoutStore.getOverride(this.id()) != null || place.hidden() || place.offsetY() != aboveHotbar) {
                 return 0;
             }

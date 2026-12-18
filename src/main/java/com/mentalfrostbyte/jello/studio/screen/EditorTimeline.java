@@ -9,7 +9,6 @@ import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
-import com.mojang.blaze3d.platform.InputConstants;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -83,7 +82,7 @@ final class EditorTimeline {
 		ui.mid("Tracks", 14.0F, top + 15.0F, 12.0F, StudioStyle.darkFaint());
 		this.editor.iconButton(ui, "add-track", Icons.PLUS, LABELS - 40.0F, top + 1.0F, true, () -> this.addMenu = !this.addMenu);
 		ui.scroll("timeline", 0.0F, top, width, height, delta -> {
-			if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)) {
+			if (com.mentalfrostbyte.jello.util.client.Shortcuts.down()) { // Command on a Mac
 				float x = ui.pointerX();
 				double at = this.time(x);
 				this.pps = Math.max(8.0F, Math.min(240.0F, this.pps * (delta > 0 ? 1.2F : 1.0F / 1.2F)));

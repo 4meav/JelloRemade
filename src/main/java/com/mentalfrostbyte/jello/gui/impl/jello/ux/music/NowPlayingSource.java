@@ -88,10 +88,53 @@ public interface NowPlayingSource {
         }
     }
 
+    // ---- sources (beta 5: Jello Music and Spotify; see MusicSources) ----
+
+    /** "jello" (Jello Music, the YouTube player) or "spotify". */
+    default String id() {
+        return MusicSources.JELLO;
+    }
+
+    /** The source's name in the "Play from" menu. */
+    default String displayName() {
+        return "Jello Music";
+    }
+
+    /** False when the player may only look (Spotify without Premium, or a device Spotify won't let apps control). */
+    default boolean canControl() {
+        return true;
+    }
+
+    default boolean canSeek() {
+        return this.duration() > 0;
+    }
+
+    default boolean canSetVolume() {
+        return true;
+    }
+
+    /**
+     * True when the art follows Spotify's rules: drawn as it is (no scaling with the beat, no blur, no spectrum or
+     * glyph over it), with 4 px corners when small and 8 px when large.
+     */
+    default boolean strictArt() {
+        return false;
+    }
+
+    /** Whether the status pill shows this source now (Jello Music: while it plays). */
+    default boolean showInPill() {
+        return this.isPlaying();
+    }
+
     // ---- registry ----
 
     static NowPlayingSource get() {
         return Holder.source != null ? Holder.source : Holder.fallback();
+    }
+
+    /** What {@link #install} put in, or null for the MusicManager adapter. */
+    static NowPlayingSource installed() {
+        return Holder.source;
     }
 
     /** Installs a player adapter (the music lane's player); null restores the MusicManager adapter. */

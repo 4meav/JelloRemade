@@ -5,9 +5,6 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -23,6 +20,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * The server's sidebar scoreboard as Jello glass: the title centred over a divider, each "Label: value" row split
@@ -31,21 +29,26 @@ import java.util.Map;
  * <p>Opt-in and Legit-safe: it shows exactly the lines the server sends, in vanilla's order (15 at most). While it is
  * on, {@code mixin.combat.HudRestyleMixin} skips vanilla's sidebar; off, vanilla is untouched. Moves in the HUD editor;
  * the editor has no scale handle, so "Scale" is a setting.
+ * <p>Beta 5: the Jello style of the Scoreboard module ({@code render.tweaks.ScoreboardTweaks}), which owns the settings
+ * ({@value #KEEP_COLORS}, {@value #SCALE}); it was the "Scoreboard Restyle" module before.
  */
-public class ScoreboardRestyle extends Module {
-    static final String KEEP_COLORS = "Keep server colours";
-    static final String SCALE = "Scale";
+public final class ScoreboardRestyle {
+    public static final String KEEP_COLORS = "Keep server colours";
+    public static final String SCALE = "Scale";
 
-    public ScoreboardRestyle() {
-        super(ModuleCategory.GUI, "Scoreboard Restyle", "Draws the server's sidebar as Jello glass");
-        this.registerSetting(new BooleanSetting(KEEP_COLORS, "Keeps the server's text colours", true));
-        this.registerSetting(new NumberSetting<Float>(SCALE, "Size of the scoreboard", 1.0F, 0.5F, 2.0F, 0.05F));
+    private final Module module;
+    private final BooleanSupplier on;
+
+    /** Registers the board; {@code on} says when {@code module} (on) draws in this style. Call from its constructor. */
+    public ScoreboardRestyle(Module module, BooleanSupplier on) {
+        this.module = module;
+        this.on = on;
         HudRegistry.register(new Board(this));
     }
 
     /** True while the restyle replaces vanilla's sidebar. */
-    boolean replacesVanilla() {
-        return InfoStyle.live(this);
+    public boolean replacesVanilla() {
+        return InfoStyle.live(this.module) && this.on.getAsBoolean();
     }
 
     /** One row of the sidebar. {@code value} is empty for a row with no "label: value" split. */
@@ -110,7 +113,7 @@ public class ScoreboardRestyle extends Module {
         }
 
         private float scale() {
-            return InfoStyle.scale() * this.module.getNumberValueBySettingName(SCALE);
+            return InfoStyle.scale() * this.module.module.getNumberValueBySettingName(SCALE);
         }
 
         @Override
@@ -274,7 +277,7 @@ public class ScoreboardRestyle extends Module {
         }
 
         private void draw(Sidebar sidebar, float w, float h, float a) {
-            boolean keep = this.module.getBooleanValueFromSettingName(KEEP_COLORS);
+            boolean keep = this.module.module.getBooleanValueFromSettingName(KEEP_COLORS);
             InfoStyle.glass(0, 0, w, h, 10.0F, a);
             HudUx.clip(0, 0, w, h);
             try {

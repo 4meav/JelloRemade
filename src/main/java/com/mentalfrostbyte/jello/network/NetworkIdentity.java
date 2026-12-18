@@ -145,12 +145,58 @@ final class NetworkIdentity {
     }
 
     private static String deviceName() {
-        String name = System.getenv("COMPUTERNAME");
-        if (name == null || name.isBlank()) {
-            name = System.getenv("HOSTNAME");
-        }
+        return pickDeviceName(System.getenv("COMPUTERNAME"), System.getenv("HOSTNAME"), NetworkIdentity::systemName);
+    }
 
+    /**
+     * The first name that is there: Windows' computer name, the shell's host name, then the system's own name (a game
+     * started from the Mac Dock or a Linux menu has neither variable). Cut to 64 characters; "This PC" if none.
+     */
+    static String pickDeviceName(@Nullable String computerName, @Nullable String hostName, java.util.function.Supplier<@Nullable String> system) {
+        String name = computerName;
+        if (name == null || name.isBlank()) {
+            name = hostName;
+        }
+        if (name == null || name.isBlank()) {
+            name = system.get();
+        }
+        if (name != null) {
+            name = name.strip();
+            // "nova-laptop.local" reads better without the Bonjour suffix; "localhost" names nothing
+            if (name.endsWith(".local")) {
+                name = name.substring(0, name.length() - ".local".length());
+            }
+            if (name.equalsIgnoreCase("localhost")) {
+                name = null;
+            }
+        }
         return name == null || name.isBlank() ? "This PC" : name.substring(0, Math.min(64, name.length()));
+    }
+
+    /** The name the system gives itself: a Mac's Computer Name (as Finder shows it), else the host name. */
+    private static @Nullable String systemName() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        try {
+            if (os.startsWith("mac")) {
+                Process p = new ProcessBuilder("scutil", "--get", "ComputerName").redirectErrorStream(true).start();
+                if (p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) {
+                    String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+                    if (!out.isEmpty()) {
+                        return out;
+                    }
+                } else {
+                    p.destroy();
+                }
+            } else if (os.startsWith("linux")) {
+                Path kernel = Path.of("/proc/sys/kernel/hostname");
+                if (Files.isReadable(kernel)) {
+                    return Files.readString(kernel, StandardCharsets.UTF_8).strip();
+                }
+            }
+            return java.net.InetAddress.getLocalHost().getHostName();
+        } catch (IOException | InterruptedException | SecurityException e) {
+            return null;
+        }
     }
 
     /** {@code SHA-1("jello-network:" + nonce)} in hex. The client derives it itself, so it can never name a real server. */

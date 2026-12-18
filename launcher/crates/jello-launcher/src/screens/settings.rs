@@ -71,6 +71,21 @@ fn server_row(l: &Launcher) -> Row {
     }
 }
 
+/// The launcher's version and build (boards P4, P5); a copy that can't replace itself says why instead.
+fn launcher_row(l: &Launcher, button: Option<(&'static str, &'static str)>) -> Row {
+    use crate::selfbuild::{self, Blocked};
+    let build = selfbuild::shown();
+    let ver = crate::updater::short(&l.updates.current);
+    match selfbuild::shown_blocked() {
+        None => row("ver", "Jello Launcher", format!("{} · updates itself after a restart", build.platform_line()), Kind::Value(ver, button)),
+        Some(Blocked::Flatpak) => row("ver", "Jello Launcher", build.platform_line(), Kind::Value(ver, None)),
+        Some(b) => {
+            let (title, mv) = if build.os == "macos" { ("Jello can't update itself here", "Move to Applications") } else { ("Jello can't replace itself here", "Move into the Jello folder") };
+            Row { warn: true, ..row("ver", title, selfbuild::blocked_sentence(b, build.os), Kind::Value(ver, Some(("l-move", mv)))) }
+        }
+    }
+}
+
 /// "Last checked today at 09:12 · Launcher 6.0 beta 2 is ready".
 fn check_hint(l: &Launcher) -> String {
     use crate::updater::Phase;
@@ -181,7 +196,7 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
                 row("auto", "Update automatically", "Checks once a day and downloads quietly, for the launcher and the client. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
                 row("channel", "Channel", "Beta gets new versions earlier, for both the launcher and the client.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
                 row("checknow", "Check now", check_hint(l), Kind::Button("Check now")),
-                row("ver", "Jello Launcher", "Windows · updates itself after a restart", Kind::Value(short(&l.updates.current), lbtn)),
+                launcher_row(l, lbtn),
                 row("cver", "Jello client", client_hint, Kind::Value(client_value, None)),
                 row("addons", "Compatible add-ons", addons, Kind::Button("See list")),
                 row("whatsnew", "What's new", "Opens the notes of the newest client and launcher.", Kind::Button("Show what's new")),
@@ -294,6 +309,17 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         ("l-download", Change::Click) => {
             if let Some(r) = l.updates.newer().cloned() {
                 l.updates.download(r);
+            }
+            return;
+        }
+        ("l-move", Change::Click) => {
+            if l.snapshot {
+                return;
+            }
+            let r = crate::relocate::move_home(l.paths.root(), &crate::relocate::ShortcutDirs::from_env()).and_then(|next| crate::relocate::start_launcher(&next, None));
+            match r {
+                Ok(()) => l.storage.close_for_handover(),
+                Err(e) => l.show_toast(format!("Jello could not move ({e}).")),
             }
             return;
         }
