@@ -11,6 +11,7 @@ use crate::auth::App;
 use crate::cosmetics::PublicLoadout;
 use crate::error::ErrorCode;
 use crate::party::{Party, PartyInvite};
+use crate::ping::{PartyPing, PingSend};
 use crate::social::{Activity, Friend, FriendRequest, Message, Presence, PresenceState, ServerRef};
 use crate::sync::SyncItem;
 use crate::waypoint::{Folder, Waypoint};
@@ -34,6 +35,13 @@ pub struct Features {
     pub cosmetics: bool,
     pub waypoints: bool,
     pub positions: bool,
+    /// Look and ping (6.0 beta 5). Pings also need `positions`. Missing from an older server: on.
+    #[serde(default = "on")]
+    pub pings: bool,
+}
+
+fn on() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -97,8 +105,15 @@ pub enum ClientMessage {
     PartyEvent { event: ClientPartyEvent, ready: bool },
     #[serde(rename = "party.pos")]
     PartyPos(Position),
+    /// A ping, or an update of one of your live pings (same `id`).
     #[serde(rename = "ping")]
-    Ping(Position),
+    Ping(PingSend),
+    /// Takes back one of your pings, or all of them without an `id`.
+    #[serde(rename = "ping.clear")]
+    PingClear {
+        #[serde(default)]
+        id: Option<Uuid>,
+    },
     /// `None` stops a looping emote.
     #[serde(rename = "emote.play")]
     EmotePlay {
@@ -119,6 +134,7 @@ impl ClientMessage {
             ClientMessage::PartyEvent { .. } => "party.event",
             ClientMessage::PartyPos(_) => "party.pos",
             ClientMessage::Ping(_) => "ping",
+            ClientMessage::PingClear { .. } => "ping.clear",
             ClientMessage::EmotePlay { .. } => "emote.play",
             ClientMessage::WatchCosmetics { .. } => "watch.cosmetics",
         }
@@ -138,6 +154,9 @@ pub struct Ready {
     pub party: Option<Party>,
     pub invites: Vec<PartyInvite>,
     pub positions: Vec<MemberPosition>,
+    /// The party's live pings, yours included, for a late join or a reconnect.
+    #[serde(default)]
+    pub pings: Vec<PartyPing>,
     pub features: Features,
     pub server_time: Millis,
 }
@@ -234,7 +253,10 @@ pub enum ServerMessage {
     #[serde(rename = "party.pos_clear")]
     PartyPosClear { from: Uuid },
     #[serde(rename = "ping")]
-    Ping(MemberPosition),
+    Ping(Box<PartyPing>),
+    /// A ping ended early: taken back, replaced by a newer one, its target ended, or its sender left.
+    #[serde(rename = "ping.clear")]
+    PingClear { from: Uuid, id: Uuid },
     #[serde(rename = "emote.play")]
     EmotePlay { from: Uuid, emote: Option<String>, at: Millis },
     #[serde(rename = "cosmetics.update")]

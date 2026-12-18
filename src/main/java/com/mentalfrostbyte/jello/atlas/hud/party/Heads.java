@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 
 import java.awt.image.BufferedImage;
@@ -41,11 +41,11 @@ public final class Heads {
         PlayerInfo info = connection == null ? null : connection.getPlayerInfo(uuid);
         if (info != null) {
             Identifier skin = info.getSkin().body().texturePath();
-            AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
+            TextureHandle texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
             float[] xy = {x, y, x + size, y, x + size, y + size, x, y + size};
             // face (8,8)-(16,16) and hat (40,8)-(48,16) of the 64 x 64 skin
-            painter.image(texture.getTextureView(), HudTextures.nearest(), xy, quad(8, 8), 0xFFFFFFFF);
-            painter.image(texture.getTextureView(), HudTextures.nearest(), xy, quad(40, 8), 0xFFFFFFFF);
+            painter.image(texture.textureView(), HudTextures.nearest(), xy, quad(8, 8), 0xFFFFFFFF);
+            painter.image(texture.textureView(), HudTextures.nearest(), xy, quad(40, 8), 0xFFFFFFFF);
         } else {
             Ui6Texture face = STAND_INS.computeIfAbsent(uuid, Heads::standIn);
             if (face.view() != null) {
@@ -62,11 +62,11 @@ public final class Heads {
         PlayerInfo info = connection == null ? null : connection.getPlayerInfo(uuid);
         if (info != null) {
             Identifier skin = info.getSkin().body().texturePath();
-            AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
+            TextureHandle texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
             // face (8,8)-(16,16) and hat (40,8)-(48,16) of the 64 x 64 skin
-            canvas.texture(texture.getTextureView(), HudTextures.nearest(), 8 / 64.0F, 8 / 64.0F, 16 / 64.0F, 16 / 64.0F,
+            canvas.texture(texture.textureView(), HudTextures.nearest(), 8 / 64.0F, 8 / 64.0F, 16 / 64.0F, 16 / 64.0F,
                     x, y, size, size, radius, tint);
-            canvas.texture(texture.getTextureView(), HudTextures.nearest(), 40 / 64.0F, 8 / 64.0F, 48 / 64.0F, 16 / 64.0F,
+            canvas.texture(texture.textureView(), HudTextures.nearest(), 40 / 64.0F, 8 / 64.0F, 48 / 64.0F, 16 / 64.0F,
                     x, y, size, size, radius, tint);
         } else {
             Ui6Texture face = STAND_INS.computeIfAbsent(uuid, Heads::standIn);

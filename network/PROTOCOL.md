@@ -67,10 +67,11 @@ plain English and safe to show. Branch on `code`, not on `message`. Treat an unk
 ```json
 { "ok": true, "server_time": 1797300000000,
   "features": { "signups": true, "messages": true, "parties": true, "sync": true,
-                "cosmetics": true, "waypoints": true, "positions": true } }
+                "cosmetics": true, "waypoints": true, "positions": true, "pings": true } }
 ```
 
 `features` is the kill-switch state. A disabled feature answers `feature_disabled`; hide or grey it out.
+`pings` (6.0 beta 5) is missing from older servers: read it as `true`. A ping needs both `positions` and `pings`.
 `GET /healthz` (outside `/v1`) answers `200 ok` for monitoring.
 
 ## Sign-in
@@ -343,11 +344,12 @@ The server answers:
 { "type": "ready", "user": Me,
   "presence": [ { "uuid": "…", "presence": Presence } ],
   "party": Party, "invites": [PartyInvite],
-  "positions": [ PartyPos ],
+  "positions": [ PartyPos ], "pings": [ PartyPing ],
   "features": { … }, "server_time": ms }
 ```
 
-`presence` covers your friends; `positions` is the last position of each sharing party member. The connection
+`presence` covers your friends; `positions` is the last position of each sharing party member; `pings` is the
+party's live pings, yours included (6.0 beta 5; missing means none). The connection
 outlives the access token; it is closed if the session is revoked.
 
 **Heartbeat:** send `{ "type": "heartbeat" }` every 25 s; the server answers `{ "type": "heartbeat_ack" }` and
@@ -360,7 +362,8 @@ closes after 60 s of silence (a WebSocket ping frame counts as a sign of life to
 | `presence.set` | `state` (`online` or `in_game`), `activity`, `server`?, `dimension`?, `players`? | On change; 1 per 5 s (small bursts allowed) |
 | `party.event` | `event: "ready"`, `ready` | On change. Invite, join and leave use REST. |
 | `party.pos` | `dim`, `x`, `y`, `z` (numbers), `yaw`?, `server`? (string address) | 1 per s. Send only after a 2-block move or a dimension change, at most 1 per 2 s when still. |
-| `ping` | `dim`, `x`, `y`, `z`, `server`? | 1 per 2 s and 20 per minute |
+| `ping` | `id`?, `kind`?, `dim`, `x`, `y`, `z`, `server`?, `target`?, `far`? (see Pings) | New pings: 3 per 3 s and 20 per minute. Updates and On my way: 10 per 10 s |
+| `ping.clear` | `id`? (none: all of yours) | 10 per 10 s, shared with updates |
 | `emote.play` | `emote` (`null` stops a looping one) | 1 per 3 s; stops are counted apart |
 | `watch.cosmetics` | `uuids` (up to 64; **replaces** the previous list) | 1 per 5 s |
 
@@ -373,9 +376,10 @@ closes after 60 s of silence (a WebSocket ping frame counts as a sign of life to
 | `message.new` | `message` | To both players' clients |
 | `message.read` | `uuid` (who read), `up_to` | |
 | `party.event` | `event`: `invite` (`invite`), `invite_cancelled` (`party_id`, `uuid`), `join`, `leave`, `ready`, `updated`, `launch` (all with `party`, and `uuid` of who), `removed` (`party_id`: you are no longer in it) | |
-| `party.pos` | `from`, `dim`, `x`, `y`, `z`, `yaw`?, `server`?, `at` | Party members only, `mod` connections only. A member who stops sharing gets `party.pos_clear` `{ "from" }`. |
-| `ping` | `from`, `dim`, `x`, `y`, `z`, `server`?, `at` | Party members, `mod` connections only |
-| `emote.play` | `from`, `emote` (`null`: stop), `at` | To clients watching `from` |
+| `party.pos` | `from`, `dim`, `x`, `y`, `z`, `yaw`?, `server`?, `at` | Party members only, `mod` connections only. A member who stops sharing gets `party.pos_clear` `{ "from" }`. Never between members in a block. |
+| `ping` | `from`, `id`, `kind`, `dim`, `x`, `y`, `z`, `server`?, `target`?, `far`?, `at`, `expires_at` | The other party members, `mod` connections only. Also each live ping to a member who just joined. Never between members in a block. |
+| `ping.clear` | `from`, `id` | A ping ended early. The whole party, `mod` connections, the sender included, except members in a block with the sender. |
+| `emote.play` | `from`, `emote` (`null`: stop), `at` | To clients watching `from`, never past a block |
 | `cosmetics.update` | `players`: `{ "<uuid>": PublicLoadout or null }` | After `watch.cosmetics`, and when a watched player changes |
 | `waypoint.event` | `event`: `added` (`waypoint`), `removed` (`folder_id`, `waypoint_id`), `folder` (`folder`), `folder_removed` (`folder_id`) | |
 | `me.updated` | `user` | Settings changed on another client |
@@ -383,7 +387,53 @@ closes after 60 s of silence (a WebSocket ping frame counts as a sign of life to
 | `features` | `features` | A kill switch changed |
 | `error` | `code`, `message`, `for`? (the `type` you sent), `retry_after_ms`? | A message was refused |
 
-`PartyPos` in `ready.positions` is the `party.pos` shape without `type`.
+`PartyPos` in `ready.positions` is the `party.pos` shape without `type`; `PartyPing` in `ready.pings` is the
+`ping` shape without `type`.
+
+### Pings (look and ping, 6.0 beta 5)
+
+Additive to v1: every new field is optional on the way in, and a beta 2 client keeps working.
+
+```json
+{ "type": "ping", "id": "<uuid>", "kind": "danger",
+  "dim": "minecraft:overworld", "x": 412.5, "y": 71, "z": -88.5, "server": "play.example.net",
+  "target": { "what": "entity", "key": "minecraft:zombie", "entity": 4211 },
+  "far": true }
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Made by the client. The same id from the same sender updates that live ping (tap twice for Danger). Another member's id answers `conflict`. Missing: the server makes one. |
+| `kind` | `go`, `danger`, `loot`, `help`, `omw` (On my way) or `look`. Missing: `go`. Anything else answers `bad_request`. |
+| `target.what` | `block`, `entity`, `player`, `item`, `ping` (On my way) or `self` (Help) |
+| `target.key` | A registry id such as `minecraft:zombie`: `namespace:path`, lower case, digits, `_ . -` (and `/` in the path), at most 96 characters. Each client translates it. **A ping never carries free text.** |
+| `target.entity`, `target.uuid` | The entity id on the sender's server, or a player's uuid, for following it |
+| `target.count` | A dropped stack's size, 1 to 999 |
+| `target.ping` | On my way only: the id of the ping it joins. Dropped from other kinds. |
+| `far` | Past the sender's render distance (found on the Atlas map). `false` is not relayed. |
+
+**Lifetime** is set by the server from the kind: Go here 15 s, Look 10 s, Danger 8 s, Loot 30 s, Help 30 s. On
+my way lasts as long as the ping it joins (15 s alone). Clients show a ping for `expires_at - at` from when it
+arrives, so clock skew does not matter, and drop an On my way when the ping it joins ends.
+
+**Rules:**
+- In memory only, never written down. Up to **3 live pings per member**; a fourth replaces the sender's oldest,
+  and the party gets a `ping.clear` for it.
+- On my way: only another member's live ping (not an On my way), one per member per ping (`conflict` for a
+  second id). A gone target answers `not_found`.
+- A ping ends when it expires, when it is taken back, when its sender leaves the party, or when the party ends.
+  Ending a ping ends the On my way pings that joined it.
+- Refused while you appear offline (`forbidden`); allowed with `share_position` off, since a ping is a
+  deliberate act. Without a party: `not_found`.
+- **Blocks:** two members of one party where either blocked the other get nothing from each other: no `ping`,
+  `ping.clear`, `party.pos`, `party.pos_clear` or `emote.play`, in `ready` or live, and neither is told. An On my
+  way that joins a ping from past a block is not sent either, and joining such a ping answers `not_found` as if it
+  had ended. After an unblock, the live pings they may now see are sent once.
+- Needs the `positions` and `pings` switches (`feature_disabled`). Turning either off ends every live ping.
+- New pings are 3 per 3 s and 20 per minute. Updates, On my way and `ping.clear` share 10 per 10 s.
+
+A beta 2 client sends the old shape and gets Go here; it ignores `ping.clear` and the new fields, so it sees a
+plain "pinged here" and its markers time out on their own.
 
 **Close codes:** `4400` bad frame · `4401` bad or missing auth · `4403` session revoked, device removed, account
 deleted or banned · `4408` heartbeat timeout · `4429` flooding · `1001` server restarting.
@@ -401,6 +451,7 @@ deleted or banned · `4408` heartbeat timeout · `4429` flooding · `1001` serve
 | Reports | 10 per day |
 | Exports | 5 per day |
 | WebSocket | 20 frames per second, 8 KB per frame, 4 connections per user |
+| Pings | 3 live per member; new: 3 per 3 s and 20 per minute; updates, On my way and take-backs: 10 per 10 s |
 | Request body | 64 KB (blob uploads: their declared size) |
 | Sync storage | 50 MB per user |
 

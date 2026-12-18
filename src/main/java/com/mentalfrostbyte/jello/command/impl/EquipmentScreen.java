@@ -83,11 +83,12 @@ public class EquipmentScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         if (this.minecraft.level != null) {
             this.extractBlurredBackground(graphics);
         } else {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            super.extractBackground(graphics);
         }
     }
 
@@ -149,7 +150,8 @@ public class EquipmentScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         boolean loaded = this.targetLoaded();
         if (loaded) {
             this.snapshot();

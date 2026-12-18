@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * GL stencil in Sigma 2D frames, 1 bit as Sigma uses it ({@code RenderUtil.initStencilBuffer} writes shapes with color
@@ -238,10 +239,10 @@ final class GuiMasks {
                 }
 
                 try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                        .createRenderPass(() -> "Sigma GUI stencil mask", epoch.view, Optional.empty())) {
+                        .createRenderPass(() -> "Sigma GUI stencil mask", RenderPassLayouts.COLOR_ONLY, epoch.view, Optional.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     pass.setUniform("DynamicTransforms", transforms);
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(SigmaPipelines.GUI_MASK_WRITE));
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(SigmaPipelines.GUI_MASK_WRITE, pass.activeSubpass()));
                     pass.setVertexBuffer(0, info.vertexBuffer().slice());
                     pass.setIndexBuffer(info.indexBuffer(), info.indexType());
                     pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);

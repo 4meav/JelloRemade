@@ -29,6 +29,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 import java.awt.Color;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.mentalfrostbyte.compat.MouseCompat;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * Bottom-right toasts (C7). F3's Phase 0 facade (constants, copy-on-write list, {@code send} overloads) plus the
@@ -409,7 +411,7 @@ public class NotificationManager extends Manager {
             if (mc.level == null) {
                 // Menus (after leaving a world): toasts draw over the screen and take clicks, so the end-of-session
                 // card shows where you land. The in-world HUD pass does not run here.
-                ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
+                ScreenCompat.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
                     if (Minecraft.getInstance().level != null || this.notifications.isEmpty()) {
                         return;
                     }
@@ -432,7 +434,7 @@ public class NotificationManager extends Manager {
             }
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !this.click(sigmaX(mc), sigmaY(mc)));
-                ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
+                ScreenCompat.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
                     this.mouseX = sigmaX(mc);
                     this.mouseY = sigmaY(mc);
                 });
@@ -445,11 +447,11 @@ public class NotificationManager extends Manager {
     }
 
     private static int sigmaX(Minecraft mc) {
-        return (int) (mc.mouseHandler.xpos() * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+        return (int) (MouseCompat.xpos(mc.mouseHandler) * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
     }
 
     private static int sigmaY(Minecraft mc) {
-        return (int) (mc.mouseHandler.ypos() * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+        return (int) (MouseCompat.ypos(mc.mouseHandler) * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
     }
 
     public boolean isRenderingNotification() {

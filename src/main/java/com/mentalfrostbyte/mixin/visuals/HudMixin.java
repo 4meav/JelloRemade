@@ -2,7 +2,6 @@ package com.mentalfrostbyte.mixin.visuals;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.resources.Identifier;
@@ -18,14 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 public abstract class HudMixin {
     @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
-    private void sigma$noBossBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void sigma$noBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (VisualsHooks.noBossBar) {
             ci.cancel();
         }
     }
 
     @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
-    private void sigma$noScoreboard(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void sigma$noScoreboard(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (VisualsHooks.noScoreboard) {
             ci.cancel();
         }

@@ -55,7 +55,7 @@ public final class PerformanceMods implements ClientModInitializer {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
     private static final String STATE_FILE = "performance-mods.json";
 
-    /** Lithium's top-level option groups in 0.26.6, used when Lithium's own list cannot be read. */
+    /** Lithium's top-level option groups in 0.26.6 and 0.27.1, used when Lithium's own list cannot be read. */
     private static final List<String> LITHIUM_GROUPS = List.of("mixin.ai", "mixin.alloc", "mixin.block", "mixin.block_pattern_matching",
             "mixin.cached_hashcode", "mixin.chunk", "mixin.client_tick", "mixin.collections", "mixin.debug", "mixin.entity",
             "mixin.experimental", "mixin.gen", "mixin.math", "mixin.minimal_nonvanilla", "mixin.profiler", "mixin.shapes", "mixin.util",
@@ -68,12 +68,12 @@ public final class PerformanceMods implements ClientModInitializer {
 
     /** One bundled mod: its id, how the page names it, the version and authors bundled, and its off switch if any. */
     public enum Mod {
-        SODIUM("sodium", "Sodium", "0.9.4+mc26.3", "JellySquid", "Draws the world much faster", null),
-        LITHIUM("lithium", "Lithium", "0.26.6+mc26.3", "JellySquid, 2No2Name", "Faster game logic in singleplayer",
+        SODIUM("sodium", "Sodium", "0.9.4+mc26.4", "JellySquid", "Draws the world much faster", null),
+        LITHIUM("lithium", "Lithium", "0.27.1+mc26.4", "JellySquid, 2No2Name", "Faster game logic in singleplayer",
                 new PropertiesSwitch("lithium.properties", PerformanceMods::lithiumGroups)),
         FERRITECORE("ferritecore", "FerriteCore", "9.0.0", "malte0811", "Uses less memory",
                 new PropertiesSwitch("ferritecore.mixin.properties", () -> FERRITECORE_OPTIONS)),
-        IMMEDIATELYFAST("immediatelyfast", "ImmediatelyFast", "1.17.1+26.3", "RK_01", "Faster HUD, text and map drawing",
+        IMMEDIATELYFAST("immediatelyfast", "ImmediatelyFast", "1.18.0+26.4", "RK_01", "Faster HUD, text and map drawing",
                 new JsonSwitch("immediatelyfast.json", IMMEDIATELYFAST_FEATURES));
 
         public final String id;

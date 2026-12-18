@@ -14,7 +14,8 @@ public final class JelloButton extends Button {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         if (VanillaUi.six()) {
             VanillaUi.draw(graphics, c -> VanillaUi.button(c, this));
         } else {

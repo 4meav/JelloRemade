@@ -1,0 +1,158 @@
+package com.mentalfrostbyte.jello.ai.api;
+
+import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * What Jello AI is doing now: one immutable snapshot, cheap to read every frame (Hub boards 01 to 06, HUD boards 20
+ * to 26).
+ *
+ * @param phase        see {@link Phase}
+ * @param jobId        id of the running or just-finished job, 0 when idle
+ * @param job          the running (or, in {@link Phase#DONE}, finished) job; null when idle
+ * @param engine       engine of this job ("Jello AI 1.0", "Baritone 1.20.0", "Guide"); "" when idle
+ * @param stepKind     what {@code step} counts
+ * @param step         1-based: segment 2 of 4, branch 6 of 12, layer 5 of 12; 0 when unknown
+ * @param steps        total steps, 0 when unknown
+ * @param etaTicks     ticks to the goal or to the end of the job, -1 when unknown (mine until stopped, follow)
+ * @param distanceLeft blocks still to walk along the path, -1 when unknown
+ * @param toBreak      blocks the planned path still breaks
+ * @param toPlace      blocks the planned path still places
+ * @param startedAtMs  wall clock when the job started, 0 when idle
+ * @param message      last notable event ("Recalculating", "Planned 412 m in 0.04 s"), or null
+ * @param mining       counts while mining or clearing an area, else null
+ * @param supplies     inventory, tool, torches and food while a job runs that uses them, else null
+ * @param safetyStop   set in {@link Phase#SAFETY_STOP}
+ * @param stuck        set in {@link Phase#STUCK}
+ * @param finished     set in {@link Phase#DONE}: the record that went into history
+ * @param againstRules true while this job runs against this server's rules (Jello mode, after "Start anyway")
+ * @param choices      what the player can answer now ({@link JelloAi#choose}); empty unless SAFETY_STOP or STUCK
+ */
+public record AiStatus(
+        Phase phase,
+        long jobId,
+        @Nullable JobSpec job,
+        String engine,
+        StepKind stepKind,
+        int step,
+        int steps,
+        double etaTicks,
+        double distanceLeft,
+        int toBreak,
+        int toPlace,
+        long startedAtMs,
+        @Nullable String message,
+        @Nullable Mining mining,
+        @Nullable Supplies supplies,
+        @Nullable SafetyStop safetyStop,
+        @Nullable Stuck stuck,
+        @Nullable JobRecord finished,
+        boolean againstRules,
+        List<AiChoice> choices
+) {
+    public static final AiStatus IDLE = new AiStatus(Phase.IDLE, 0, null, "", StepKind.NONE, 0, 0, -1, -1, 0, 0, 0,
+            null, null, null, null, null, null, false, List.of());
+
+    public enum Phase {
+        IDLE,
+        /** First plan of a job, nothing to walk yet. */
+        PLANNING,
+        /** Walking, mining, following or exploring. */
+        RUNNING,
+        /** Paused by the player (N), by moving, or by taking damage. */
+        PAUSED,
+        /** Paused by the safety monitor; {@link #safetyStop()} says why and {@link #choices()} what to do. */
+        SAFETY_STOP,
+        /** Gave up after the retry ladder; {@link #stuck()} says why and {@link #choices()} what to do. */
+        STUCK,
+        /** Guide only: Jello AI plans and draws, the player walks (Jello Legit where rules ban bots). */
+        GUIDING,
+        /** Ended; {@link #finished()} holds the record until the next start or {@link JelloAi#dismiss()}. */
+        DONE
+    }
+
+    public enum StepKind {
+        NONE, SEGMENT, BRANCH, LAYER, TRIP
+    }
+
+    public boolean active() {
+        return this.phase != Phase.IDLE && this.phase != Phase.DONE;
+    }
+
+    /** Waiting for the player's answer. */
+    public boolean asking() {
+        return this.phase == Phase.SAFETY_STOP || this.phase == Phase.STUCK;
+    }
+
+    /**
+     * Mining or area counts.
+     *
+     * @param target        id of what the job counts ("minecraft:diamond"), or null for an area
+     * @param gained        items of {@code target} gained so far (area: blocks cleared)
+     * @param wanted        items wanted, 0 = until stopped (area: blocks in the box)
+     * @param alsoKept      other items kept on the way, by item id, in the order first found
+     * @param blocksBroken  every block broken in this job
+     * @param torchesPlaced torches placed
+     * @param toolSwaps     tool swaps
+     * @param safetyStops   safety stops so far in this job
+     * @param trips         stash trips
+     * @param y             Y level being worked, or Integer.MIN_VALUE when not fixed
+     */
+    public record Mining(@Nullable String target, int gained, int wanted, Map<String, Integer> alsoKept,
+                         int blocksBroken, int torchesPlaced, int toolSwaps, int safetyStops, int trips, int y) {
+    }
+
+    /**
+     * Supplies the job relies on.
+     *
+     * @param usedSlots        main inventory slots in use (of 36)
+     * @param totalSlots       36
+     * @param tool             item id of the tool in use, or null
+     * @param toolUsesLeft     durability left, -1 when unbreakable or none
+     * @param toolMaxUses      max durability, -1 when none
+     * @param nextTool         item id of the tool it swaps to at the floor, or null
+     * @param torches          torches carried
+     * @param food             item id of the food it eats, or null
+     * @param foodCount        how many of that food
+     * @param throwaway        item id of the block it bridges and seals with, or null
+     * @param throwawayCount   how many of those
+     */
+    public record Supplies(int usedSlots, int totalSlots, @Nullable String tool, int toolUsesLeft, int toolMaxUses,
+                           @Nullable String nextTool, int torches, @Nullable String food, int foodCount,
+                           @Nullable String throwaway, int throwawayCount) {
+    }
+
+    /**
+     * Why the safety monitor stopped (plan 3.6). The job is paused, never ended.
+     *
+     * @param reason what happened
+     * @param at     the block it is about (lava, the mob's position), or null
+     * @param detail short engine detail ("lava flowing into the tunnel"), or null; UI words the rest
+     */
+    public record SafetyStop(Reason reason, @Nullable BlockPos at, @Nullable String detail) {
+        public enum Reason {
+            LAVA, WATER, LOW_HEALTH, HOSTILE, CREEPER, FALL, DAMAGE, TOOL_WORN, INVENTORY_FULL, NO_FOOD
+        }
+    }
+
+    /**
+     * A job that gave up after the retry ladder.
+     *
+     * @param reason    the last failure, for the Hub line ("There is no way in without breaking blocks")
+     * @param walkOnly  the trip forbade breaking and placing (offer {@link AiChoice#ALLOW_BREAKING})
+     * @param tried     the ladder steps tried, in order
+     * @param at        where it gave up (drawn red), or null
+     * @param remaining straight-line blocks to the goal, -1 when unknown
+     */
+    public record Stuck(String reason, boolean walkOnly, List<Attempt> tried, @Nullable BlockPos at, double remaining) {
+        /** One retry: {@code value} is the radius for WIDER, the wait in seconds for AGAIN, else 0. */
+        public record Attempt(Kind kind, int value) {
+            public enum Kind {
+                AGAIN, WIDER, COLUMN, BREAKING, OTHER_WAY
+            }
+        }
+    }
+}
