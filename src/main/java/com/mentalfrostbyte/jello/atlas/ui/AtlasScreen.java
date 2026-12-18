@@ -529,6 +529,7 @@ public final class AtlasScreen extends Screen {
         p.rect(paneX - 1, cardY, 1, cardH, Style.divider());
 
         this.drawRename(p);
+        AtlasPings.card(this, p); // the open Orbit ping's card (b5-orbit)
         this.drawMenu(p);
         this.drawToast(p, cardX + cardW / 2, cardY + cardH - 22);
         p.pop();

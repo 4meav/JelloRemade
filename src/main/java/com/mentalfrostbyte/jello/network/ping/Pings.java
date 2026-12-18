@@ -156,6 +156,26 @@ public final class Pings {
         omw(mc, joined);
     }
 
+    /** The Atlas's On my way: as a tap on a party member's ping, never taking back the player's own. */
+    public static void onMyWay(UUID id) {
+        Minecraft mc = Minecraft.getInstance();
+        PartyPing on = NetworkClient.get().pingBook().get(id);
+        if (on != null && !mine(on) && mc.player != null && route().any()) {
+            onPing(mc, on);
+        }
+    }
+
+    /** The Atlas's Clear mine: takes back every ping of the player's. */
+    public static void clearMine() {
+        NetworkClient client = NetworkClient.get();
+        for (PartyPing ping : client.pingBook().live(System.currentTimeMillis())) {
+            if (mine(ping)) {
+                client.removePing(ping.id());
+            }
+        }
+        lastSent = null;
+    }
+
     /** The second tap: the ping just sent becomes Danger (the same ping, so everyone's marker changes). */
     private static void doubleTap(Minecraft mc) {
         NetworkClient client = NetworkClient.get();

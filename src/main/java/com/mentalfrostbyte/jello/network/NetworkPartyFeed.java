@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ping.PingAim;
 import com.mentalfrostbyte.jello.network.ping.PingColors;
 import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingOptions;
 import com.mentalfrostbyte.jello.network.ping.PingText;
 import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
@@ -218,6 +219,60 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
     public @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension) {
         PartyPing sent = NetworkClient.get().ping(pos, dimension.identifier().toString());
         return sent == null ? null : ping(sent);
+    }
+
+    @Override
+    public @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension, String kind) {
+        PartyPing sent = Pings.placeAt(pos, dimension.identifier().toString(), PingKind.byWire(kind));
+        return sent == null ? null : ping(sent);
+    }
+
+    @Override
+    public List<LivePing> livePings() {
+        NetworkClient client = NetworkClient.get();
+        long now = System.currentTimeMillis();
+        List<PartyPing> visible = Pings.visible();
+        List<LivePing> out = new ArrayList<>();
+        for (PartyPing ping : visible) {
+            if (dimension(ping.dimension()) == null) {
+                continue;
+            }
+            List<UUID> going = new ArrayList<>();
+            boolean me = false;
+            for (PartyPing omw : client.pingBook().onTheWay(ping.id(), now)) {
+                if (client.isMe(omw.from()) || omw.local()) {
+                    me = true;
+                } else if (!going.contains(omw.from())) {
+                    going.add(omw.from());
+                }
+            }
+            out.add(new LivePing(ping(ping), ping.kind().wire(), ping.kind().label(), PingText.title(ping),
+                    PingColors.of(ping.from()), going, me, ping.joins(), Avatars.image(ping.from())));
+        }
+        return out;
+    }
+
+    @Override
+    public int pingColor() {
+        NetModels.UserRef me = NetworkClient.get().me();
+        Minecraft mc = Minecraft.getInstance();
+        UUID id = me != null ? me.uuid() : mc.player != null ? mc.player.getUUID() : null;
+        return id == null ? PingColors.of(List.of(), new UUID(0, 0), PingOptions.colourBlind()) : PingColors.of(id);
+    }
+
+    @Override
+    public @Nullable String pingKey() {
+        return Pings.keyLabel();
+    }
+
+    @Override
+    public void onMyWay(UUID id) {
+        Pings.onMyWay(id);
+    }
+
+    @Override
+    public void clearMine() {
+        Pings.clearMine();
     }
 
     @Override
