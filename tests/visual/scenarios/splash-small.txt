@@ -1,0 +1,16 @@
+# The mode-select screen in a small window (lane b5-splash, beta5/splash board A5), ViaFabric on:
+# CAPTURE_GRADLE_ARGS=-PwithViaFabric tests/visual/new-client-run.sh tests/visual/scenarios/splash-small.txt 854 480 1 <out>
+ui6 style 6
+mouse 427 470
+run 1600
+frames 3
+capture 01_small_first_launch
+mouse 560 345
+frames 4
+capture 02_small_hover_jello
+mouse 427 470
+key 263
+frames 3
+capture 03_small_keyboard_legit
+log splash-small: done
+quit
