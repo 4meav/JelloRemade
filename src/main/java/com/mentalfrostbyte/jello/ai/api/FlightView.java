@@ -30,11 +30,14 @@ import java.util.List;
  * @param rocketsNeeded       about how many rockets the rest of the trip takes
  * @param elytraSeconds       seconds of gliding the worn elytra has left (a spare it will swap in counts)
  * @param elytraSecondsNeeded about how many seconds of gliding the rest of the trip takes
+ * @param roughRocketPoints   about where the rest of the trip's rockets go off, nearest first: rough, see
+ *                            {@link RoughRocketPoint}; laid out again when the flight replans (a new spot, a new cruise
+ *                            height, climb to cruise to descent), and the ones passed drop off. Empty when it needs none
  */
 public record FlightView(Phase phase, Note note, double targetX, double targetZ, String label, @Nullable Landing landing,
                          Course course, int cruiseY, int highestAhead, int loadedAhead, Profile profile, double distanceLeft,
                          int etaSeconds, int rockets, int rocketsKept, int rocketsNeeded, int elytraSeconds,
-                         int elytraSecondsNeeded) {
+                         int elytraSecondsNeeded, List<RoughRocketPoint> roughRocketPoints) {
     /** A height or column that isn't known: its chunk isn't loaded on this client. */
     public static final int UNKNOWN = Integer.MIN_VALUE;
     /** A column with no ground at all (the End's void). */
@@ -44,6 +47,19 @@ public record FlightView(Phase phase, Note note, double targetX, double targetZ,
     public static final FlightView NONE = new FlightView(Phase.IDLE, Note.NONE, 0.0, 0.0, "", null,
             new Course(Course.Shape.STRAIGHT, 0.0, 0.0, 0.0, 0.0, 0.0), UNKNOWN, UNKNOWN, 0,
             new Profile(0.0, 0.0, 0.0, 0.0, 1, List.of()), 0.0, 0, 0, 0, 0, 0, 0);
+
+    public FlightView {
+        roughRocketPoints = List.copyOf(roughRocketPoints);
+    }
+
+    /** The view without {@link #roughRocketPoints} (empty), as before they were added. */
+    public FlightView(Phase phase, Note note, double targetX, double targetZ, String label, @Nullable Landing landing,
+                      Course course, int cruiseY, int highestAhead, int loadedAhead, Profile profile, double distanceLeft,
+                      int etaSeconds, int rockets, int rocketsKept, int rocketsNeeded, int elytraSeconds,
+                      int elytraSecondsNeeded) {
+        this(phase, note, targetX, targetZ, label, landing, course, cruiseY, highestAhead, loadedAhead, profile,
+                distanceLeft, etaSeconds, rockets, rocketsKept, rocketsNeeded, elytraSeconds, elytraSecondsNeeded, List.of());
+    }
 
     public boolean flying() {
         return this.phase != Phase.IDLE;
@@ -116,6 +132,22 @@ public record FlightView(Phase phase, Note note, double targetX, double targetZ,
             SPIRAL,
             CIRCLE
         }
+    }
+
+    /**
+     * About here a rocket goes off: rough, never an exact place it will fire. The pilot fires as it goes (when it sinks
+     * below its cruise height or slows down), so the real places wander from these; draw them as approximate marks.
+     * Worked out from the same numbers as the rocket count, one point per rocket: the climb's rockets at the start,
+     * about one a climb of 30 blocks, then the rest along the cruise, about one every 300 blocks (closer together when
+     * the count needs it), none on the glide down to the spot. Points lie on the straight line from the player towards
+     * the destination ({@link Course#toX()}/{@link Course#toZ()}, or the place for a {@link FlightEstimate}).
+     *
+     * @param x     block x, about
+     * @param z     block z, about
+     * @param along horizontal blocks from the player along that line, so it can go on a side view next to
+     *              {@link Profile} ({@code along / step} is the column)
+     */
+    public record RoughRocketPoint(double x, double z, double along) {
     }
 
     /**
