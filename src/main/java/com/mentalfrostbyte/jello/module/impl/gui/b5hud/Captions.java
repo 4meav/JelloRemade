@@ -295,12 +295,14 @@ public class Captions extends Module {
         }
     }
 
-    private static final List<Shown> SAMPLE = List.of(
-            new Shown("Arrow shot", Kind.COMBAT, Side.LEFT, 225, 9, 1.0F),
-            new Shown("End crystal hums", Kind.COMBAT, Side.RIGHT, 90, 14, 1.0F),
-            new Shown("Footsteps", Kind.PLAYERS, Side.LEFT, 180, 3, 1.0F),
-            new Shown("Chest opens", Kind.BLOCKS, Side.RIGHT, 45, 6, 0.75F),
-            new Shown("Water flows", Kind.AMBIENT, Side.LEFT, 270, 11, 0.5F));
+    private static List<Shown> sample() {
+        return List.of(
+            new Shown(JelloText.t("modtext.captions.sampleArrow", "Arrow shot"), Kind.COMBAT, Side.LEFT, 225, 9, 1.0F),
+            new Shown(JelloText.t("modtext.captions.sampleCrystal", "End crystal hums"), Kind.COMBAT, Side.RIGHT, 90, 14, 1.0F),
+            new Shown(JelloText.t("modtext.captions.sampleFootsteps", "Footsteps"), Kind.PLAYERS, Side.LEFT, 180, 3, 1.0F),
+            new Shown(JelloText.t("modtext.captions.sampleChest", "Chest opens"), Kind.BLOCKS, Side.RIGHT, 45, 6, 0.75F),
+            new Shown(JelloText.t("modtext.captions.sampleWater", "Water flows"), Kind.AMBIENT, Side.LEFT, 270, 11, 0.5F));
+    }
 
     /** The panel at the bottom right: a header, then one row per caption. */
     private static final class Panel implements SigmaHudElement {
@@ -353,7 +355,7 @@ public class Captions extends Module {
         @Override
         public Size size() {
             List<Shown> shown = this.owner.shown();
-            return new Size(WIDTH, height(Math.max(1, shown.isEmpty() ? SAMPLE.size() : shown.size())));
+            return new Size(WIDTH, height(Math.max(1, shown.isEmpty() ? sample().size() : shown.size())));
         }
 
         @Override
@@ -361,7 +363,7 @@ public class Captions extends Module {
             List<Shown> shown = this.owner.shown();
             if (shown.isEmpty()) {
                 if (LegitHud.editing()) {
-                    this.draw(SAMPLE);
+                    this.draw(sample());
                 }
                 return;
             }
@@ -370,7 +372,7 @@ public class Captions extends Module {
 
         @Override
         public void renderPreview(float partialTicks) {
-            this.draw(SAMPLE);
+            this.draw(sample());
         }
 
         private void draw(List<Shown> shown) {

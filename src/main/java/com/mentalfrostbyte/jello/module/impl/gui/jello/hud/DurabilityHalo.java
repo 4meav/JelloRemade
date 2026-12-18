@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -64,7 +65,7 @@ public class DurabilityHalo extends Module {
     /** "Pickaxe" for a Diamond Pickaxe: the last word of the held item's name. */
     private static String heldLabel(boolean preview) {
         if (preview) {
-            return "Pickaxe";
+            return JelloText.t("modtext.durabilityhalo.samplePickaxe", "Pickaxe");
         }
         Player player = Minecraft.getInstance().player;
         String name = player == null ? "" : player.getMainHandItem().getHoverName().getString().trim();

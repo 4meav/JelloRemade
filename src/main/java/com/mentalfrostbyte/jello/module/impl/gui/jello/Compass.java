@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.render.AiTripStrip;
 import com.mentalfrostbyte.jello.atlas.hud.CompassMarks;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -164,14 +165,14 @@ public class Compass extends Module {
     /** The label of a heading on the strip: a compass point at the eighths, otherwise the number (0 is south). */
     private static String direction(int heading) {
         return switch (heading) {
-            case 0 -> "S";
-            case 45 -> "SW";
-            case 90 -> "W";
-            case 135 -> "NW";
-            case 180 -> "N";
-            case 225 -> "NE";
-            case 270 -> "E";
-            case 315 -> "SE";
+            case 0 -> JelloText.t("modtext.compass.south", "S");
+            case 45 -> JelloText.t("modtext.compass.southwest", "SW");
+            case 90 -> JelloText.t("modtext.compass.west", "W");
+            case 135 -> JelloText.t("modtext.compass.northwest", "NW");
+            case 180 -> JelloText.t("modtext.compass.north", "N");
+            case 225 -> JelloText.t("modtext.compass.northeast", "NE");
+            case 270 -> JelloText.t("modtext.compass.east", "E");
+            case 315 -> JelloText.t("modtext.compass.southeast", "SE");
             default -> Integer.toString(heading);
         };
     }

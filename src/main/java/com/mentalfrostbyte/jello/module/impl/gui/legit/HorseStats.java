@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.legit;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
@@ -143,13 +144,13 @@ public class HorseStats extends Module {
         if (this.getBooleanValueFromSettingName(SPEED)) {
             boolean kmh = "km/h".equals(this.getStringSettingValueByName(UNIT));
             double speed = kmh ? stats.speed() * 3.6 : stats.speed();
-            cells.add(new Cell("Speed", one(speed), kmh ? "km/h" : "blocks/s", (float) (stats.speed() / BEST_SPEED), false));
+            cells.add(new Cell(JelloText.t("modtext.horsestats.speed", "Speed"), one(speed), kmh ? "km/h" : JelloText.t("modtext.horsestats.blocksPerSecond", "blocks/s"), (float) (stats.speed() / BEST_SPEED), false));
         }
         if (this.getBooleanValueFromSettingName(JUMP) && stats.jump() >= 0.0) {
-            cells.add(new Cell("Jump", one(stats.jump()), "blocks", (float) (stats.jump() / BEST_JUMP), false));
+            cells.add(new Cell(JelloText.t("modtext.horsestats.jump", "Jump"), one(stats.jump()), JelloText.t("modtext.horsestats.blocks", "blocks"), (float) (stats.jump() / BEST_JUMP), false));
         }
         if (this.getBooleanValueFromSettingName(HEALTH)) {
-            cells.add(new Cell("Health", one(stats.health() / 2.0F), "", stats.health() / BEST_HEALTH, true));
+            cells.add(new Cell(JelloText.t("modtext.horsestats.health", "Health"), one(stats.health() / 2.0F), "", stats.health() / BEST_HEALTH, true));
         }
         return cells;
     }
@@ -159,7 +160,9 @@ public class HorseStats extends Module {
         return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
-    private static final Stats SAMPLE = new Stats("Horse", 11.2, 4.1, 27.0F);
+    private static Stats sample() {
+        return new Stats(JelloText.t("modtext.horsestats.sampleHorse", "Horse"), 11.2, 4.1, 27.0F);
+    }
 
     private static final class Card extends BoxElement<Stats> {
         private final HorseStats owner;
@@ -187,7 +190,7 @@ public class HorseStats extends Module {
 
         @Override
         protected Stats sample() {
-            return SAMPLE;
+            return sample();
         }
 
         private int rowHeight() {
@@ -247,7 +250,7 @@ public class HorseStats extends Module {
 
         @Override
         public String displayName() {
-            return "Horse Stats (riding)";
+            return JelloText.t("modtext.horsestats.ridingName", "{0} (riding)", "Horse Stats");
         }
 
         @Override
@@ -268,7 +271,7 @@ public class HorseStats extends Module {
 
         @Override
         protected Stats sample() {
-            return SAMPLE;
+            return sample();
         }
 
         private int contentWidth(List<Cell> cells) {

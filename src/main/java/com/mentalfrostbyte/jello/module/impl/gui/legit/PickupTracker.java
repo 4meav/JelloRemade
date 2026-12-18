@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.legit;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -245,8 +246,8 @@ public class PickupTracker extends Module {
         @Override
         protected List<Row> sample() {
             return List.of(
-                    new Row(new ItemStack(net.minecraft.world.item.Items.DIAMOND), "+1", GAIN, "Diamond", "3", 1.0F),
-                    new Row(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE), "+12", GAIN, "Cobblestone", "64", 1.0F));
+                    new Row(new ItemStack(net.minecraft.world.item.Items.DIAMOND), "+1", GAIN, JelloText.t("modtext.pickuptracker.sampleDiamond", "Diamond"), "3", 1.0F),
+                    new Row(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE), "+12", GAIN, JelloText.t("modtext.pickuptracker.sampleCobblestone", "Cobblestone"), "64", 1.0F));
         }
 
         @Override

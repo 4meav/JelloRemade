@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -62,7 +63,7 @@ public class Coords extends Module {
             return null;
         }
         double factor = nether ? 8.0 : 0.125;
-        return (nether ? "Overworld  " : "Nether  ")
+        return (nether ? JelloText.t("modtext.coords.overworld", "Overworld  ") : JelloText.t("modtext.coords.nether", "Nether  "))
                 + this.position(mc.player.getX() * factor, mc.player.getY(), mc.player.getZ() * factor);
     }
 

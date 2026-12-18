@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.visx;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -42,10 +43,10 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
         if (!this.active() || (pop.self() && !this.self.getCurrentValue())) {
             return;
         }
-        String name = pop.self() ? "You" : pop.name();
-        String totems = pop.count() + (pop.count() == 1 ? " totem" : " totems");
-        this.report(pop.name(), name + " popped " + totems,
-                "§f" + name + " §7popped §f" + totems, pop.self());
+        String name = pop.self() ? JelloText.t("modtext.totempopnotify.you", "You") : pop.name();
+        String totems = pop.count() == 1 ? JelloText.t("modtext.totempopnotify.totemOne", "{0} totem", pop.count()) : JelloText.t("modtext.totempopnotify.totemMany", "{0} totems", pop.count());
+        this.report(pop.name(), JelloText.t("modtext.totempopnotify.popped", "{0} popped {1}", name, totems),
+                JelloText.t("modtext.totempopnotify.poppedChat", "§f{0} §7popped §f{1}", name, totems), pop.self());
     }
 
     @Override
@@ -53,10 +54,10 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
         if (!this.active() || !this.deaths.getCurrentValue() || (self && !this.self.getCurrentValue())) {
             return;
         }
-        String who = self ? "You" : name;
-        String totems = pops + (pops == 1 ? " totem" : " totems");
-        this.report(name, who + " died after popping " + totems,
-                "§f" + who + " §7died after popping §f" + totems, true);
+        String who = self ? JelloText.t("modtext.totempopnotify.you", "You") : name;
+        String totems = pops == 1 ? JelloText.t("modtext.totempopnotify.totemOne", "{0} totem", pops) : JelloText.t("modtext.totempopnotify.totemMany", "{0} totems", pops);
+        this.report(name, JelloText.t("modtext.totempopnotify.died", "{0} died after popping {1}", who, totems),
+                JelloText.t("modtext.totempopnotify.diedChat", "§f{0} §7died after popping §f{1}", who, totems), true);
     }
 
     /** Enabled, and the registered instance (a client-mode switch makes new module instances). */

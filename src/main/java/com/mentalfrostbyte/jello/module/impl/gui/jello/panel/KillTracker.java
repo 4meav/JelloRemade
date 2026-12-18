@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -140,21 +141,21 @@ public final class KillTracker {
     /** "death.attack.outOfWorld" reads as "void", "death.fell.accident.generic" as "fall". */
     private static String cause(String key) {
         if (key.contains("outOfWorld")) {
-            return "void";
+            return JelloText.t("modtext.killfeed.causeVoid", "void");
         }
         if (key.contains("fell") || key.contains("fall")) {
-            return "fall";
+            return JelloText.t("modtext.killfeed.causeFall", "fall");
         }
         if (key.contains("lava")) {
-            return "lava";
+            return JelloText.t("modtext.killfeed.causeLava", "lava");
         }
         if (key.contains("Fire") || key.contains("onFire") || key.contains("inFire")) {
-            return "fire";
+            return JelloText.t("modtext.killfeed.causeFire", "fire");
         }
         if (key.contains("drown")) {
-            return "water";
+            return JelloText.t("modtext.killfeed.causeWater", "water");
         }
-        return key.contains("explosion") ? "blast" : "died";
+        return key.contains("explosion") ? JelloText.t("modtext.killfeed.causeBlast", "blast") : JelloText.t("modtext.killfeed.causeDied", "died");
     }
 
     private ItemStack weaponOf(String killer, String kind) {
@@ -189,7 +190,7 @@ public final class KillTracker {
         Hit hit = this.hits.get(victim);
         Entity attacker = hit == null || mc.level == null || System.currentTimeMillis() - hit.at() > HIT_MILLIS
                 ? null : mc.level.getEntity(hit.attacker());
-        return attacker == null || attacker.getId() == victim ? "died" : attacker.getScoreboardName();
+        return attacker == null || attacker.getId() == victim ? JelloText.t("modtext.killfeed.causeDied", "died") : attacker.getScoreboardName();
     }
 
     private void record(String killer, ItemStack weapon, String victim) {

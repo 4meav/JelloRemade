@@ -238,7 +238,7 @@ public class FlightHud extends Module {
 
         @Override
         public void renderPreview(float partialTicks) {
-            this.draw(1.0F, -8.0F, 0.0F, -3.5F, "38.4", "blocks/s · 138 km/h", 2.0, 142, 63, 9.6);
+            this.draw(1.0F, -8.0F, 0.0F, -3.5F, "38.4", JelloText.t("b5hud.flight.bps", "blocks/s") + " · 138 km/h", 2.0, 142, 63, 9.6);
         }
 
         private void draw(float alpha, float viewUp, float headingYaw, float headingUp, String speed, String speedLine,
@@ -346,7 +346,7 @@ public class FlightHud extends Module {
 
         @Override
         public String displayName() {
-            return "Flight HUD (gear)";
+            return JelloText.t("modtext.flighthud.gearName", "{0} (gear)", "Flight HUD");
         }
 
         @Override

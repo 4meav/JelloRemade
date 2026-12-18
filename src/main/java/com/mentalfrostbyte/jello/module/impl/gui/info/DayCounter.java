@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -20,7 +21,7 @@ public class DayCounter extends Module {
     public DayCounter() {
         super(ModuleCategory.GUI, "Day Counter", "Shows which day it is in the world");
         HudRegistry.register(new InfoText(this, "sigma.daycounter", null, () -> 0, () -> 0, 20, 20, false, DayCounter::line,
-                () -> InfoText.Line.of("Day 142", null)));
+                () -> InfoText.Line.of(JelloText.t("modtext.daycounter.day", "Day {0}", 142), null)));
     }
 
     private static InfoText.Line line() {
@@ -34,6 +35,6 @@ public class DayCounter extends Module {
         }
         Timeline timeline = day.get().value();
         boolean stopped = level.clockManager().getInstance(timeline.clock()).isPaused();
-        return InfoText.Line.of("Day " + timeline.getPeriodCount(level.clockManager()), stopped ? "· time stopped" : null);
+        return InfoText.Line.of(JelloText.t("modtext.daycounter.day", "Day {0}", timeline.getPeriodCount(level.clockManager())), stopped ? JelloText.t("modtext.daycounter.stopped", "· time stopped") : null);
     }
 }

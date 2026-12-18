@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -228,9 +229,9 @@ public final class ScoreboardRestyle {
         private static Sidebar sample() {
             int white = 0xFFFFFFFF;
             List<Row> rows = new ArrayList<>();
-            rows.add(row(List.of(new InfoStyle.Run("Kills: ", white), new InfoStyle.Run("3", 0xFF55FFFF))));
-            rows.add(row(List.of(new InfoStyle.Run("Players left: 6", white))));
-            rows.add(row(List.of(new InfoStyle.Run("Map: Siege", white))));
+            rows.add(row(List.of(new InfoStyle.Run(JelloText.t("modtext.scoreboard.sampleKills", "Kills: "), white), new InfoStyle.Run("3", 0xFF55FFFF))));
+            rows.add(row(List.of(new InfoStyle.Run(JelloText.t("modtext.scoreboard.samplePlayersLeft", "Players left: 6"), white))));
+            rows.add(row(List.of(new InfoStyle.Run(JelloText.t("modtext.scoreboard.sampleMap", "Map: Siege"), white))));
             rows.add(row(List.of(new InfoStyle.Run("play.example.net", 0xFFFFFF55))));
             return sidebar(List.of(new InfoStyle.Run("SKYWARS", 0xFFFFFF55)), rows);
         }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -152,7 +153,7 @@ public class Cooldowns extends Module {
                 continue;
             }
             float total = Math.max(1.0F, instance.sigma$endTime() - instance.sigma$startTime());
-            String name = known >= 0 ? NAMES[known] : icon.getHoverName().getString();
+            String name = known >= 0 ? cooldownName(known) : icon.getHoverName().getString();
             list.add(new Cooling(entry.getKey(), unwashed(icon), name, left / 20.0F, Math.max(0.0F, Math.min(1.0F, 1.0F - left / total))));
         }
         list.sort(Comparator.<Cooling>comparingInt(c -> {
@@ -166,8 +167,18 @@ public class Cooldowns extends Module {
         return List.of(sample(Items.ENDER_PEARL, 0, 0.6F, 0.4F), sample(Items.CHORUS_FRUIT, 1, 0.8F, 0.2F));
     }
 
+    private static String cooldownName(int index) {
+        return switch (index) {
+            case 0 -> JelloText.t("modtext.cooldowns.enderPearl", "Ender pearl");
+            case 1 -> JelloText.t("modtext.cooldowns.chorusFruit", "Chorus fruit");
+            case 2 -> JelloText.t("modtext.cooldowns.windCharge", "Wind charge");
+            case 3 -> JelloText.t("modtext.cooldowns.goatHorn", "Goat horn");
+            default -> JelloText.t("modtext.cooldowns.shield", "Shield");
+        };
+    }
+
     private static Cooling sample(Item item, int known, float seconds, float served) {
-        return new Cooling(BuiltInRegistries.ITEM.getKey(item), unwashed(new ItemStack(item)), NAMES[known], seconds, served);
+        return new Cooling(BuiltInRegistries.ITEM.getKey(item), unwashed(new ItemStack(item)), cooldownName(known), seconds, served);
     }
 
     /** The icon in a cooldown group nothing ever starts, so vanilla does not lay its white cooldown wash over it. */

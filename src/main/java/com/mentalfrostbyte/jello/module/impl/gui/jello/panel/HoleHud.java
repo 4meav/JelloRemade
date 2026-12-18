@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -107,12 +108,12 @@ public class HoleHud extends PanelModule {
         if (this.getBooleanValueFromSettingName("Background")) {
             Panels.card(0.0F, 0.0F, WIDTH, HEIGHT);
         }
-        Panels.text(12.0F, 7.0F, "Hole", 16.0F, Panels.white(0.7F));
+        Panels.text(12.0F, 7.0F, JelloText.t("modtext.holehud.hole", "Hole"), 16.0F, Panels.white(0.7F));
         boolean safe = around.proofSides() == 4 && proof(around.under());
         if (safe) {
-            Panels.strongRight(WIDTH - 12.0F, 7.0F, "Safe", 16.0F, Panels.GREEN);
+            Panels.strongRight(WIDTH - 12.0F, 7.0F, JelloText.t("modtext.holehud.safe", "Safe"), 16.0F, Panels.GREEN);
         } else if (this.getBooleanValueFromSettingName("Warn when open")) {
-            Panels.strongRight(WIDTH - 12.0F, 7.0F, "Open", 16.0F, Panels.RED);
+            Panels.strongRight(WIDTH - 12.0F, 7.0F, JelloText.t("modtext.holehud.open", "Open"), 16.0F, Panels.RED);
         }
         cell(around.ahead(), 1, 0);
         cell(around.left(), 0, 1);

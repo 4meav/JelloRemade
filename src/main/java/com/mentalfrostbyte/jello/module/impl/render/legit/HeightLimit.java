@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.legit;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
@@ -334,8 +335,8 @@ public class HeightLimit extends Module {
             return;
         }
         int room = Math.max(0, (int) Math.floor(this.labelUp ? y - mc.player.getY() : mc.player.getY() - y));
-        String main = (this.labelUp ? "Limit y " : "Bottom y ") + y;
-        String rest = room + (room == 1 ? " block " : " blocks ") + (this.labelUp ? "up" : "down");
+        String main = (this.labelUp ? JelloText.t("modtext.heightlimit.limitY", "Limit y {0}", y) : JelloText.t("modtext.heightlimit.bottomY", "Bottom y {0}", y));
+        String rest = this.labelUp ? (room == 1 ? JelloText.t("modtext.heightlimit.upOne", "{0} block up", room) : JelloText.t("modtext.heightlimit.upMany", "{0} blocks up", room)) : (room == 1 ? JelloText.t("modtext.heightlimit.downOne", "{0} block down", room) : JelloText.t("modtext.heightlimit.downMany", "{0} blocks down", room));
         boolean up = this.labelUp;
         float alpha = this.labelAlpha;
         int base = this.color.getCurrentValue() | 0xFF000000;

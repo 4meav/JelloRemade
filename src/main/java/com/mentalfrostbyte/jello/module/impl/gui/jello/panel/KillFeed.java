@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -60,10 +61,10 @@ public class KillFeed extends PanelModule {
     private List<KillTracker.Death> lines(boolean preview) {
         if (preview) {
             long now = System.currentTimeMillis();
-            String me = mc.player == null ? "You" : mc.player.getScoreboardName();
+            String me = mc.player == null ? JelloText.t("modtext.killfeed.you", "You") : mc.player.getScoreboardName();
             return List.of(new KillTracker.Death(me, new ItemStack(Items.DIAMOND_SWORD), "Blaze_77", true, now),
                     new KillTracker.Death("OakTree", new ItemStack(Items.BOW), "miro", false, now),
-                    new KillTracker.Death("void", ItemStack.EMPTY, "Pixel", false, now));
+                    new KillTracker.Death(JelloText.t("modtext.killfeed.causeVoid", "void"), ItemStack.EMPTY, "Pixel", false, now));
         }
         KillTracker.resetOnJoin = "On join".equals(this.getStringSettingValueByName("Reset stats"));
         long oldest = System.currentTimeMillis() - (long) (this.getNumberValueBySettingName("Stays for") * 1000.0F);
@@ -153,7 +154,7 @@ public class KillFeed extends PanelModule {
 
         @Override
         public String displayName() {
-            return "Kill stats";
+            return JelloText.t("modtext.killfeed.statsName", "Kill stats");
         }
 
         @Override
@@ -191,13 +192,13 @@ public class KillFeed extends PanelModule {
 
         private static void draw() {
             Panels.card(0.0F, 0.0F, STATS_WIDTH, STATS_HEIGHT);
-            Panels.text(12.0F, 7.0F, "This session", 16.0F, Panels.white(0.7F));
-            Panels.right(STATS_WIDTH - 12.0F, 7.0F, KillTracker.minutes() + " min", 16.0F, Panels.white(0.5F));
+            Panels.text(12.0F, 7.0F, JelloText.t("modtext.killfeed.session", "This session"), 16.0F, Panels.white(0.7F));
+            Panels.right(STATS_WIDTH - 12.0F, 7.0F, JelloText.t("modtext.killfeed.minutes", "{0} min", KillTracker.minutes()), 16.0F, Panels.white(0.5F));
             int kills = KillTracker.kills();
             int deaths = KillTracker.deaths();
             String ratio = deaths == 0 ? Integer.toString(kills) : String.format(java.util.Locale.ROOT, "%.1f", (float) kills / deaths);
-            String[][] columns = {{Integer.toString(kills), "Kills"}, {Integer.toString(deaths), "Deaths"}, {ratio, "K/D"},
-                    {Integer.toString(KillTracker.streak()), "Streak"}};
+            String[][] columns = {{Integer.toString(kills), JelloText.t("modtext.killfeed.kills", "Kills")}, {Integer.toString(deaths), JelloText.t("modtext.killfeed.deaths", "Deaths")}, {ratio, JelloText.t("modtext.killfeed.kd", "K/D")},
+                    {Integer.toString(KillTracker.streak()), JelloText.t("modtext.killfeed.streak", "Streak")}};
             float column = (STATS_WIDTH - 24.0F) / columns.length;
             for (int i = 0; i < columns.length; i++) {
                 float centre = 12.0F + column * i + column / 2.0F;

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -245,11 +246,11 @@ public final class TitlesRestyle {
         }
 
         private static List<InfoStyle.Run> sampleTitle() {
-            return List.of(new InfoStyle.Run("Victory", 0xFFFFFFFF));
+            return List.of(new InfoStyle.Run(JelloText.t("modtext.titles.sampleTitle", "Victory"), 0xFFFFFFFF));
         }
 
         private static List<InfoStyle.Run> sampleSubtitle() {
-            return List.of(new InfoStyle.Run("You were the last one standing  ·  3 kills", 0xFFFFFFFF));
+            return List.of(new InfoStyle.Run(JelloText.t("modtext.titles.sampleSubtitle", "You were the last one standing  ·  3 kills"), 0xFFFFFFFF));
         }
     }
 }

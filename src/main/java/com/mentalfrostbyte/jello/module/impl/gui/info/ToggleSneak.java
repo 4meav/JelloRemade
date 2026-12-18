@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -36,7 +37,7 @@ public class ToggleSneak extends Module {
     public ToggleSneak() {
         super(ModuleCategory.GUI, "Toggle Sneak", "Tap sneak to start or stop sneaking");
         HudRegistry.register(new InfoText(this, "sigma.togglesneak", SigmaHudElement.Anchor.BOTTOM_LEFT, () -> 10, () -> 10, 18, 18, false,
-                this::line, () -> InfoText.Line.of("Sneaking", "(toggled)")));
+                this::line, () -> InfoText.Line.of(JelloText.t("modtext.togglesneak.sneaking", "Sneaking"), JelloText.t("modtext.togglesneak.toggled", "(toggled)"))));
     }
 
     @EventTarget
@@ -115,11 +116,11 @@ public class ToggleSneak extends Module {
         if (this.vanillaToggle()) {
             // Minecraft's own toggle: the key reads down while it is toggled on and not held
             boolean toggledByVanilla = mc.options.keyShift.isDown() && !MovementKeys.isPhysicallyDown(mc.options.keyShift);
-            return toggledByVanilla ? InfoText.Line.of("Sneaking", "(toggled)") : null;
+            return toggledByVanilla ? InfoText.Line.of(JelloText.t("modtext.togglesneak.sneaking", "Sneaking"), JelloText.t("modtext.togglesneak.toggled", "(toggled)")) : null;
         }
         if (!this.toggled) {
             return null;
         }
-        return InfoText.Line.of("Sneaking", this.paused() ? "(paused)" : "(toggled)");
+        return InfoText.Line.of(JelloText.t("modtext.togglesneak.sneaking", "Sneaking"), this.paused() ? JelloText.t("modtext.togglesneak.paused", "(paused)") : JelloText.t("modtext.togglesneak.toggled", "(toggled)"));
     }
 }

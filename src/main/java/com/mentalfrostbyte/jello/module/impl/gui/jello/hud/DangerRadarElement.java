@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -47,11 +48,13 @@ final class DangerRadarElement extends JelloHudElement {
     }
 
     /** The HUD editor's sample: the scene of the mockup. */
-    private static final List<Mark> SAMPLE = List.of(
+    private static List<Mark> sample() {
+        return List.of(
             new Mark("s1", ThreatType.PLAYER, 38.0F, 22.0, false, 0.0F, "Steve"),
-            new Mark("s2", ThreatType.MOB, -72.0F, 11.0, false, 0.0F, "Zombie"),
-            new Mark("s3", ThreatType.LAVA, 0.0F, 5.0, false, 0.0F, "Lava"),
-            new Mark("s4", ThreatType.CREEPER, -140.0F, 3.0, true, 0.6F, "Creeper"));
+            new Mark("s2", ThreatType.MOB, -72.0F, 11.0, false, 0.0F, JelloText.t("modtext.dangerradar.sampleZombie", "Zombie")),
+            new Mark("s3", ThreatType.LAVA, 0.0F, 5.0, false, 0.0F, JelloText.t("modtext.dangerradar.lava", "Lava")),
+            new Mark("s4", ThreatType.CREEPER, -140.0F, 3.0, true, 0.6F, JelloText.t("modtext.dangerradar.sampleCreeper", "Creeper")));
+    }
 
     private final DangerRadar radar;
     private final Map<String, Dot> dots = new HashMap<>();
@@ -111,7 +114,7 @@ final class DangerRadarElement extends JelloHudElement {
         float health;
         float arrow;
         if (preview) {
-            marks = SAMPLE;
+            marks = sample();
             health = 1.0F;
             this.healthUrgency = 0.7F;
             arrow = 0.0F;
@@ -132,7 +135,7 @@ final class DangerRadarElement extends JelloHudElement {
 
         this.drawDisc(cx, cy, health, alpha);
         if (preview) {
-            for (Mark mark : SAMPLE) {
+            for (Mark mark : sample()) {
                 this.drawMark(cx, cy, mark, range, alpha);
             }
         } else {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
@@ -123,7 +124,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Player Model";
+        return JelloText.t("modtext.infohud.playerModel", "Player Model");
     }
 
     @Override
@@ -478,7 +479,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
 
     private void drawSneakingChip(Ui6Canvas c, float centerX) {
         Ui6Font font = HudLook.text();
-        String text = "Sneaking";
+        String text = JelloText.t("modtext.infohud.sneaking", "Sneaking");
         float width = font.width(text, 18, HudLook.unit()) + 26.0F;
         float height = 26.0F;
         float x = centerX - width / 2.0F;

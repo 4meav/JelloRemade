@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,11 +39,11 @@ public class Saturation extends PvpHudModule {
         }
         FoodData food = mc.player.getFoodData();
         return List.of(Row.item(new ItemStack(Items.COOKED_BEEF), food.getFoodLevel() + " / 20",
-                String.format(java.util.Locale.ROOT, "sat %.1f", food.getSaturationLevel()), -1.0F));
+                JelloText.t("modtext.saturation.sat", "sat {0}", String.format(java.util.Locale.ROOT, "%.1f", food.getSaturationLevel())), -1.0F));
     }
 
     @Override
     protected List<Row> sampleRows() {
-        return List.of(Row.item(new ItemStack(Items.COOKED_BEEF), "18 / 20", "sat 5.2", -1.0F));
+        return List.of(Row.item(new ItemStack(Items.COOKED_BEEF), "18 / 20", JelloText.t("modtext.saturation.sat", "sat {0}", "5.2"), -1.0F));
     }
 }

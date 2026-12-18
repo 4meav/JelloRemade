@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.visx;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.CommandManager;
@@ -95,7 +96,7 @@ public class VisualRange extends Module {
             String name = player.getName().getString();
             seen.put(player.getUUID(), name);
             if (this.inRange.put(player.getUUID(), name) == null && !quiet) {
-                this.report(name, "entered", "§a");
+                this.report(name, true, "§a");
             }
         }
         this.inRange.entrySet().removeIf(entry -> {
@@ -103,7 +104,7 @@ public class VisualRange extends Module {
                 return false;
             }
             if (this.leave.getCurrentValue()) {
-                this.report(entry.getValue(), "left", "§c");
+                this.report(entry.getValue(), false, "§c");
             }
             return true;
         });
@@ -119,20 +120,21 @@ public class VisualRange extends Module {
         return "Friends only".equals(mode) == friend;
     }
 
-    private void report(String name, String verb, String colour) {
+    private void report(String name, boolean entered, String colour) {
+        String verb = entered ? JelloText.t("modtext.visualrange.entered", "entered") : JelloText.t("modtext.visualrange.left", "left");
         // One notice (kind RANGE): toast by default, per Notifier's settings; chat when asked for here or there.
-        String chatLine = "§f" + name + " " + colour + verb + "§7 your render distance";
+        String chatLine = "§f" + name + " " + colour + verb + JelloText.t("modtext.visualrange.yourRange", "§7 your render distance");
         if (this.notification.getCurrentValue() && Client.getInstance().notificationManager != null) {
             Client.getInstance().notificationManager.post(Notice.of(NoticeKind.RANGE, name,
-                            (verb.equals("entered") ? "Entered" : "Left") + " render distance")
-                    .pill(UxIcons.FRIEND, verb.equals("entered") ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L)
+                            (entered ? JelloText.t("modtext.visualrange.enteredToast", "Entered render distance") : JelloText.t("modtext.visualrange.leftToast", "Left render distance")))
+                    .pill(UxIcons.FRIEND, entered ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L)
                     .chat(chatLine, this.chat.getCurrentValue()));
         } else if (this.chat.getCurrentValue()) {
             MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + chatLine);
         }
         if (this.sound.getCurrentValue()) {
             mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING,
-                    verb.equals("entered") ? 1.6F : 1.0F));
+                    entered ? 1.6F : 1.0F));
         }
     }
 }

@@ -845,13 +845,13 @@ public class SpawnProofing extends Module {
         /** The chip's text; {@code tween} shows the count on its way to the new number (the width uses the new one). */
         private String[] parts(boolean preview, boolean tween) {
             if (preview) {
-                return new String[]{"Holding torch", "23 spawnable blocks nearby", null};
+                return new String[]{JelloText.t("modtext.spawnproofing.holdingTorch", "Holding torch"), JelloText.t("modtext.spawnproofing.nearbyMany", "{0} spawnable blocks nearby", 23), null};
             }
             int shown = tween ? Math.round(this.count.target(this.view.nearby).get()) : this.view.nearby;
-            String nearby = this.view.nearby == 0 ? "no spawnable blocks nearby"
-                    : shown + (shown == 1 ? " spawnable block nearby" : " spawnable blocks nearby");
-            String clears = this.view.clears > 0 ? "lights " + this.view.clears + " here" : null;
-            return new String[]{this.view.holding.isEmpty() ? null : "Holding " + this.view.holding, nearby, clears};
+            String nearby = this.view.nearby == 0 ? JelloText.t("modtext.spawnproofing.nearbyNone", "no spawnable blocks nearby")
+                    : (shown == 1 ? JelloText.t("modtext.spawnproofing.nearbyOne", "{0} spawnable block nearby", shown) : JelloText.t("modtext.spawnproofing.nearbyMany", "{0} spawnable blocks nearby", shown));
+            String clears = this.view.clears > 0 ? JelloText.t("modtext.spawnproofing.lights", "lights {0} here", this.view.clears) : null;
+            return new String[]{this.view.holding.isEmpty() ? null : JelloText.t("modtext.spawnproofing.holding", "Holding {0}", this.view.holding), nearby, clears};
         }
 
         private static final String DOT = "  \u00b7  ";

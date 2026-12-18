@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.beacons;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -261,12 +262,12 @@ public class Beacons extends Module {
     /** The card's action label: Stop while it is the goal, "Go back" for a death, else Go here (Guide me here without Baritone). */
     static String goLabel(Waypoint waypoint) {
         if (W2Services.isActiveGoal(waypoint)) {
-            return "Stop";
+            return JelloText.t("modtext.beacons.stop", "Stop");
         }
         if (waypoint.type() == Waypoint.Type.DEATH) {
-            return "Go back";
+            return JelloText.t("modtext.beacons.goBack", "Go back");
         }
-        return W2Services.hasBaritone() ? "Go here" : "Guide me here";
+        return W2Services.hasBaritone() ? JelloText.t("modtext.beacons.goHere", "Go here") : JelloText.t("modtext.beacons.guideHere", "Guide me here");
     }
 
     /** Enter: Go here (or Stop); Backspace or Delete: Hide beam. Only while the card is open and no screen is. */
@@ -293,8 +294,8 @@ public class Beacons extends Module {
         String failure = W2Services.gotoOrStop(waypoint);
         this.messageError = failure != null;
         this.message = failure != null ? failure
-                : wasGoal ? "Stopped"
-                : W2Services.hasBaritone() ? "Going to " + waypoint.name() : "Follow the arrow to " + waypoint.name();
+                : wasGoal ? JelloText.t("modtext.beacons.stopped", "Stopped")
+                : W2Services.hasBaritone() ? JelloText.t("modtext.beacons.goingTo", "Going to {0}", waypoint.name()) : JelloText.t("modtext.beacons.followArrow", "Follow the arrow to {0}", waypoint.name());
         this.messageUntil = SigmaClock.millis() + MESSAGE_MS;
     }
 

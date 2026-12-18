@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -90,7 +91,7 @@ public class KeybindsHud extends PanelModule {
         String base = keyName;
         int plus = keyName.lastIndexOf('+');
         if (plus > 0) {
-            prefix = "Ctrl+";
+            prefix = JelloText.t("modtext.keybindshud.ctrl", "Ctrl+");
             base = keyName.substring(plus + 1);
         }
         String name;
@@ -135,7 +136,7 @@ public class KeybindsHud extends PanelModule {
         if (this.getBooleanValueFromSettingName("Background")) {
             Panels.card(0.0F, 0.0F, width, height);
         }
-        Panels.text(12.0F, 7.0F, "Keybinds", 16.0F, Panels.white(0.7F));
+        Panels.text(12.0F, 7.0F, JelloText.t("modtext.keybindshud.title", "Keybinds"), 16.0F, Panels.white(0.7F));
         float y = HEADER;
         for (Entry entry : entries) {
             int color = Panels.white(entry.on() ? 0.95F : 0.62F);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -367,8 +368,7 @@ public class TrailFinder extends Module {
 
         if (heading != null && this.log.getCurrentValue() && now - this.loggedAt > LOG_INTERVAL_MS
                 && (this.loggedBearing == null || angleBetween(heading, this.loggedBearing) > 20.0)) {
-            MinecraftUtil.addChatMessage("TrailFinder - trail of " + main.size() + " chunks heading " + compass(heading)
-                    + " (" + Math.round(heading) + "°)");
+            MinecraftUtil.addChatMessage(JelloText.t("modtext.trailfinder.trail", "TrailFinder - trail of {0} chunks heading {1} ({2}°)", main.size(), compass(heading), Math.round(heading)));
             this.loggedBearing = heading;
             this.loggedAt = now;
         }
@@ -475,7 +475,7 @@ public class TrailFinder extends Module {
         PathingService pathing = PathingService.get();
         if (!pathing.isAvailable()) {
             if (!this.warnedNoPathing) {
-                MinecraftUtil.addChatMessage("TrailFinder - Auto Follow needs Baritone: " + pathing.unavailableReason());
+                MinecraftUtil.addChatMessage(JelloText.t("modtext.trailfinder.needsBaritone", "TrailFinder - Auto Follow needs Baritone: {0}", pathing.unavailableReason()));
                 this.warnedNoPathing = true;
             }
             return;
@@ -497,11 +497,11 @@ public class TrailFinder extends Module {
         this.followTarget = target.pack();
         BlockPos goal = new BlockPos(target.getMiddleBlockX(), mc.player.getBlockY(), target.getMiddleBlockZ());
         GotoHandle handle = pathing.goTo(goal, mc.level.dimension(),
-                new GotoOptions(GotoOptions.Precision.XZ_ONLY, 0, false, false, "Trail " + compass(heading)));
+                new GotoOptions(GotoOptions.Precision.XZ_ONLY, 0, false, false, JelloText.t("modtext.trailfinder.gotoName", "Trail {0}", compass(heading))));
         if (handle.accepted()) {
             this.follow = handle;
         } else {
-            MinecraftUtil.addChatMessage("TrailFinder - could not follow the trail: " + handle.failureReason());
+            MinecraftUtil.addChatMessage(JelloText.t("modtext.trailfinder.cannotFollow", "TrailFinder - could not follow the trail: {0}", handle.failureReason()));
             this.follow = null;
         }
     }

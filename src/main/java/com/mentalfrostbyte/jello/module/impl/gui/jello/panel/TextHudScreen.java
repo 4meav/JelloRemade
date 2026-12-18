@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
@@ -41,7 +42,7 @@ public class TextHudScreen extends JelloCardScreen {
         for (int i = 0; i < TextHud.MOST_LINES; i++) {
             int index = i;
             TextField field = new TextField(this.card, "line" + i, 62, FIRST + i * ROW, width - 130, 30, TextField.field20741,
-                    i < lines.size() ? lines.get(i) : "", "A line of text", ResourceRegistry.JelloLightFont18);
+                    i < lines.size() ? lines.get(i) : "", JelloText.t("modtext.texthud.lineHint", "A line of text"), ResourceRegistry.JelloLightFont18);
             field.setRoundedThingy(false);
             field.addChangeListener(changed -> this.save());
             add(this.card, field);
@@ -51,8 +52,8 @@ public class TextHudScreen extends JelloCardScreen {
             add(this.card, remove).onClick((screen, button) -> this.removeLine(index));
             this.removes.add(remove);
         }
-        TextButton adding = new TextButton(this.card, "add", 62, ADD_Y, GuiUx.width(ResourceRegistry.JelloLightFont18, "+ Add line"), 22,
-                ColorHelper.field27961, "+ Add line", ResourceRegistry.JelloLightFont18);
+        TextButton adding = new TextButton(this.card, "add", 62, ADD_Y, GuiUx.width(ResourceRegistry.JelloLightFont18, JelloText.t("modtext.texthud.addLine", "+ Add line")), 22,
+                ColorHelper.field27961, JelloText.t("modtext.texthud.addLine", "+ Add line"), ResourceRegistry.JelloLightFont18);
         add(this.card, adding).onClick((screen, button) -> {
             if (this.count < TextHud.MOST_LINES) {
                 this.fields.get(this.count).setText("");
@@ -63,7 +64,7 @@ public class TextHudScreen extends JelloCardScreen {
         this.addLine = adding;
 
         this.chips(width);
-        add(this.card, new ActionButton(this.card, "done", width - 150, this.card.getHeightA() - 56, 120, 36, ActionButton.BLUE, "Done",
+        add(this.card, new ActionButton(this.card, "done", width - 150, this.card.getHeightA() - 56, 120, 36, ActionButton.BLUE, JelloText.t("modtext.texthud.done", "Done"),
                 ResourceRegistry.JelloLightFont18)).onClick((screen, button) -> this.close());
     }
 
@@ -142,14 +143,14 @@ public class TextHudScreen extends JelloCardScreen {
         public void draw(float partialTicks) {
             int x = this.xA;
             int y = this.yA;
-            JelloDraw.note(x + 30, y + 20, "Type anything. Names in braces are filled in live.", partialTicks);
+            JelloDraw.note(x + 30, y + 20, JelloText.t("modtext.texthud.intro", "Type anything. Names in braces are filled in live."), partialTicks);
             for (int i = 0; i < TextHudScreen.this.count; i++) {
                 GuiUx.round(x + 56, y + FIRST + i * ROW, this.widthA - 120, ROW - 6, 8,
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.06F * partialTicks));
                 GuiUx.text(ResourceRegistry.JelloLightFont18, x + 34, y + FIRST + i * ROW + 4, Integer.toString(i + 1),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.45F * partialTicks));
             }
-            JelloDraw.note(x + 30, y + CHIPS_Y + 2, "Insert", partialTicks);
+            JelloDraw.note(x + 30, y + CHIPS_Y + 2, JelloText.t("modtext.texthud.insert", "Insert"), partialTicks);
             super.draw(partialTicks);
         }
     }

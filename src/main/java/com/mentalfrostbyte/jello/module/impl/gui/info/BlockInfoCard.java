@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -65,7 +66,7 @@ final class BlockInfoCard implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Block info";
+        return JelloText.t("module.lookinfo.setting.block_info", "Block info");
     }
 
     @Override
@@ -186,25 +187,25 @@ final class BlockInfoCard implements SigmaHudElement {
 
         float hardness = state.getDestroySpeed(mc.level, pos);
         if (hardness < 0.0F) {
-            return new BlockView(icon, name, namespace, ItemStack.EMPTY, "Unbreakable", false, false, "", drop);
+            return new BlockView(icon, name, namespace, ItemStack.EMPTY, JelloText.t("modtext.lookinfo.unbreakable", "Unbreakable"), false, false, "", drop);
         }
 
         String time;
         float perTick = state.getDestroyProgress(player, mc.level, pos);
         if (player.getAbilities().instabuild || perTick >= 1.0F) {
-            time = "instant";
+            time = JelloText.t("modtext.lookinfo.instant", "instant");
         } else if (perTick <= 0.0F) {
-            time = "never";
+            time = JelloText.t("modtext.lookinfo.never", "never");
         } else {
             time = InfoStyle.seconds((float) Math.ceil(1.0F / perTick) / 20.0F);
         }
 
         String kind = toolKind(state);
         if (kind == null) {
-            return new BlockView(icon, name, namespace, ItemStack.EMPTY, "Any tool", false, false, time, drop);
+            return new BlockView(icon, name, namespace, ItemStack.EMPTY, JelloText.t("modtext.lookinfo.anyTool", "Any tool"), false, false, time, drop);
         }
         String tier = tier(state);
-        String tool = tier == null ? kind : tier + "+ " + kind;
+        String tool = tier == null ? kindLabel(kind) : JelloText.t("modtext.lookinfo.tierTool", "{0}+ {1}", tierLabel(tier), kindLabel(kind));
         ItemStack best = bestTool(player.getInventory(), state);
         boolean have = !best.isEmpty();
         return new BlockView(icon, name, namespace, have ? best : defaultTool(kind), tool, have,
@@ -239,6 +240,25 @@ final class BlockInfoCard implements SigmaHudElement {
         return null;
     }
 
+    private static String kindLabel(String kind) {
+        return switch (kind) {
+            case "Axe" -> JelloText.t("modtext.lookinfo.toolAxe", "Axe");
+            case "Shovel" -> JelloText.t("modtext.lookinfo.toolShovel", "Shovel");
+            case "Hoe" -> JelloText.t("modtext.lookinfo.toolHoe", "Hoe");
+            case "Shears" -> JelloText.t("modtext.lookinfo.toolShears", "Shears");
+            case "Sword" -> JelloText.t("modtext.lookinfo.toolSword", "Sword");
+            default -> JelloText.t("modtext.lookinfo.toolPickaxe", "Pickaxe");
+        };
+    }
+
+    private static String tierLabel(String tier) {
+        return switch (tier) {
+            case "Diamond" -> JelloText.t("modtext.lookinfo.tierDiamond", "Diamond");
+            case "Iron" -> JelloText.t("modtext.lookinfo.tierIron", "Iron");
+            default -> JelloText.t("modtext.lookinfo.tierStone", "Stone");
+        };
+    }
+
     private static ItemStack defaultTool(String kind) {
         return new ItemStack(switch (kind) {
             case "Axe" -> Items.IRON_AXE;
@@ -269,8 +289,9 @@ final class BlockInfoCard implements SigmaHudElement {
     }
 
     private static BlockView sample() {
-        return new BlockView(new ItemStack(Items.DIAMOND_ORE), "Diamond Ore", "minecraft", new ItemStack(Items.IRON_PICKAXE), "Iron+ Pickaxe",
-                true, false, "0.8 s", new Drops.Result(new ItemStack(Items.DIAMOND), "Drops 1 Diamond", "Fortune III up to 4", false));
+        return new BlockView(new ItemStack(Items.DIAMOND_ORE), JelloText.t("modtext.lookinfo.sampleBlock", "Diamond Ore"), "minecraft", new ItemStack(Items.IRON_PICKAXE),
+                JelloText.t("modtext.lookinfo.sampleTool", "Iron+ Pickaxe"),
+                true, false, "0.8 s", new Drops.Result(new ItemStack(Items.DIAMOND), JelloText.t("modtext.lookinfo.dropsOne", "Drops 1 {0}", JelloText.t("modtext.lookinfo.sampleDrop", "Diamond")), JelloText.t("modtext.lookinfo.fortune", "Fortune {0} up to {1}", "III", 4), false));
     }
 
     // ---- layout ---------------------------------------------------------------------------------------------------
@@ -293,9 +314,9 @@ final class BlockInfoCard implements SigmaHudElement {
     private float toolLineWidth(BlockView block) {
         float w = (block.toolIcon().isEmpty() ? 0 : SMALL_ICON + 4) + HudUx.width(HudUx.LIGHT14, block.tool());
         if (block.haveTool()) {
-            w += 8 + 10 + 3 + HudUx.width(HudUx.LIGHT14, "you have it");
+            w += 8 + 10 + 3 + HudUx.width(HudUx.LIGHT14, JelloText.t("modtext.lookinfo.youHaveIt", "you have it"));
         } else if (block.toolWarn()) {
-            w += HudUx.width(HudUx.LIGHT14, DOT + "none on you");
+            w += HudUx.width(HudUx.LIGHT14, DOT + JelloText.t("modtext.lookinfo.noneOnYou", "none on you"));
         }
         if (!block.time().isEmpty()) {
             w += HudUx.width(HudUx.LIGHT14, DOT + block.time());
@@ -369,11 +390,11 @@ final class BlockInfoCard implements SigmaHudElement {
                 int green = HudUx.alpha(HudUx.GREEN, a);
                 InfoStyle.check(lx, y + (lineH - 10) / 2.0F, 10, 1.4F, green);
                 lx += 10 + 3;
-                HudUx.text(HudUx.LIGHT14, lx, y, "you have it", green);
-                lx += HudUx.width(HudUx.LIGHT14, "you have it");
+                HudUx.text(HudUx.LIGHT14, lx, y, JelloText.t("modtext.lookinfo.youHaveIt", "you have it"), green);
+                lx += HudUx.width(HudUx.LIGHT14, JelloText.t("modtext.lookinfo.youHaveIt", "you have it"));
             } else if (block.toolWarn()) {
-                HudUx.text(HudUx.LIGHT14, lx, y, DOT + "none on you", HudUx.alpha(HudUx.ORANGE, a));
-                lx += HudUx.width(HudUx.LIGHT14, DOT + "none on you");
+                HudUx.text(HudUx.LIGHT14, lx, y, DOT + JelloText.t("modtext.lookinfo.noneOnYou", "none on you"), HudUx.alpha(HudUx.ORANGE, a));
+                lx += HudUx.width(HudUx.LIGHT14, DOT + JelloText.t("modtext.lookinfo.noneOnYou", "none on you"));
             }
             if (!block.time().isEmpty()) {
                 HudUx.text(HudUx.LIGHT14, lx, y, DOT + block.time(), grey);

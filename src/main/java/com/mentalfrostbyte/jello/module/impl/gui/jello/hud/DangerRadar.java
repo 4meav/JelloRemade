@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -254,7 +255,7 @@ public class DangerRadar extends Module {
             BlockPos lavaNear = this.nearestLava(feet);
             if (lavaNear != null) {
                 double distance = Math.sqrt(lavaNear.distToCenterSqr(self.position()));
-                found.add(new Threat(ThreatType.LAVA, Vec3.atCenterOf(lavaNear), null, distance, 0.85F, 0.0F, "Lava"));
+                found.add(new Threat(ThreatType.LAVA, Vec3.atCenterOf(lavaNear), null, distance, 0.85F, 0.0F, JelloText.t("modtext.dangerradar.lava", "Lava")));
                 lavaAhead = false;
             }
         }
@@ -273,14 +274,14 @@ public class DangerRadar extends Module {
             Vec3 point = new Vec3(column.getX() + 0.5, column.getY(), column.getZ() + 0.5);
             float near = 1.0F - (float) (step - 1) / AHEAD;
             if (lavaAhead && (mc.level.getFluidState(column).is(FluidTags.LAVA) || mc.level.getFluidState(column.below()).is(FluidTags.LAVA))) {
-                found.add(new Threat(ThreatType.LAVA, point, null, step, 0.5F + 0.4F * near, 0.0F, "Lava"));
+                found.add(new Threat(ThreatType.LAVA, point, null, step, 0.5F + 0.4F * near, 0.0F, JelloText.t("modtext.dangerradar.lava", "Lava")));
                 lavaAhead = false;
             }
             if (dropAhead) {
                 int fall = this.fallBelow(column);
                 if (fall < 0 || fall >= DROP_MIN) {
                     float urgency = (fall < 0 ? 0.6F : 0.4F + Math.min(0.2F, fall / 60.0F)) + 0.3F * near;
-                    found.add(new Threat(ThreatType.DROP, point, null, step, urgency, 0.0F, fall < 0 ? "Void" : "Drop"));
+                    found.add(new Threat(ThreatType.DROP, point, null, step, urgency, 0.0F, fall < 0 ? JelloText.t("modtext.dangerradar.void", "Void") : JelloText.t("modtext.dangerradar.drop", "Drop")));
                     dropAhead = false;
                 }
             }
@@ -332,7 +333,7 @@ public class DangerRadar extends Module {
         float health = self.getHealth();
         if (health <= LOW_HEALTH) {
             float urgency = 0.6F + 0.4F * (1.0F - health / LOW_HEALTH);
-            found.add(new Threat(ThreatType.LOW_HEALTH, null, null, 0.0, urgency, 0.0F, "Low health"));
+            found.add(new Threat(ThreatType.LOW_HEALTH, null, null, 0.0, urgency, 0.0F, JelloText.t("modtext.dangerradar.lowHealth", "Low health")));
         }
     }
 }
