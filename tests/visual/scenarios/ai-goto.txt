@@ -1,17 +1,103 @@
-# Jello AI Go to and Mine setup (beta 5, boards 07 to 09) on the dev harness's fake engine, Jello 6 then Jello 5.
+# Jello AI Go to, map first (round 2 boards r2-g1 to r2-g6), and Mine setup (board 08), on the dev harness's fake
+# engine, Jello 6 then Jello 5: the empty screen, a place in each path look, each source, Fly there, and the trip card's
+# states (planning, far away, can't reach, busy, Jello Legit, Fly there not ready). An elytra and 23 rockets are worn and
+# carried, so Fly there is on; the autopilot's estimates are its own. Then Spotlight Go to (r2-g7, r2-g8): a place typed,
+# nothing typed, coordinates, a block, and Jello Legit.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-goto.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
 mouse 0 0
 world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
 cmd /tp @s 6.5 100 -7.5
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /give @s minecraft:firework_rocket 23
 cmd /give @s torch 41
-cmd /give @s bread 9
-sleep-real 8000
+sleep-real 9000
 ai fake idle
 ai places
+ai look waymarks
+ai open goto
+frames 40
+capture goto_empty_j6
+ai preview ready
 ai open goto Village
 frames 40
-capture ai_goto_village_j6
+capture goto_village_j6
+ai look ribbon
+frames 20
+capture goto_village_rb_j6
+ai look waymarks
+ai open goto source:coords|type:120 64 -340
+frames 30
+capture goto_coords_j6
+ai open goto source:look
+frames 30
+capture goto_look_j6
+ai open goto source:player
+frames 20
+capture goto_player_j6
+ai open goto source:block|type:diam
+frames 30
+capture goto_block_j6
+ai open goto source:direction|type:north-west
+frames 30
+capture goto_direction_j6
+ai open goto source:map|type:302 -212
+frames 30
+capture goto_map_j6
+ai open goto source:fly|Village
+frames 60
+capture goto_fly_j6
+ai preview planning
+ai open goto Ravine
+frames 20
+capture goto_planning_j6
+ai preview fail
+ai open goto source:map|type:302 -212
+frames 30
+capture goto_fail_j6
+ai preview
+ai open goto Cherry grove
+frames 30
+capture goto_far_j6
+ai fake mining
+ai preview ready
+ai open goto Village
+frames 30
+capture goto_busy_j6
+ai fake guide
+ai preview ready
+ai open goto Village
+frames 30
+capture goto_legit_j6
+ai fake idle
+ai preview ready
+ai elytra off No rockets in your hotbar
+ai open goto Village
+frames 30
+capture goto_flyoff_j6
+ai elytra on
+ai preview ready
+ai open spotgo vill|0
+frames 40
+capture spotgo_vill_j6
+ai open spotgo -|0
+frames 30
+capture spotgo_empty_j6
+ai open spotgo 120 64 -340|0
+frames 40
+capture spotgo_coords_j6
+ai open spotgo diam|0
+frames 30
+capture spotgo_block_j6
+ai fake guide
+ai preview ready
+ai open spotgo vill|0
+frames 30
+capture spotgo_legit_j6
+ai fake idle
 ai open mine
 frames 30
 capture ai_mine_j6
@@ -20,9 +106,33 @@ frames 30
 capture ai_mine_legit_j6
 ui6 style 5
 ai fake idle
-ai open goto Village
+ai open goto
 frames 30
-capture ai_goto_village_j5
+capture goto_empty_j5
+ai preview ready
+ai open goto Village
+frames 40
+capture goto_village_j5
+ai open goto source:coords|type:120 64 -340
+frames 30
+capture goto_coords_j5
+ai open goto source:direction|type:north-west
+frames 30
+capture goto_direction_j5
+ai open goto source:fly|Village
+frames 60
+capture goto_fly_j5
+ai preview fail
+ai open goto source:map|type:302 -212
+frames 30
+capture goto_fail_j5
+ai preview ready
+ai open spotgo vill|0
+frames 40
+capture spotgo_vill_j5
+ai open spotgo -|0
+frames 30
+capture spotgo_empty_j5
 ai open mine
 frames 30
 capture ai_mine_j5

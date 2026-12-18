@@ -92,6 +92,23 @@ public final class AiSpotlight {
         return out;
     }
 
+    /**
+     * Spotlight Go to (r2-g7): "go to " (or "goto ") typed in the Spotlight hands the rest to Go to's own field, scoped
+     * to places, blocks, players and coordinates. Returns whether it took over.
+     */
+    public static boolean goToScope(String typed) {
+        String q = typed.toLowerCase(Locale.ROOT);
+        int cut = q.startsWith("go to ") ? 6 : q.startsWith("goto ") ? 5 : -1;
+        if (cut < 0 || !JelloAi.get().available() || Minecraft.getInstance().player == null) {
+            return false;
+        }
+
+        String rest = typed.substring(cut);
+        Minecraft mc = Minecraft.getInstance();
+        mc.schedule(() -> mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToSpotlight(rest)));
+        return true;
+    }
+
     /** The place a go phrase names ("go to the village" is "village"), or null when it is not one. */
     static @Nullable String goWhere(String q) {
         Matcher go = GO.matcher(q);
