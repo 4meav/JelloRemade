@@ -688,6 +688,8 @@
   "settings.about.credits.sub": "Jello 及其兼容的附加组件",
   "settings.about.credits.title": "致谢与许可证",
   "settings.about.launcher.sub": "Windows 原生应用，不含浏览器引擎",
+  "settings.about.launcher.sub.linux": "Linux 原生应用，不含浏览器引擎",
+  "settings.about.launcher.sub.mac": "macOS 原生应用，不含浏览器引擎",
   "settings.accounts.add.button": "添加账户",
   "settings.accounts.add.sub": "可在侧边栏中切换",
   "settings.accounts.add.title": "添加其他账户",

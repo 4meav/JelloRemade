@@ -688,6 +688,8 @@
   "settings.about.credits.sub": "Jello と、連携するアドオン",
   "settings.about.credits.title": "クレジットとライセンス",
   "settings.about.launcher.sub": "Windows 用ネイティブアプリ（ブラウザーエンジン不使用）",
+  "settings.about.launcher.sub.linux": "Linux 用ネイティブアプリ（ブラウザーエンジン不使用）",
+  "settings.about.launcher.sub.mac": "macOS 用ネイティブアプリ（ブラウザーエンジン不使用）",
   "settings.accounts.add.button": "アカウントを追加",
   "settings.accounts.add.sub": "サイドバーから切り替えられます",
   "settings.accounts.add.title": "別のアカウントを追加",

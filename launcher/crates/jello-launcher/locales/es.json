@@ -712,6 +712,8 @@
   "settings.about.credits.sub": "Jello y los complementos con los que funciona",
   "settings.about.credits.title": "Créditos y licencias",
   "settings.about.launcher.sub": "Aplicación nativa para Windows, sin motor de navegador",
+  "settings.about.launcher.sub.linux": "Aplicación nativa para Linux, sin motor de navegador",
+  "settings.about.launcher.sub.mac": "Aplicación nativa para macOS, sin motor de navegador",
   "settings.accounts.add.button": "Añadir cuenta",
   "settings.accounts.add.sub": "Cambia entre ellas desde la barra lateral",
   "settings.accounts.add.title": "Añadir otra cuenta",
