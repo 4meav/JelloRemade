@@ -29,6 +29,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
@@ -51,6 +52,11 @@ public final class BuildScreen extends AiScreen {
     private static final float CARD_W = 1400.0F;
     private static final float CARD_H = 780.0F;
     private static final float CHAT_W = 540.0F;
+    /** A step's height with a one-line detail, and what a detail's second line adds. */
+    private static final float STEP_H = 48.0F;
+    private static final float DETAIL_LINE = 18.0F;
+    /** How far the conversation may move up, the request's bubble still clear of the heading. */
+    private static final float MAX_LIFT = 24.0F;
     /** One thread a build: the model's answers take seconds. */
     private static final Executor WORKER = runnable -> {
         Thread thread = new Thread(runnable, "Jello module builder");
@@ -299,8 +305,28 @@ public final class BuildScreen extends AiScreen {
         }
         float bw = widest + 32.0F;
         float bh = lines.size() * 23.0F + 24.0F;
+
+        // The steps' heights: a detail may wrap to a second line, which opens as the detail comes in. When the steps
+        // would run into the ending, the whole conversation moves up, as far as the bubble can under the heading; past
+        // that, the steps close up a little. The type keeps its size.
+        BuildRun.Step[] steps = BuildRun.Step.values();
+        List<List<String>> details = new ArrayList<>(steps.length);
+        float[] heights = new float[steps.length];
+        float rows = 0.0F;
+        for (int i = 0; i < steps.length; i++) {
+            String detail = v.detail(steps[i]);
+            List<String> wrapped = detail.isEmpty() ? List.of() : c.wrap(AiLook.light(), detail, 13.5F, 440.0F, 2);
+            details.add(wrapped);
+            float open = wrapped.size() > 1 ? OUT.at(progress(now, plus(v.detailAt(steps[i]), 0.12F), 0.4F)) : 0.0F;
+            heights[i] = STEP_H + DETAIL_LINE * open;
+            rows += heights[i];
+        }
+        float over = y + 136.0F + bh + 18.0F + 66.0F + rows + 10.0F - (y + 636.0F);
+        float raise = Math.min(Math.max(0.0F, over), MAX_LIFT);
+        float squeeze = Math.min(8.0F, Math.max(0.0F, over - raise) / steps.length);
+
         float bx = x + CHAT_W - 28.0F - bw;
-        float by = y + 136.0F;
+        float by = y + 136.0F - raise;
         long bubbleAt = plus(sentAt, 0.05F);
         c.push();
         c.opacity(progress(now, bubbleAt, 0.3F));
@@ -353,13 +379,15 @@ public final class BuildScreen extends AiScreen {
         typed(ui, intro, x + 32.0F, head + 37.0F, 15.0F, AiLook.ink(), now, plus(sentAt, 0.85F), 55.0F);
 
         float rowTop = head + 66.0F;
-        BuildRun.Step[] steps = BuildRun.Step.values();
         for (int i = 0; i < steps.length; i++) {
-            this.stepRow(ui, x, rowTop + i * 48.0F, steps[i], i < steps.length - 1, v, now, plus(sentAt, 1.55F + i * 0.07F));
+            float h = heights[i] - squeeze;
+            this.stepRow(ui, x, rowTop, h, steps[i], details.get(i), i < steps.length - 1, v, now,
+                    plus(sentAt, 1.55F + i * 0.07F));
+            rowTop += h;
         }
 
         // How it ended, and what it cost.
-        float endTop = Math.min(head + 416.0F, y + 636.0F);
+        float endTop = Math.max(rowTop + 10.0F, Math.min(rowTop + 14.0F, y + 636.0F));
         String ending = this.ending(v);
         long endAt = v.outcome == BuildRun.Outcome.READY ? plus(v.endAt(BuildRun.Step.READY), 0.6F) : plus(v.endedAt, 0.3F);
         if (ending != null && after(now, endAt)) {
@@ -370,6 +398,24 @@ public final class BuildScreen extends AiScreen {
             if (v.requests > 0 && costA > 0.0F) {
                 float costTop = Math.min(endTop + Math.max(h, 21.0F) + 8.0F, y + 670.0F);
                 ui.textMiddle(AiLook.light(), this.cost(v), x + 32.0F, costTop + 7.8F, 13.0F, Ui6Color.mulAlpha(AiLook.muted(), costA));
+            }
+        }
+    }
+
+    /** Lines typed out one after another at {@code cps} from {@code from}, {@code lineH} apart, with a caret while it types. */
+    private static void typed(Ui6Context ui, List<String> lines, float x, float cy, float lineH, float size, int color, long now,
+                              long from, float cps) {
+        if (!after(now, from)) {
+            return;
+        }
+        int left = (int) Math.floor((now - from) / 1000.0 * cps);
+        for (int i = 0; i < lines.size() && left > 0; i++) {
+            String text = lines.get(i);
+            int n = Math.min(text.length(), left);
+            left -= n;
+            float w = ui.textMiddle(AiLook.light(), text.substring(0, n), x, cy + i * lineH, size, color);
+            if (n < text.length()) {
+                ui.canvas().rect(x + w + 1.0F, cy + i * lineH - size * 0.55F, 2.0F, size * 1.05F, AiLook.accent());
             }
         }
     }
@@ -386,8 +432,12 @@ public final class BuildScreen extends AiScreen {
         }
     }
 
-    /** One step: its icon (waiting, working, done, failed, short or locked), its name, and the line under it. */
-    private void stepRow(Ui6Context ui, float x, float top, BuildRun.Step step, boolean line, BuildView v, long now, long appearAt) {
+    /**
+     * One step, {@code h} tall: its icon (waiting, working, done, failed, short or locked), its name, and the detail
+     * under it on one or two lines ({@code detail}, already wrapped; the second ends in "…" when it runs on).
+     */
+    private void stepRow(Ui6Context ui, float x, float top, float h, BuildRun.Step step, List<String> detail, boolean line,
+                         BuildView v, long now, long appearAt) {
         Ui6Canvas c = ui.canvas();
         BuildRun.Status status = v.status(step);
         long activeAt = v.activeAt(step);
@@ -403,10 +453,11 @@ public final class BuildScreen extends AiScreen {
         float icx = x + 43.0F;
         float icy = ty + 11.0F;
         if (line) {
-            c.roundRect(x + 42.0F, ty + 26.0F, 2.0F, 22.0F, 1.0F, AiLook.track());
+            float lineH = h - 26.0F;
+            c.roundRect(x + 42.0F, ty + 26.0F, 2.0F, lineH, 1.0F, AiLook.track());
             if (status == BuildRun.Status.DONE) {
                 float f = OUT.at(progress(now, plus(endAt, 0.05F), 0.35F));
-                c.roundRect(x + 42.0F, ty + 26.0F, 2.0F, 22.0F * f, 1.0F, AiLook.success());
+                c.roundRect(x + 42.0F, ty + 26.0F, 2.0F, lineH * f, 1.0F, AiLook.success());
             }
         }
         switch (status) {
@@ -444,7 +495,6 @@ public final class BuildScreen extends AiScreen {
             }
         }
         ui.textMiddle(AiLook.medium(), stepName(step), x + 68.0F, ty + 11.0F, 16.0F, AiLook.ink());
-        String detail = v.detail(step);
         if (!detail.isEmpty()) {
             long at = plus(v.detailAt(step), 0.12F);
             int ink = switch (status) {
@@ -452,13 +502,14 @@ public final class BuildScreen extends AiScreen {
                 case SHORT -> AiLook.warnInk();
                 default -> AiLook.muted();
             };
-            String fitted = c.fit(AiLook.light(), detail, 13.5F, 440.0F);
-            if (step == BuildRun.Step.CHECK && status != BuildRun.Status.ACTIVE && status != BuildRun.Status.PENDING
-                    && status == BuildRun.Status.DONE) {
-                typed(ui, fitted, x + 68.0F, ty + 32.0F, 13.5F, ink, now, plus(v.detailAt(step), 0.0F), 40.0F);
+            if (step == BuildRun.Step.CHECK && status == BuildRun.Status.DONE) {
+                typed(ui, detail, x + 68.0F, ty + 32.0F, DETAIL_LINE, 13.5F, ink, now, plus(v.detailAt(step), 0.0F), 40.0F);
             } else {
                 float da = progress(now, at, 0.4F);
-                ui.textMiddle(AiLook.light(), fitted, x + 68.0F, ty + 32.0F + 4.0F * (1.0F - OUT.at(da)), 13.5F, Ui6Color.mulAlpha(ink, da));
+                for (int i = 0; i < detail.size(); i++) {
+                    ui.textMiddle(AiLook.light(), detail.get(i), x + 68.0F, ty + 32.0F + i * DETAIL_LINE + 4.0F * (1.0F - OUT.at(da)),
+                            13.5F, Ui6Color.mulAlpha(ink, da));
+                }
             }
         }
         c.pop();
