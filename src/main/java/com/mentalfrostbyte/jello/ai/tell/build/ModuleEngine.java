@@ -3,12 +3,13 @@ package com.mentalfrostbyte.jello.ai.tell.build;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 /**
- * What Build a module needs from the script engine ({@code com.mentalfrostbyte.jello.script.ScriptModules}, lane
- * b5-elytra): its catalogue for the prompt, the check, the sandbox test, and installing. Until that facade lands this
- * runs on {@link StubModuleEngine}; afterwards a thin adapter maps it. Every method may be called off the client
- * thread except {@link #install}, {@link #remove} and {@link #setOn}.
+ * What Build a module needs from the script engine: its catalogue for the prompt, the check, the sandbox test, and
+ * installing. In the game this is {@link ScriptModuleEngine} over {@code ScriptModules}; captures and tests use
+ * {@link StubModuleEngine}. Every method may be called off the client thread except {@link #install}, {@link #remove}
+ * and {@link #setOn}.
  */
 public interface ModuleEngine {
 
@@ -30,8 +31,13 @@ public interface ModuleEngine {
     /** Takes the module away. Client thread. */
     void remove(String name);
 
-    /** Switches the installed module on or off. Client thread. */
-    void setOn(String name, boolean on);
+    /** Switches the installed module on or off. Client thread. Null when done, else why it can't ("…off in No Addons"). */
+    @Nullable String setOn(String name, boolean on);
+
+    /** Why nothing can be built right now (the script engine isn't there), or null. */
+    default @Nullable String unavailable() {
+        return null;
+    }
 
     /** One problem the check found, on a line counted from 1 (0: the whole script). */
     record Problem(int line, String message) {
@@ -82,19 +88,40 @@ public interface ModuleEngine {
     }
 
     enum SettingType {
-        SLIDER, TOGGLE, KEY
+        SLIDER, TOGGLE, CHOICE, KEY
     }
 
-    /** The engine's summary of a script: name, Click GUI category, blocks in order, settings. */
-    record Summary(String name, String category, List<Block> blocks, List<Setting> settings, int lines) {
+    /**
+     * The engine's summary of a script: name, Click GUI category, blocks in order, settings, and the safety checks'
+     * reasons for the card ("It can't touch your files, the network or other programs.", "Allowed on {server}."; empty:
+     * the card's own sentence).
+     */
+    record Summary(String name, String category, List<Block> blocks, List<Setting> settings, int lines, List<String> safety) {
         public Summary {
             blocks = List.copyOf(blocks);
             settings = List.copyOf(settings);
+            safety = List.copyOf(safety);
+        }
+
+        public Summary(String name, String category, List<Block> blocks, List<Setting> settings, int lines) {
+            this(name, category, blocks, settings, lines, List.of());
         }
     }
 
-    /** One sandbox test: what happens ("Health drops to 5, no menu open") and what should follow. */
-    record Scenario(String name, String given, String expect) {
+    /**
+     * One sandbox test: what happens ("Health drops to 5, no menu open") and what should follow ("Waits"). To run in the
+     * script engine it also needs the event that fires ("health.changed"), the reads' values ({@code player.health} →
+     * 5.0, {@code screen.open} → true) and whether it should act (null: just run it).
+     */
+    record Scenario(String name, String given, String expect, @Nullable String event, Map<String, Object> values,
+                    @Nullable Boolean acts) {
+        public Scenario {
+            values = Map.copyOf(values);
+        }
+
+        public Scenario(String name, String given, String expect) {
+            this(name, given, expect, null, Map.of(), null);
+        }
     }
 
     /** One test's result ("Ate a golden apple · health 5 → 9", "Waited", "Did nothing"). */

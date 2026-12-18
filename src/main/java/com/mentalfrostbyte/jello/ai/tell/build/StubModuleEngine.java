@@ -161,10 +161,12 @@ public final class StubModuleEngine implements ModuleEngine {
     }
 
     @Override
-    public void setOn(String name, boolean on) {
-        if (this.installed.containsKey(name)) {
-            this.on.put(name, on);
+    public @Nullable String setOn(String name, boolean on) {
+        if (!this.installed.containsKey(name)) {
+            return "No module called " + name;
         }
+        this.on.put(name, on);
+        return null;
     }
 
     public boolean isOn(String name) {

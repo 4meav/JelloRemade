@@ -131,4 +131,67 @@ class BuildRunTest {
         assertTrue(StepPacer.cps(2000) > StepPacer.CPS);
         assertEquals(2000 / StepPacer.MAX_TYPE_S, StepPacer.cps(2000));
     }
+
+    @Test
+    void theUnderstoodWordsStayAWhileBeforeHooksStart() {
+        BuildRun run = this.run();
+        run.start(BuildRun.Step.UNDERSTAND, "");
+        this.now = 1500; // the plan came back late in Understanding's minimum
+        run.plan(ModuleWriter.plan(ModuleWriterTest.autoApplePlan()));
+        run.done(BuildRun.Step.UNDERSTAND, "");
+        long[] shown = StepPacer.schedule(run.events());
+        assertEquals(1500L, shown[1]);
+        assertEquals(1500L + StepPacer.WORDS_MS, shown[2]);
+    }
+
+    @Test
+    void theViewShowsOnlyWhatHasComeAndWhenItCame() {
+        BuildRun run = this.run();
+        run.start(BuildRun.Step.UNDERSTAND, "");
+        run.spent(0.002, true);
+        run.plan(ModuleWriter.plan(ModuleWriterTest.autoApplePlan()));
+        run.done(BuildRun.Step.UNDERSTAND, "health · below 6");
+        run.start(BuildRun.Step.HOOKS, "");
+        List<BuildRun.Timed> events = run.events();
+        long[] shown = StepPacer.schedule(events);
+
+        BuildView early = BuildView.at(events, shown, 100);
+        assertEquals(BuildRun.Status.ACTIVE, early.status(BuildRun.Step.UNDERSTAND));
+        assertEquals("Auto Apple", early.plan.name());
+        assertEquals(1, early.requests);
+        assertEquals(BuildView.NEVER, early.activeAt(BuildRun.Step.HOOKS));
+
+        long hooksAt = shown[events.size() - 1];
+        BuildView later = BuildView.at(events, shown, hooksAt);
+        assertEquals(BuildRun.Status.DONE, later.status(BuildRun.Step.UNDERSTAND));
+        assertEquals("health · below 6", later.detail(BuildRun.Step.UNDERSTAND));
+        assertEquals(hooksAt, later.activeAt(BuildRun.Step.HOOKS));
+        assertEquals(shown[3], later.endAt(BuildRun.Step.UNDERSTAND));
+        assertTrue(later.active(BuildRun.Step.HOOKS));
+        assertNull(later.outcome);
+    }
+
+    @Test
+    void theViewTypesTheScriptAndKeepsTheLatestCheck() {
+        BuildRun run = this.run();
+        through(run, BuildRun.Step.WRITE);
+        run.script("x".repeat(62), 1);
+        run.done(BuildRun.Step.WRITE, "");
+        run.start(BuildRun.Step.CHECK, "");
+        ModuleEngine.Check bad = new ModuleEngine.Check(List.of(new ModuleEngine.Problem(1, "no")), null, -1, null);
+        run.checked(bad, 1);
+        List<BuildRun.Timed> events = run.events();
+        long[] shown = StepPacer.schedule(events);
+        int scripted = events.size() - 4;
+        BuildView half = BuildView.at(events, shown, shown[scripted] + 500L);
+        assertEquals(31, half.typed);
+        assertTrue(half.typing());
+        assertEquals("x".repeat(31), half.typedScript());
+        assertEquals(shown[scripted] + 1000L, half.typeEndAt);
+        assertNull(half.check);
+        BuildView after = BuildView.at(events, shown, shown[events.size() - 1]);
+        assertEquals(bad, after.check);
+        assertEquals(after.checkAt, after.firstCheckAt);
+        assertTrue(after.active(BuildRun.Step.CHECK));
+    }
 }

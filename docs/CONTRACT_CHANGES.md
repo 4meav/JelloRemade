@@ -1077,6 +1077,7 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - Jello Legit: only crops the player has seen, human-speed turns, and seeds, bone meal and tools from the hotbar.
   - Bone meal (off by default) is used on crops, cocoa, berries and stems that are still growing.
   - The usual safety stops apply. The job ends with "Harvested N, replanted M", plus "No seeds left for some crops", "Inventory full" or "The chest is full" when that is why it ended.
+  - While keep farming waits for regrowth, the status phase is PLANNING with the message "Waiting for crops to grow": the card's waiting words, as for "Waiting for the landing". Hand-in 18 added this.
 - **Planner:** `PlanOptions` gets a 17th component at the end, `@Nullable LongPredicate soft`: blocks a walk must never drop onto. `withSoft` sets it and turns parkour off. The record keeps the 16-argument constructor, which passes null, so no existing call changes.
 - **Switches over `JobSpec`:** this commit adds Farm cases to the exhaustive switches in JelloAiEngine, AiChat and b5-ai-ux's AiWords, whose owners may reword them. The new words are:
   - "Farming {0}" and "Farm {0}";
@@ -1087,6 +1088,19 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - `.ai farm [radius | x y z x y z | sel] [crops…] [keep] [bonemeal] [nochest]`. "Around you" is 16 blocks when no size is given.
   - The Spotlight answers "farm", "auto farm" and "harvest" with "Farm … around you" and "Keep farming …", added in b5-ai-ux's AiSpotlight.
   - No screen yet: b5-ai-ux mocks those up first.
+- **Live farm data (hand-in 18, first sha), additive:** for the Farm boards f03 to f05.
+  - `AiStatus` gets a 21st component at the end, `@Nullable Farming farming`. It is set while a Farm job runs and kept in its DONE status, else null. The record keeps the 20-argument constructor, which passes null, so no existing call changes.
+  - `record AiStatus.Farming(Stage stage, int harvested, int replanted, int ripeFound, int replantsLeft, @Nullable Crop crop, int round, double waitTicks, @Nullable Crop waitCrop, @Nullable BlockPos chest, double chestDistance, Map<Crop, Integer> byCrop, @Nullable Crop seedsOut, int skipped)`:
+    - `stage` is HARVESTING, REPLANTING, STORING or WAITING. Picking up drops and bone meal count as HARVESTING.
+    - `harvested`, `replanted`: so far in this job. `ripeFound`: grown crops found this round. `replantsLeft`: spots harvested and not planted back yet.
+    - `crop`: the one it is on now, or null. `round`: 1-based. Keep farming counts up when a wait ends with something grown.
+    - `waitTicks`, `waitCrop`: about how long until the soonest crop in the box is grown, and which crop, from the last look. It is -1 and null when nothing is growing. It is a guess from the stages left, the farmland under and around, and the normal random tick speed (`FarmCrops.ticksToGrown`), so the UI should round it ("about 4 min").
+    - `chest`, `chestDistance`: while STORING, the chest it is taking the harvest to and the blocks to it; else null and -1.
+    - `byCrop`: crops harvested so far, by crop ("52 carrots · 28 wheat · …"). The DONE status keeps the last `Farming`, so the toast and history can read it there.
+    - `seedsOut`: the crop it has no seeds left to plant back, while it asks what to do about that. It stays null until the second sha's no-seeds stop.
+    - `skipped`: crops and spots it gave up on this round, because it couldn't reach them or (Jello Legit) couldn't get the crosshair on them.
+  - `JelloAi.route()` for a Farm job: `toBreak` holds the grown crops next in line (the one in hand first, then the nearest), and `toPlace` holds the spots waiting to be planted back, up to 32 each. Between walks the route's state is NONE, with only these marks.
+  - `FarmCrops.plantOf(state)` and `FarmCrops.ticksToGrown(at, pos)` are public.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**

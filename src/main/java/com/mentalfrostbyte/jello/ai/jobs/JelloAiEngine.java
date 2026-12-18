@@ -132,6 +132,8 @@ public final class JelloAiEngine implements JelloAi {
     private AiStatus.@Nullable Stuck stuck;
     private List<AiChoice> choices = List.of();
     private @Nullable JobRecord finished;
+    /** The finished job's last farm counts, for its DONE status. */
+    private AiStatus.@Nullable Farming finishedFarming;
     private @Nullable String message;
     private long messageUntil;
     /** The status note while a job waits for a stopped flight to land; null when none waits. */
@@ -597,6 +599,7 @@ public final class JelloAiEngine implements JelloAi {
         this.againstRules = this.permission(spec.activity()).value() == Permission.Value.AGAINST_RULES;
         this.startedAtMs = System.currentTimeMillis();
         this.finished = null;
+        this.finishedFarming = null;
         this.safetyStop = null;
         this.stuck = null;
         this.choices = List.of();
@@ -658,6 +661,7 @@ public final class JelloAiEngine implements JelloAi {
                 System.currentTimeMillis(), this.dimension(), this.walked, job.loot(), job.mining(), List.copyOf(this.trail),
                 this.origin);
         this.history.add(record);
+        this.finishedFarming = job.farming();
         this.job = null;
         this.finished = record;
         this.safetyStop = null;
@@ -844,6 +848,7 @@ public final class JelloAiEngine implements JelloAi {
         if (this.phase == AiStatus.Phase.DONE) {
             this.phase = AiStatus.Phase.IDLE;
             this.finished = null;
+            this.finishedFarming = null;
             this.refresh(true);
         }
     }
@@ -873,7 +878,7 @@ public final class JelloAiEngine implements JelloAi {
             next = this.phase == AiStatus.Phase.DONE && this.finished != null
                     ? new AiStatus(AiStatus.Phase.DONE, this.finished.id(), this.finished.spec(), NAME, AiStatus.StepKind.NONE,
                     0, 0, -1, -1, 0, 0, this.startedAtMs, this.finished.reason(), null, null, null, null, this.finished,
-                    false, List.of())
+                    false, List.of(), this.finishedFarming)
                     : AiStatus.IDLE;
             if (next.phase() == AiStatus.Phase.IDLE) {
                 this.phase = AiStatus.Phase.IDLE;
@@ -894,7 +899,7 @@ public final class JelloAiEngine implements JelloAi {
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
                     eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
-                    this.stuck, null, this.againstRules, this.choices);
+                    this.stuck, null, this.againstRules, this.choices, job.farming());
         }
         AiStatus previous = this.status;
         if (!previous.equals(next)) {

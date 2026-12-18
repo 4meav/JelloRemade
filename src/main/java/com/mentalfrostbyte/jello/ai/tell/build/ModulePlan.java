@@ -75,8 +75,13 @@ public record ModulePlan(String name, String category, List<String> words, List<
                     JsonObject test = e.getAsJsonObject();
                     String given = TellText.oneLine(string(test, "given"), 80);
                     String expect = TellText.oneLine(string(test, "expect"), 80);
+                    String event = TellText.oneLine(string(test, "event"), 60);
+                    JsonElement acts = test.get("acts");
+                    Boolean act = acts != null && acts.isJsonPrimitive() && acts.getAsJsonPrimitive().isBoolean()
+                            ? acts.getAsBoolean() : null;
                     if (!given.isEmpty() && !expect.isEmpty()) {
-                        tests.add(new ModuleEngine.Scenario(given, given, expect));
+                        tests.add(new ModuleEngine.Scenario(given, given, expect, event.isEmpty() ? null : event,
+                                values(test.get("values")), act));
                     }
                 }
             }
@@ -116,5 +121,27 @@ public record ModulePlan(String name, String category, List<String> words, List<
     private static String string(JsonObject object, String field) {
         JsonElement value = object.get(field);
         return value != null && value.isJsonPrimitive() ? value.getAsString() : "";
+    }
+
+    /** A test's values: names to numbers (as decimals), true/false or short text; at most 12, anything else left out. */
+    static java.util.Map<String, Object> values(@Nullable JsonElement element) {
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        if (element == null || !element.isJsonObject()) {
+            return out;
+        }
+        for (java.util.Map.Entry<String, JsonElement> e : element.getAsJsonObject().entrySet()) {
+            if (out.size() == 12 || e.getKey().isBlank() || e.getKey().length() > 60 || !e.getValue().isJsonPrimitive()) {
+                continue;
+            }
+            com.google.gson.JsonPrimitive p = e.getValue().getAsJsonPrimitive();
+            if (p.isBoolean()) {
+                out.put(e.getKey(), p.getAsBoolean());
+            } else if (p.isNumber()) {
+                out.put(e.getKey(), p.getAsDouble());
+            } else if (p.getAsString().length() <= 60) {
+                out.put(e.getKey(), p.getAsString());
+            }
+        }
+        return out;
     }
 }
