@@ -71,7 +71,7 @@ final class FlyJob extends WalkJobs.TripJob {
                 return Tick.RUNNING;
             }
             case TAKE_OFF -> {
-                StartResult started = flight.flyTo(this.fly.pos(), this.fly.yKnown(), this.fly.dimension(), this.fly.label());
+                StartResult started = flight.flyTo(this.fly.pos(), this.fly.yKnown(), this.fly.dimension(), this.fly.label(), true);
                 if (started.outcome() != StartResult.Outcome.STARTED) {
                     return Tick.failed(started.reason() != null ? started.reason()
                             : JelloText.t("ai.fly.refused", "The autopilot couldn't take off"));
