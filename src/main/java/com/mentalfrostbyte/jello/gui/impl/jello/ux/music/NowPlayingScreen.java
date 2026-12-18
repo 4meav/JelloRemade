@@ -585,6 +585,9 @@ public class NowPlayingScreen extends Screen {
         if (remote != null) {
             remote.seen(SpotifyRemote.Surface.FULL);
         }
+        if (sp == null && this.column != Column.UP_NEXT) {
+            this.column = Column.UP_NEXT; // devices and sources are Spotify's; Jello Music picks from the chip's menu
+        }
         float o = this.open.get();
         float a = clamp01(o);
         boolean has = source.hasTrack();
@@ -1035,7 +1038,9 @@ public class NowPlayingScreen extends Screen {
             case "tv", "castvideo", "stb" -> JelloText.t("spotify.device.tv", "Spotify Connect TV");
             default -> JelloText.t("spotify.device.connect", "Spotify Connect device");
         };
-        return d.active() ? JelloText.t("spotify.device.playingNow", "{0} · playing now", kind) : kind;
+        SpotifyRemote r = SpotifyHub.active();
+        boolean playingHere = d.active() && r != null && r.playback().hasTrack() && r.playback().playing();
+        return playingHere ? JelloText.t("spotify.device.playingNow", "{0} · playing now", kind) : kind;
     }
 
     /** "Play from" in the column while Spotify plays, so the menu never covers Spotify's art. */

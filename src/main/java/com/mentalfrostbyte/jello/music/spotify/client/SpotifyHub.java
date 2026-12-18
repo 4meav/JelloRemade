@@ -51,6 +51,15 @@ public final class SpotifyHub {
         return client != null && client.clientMode != null && client.clientMode.isJello();
     }
 
+    /**
+     * True while Jello Studio plays a replay or photographs a screen for a video: Spotify's song, art and controls stay
+     * out of videos and saved pictures (Developer Policy III.6 and III.9), so every Spotify surface hides.
+     */
+    public static boolean offCamera() {
+        return com.mentalfrostbyte.jello.studio.play.Director.active() != null
+                || com.mentalfrostbyte.jello.studio.play.PlaneCapture.busy();
+    }
+
     /** The remote when Spotify may run, else null. Makes it on first use. */
     public static @Nullable SpotifyRemote active() {
         return allowed() ? get() : null;
@@ -165,7 +174,7 @@ public final class SpotifyHub {
     /** From the API thread: toasts with art wait for it (or its failure), then post on the render thread. */
     private static void notice(SpotifyRemote.Notice notice, @Nullable Track track, long seconds) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null) {
+        if (mc == null || offCamera()) {
             return;
         }
         if (track != null) {

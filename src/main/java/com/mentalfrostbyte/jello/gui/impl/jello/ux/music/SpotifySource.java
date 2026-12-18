@@ -127,7 +127,7 @@ public class SpotifySource implements NowPlayingSource {
 
     @Override
     public boolean showInPill() {
-        return this.hasTrack() && SpotifyHub.showInHud();
+        return this.hasTrack() && SpotifyHub.showInHud() && !SpotifyHub.offCamera();
     }
 
     @Override

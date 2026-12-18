@@ -33,13 +33,13 @@ public final class SpotifyCorner {
 
     /** True when the corner shows (the chat moves up for it). */
     public static boolean showing() {
-        SpotifyRemote r = SpotifyHub.showInHud() ? SpotifyHub.active() : null;
+        SpotifyRemote r = SpotifyHub.showInHud() && !SpotifyHub.offCamera() ? SpotifyHub.active() : null;
         return r != null && r.playback().hasTrack();
     }
 
     /** Called from the HUD render each frame while Spotify is the player: keeps the poll going and draws the corner. */
     public static void render() {
-        SpotifyRemote r = SpotifyHub.showInHud() ? SpotifyHub.active() : null;
+        SpotifyRemote r = SpotifyHub.showInHud() && !SpotifyHub.offCamera() ? SpotifyHub.active() : null;
         if (r == null) {
             return;
         }

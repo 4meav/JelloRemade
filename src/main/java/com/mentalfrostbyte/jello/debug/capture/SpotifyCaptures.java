@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.debug.capture;
 
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.SpotifyLibraryView;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.MusicPage;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.SpotifyConnectScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.MusicSources;
@@ -28,6 +29,7 @@ import java.util.Locale;
  *   <li>{@code spotify settings}: Jello Settings at Music</li>
  *   <li>{@code spotify toast <NOTICE> [seconds]}: a Spotify toast (NOW_PLAYING, LIKED, NO_DEVICE, BUSY, ...)</li>
  *   <li>{@code spotify column devices|sources}: Now Playing's "Play on" or "Play from"</li>
+ *   <li>{@code spotify library liked|recent|playlist <n>|search <words>}: what the Click GUI panel's Spotify side shows</li>
  * </ul>
  */
 final class SpotifyCaptures {
@@ -70,6 +72,7 @@ final class SpotifyCaptures {
             }
             case "sheet" -> SpotifyConnectScreen.open(SpotifyConnectScreen.View.valueOf(rest.toUpperCase(Locale.ROOT)));
             case "settings" -> MusicPage.openSettings();
+            case "library" -> SpotifyLibraryView.capture(rest);
             case "toast" -> {
                 String[] t = rest.split("\\s+");
                 SpotifyRemote.Notice notice = SpotifyRemote.Notice.valueOf(t[0].toUpperCase(Locale.ROOT));
