@@ -30,6 +30,7 @@ import java.util.Locale;
  *   <li>{@code spotify toast <NOTICE> [seconds]}: a Spotify toast (NOW_PLAYING, LIKED, NO_DEVICE, BUSY, ...)</li>
  *   <li>{@code spotify column devices|sources}: Now Playing's "Play on" or "Play from"</li>
  *   <li>{@code spotify library liked|recent|playlist <n>|search <words>}: what the Click GUI panel's Spotify side shows</li>
+ *   <li>{@code spotify gamemusic}: logs whether Minecraft's music is held for Spotify, and what the game plays</li>
  * </ul>
  */
 final class SpotifyCaptures {
@@ -78,6 +79,11 @@ final class SpotifyCaptures {
                 SpotifyRemote.Notice notice = SpotifyRemote.Notice.valueOf(t[0].toUpperCase(Locale.ROOT));
                 long seconds = t.length > 1 ? Long.parseLong(t[1]) : 0;
                 SpotifyHub.toast(notice, remote().playback().track(), seconds);
+            }
+            case "gamemusic" -> {
+                var game = net.minecraft.client.Minecraft.getInstance().getMusicManager();
+                org.apache.logging.log4j.LogManager.getLogger("Jello Spotify").info("spotify gamemusic: held={} game music={}",
+                        com.mentalfrostbyte.jello.music.spotify.client.GameMusicGuard.holdGameMusic(), game.getCurrentMusicTranslationKey());
             }
             case "column" -> {
                 SigmaScreenHost host = SigmaScreenHost.current();

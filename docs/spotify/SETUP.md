@@ -33,6 +33,11 @@ app once. It takes about two minutes.
   Played and your playlists. Lists show 20 songs; "OPEN SPOTIFY" opens the rest in Spotify.
 - **HUD**: the song in the bottom-left corner, the status pill and a toast when the song changes. Jello Settings ›
   Music turns them off and sets how often Jello checks Spotify (2, 4 or 10 seconds).
+- **Minecraft's music**: while Spotify plays, the menu and game soundtrack stop, and come back when Spotify pauses or
+  stops. Jukeboxes, note blocks and every other sound play as usual. Turn it off in Jello Settings › Music ("Stop
+  Minecraft's music while Spotify plays").
+- **Spotlight**: type "spotify" for play/pause, next and previous song, Play Liked Songs and search. "spotify" and
+  some words (for example "spotify night drive") searches Spotify in the Click GUI music panel.
 
 ## Sign-in and privacy
 

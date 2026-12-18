@@ -8,7 +8,8 @@ Under "What's new":
   the Click GUI music panel (Search, Liked Songs, Recently Played, your playlists), the HUD corner, the status pill and
   toasts. Each player connects their own free Spotify app in Jello Settings › Music; playing from Jello needs Spotify
   Premium, and Free accounts can still watch. YouTube music in Jello is now called **Jello Music**, and only one of the
-  two plays at a time. It is off when Jello's Spotify switch is off.
+  two plays at a time. While Spotify plays, Minecraft's own music stops (jukeboxes still play), and the Spotlight
+  has Spotify rows: type "spotify". It is off when Jello's Spotify switch is off.
 
 Under "Known issues":
 

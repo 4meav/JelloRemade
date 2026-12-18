@@ -23,6 +23,7 @@ public final class SpotifyConfig {
     private String clientId = "";
     private int pollSeconds = PollPolicy.HUD_DEFAULT;
     private boolean showInHud = true;
+    private boolean stopGameMusic = true;
     private String account = "";
 
     public SpotifyConfig(Path file) {
@@ -44,6 +45,7 @@ public final class SpotifyConfig {
             this.clientId = ClientIds.check(id) == ClientIds.Check.OK ? ClientIds.clean(id) : "";
             this.pollSeconds = PollPolicy.hudSeconds(o.has("pollSeconds") ? (int) SpotifyJson.num(o, "pollSeconds") : PollPolicy.HUD_DEFAULT);
             this.showInHud = !o.has("showInHud") || SpotifyJson.bool(o, "showInHud");
+            this.stopGameMusic = !o.has("stopGameMusic") || SpotifyJson.bool(o, "stopGameMusic");
             this.account = SpotifyJson.str(o, "account");
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not read the Spotify settings: {}", e.getClass().getSimpleName());
@@ -59,6 +61,7 @@ public final class SpotifyConfig {
         o.addProperty("clientId", this.clientId);
         o.addProperty("pollSeconds", this.pollSeconds);
         o.addProperty("showInHud", this.showInHud);
+        o.addProperty("stopGameMusic", this.stopGameMusic);
         if (!this.account.isEmpty()) {
             o.addProperty("account", this.account);
         }
@@ -96,6 +99,16 @@ public final class SpotifyConfig {
 
     public synchronized void setShowInHud(boolean show) {
         this.showInHud = show;
+        this.save();
+    }
+
+    /** "Stop Minecraft's music while Spotify plays" (Settings › Music; on by default). */
+    public synchronized boolean stopGameMusic() {
+        return this.stopGameMusic;
+    }
+
+    public synchronized void setStopGameMusic(boolean stop) {
+        this.stopGameMusic = stop;
         this.save();
     }
 

@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.gui.host.InputMappings;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.MusicPage;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.MusicSources;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.SpotifySource;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -64,6 +65,8 @@ public final class SpotifyLibraryView extends CustomGuiScreen {
     private static @Nullable Playlist playlist;
     private static String query = "";
     private static boolean peek;
+    /** The search field takes the keys when the panel next draws (the Spotlight opened it). */
+    private static boolean focusSearch;
 
     // the session's lists (memory only), for one account
     private static String cachedFor = "";
@@ -115,6 +118,18 @@ public final class SpotifyLibraryView extends CustomGuiScreen {
         } else {
             peek = true; // signed out: show how to connect, and leave Jello Music playing
         }
+    }
+
+    /** Opens the Click GUI on Spotify's search with {@code words} searched: the Spotlight's "Search Spotify for …". */
+    public static void openSearch(String words) {
+        SpotifyRemote remote = SpotifyHub.get();
+        pick(true);
+        forAccount(remote);
+        section = Section.SEARCH;
+        query = words.length() > 80 ? words.substring(0, 80) : words;
+        focusSearch = true;
+        runSearch(remote, query.trim());
+        UxScreens.openByName(UxScreens.CLICK_GUI);
     }
 
     // ---- input ----
@@ -364,6 +379,11 @@ public final class SpotifyLibraryView extends CustomGuiScreen {
         this.hits.clear();
         SpotifyRemote remote = SpotifyHub.get();
         forAccount(remote);
+        if (focusSearch) {
+            focusSearch = false;
+            this.typing = section == Section.SEARCH;
+            this.scroll = 0;
+        }
         boolean connected = remote.connected();
         if (connected) {
             remote.seen(SpotifyRemote.Surface.FULL);

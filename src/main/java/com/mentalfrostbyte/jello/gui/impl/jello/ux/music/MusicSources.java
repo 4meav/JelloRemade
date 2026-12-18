@@ -22,6 +22,10 @@ public final class MusicSources {
     private static volatile String chosen = JELLO;
     private static SpotifySource spotify;
 
+    static {
+        SpotifySpotlight.register(); // the Spotlight's Spotify rows; each hides itself while Spotify can't be used
+    }
+
     private MusicSources() {
     }
 

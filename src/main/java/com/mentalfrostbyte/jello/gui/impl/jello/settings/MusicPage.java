@@ -123,7 +123,7 @@ public final class MusicPage implements SettingsPage {
         this.segH = this.m(20, 34);
         this.togD = this.m(18, 34);
         int lines = 2;
-        this.height = this.headerH + 2 * this.sourceH + this.gap + this.headerH + 3 * this.rowH + this.gap
+        this.height = this.headerH + 2 * this.sourceH + this.gap + this.headerH + 4 * this.rowH + this.gap
                 + lines * (this.noteFont.getHeight() + this.m(2, 4));
         return this.height;
     }
@@ -184,6 +184,17 @@ public final class MusicPage implements SettingsPage {
         int rowTop = y;
         this.hits.add(new Hit(x, rowTop, this.width, this.rowH, () -> {
             r.config().setShowInHud(!r.config().showInHud());
+            changed();
+        }));
+        y += this.rowH;
+
+        boolean quiet = r.config().stopGameMusic();
+        this.rowText(x, y, right - this.togD - this.gap, JelloText.t("settings.music.gameMusic", "Stop Minecraft's music while Spotify plays"),
+                JelloText.t("settings.music.gameMusic.detail", "The menu and game soundtrack return when Spotify stops; jukeboxes still play"),
+                alpha);
+        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, quiet, alpha);
+        this.hits.add(new Hit(x, y, this.width, this.rowH, () -> {
+            r.config().setStopGameMusic(!r.config().stopGameMusic());
             changed();
         }));
         y += this.rowH;

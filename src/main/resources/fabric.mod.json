@@ -51,6 +51,7 @@
 		{ "config": "sigma.legithud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6hud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6icons.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5spotify.mixins.json", "environment": "client" },
 		{ "config": "sigma.j5hud.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
