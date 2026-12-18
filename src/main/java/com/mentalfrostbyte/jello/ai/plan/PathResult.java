@@ -22,6 +22,11 @@ public record PathResult(Status status, long start, List<PathStep> steps, double
         PARTIAL,
         /** No way (or no progress within the budget). */
         NO_PATH,
+        /**
+         * The only way found swims a sealed stretch under water longer than one bar of air: refused before starting
+         * ("No way there with air to breathe"). No steps.
+         */
+        NO_AIR,
         /** Cancelled by the caller. */
         CANCELLED
     }

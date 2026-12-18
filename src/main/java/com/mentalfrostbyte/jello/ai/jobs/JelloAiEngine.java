@@ -1526,6 +1526,14 @@ public final class JelloAiEngine implements JelloAi {
                 AiSettings.LavaAction.SEAL, o.sealWater()) : o;
     }
 
+    /**
+     * Why a walk is refused before it starts: its only way swims a sealed stretch under water longer than one bar of
+     * air. A wider goal or another try swims the same water, so this reason is final.
+     */
+    public static String noAirReason() {
+        return JelloText.t("ai.trip.noAir", "No way there with air to breathe");
+    }
+
     /** A short note for the status line ("Recalculating"). */
     void message(String text) {
         this.message = text;

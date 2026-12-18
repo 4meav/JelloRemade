@@ -389,6 +389,7 @@
   "ai.toast.air": "Jello AI paused the job and is swimming up for air.",
   "ai.trip.cantBreak": "A block won't break",
   "ai.trip.keepsChanging": "The way keeps changing",
+  "ai.trip.noAir": "No way there with air to breathe",
   "ai.trip.noProgress": "Not getting anywhere",
   "ai.trip.noWay": "There is no way there",
   "ai.trip.noWayWalking": "There is no way in without breaking blocks",
