@@ -453,6 +453,55 @@ class ScriptEngineTest {
                 """).message());
     }
 
+    private static ScriptChecker.Program program(String source) {
+        List<ScriptModules.Problem> problems = new java.util.ArrayList<>();
+        ScriptChecker.Program program = ScriptChecker.check(source, problems);
+        assertNotNull(program, problems.toString());
+        return program;
+    }
+
+    private static float value(ScriptModule module, String id) {
+        return ((Number) module.settingsById.get(id).getCurrentValue()).floatValue();
+    }
+
+    /** Configs keep a script's settings by id: switching Jello's language renames them, and their values stay. */
+    @Test
+    void settingValuesSurviveALanguageChange() throws Exception {
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "en");
+            ScriptModule english = ScriptSlots.create(0, program(AUTO_APPLE));
+            assertEquals("Health below", english.settingsById.get("below").getName());
+            @SuppressWarnings("unchecked")
+            com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<Float> below =
+                    (com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<Float>) english.settingsById.get("below");
+            below.setCurrentValue(8f);
+            com.google.gson.JsonObject saved = english.buildUpModuleData(new com.google.gson.JsonObject());
+            assertEquals("below", saved.getAsJsonArray("options").get(0).getAsJsonObject().get("name").getAsString());
+
+            language.invoke(null, "de");
+            ScriptModule german = ScriptSlots.create(0, program(AUTO_APPLE));
+            assertEquals("Gesundheit unter", german.settingsById.get("below").getName());
+            german.initialize(saved);
+            assertEquals(8f, value(german, "below"));
+
+            // Saved before settings were kept by id: under the English label, read once.
+            ScriptModule old = ScriptSlots.create(0, program(AUTO_APPLE));
+            old.initialize(com.google.gson.JsonParser.parseString(
+                    "{\"name\":\"Auto Apple\",\"options\":[{\"name\":\"Health below\",\"value\":9.0}]}").getAsJsonObject());
+            assertEquals(9f, value(old, "below"));
+            // ...unless the config has it by id as well: the id wins.
+            ScriptModule both = ScriptSlots.create(0, program(AUTO_APPLE));
+            both.initialize(com.google.gson.JsonParser.parseString(
+                    "{\"name\":\"Auto Apple\",\"options\":[{\"name\":\"Health below\",\"value\":9.0},{\"name\":\"below\",\"value\":4.0}]}")
+                    .getAsJsonObject());
+            assertEquals(4f, value(both, "below"));
+        } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
     /** "module" is a keyword, but module.on and module.off are actions: a statement may start with them. */
     @Test
     void moduleOnAndOffAreStatements() {

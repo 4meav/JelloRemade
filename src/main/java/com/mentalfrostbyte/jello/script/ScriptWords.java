@@ -546,28 +546,30 @@ final class ScriptWords {
     }
 
     /** "Health below" for a setting the module compares health with; null when there is no plain way to say it. */
-    static @Nullable String derivedLabel(Use use) {
+    static @Nullable String derivedLabel(Use use, boolean english) {
+        // In English too (english): configs from before settings were kept by id have the English label. The English
+        // stays written next to each t() so en.json keeps its keys.
         String noun = switch (use.read()) {
-            case "player.health" -> JelloText.t("script.label.health", "Health");
-            case "player.hunger" -> JelloText.t("script.label.hunger", "Hunger");
-            case "player.armor" -> JelloText.t("script.label.armor", "Armour");
-            case "server.ping" -> JelloText.t("script.label.ping", "Ping");
-            case "world.time" -> JelloText.t("script.label.time", "Time");
-            case "player.y" -> JelloText.t("script.label.height", "Height");
-            case "event.amount" -> JelloText.t("script.label.damage", "Damage");
-            case "event.distance" -> JelloText.t("script.label.distance", "Distance");
-            case "inventory.count" -> JelloText.t("script.label.count", "Count");
-            case "players.nearby" -> JelloText.t("script.label.players", "Players");
+            case "player.health" -> english ? "Health" : JelloText.t("script.label.health", "Health");
+            case "player.hunger" -> english ? "Hunger" : JelloText.t("script.label.hunger", "Hunger");
+            case "player.armor" -> english ? "Armour" : JelloText.t("script.label.armor", "Armour");
+            case "server.ping" -> english ? "Ping" : JelloText.t("script.label.ping", "Ping");
+            case "world.time" -> english ? "Time" : JelloText.t("script.label.time", "Time");
+            case "player.y" -> english ? "Height" : JelloText.t("script.label.height", "Height");
+            case "event.amount" -> english ? "Damage" : JelloText.t("script.label.damage", "Damage");
+            case "event.distance" -> english ? "Distance" : JelloText.t("script.label.distance", "Distance");
+            case "inventory.count" -> english ? "Count" : JelloText.t("script.label.count", "Count");
+            case "players.nearby" -> english ? "Players" : JelloText.t("script.label.players", "Players");
             default -> null;
         };
         if (noun == null) {
             return null;
         }
         return switch (use.op()) {
-            case "<" -> JelloText.t("script.label.below", "{0} below", noun);
-            case "<=" -> JelloText.t("script.label.atMost", "{0} at most", noun);
-            case ">" -> JelloText.t("script.label.above", "{0} above", noun);
-            case ">=" -> JelloText.t("script.label.atLeast", "{0} at least", noun);
+            case "<" -> english ? JelloText.format("{0} below", noun) : JelloText.t("script.label.below", "{0} below", noun);
+            case "<=" -> english ? JelloText.format("{0} at most", noun) : JelloText.t("script.label.atMost", "{0} at most", noun);
+            case ">" -> english ? JelloText.format("{0} above", noun) : JelloText.t("script.label.above", "{0} above", noun);
+            case ">=" -> english ? JelloText.format("{0} at least", noun) : JelloText.t("script.label.atLeast", "{0} at least", noun);
             default -> noun;
         };
     }

@@ -36,7 +36,14 @@ final class ScriptChecker {
             "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12");
 
     /** A checked setting: its facade view and its value when the script starts. */
-    record SettingInfo(ScriptModules.Setting view, Object initial) {
+    /**
+     * A setting: what the card and Click GUI show, its starting value, and its label in English. Configs keep a setting
+     * by its id; before they did, by its label, which was English for most players ({@link ScriptModule} reads that once).
+     */
+    record SettingInfo(ScriptModules.Setting view, Object initial, String english) {
+        SettingInfo(ScriptModules.Setting view, Object initial) {
+            this(view, initial, view.label());
+        }
     }
 
     /** A checked script. {@code settings} keep source order. */
@@ -218,24 +225,33 @@ final class ScriptChecker {
     /** Labels from how each setting is used ("Health below"), and the card's value ("6 · 3 hearts"). */
     private void relabel(ScriptAst.Script script) {
         Set<String> used = new java.util.HashSet<>();
+        Set<String> usedInEnglish = new java.util.HashSet<>();
         for (ScriptAst.SettingDecl decl : script.settings()) {
             SettingInfo info = this.settings.get(decl.id());
             if (info == null) {
                 continue;
             }
             ScriptWords.Use use = ScriptWords.use(script, decl.id());
-            String derived = use == null ? null : ScriptWords.derivedLabel(use);
-            String label = decl.label() != null ? decl.label() : derived != null ? derived : info.view().label();
-            // Click GUI keeps a module's settings by name: two the same get their ids.
-            if (!used.add(label.toLowerCase(Locale.ROOT))) {
-                label = label + " (" + decl.id() + ")";
-                used.add(label.toLowerCase(Locale.ROOT));
-            }
+            String derived = use == null ? null : ScriptWords.derivedLabel(use, false);
+            String label = unique(used, decl.label() != null ? decl.label() : derived != null ? derived : info.view().label(), decl.id());
+            String derivedEnglish = use == null ? null : ScriptWords.derivedLabel(use, true);
+            String english = unique(usedInEnglish, decl.label() != null ? decl.label() : derivedEnglish != null ? derivedEnglish
+                    : info.view().label(), decl.id());
             String shown = info.view().kind() == ScriptModules.Setting.Kind.SLIDER ? ScriptWords.shown(info.initial(), use) : info.view().shown();
             ScriptModules.Setting v = info.view();
             this.settings.put(decl.id(), new SettingInfo(new ScriptModules.Setting(v.id(), label, v.kind(), v.defaultValue(), v.min(), v.max(),
-                    v.step(), v.choices(), shown, v.line()), info.initial()));
+                    v.step(), v.choices(), shown, v.line()), info.initial(), english));
         }
+    }
+
+    /** Click GUI keeps a module's settings by name: a label already used gets the setting's id. */
+    private static String unique(Set<String> used, String label, String id) {
+        if (used.add(label.toLowerCase(Locale.ROOT))) {
+            return label;
+        }
+        String withId = label + " (" + id + ")";
+        used.add(withId.toLowerCase(Locale.ROOT));
+        return withId;
     }
 
     private static @Nullable Double number(Expr e) {
