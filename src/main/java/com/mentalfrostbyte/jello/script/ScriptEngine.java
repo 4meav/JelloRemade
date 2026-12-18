@@ -1,59 +1,105 @@
 package com.mentalfrostbyte.jello.script;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
-/**
- * The script engine behind {@link ScriptModules}. For now only {@link #catalogue()} is real; the rest answers "not
- * ready" so the Build a module screen can be built against the facade.
- */
+/** {@link ScriptModules}: the checker, the sandbox and, in the game, the installed modules ({@link Store}). */
 final class ScriptEngine implements ScriptModules {
-    private static final ScriptEngine INSTANCE = new ScriptEngine();
-    private static final String NOT_READY = "The script engine isn't ready yet";
+    /** The installed modules: files, live modules. Only in the game. */
+    interface Store {
+        Install install(ScriptChecker.Program program, String source);
 
-    private ScriptEngine() {
+        boolean remove(String id);
+
+        List<Installed> installed();
+
+        boolean setEnabled(String id, boolean on);
     }
 
-    static ScriptEngine instance() {
-        return INSTANCE;
+    @Nullable
+    private static ScriptEngine instance;
+
+    private final Supplier<ScriptSafety.Context> context;
+    @Nullable
+    private final Store store;
+
+    ScriptEngine(Supplier<ScriptSafety.Context> context, @Nullable Store store) {
+        this.context = context;
+        this.store = store;
+    }
+
+    static synchronized ScriptModules instance() {
+        if (instance == null) {
+            instance = new ScriptEngine(ScriptGame::safetyContext, ScriptLibrary.get());
+        }
+        return instance;
     }
 
     @Override
     public Check check(String source) {
-        return new Check(List.of(new Problem(0, 0, NOT_READY)), null, null, null, List.of(), List.of(), List.of(), List.of(), List.of());
+        List<Problem> problems = new ArrayList<>();
+        ScriptChecker.Partial p = ScriptChecker.partial(source, problems);
+        List<Setting> settings = new ArrayList<>();
+        p.settings().values().forEach(s -> settings.add(s.view()));
+        List<Block> blocks = ScriptWords.blocks(p.script(), p.settings());
+        List<Safety> safety = ScriptSafety.check(p.actions(), this.context.get());
+        return new Check(List.copyOf(problems), p.id(), p.name(), p.category(), p.hooks(), p.actions(), List.copyOf(settings), blocks, safety);
     }
 
     @Override
     public TestRun test(String source, List<Scenario> scenarios) {
-        return new TestRun(List.of(), List.of(new Problem(0, 0, NOT_READY)));
+        List<Problem> problems = new ArrayList<>();
+        ScriptChecker.Program program = ScriptChecker.check(source, problems);
+        if (program == null) {
+            return new TestRun(List.of(), List.copyOf(problems));
+        }
+        return ScriptSandbox.test(program, scenarios);
     }
 
     @Override
     public List<Scenario> defaultScenarios(String source) {
-        return List.of();
+        ScriptChecker.Program program = ScriptChecker.check(source, new ArrayList<>());
+        return program == null ? List.of() : ScriptScenarios.of(program);
     }
 
     @Override
     public Install install(String source) {
-        return new Install(null, List.of(), NOT_READY);
+        List<Problem> problems = new ArrayList<>();
+        ScriptChecker.Program program = ScriptChecker.check(source, problems);
+        if (program == null) {
+            return new Install(null, List.copyOf(problems), null);
+        }
+        if (this.store == null) {
+            return new Install(null, List.of(), notInGame());
+        }
+        return this.store.install(program, source);
     }
 
     @Override
     public boolean remove(String id) {
-        return false;
+        return this.store != null && this.store.remove(id);
     }
 
     @Override
     public List<Installed> installed() {
-        return List.of();
+        return this.store == null ? List.of() : this.store.installed();
     }
 
     @Override
     public boolean setEnabled(String id, boolean on) {
-        return false;
+        return this.store != null && this.store.setEnabled(id, on);
     }
 
     @Override
     public Catalogue catalogue() {
         return ScriptCatalogue.catalogue();
+    }
+
+    static String notInGame() {
+        return JelloText.t("script.install.notInGame", "Script modules can only be installed while Jello is running");
     }
 }

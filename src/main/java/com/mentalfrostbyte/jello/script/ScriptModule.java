@@ -1,0 +1,325 @@
+package com.mentalfrostbyte.jello.script;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+import team.sdhq.eventBus.annotations.EventTarget;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * An installed script, as a Jello module: in Click GUI under its category, with its {@code setting} lines as settings.
+ * While it is on it watches the game for its events and runs its blocks, within its step budget and its time per tick.
+ * One Java class per installed script ({@link ScriptSlots}): Jello keeps its modules by class.
+ */
+public abstract class ScriptModule extends Module {
+    /** Ticks after switching on before the time cap counts: the first runs load classes. */
+    private static final int WARM_UP = 20;
+
+    final String scriptId;
+    final int slot;
+    ScriptChecker.Program program;
+    final Map<String, Setting<?>> settingsById = new LinkedHashMap<>();
+    final ScriptGame game = new ScriptGame(this);
+    @Nullable
+    volatile String hudLine;
+
+    private long ticks;
+    private long nanos;
+    private boolean primed;
+    private float lastHealth;
+    private int lastHunger;
+    private @Nullable Screen lastScreen;
+    private @Nullable Object lastConnection;
+    private @Nullable ResourceKey<Level> lastDimension;
+    private final Map<ScriptAst.Handler, Set<UUID>> near = new HashMap<>();
+    @Nullable
+    private String refuse;
+
+    ScriptModule(ScriptChecker.Program program, int slot) {
+        super(category(program.category()), program.name(), description(program));
+        this.scriptId = program.id();
+        this.slot = slot;
+        this.program = program;
+        String from = JelloText.t("script.setting.description", "A setting of this script module");
+        for (ScriptChecker.SettingInfo s : program.settings().values()) {
+            ScriptModules.Setting v = s.view();
+            Setting<?> setting = switch (v.kind()) {
+                case SLIDER -> new NumberSetting<Float>(v.label(), from, (float) (double) (Double) s.initial(), (float) v.min(), (float) v.max(), (float) v.step());
+                case TOGGLE -> new BooleanSetting(v.label(), from, (Boolean) s.initial());
+                case CHOICE -> new ModeSetting(v.label(), from, (String) s.initial(), v.choices().toArray(new String[0]));
+            };
+            this.registerSetting(setting);
+            this.settingsById.put(v.id(), setting);
+        }
+    }
+
+    static ModuleCategory category(String name) {
+        return switch (name) {
+            case "Combat" -> ModuleCategory.COMBAT;
+            case "Movement" -> ModuleCategory.MOVEMENT;
+            case "Render" -> ModuleCategory.RENDER;
+            case "World" -> ModuleCategory.WORLD;
+            case "Item" -> ModuleCategory.ITEM;
+            case "Misc" -> ModuleCategory.MISC;
+            default -> ModuleCategory.PLAYER;
+        };
+    }
+
+    /** "Your health changes: eat a golden apple from your hotbar or inventory". */
+    private static String description(ScriptChecker.Program program) {
+        List<ScriptModules.Block> blocks = ScriptWords.blocks(program.script(), program.settings());
+        String when = null;
+        String what = null;
+        for (ScriptModules.Block b : blocks) {
+            if (when == null && b.kind() == ScriptModules.Block.Kind.WHEN) {
+                when = b.text();
+            } else if (when != null && what == null && b.kind() == ScriptModules.Block.Kind.DO) {
+                what = b.text();
+            }
+        }
+        if (when == null) {
+            return JelloText.t("script.module.plain", "A script module");
+        }
+        return what == null ? when : JelloText.t("script.module.description", "{0}: {1}", when,
+                what.isEmpty() ? what : what.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + what.substring(1));
+    }
+
+    /** A live reload with the same name, category and settings: the new blocks run from now on. */
+    void reload(ScriptChecker.Program program) {
+        this.program = program;
+        this.near.clear();
+    }
+
+    /** The settings' values now, by id: Double, Boolean or String. */
+    private Map<String, Object> values() {
+        Map<String, Object> values = new HashMap<>();
+        this.settingsById.forEach((id, s) -> {
+            Object v = s.getCurrentValue();
+            values.put(id, v instanceof Number n ? (Object) n.doubleValue() : v);
+        });
+        return values;
+    }
+
+    // ---- on and off ------------------------------------------------------------------------------------------------
+
+    @Override
+    public void onEnable() {
+        this.primed = false;
+        this.ticks = 0;
+        this.near.clear();
+        ScriptModules.Safety failing = ScriptSafety.failing(ScriptSafety.check(this.program.actions(), ScriptGame.safetyContext()));
+        this.refuse = failing == null ? null : failing.reason();
+        ScriptLibrary.get().problem(this.scriptId, this.refuse);
+    }
+
+    @Override
+    public void onDisable() {
+        this.game.stopEating();
+        this.hudLine = null;
+        this.near.clear();
+        this.primed = false;
+    }
+
+    /** Switches off and says why, in a notification. */
+    void switchOff(String why) {
+        ScriptLibrary.get().problem(this.scriptId, why);
+        this.setState(false);
+        this.tell(JelloText.t("script.off", "Switched off: {0}", why));
+    }
+
+    void tell(String text) {
+        if (Client.getInstance().notificationManager != null) {
+            Client.getInstance().notificationManager.send(this.getName(), text);
+        }
+    }
+
+    // ---- events ----------------------------------------------------------------------------------------------------
+
+    @EventTarget
+    public void onUpdate(EventUpdate event) {
+        if (!this.isEnabled() || mc.player == null || mc.level == null) {
+            return;
+        }
+        if (this.refuse != null) {
+            String why = this.refuse;
+            this.refuse = null;
+            this.setState(false);
+            this.tell(JelloText.t("script.off", "Switched off: {0}", why));
+            return;
+        }
+        this.nanos = 0;
+        this.ticks++;
+        this.game.tickEating();
+        LocalPlayer p = mc.player;
+        if (!this.primed) {
+            this.prime(p);
+        } else {
+            this.poll(p);
+        }
+        for (ScriptAst.Handler h : this.program.script().handlers()) {
+            if (h.isEvery() && this.ticks % h.every() == 0 && this.isEnabled()) {
+                this.run(h, Map.of());
+            }
+        }
+        this.fire("tick", Map.of());
+    }
+
+    /** The state as it is when switched on: what changes after this is an event. */
+    private void prime(LocalPlayer p) {
+        this.primed = true;
+        this.lastHealth = p.getHealth();
+        this.lastHunger = p.getFoodData().getFoodLevel();
+        this.lastScreen = mc.gui.screen();
+        this.lastConnection = mc.getConnection();
+        this.lastDimension = mc.level.dimension();
+        for (ScriptAst.Handler h : this.program.script().handlers()) {
+            if (!h.isEvery() && h.event().equals("player.near")) {
+                this.near.put(h, this.within(p, h));
+            }
+        }
+    }
+
+    private void poll(LocalPlayer p) {
+        float health = p.getHealth();
+        if (health != this.lastHealth) {
+            double old = this.lastHealth;
+            this.lastHealth = health;
+            this.fire("health.changed", Map.of("old", old, "new", (double) health));
+            if (health < old) {
+                this.fire("damage.taken", Map.of("amount", old - health));
+            }
+        }
+        int hunger = p.getFoodData().getFoodLevel();
+        if (hunger != this.lastHunger) {
+            double old = this.lastHunger;
+            this.lastHunger = hunger;
+            this.fire("hunger.changed", Map.of("old", old, "new", (double) hunger));
+        }
+        Screen screen = mc.gui.screen();
+        if (screen != this.lastScreen) {
+            boolean closed = this.lastScreen != null && screen == null;
+            this.lastScreen = screen;
+            if (closed) {
+                this.fire("screen.closed", Map.of());
+            } else if (screen != null) {
+                this.fire("screen.opened", Map.of("screen", ScriptGame.screenKind(screen)));
+            }
+        }
+        Object connection = mc.getConnection();
+        ResourceKey<Level> dimension = mc.level.dimension();
+        if (connection != this.lastConnection) {
+            this.lastConnection = connection;
+            this.lastDimension = dimension;
+            boolean remote = mc.getCurrentServer() != null && !mc.isLocalServer();
+            this.fire("world.joined", Map.of("server", remote ? mc.getCurrentServer().ip : "singleplayer"));
+        } else if (dimension != this.lastDimension) {
+            this.lastDimension = dimension;
+            this.fire("dimension.changed", Map.of("dimension", ScriptGame.dimension(dimension)));
+        }
+        for (ScriptAst.Handler h : this.program.script().handlers()) {
+            if (h.isEvery() || !h.event().equals("player.near")) {
+                continue;
+            }
+            Set<UUID> now = this.within(p, h);
+            Set<UUID> before = this.near.getOrDefault(h, Set.of());
+            for (Player other : mc.level.players()) {
+                if (now.contains(other.getUUID()) && !before.contains(other.getUUID()) && this.isEnabled()) {
+                    this.run(h, Map.of("player", other.getGameProfile().name(), "distance", (double) Math.round(other.distanceTo(p))));
+                }
+            }
+            this.near.put(h, now);
+        }
+    }
+
+    private Set<UUID> within(LocalPlayer p, ScriptAst.Handler h) {
+        double blocks = h.args().get(0) instanceof ScriptAst.Num n ? n.value() : 8;
+        Set<UUID> in = new HashSet<>();
+        for (Player other : mc.level.players()) {
+            if (other != p && !other.isSpectator() && other.distanceToSqr(p) <= blocks * blocks) {
+                in.add(other.getUUID());
+            }
+        }
+        return in;
+    }
+
+    @EventTarget
+    public void onKey(EventKeyPress event) {
+        if (!this.isEnabled() || event.isPressed()) {
+            return;
+        }
+        for (ScriptAst.Handler h : this.program.script().handlers()) {
+            if (!h.isEvery() && h.event().equals("key.pressed") && h.args().get(0) instanceof ScriptAst.Text t
+                    && KeyManager.toGlfwKey(keyName(t.value())) == event.getKey() && this.isEnabled()) {
+                this.run(h, Map.of("key", t.value()));
+            }
+        }
+    }
+
+    /** "r" → "key.keyboard.r", "left_shift" → "key.keyboard.left.shift". */
+    static String keyName(String key) {
+        return "key.keyboard." + key.toLowerCase(java.util.Locale.ROOT).replace('_', '.');
+    }
+
+    /** Vanilla lets go of the use key every tick it isn't held: keep eating what the script started. */
+    @EventTarget
+    public void onStopUseItem(EventStopUseItem event) {
+        if (this.isEnabled() && this.game.eating() && mc.player != null && mc.player.isUsingItem()) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** A chat line arrived ({@link ScriptLibrary}'s listener). */
+    void onChat(String message) {
+        if (this.isEnabled() && this.primed) {
+            this.fire("chat.received", Map.of("message", message));
+        }
+    }
+
+    private void fire(String event, Map<String, Object> values) {
+        for (ScriptAst.Handler h : this.program.script().handlers()) {
+            if (!h.isEvery() && h.event().equals(event) && this.isEnabled()) {
+                this.run(h, values);
+            }
+        }
+    }
+
+    private void run(ScriptAst.Handler h, Map<String, Object> values) {
+        long start = System.nanoTime();
+        this.game.actionNanos = 0;
+        try {
+            ScriptInterpreter.run(h, this.values(), values, this.game, ScriptCatalogue.OPS_PER_EVENT);
+        } catch (ScriptInterpreter.Halt halt) {
+            if (halt.budget) {
+                this.switchOff(halt.getMessage());
+                return;
+            }
+            ScriptLibrary.get().problem(this.scriptId, halt.getMessage());
+        }
+        this.nanos += System.nanoTime() - start - this.game.actionNanos;
+        if (this.nanos > ScriptCatalogue.NANOS_PER_TICK && this.ticks > WARM_UP) {
+            this.switchOff(ScriptText.overTime());
+        }
+    }
+}
