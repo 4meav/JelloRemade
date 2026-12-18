@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ui6;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * The Jello UI 6 scale model.
@@ -138,13 +139,13 @@ public final class Ui6Scale {
         Minecraft mc = Minecraft.getInstance();
         Window window = mc.getWindow();
         double ratio = (double) window.getWidth() / Math.max(1, window.getScreenWidth());
-        return (float) (mc.mouseHandler.xpos() * ratio / get());
+        return (float) (MouseCompat.xpos(mc.mouseHandler) * ratio / get());
     }
 
     public static float mouseY() {
         Minecraft mc = Minecraft.getInstance();
         Window window = mc.getWindow();
         double ratio = (double) window.getHeight() / Math.max(1, window.getScreenHeight());
-        return (float) (mc.mouseHandler.ypos() * ratio / get());
+        return (float) (MouseCompat.ypos(mc.mouseHandler) * ratio / get());
     }
 }

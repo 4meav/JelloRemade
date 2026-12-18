@@ -5,7 +5,8 @@
 	"client": [
 		"CommandSuggestionsMixin",
 		"EntityInvoker",
-		"LocalPlayerAccessor"
+		"LocalPlayerAccessor",
+		"SuggestionBoxResultInvoker"
 	],
 	"injectors": {
 		"defaultRequire": 1

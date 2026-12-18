@@ -256,8 +256,7 @@ public final class SchemDevHarness {
             }
         }), null, 20, false);
         add("export structure (StructureTemplate)", () -> onServer(level -> {
-            StructureTemplate template = new StructureTemplate();
-            template.fillFromWorld(level, source, new Vec3i(4, 3, 3), false, List.of());
+            StructureTemplate template = StructureTemplate.createFromWorld(level, source, new Vec3i(4, 3, 3), "?", false, List.of()); // "?": the old default author
             Path file = manager.schematicsDir().resolve(PRINT_FILE);
             try {
                 Files.createDirectories(file.getParent());

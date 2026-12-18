@@ -6,12 +6,13 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import team.sdhq.eventBus.EventBus;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * Event sites that go through Fabric API callbacks rather than mixins (lane A; the mixins are in
@@ -20,7 +21,7 @@ import team.sdhq.eventBus.EventBus;
 public final class CoreHooks {
     private static final Identifier RENDER_2D_CUSTOM = Identifier.fromNamespaceAndPath("sigma", "render_2d_custom");
 
-    private static @Nullable LevelRenderContext levelContext;
+    private static @Nullable AbstractLevelRenderContext levelContext;
 
     private CoreHooks() {
     }
@@ -28,14 +29,14 @@ public final class CoreHooks {
     public static void register() {
         // Lane B's world pass: runs inside the GL 1.x world-mode frame after the level render, before the hand.
         SigmaFrame.addWorldPassListener(() -> render3D(null));
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
+        HudCompat.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
     }
 
     /**
      * The level pass's context while {@link EventRender3D} runs (pose stack, camera, level state), else null. For
      * lane B's world-mode frame and for {@code worldToScreen}.
      */
-    public static @Nullable LevelRenderContext levelContext() {
+    public static @Nullable AbstractLevelRenderContext levelContext() {
         return levelContext;
     }
 
@@ -46,7 +47,7 @@ public final class CoreHooks {
      * Called from lane B's {@link SigmaFrame#addWorldPassListener world pass}, so module draws run inside the GL 1.x
      * world-mode frame (camera-rotation modelview, level projection; see docs/COMPAT_PORTING.md "World mode").
      */
-    private static void render3D(@Nullable LevelRenderContext context) {
+    private static void render3D(@Nullable AbstractLevelRenderContext context) {
         Minecraft minecraft = Minecraft.getInstance();
         if (Client.dontRenderHand || minecraft.player == null || minecraft.level == null) {
             return;

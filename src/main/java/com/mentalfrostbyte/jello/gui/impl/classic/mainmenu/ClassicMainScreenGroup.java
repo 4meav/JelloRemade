@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 public class ClassicMainScreenGroup extends CustomGuiScreen {
    public final BoxedButton singlePlayerButton;
@@ -63,7 +64,7 @@ public class ClassicMainScreenGroup extends CustomGuiScreen {
    }
 
    public void playClick() {
-      Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+      Minecraft.getInstance().getSoundManager().play(SoundCompat.ui(SoundEvents.UI_BUTTON_CLICK, 1.0F));
    }
 
    private int method13496() {

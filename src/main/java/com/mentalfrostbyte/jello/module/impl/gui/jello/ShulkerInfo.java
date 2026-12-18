@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -32,6 +33,7 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.preview.GuiItems;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * Upstream gui.jello.ShulkerInfo (1.16 name kept; "BetterTooltips" is a legacy name), extended with Meteor's
@@ -124,7 +126,8 @@ public class ShulkerInfo extends Module {
         // The event fires, so the panel is live: the vanilla tooltip stops drawing a grid for shulker boxes.
         this.previews.jelloShulkerPanel = true;
         if (mc.gui.screen() instanceof AbstractContainerScreen<?> var4) {
-            Slot var5 = ((AbstractContainerScreenAccessor) var4).sigmaVisuals$getHoveredSlot();
+            SlotWidget hovered = ((AbstractContainerScreenAccessor) var4).sigmaVisuals$getHoveredSlot();
+            Slot var5 = hovered == null ? null : hovered.slot();
             if (var5 != null
                     && var5.hasItem()
                     && var5.getItem().getItem() instanceof BlockItem
@@ -141,9 +144,9 @@ public class ShulkerInfo extends Module {
                 int var9 = Math.round(16.0F * RenderUtil.getGuiScaleFactor());
                 int var10 = 1;
                 int var11 = 12;
-                int var13 = (int) (mc.mouseHandler.xpos() * (double) SigmaFrame.scaleFactor
+                int var13 = (int) (MouseCompat.xpos(mc.mouseHandler) * (double) SigmaFrame.scaleFactor
                         - (double) (9 * (var9 + var10)) - (double) (var11 * 3));
-                int var14 = (int) (mc.mouseHandler.ypos() * (double) SigmaFrame.scaleFactor - 33.0);
+                int var14 = (int) (MouseCompat.ypos(mc.mouseHandler) * (double) SigmaFrame.scaleFactor - 33.0);
                 this.method16676(var13, var14, var7, var6.getHoverName().getString(), true);
             } else {
                 this.field23841 = -1;

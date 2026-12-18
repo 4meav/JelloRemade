@@ -28,6 +28,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * The HUD editor on UI 6 ({@link HudEditorScreen} is the old renderer's). It is a plain vanilla screen, so the live HUD
@@ -268,11 +269,11 @@ public class Ui6HudEditorScreen extends Screen {
     }
 
     private int pointerX() {
-        return Math.max(0, Math.min(this.minecraft.getWindow().getScreenWidth(), (int) this.minecraft.mouseHandler.xpos()));
+        return Math.max(0, Math.min(this.minecraft.getWindow().getScreenWidth(), (int) MouseCompat.xpos(this.minecraft.mouseHandler)));
     }
 
     private int pointerY() {
-        return Math.max(0, Math.min(this.minecraft.getWindow().getScreenHeight(), (int) this.minecraft.mouseHandler.ypos()));
+        return Math.max(0, Math.min(this.minecraft.getWindow().getScreenHeight(), (int) MouseCompat.ypos(this.minecraft.mouseHandler)));
     }
 
     /** The pointer is here now: moves what is being dragged or resized. */
@@ -678,11 +679,13 @@ public class Ui6HudEditorScreen extends Screen {
 
     /** No vanilla dim or blur: the editor draws its own shade over the game and its HUD. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         // the HUD it edits keeps its Jello 5 look in either style, and so does the editor (user, 2026-12-17)
         JelloUi.jello5(() -> {
             this.updatePanelDimensions(this.pointerX(), this.pointerY());

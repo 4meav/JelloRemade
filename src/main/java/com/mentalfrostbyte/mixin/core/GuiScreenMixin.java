@@ -19,9 +19,9 @@ import team.sdhq.eventBus.EventBus;
 @Mixin(Gui.class)
 public abstract class GuiScreenMixin {
 
-    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"))
-    private void sigma$renderShulker(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks, Operation<Void> original) {
-        original.call(screen, graphics, mouseX, mouseY, partialTicks);
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+    private void sigma$renderShulker(Screen screen, GuiGraphicsExtractor graphics, Operation<Void> original) {
+        original.call(screen, graphics);
         if (screen instanceof AbstractContainerScreen<?> && EventBus.hasListeners(EventRenderShulker.class)) {
             SigmaFrame.begin(graphics, false);
             try {

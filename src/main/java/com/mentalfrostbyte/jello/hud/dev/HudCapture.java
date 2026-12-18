@@ -1066,7 +1066,7 @@ public final class HudCapture {
 
     private static void hostEscape(Minecraft mc) {
         if (mc.gui.screen() != null) {
-            mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
+            mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0, false));
         }
     }
 

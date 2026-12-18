@@ -2,7 +2,7 @@ package com.mentalfrostbyte.jello.cosmetics;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -40,7 +40,7 @@ final class PetFollower {
     }
 
     /** Level render: the local player's pet. */
-    static void renderLocal(LevelRenderContext context) {
+    static void renderLocal(LevelSubmitContext context) {
         LOCAL.render(context, Minecraft.getInstance().player, CosmeticStore.equipped(CosmeticCategory.PETS));
     }
 
@@ -93,7 +93,7 @@ final class PetFollower {
     }
 
     /** Submits the pet at its interpolated spot. */
-    void render(LevelRenderContext context, @Nullable Player owner, @Nullable Cosmetic pet) {
+    void render(LevelSubmitContext context, @Nullable Player owner, @Nullable Cosmetic pet) {
         Minecraft mc = Minecraft.getInstance();
         if (this.pos == null || owner == null || pet == null || !CosmeticsClient.active() || owner.isSpectator() || !owner.isAlive()
                 || CosmeticsClient.inCombat()) {

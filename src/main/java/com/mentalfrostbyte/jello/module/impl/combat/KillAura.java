@@ -42,6 +42,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Attacks entities around the player.
@@ -522,7 +523,7 @@ public class KillAura extends Module {
             }
         }
 
-        this.currentRotation.pitch = Mth.clamp(this.currentRotation.pitch, -90.0F, 90.0F);
+        this.currentRotation.pitch = MthCompat.clamp(this.currentRotation.pitch, -90.0F, 90.0F);
     }
 
     private void attack() {
