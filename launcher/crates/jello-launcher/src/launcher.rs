@@ -10,7 +10,7 @@ use crate::updater;
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::plugins::{self, WriteError};
-use jello_core::{Client, Hold, Paths, PendingChanges, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
+use jello_core::{Client, Hold, Paths, PendingChanges, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying, t};
 use jello_game::Step;
 use jello_ui::{App, Ease, Gfx, Id, Rect, Ui, Waker, WindowCmd};
 use std::path::PathBuf;
@@ -441,10 +441,10 @@ impl Launcher {
     /// Name and subtitle for the sidebar's account card.
     pub fn account_card(&self) -> (String, String) {
         match self.who() {
-            Who::Offline(n) => (n, "Offline (development)".into()),
-            Who::Account(a) => (a.name, self.network_line().unwrap_or_else(|| "Microsoft account".into())),
-            Who::None if self.net.is_mock() => (self.net.state.name.clone(), self.network_line().unwrap_or_else(|| "Microsoft account".into())),
-            Who::None => ("Not signed in".into(), "Sign in to play".into()),
+            Who::Offline(n) => (n, t!("accounts.offline_dev").into()),
+            Who::Account(a) => (a.name, self.network_line().unwrap_or_else(|| t!("accounts.microsoft").into())),
+            Who::None if self.net.is_mock() => (self.net.state.name.clone(), self.network_line().unwrap_or_else(|| t!("accounts.microsoft").into())),
+            Who::None => (t!("accounts.none.title").into(), t!("accounts.none.sub").into()),
         }
     }
 
@@ -455,10 +455,13 @@ impl Launcher {
         }
         let s = &self.net.state;
         Some(match s.link {
-            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Orbit · hidden".into(),
-            network::Link::Online { .. } => format!("Orbit · {}", s.server.as_ref().map_or("online", |v| v.name.as_str())),
-            network::Link::Connecting => "Orbit · connecting".into(),
-            _ => "Orbit · offline".into(),
+            network::Link::Online { .. } if s.cfg.privacy.appear_offline => t!("accounts.orbit.hidden").into(),
+            network::Link::Online { .. } => match &s.server {
+                Some(v) => t!("accounts.orbit.server", server = v.name.as_str()),
+                None => t!("accounts.orbit.online").into(),
+            },
+            network::Link::Connecting => t!("accounts.orbit.connecting").into(),
+            _ => t!("accounts.orbit.offline").into(),
         })
     }
 
@@ -542,7 +545,7 @@ impl Launcher {
     /// Start the party's game: our closest profile, joining the party's server.
     pub fn launch_party(&mut self, p: &Party) {
         if self.game_running() {
-            return self.show_toast("Close the game first, then join your party.");
+            return self.show_toast(t!("launcher.close_game.party"));
         }
         let profile = match &p.profile {
             Some(q) => match self.party_profile(q) {
@@ -558,11 +561,11 @@ impl Launcher {
     /// "Open in Studio": leave Studio a note (`jello/studio/open.json`) and start that profile.
     pub fn open_in_studio(&mut self, profile_id: &str, id: &str) -> Option<Screen> {
         if self.media.is_mock() {
-            self.show_toast("Sample data: nothing to open.");
+            self.show_toast(t!("launcher.sample.open"));
             return None;
         }
         if self.game_running() {
-            self.show_toast("Close the game first, then open it in Studio.");
+            self.show_toast(t!("launcher.close_game.studio"));
             return None;
         }
         let profile = self.profiles.get(profile_id)?.clone();
@@ -581,10 +584,10 @@ impl Launcher {
     /// One-click join: the selected profile, straight onto a friend's server.
     pub fn join_server(&mut self, address: &str) {
         if self.game_running() {
-            return self.show_toast("Close the game first, then join.");
+            return self.show_toast(t!("launcher.close_game.join"));
         }
         if !network::safe_address(address) {
-            return self.show_toast("That server address did not look right.");
+            return self.show_toast(t!("launcher.bad_address"));
         }
         self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()), false, false);
     }
@@ -826,13 +829,12 @@ impl Launcher {
                 }
                 Ev::Exited(f) => {
                     if f.crashed {
-                        let mut t = String::from("Minecraft closed unexpectedly.");
-                        if let Some(c) = &f.likely_cause {
-                            t.push_str(&format!(" Most likely cause: {c}."));
-                        }
-                        if f.crash_report.is_some() {
-                            t.push_str(" A crash report was saved; open Logs to find it.");
-                        }
+                        let t = match (&f.likely_cause, f.crash_report.is_some()) {
+                            (Some(c), true) => t!("launcher.crash.cause_report", cause = c.as_str()),
+                            (Some(c), false) => t!("launcher.crash.cause", cause = c.as_str()),
+                            (None, true) => t!("launcher.crash.report").to_string(),
+                            (None, false) => t!("launcher.crash").to_string(),
+                        };
                         self.notice = Some(Notice { text: t, error: true, sign_in: false });
                         // Show the crash card; stay put when the user is already reading the live log.
                         if self.screen != Screen::Logs {
@@ -881,7 +883,7 @@ impl Launcher {
                     Err(e) => eprintln!("could not read the synced profiles.json: {e}"),
                 },
                 UiEv::Exported(path) => {
-                    self.show_toast("Your cloud data is saved.");
+                    self.show_toast(t!("launcher.cloud_saved"));
                     backend::show_in_folder(&path);
                 }
                 UiEv::Checked(url, c) => {
@@ -1132,7 +1134,7 @@ impl Launcher {
     /// "See what's new": the game opens its full changelog (`--jello-show-whats-new`).
     pub fn see_whats_new(&mut self) {
         if self.game_running() {
-            return self.show_toast("The game is open already: its changelog is in Jello settings, About.");
+            return self.show_toast(t!("launcher.changelog_in_game"));
         }
         let profile = self.profiles.selected().clone();
         self.start_play_with(profile, None, true, false);
@@ -1273,7 +1275,7 @@ impl App for Launcher {
                 self.install_close_at = None;
                 if self.updates.source.is_demo() || self.snapshot {
                     self.updates.cancel();
-                    self.show_toast("Sample data: nothing was installed.");
+                    self.show_toast(t!("launcher.sample.installed"));
                 } else {
                     ui.window_cmd(WindowCmd::Close);
                 }
