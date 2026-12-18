@@ -1118,7 +1118,7 @@ impl App for Launcher {
             if self.screen == Screen::Mods {
                 self.mods_ui.dirty = true;
             }
-            if self.screen == Screen::Skins {
+            if matches!(self.screen, Screen::Skins | Screen::Wardrobe) {
                 self.skins.reread();
             }
             if self.screen == Screen::Shots {

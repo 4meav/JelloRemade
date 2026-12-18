@@ -54,6 +54,8 @@ enum Act {
 
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     l.skins.ensure(&l.paths);
+    // the Minecraft account's own skin, read as on the Skins screen
+    crate::screens::skins::sync(l, ui);
     shell::wallpaper(ui, l.assets.as_ref().unwrap(), Wall::Flat);
     let mut go = l.sidebar(ui, Some(1), false, true);
     let (tb, to) = l.toolbar(ui, false);

@@ -152,9 +152,12 @@ impl SkinsState {
         self.lib.as_ref().map(|l| l.list().to_vec()).unwrap_or_default()
     }
 
-    /// The skin being worn (the Wardrobe preview wears it too).
+    /// The skin being worn, as the Skins screen marks it (the Wardrobe preview wears it too).
     pub fn worn(&self) -> Option<Skin> {
-        self.lib.as_ref().and_then(|l| l.selected().cloned())
+        let lib = self.lib.as_ref()?;
+        // until the account answers (or if it can't), the skin it wore when it last did
+        let id = if self.link.uuid.is_some() && self.link.worn.is_none() { lib.selected().map(|s| s.id.clone()) } else { self.worn_id() };
+        lib.get(&id?).cloned()
     }
 
     fn say(&mut self, text: impl Into<String>, error: bool) {
@@ -249,9 +252,9 @@ enum Act {
     StartLookup,
 }
 
-/// Keep up with the signed-in account: read its skin when the screen opens or the account changes, and take the
-/// answers of reads and uploads.
-fn sync(l: &mut Launcher, ui: &mut Ui) {
+/// Keep up with the signed-in account: read its skin when the screen (Skins or Wardrobe) opens or the account
+/// changes, and take the answers of reads and uploads.
+pub fn sync(l: &mut Launcher, ui: &mut Ui) {
     let account = if l.dev_offline.is_some() { None } else { l.accounts.as_ref().and_then(|a| a.selected()).cloned() };
     let uuid = account.as_ref().map(|a| a.uuid.clone());
     if uuid != l.skins.link.uuid {
@@ -745,5 +748,40 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn png(c: [u8; 4]) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::RgbaImage::from_pixel(64, 64, image::Rgba(c)).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    }
+
+    #[test]
+    fn the_wardrobe_wears_the_accounts_skin() {
+        let d = std::env::temp_dir().join(format!("jello-skins-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut st = SkinsState::new();
+        st.ensure(&Paths::new(&d));
+        let lib = st.lib.as_mut().unwrap();
+        let mine = lib.import_bytes(&png([1, 2, 3, 255]), "Mine", SkinModel::Classic).unwrap().id.clone();
+        lib.select(&mine).unwrap();
+        // no Microsoft account: the library's own mark
+        assert_eq!(st.worn().map(|s| s.id), Some(mine.clone()));
+        // signed in: until Mojang answers, the skin the account wore last time
+        st.link = Link { uuid: Some("abc".into()), ..Link::default() };
+        assert_eq!(st.worn().map(|s| s.id), Some(mine.clone()));
+        // then the account's own skin, added to the library
+        st.take_profile(Profile { name: "Nova_K".into(), skin: Some(account_skin::Worn { png: png([9, 9, 9, 255]), slim: true }) });
+        let worn = st.worn().unwrap();
+        assert!(worn.id != mine && worn.model == SkinModel::Slim);
+        // a default skin (nothing uploaded): the stand-in
+        st.take_profile(Profile { name: "Nova_K".into(), skin: None });
+        assert!(st.worn().is_none());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
