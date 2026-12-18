@@ -108,6 +108,11 @@ public interface PathingBackend {
     /** Applies or releases the "draw paths ourselves" settings while Sigma's renderer is on. */
     void setOwnRendering(boolean ownRendering);
 
+    /** Why the last goto stopped on its own, for the goto's message; null when there is nothing to say. */
+    default @Nullable String stopReason() {
+        return null;
+    }
+
     /** The client is stopping: release anything that would keep the JVM alive. */
     default void shutdown() {
     }

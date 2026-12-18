@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -362,7 +363,7 @@ final class GotoSession implements GotoHandle {
                 }
             }
         }
-        this.service.cancelSession(this, "Stopped from Baritone");
+        this.service.cancelSession(this, Objects.requireNonNullElse(this.backend.stopReason(), "Stopped from Baritone"));
     }
 
     /** GetToBlockProcess stops within reach of the block. */
@@ -411,6 +412,10 @@ final class GotoSession implements GotoHandle {
     }
 
     // ---- status ----
+
+    PathingBackend backend() {
+        return this.backend;
+    }
 
     PathStatus.State state() {
         return this.state;

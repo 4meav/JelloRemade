@@ -1,0 +1,278 @@
+package com.mentalfrostbyte.jello.ai.jobs;
+
+import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The {@code .ai} grammar (boards 14, 27) and the settings file, without a game. */
+class GrammarTest {
+    @BeforeAll
+    static void boot() {
+        MinecraftBootstrap.init();
+    }
+
+    private static final class FakeWorld implements AiGrammar.World {
+        final AiSettings settings = new AiSettings();
+        List<AiGrammar.Place> places = List.of(
+                new AiGrammar.Place("Home", new BlockPos(120, 64, -30), Level.OVERWORLD, true, true),
+                new AiGrammar.Place("Old Mine", new BlockPos(10, 20, 30), Level.OVERWORLD, true, false),
+                new AiGrammar.Place("Village", new BlockPos(500, 70, 500), Level.OVERWORLD, false, false),
+                new AiGrammar.Place("Fortress", new BlockPos(40, 70, 40), Level.NETHER, true, false));
+        JobSpec.@Nullable Area selection;
+        @Nullable BlockPos look = new BlockPos(5, 63, 5);
+
+        @Override
+        public List<AiGrammar.Place> places() {
+            return this.places;
+        }
+
+        @Override
+        public BlockPos feet() {
+            return new BlockPos(100, 70, 100);
+        }
+
+        @Override
+        public ResourceKey<Level> dimension() {
+            return Level.OVERWORLD;
+        }
+
+        @Override
+        public List<String> players() {
+            return List.of("KaitoDev", "Kara", "Steve");
+        }
+
+        @Override
+        public List<String> mobs() {
+            return List.of("cow", "zombie");
+        }
+
+        @Override
+        public boolean isBlock(String id) {
+            return Set.of("minecraft:diamond_ore", "minecraft:deepslate_diamond_ore", "minecraft:oak_log",
+                    "minecraft:tin_ore").contains(id);
+        }
+
+        @Override
+        public boolean isEntity(String id) {
+            return Set.of("minecraft:zombie", "minecraft:cow").contains(id);
+        }
+
+        @Override
+        public @Nullable BlockPos look() {
+            return this.look;
+        }
+
+        @Override
+        public JobSpec.@Nullable Area selection() {
+            return this.selection;
+        }
+
+        @Override
+        public AiSettings settings() {
+            return this.settings;
+        }
+    }
+
+    private final FakeWorld world = new FakeWorld();
+    private final AiGrammar grammar = new AiGrammar(this.world);
+
+    private JobSpec job(String line) {
+        List<AiGrammar.Piece> pieces = this.grammar.parse(line);
+        assertEquals(1, pieces.size(), line);
+        return assertInstanceOf(AiGrammar.Job.class, pieces.getFirst(), line).spec();
+    }
+
+    private String error(String line) {
+        return assertInstanceOf(AiGrammar.Error.class, this.grammar.parse(line).getFirst(), line).why();
+    }
+
+    @Test
+    void gotoPlacesAndCoordinates() {
+        JobSpec.GoTo home = assertInstanceOf(JobSpec.GoTo.class, this.job("goto home"));
+        assertEquals(new BlockPos(120, 64, -30), home.pos());
+        assertEquals("Home", home.label());
+
+        JobSpec.GoTo partial = assertInstanceOf(JobSpec.GoTo.class, this.job("goto old"));
+        assertEquals("Old Mine", partial.label());
+
+        JobSpec.GoTo village = assertInstanceOf(JobSpec.GoTo.class, this.job("goto Village"));
+        assertFalse(village.yKnown());
+        assertEquals(JobSpec.Precision.COLUMN, village.precision());
+
+        JobSpec.GoTo xz = assertInstanceOf(JobSpec.GoTo.class, this.job("goto 300 -40"));
+        assertEquals(300, xz.pos().getX());
+        assertEquals(-40, xz.pos().getZ());
+        assertFalse(xz.yKnown());
+
+        JobSpec.GoTo xyz = assertInstanceOf(JobSpec.GoTo.class, this.job("goto ~10 64 ~-5"));
+        assertEquals(new BlockPos(110, 64, 95), xyz.pos());
+        assertTrue(xyz.yKnown());
+
+        JobSpec.GoTo here = assertInstanceOf(JobSpec.GoTo.class, this.job("goto here"));
+        assertEquals(new BlockPos(5, 64, 5), here.pos());
+
+        assertInstanceOf(AiGrammar.Travel.class, this.grammar.parse("goto fortress").getFirst());
+        assertTrue(this.error("goto Atlantis").contains("Atlantis"));
+    }
+
+    @Test
+    void mineWordsCountsAndPatterns() {
+        JobSpec.Mine diamonds = assertInstanceOf(JobSpec.Mine.class, this.job("mine diamond 32 branch"));
+        assertEquals(List.of("minecraft:diamond_ore", "minecraft:deepslate_diamond_ore"), diamonds.blocks());
+        assertEquals(32, diamonds.quantity());
+        assertEquals(JobSpec.Pattern.BRANCH, diamonds.pattern());
+        assertEquals(-58, diamonds.y());
+        assertEquals("32 diamonds", diamonds.label());
+
+        JobSpec.Mine plural = assertInstanceOf(JobSpec.Mine.class, this.job("mine diamonds"));
+        assertEquals(JobSpec.Pattern.BRANCH, plural.pattern());
+        assertEquals(0, plural.quantity());
+
+        assertEquals(JobSpec.Pattern.NEAREST_KNOWN, ((JobSpec.Mine) this.job("mine iron 64 nearest")).pattern());
+        assertEquals(JobSpec.Pattern.STRIP, ((JobSpec.Mine) this.job("mine iron 64 strip")).pattern());
+        JobSpec.Mine tunnel = (JobSpec.Mine) this.job("mine iron 64 tunnel");
+        assertEquals(3, tunnel.width());
+        assertEquals(10, ((JobSpec.Mine) this.job("mine diamond 5 branch y 10")).y());
+
+        // Any block: "tin" finds tin_ore (no deepslate twin here), "oak log" the block itself; nearest first.
+        JobSpec.Mine tin = (JobSpec.Mine) this.job("mine tin 8");
+        assertEquals(List.of("minecraft:tin_ore"), tin.blocks());
+        assertEquals(JobSpec.Pattern.NEAREST_KNOWN, tin.pattern());
+        assertEquals(List.of("minecraft:oak_log"), ((JobSpec.Mine) this.job("mine oak log 10")).blocks());
+
+        assertTrue(this.error("mine unobtainium").contains("unobtainium"));
+        this.error("mine");
+    }
+
+    @Test
+    void tunnelAreaFollowExplore() {
+        JobSpec.Mine tunnel = (JobSpec.Mine) this.job("tunnel");
+        assertTrue(tunnel.blocks().isEmpty());
+        assertEquals(1, tunnel.width());
+        assertEquals(2, tunnel.height());
+        JobSpec.Mine big = (JobSpec.Mine) this.job("tunnel 3 4 100");
+        assertEquals(3, big.height());
+        assertEquals(4, big.width());
+
+        JobSpec.Area area = (JobSpec.Area) this.job("area 100 60 -200 112 49 -188");
+        assertEquals(13 * 12 * 13, area.volume());
+        assertEquals("13×12×13", area.label());
+        this.error("area sel");
+        this.world.selection = area;
+        assertEquals(area, this.job("area sel"));
+
+        JobSpec.Follow kaito = (JobSpec.Follow) this.job("follow kaito");
+        assertEquals("KaitoDev", kaito.target());
+        assertFalse(kaito.mob());
+        assertTrue(this.error("follow ka").contains("ka")); // KaitoDev and Kara
+        JobSpec.Follow zombie = (JobSpec.Follow) this.job("follow mob zombie");
+        assertEquals("minecraft:zombie", zombie.target());
+        assertTrue(zombie.mob());
+
+        assertEquals(Direction.NORTH, ((JobSpec.Explore) this.job("explore north")).direction());
+        assertNull(((JobSpec.Explore) this.job("explore")).direction());
+    }
+
+    @Test
+    void thenActionsAndErrors() {
+        List<AiGrammar.Piece> pieces = this.grammar.parse("mine iron 64 then goto Home");
+        assertEquals(2, pieces.size());
+        assertInstanceOf(JobSpec.Mine.class, ((AiGrammar.Job) pieces.get(0)).spec());
+        assertInstanceOf(JobSpec.GoTo.class, ((AiGrammar.Job) pieces.get(1)).spec());
+
+        assertEquals(new AiGrammar.Action("stop", null), this.grammar.parse("stop").getFirst());
+        assertEquals(new AiGrammar.Action("queue", "list"), this.grammar.parse("queue").getFirst());
+        assertEquals(new AiGrammar.Action("engine", "baritone"), this.grammar.parse("engine Baritone").getFirst());
+        this.error("engine fast");
+        assertTrue(this.error("dance").contains("dance"));
+        assertTrue(this.grammar.parse("   ").isEmpty());
+    }
+
+    @Test
+    void thenChainsDigJobsToTheNextJob() {
+        List<JobSpec> started = new java.util.ArrayList<>();
+        com.mentalfrostbyte.jello.ai.api.JelloAi ai = (com.mentalfrostbyte.jello.ai.api.JelloAi) java.lang.reflect.Proxy.newProxyInstance(
+                com.mentalfrostbyte.jello.ai.api.JelloAi.class.getClassLoader(), new Class<?>[]{com.mentalfrostbyte.jello.ai.api.JelloAi.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "start", "enqueue" -> {
+                        started.add((JobSpec) args[0]);
+                        yield new com.mentalfrostbyte.jello.ai.api.StartResult(method.getName().equals("start")
+                                ? com.mentalfrostbyte.jello.ai.api.StartResult.Outcome.STARTED
+                                : com.mentalfrostbyte.jello.ai.api.StartResult.Outcome.QUEUED, started.size(), null, null);
+                    }
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> null;
+                });
+        assertTrue(AiChat.run(ai, this.grammar, "mine iron 4 strip then area 0 60 0 2 61 2 then mine coal", 64, line -> {
+        }));
+        assertEquals(3, started.size());
+        assertEquals(MineRules.WhenDone.NEXT_IN_QUEUE, ((JobSpec.Mine) started.get(0)).rules().whenDone());
+        assertEquals(MineRules.WhenDone.NEXT_IN_QUEUE, ((JobSpec.Area) started.get(1)).rules().whenDone());
+        assertEquals(this.world.settings().mineRules().whenDone(), ((JobSpec.Mine) started.get(2)).rules().whenDone());
+    }
+
+    @Test
+    void suggestionsAreWholeLines() {
+        assertEquals(List.of("goto"), this.grammar.complete("go"));
+        assertEquals(List.of("mine diamond"), this.grammar.complete("mine dia"));
+        assertEquals(List.of("mine diamond 32 branch"), this.grammar.complete("mine diamond 32 bra"));
+        assertEquals(List.of("mine diamond 32 branch", "mine diamond 32 strip", "mine diamond 32 nearest", "mine diamond 32 tunnel"),
+                this.grammar.complete("mine diamond 32 "));
+        assertEquals(List.of("goto Old Mine"), this.grammar.complete("goto Old M"));
+        assertTrue(this.grammar.complete("goto ").containsAll(List.of("goto here", "goto Home", "goto Village", "goto Fortress")));
+        assertEquals(List.of("mine iron 64 then goto Home"), this.grammar.complete("mine iron 64 then goto Ho"));
+        assertEquals(List.of("follow KaitoDev", "follow Kara"), this.grammar.complete("follow ka"));
+        assertEquals(List.of("follow mob zombie"), this.grammar.complete("follow mob z"));
+        assertEquals(List.of("area 100 70 100"), this.grammar.complete("area 1"));
+    }
+
+    @Test
+    void settingsFileRoundTrip(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path file = dir.resolve("ai").resolve("settings.json");
+        AiSettings a = AiSettingsFile.load(file);
+        a.setEngine(AiSettings.Engine.BARITONE);
+        a.setLava(AiSettings.LavaAction.GO_AROUND);
+        a.setMaxDrop(5);
+        a.setServerAnswer("play.example.net", false);
+        a.setMineRules(MineRules.DEFAULTS.withStash(new JobSpec.Place("Storage", new BlockPos(1, 2, 3), Level.NETHER)));
+        assertTrue(Files.isRegularFile(file));
+
+        AiSettings b = AiSettingsFile.load(file);
+        assertEquals(AiSettings.Engine.BARITONE, b.engine());
+        assertEquals(AiSettings.LavaAction.GO_AROUND, b.lava());
+        assertEquals(5, b.maxDrop());
+        assertEquals(Boolean.FALSE, b.serverAnswers().get("play.example.net"));
+        assertEquals(a.mineRules(), b.mineRules());
+
+        // Bad values keep their defaults; the rest still loads.
+        JsonObject bad = AiSettingsFile.write(b);
+        bad.addProperty("lava", "BOIL");
+        bad.addProperty("maxDrop", "lots");
+        AiSettings c = new AiSettings();
+        AiSettingsFile.read(c, bad);
+        assertEquals(new AiSettings().lava(), c.lava());
+        assertEquals(new AiSettings().maxDrop(), c.maxDrop());
+        assertEquals(AiSettings.Engine.BARITONE, c.engine());
+    }
+}

@@ -83,7 +83,8 @@ public final class McSenses {
         return new Senses(player.isDeadOrDying(), dimensionChanged, health, player.getFoodData().getFoodLevel(), hurt,
                 fallDamage, unplannedFall, this.hostile, this.creeper, input, toolLeft, spare,
                 inventory.getFreeSlot() == -1, autoEat != null && autoEat.isEnabled(),
-                ToolPicker.food(inventory, hotbarOnly) >= 0);
+                ToolPicker.food(inventory, hotbarOnly) >= 0,
+                player.isUnderWater() && player.getAirSupply() <= player.getMaxAirSupply() / 3);
     }
 
     private void scan(LocalPlayer player, int hostileRange) {

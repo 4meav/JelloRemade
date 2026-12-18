@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.exec.Intent;
 import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.McProbe;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
@@ -40,13 +41,21 @@ import com.mentalfrostbyte.jello.ai.world.SeenMap;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.pathing.impl.BaritoneProbe;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Creeper;
@@ -63,6 +72,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -99,6 +109,8 @@ public final class JelloAiEngine implements JelloAi {
     private final Eater eater = new Eater();
     private final McProbe live = new McProbe();
     private final Set<String> acknowledgedThisSession = new HashSet<>();
+    private final AiGrammar grammar = new AiGrammar(new GrammarWorld());
+    private Consumer<String> chat = JelloAiEngine::chatLine;
 
     private long ticks;
     private long nextId = 1;
@@ -122,6 +134,8 @@ public final class JelloAiEngine implements JelloAi {
     private @Nullable String message;
     private long messageUntil;
     private @Nullable Trip flee;
+    /** Holding jump at a safety stop in water ({@link #tread}). */
+    private boolean treading;
     private long fleeUntil;
     private boolean eating;
     private int toolSwaps;
@@ -164,6 +178,17 @@ public final class JelloAiEngine implements JelloAi {
     // Client tick
     // =================================================================================================================
 
+    /** Out of a world: ends a running job ("Left the world") and lets go of the preview, once. */
+    public void tickWithoutPlayer() {
+        if (this.job != null || this.previewJob != null || !this.queue.isEmpty()) {
+            this.cancelPreviewJob();
+            this.previewSpec = null;
+            this.previewRoute = RouteView.NONE;
+            this.queue.clear();
+            this.tick();
+        }
+    }
+
     public void tick() {
         this.ticks++;
         Minecraft mc = Minecraft.getInstance();
@@ -183,6 +208,8 @@ public final class JelloAiEngine implements JelloAi {
             this.known.tick(level, player.blockPosition());
         }
         this.tickPreview();
+        // Before the job's tick, so a resumed job's keys aren't let go after it pressed them.
+        this.tread(player);
         if (this.job != null) {
             switch (this.phase) {
                 case PAUSED -> {
@@ -275,7 +302,9 @@ public final class JelloAiEngine implements JelloAi {
             case SAFETY -> {
                 Verdict lava = this.executor.verdict();
                 if (lava.kind() == Verdict.Kind.GO_AROUND) {
-                    this.message(JelloText.t("ai.safety.goingAround", "Lava: going around"));
+                    this.message(lava.reason() == AiStatus.SafetyStop.Reason.WATER
+                            ? JelloText.t("ai.safety.waterAround", "Water: going around")
+                            : JelloText.t("ai.safety.goingAround", "Lava: going around"));
                     job.digAround();
                 } else {
                     long at = this.executor.blockedAt();
@@ -311,7 +340,10 @@ public final class JelloAiEngine implements JelloAi {
                 return true;
             }
             case STOP -> {
-                this.safetyStop(Objects.requireNonNull(verdict.reason()), player.blockPosition(), null);
+                AiStatus.SafetyStop.Reason reason = Objects.requireNonNull(verdict.reason());
+                // WATER from the monitor is the air running out (the executor's water rule never stops).
+                this.safetyStop(reason, player.blockPosition(), reason == AiStatus.SafetyStop.Reason.WATER
+                        ? JelloText.t("ai.safety.outOfAir", "Out of air: swimming up") : null);
                 return true;
             }
             case PAUSE -> {
@@ -351,6 +383,23 @@ public final class JelloAiEngine implements JelloAi {
             }
         }
         return best;
+    }
+
+    /**
+     * At a safety stop in water, holds jump so the head stays above it (plan 3.6: step away from the danger): a stopped
+     * job must not leave the player sinking. Lets go once out of the water or no longer stopped.
+     */
+    private void tread(LocalPlayer player) {
+        boolean tread = this.job != null && this.phase == AiStatus.Phase.SAFETY_STOP && player.isInWater();
+        if (tread) {
+            Intent up = new Intent();
+            up.jump = true;
+            this.executor.input().drive(player, up, player.getYRot(), player.getXRot());
+            this.treading = true;
+        } else if (this.treading) {
+            this.treading = false;
+            this.executor.input().release();
+        }
     }
 
     private void safetyStop(AiStatus.SafetyStop.Reason reason, @Nullable BlockPos at, @Nullable String detail) {
@@ -671,6 +720,14 @@ public final class JelloAiEngine implements JelloAi {
         if (cleared) {
             this.listeners.forEach(AiListener::queueChanged);
         }
+    }
+
+    /**
+     * Ends the running job only (the pathing service's cancel): the queue stays and nothing from it starts. {@code arrived}:
+     * the goto it ran for got there first, so the job counts as done.
+     */
+    public void stopJob(boolean arrived) {
+        this.finish(arrived ? JobRecord.Outcome.DONE : JobRecord.Outcome.STOPPED, null, false);
     }
 
     @Override
@@ -1064,20 +1121,56 @@ public final class JelloAiEngine implements JelloAi {
     public List<EngineCard> engines() {
         McNavWorld.Stats stats = McNavWorld.get().stats();
         EngineCard.State state = this.job != null ? EngineCard.State.IN_USE : EngineCard.State.READY;
+        BaritoneProbe.Result baritone = baritone();
+        EngineCard.State other;
+        if (!baritone.usable()) {
+            other = EngineCard.State.NOT_INSTALLED;
+        } else if (this.legit()) {
+            other = EngineCard.State.OFF_HERE;
+        } else {
+            other = this.baritoneChosen() ? EngineCard.State.READY : EngineCard.State.STANDBY;
+        }
         return List.of(
                 new EngineCard(AiSettings.Engine.JELLO_AI, NAME, VERSION, true, state, stats.bytes(), stats.fineColumns(),
                         this.lastPlanMs, this.lastPlanBlocks),
-                new EngineCard(AiSettings.Engine.BARITONE, "Baritone", null, false, EngineCard.State.NOT_INSTALLED, 0, 0, -1, 0));
+                new EngineCard(AiSettings.Engine.BARITONE, "Baritone", baritone.usable() ? baritone.version() : null, false, other,
+                        0, 0, -1, 0));
     }
 
+    /** Plan 5's table: who does each kind of work now, and who would without the Baritone add-on. */
     @Override
     public EngineCard.Assignment assignment(EngineCard.Capability capability) {
-        EngineCard.Doer doer = switch (capability) {
-            case GOTO, MINE, AREA -> EngineCard.Doer.JELLO_AI;
-            case BUILD -> EngineCard.Doer.PRINTER;
-            case FARM, ELYTRA, CONSOLE -> EngineCard.Doer.NOBODY;
+        boolean baritone = baritone().usable() && !this.legit();
+        boolean chosen = this.baritoneChosen();
+        boolean jelloOnly = this.settings.engine() == AiSettings.Engine.JELLO_AI;
+        EngineCard.Doer now = switch (capability) {
+            case GOTO, MINE, AREA, CONSOLE -> chosen ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
+            case FARM -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY;
+            case BUILD -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.PRINTER;
+            case ELYTRA -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
         };
-        return new EngineCard.Assignment(doer, doer);
+        EngineCard.Doer without = switch (capability) {
+            case GOTO, MINE, AREA, CONSOLE, ELYTRA -> EngineCard.Doer.JELLO_AI;
+            case FARM -> EngineCard.Doer.NOBODY;
+            case BUILD -> EngineCard.Doer.PRINTER;
+        };
+        return new EngineCard.Assignment(now, without);
+    }
+
+    private static BaritoneProbe.@Nullable Result baritoneProbe;
+
+    /** Whether the Baritone add-on is there (checked once: mods don't come and go while the game runs). */
+    private static BaritoneProbe.Result baritone() {
+        if (baritoneProbe == null) {
+            baritoneProbe = BaritoneProbe.check();
+        }
+        return baritoneProbe;
+    }
+
+    /** Baritone walks and digs: installed, not Jello Legit, and picked in Settings › Engine. */
+    private boolean baritoneChosen() {
+        return baritone().usable() && !this.legit() && (this.settings.engine() == AiSettings.Engine.BARITONE
+                || this.settings.engine() == AiSettings.Engine.AUTO && this.settings.preferBaritone());
     }
 
     @Override
@@ -1140,14 +1233,139 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /** Runs a {@code .ai} line (board 27); replies go to chat. */
     @Override
     public boolean execute(String line) {
-        return false;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            this.chat.accept(JelloText.t("ai.end.notInWorld", "Not in a world"));
+            return false;
+        }
+        return AiChat.run(this, this.grammar, line, player.getBlockY(), this.chat);
     }
 
     @Override
     public List<String> complete(String partial) {
-        return List.of();
+        return Minecraft.getInstance().player == null ? List.of() : this.grammar.complete(partial);
+    }
+
+    /** Where {@code .ai} replies go; chat by default. */
+    public void setChat(Consumer<String> chat) {
+        this.chat = Objects.requireNonNull(chat);
+    }
+
+    private static void chatLine(String text) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui == null || mc.level == null) {
+            return;
+        }
+        MinecraftUtil.addChatMessage(Component.literal("[" + NAME + "] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
+    }
+
+    /** What the grammar reads from the game. */
+    private final class GrammarWorld implements AiGrammar.World {
+        @Override
+        public List<AiGrammar.Place> places() {
+            List<AiGrammar.Place> out = new ArrayList<>();
+            for (Waypoint w : WaypointStore.current().all()) {
+                if (w.type() == Waypoint.Type.DEATH || w.type() == Waypoint.Type.PORTAL) {
+                    continue;
+                }
+                out.add(new AiGrammar.Place(w.name(), w.pos(), w.dim(), w.yKnown(), isHome(w)));
+            }
+            return out;
+        }
+
+        @Override
+        public BlockPos feet() {
+            LocalPlayer player = Minecraft.getInstance().player;
+            return player == null ? BlockPos.ZERO : player.blockPosition();
+        }
+
+        @Override
+        public ResourceKey<Level> dimension() {
+            return JelloAiEngine.this.dimension();
+        }
+
+        @Override
+        public List<String> players() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) {
+                return List.of();
+            }
+            List<String> out = new ArrayList<>();
+            for (var p : mc.level.players()) {
+                if (p != mc.player) {
+                    out.add(p.getGameProfile().name());
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public List<String> mobs() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null) {
+                return List.of();
+            }
+            Set<String> out = new java.util.TreeSet<>();
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.Mob && e.distanceToSqr(mc.player) < 64 * 64) {
+                    out.add(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath());
+                }
+            }
+            return List.copyOf(out);
+        }
+
+        @Override
+        public boolean isBlock(String id) {
+            return KnownBlocks.block(id) != null;
+        }
+
+        @Override
+        public boolean isEntity(String id) {
+            Identifier key = Identifier.tryParse(id);
+            return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
+        }
+
+        @Override
+        public @Nullable BlockPos look() {
+            LookTarget target = JelloAiEngine.this.lookTarget(128);
+            return target == null ? null : target.block();
+        }
+
+        @Override
+        public JobSpec.@Nullable Area selection() {
+            return JelloAiEngine.this.previewSpec instanceof JobSpec.Area area ? area : null;
+        }
+
+        @Override
+        public AiSettings settings() {
+            return JelloAiEngine.this.settings;
+        }
+    }
+
+    /** The home place: one with the home icon, else one called "home". */
+    static boolean isHome(Waypoint w) {
+        return WaypointIcons.HOME.equals(w.icon()) || w.name().equalsIgnoreCase("home");
+    }
+
+    /** The home place in {@code dimension} from the saved places; null when there is none. */
+    public static @Nullable BlockPos homeIn(ResourceKey<Level> dimension) {
+        BlockPos named = null;
+        for (Waypoint w : WaypointStore.current().all()) {
+            if (!w.dim().equals(dimension)) {
+                continue;
+            }
+            if (WaypointIcons.HOME.equals(w.icon())) {
+                return w.pos();
+            }
+            if (named == null && w.name().equalsIgnoreCase("home")) {
+                named = w.pos();
+            }
+        }
+        return named;
     }
 
     // =================================================================================================================
@@ -1224,9 +1442,11 @@ public final class JelloAiEngine implements JelloAi {
     ExecOptions execOptions(boolean seal) {
         Job job = this.job;
         boolean fortune = job != null && job.spec instanceof JobSpec.Mine m && m.rules().fortune();
-        ExecOptions o = ExecOptions.of(this.settings, this.legit(), fortune);
+        // Dig jobs keep their tunnels dry; a walk only breaks through where the planner chose to.
+        boolean sealWater = job != null && (job.spec instanceof JobSpec.Mine || job.spec instanceof JobSpec.Area a && a.seal());
+        ExecOptions o = ExecOptions.of(this.settings, this.legit(), fortune, sealWater);
         return seal ? new ExecOptions(o.legit(), o.turning(), o.sprint(), o.doors(), o.toolFloor(), o.fortune(),
-                AiSettings.LavaAction.SEAL) : o;
+                AiSettings.LavaAction.SEAL, o.sealWater()) : o;
     }
 
     /** A short note for the status line ("Recalculating"). */
