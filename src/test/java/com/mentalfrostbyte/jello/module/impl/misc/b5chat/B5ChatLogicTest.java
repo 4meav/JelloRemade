@@ -22,6 +22,20 @@ class B5ChatLogicTest {
     }
 
     @Test
+    void speakerPartAndUniqueNames() {
+        assertEquals(6, ChatRules.speakerEnd("<miro> back from the nether"));
+        assertEquals(16, ChatRules.speakerEnd("[MVP+] RiverKite: anyone up for bedwars?"));
+        assertEquals("Party > [VIP] Blaze_77".length(), ChatRules.speakerEnd("Party > [VIP] Blaze_77: ty, on my way"));
+        assertEquals(-1, ChatRules.speakerEnd("RiverKite joined the game"));
+        assertEquals(-1, ChatRules.speakerEnd("[Server] Restarting in 5 minutes"));
+        List<String> tab = List.of("RiverKite", "miro", "Blaze_77");
+        assertEquals("RiverKite", ChatRules.uniqueName("riverkite", tab));
+        assertNull(ChatRules.uniqueName("Kite", tab));
+        assertNull(ChatRules.uniqueName(null, tab));
+        assertNull(ChatRules.uniqueName("kite", List.of("Kite", "kite")));
+    }
+
+    @Test
     void partyAndPrivateLines() {
         assertTrue(ChatRules.party("Party > miro: back from the nether"));
         assertTrue(ChatRules.party("[21:02] P > miro: hi"));
