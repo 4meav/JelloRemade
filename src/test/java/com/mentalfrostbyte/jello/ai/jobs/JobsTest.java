@@ -81,6 +81,16 @@ class JobsTest {
     }
 
     @Test
+    void aFlightThatCameDownShortWalksTheRest() {
+        assertEquals(FlyJob.After.WALK_REST, FlyJob.after(ElytraFlight.Ending.Outcome.LANDED, 40), "landed 40 blocks away");
+        assertEquals(FlyJob.After.WALK_REST, FlyJob.after(ElytraFlight.Ending.Outcome.FAILED, 300),
+                "came down without landing at the place (no place to land, elytra worn)");
+        assertEquals(FlyJob.After.DONE, FlyJob.after(ElytraFlight.Ending.Outcome.LANDED, 2.5), "within the arrival radius");
+        assertEquals(FlyJob.After.DONE, FlyJob.after(ElytraFlight.Ending.Outcome.LANDED, FlyJob.ARRIVE));
+        assertEquals(FlyJob.After.STOPPED, FlyJob.after(ElytraFlight.Ending.Outcome.STOPPED, 40), "the player stopped it");
+    }
+
+    @Test
     void queueAddsMovesRemovesAndClears() {
         JobQueue queue = new JobQueue();
         queue.add(1, SPEC, Origin.PLAYER, 0);

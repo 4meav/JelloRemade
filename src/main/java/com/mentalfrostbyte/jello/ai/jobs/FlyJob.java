@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -8,6 +9,8 @@ import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
@@ -15,16 +18,42 @@ import org.jspecify.annotations.Nullable;
  * Go to's "Fly there" as a job, so a flight can wait in the queue: with {@link ElytraFlight.TakeOff#HIGH_SPOT_FIRST} it
  * walks to {@link ElytraFlight#takeOffSpot} first (from here when the walk fails), then the elytra autopilot (lane
  * b5-elytra) flies and lands; the job ends on {@link ElytraFlight#lastEnding} (without one: by how near it came down). While it flies the autopilot keeps the
- * player safe, so Jello AI's safety rules stand down and the job can't pause.
+ * player safe, so Jello AI's safety rules stand down and the job can't pause. A flight that comes down short (landed
+ * away from the place, elytra low, no place to land) leaves the rest to walk: the same job walks it, in the same
+ * dimension, unless the player stopped the flight or it came down within {@link #ARRIVE} blocks.
  */
 final class FlyJob extends WalkJobs.TripJob {
     /** Ticks to wait for the autopilot to say it flies, or how it ended, before judging by where the player is. */
     private static final int SETTLE_TICKS = 40;
     /** With no word from the autopilot: down within this many blocks (across) of the place counts as landed. */
-    private static final int LANDED_WITHIN = 48;
+    /** Down within this many blocks (across) of the place counts as there: nothing left to walk. */
+    static final int ARRIVE = 3;
+    /** Ticks to wait, once the flight lets go, for the player to be down before the walk plans from where they are. */
+    private static final int DOWN_TICKS = 100;
 
     private enum Stage {
-        WALK, TAKE_OFF, FLY
+        WALK, TAKE_OFF, FLY, WALK_REST
+    }
+
+    /** What a flight's ending leaves for the job. */
+    enum After {
+        /** Down at the place (within {@link #ARRIVE}). */
+        DONE,
+        /** Down short: walk the rest. */
+        WALK_REST,
+        /** The player took over or stopped it: the job ends stopped. */
+        STOPPED
+    }
+
+    /**
+     * What the job does after its flight ended with {@code outcome}, {@code left} blocks (across) from the place: a
+     * flight that came down short, landed or not, leaves the rest to walk; a stopped one doesn't.
+     */
+    static After after(ElytraFlight.Ending.Outcome outcome, double left) {
+        if (outcome == ElytraFlight.Ending.Outcome.STOPPED) {
+            return After.STOPPED;
+        }
+        return left > ARRIVE ? After.WALK_REST : After.DONE;
     }
 
     private final JobSpec.Fly fly;
@@ -90,23 +119,65 @@ final class FlyJob extends WalkJobs.TripJob {
                 if (ending != null && this.flightNo != 0 && ending.flight() != this.flightNo) {
                     ending = null;
                 }
+                double left;
+                ElytraFlight.Ending.Outcome outcome;
                 if (ending == null) {
                     if (++this.waited <= SETTLE_TICKS) {
                         return Tick.RUNNING;
                     }
                     // An autopilot that doesn't say how it ended: judge by where the player came down.
-                    long feet = this.ai.feet();
-                    int across = (int) Math.round(Math.hypot(Pos.x(feet) - this.fly.pos().getX(), Pos.z(feet) - this.fly.pos().getZ()));
-                    return across <= LANDED_WITHIN ? Tick.DONE
-                            : Tick.failed(JelloText.t("ai.fly.short", "Came down {0} blocks short", across));
+                    left = this.across();
+                    outcome = ElytraFlight.Ending.Outcome.LANDED;
+                } else {
+                    left = Double.isFinite(ending.distanceLeft()) ? ending.distanceLeft() : this.across();
+                    outcome = ending.outcome();
                 }
-                return switch (ending.outcome()) {
-                    case LANDED -> Tick.DONE;
-                    case STOPPED -> Tick.stopped(ending.message());
-                    case FAILED -> Tick.failed(ending.message());
+                return switch (after(outcome, left)) {
+                    case DONE -> Tick.DONE;
+                    case STOPPED -> Tick.stopped(ending != null ? ending.message() : "");
+                    case WALK_REST -> {
+                        this.stage = Stage.WALK_REST;
+                        this.waited = 0;
+                        this.ai.message(JelloText.t("ai.fly.walkRest", "Walking the last {0} m", Math.round(left)));
+                        yield Tick.RUNNING;
+                    }
                 };
             }
+            case WALK_REST -> {
+                if (this.trip == null) {
+                    if (!down() && ++this.waited <= DOWN_TICKS) {
+                        return Tick.RUNNING;
+                    }
+                    this.trip = this.restTrip();
+                }
+                Tick walk = this.walk();
+                return walk != null ? walk : Tick.DONE;
+            }
         }
+    }
+
+    /** Blocks across from the player to the place. */
+    private double across() {
+        long feet = this.ai.feet();
+        return Math.hypot(Pos.x(feet) - this.fly.pos().getX(), Pos.z(feet) - this.fly.pos().getZ());
+    }
+
+    /** The walk for the rest of the way: to within {@link #ARRIVE} of the place (of its column when Y is unknown). */
+    private Trip restTrip() {
+        int x = this.fly.pos().getX();
+        int y = this.fly.pos().getY();
+        int z = this.fly.pos().getZ();
+        boolean yKnown = this.fly.yKnown();
+        return new Trip(this.ai, (radius, column) -> {
+            int r = Math.max(ARRIVE, radius);
+            return yKnown && !column ? Goals.near(x, y, z, r) : Goals.columnNear(x, z, r);
+        }, false, false, true, yKnown);
+    }
+
+    /** On the ground or in water: the walk can plan from here. */
+    private static boolean down() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null || player.onGround() || player.isInWater() || player.isPassenger();
     }
 
     private void endWalk() {
@@ -126,22 +197,32 @@ final class FlyJob extends WalkJobs.TripJob {
     /** True from take-off on: the autopilot flies and keeps the player safe. */
     @Override
     boolean ownSafety() {
-        return this.stage != Stage.WALK;
+        return !this.walking();
     }
 
     @Override
     boolean canPause() {
-        return this.stage == Stage.WALK;
+        return this.walking();
     }
 
     @Override
     boolean planning() {
-        return this.stage == Stage.WALK && super.planning();
+        return this.walking() && super.planning();
     }
 
     @Override
     RouteView route() {
-        return this.stage == Stage.WALK ? super.route() : RouteView.NONE;
+        return this.walking() ? super.route() : RouteView.NONE;
+    }
+
+    /** On foot: to the high spot before take-off, or the rest of the way after a short landing. */
+    boolean walking() {
+        return this.stage == Stage.WALK || this.stage == Stage.WALK_REST;
+    }
+
+    @Override
+    AiStatus.StepKind stepKind() {
+        return this.stage == Stage.WALK_REST ? AiStatus.StepKind.SEGMENT : AiStatus.StepKind.NONE;
     }
 
     @Override
