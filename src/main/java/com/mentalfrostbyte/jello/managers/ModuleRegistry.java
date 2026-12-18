@@ -238,6 +238,20 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoAnvil());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AnchorAura());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.BedAura());
+			// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-HUD end
+			// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-SCREENS end
+			// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-CHAT end
+			// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-RENDER end
+			// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-QOL end
+			// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-WORLD end
+			// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
+			// B5-COMBAT end
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -588,6 +602,20 @@ public final class ModuleRegistry {
 		// Jello only (lane j6-combat, legit-allow boards 15-16): Surround, locked and off unless allowed per server
 		// (LegitAllowance). The other crystal modules are not in Jello Legit at all.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());
+		// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-HUD end
+		// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-SCREENS end
+		// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-CHAT end
+		// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-RENDER end
+		// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-QOL end
+		// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-WORLD end
+		// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
+		// B5-COMBAT end
 
 		return modules;
 	}
