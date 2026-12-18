@@ -6366,7 +6366,7 @@
   "module.projectiles.setting.others": "Inni",
   "module.projectiles.setting.others.description": "Pokazuj też, gdzie wylądują enderperły i strzały innych graczy",
   "module.pvpinfo.description": "Pokazuje combo, ostatni Reach i CPS w jednym polu",
-  "module.quickmove.description": "Mniej klikania w ekwipunkach: przeciągnij z Shiftem po miejscach, kółko przenosi jeden przedmiot, Ctrl+Shift+klik przenosi wszystkie danego rodzaju",
+  "module.quickmove.description": "Mniej klikania w ekwipunku: Shift+przeciąganie po miejscach, kółko przenosi jeden przedmiot, Ctrl+Shift+klik wszystkie tego rodzaju",
   "module.quickmove.setting.move_all_of_a_kind": "Przenoś cały rodzaj",
   "module.quickmove.setting.move_all_of_a_kind.description": "Ctrl+Shift+klik przenosi każdy stos tego przedmiotu",
   "module.quickmove.setting.scroll_wheel": "Kółko myszy",

@@ -1,0 +1,89 @@
+# Translations (lane b5-l-i18n): the Click GUI settings card with the longest module descriptions in pt-BR, ja, de and ru, which
+# wrap to at most three lines and push the settings list down (SettingGroup). English for comparison.
+# Run at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+language en
+language cuts start
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 9000
+language cuts setup
+# ---- en
+open clickgui
+run 1200
+clickgui settings ServerProfiles
+run 2000
+frames 2
+capture en-desc-serverprofiles
+language cuts en-desc-serverprofiles
+open none
+# ---- pt-BR
+language pt-BR
+open clickgui
+run 1200
+clickgui settings ServerProfiles
+run 2000
+frames 2
+capture pt-BR-desc-serverprofiles
+language cuts pt-BR-desc-serverprofiles
+open none
+open clickgui
+run 1200
+clickgui settings QuickMove
+run 2000
+frames 2
+capture pt-BR-desc-quickmove
+language cuts pt-BR-desc-quickmove
+open none
+open clickgui
+run 1200
+clickgui settings Clutch
+run 2000
+frames 2
+capture pt-BR-desc-clutch
+language cuts pt-BR-desc-clutch
+open none
+# ---- ja
+language ja
+open clickgui
+run 1200
+clickgui settings QuickMove
+run 2000
+frames 2
+capture ja-desc-quickmove
+language cuts ja-desc-quickmove
+open none
+open clickgui
+run 1200
+clickgui settings ServerProfiles
+run 2000
+frames 2
+capture ja-desc-serverprofiles
+language cuts ja-desc-serverprofiles
+open none
+# ---- de
+language de
+open clickgui
+run 1200
+clickgui settings Clutch
+run 2000
+frames 2
+capture de-desc-clutch
+language cuts de-desc-clutch
+open none
+# ---- ru
+language ru
+open clickgui
+run 1200
+clickgui settings ServerProfiles
+run 2000
+frames 2
+capture ru-desc-serverprofiles
+language cuts ru-desc-serverprofiles
+open none
+language en
+quit
