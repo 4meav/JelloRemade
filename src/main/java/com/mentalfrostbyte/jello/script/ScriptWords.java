@@ -21,6 +21,9 @@ final class ScriptWords {
     private static final char START = 0xE000;
     private static final char SEP = 0xE001;
     private static final char END = 0xE002;
+    // Around the "and" that joins an IF row's conditions ({@link #joint}): where one condition ends and the next starts.
+    private static final char CUT = 0xE003;
+    private static final char CUT_END = 0xE004;
 
     private final Map<String, ScriptChecker.SettingInfo> settings;
     private final boolean marking;
@@ -75,15 +78,21 @@ final class ScriptWords {
         return START + (setting == null ? "" : setting) + SEP + text + END;
     }
 
-    /** A row from marked text: the marks out, the values with where they are. */
+    /** A row from marked text: the marks out, the values and an IF row's conditions with where they are. */
     private static Block row(Block.Kind kind, String marked, int line, int depth) {
         StringBuilder out = new StringBuilder(marked.length());
         List<Block.Value> values = new ArrayList<>();
+        List<Block.Span> conditions = new ArrayList<>();
+        int condition = 0;
         int start = -1;
         String setting = null;
         for (int i = 0; i < marked.length(); i++) {
             char c = marked.charAt(i);
-            if (c == START) {
+            if (c == CUT) {
+                conditions.add(new Block.Span(condition, out.length()));
+            } else if (c == CUT_END) {
+                condition = out.length();
+            } else if (c == START) {
                 int sep = marked.indexOf(SEP, i + 1);
                 if (sep < 0) {
                     continue;
@@ -104,13 +113,42 @@ final class ScriptWords {
                 out.append(c);
             }
         }
-        return new Block(kind, out.toString(), line, depth, values);
+        if (kind == Block.Kind.IF) {
+            conditions.add(new Block.Span(condition, out.length()));
+        } else {
+            conditions.clear();
+        }
+        return new Block(kind, out.toString(), line, depth, values, conditions);
+    }
+
+    /** What has to be true for {@code e} (false, when {@code negate}), each part that must hold on its own: in words, joined. */
+    private String conditions(Expr e, boolean negate) {
+        return String.join(this.joint(), this.conjuncts(e, negate));
+    }
+
+    /** The parts of {@code e} that must all hold: "a and b" (or "not (a or b)") is two; "a or b" is one. */
+    private List<String> conjuncts(Expr e, boolean negate) {
+        List<String> out = new ArrayList<>();
+        if (e instanceof ScriptAst.Binary b && (b.op().equals("and") || b.op().equals("or")) && b.op().equals("and") != negate) {
+            out.addAll(this.conjuncts(b.left(), negate));
+            out.addAll(this.conjuncts(b.right(), negate));
+        } else if (e instanceof ScriptAst.Unary u && u.op().equals("not")) {
+            out.addAll(this.conjuncts(u.operand(), !negate));
+        } else {
+            out.add(this.condition(e, negate));
+        }
+        return out;
+    }
+
+    /** The "and" between an IF row's conditions, marked so {@link #row} knows where each one is. */
+    private String joint() {
+        return this.marking ? CUT + and() + CUT_END : and();
     }
 
     /** A text literal's value, without the characters {@link #mark} uses. */
     private static String lit(ScriptAst.Text t) {
         String v = t.value();
-        for (char c = START; c <= END; c++) {
+        for (char c = START; c <= CUT_END; c++) {
             v = v.replace(String.valueOf(c), "");
         }
         return v;
@@ -168,7 +206,7 @@ final class ScriptWords {
         int firstLine = -1;
         while (i < body.size() && (body.get(i) instanceof ScriptAst.Guard || body.get(i) instanceof ScriptAst.Let)) {
             if (body.get(i) instanceof ScriptAst.Guard g) {
-                leading.add(this.condition(g.condition(), true));
+                leading.addAll(this.conjuncts(g.condition(), true));
                 if (firstLine < 0) {
                     firstLine = g.pos().line();
                 }
@@ -176,13 +214,13 @@ final class ScriptWords {
             i++;
         }
         if (!leading.isEmpty()) {
-            this.rows.add(row(Block.Kind.IF, ScriptValues.capitalise(String.join(and(), leading)), firstLine, depth));
+            this.rows.add(row(Block.Kind.IF, ScriptValues.capitalise(String.join(this.joint(), leading)), firstLine, depth));
         }
         for (; i < body.size(); i++) {
             Stmt s = body.get(i);
             switch (s) {
                 case ScriptAst.Guard g -> this.rows.add(row(Block.Kind.IF,
-                        JelloText.t("script.if.onlyIf", "Then only if {0}", this.condition(g.condition(), true)), g.pos().line(), depth));
+                        JelloText.t("script.if.onlyIf", "Then only if {0}", this.conditions(g.condition(), true)), g.pos().line(), depth));
                 case ScriptAst.Let let -> {
                 }
                 case ScriptAst.Stop stop -> this.rows.add(row(Block.Kind.DO, JelloText.t("script.do.stop", "Stop"), stop.pos().line(), depth));
@@ -190,7 +228,7 @@ final class ScriptWords {
                 case ScriptAst.If f -> {
                     for (int b = 0; b < f.branches().size(); b++) {
                         ScriptAst.Branch branch = f.branches().get(b);
-                        String c = this.condition(branch.condition(), false);
+                        String c = this.conditions(branch.condition(), false);
                         this.rows.add(row(Block.Kind.IF, b == 0 ? ScriptValues.capitalise(c)
                                 : JelloText.t("script.if.otherwiseIf", "Otherwise, if {0}", c), branch.pos().line(), depth));
                         this.body(branch.body(), depth + 1);

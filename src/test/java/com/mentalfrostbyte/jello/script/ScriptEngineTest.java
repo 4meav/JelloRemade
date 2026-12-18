@@ -129,6 +129,52 @@ class ScriptEngineTest {
         }
     }
 
+    private static List<String> conditionTexts(ScriptModules.Block b) {
+        return b.conditions().stream().map(c -> b.text().substring(c.start(), c.end())).toList();
+    }
+
+    /** An IF row says where each condition is, from the script's own and/or/not: never from the words. */
+    @Test
+    void ifRowsSayWhereEachConditionIs() throws Exception {
+        ScriptModules.Check apple = this.engine.check(AUTO_APPLE);
+        assertEquals(List.of(new ScriptModules.Block.Span(0, 17), new ScriptModules.Block.Span(22, 37)), apple.blocks().get(2).conditions());
+        assertEquals(List.of(), apple.blocks().get(1).conditions());
+        assertEquals(List.of(), apple.blocks().get(3).conditions());
+
+        ScriptModules.Check check = this.engine.check("""
+                module "Splits" in Misc
+                on chat.received {
+                  if contains(event.message, "rock and roll"): stop
+                  if screen.open or player.sneaking: stop
+                  if player.health < 5 and player.hunger < 5 or player.armor > 10 {
+                    toast("Low")
+                  } else if not (player.health > 2 or player.hunger > 2) {
+                    toast("Very low")
+                  }
+                }
+                """);
+        assertTrue(check.ok(), check.problems().toString());
+        List<ScriptModules.Block> rows = check.blocks();
+        // "and" inside text is a value, not a join; "or" keeps one condition; not (a or b) is two.
+        assertEquals(List.of("The message doesn't contain “rock and roll”", "no menu is open", "you're not sneaking"), conditionTexts(rows.get(1)));
+        assertEquals(List.of("Health is below 5 and hunger is below 5 or armour is above 10"), conditionTexts(rows.get(2)));
+        assertEquals(List.of("Otherwise, if health is 2 or less", "hunger is 2 or less"), conditionTexts(rows.get(4)));
+
+        // The same in German: the join is German's "and", and the split is still where the script's conditions are.
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "de");
+            ScriptModules.Block row = this.engine.check(AUTO_APPLE).blocks().get(2);
+            assertEquals(2, row.conditions().size());
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.words.and", " and "),
+                    row.text().substring(row.conditions().get(0).end(), row.conditions().get(1).start()));
+            assertFalse(row.text().contains(" and "), row.text());
+        } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
     @Test
     void autoAppleTestsAsTheMockupShowsIt() {
         List<ScriptModules.Scenario> scenarios = this.engine.defaultScenarios(AUTO_APPLE);
