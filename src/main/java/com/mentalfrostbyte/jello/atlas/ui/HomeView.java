@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /** The Atlas's home board: the waypoint list beside the map. */
 final class HomeView extends View {
-    private final TextInput search = new TextInput("atlas-search", JelloText.t("atlas.home.search", "Search waypoints"), 40, Ui6Icon.SEARCH);
+    private final TextInput search = new TextInput("atlas-search", () -> JelloText.t("atlas.home.search", "Search waypoints"), 40, Ui6Icon.SEARCH);
     private float scroll;
     private float content;
 
