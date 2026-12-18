@@ -78,12 +78,21 @@ public sealed interface JobSpec {
      * @param facing        direction of the main tunnel; null = the way the player faces at start
      * @param keepOtherOres mine other ores the tunnel opens
      * @param rules         inventory, tool, torch, food and "when done" rules
+     * @param length        TUNNEL: blocks to dig before it is done; 0 = until stopped (other patterns: 0)
      */
     record Mine(List<String> blocks, int quantity, Pattern pattern, int y, int branchEvery, int branchLength,
                 int width, int height, @Nullable Direction facing, boolean keepOtherOres, MineRules rules,
-                String label) implements JobSpec {
+                String label, int length) implements JobSpec {
         public Mine {
             blocks = List.copyOf(blocks);
+            length = Math.max(0, length);
+        }
+
+        /** No set length: a tunnel digs until stopped. */
+        public Mine(List<String> blocks, int quantity, Pattern pattern, int y, int branchEvery, int branchLength,
+                    int width, int height, @Nullable Direction facing, boolean keepOtherOres, MineRules rules,
+                    String label) {
+            this(blocks, quantity, pattern, y, branchEvery, branchLength, width, height, facing, keepOtherOres, rules, label, 0);
         }
     }
 
