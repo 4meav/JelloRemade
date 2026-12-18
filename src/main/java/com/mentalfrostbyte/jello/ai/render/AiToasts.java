@@ -476,6 +476,11 @@ public final class AiToasts implements SigmaHudElement {
 
     /** A finished job (board 24). Only jobs that got there or got their count; stopping and failing say so elsewhere. */
     static void done(JobRecord r) {
+        if (r.spec() instanceof JobSpec.Fly f) {
+            flight(r, f); // a flight says how it ended, landed or not: the autopilot leaves that to Jello AI
+            return;
+        }
+
         if (r.outcome() != JobRecord.Outcome.DONE) {
             return;
         }
@@ -498,47 +503,35 @@ public final class AiToasts implements SigmaHudElement {
                 false));
     }
 
-    // ---- flights started from Jello AI (Go to's Fly there, Spotlight, the preview bar) ---------------------------------
-
-    private static @Nullable String flightLabel;
-    private static long flightNumber;
-
-    /** A Jello AI screen started a flight to {@code label}: its ending shows as a toast once it lands or stops. */
-    public static void flightStarted(String label) {
-        flightLabel = label;
-        flightNumber = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().flightNumber();
-    }
-
-    /** Each tick: once the flight we started has an ending (ElytraFlight.lastEnding), that ending as a toast. */
-    static void flightTick() {
-        if (flightLabel == null) {
-            return;
-        }
-
-        com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().lastEnding();
-        if (end == null || end.flight() != flightNumber) {
-            return; // still flying (or an older flight's ending)
-        }
-
-        String label = flightLabel;
-        flightLabel = null;
-        flightEnded(end, label);
-    }
+    // ---- flights (Jello AI's Fly jobs: Go to's Fly there, Spotlight, the Preview bar, the queue) ------------------
 
     /**
-     * How a flight ended: landed (the autopilot's own words, the elytra), stopped by the player, or didn't get there
-     * (red, with how far was left).
+     * How a Fly job ended, the one message for it (the autopilot stays quiet for Jello AI's flights): landed (the
+     * autopilot's own words under it, the elytra), stopped, or didn't get there (red, with how far was left).
      */
-    public static void flightEnded(com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end, String label) {
-        String id = "flight:" + end.flight() + ":" + System.nanoTime();
-        String left = end.distanceLeft() > 2 ? t("ai.toast.flight_left", "{0} to go", AiWords.distance(end.distanceLeft())) : "";
-        switch (end.outcome()) {
-            case LANDED -> show(new Toast(id, end.message(), t("ai.toast.flight_by", "Elytra Autopilot"), List.of(), AiHudCard.GREEN,
-                    Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
+    static void flight(JobRecord r, JobSpec.Fly f) {
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().lastEnding();
+        double left = end != null && end.outcome() != com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED
+                ? end.distanceLeft() : -1;
+        String said = end != null && end.outcome() == com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED ? end.message() : null;
+        flight(r.id(), f.label(), r.outcome(), r.outcome() == JobRecord.Outcome.DONE ? said : r.reason(), left);
+    }
+
+    /** The flight toast itself; {@code why} is the autopilot's or the job's words, {@code left} blocks short (or -1). */
+    public static void flight(long jobId, String label, JobRecord.Outcome outcome, @Nullable String why, double left) {
+        String id = "flight:" + jobId;
+        String rest = left > 2 ? t("ai.toast.flight_left", "{0} to go", AiWords.distance(left)) : "";
+        switch (outcome) {
+            case DONE -> {
+                String title = t("ai.done.fly", "Landed at {0}", label);
+                String body = why != null && !why.equals(title) ? why : t("ai.toast.flight_by", "Elytra Autopilot");
+                show(new Toast(id, title, body, List.of(), AiHudCard.GREEN, Art.ITEM, "minecraft:elytra", null, false, jobId, null, false));
+            }
             case STOPPED -> show(new Toast(id, t("ai.toast.flight_stopped", "Flight to {0} stopped", label),
-                    AiHudWords.join(end.message(), left), List.of(), 0, Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
-            default -> show(new Toast(id, t("ai.toast.flight_failed", "Didn't get to {0}", label), AiHudWords.join(end.message(), left),
-                    List.of(), AiHudCard.RED, Art.ICON, null, AiIcon.WARN, false, 0, null, false));
+                    AiHudWords.join(why == null ? "" : why, rest), List.of(), 0, Art.ITEM, "minecraft:elytra", null, false, jobId, null, false));
+            case FAILED -> show(new Toast(id, t("ai.toast.flight_failed", "Didn't get to {0}", label),
+                    AiHudWords.join(why == null ? "" : why, rest), List.of(), AiHudCard.RED, Art.ICON, null, AiIcon.WARN, false, jobId, null,
+                    false));
         }
     }
 

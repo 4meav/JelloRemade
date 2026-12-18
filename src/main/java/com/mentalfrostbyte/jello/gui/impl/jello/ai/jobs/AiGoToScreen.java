@@ -74,6 +74,8 @@ public final class AiGoToScreen extends AiScreen {
     private long wantedAt;
     private @Nullable JobSpec previewed;
     private boolean keepPreview;
+    /** Fly there's Take off choice (r2-g4): from where you stand, or walk to a high spot nearby first. */
+    private ElytraFlight.TakeOff takeOff = ElytraFlight.TakeOff.FROM_HERE;
     private @Nullable String refusal;
     private @Nullable Target framedFor;
 
@@ -97,6 +99,11 @@ public final class AiGoToScreen extends AiScreen {
 
         if (what.startsWith("type:")) {
             this.field.setText(what.substring(5));
+            return;
+        }
+
+        if (what.equals("takeoff:high")) { // Fly there's "Walk to a high spot first"
+            this.takeOff = ElytraFlight.TakeOff.HIGH_SPOT_FIRST;
             return;
         }
 
@@ -229,7 +236,7 @@ public final class AiGoToScreen extends AiScreen {
 
     void go(boolean queueIt) {
         if (this.source == Source.FLY) {
-            this.fly();
+            this.fly(queueIt);
             return;
         }
 
@@ -256,33 +263,36 @@ public final class AiGoToScreen extends AiScreen {
         }
     }
 
-    /** Fly there's Preview in world (r2-g4): the flight's sky ribbon in the world, the bar under it to fly or cancel. */
-    void previewFlight() {
+    /** The flight Fly there would start: the target, with the Take off choice. */
+    private JobSpec.@Nullable Fly flySpec() {
         Target t = this.target;
-        if (t == null || t.pos() == null) {
-            return;
-        }
-
-        if (ElytraFlight.get().preview(t.pos(), t.yKnown(), t.dim(), t.label(), ElytraFlight.TakeOff.FROM_HERE)) {
-            com.mentalfrostbyte.jello.ai.render.AiHudBars.Preview.showFlight(t.pos(), t.yKnown(), t.dim(), t.label());
-            this.minecraft.gui.setScreen(null);
-        } else {
-            this.refusal = AiWords.t("ai.goto.no_flight_preview", "Can't show this flight here");
-        }
+        return t == null || t.pos() == null ? null : new JobSpec.Fly(t.pos(), t.dim(), t.yKnown(), t.label(), this.takeOff);
     }
 
-    void fly() {
-        Target t = this.target;
-        if (t == null || t.pos() == null) {
+    /**
+     * Fly there's Preview in world (r2-g4): Jello AI previews the flight (the autopilot draws it in the sky, Jello AI the
+     * walk to a high take-off spot), and the Preview bar under it flies (Enter), queues (Shift Enter) or cancels (Esc).
+     */
+    void previewFlight() {
+        JobSpec.Fly f = this.flySpec();
+        if (f == null || !ElytraFlight.get().estimate(f.pos(), f.yKnown(), f.dimension(), f.takeOff()).canFly()) {
             return;
         }
 
-        StartResult result = ElytraFlight.get().flyTo(t.pos(), t.yKnown(), t.dim(), t.label());
-        if (result.accepted()) {
-            com.mentalfrostbyte.jello.ai.render.AiToasts.flightStarted(t.label());
-            this.minecraft.gui.setScreen(null);
-        } else {
-            this.refusal = result.reason();
+        JelloAi.get().preview(f);
+        this.keepPreview = true;
+        this.minecraft.gui.setScreen(null);
+    }
+
+    /** Fly there as a Jello AI job (it walks to a high spot first when asked), so the queue and history see it. */
+    void fly(boolean queueIt) {
+        JobSpec.Fly f = this.flySpec();
+        if (f != null && AiActions.run(f, queueIt && !JelloAi.get().legit())) {
+            if (queueIt) {
+                this.onClose();
+            } else {
+                this.minecraft.gui.setScreen(null);
+            }
         }
     }
 
@@ -391,9 +401,9 @@ public final class AiGoToScreen extends AiScreen {
         this.map.controls(ui, "map_controls", x + W - 20.0F, y + 20.0F);
         GoToSources.panel(this, ui, this.ox + PX, this.oy + PY);
         this.trip(ui, ai, route, tripX, tripY, tripH);
-        // only the keys that work: a flight can't be queued yet, and Jello Legit has no queue
+        // only the keys that work: Jello Legit has no queue
         boolean fly = this.source == Source.FLY;
-        boolean queues = !fly && !JelloAi.get().legit();
+        boolean queues = !JelloAi.get().legit();
         AiKit.footerKeys(ui, x + 4.0F, y + H + 22.0F,
                 "Enter", fly ? AiWords.t("ai.goto.fly_there", "Fly there")
                         : JelloAi.get().legit() ? AiWords.t("ai.goto.guide", "Guide me") : AiWords.t("ai.goto.key_go", "Go"),
@@ -456,7 +466,7 @@ public final class AiGoToScreen extends AiScreen {
         }
 
         if (this.source == Source.FLY) {
-            return 360.0F;
+            return 396.0F;
         }
 
         if (jobOnly(this.target, route)) {
@@ -722,7 +732,10 @@ public final class AiGoToScreen extends AiScreen {
     private void flyCard(Ui6Context ui, Target t, float x, float y) {
         float ix = x + 20.0F;
         float iw = GoToTrip.W - 40.0F;
-        FlightEstimate e = t.pos() == null ? FlightEstimate.UNAVAILABLE : ElytraFlight.get().estimate(t.pos(), t.yKnown(), t.dim());
+        ElytraFlight flight = ElytraFlight.get();
+        FlightEstimate e = t.pos() == null ? FlightEstimate.UNAVAILABLE : flight.estimate(t.pos(), t.yKnown(), t.dim(), this.takeOff);
+        boolean high = this.takeOff == ElytraFlight.TakeOff.HIGH_SPOT_FIRST;
+        BlockPos spot = high && t.pos() != null ? flight.takeOffSpot(t.pos(), t.dim()) : null;
         AiKit.item(ui, "minecraft:elytra", ix, y + 18.0F, 16.0F);
         AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.fly_head", "Fly there · Elytra Autopilot"), ix + 24.0F, y + 18.0F, 13.0F, AiLook.muted());
         float at = GoToTrip.title(ui, ix, y + 40.0F, t.color(), t.label(), AiWords.t("ai.goto.fly_meta", "{0} · {1} in the air",
@@ -737,26 +750,46 @@ public final class AiGoToScreen extends AiScreen {
         GoToTrip.flightProfile(ui, ix, at + 4.0F, iw, 76.0F, e, player == null ? 64.0 : player.getY());
         at += 90.0F;
         String climb = e.cruiseY() == com.mentalfrostbyte.jello.ai.api.FlightView.UNKNOWN ? "" : AiWords.t("ai.goto.climb_to", "climb to Y {0}", e.cruiseY());
-        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.take_off_here", "take off here"), ix, at, 13.0F, AiLook.muted());
-        AiKit.text(ui, AiLook.ui(), climb, ix + 92.0F, at, 13.0F, AiLook.muted());
-        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.cruise_over", "cruise 40 over the highest ground"), ix + 194.0F, at, 13.0F, AiLook.muted());
+        String from = spot != null ? AiWords.t("ai.goto.take_off_high", "from a high spot") : AiWords.t("ai.goto.take_off_here", "take off here");
+        AiKit.text(ui, AiLook.ui(), from, ix, at, 13.0F, AiLook.muted());
+        // one after another, at least where the board puts them
+        float cx = ix + Math.max(92.0F, ui.canvas().textWidth(AiLook.ui(), from, 13.0F) + 14.0F);
+        AiKit.text(ui, AiLook.ui(), climb, cx, at, 13.0F, AiLook.muted());
+        float rx = Math.max(ix + 194.0F, climb.isEmpty() ? cx : cx + ui.canvas().textWidth(AiLook.ui(), climb, 13.0F) + 14.0F);
+        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.cruise_over", "cruise 40 over the highest ground"), rx, at, 13.0F, AiLook.muted());
         ui.textMiddle(AiLook.ui(), AiWords.t("ai.goto.land", "land"), ix + iw, at + 8.0F, 13.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
-        at += 32.0F;
+        at += 28.0F;
+        // Take off: from here, or walk to a high spot nearby first (the Fly job walks there, then takes off)
+        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.take_off", "Take off"), ix, at + 10.0F, 13.0F, AiLook.muted());
+        String[] how = {AiWords.t("ai.goto.from_here", "From here"), AiWords.t("ai.goto.high_spot", "Walk to a high spot first")};
+        int picked = AiKit.seg(ui, "take_off", ix + 62.0F, at, how, this.takeOff.ordinal(), 13.0F, true);
+        this.takeOff = ElytraFlight.TakeOff.values()[picked];
+        at += 46.0F;
         String why = this.refusal != null ? this.refusal : e.refusal();
         if (why != null) {
             AiKit.textFit(ui, AiLook.ui(), why, ix, at, 14.0F, GoToTrip.CORAL, iw);
+        } else if (high && spot == null && t.pos() != null) {
+            AiKit.textFit(ui, AiLook.ui(), AiWords.t("ai.goto.no_high_spot", "No higher spot nearby: takes off here"), ix, at, 13.0F,
+                    AiLook.muted(), iw);
         }
 
-        float by = y + 360.0F - 20.0F - AiKit.buttonHeight(false);
-        if (AiKit.button(ui, "fly_preview", ix, by, Btn.SEC, AiWords.t("ai.goto.preview", "Preview in world"), AiIcon.EYE, false,
+        float by = y + 396.0F - 20.0F - AiKit.buttonHeight(false);
+        float bx = ix;
+        if (AiKit.button(ui, "fly_preview", bx, by, Btn.SEC, AiWords.t("ai.goto.preview", "Preview in world"), AiIcon.EYE, false,
                 e.canFly(), 22.0F)) {
             this.previewFlight();
+        }
+
+        bx += AiKit.buttonWidth(ui, Btn.SEC, AiWords.t("ai.goto.preview", "Preview in world"), AiIcon.EYE, false, 22.0F) + 10.0F;
+        if (!JelloAi.get().legit() && AiKit.button(ui, "fly_queue", bx, by, Btn.SEC, AiWords.t("ai.goto.add_queue", "Add to queue"), null,
+                false, e.canFly(), 22.0F)) {
+            this.fly(true);
         }
 
         String main = AiWords.t("ai.goto.fly_there", "Fly there");
         float mw = AiKit.buttonWidth(ui, Btn.PRI, main, null, false, 22.0F);
         if (AiKit.button(ui, "fly", ix + iw - mw, by, Btn.PRI, main, null, false, e.canFly(), 22.0F)) {
-            this.fly();
+            this.fly(false);
         }
     }
 

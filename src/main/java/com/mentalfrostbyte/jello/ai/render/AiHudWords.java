@@ -365,7 +365,9 @@ public final class AiHudWords {
 
         if (AiWords.isMining(spec)) {
             String also = also(r.loot(), spec instanceof JobSpec.Mine m ? m.blocks() : List.of(), r.mining());
-            return also.isEmpty() ? hour(r.endedAtMs()) : hour(r.endedAtMs()) + " · " + also;
+            String when = also.isEmpty() ? hour(r.endedAtMs()) : hour(r.endedAtMs()) + " · " + also;
+            String why = AiWords.shortReason(r); // ended short: why, first
+            return why != null ? why + " · " + when : when;
         }
 
         return hour(r.endedAtMs());

@@ -119,8 +119,10 @@ public final class AiRouteCard {
         String distLeft = s.distanceLeft() >= 0 ? AiWords.distance(s.distanceLeft()) : "";
         AiRoute.Move next = route != null ? route.next(index) : null;
         AiRoute.Move doing = route != null ? route.jobAt(index) : null;
-        List<String[]> walkKeys = List.of(new String[]{AiKeysText.pause(), t("ai.card.pause", "Pause")},
-                new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")}, new String[]{AiKeysText.hub(), t("ai.card.hub", "Hub")});
+        List<String[]> walkKeys = AiHudCard.canPause(s)
+                ? List.of(new String[]{AiKeysText.pause(), t("ai.card.pause", "Pause")},
+                new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")}, new String[]{AiKeysText.hub(), t("ai.card.hub", "Hub")})
+                : List.of(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")}, new String[]{AiKeysText.hub(), t("ai.card.hub", "Hub")});
         List<String[]> chooseKeys = List.<String[]>of(new String[]{AiKeysText.hub(), t("ai.card.choose", "Choose in the Hub")});
         int jobNode = -1;
         for (AiRoute.Move m : route != null ? route.moves : List.<AiRoute.Move>of()) {

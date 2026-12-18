@@ -543,6 +543,11 @@ public final class AiHubScreen extends AiScreen {
         }
 
         List<String> parts = new ArrayList<>();
+        String why = AiWords.shortReason(rec);
+        if (why != null) {
+            parts.add(why); // ended short: why, first
+        }
+
         parts.add(AiWords.clock(rec.durationMs()));
         if (rec.spec() instanceof JobSpec.Mine m) {
             parts.add(AiWords.lowerFirst(AiWords.mineHow(m)));

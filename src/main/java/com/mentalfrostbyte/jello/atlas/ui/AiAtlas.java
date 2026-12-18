@@ -126,6 +126,14 @@ final class AiAtlas {
         return true;
     }
 
+    /**
+     * Whether Jello AI draws a path on this map (its preview, or its job's route here). The live goto line then steps
+     * aside: a job started through the pathing service is the same path, and it is drawn once, in the Jello AI look.
+     */
+    static boolean drawsRoute(AtlasScreen screen) {
+        return AiAtlasMap.drawsRoute(screen);
+    }
+
     /** MapPane's route layer: Jello AI's path, its marks and the Area panel's box. */
     static void map(Paint p, MapPane map, AtlasScreen screen, MapPane.Options options, float x, float y, float w, float h) {
         if (options.route) {

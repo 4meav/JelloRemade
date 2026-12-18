@@ -1,0 +1,31 @@
+# Jello AI's path drawn once (idea 4): a goto started through the pathing service (as the Atlas's Go and Waypoints
+# start it) on the real engine. The Atlas draws it only in the Jello AI look (not the live goto line under it), and the
+# world shows only Jello AI's path. Both styles.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-path-once.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /difficulty peaceful
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 2000
+ai engine goto ~-70 ~ ~-45
+sleep-real 2500
+ai engine status
+frames 2
+capture path_once_world_j6
+atlas open
+sleep-real 2500
+frames 4
+capture path_once_atlas_j6
+ui6 style 5
+frames 20
+capture path_once_atlas_j5
+quit

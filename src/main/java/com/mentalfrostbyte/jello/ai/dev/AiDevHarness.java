@@ -64,9 +64,12 @@ public final class AiDevHarness {
                         case STOPPED -> "Autopilot off: you're flying";
                         case FAILED -> "No safe place to land nearby: you're flying";
                     };
-                    double left = outcome == com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED ? 7 : 186;
-                    com.mentalfrostbyte.jello.ai.render.AiToasts.flightEnded(
-                            new com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending(1, outcome, line, left), "Village");
+                    double left = outcome == com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED ? -1 : 186;
+                    com.mentalfrostbyte.jello.ai.render.AiToasts.flight(System.nanoTime(), "Village", switch (outcome) {
+                        case LANDED -> JobRecord.Outcome.DONE;
+                        case STOPPED -> JobRecord.Outcome.STOPPED;
+                        case FAILED -> JobRecord.Outcome.FAILED;
+                    }, line, left);
                 } else {
                     elytra(a.length > 1 && a[1].equals("off") ? arg.trim().split("\\s+", 3).length > 2
                             ? arg.trim().split("\\s+", 3)[2] : "Not ready" : null);
@@ -388,6 +391,29 @@ public final class AiDevHarness {
                 f.route = miningRoute(mc, me);
                 f.queue.add(new QueuedJob(8, AiFakeEngine.iron(), now));
                 f.queue.add(new QueuedJob(9, AiFakeEngine.place("Home", 120, 64, -30), now));
+            }
+            case "fly" -> { // a Fly job in the air (with "ai elytra flying"): the HUD card offers no N Pause
+                JobSpec.Fly home = new JobSpec.Fly(new BlockPos(120, 64, -30), AiFakeEngine.OVERWORLD, true, "Home",
+                        com.mentalfrostbyte.jello.ai.api.ElytraFlight.TakeOff.FROM_HERE);
+                f.status = new AiStatus(AiStatus.Phase.RUNNING, 12, home, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, 820, 1240, 0, 0,
+                        now - 9_000L, null, null, null, null, null, null, false, List.of());
+            }
+            case "air" -> { // the engine's note on a safety stop: out of air under water, swimming up
+                AiStatus.SafetyStop stop = new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.WATER, me, "Out of air: swimming up");
+                f.status = mining(AiStatus.Phase.SAFETY_STOP, now, stop, List.of(AiChoice.RESUME, AiChoice.STOP));
+                f.route = miningRoute(mc, me);
+            }
+            case "short" -> { // a mining job that ended short: 2 of 4 iron ore, none more known nearby
+                JobSpec.Mine iron = new JobSpec.Mine(List.of("minecraft:iron_ore", "minecraft:deepslate_iron_ore"), 4,
+                        JobSpec.Pattern.NEAREST_KNOWN, 16, 3, 24, 1, 2, null, true, AiFakeEngine.rules(), "4 iron ore");
+                Map<String, Integer> loot = new LinkedHashMap<>();
+                loot.put("minecraft:raw_iron", 2);
+                loot.put("minecraft:coal", 9);
+                AiStatus.Mining m = new AiStatus.Mining("minecraft:iron_ore", 2, 4, AiFakeEngine.kept(), 61, 0, 0, 0, 1, 52);
+                JobRecord rec = f.record(iron, JobRecord.Outcome.DONE, "No more known iron ore nearby", now - 94_000L, now, 58, loot, m);
+                f.history.addFirst(rec);
+                f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
+                        0, 0, rec.startedAtMs(), null, m, null, null, null, rec, false, List.of());
             }
             case "stuck" -> {
                 JobSpec.GoTo mine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), AiFakeEngine.OVERWORLD, true, "Old Mine",
