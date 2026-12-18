@@ -85,6 +85,13 @@ cargo run -p jello-launcher -- --snapshot settings settings-de.png --lang de
 
 `JELLO_SYSTEM_LANG=de` makes the launcher believe the computer's language is German ("Match this computer").
 
+`JELLO_TEXT_OVERFLOW=1` lists, while the launcher runs, every text that doesn't fit its box: "wide" (runs past it),
+"tall" (wraps into more lines than there is room for) or "cut" (ends in "…"). A shorter word usually fixes it.
+
+```
+JELLO_TEXT_OVERFLOW=1 cargo run -p jello-launcher -- --snapshot settings settings-de.png --lang de
+```
+
 ## Checks
 
 `cargo test -p jello-core --test i18n_files` checks every file: keys that English doesn't have, placeholders that
