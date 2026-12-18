@@ -10,7 +10,9 @@ public enum AiIcon {
     NAV, PAUSE, PLAY, STOP, CHECK, WARN, X, PIN, SEARCH, PLUS, DRAG, CHEVRON, LOCK, CROSSHAIR, KEYBOARD, LIST, GEAR, SHIELD,
     EYE, CLOCK, HOME, BOX, RETRY, MAP, ROUTE,
     // round 2 path looks: the next move (turns worked out from the path, jobs from its parts) and the card states
-    STRAIGHT, BEAR_LEFT, BEAR_RIGHT, TURN_LEFT, TURN_RIGHT, U_TURN, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK;
+    STRAIGHT, BEAR_LEFT, BEAR_RIGHT, TURN_LEFT, TURN_RIGHT, U_TURN, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK,
+    // round 2 settings: the Elytra row (r2-s3)
+    WING;
 
     private static final float W = 2.0F;
 
@@ -220,6 +222,14 @@ public enum AiIcon {
             case PICK -> {
                 c.polyline(curve(4.0F, 9.0F, 9.0F, 3.0F, 15.0F, 3.0F, 20.0F, 9.0F, 8), 2.4F, 0.0F, 0.0F, k);
                 path(c, k, 2.4F, 12.0F, 5.0F, 12.0F, 21.0F);
+            }
+            case WING -> {
+                // an elytra from behind: two wings hung from the shoulders, meeting in a notch at the middle
+                path(c, k, W, 12.0F, 8.0F, 9.0F, 5.0F, 3.5F, 5.0F, 3.5F, 9.5F);
+                path(c, k, W, curve(3.5F, 9.5F, 3.5F, 14.0F, 6.5F, 18.5F, 11.0F, 20.5F, 10));
+                path(c, k, W, 12.0F, 8.0F, 15.0F, 5.0F, 20.5F, 5.0F, 20.5F, 9.5F);
+                path(c, k, W, curve(20.5F, 9.5F, 20.5F, 14.0F, 17.5F, 18.5F, 13.0F, 20.5F, 10));
+                path(c, k, W, 11.0F, 20.5F, 12.0F, 8.0F, 13.0F, 20.5F);
             }
         }
     }

@@ -21,6 +21,7 @@ public final class AiLookPrefs {
     private static PathLook pathLook = PathLook.WAYMARKS;
     private static boolean previewFirst = true;
     private static boolean pathCard = true;
+    private static boolean tripStrip;
     private static boolean toasts = true;
     private static boolean chatLines;
 
@@ -60,6 +61,18 @@ public final class AiLookPrefs {
     public static void setPathCard(boolean on) {
         load();
         pathCard = on;
+        store();
+    }
+
+    /** The trip under the Compass at the top of the screen (r2-t1). Default off; independent of the path card. */
+    public static boolean tripStrip() {
+        load();
+        return tripStrip;
+    }
+
+    public static void setTripStrip(boolean on) {
+        load();
+        tripStrip = on;
         store();
     }
 
@@ -107,6 +120,7 @@ public final class AiLookPrefs {
         try {
             previewFirst = !json.has("previewFirst") || json.get("previewFirst").getAsBoolean();
             pathCard = !json.has("pathCard") || json.get("pathCard").getAsBoolean();
+            tripStrip = json.has("tripStrip") && json.get("tripStrip").getAsBoolean();
             toasts = !json.has("toasts") || json.get("toasts").getAsBoolean();
             chatLines = json.has("chatLines") && json.get("chatLines").getAsBoolean();
             pathLook = json.has("pathLook") && "ribbon".equals(json.get("pathLook").getAsString()) ? PathLook.RIBBON : PathLook.WAYMARKS;
@@ -124,6 +138,7 @@ public final class AiLookPrefs {
         JsonObject json = new JsonObject();
         json.addProperty("previewFirst", previewFirst);
         json.addProperty("pathCard", pathCard);
+        json.addProperty("tripStrip", tripStrip);
         json.addProperty("toasts", toasts);
         json.addProperty("chatLines", chatLines);
         json.addProperty("pathLook", pathLook == PathLook.RIBBON ? "ribbon" : "waymarks");

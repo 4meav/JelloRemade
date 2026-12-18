@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import net.minecraft.client.Minecraft;
@@ -86,6 +87,7 @@ public final class AiHud {
         }
 
         AiToasts.tick(now);
+        AiTripStrip.tick();
     }
 
     static void changed(AiStatus before, AiStatus now) {
@@ -119,6 +121,12 @@ public final class AiHud {
             if (Minecraft.getInstance().player != null) {
                 watch();
             }
+        }
+
+        /** The Trip strip with the Compass module off: it draws the compass itself while a trip runs. */
+        @EventTarget
+        public void onRender(EventRender2DOffset event) {
+            AiTripStrip.withoutCompass();
         }
 
         @EventTarget

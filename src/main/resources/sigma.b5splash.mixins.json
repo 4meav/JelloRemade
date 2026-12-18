@@ -11,6 +11,7 @@
 		"LoadingConnectMixin",
 		"LoadingConnectThreadMixin",
 		"LoadingDisconnectMixin",
+		"LoadingDisconnectedScreenMixin",
 		"LoadingOverlayMixin",
 		"LoadingPackSourceMixin",
 		"LoadingPacketListenerMixin",

@@ -1,18 +1,22 @@
 package com.mentalfrostbyte.jello.gui.loading;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxyEditScreen;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.proxy.ProxyEntry;
 import com.mentalfrostbyte.jello.network.proxy.ProxyException;
 import com.mentalfrostbyte.jello.network.proxy.ProxyFailure;
 import com.mentalfrostbyte.jello.network.proxy.ProxyRoute;
 import com.mentalfrostbyte.jello.network.proxy.ProxyRoutes;
+import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * What b5-proxy's boards 05 and 06 put on L1 and L6: the proxy a join goes through, and why a join through it failed.
  *
  * <p>The two reads below take b5-proxy's read-only API ({@link ProxyRoutes#viaLabel()}, {@link ProxyRoutes#lastFailure()}
- * and {@link ProxyRoutes#lastFailedRoute()}). {@link #sample} is the capture runner's stand-in (dev
- * only) and wins while it is set.
+ * and {@link ProxyRoutes#lastFailedRoute()}); L6's Edit proxy button opens b5-proxy's sheet
+ * ({@link ProxyRoutes#lastFailedEntry()}, {@link ProxyEditScreen#openOver}). {@link #sample} is the capture runner's
+ * stand-in (dev only) and wins while it is set.
  */
 public final class LoadingProxy {
     /**
@@ -57,5 +61,18 @@ public final class LoadingProxy {
         ProxyFailure f = e.failure();
         boolean wrongLogin = f == ProxyFailure.AUTH_FAILED || f == ProxyFailure.AUTH_REQUIRED || f == ProxyFailure.NO_PASSWORD;
         return new Failure(e.proxyName(), kind, address, chosenBy, e.title(), e.detail(), f.needsAFix(), wrongLogin);
+    }
+
+    /** The failed join's proxy as it is saved now, for L6's Edit proxy button; null without one, or with the sample. */
+    static @Nullable ProxyEntry editable() {
+        return sample != null ? null : ProxyRoutes.lastFailedEntry();
+    }
+
+    /** Edit proxy: b5-proxy's sheet over {@code back} (L6), which comes back when the sheet closes. */
+    static void edit(Screen back) {
+        ProxyEntry entry = editable();
+        if (entry != null) {
+            ProxyEditScreen.openOver(back, entry);
+        }
     }
 }

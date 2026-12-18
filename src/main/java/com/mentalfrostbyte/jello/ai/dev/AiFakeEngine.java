@@ -55,6 +55,8 @@ public final class AiFakeEngine implements JelloAi {
     boolean legit;
     /** What the next start answers with, for the rules dialogs. */
     Permission.@Nullable Value askNext;
+    /** How previews come out (Go to's states, r2-g3): "" as board 16, ready, planning, fail. */
+    String previewMode = "";
     private final List<AiListener> listeners = new ArrayList<>();
     private long nextId = 100;
     BlockPos origin = BlockPos.ZERO;
@@ -171,6 +173,7 @@ public final class AiFakeEngine implements JelloAi {
         this.mine = Permission.ALLOWED;
         this.legit = false;
         this.askNext = null;
+        this.previewMode = "";
         this.baseHistory();
     }
 
@@ -374,6 +377,18 @@ public final class AiFakeEngine implements JelloAi {
             } else {
                 rough.add(p);
             }
+        }
+
+        if (this.previewMode.equals("ready")) {
+            path = all;
+            rough = List.of();
+        } else if (this.previewMode.equals("planning")) {
+            return new RouteView(RouteView.State.PLANNING, g.dimension(), List.of(), List.of(), 0, List.of(), List.of(), g.pos(), List.of(),
+                    List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null);
+        } else if (this.previewMode.equals("fail")) {
+            return new RouteView(RouteView.State.FAILED, g.dimension(), List.of(), List.of(), 0, List.of(), List.of(), g.pos(), List.of(),
+                    List.of(), null, List.of(), -1, -1, 0, 0, false, false, 220, null,
+                    "It is inside a cave with no opening Jello knows. Go to the nearest point it can reach (12 m above), or let it dig in.");
         }
 
         int n = path.size();

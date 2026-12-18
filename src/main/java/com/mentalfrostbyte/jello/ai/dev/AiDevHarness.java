@@ -53,6 +53,16 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "preview" -> engine0(mc).previewMode = a.length > 1 ? a[1] : "";
+            case "elytra" -> {
+                if (a.length > 1 && a[1].equals("flying")) { // the Trip strip's flight (r2-t1): Home 1,240 m, cruising
+                    flying(mc);
+                } else {
+                    elytra(a.length > 1 && a[1].equals("off") ? arg.trim().split("\\s+", 3).length > 2
+                            ? arg.trim().split("\\s+", 3)[2] : "Not ready" : null);
+                }
+            }
+            case "trip" -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.setTripStrip(a.length < 2 || !a[1].equals("off"));
             case "answers" -> { // Settings › Server rules (m08): the board's three example answers
                 AiSettings set = JelloAi.get().settings();
                 set.setServerAnswer("play.example.net", true);
@@ -105,8 +115,15 @@ public final class AiDevHarness {
             case "goto" -> {
                 AiScreens.goTo(AiScreens.hub(null), false);
                 if (pick != null && Minecraft.getInstance().gui.screen() instanceof AiGoToScreen screen) {
-                    screen.pick(pick);
+                    for (String part : pick.split("\\|")) {
+                        screen.pick(part.trim());
+                    }
                 }
+            }
+            case "spotgo" -> { // Spotlight Go to (r2-g7/g8): "ai open spotgo vill|0" types "vill", selects row 0
+                String[] parts = pick == null ? new String[]{""} : pick.split("\\|");
+                com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToSpotlight.open(parts[0].equals("-") ? "" : parts[0],
+                        parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0);
             }
             default -> throw new UnsupportedOperationException("ai open " + what);
         }
@@ -180,6 +197,126 @@ public final class AiDevHarness {
                 v.seenOres(), v.blockedAt(), v.withBreaking(), v.distance(), v.etaTicks(), v.climb(), v.maxDrop(), v.swims(), v.lavaNear(),
                 v.planMillis(), v.note(), v.failure(),
                 com.mentalfrostbyte.jello.ai.api.RouteDetail.of(moves, ticks, List.of(), List.of()));
+    }
+
+    private static com.mentalfrostbyte.jello.ai.api.@org.jspecify.annotations.Nullable ElytraFlight realFlight;
+
+    /**
+     * Go to's "Fly there isn't ready" (r2-g3): stands in an autopilot that refuses with {@code reason}; null puts the
+     * real one back.
+     */
+    private static void elytra(@org.jspecify.annotations.Nullable String reason) {
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight now = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
+        if (reason == null) {
+            if (realFlight != null) {
+                com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(realFlight);
+                realFlight = null;
+            }
+
+            return;
+        }
+
+        if (realFlight == null) {
+            realFlight = now;
+        }
+
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(new com.mentalfrostbyte.jello.ai.api.ElytraFlight() {
+            @Override
+            public boolean ready() {
+                return false;
+            }
+
+            @Override
+            public String unavailableReason() {
+                return reason;
+            }
+
+            @Override
+            public com.mentalfrostbyte.jello.ai.api.StartResult flyTo(BlockPos pos, boolean yKnown, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,
+                                     String label) {
+                return com.mentalfrostbyte.jello.ai.api.StartResult.refused(reason);
+            }
+
+            @Override
+            public boolean flying() {
+                return false;
+            }
+
+            @Override
+            public void stop() {
+            }
+        });
+    }
+
+    /**
+     * A stand-in autopilot that is flying (for the Trip strip, r2-t1): Home 1,240 m ahead on the player's heading, 0:41
+     * left, cruising at Y 186 over ground at most 134, two rough rocket points ahead. {@code ai elytra on} puts the real one back.
+     */
+    private static void flying(Minecraft mc) {
+        if (realFlight == null) {
+            realFlight = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
+        }
+
+        double x = mc.player == null ? 0.0 : mc.player.getX();
+        double z = mc.player == null ? 0.0 : mc.player.getZ();
+        double yaw = Math.toRadians(mc.player == null ? 0.0 : mc.player.getYRot());
+        double dx = -Math.sin(yaw);
+        double dz = Math.cos(yaw);
+        double tx = x + dx * 1240.0;
+        double tz = z + dz * 1240.0;
+        java.util.List<Integer> ground = new java.util.ArrayList<>();
+        for (int i = 0; i < 80; i++) {
+            ground.add(80 + (int) Math.round(22.0 * Math.sin(i / 6.0) + 14.0 * Math.sin(i / 2.3) + (i > 40 && i < 52 ? 30.0 : 0.0)));
+        }
+
+        var view = new com.mentalfrostbyte.jello.ai.api.FlightView(com.mentalfrostbyte.jello.ai.api.FlightView.Phase.CRUISE,
+                com.mentalfrostbyte.jello.ai.api.FlightView.Note.NONE, tx, tz, "Home", null,
+                new com.mentalfrostbyte.jello.ai.api.FlightView.Course(com.mentalfrostbyte.jello.ai.api.FlightView.Course.Shape.STRAIGHT, tx, tz,
+                        0.0, 0.0, 0.0), 186, 134, 300,
+                new com.mentalfrostbyte.jello.ai.api.FlightView.Profile(x, z, dx, dz, 8, ground), 1240.0, 41, 23, 4, 2, 312, 41,
+                java.util.List.of(new com.mentalfrostbyte.jello.ai.api.FlightView.RoughRocketPoint(x + dx * 300, z + dz * 300, 300.0),
+                        new com.mentalfrostbyte.jello.ai.api.FlightView.RoughRocketPoint(x + dx * 600, z + dz * 600, 600.0),
+                        new com.mentalfrostbyte.jello.ai.api.FlightView.RoughRocketPoint(x + dx * 900, z + dz * 900, 900.0)));
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(new com.mentalfrostbyte.jello.ai.api.ElytraFlight() {
+            @Override
+            public boolean ready() {
+                return true;
+            }
+
+            @Override
+            public String unavailableReason() {
+                return null;
+            }
+
+            @Override
+            public com.mentalfrostbyte.jello.ai.api.StartResult flyTo(BlockPos pos, boolean yKnown,
+                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, String label) {
+                return com.mentalfrostbyte.jello.ai.api.StartResult.refused("Flying already");
+            }
+
+            @Override
+            public boolean flying() {
+                return true;
+            }
+
+            @Override
+            public void stop() {
+            }
+
+            @Override
+            public com.mentalfrostbyte.jello.ai.api.FlightView view() {
+                return view;
+            }
+        });
+    }
+
+    /** The fake engine as it is (no reset), installing it first if needed. */
+    private static AiFakeEngine engine0(Minecraft mc) {
+        if (fake == null) {
+            return engine(mc);
+        }
+
+        return fake;
     }
 
     private static AiFakeEngine engine(Minecraft mc) {
