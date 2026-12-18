@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
+import com.mentalfrostbyte.jello.pathing.ai.JelloAiBackend;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -46,10 +47,11 @@ import java.util.function.Predicate;
 import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
- * The installed C5 {@link PathingService} (W1). Owns the backend (Baritone or guide mode) and the active
- * {@link GotoSession}; watches manual input, damage, death and world changes.
+ * The installed C5 {@link PathingService} (W1). Its {@link EngineRouter} picks the engine for each call (Jello AI,
+ * Baritone when installed and chosen, or guide mode, plan 5); it owns the active {@link GotoSession} and watches manual
+ * input, damage, death and world changes.
  * <p>
- * The backend is created lazily on the first player tick: Baritone's primary instance must exist before its API is
+ * Backends are created lazily, on a player tick or a call: Baritone's primary instance must exist before its API is
  * touched, and {@code Client.start()} runs while Minecraft is still constructing.
  */
 public final class SigmaPathingService implements PathingService {
@@ -61,10 +63,10 @@ public final class SigmaPathingService implements PathingService {
 
     private final PathingConfig config;
     private final BaritoneProbe.Result probe;
+    private final EngineRouter router;
+    /** The backend of the current goto or process (or of the last one); null before the first. */
     private @Nullable PathingBackend backend;
-    /** The other flavour's backend, kept while Jello Legit is on (Baritone cannot be restarted once shut down). */
-    private @Nullable PathingBackend otherBackend;
-    /** True while {@link #backend} is Jello Legit's: guide mode, no auto-walk, Baritone's # commands off. */
+    /** True while the client mode is Jello Legit: Baritone off and its # commands off, Jello AI with Legit limits. */
     private boolean backendLegit;
     private @Nullable GotoSession session;
     /** Label of a non-goto process (mine, follow...) started through this service; null when none. */
@@ -85,6 +87,7 @@ public final class SigmaPathingService implements PathingService {
     public SigmaPathingService(Path configFile) {
         this.config = PathingConfig.load(configFile);
         this.probe = BaritoneProbe.check();
+        this.router = new EngineRouter(this.config, this.probe, BackendEvents::new);
         Client.logger.info("Pathing: {}", this.probe.usable() ? "Baritone " + this.probe.version() : "guide mode (" + this.probe.reason() + ")");
     }
 
@@ -92,14 +95,7 @@ public final class SigmaPathingService implements PathingService {
     public void init() {
         EventBus.register(this);
         PathingService.install(this);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-            if (this.backend != null) {
-                this.backend.shutdown();
-            }
-            if (this.otherBackend != null) {
-                this.otherBackend.shutdown();
-            }
-        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> this.router.shutdown());
     }
 
     public PathingConfig config() {
@@ -110,66 +106,44 @@ public final class SigmaPathingService implements PathingService {
         return WaypointStore.current();
     }
 
-    /** Creates the backend on first use. */
-    PathingBackend backend() {
-        this.syncFlavour();
-        if (this.backend == null) {
-            PathingBackend created = null;
-            if (!this.backendLegit && this.probe.usable()) {
-                try {
-                    // Reflective, so this always-loaded class never links against baritone.* (plan D10).
-                    created = (PathingBackend) Class.forName("com.mentalfrostbyte.jello.pathing.baritone.BaritoneFactory")
-                            .getMethod("create", String.class, PathingConfig.class)
-                            .invoke(null, this.probe.version(), this.config);
-                } catch (ReflectiveOperationException | LinkageError e) {
-                    Client.logger.error("Baritone is loaded but Sigma could not start it; using guide mode", e);
-                }
-            }
-            if (created == null) {
-                String reason = this.backendLegit ? LEGIT_REASON
-                        : this.probe.usable() ? "Baritone failed to start; see the log. Goto uses guide mode." : this.probe.reason();
-                created = new FallbackPathing(reason, this.config, !this.backendLegit);
-            }
-            created.setEvents(new BackendEvents());
-            this.backend = created;
-            boolean available = created.isAvailable();
-            if (available != this.probe.usable()) {
-                this.publish(true);
-            }
-        }
-        return this.backend;
-    }
-
     // ---- PathingService ----
 
+    /** CR-1: true when the router can move the player (Jello AI is built in), not only when Baritone is there. */
     @Override
     public boolean isAvailable() {
         this.syncFlavour();
-        return this.backend != null ? this.backend.isAvailable() : !this.backendLegit && this.probe.usable();
+        if (this.session != null) {
+            return this.session.backend().isAvailable();
+        }
+        return this.router.canMove(this.backendLegit);
     }
 
+    /** CR-1: the engine of the current job ("Jello AI 1.0", "Baritone 1.20.0", "Guide"), else the one a walk would use. */
     @Override
     public String backendName() {
-        if (this.backend != null) {
+        this.syncFlavour();
+        if (this.session != null) {
+            return this.session.backend().name();
+        }
+        if (this.processLabel != null && this.backend != null) {
             return this.backend.name();
         }
-        return !this.backendLegit && this.probe.usable() ? "Baritone " + this.probe.version() : "Guide";
+        return this.router.nameForWalk(this.backendLegit);
     }
 
     @Override
     public @Nullable String unavailableReason() {
-        if (this.backend != null) {
-            return this.backend.unavailableReason();
+        this.syncFlavour();
+        if (this.session != null) {
+            return this.session.backend().unavailableReason();
         }
-        return this.backendLegit ? LEGIT_REASON : this.probe.reason();
+        return this.router.whyNot(this.backendLegit);
     }
-
-    private static final String LEGIT_REASON = "Jello Legit keeps Baritone off: follow the arrow.";
 
     /**
      * Follows the client mode: Jello Legit ({@link ClientMode#LEGIT}, picked on the mode-select screen, so never
-     * mid-world) gets guide mode without auto-walk, and Baritone's own {@code #} chat commands are switched off in
-     * memory (restored on the way back, never saved). The other flavour's backend is kept for when it comes back.
+     * mid-world) gets Jello AI with Legit limits or guide mode, never Baritone, and Baritone's own {@code #} chat
+     * commands are switched off in memory (restored on the way back, never saved).
      */
     private void syncFlavour() {
         Client client = Client.getInstance();
@@ -185,9 +159,7 @@ public final class SigmaPathingService implements PathingService {
         if (this.backend != null) {
             this.backend.forceCancel();
         }
-        PathingBackend previous = this.backend;
-        this.backend = this.otherBackend;
-        this.otherBackend = previous;
+        this.processLabel = null;
 
         if (this.probe.usable()) {
             try {
@@ -214,9 +186,6 @@ public final class SigmaPathingService implements PathingService {
 
     @Override
     public GotoHandle goToBlock(Block block, GotoOptions options) {
-        if (!this.isAvailable()) {
-            return GotoHandle.refused("Going to the nearest block needs Baritone. " + Objects.requireNonNullElse(this.unavailableReason(), ""));
-        }
         return this.startSession(GotoSession.forBlock(block, options), null, null, true);
     }
 
@@ -230,10 +199,29 @@ public final class SigmaPathingService implements PathingService {
         if (Minecraft.getInstance().player == null) {
             return GotoHandle.refused("Not in a world");
         }
-        PathingBackend backend = this.backend();
+        this.syncFlavour();
+        EngineRouter.Pick pick = this.router.pick(EngineRouter.Work.WALK, this.backendLegit);
+        PathingBackend backend = pick.backend();
+        if (request.options().elytra() && this.router.baritoneUsable(this.backendLegit) && this.router.baritone() != null) {
+            backend = this.router.baritone(); // elytra: Baritone, else walk (plan 5)
+        }
+        if (backend == null) {
+            return GotoHandle.refused(Objects.requireNonNullElse(pick.refusal(), "No engine can go there"));
+        }
+        if (request.block() != null && backend instanceof FallbackPathing) {
+            return GotoHandle.refused("Going to the nearest block needs Jello AI or Baritone. "
+                    + Objects.requireNonNullElse(backend.unavailableReason(), ""));
+        }
+        if (pick.notice() != null) {
+            PathingNotifier.send("Jello AI", pick.notice());
+        }
         if (this.session != null) {
             this.cancelSession(this.session, "Replaced by a new goto");
         }
+        if (this.backend != null && this.backend != backend) {
+            this.backend.cancel();
+        }
+        this.backend = backend;
         this.processLabel = null;
         this.pauseOwners.clear();
         backend.setPaused(false);
@@ -265,34 +253,35 @@ public final class SigmaPathingService implements PathingService {
 
     @Override
     public boolean mine(List<Block> blocks, int quantity) {
-        return this.startProcess("Mining " + blocks.size() + " block type" + (blocks.size() == 1 ? "" : "s"), b -> b.mine(blocks, quantity));
+        return this.startProcess("Mining " + blocks.size() + " block type" + (blocks.size() == 1 ? "" : "s"), EngineRouter.Work.DIG,
+                b -> b.mine(blocks, quantity));
     }
 
     @Override
     public boolean follow(Predicate<Entity> target) {
-        return this.startProcess("Following", b -> b.follow(target));
+        return this.startProcess("Following", EngineRouter.Work.WALK, b -> b.follow(target));
     }
 
     @Override
     public boolean explore() {
-        return this.startProcess("Exploring", PathingBackend::explore);
+        return this.startProcess("Exploring", EngineRouter.Work.WALK, PathingBackend::explore);
     }
 
     @Override
     public boolean farm(int range) {
-        return this.startProcess("Farming (" + range + " blocks)", b -> b.farm(range));
+        return this.startProcess("Farming (" + range + " blocks)", EngineRouter.Work.BARITONE_ONLY, b -> b.farm(range));
     }
 
     /** CR-W1-3. */
     @Override
     public boolean clearArea(BlockPos a, BlockPos b) {
-        return this.startProcess("Clearing area", backend -> backend.clearArea(a, b));
+        return this.startProcess("Clearing area", EngineRouter.Work.DIG, backend -> backend.clearArea(a, b));
     }
 
     /** CR-SCHEM-1: lane SCHEM's "Build with Baritone". */
     @Override
     public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
-        return this.startProcess("Building " + name, backend -> backend.buildSchematic(name, spec, clearAir));
+        return this.startProcess("Building " + name, EngineRouter.Work.BARITONE_ONLY, backend -> backend.buildSchematic(name, spec, clearAir));
     }
 
     @Override
@@ -300,16 +289,29 @@ public final class SigmaPathingService implements PathingService {
         return this.backend != null && this.backend.isBuilding();
     }
 
-    private boolean startProcess(String label, Predicate<PathingBackend> start) {
-        if (Minecraft.getInstance().player == null || !this.isAvailable()) {
+    private boolean startProcess(String label, EngineRouter.Work work, Predicate<PathingBackend> start) {
+        if (Minecraft.getInstance().player == null) {
+            return false;
+        }
+        this.syncFlavour();
+        EngineRouter.Pick pick = this.router.pick(work, this.backendLegit);
+        PathingBackend chosen = pick.backend();
+        if (chosen == null || chosen instanceof FallbackPathing) {
             return false;
         }
         if (this.session != null) {
             this.cancelSession(this.session, "Replaced by " + label.toLowerCase());
         }
-        if (!start.test(this.backend())) {
+        if (this.backend != null && this.backend != chosen) {
+            this.backend.cancel();
+        }
+        if (!start.test(chosen)) {
             return false;
         }
+        if (pick.notice() != null) {
+            PathingNotifier.send("Jello AI", pick.notice());
+        }
+        this.backend = chosen;
         this.processLabel = label;
         this.processIdleTicks = 0;
         this.processSeenBusy = false;
@@ -317,16 +319,45 @@ public final class SigmaPathingService implements PathingService {
         return true;
     }
 
-    /** CR-W1-3: D's {@code .b}. */
+    /** CR-W1-3: D's {@code .b}. CR-1: Jello AI's grammar words go to Jello AI, the rest to Baritone when installed. */
     @Override
     public boolean executeCommand(String command) {
-        return this.isAvailable() && this.backend().executeCommand(command);
+        this.syncFlavour();
+        PathingBackend chosen = this.router.forCommand(command, this.backendLegit);
+        if (chosen == null) {
+            return false;
+        }
+        if (this.session != null && chosen == this.session.backend() && chosen instanceof JelloAiBackend) {
+            this.cancelSession(this.session, "Replaced by a command");
+        }
+        boolean ran = chosen.executeCommand(command);
+        if (ran && this.session == null && this.processLabel == null) {
+            this.backend = chosen; // what the command started shows in status()
+        }
+        return ran;
     }
 
-    /** CR-W1-3: {@code .b} suggestions. */
+    /** CR-W1-3: {@code .b} suggestions; Jello AI's for its own words, Baritone's for the rest. */
     @Override
     public List<String> tabComplete(String partialCommand) {
-        return this.isAvailable() ? this.backend().tabComplete(partialCommand) : List.of();
+        this.syncFlavour();
+        boolean typingFirst = !partialCommand.contains(" ");
+        List<String> out = new ArrayList<>();
+        PathingBackend baritone = this.router.baritoneUsable(this.backendLegit) ? this.router.baritone() : null;
+        if (baritone != null && this.router.baritoneChosen(this.backendLegit)) {
+            return baritone.tabComplete(partialCommand);
+        }
+        if ((typingFirst || JelloAiBackend.understands(partialCommand)) && com.mentalfrostbyte.jello.ai.api.JelloAi.get().available()) {
+            out.addAll(this.router.jello().tabComplete(partialCommand));
+        }
+        if (baritone != null && (typingFirst || !JelloAiBackend.understands(partialCommand))) {
+            for (String s : baritone.tabComplete(partialCommand)) {
+                if (!out.contains(s)) {
+                    out.add(s);
+                }
+            }
+        }
+        return out;
     }
 
     @Override
@@ -392,7 +423,7 @@ public final class SigmaPathingService implements PathingService {
     @Override
     public PathStatus status() {
         if (this.session != null) {
-            return this.session.status();
+            return withSafetyStop(this.session.status(), this.session.backend());
         }
         if (this.backend == null) {
             return PathStatus.IDLE;
@@ -402,11 +433,23 @@ public final class SigmaPathingService implements PathingService {
         boolean external = this.processLabel == null && this.backend.isAvailable() && (this.backend.isBusy() || this.backend.isBuilding());
         if (this.processLabel != null || external) {
             String process = this.backend.processName();
-            return new PathStatus(this.isPaused() ? PathStatus.State.PAUSED : PathStatus.State.PATHING,
+            return withSafetyStop(new PathStatus(this.isPaused() ? PathStatus.State.PAUSED : PathStatus.State.PATHING,
                     process, this.processLabel != null ? this.processLabel : process, null, null, this.backend.etaTicks(),
-                    this.backend.segmentTicks(), -1, -1, this.backend.pathLength(), this.backend.pathIndex(), 0, 0, null, 0L);
+                    this.backend.segmentTicks(), -1, -1, this.backend.pathLength(), this.backend.pathIndex(), 0, 0, null, 0L),
+                    this.backend);
         }
         return PathStatus.IDLE;
+    }
+
+    /** Plan 3.6: a Jello AI safety stop shows as PAUSED with a "Safety stop: …" message; there are no new states. */
+    private static PathStatus withSafetyStop(PathStatus s, PathingBackend backend) {
+        if (!(backend instanceof JelloAiBackend jello) || !s.isActive() || s.state() == PathStatus.State.PAUSED) {
+            return s;
+        }
+        String stop = jello.safetyStop();
+        return stop == null ? s : new PathStatus(PathStatus.State.PAUSED, s.process(), s.goal(), s.goalPos(), s.goalDimension(),
+                s.etaTicks(), s.segmentTicks(), s.distance(), s.progress(), s.pathLength(), s.pathIndex(), s.leg(), s.legs(), stop,
+                s.startedAtMs());
     }
 
     @Override
@@ -424,9 +467,12 @@ public final class SigmaPathingService implements PathingService {
         this.listeners.remove(listener);
     }
 
+    /** CR-1: the active engine's settings. Only Baritone has {@link PathingSettings} groups; Jello AI's are in JelloAi. */
     @Override
     public @Nullable PathingSettings settings() {
-        return this.isAvailable() ? this.backend().settings() : null;
+        this.syncFlavour();
+        PathingBackend baritone = this.router.baritoneUsable(this.backendLegit) ? this.router.baritone() : null;
+        return baritone != null ? baritone.settings() : null;
     }
 
     /** Path nodes for the in-world renderer; empty when none. */
@@ -436,9 +482,7 @@ public final class SigmaPathingService implements PathingService {
     }
 
     public void setOwnRendering(boolean ownRendering) {
-        if (this.backend != null) {
-            this.backend.setOwnRendering(ownRendering);
-        }
+        this.router.setOwnRendering(ownRendering);
     }
 
     // ---- session plumbing ----
@@ -494,12 +538,23 @@ public final class SigmaPathingService implements PathingService {
         if (mc.player == null) {
             return;
         }
-        PathingBackend backend = this.backend();
-        backend.tick();
+        this.syncFlavour();
+        if (this.router.baritoneUsable(this.backendLegit)) {
+            this.router.baritone(); // made early, so its own # commands show in status() (as before)
+        }
+        this.router.tick(this.backendLegit);
         this.watchDamage(mc.player);
+        if (this.session == null && this.processLabel == null && (this.backend == null || !this.backend.isBusy())) {
+            // A process started outside Sigma (Baritone's own # commands) shows in status(), as before.
+            PathingBackend baritone = this.router.baritoneUsable(this.backendLegit) ? this.router.baritone() : null;
+            if (baritone != null && (baritone.isBusy() || baritone.isBuilding())) {
+                this.backend = baritone;
+            }
+        }
+        PathingBackend backend = this.backend;
         if (this.session != null) {
             this.session.tick(this.isPaused());
-        } else if (this.processLabel != null) {
+        } else if (this.processLabel != null && backend != null) {
             // isBuilding: Baritone's builder can leave control for a while mid-build (waiting, replanning).
             if (backend.isBusy() || backend.isBuilding() || this.isPaused()) {
                 this.processSeenBusy |= backend.isBusy();
@@ -585,34 +640,52 @@ public final class SigmaPathingService implements PathingService {
         }
     }
 
+    /** One backend's events; only the session or process that backend runs hears them. */
     private final class BackendEvents implements PathingBackend.Events {
+        private final PathingBackend source;
+
+        BackendEvents(PathingBackend source) {
+            this.source = source;
+        }
+
+        private @Nullable GotoSession session() {
+            GotoSession session = SigmaPathingService.this.session;
+            return session != null && session.backend() == this.source ? session : null;
+        }
+
         @Override
         public void onPathStarted() {
-            if (SigmaPathingService.this.session != null) {
-                SigmaPathingService.this.session.onPathStarted();
+            GotoSession session = this.session();
+            if (session != null) {
+                session.onPathStarted();
             }
         }
 
         @Override
         public void onCalcFailed() {
-            if (SigmaPathingService.this.session != null) {
-                SigmaPathingService.this.session.onCalcFailed();
+            GotoSession session = this.session();
+            if (session != null) {
+                session.onCalcFailed();
             }
         }
 
         @Override
         public void onAtGoal() {
-            if (SigmaPathingService.this.session != null) {
-                SigmaPathingService.this.session.onAtGoal();
+            GotoSession session = this.session();
+            if (session != null) {
+                session.onAtGoal();
             }
         }
 
         @Override
         public void onCancelledExternally() {
-            if (SigmaPathingService.this.session != null) {
-                SigmaPathingService.this.session.onCancelledExternally();
+            GotoSession session = this.session();
+            if (session != null) {
+                session.onCancelledExternally();
             }
-            SigmaPathingService.this.processLabel = null;
+            if (SigmaPathingService.this.backend == this.source) {
+                SigmaPathingService.this.processLabel = null;
+            }
         }
     }
 }

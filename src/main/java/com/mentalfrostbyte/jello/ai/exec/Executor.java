@@ -49,12 +49,12 @@ public final class Executor {
         CHANGED,
         /** Pushed or fell off the path: replan from here. */
         OFF_PATH,
-        /** Lava next to the next block: carry out {@link #verdict()} (go around or ask). */
+        /** Lava, or water a dig job can't seal, next to the next block: carry out {@link #verdict()} (go around or ask). */
         SAFETY
     }
 
     public enum Problem {
-        NONE, NO_PROGRESS, CANT_ACT, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA
+        NONE, NO_PROGRESS, CANT_ACT, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA, WATER
     }
 
     /** Ticks a hand may aim at its block without the crosshair reaching it. */
@@ -69,7 +69,7 @@ public final class Executor {
     private final McProbe live = new McProbe();
     private final Intent intent = new Intent();
     private @Nullable PathRunner runner;
-    private ExecOptions options = new ExecOptions(true, Turner.Mode.HUMAN, true, true, 10, false, AiSettings.LavaAction.SEAL);
+    private ExecOptions options = new ExecOptions(true, Turner.Mode.HUMAN, true, true, 10, false, AiSettings.LavaAction.SEAL, false);
     private MoveSteer steer = new MoveSteer(true, Aim.REACH);
 
     private boolean hasTarget;
@@ -171,7 +171,7 @@ public final class Executor {
     /** Carries out the intent's hand action. Null to go on moving, or a state to stop or wait with. */
     private @Nullable State hands(Minecraft mc, LocalPlayer player, ClientLevel level, Body body) {
         if (this.intent.act == Intent.Act.BREAK) {
-            State lava = this.lava(body);
+            State lava = this.lava(body, player.getInventory());
             if (lava != null) {
                 return lava;
             }
@@ -267,14 +267,27 @@ public final class Executor {
     /**
      * Lava next to the block about to be broken (above or beside it: what would flow in). Seal: fill a lava block that
      * can be reached, which turns this tick's intent into that placement; no reachable one means going around.
-     * Otherwise the setting's verdict.
+     * Otherwise the setting's verdict. When the job seals water (dig jobs), water there is filled the same way, and
+     * where it can't be the block is left and dug around, so tunnels stay dry. Water in the player's own space is
+     * already in.
      */
-    private @Nullable State lava(Body body) {
+    private @Nullable State lava(Body body, Inventory inventory) {
         long pos = this.intent.actPos;
         boolean found = false;
+        boolean water = false;
         for (int face = 1; face < 6; face++) {
             long cell = Pos.offset(pos, Aim.DX[face], Aim.DY[face], Aim.DZ[face]);
-            if (!Nav.has(this.live.entry(cell), Nav.F_LAVA)) {
+            int entry = this.live.entry(cell);
+            if (this.options.sealWater() && Nav.has(entry, Nav.F_WATER) && !touches(body, cell)) {
+                if (ToolPicker.throwaway(inventory, this.options.legit()) >= 0
+                        && Aim.placeSide(this.live, body.x(), body.eyeY(), body.z(), Pos.x(cell), Pos.y(cell), Pos.z(cell), Aim.REACH) >= 0) {
+                    this.steer.placeInto(body, cell, this.live, this.intent);
+                    return null;
+                }
+                water = true;
+                continue;
+            }
+            if (!Nav.has(entry, Nav.F_LAVA)) {
                 continue;
             }
             found = true;
@@ -284,6 +297,11 @@ public final class Executor {
                 return null;
             }
         }
+        if (!found && water) {
+            this.verdict = new Verdict(Verdict.Kind.GO_AROUND, AiStatus.SafetyStop.Reason.WATER);
+            this.pause();
+            return this.fail(State.SAFETY, Problem.WATER, pos);
+        }
         if (!found) {
             return null;
         }
@@ -292,6 +310,16 @@ public final class Executor {
                 : SafetyMonitor.lava(this.options.lava());
         this.pause();
         return this.fail(State.SAFETY, Problem.LAVA, pos);
+    }
+
+    /** The player's box takes up part of {@code cell} (a block can't be placed there). */
+    private static boolean touches(Body body, long cell) {
+        int x = Pos.x(cell);
+        int y = Pos.y(cell);
+        int z = Pos.z(cell);
+        return x >= Math.floor(body.x() - 0.3) && x <= Math.floor(body.x() + 0.3)
+                && z >= Math.floor(body.z() - 0.3) && z <= Math.floor(body.z() + 0.3)
+                && y >= Math.floor(body.y()) && y <= Math.floor(body.y() + 1.8);
     }
 
     /** The block being broken is gone now: count it. */
