@@ -431,8 +431,14 @@ impl ProfileStore {
     /// [`insert_after`](Self::insert_after). The original is never changed.
     pub fn version_copy(&self, id: &str, version: &str) -> Result<Profile> {
         let src = self.get(id).cloned().ok_or_else(|| Error::NotFound(format!("profile {id}")))?;
+        let name = self.versioned_name(&src.name, version)?;
+        Ok(Profile { id: self.fresh_id(&name), name, version: version.to_string(), ..src })
+    }
+
+    /// "<base> <version>", or "<base> <version> 2" and on when a profile has that name, cut to fit.
+    pub fn versioned_name(&self, base: &str, version: &str) -> Result<String> {
         let keep = NAME_MAX_CHARS.saturating_sub(version.chars().count() + 1).max(1);
-        let base: String = src.name.chars().take(keep).collect();
+        let base: String = base.trim().chars().take(keep).collect();
         let base = base.trim();
         let mut name = clean_name(&format!("{base} {version}"))?;
         let mut n = 2;
@@ -442,7 +448,22 @@ impl ProfileStore {
             name = clean_name(&format!("{}{suffix}", base.trim()))?;
             n += 1;
         }
-        Ok(Profile { id: self.fresh_id(&name), name, version: version.to_string(), ..src })
+        Ok(name)
+    }
+
+    /// "Make a 26.4.1 profile for this party": a new profile on Minecraft `version` with that client, named like a
+    /// version copy of `base` (the party's profile name) and otherwise fresh: no worlds, Jello's own mods. Added at
+    /// the end; the other profiles don't change. Only for a version Jello plays.
+    pub fn create_for_version(&mut self, base: &str, version: &str, client: Client) -> Result<&Profile> {
+        if !MINECRAFT_VERSIONS.contains(&version) {
+            return Err(Error::Invalid(format!("Jello doesn't play Minecraft {version}")));
+        }
+        let name = self.versioned_name(base, version)?;
+        let id = self.create(&name)?.id.clone();
+        self.update(&id, |p| {
+            p.version = version.to_string();
+            p.client = client;
+        })
     }
 
     /// Add a profile made by [`version_copy`](Self::version_copy) right after `after` (at the end if that one is gone).

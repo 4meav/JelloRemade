@@ -89,7 +89,7 @@ pub struct StorageState {
     cleaning: Option<Receiver<()>>,
 }
 
-fn gb(b: u64) -> String {
+pub(crate) fn gb(b: u64) -> String {
     if b >= 100 << 30 {
         format!("{} GB", b >> 30)
     } else if b >= 1 << 30 {

@@ -163,6 +163,8 @@ pub struct Launcher {
     pub versions_open: bool,
     /// A profile moving to another Minecraft version (a copy or a backup), off the UI thread.
     pub version_switch: Option<crate::version_switch::SwitchJob>,
+    /// The move sheet (boards V2 and V3): open while it asks, then while the switch runs.
+    pub move_sheet: Option<crate::screens::move_sheet::MoveSheet>,
     /// `--snapshot`: no browser, no clipboard, and frames wait for the background sign-in task.
     pub snapshot: bool,
     /// `JELLO_DEV_MOCK_AUTH` (needs `--features mock`): scenario for the local mock server.
@@ -352,6 +354,7 @@ impl Launcher {
             accounts_open: false,
             versions_open: false,
             version_switch: None,
+            move_sheet: None,
             snapshot,
             mock_auth,
             profiles_ui: profiles::ProfilesState::new(),
@@ -515,6 +518,22 @@ impl Launcher {
         self.party_profile(q).map(|p| p.name)
     }
 
+    /// "Make a 26.4.1 profile for this party" (board V7): a fresh profile on the party's version with its client,
+    /// selected. The player's other profiles don't change. False when it couldn't be made (a toast says why).
+    pub fn make_party_profile(&mut self, q: &LaunchProfile) -> bool {
+        let client = Client::from_key(&q.client);
+        match self.profiles.create_for_version(&q.name, &q.version, client).map(|p| p.id.clone()) {
+            Ok(id) => {
+                self.select_profile(&id);
+                true
+            }
+            Err(e) => {
+                self.show_toast(format!("Could not create the profile: {e}"));
+                false
+            }
+        }
+    }
+
     /// Start the party's game: our closest profile, joining the party's server.
     pub fn launch_party(&mut self, p: &Party) {
         if self.game_running() {
@@ -662,6 +681,32 @@ impl Launcher {
     /// mods folder, so nothing of the other version is touched. With worlds, opening one in `to` would update it for
     /// good, so they are kept safe by `how` (off the UI thread), and the player's own jars that say they work on
     /// `to` come along when `bring` is on.
+    /// A version picked in the toolbar's version menu or the profile editor. A profile with worlds gets the move
+    /// sheet first (a copy or a switch with a backup, board V2); one without just changes, its own mods coming along.
+    pub fn pick_version(&mut self, id: &str, to: &str) {
+        if self.version_switch.is_some() {
+            return self.show_toast(crate::version_words::SWITCH_BUSY);
+        }
+        let Some(p) = self.profiles.get(id).cloned() else { return };
+        if p.version == to {
+            return;
+        }
+        let plan = self.move_plan(&p, to);
+        if !plan.has_worlds() {
+            return self.switch_version(id, to, crate::version_switch::How::Backup, true);
+        }
+        let copy_name = self.profiles.version_copy(id, to).map(|c| c.name).unwrap_or_default();
+        let date = crate::timefmt::iso_date(crate::timefmt::now_ms());
+        let not_out = crate::version_switch::not_out_yet(&p, self.updates.addons_for(&p.version), self.updates.addons_for(to));
+        self.move_sheet = Some(crate::screens::move_sheet::MoveSheet::new(&p, &plan, copy_name, &date, not_out));
+    }
+
+    /// What moving `p` to Minecraft `to` involves: its worlds and sizes, and which of its own jars can come along.
+    fn move_plan(&self, p: &Profile, to: &str) -> jello_core::MovePlan {
+        let installed = crate::updater::client_files(&self.paths.mods_dir_for(p));
+        jello_core::version_move::plan(&self.paths, p, to, &|m| crate::screens::mods::managed(m, &installed))
+    }
+
     pub fn switch_version(&mut self, id: &str, to: &str, how: crate::version_switch::How, bring: bool) {
         use crate::version_switch::{How, SwitchJob};
         if self.version_switch.is_some() {
@@ -674,8 +719,7 @@ impl Launcher {
         if self.hold_for(&p).config {
             return self.show_toast(crate::version_words::SWITCH_CLOSE_GAME);
         }
-        let installed = crate::updater::client_files(&self.paths.mods_dir_for(&p));
-        let plan = jello_core::version_move::plan(&self.paths, &p, to, &|m| crate::screens::mods::managed(m, &installed));
+        let plan = self.move_plan(&p, to);
         let bring = if bring { plan.mods_along.clone() } else { Vec::new() };
         if !plan.has_worlds() && bring.is_empty() {
             if let Err(e) = self.profiles.update(id, |p| p.version = to.to_string()) {
@@ -690,31 +734,35 @@ impl Launcher {
             },
             How::Backup => None,
         };
-        if how == How::Copy {
-            self.show_toast(crate::version_words::copying(&p.name, to));
-        }
         let date = crate::timefmt::iso_date(crate::timefmt::now_ms());
         self.version_switch = Some(SwitchJob::start(self.paths.clone(), &plan, p, how, copy, bring, date));
     }
 
-    /// Take what a finished version switch did: add and select the copy, or change the version.
+    /// Take what a finished version switch did: add and select the copy, or change the version. The move sheet
+    /// closes; Stop changed nothing, so it says nothing.
     fn pump_version_switch(&mut self) {
         use crate::version_switch::Moved;
         let Some(r) = self.version_switch.as_ref().and_then(|j| j.poll()) else { return };
         let Some(job) = self.version_switch.take() else { return };
+        self.move_sheet = None;
         let words = match r {
-            Ok(Moved::Copied { profile, .. }) => {
+            Ok(Moved::Copied { profile, mods }) => {
+                eprintln!("version: made a {} copy of profile {} as {} ({mods} of its jars along)", job.to, job.from.id, profile.id);
                 let new_name = profile.name.clone();
                 match self.profiles.insert_after(&job.from.id, profile).map(|p| p.id.clone()).and_then(|nid| self.profiles.select(&nid)) {
                     Ok(()) => crate::version_words::copied(&job.from.name, &job.from.version, &new_name),
                     Err(e) => crate::version_words::switch_failed(&e.to_string()),
                 }
             }
-            Ok(Moved::Switched { .. }) => match self.profiles.update(&job.from.id, |p| p.version = job.to.clone()) {
-                Ok(_) => crate::version_words::switched(&job.from.name, &job.to),
+            Ok(Moved::Switched { backup, mods }) => match self.profiles.update(&job.from.id, |p| p.version = job.to.clone()) {
+                Ok(_) => {
+                    eprintln!("version: profile {} plays {} now ({mods} of its jars along)", job.from.id, job.to);
+                    crate::version_words::switched(&job.from.name, &job.to, backup.is_some())
+                }
                 Err(e) => crate::version_words::switch_failed(&e.to_string()),
             },
-            Err(e) => crate::version_words::switch_failed(&e),
+            Err(jello_core::Error::Stopped) => return,
+            Err(e) => crate::version_words::switch_failed(&e.to_string()),
         };
         self.show_toast(words);
     }
@@ -992,6 +1040,9 @@ impl Launcher {
         if crate::screens::storage::demo(self, name) {
             return true;
         }
+        if let Some(rest) = name.strip_prefix("version-") {
+            return self.demo_versions(rest);
+        }
         // the game running for the selected profile, as a normal run or in safe mode
         if name == "play-running" || name == "play-safe" {
             let profile = self.profiles.selected().clone();
@@ -1009,6 +1060,42 @@ impl Launcher {
         self.settings.updates.last_checked = Some(crate::timefmt::days_ago_at(crate::timefmt::now_ms(), 0, 9, 12));
         if name == "first-start" {
             self.whats_new_open = true;
+        }
+        true
+    }
+
+    /// `--demo version-…` (boards V2, V3, V6, V7), with sample add-on lists for every version (26.4.1 without
+    /// Baritone, Continuity and ViaFabric): "addons" only the lists; "move" the move sheet for the selected profile;
+    /// "copying" its progress, stopped at 1.2 of 2.9 GB; "party" the mock party led by someone else on 26.4.1.
+    fn demo_versions(&mut self, which: &str) -> bool {
+        for c in crate::version_switch::sample_lists() {
+            self.updates.set_target(c);
+        }
+        let p = self.profiles.selected().clone();
+        let Some(to) = jello_core::MINECRAFT_VERSIONS.iter().find(|v| **v != p.version).map(|v| v.to_string()) else { return false };
+        match which {
+            "addons" => {}
+            "move" => {
+                self.pick_version(&p.id, &to);
+                if let Some(s) = self.move_sheet.as_mut() {
+                    s.saves_bytes = 3_113_851_289;
+                }
+            }
+            "copying" => {
+                self.version_switch = Some(crate::version_switch::SwitchJob::sample(p.clone(), &to, crate::version_switch::How::Copy, 1_288_490_189, 3_113_851_289));
+                let plan = self.move_plan(&p, &to);
+                self.move_sheet = Some(crate::screens::move_sheet::MoveSheet::new(&p, &plan, String::new(), "", Vec::new()));
+            }
+            "party" => {
+                let Some(party) = self.net.state.party.as_mut() else { return false };
+                if let Some(m) = party.members.iter().find(|m| m.uuid != party.leader) {
+                    party.leader = m.uuid.clone();
+                }
+                if let Some(q) = party.profile.as_mut() {
+                    q.version = to;
+                }
+            }
+            _ => return false,
         }
         true
     }
@@ -1227,6 +1314,16 @@ impl App for Launcher {
                 self.net.send(network::Cmd::Refresh);
             }
         }
+        // the move sheet is modal: what is under it gets no keys, and the pointer only in the top strip (the window
+        // buttons)
+        let pointer_inside = ui.input.mouse_inside;
+        let modal = self.move_sheet.is_some();
+        let mut keys = Vec::new();
+        if modal {
+            ui.input.mouse_inside = pointer_inside && ui.mouse().y < 32.0;
+            ui.focus = None;
+            keys = std::mem::take(&mut ui.input.keys);
+        }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
             Screen::Launching => launching::draw(self, ui),
@@ -1265,6 +1362,11 @@ impl App for Launcher {
             ui.tween(Id::new("versionspop"), 0.0, 0.0, Ease::Linear);
         }
         crate::screens::storage::overlay(self, ui);
+        ui.input.mouse_inside = pointer_inside;
+        if modal {
+            ui.input.keys = keys;
+        }
+        crate::screens::move_sheet::overlay(self, ui);
         if self.updates.client.is_some() || self.updates.busy() {
             ui.request_frame_in(0.25);
         }

@@ -1524,6 +1524,11 @@ impl UpdateState {
         self.targets.get(mc)
     }
 
+    /// The add-on list (`compatible-mods.json`) of the client release for Minecraft `mc`, as last found.
+    pub fn addons_for(&self, mc: &str) -> Option<&AddonList> {
+        self.targets.get(mc).and_then(|r| r.addons.as_ref())
+    }
+
     /// Keep `r` as the client release Play installs for its Minecraft version, and view that version (sample data
     /// and tests).
     pub fn set_target(&mut self, r: ClientRelease) {

@@ -1,6 +1,6 @@
 //! The toolbar's version menu: the Minecraft versions Jello can play (`jello_core::profile::MINECRAFT_VERSIONS`),
-//! with a check on the selected profile's. Picking one moves that profile there (`Launcher::switch_version`): a
-//! profile with worlds gets a copy on the new version, so no world is opened in a newer Minecraft by surprise.
+//! with a check on the selected profile's. Picking one moves that profile there (`Launcher::pick_version`): a profile
+//! with worlds asks first in the move sheet, so no world is opened in a newer Minecraft by surprise.
 use crate::launcher::Launcher;
 use jello_core::profile::MINECRAFT_VERSIONS;
 use jello_ui::style::{self, BoxStyle};
@@ -59,6 +59,6 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
     });
     if let Some(v) = pick {
         l.versions_open = false;
-        l.switch_version(&profile.id, &v, crate::version_switch::How::Copy, true);
+        l.pick_version(&profile.id, &v);
     }
 }

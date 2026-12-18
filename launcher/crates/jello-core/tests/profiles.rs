@@ -289,3 +289,22 @@ fn no_addons_and_the_graphics_choice_are_kept_and_older_files_still_read() {
     assert_eq!(Client::ALL.map(Client::label), ["Jello", "Jello Legit", "No Addons"]);
     assert_eq!([Graphics::Vulkan, Graphics::OpenGl].map(Graphics::arg), ["vulkan", "opengl"]);
 }
+
+#[test]
+fn a_party_profile_is_fresh_on_the_party_version_and_named_like_a_copy() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    std::fs::create_dir_all(paths.profile_dir("default").join("saves").join("Home")).unwrap();
+    let made = store.create_for_version("Default", "26.4.1", Client::JelloLegit).unwrap().clone();
+    assert_eq!((made.name.as_str(), made.version.as_str(), made.client), ("Default 26.4.1", "26.4.1", Client::JelloLegit));
+    assert!(!paths.profile_dir(&made.id).join("saves").exists(), "fresh: no worlds come along");
+    assert_eq!(store.list().last().unwrap().id, made.id);
+    assert_eq!(store.get("default").unwrap().version, "26.3", "the others stay as they are");
+    // a second one gets its own name, and only versions Jello plays are made
+    assert_eq!(store.create_for_version("Default", "26.4.1", Client::Jello).unwrap().name, "Default 26.4.1 2");
+    assert!(store.create_for_version("Default", "1.8.9", Client::Jello).is_err());
+    assert!(store.create_for_version("   ", "26.4.1", Client::Jello).is_ok(), "a blank name still makes one");
+    let again = ProfileStore::open(&paths).unwrap();
+    assert_eq!(again.get(&made.id).unwrap().client, Client::JelloLegit);
+}

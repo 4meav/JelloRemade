@@ -98,8 +98,8 @@ pub fn tree_size(dir: &Path, skip: &dyn Fn(&str) -> bool) -> u64 {
 }
 
 /// Copy `src` into `dst` (which must not exist yet), leaving out the top-level entries `skip` names. `progress` gets
-/// the bytes copied so far.
-pub fn copy_tree(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, progress: &mut dyn FnMut(u64)) -> Result<u64> {
+/// the bytes copied so far after each file and says whether to go on: false stops the copy with [`Error::Stopped`].
+pub fn copy_tree(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, progress: &mut dyn FnMut(u64) -> bool) -> Result<u64> {
     if dst.exists() {
         return Err(Error::Invalid(format!("{} is there already", dst.display())));
     }
@@ -108,7 +108,7 @@ pub fn copy_tree(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, progress: 
     Ok(done)
 }
 
-fn copy_into(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, done: &mut u64, progress: &mut dyn FnMut(u64)) -> Result<()> {
+fn copy_into(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, done: &mut u64, progress: &mut dyn FnMut(u64) -> bool) -> Result<()> {
     fs::create_dir_all(dst).at(dst)?;
     if !src.is_dir() {
         return Ok(());
@@ -124,7 +124,9 @@ fn copy_into(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, done: &mut u64
             copy_into(&entry.path(), &to, &|_| false, done, progress)?;
         } else if kind.is_file() {
             *done += fs::copy(entry.path(), &to).at(&to)?;
-            progress(*done);
+            if !progress(*done) {
+                return Err(Error::Stopped);
+            }
         }
         // links are left out: a copy never follows one out of the folder
     }
@@ -133,8 +135,9 @@ fn copy_into(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, done: &mut u64
 
 /// "Make a copy": copy the game folder of `from` into that of the new profile `to` (from
 /// [`ProfileStore::version_copy`](crate::ProfileStore::version_copy)), worlds, config and keybinds included. If the
-/// copy fails part way, what was copied is taken away again and the original is untouched.
-pub fn copy_profile(paths: &Paths, from: &Profile, to: &Profile, progress: &mut dyn FnMut(u64)) -> Result<u64> {
+/// copy fails part way or is stopped (`progress` as in [`copy_tree`]), what was copied is taken away again and the
+/// original is untouched.
+pub fn copy_profile(paths: &Paths, from: &Profile, to: &Profile, progress: &mut dyn FnMut(u64) -> bool) -> Result<u64> {
     let dst = paths.profile_dir(&to.id);
     let r = copy_tree(&paths.profile_dir(&from.id), &dst, &skipped_in_copy, progress);
     if r.is_err() && dst.exists() {
@@ -144,8 +147,9 @@ pub fn copy_profile(paths: &Paths, from: &Profile, to: &Profile, progress: &mut 
 }
 
 /// "Switch and keep a backup": copy the profile's `saves/` to `backups/saves-<its version>-<date>/` in its own folder
-/// (`-2`, `-3` … when one of that name exists). `date` is `YYYY-MM-DD`. Returns the backup folder.
-pub fn backup_saves(paths: &Paths, profile: &Profile, date: &str, progress: &mut dyn FnMut(u64)) -> Result<PathBuf> {
+/// (`-2`, `-3` … when one of that name exists). `date` is `YYYY-MM-DD`. Returns the backup folder. A backup that fails
+/// or is stopped is taken away again.
+pub fn backup_saves(paths: &Paths, profile: &Profile, date: &str, progress: &mut dyn FnMut(u64) -> bool) -> Result<PathBuf> {
     let game = paths.profile_dir(&profile.id);
     let backups = game.join("backups");
     let base = format!("saves-{}-{date}", profile.version);

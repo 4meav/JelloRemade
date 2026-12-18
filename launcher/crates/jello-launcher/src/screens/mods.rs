@@ -13,7 +13,7 @@ use jello_core::plugins::ProfileChanges;
 use jello_core::{BUILTIN_MODS, Choice, Client, ConfigRead, Hold, ModList, PluginApi, RunState, Sharing, StateFile, UserMod};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
-use jello_ui::{Align, Color, Ease, Icon, Id, Rect, TextStyle, Ui};
+use jello_ui::{Align, Color, Ease, Icon, Id, Rect, TextStyle, Ui, Xf};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -384,6 +384,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let held = hold.config || hold.files;
     let safe_run = hold.config && l.play.as_ref().is_some_and(|p| p.safe_mode);
     let legit = profile.client == Client::JelloLegit;
+    // built-in switches whose add-on isn't in this version's list yet keep their row with a label (board V6)
+    let addons = l.updates.addons_for(&profile.version);
+    let not_out: Vec<bool> = BUILTIN_MODS.iter().map(|b| crate::version_switch::switch_not_out(b.key, addons)).collect();
+    let not_out_label = crate::version_words::not_out_for(&profile.version);
     let st = &l.mods_ui;
     let pending = l.plugin_changes.of(&profile.id);
     let pending_n = pending.map_or(0, ProfileChanges::count);
@@ -506,14 +510,31 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     }
                     Block::Builtin(i) => {
                         let m = &list.builtin[*i];
-                        if !st.icons.borrow_mut().draw(ui, m.info.key, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
-                            tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                        // its switch stays as it was, for when the add-on comes out
+                        let later = BUILTIN_MODS.iter().position(|b| b.key == m.info.key).is_some_and(|k| not_out[k]);
+                        if later {
+                            ui.rect(Rect::new(ix - 10.0, y + 1.0, iw + 20.0, ROW_H - 2.0), &BoxStyle::solid(Color::black(0.16)).radius(10.0));
                         }
-                        name_and_sub(ui, ix, iw, y, m.info.name, false, false, &[(m.info.description.to_string(), SUB)]);
+                        let fade = Xf { alpha: if later { 0.5 } else { 1.0 }, ..Xf::IDENTITY };
+                        ui.with_xf(fade, |ui| {
+                            if !st.icons.borrow_mut().draw(ui, m.info.key, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
+                                tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                            }
+                        });
+                        let sub = if later { Color::white(0.5) } else { SUB };
+                        name_and_sub(ui, ix, iw, y, m.info.name, false, later, &[(m.info.description.to_string(), sub)]);
                         ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
-                        let mut on = m.enabled;
-                        if widgets::toggle(ui, Id::new("mods-b").with(i), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
-                            acts.push(Act::Builtin(*i, on));
+                        if later {
+                            let ts = TextStyle::new(12.0, WHITE).weight(600).align(Align::Center);
+                            let w = ui.measure(&not_out_label, &ts).ceil() + 30.0;
+                            let r = Rect::new(ix + iw - w, y + 10.0, w, 26.0);
+                            ui.rect(r, &BoxStyle::solid(Color::black(0.42)).radius(13.0));
+                            ui.text(r, &not_out_label, &ts);
+                        } else {
+                            let mut on = m.enabled;
+                            if widgets::toggle(ui, Id::new("mods-b").with(i), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
+                                acts.push(Act::Builtin(*i, on));
+                            }
                         }
                     }
                     Block::Row(i) => {

@@ -74,7 +74,10 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     assert!(!copy.builtin_enabled("sodium"));
     assert!(store.get(&copy.id).is_none(), "not in the list until its files are there");
     let mut seen = Vec::new();
-    let copied = copy_profile(&paths, &original, &copy, &mut |b| seen.push(b)).unwrap();
+    let copied = copy_profile(&paths, &original, &copy, &mut |b| {
+        seen.push(b);
+        true
+    }).unwrap();
     assert_eq!(copied, plan.copy_bytes);
     assert_eq!(seen.last().copied(), Some(copied));
     store.insert_after("default", copy.clone()).unwrap();
@@ -109,7 +112,7 @@ fn a_failed_copy_takes_its_half_copy_away() {
     // the place is taken already: nothing is written over
     std::fs::create_dir_all(paths.profile_dir(&copy.id)).unwrap();
     std::fs::write(paths.profile_dir(&copy.id).join("keep.txt"), "x").unwrap();
-    assert!(copy_profile(&paths, &original, &copy, &mut |_| {}).is_err());
+    assert!(copy_profile(&paths, &original, &copy, &mut |_| true).is_err());
     assert!(paths.profile_dir(&copy.id).join("keep.txt").is_file() || !paths.profile_dir(&copy.id).exists());
 }
 
@@ -130,10 +133,10 @@ fn a_backup_copies_the_worlds_before_a_switch() {
     store.update("default", |p| p.version = "26.3".into()).unwrap();
     world(&paths, "default", "Survival", b"blocks");
     let p = store.get("default").unwrap().clone();
-    let first = backup_saves(&paths, &p, "2026-12-18", &mut |_| {}).unwrap();
+    let first = backup_saves(&paths, &p, "2026-12-18", &mut |_| true).unwrap();
     assert_eq!(first, paths.profile_dir("default").join("backups").join("saves-26.3-2026-12-18"));
     assert_eq!(std::fs::read(first.join("Survival/level.dat")).unwrap(), b"blocks");
-    let second = backup_saves(&paths, &p, "2026-12-18", &mut |_| {}).unwrap();
+    let second = backup_saves(&paths, &p, "2026-12-18", &mut |_| true).unwrap();
     assert!(second.ends_with("saves-26.3-2026-12-18-2"));
     store.update("default", |p| p.version = "26.4.1".into()).unwrap();
     // the worlds stay where they are, and backups are not worlds
@@ -181,12 +184,12 @@ fn storage_lists_world_backups_newest_first_and_trashes_only_backups() {
     world(&paths, "default", "Pinegrove", b"blocks");
     world(&paths, "default", "Skyblock", b"more blocks");
     let p = store.get("default").unwrap().clone();
-    backup_saves(&paths, &p, "2026-12-02", &mut |_| {}).unwrap();
-    backup_saves(&paths, &p, "2026-12-02", &mut |_| {}).unwrap();
+    backup_saves(&paths, &p, "2026-12-02", &mut |_| true).unwrap();
+    backup_saves(&paths, &p, "2026-12-02", &mut |_| true).unwrap();
     world(&paths, &other.id, "Hard", b"x");
     let mut o = other.clone();
     o.version = "26.4.1".into();
-    backup_saves(&paths, &o, "2026-12-17", &mut |_| {}).unwrap();
+    backup_saves(&paths, &o, "2026-12-17", &mut |_| true).unwrap();
     // not backups: a stray file, a folder with another name, a name without a date
     let b = paths.profile_dir("default").join("backups");
     std::fs::write(b.join("notes.txt"), "x").unwrap();
@@ -229,4 +232,34 @@ fn backup_names_with_dashes_in_the_version_still_read() {
     let all = version_move::world_backups(&paths, store.list());
     let seen: Vec<_> = all.iter().map(|b| (b.version.as_str(), b.date.as_str())).collect();
     assert_eq!(seen, [("26.4-pre1", "2026-11-30"), ("26.4-pre1", "2026-11-30")]);
+}
+
+#[test]
+fn a_stopped_copy_or_backup_leaves_nothing_behind() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    world(&paths, "default", "Home", b"home");
+    world(&paths, "default", "Island", b"island");
+    let p = store.get("default").unwrap().clone();
+    let copy = store.version_copy("default", "26.4.1").unwrap();
+    // Stop after the first file
+    let mut files = 0;
+    let r = copy_profile(&paths, &p, &copy, &mut |_| {
+        files += 1;
+        files < 2
+    });
+    assert!(matches!(r, Err(Error::Stopped)), "{r:?}");
+    assert!(!paths.profile_dir(&copy.id).exists(), "the half-made copy is gone");
+    assert!(store.get(&copy.id).is_none());
+    let mut files = 0;
+    let r = backup_saves(&paths, &p, "2026-12-17", &mut |_| {
+        files += 1;
+        files < 2
+    });
+    assert!(matches!(r, Err(Error::Stopped)), "{r:?}");
+    assert!(version_move::world_backups(&paths, store.list()).is_empty(), "no half-made backup");
+    // the original was only read
+    assert_eq!(std::fs::read(paths.profile_dir("default").join("saves/Island/level.dat")).unwrap(), b"island");
+    assert_eq!(store.get("default").unwrap().version, "26.3");
 }
