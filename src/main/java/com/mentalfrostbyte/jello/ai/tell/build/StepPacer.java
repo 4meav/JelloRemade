@@ -17,6 +17,8 @@ public final class StepPacer {
     public static final double MAX_TYPE_S = 4.5;
     /** From one step done to the next step active. */
     public static final long STEP_GAP_MS = 180L;
+    /** The understood words stay on the stage this long before they fly into the blocks. */
+    public static final long WORDS_MS = 1400L;
     private static final Map<BuildRun.Step, Long> MIN = new EnumMap<>(BuildRun.Step.class);
 
     static {
@@ -52,6 +54,7 @@ public final class StepPacer {
         long typedBy = Long.MIN_VALUE;
         int typingAttempt = -1;
         long typingFrom = 0;
+        long plannedAt = Long.MIN_VALUE;
         for (int i = 0; i < events.size(); i++) {
             BuildRun.Timed timed = events.get(i);
             long at = Math.max(timed.at(), previous == Long.MIN_VALUE ? timed.at() : previous);
@@ -65,6 +68,9 @@ public final class StepPacer {
                 } else if (change.status() != BuildRun.Status.ACTIVE && change.step() == active) {
                     at = Math.max(at, activeAt + minimum(active));
                     at = Math.max(at, typedBy);
+                    if (active == BuildRun.Step.UNDERSTAND && plannedAt != Long.MIN_VALUE) {
+                        at = Math.max(at, plannedAt + WORDS_MS);
+                    }
                     doneAt = at;
                     active = null;
                 }
@@ -75,6 +81,8 @@ public final class StepPacer {
                 }
                 int length = scripted.script().length();
                 typedBy = typingFrom + Math.round(length / cps(length) * 1000.0);
+            } else if (timed.event() instanceof BuildRun.Event.Planned) {
+                plannedAt = at;
             } else if (timed.event() instanceof BuildRun.Event.Ended) {
                 at = Math.max(at, typedBy);
             }
