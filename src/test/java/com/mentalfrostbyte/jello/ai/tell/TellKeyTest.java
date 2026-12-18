@@ -41,18 +41,6 @@ class TellKeyTest {
     }
 
     @Test
-    void memoryStore() {
-        MemorySecretStore store = new MemorySecretStore();
-        assertNull(store.read(TellKey.TARGET));
-        assertTrue(store.write(TellKey.TARGET, KEY));
-        assertEquals(KEY, store.read(TellKey.TARGET));
-        assertFalse(store.toString().contains(KEY));
-        store.delete(TellKey.TARGET);
-        assertNull(store.read(TellKey.TARGET));
-        assertFalse(store.persistent());
-    }
-
-    @Test
     void modelsAndPrices() {
         assertSame(TellModels.HAIKU, TellModels.DEFAULT, "Haiku 5.5 by default");
         assertSame(TellModels.SONNET, TellModels.byId("claude-sonnet-5-5"));

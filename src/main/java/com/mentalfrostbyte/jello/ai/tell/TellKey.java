@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * The player's Anthropic API key: where it is kept, the local format check and how it is shown. The key itself is
- * only ever read from the {@link SecretStore}, put in the {@code x-api-key} header to {@code api.anthropic.com}, and
+ * only ever read from the shared vault ({@link com.mentalfrostbyte.jello.util.vault.TokenVault}), put in the {@code x-api-key} header to {@code api.anthropic.com}, and
  * never written to a log, a config file, an exception or the screen.
  */
 public final class TellKey {

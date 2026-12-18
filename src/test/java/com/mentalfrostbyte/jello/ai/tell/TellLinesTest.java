@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.Estimate;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +56,7 @@ class TellLinesTest {
     void boxStates() {
         TellSettings settings = new TellSettings(null);
         FakeJelloAi ai = new FakeJelloAi();
-        TellJello tell = new TellJello(settings, new MemorySecretStore(), new AnthropicModel(new FakeTransport(), () -> true),
+        TellJello tell = new TellJello(settings, new MemoryVault(), new AnthropicModel(new FakeTransport(), () -> true),
                 new FakeTellWorld(), () -> ai, Runnable::run, Runnable::run);
         assertEquals("Tell Jello is off", TellLines.state(tell).title());
         assertEquals("Turn on…", TellLines.state(tell).action().label());

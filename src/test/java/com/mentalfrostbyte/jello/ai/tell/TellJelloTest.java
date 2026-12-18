@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,7 +31,7 @@ class TellJelloTest {
     private final FakeTransport transport = new FakeTransport();
     private final FakeTellWorld world = new FakeTellWorld();
     private final FakeJelloAi ai = new FakeJelloAi();
-    private final MemorySecretStore secrets = new MemorySecretStore();
+    private final MemoryVault secrets = new MemoryVault();
     private final List<Runnable> workerQueue = new ArrayList<>();
     private boolean holdWorker;
     private TellSettings settings = new TellSettings(null);
@@ -276,6 +277,8 @@ class TellJelloTest {
         assertTrue(this.tell().hasKey());
         assertEquals("sk-ant-…TKEY", this.tell().maskedKey());
         assertFalse(this.tell().keyPersistent());
+        assertEquals(KEY, this.secrets.read(TellKey.TARGET), "the key is in the vault");
+        assertEquals("memory", this.tell().keyStoreName());
 
         this.settings.setAnthropicModel(TellModels.SONNET);
         this.settings.setInventory(false);
@@ -434,6 +437,8 @@ class TellJelloTest {
         assertEquals(TellJello.State.READY, tell.state(), "a key is optional");
         assertTrue(tell.setKey(OpenAiModelTest.KEY));
         assertFalse(this.tell().hasKey(TellProvider.ANTHROPIC), "keys are kept per provider");
+        assertEquals(OpenAiModelTest.KEY, this.secrets.read(TellKey.TARGET_OPENAI));
+        assertNull(this.secrets.read(TellKey.TARGET));
         assertEquals("sk-…NKEY", tell.maskedKey());
 
         this.transport.ok("openai-mine-go-home").ok("openai-mine-go-home");

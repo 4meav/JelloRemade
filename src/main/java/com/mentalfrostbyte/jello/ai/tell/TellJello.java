@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -64,7 +65,7 @@ public final class TellJello {
     }
 
     private final TellSettings settings;
-    private final SecretStore secrets;
+    private final TokenVault secrets;
     private final Map<TellProvider, TellModel> models;
     private final TellWorld world;
     private final Supplier<JelloAi> ai;
@@ -78,12 +79,12 @@ public final class TellJello {
     private List<String> ollamaModels = List.of();
 
     /** One provider (tests). */
-    public TellJello(TellSettings settings, SecretStore secrets, TellModel model, TellWorld world, Supplier<JelloAi> ai,
+    public TellJello(TellSettings settings, TokenVault secrets, TellModel model, TellWorld world, Supplier<JelloAi> ai,
                      Executor worker, Executor client) {
         this(settings, secrets, Map.of(model.provider(), model), world, ai, worker, client);
     }
 
-    public TellJello(TellSettings settings, SecretStore secrets, Map<TellProvider, TellModel> models, TellWorld world,
+    public TellJello(TellSettings settings, TokenVault secrets, Map<TellProvider, TellModel> models, TellWorld world,
                      Supplier<JelloAi> ai, Executor worker, Executor client) {
         this.settings = settings;
         this.secrets = secrets;
@@ -110,8 +111,9 @@ public final class TellJello {
             models.put(TellProvider.ANTHROPIC, new AnthropicModel(transport, settings::refusalFallback));
             models.put(TellProvider.OPENAI, new OpenAiModel(transport, settings::openaiBase));
             models.put(TellProvider.OLLAMA, new OllamaModel(transport, settings::ollamaBase));
-            // The OS credential store arrives with the shared vault (PLAN.md section 9); memory until then.
-            instance = new TellJello(settings, new MemorySecretStore(), models, new GameTellWorld(), JelloAi::get,
+            // Keys live in the shared vault: Windows Credential Manager, or memory where there is none yet.
+            TokenVault vault = TokenVault.open("Jello Tell", "Jello: Tell Jello API key");
+            instance = new TellJello(settings, vault, models, new GameTellWorld(), JelloAi::get,
                     worker, Minecraft.getInstance()::execute);
         }
         return instance;
@@ -389,6 +391,11 @@ public final class TellJello {
     /** True when keys are kept across restarts. */
     public boolean keyPersistent() {
         return this.secrets.persistent();
+    }
+
+    /** Where keys are kept, for "kept in Windows Credential Manager". */
+    public String keyStoreName() {
+        return this.secrets.displayName();
     }
 
     /** Saves a pasted key for the current provider; false when it doesn't look right or the store refused it. */
