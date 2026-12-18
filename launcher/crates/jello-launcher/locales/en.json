@@ -1,4 +1,11 @@
 {
+  "accounts.add": "Add a Microsoft account",
+  "accounts.manage": "Manage accounts in Settings",
+  "accounts.none.sub": "Sign in to play",
+  "accounts.none.title": "Not signed in",
+  "accounts.offline_dev": "Offline (development)",
+  "accounts.signed_in": "Signed in · Minecraft owned",
+  "accounts.title": "ACCOUNTS",
   "auth.error.adult_verification": "Xbox needs adult verification on this account. Finish it at xbox.com, then try again.",
   "auth.error.app_not_approved": "Minecraft's servers rejected Jello (HTTP 403). The Microsoft app Jello signs in with hasn't been approved for the Minecraft API yet.",
   "auth.error.child_account": "This is a child account. An adult has to add it to a Microsoft family group (account.microsoft.com/family) and allow online play, then you can sign in.",
