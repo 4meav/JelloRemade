@@ -124,7 +124,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         let tx = nr.right() + 18.0;
         let tw = x + w - tx;
         if no_server {
-            ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), t!("join.no_server"), &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
+            ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 54.0), t!("join.no_server"), &TextStyle::new(13.0, paper::muted()).line(18.0).lines(3).top());
         } else if let Some(e) = &s.error {
             ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), e, &TextStyle::new(13.0, paper::red()).line(18.0).wrap().top());
         } else if tw >= 230.0 {
@@ -223,7 +223,17 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
         l.faces.draw(ui, Rect::new(ax + 202.0, y + 76.0, 44.0, 44.0), 11.0, "art-3", "KaitoDev");
         y += 132.0 + 16.0;
     }
-    ui.text(Rect::new(x, y, w, 36.0), t!("join.left.title"), &TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300).ellipsis());
+    // the title takes a second line when a language needs it
+    let title = t!("join.left.title");
+    let tst = TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300);
+    if ui.measure(title, &tst) > w {
+        let two = tst.line(36.0).lines(2).top();
+        let th = ui.text_height(title, &two, w).1;
+        ui.text(Rect::new(x, y, w, th), title, &two);
+        y += th - 36.0;
+    } else {
+        ui.text(Rect::new(x, y, w, 36.0), title, &tst.ellipsis());
+    }
     y += 52.0;
     let body = TextStyle::new(15.0, paper::ink2()).line(22.0).wrap().top();
     let intro = t!("join.left.intro");
@@ -245,7 +255,11 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
     ];
     let st = TextStyle::new(14.0, paper::ink2()).line(20.0).wrap().top();
     let heights = steps.each_ref().map(|t| ui.text_height(t, &st, w - 36.0).1);
-    let steps_h = 31.0 + heights.iter().map(|h| h.max(24.0) + 12.0).sum::<f32>();
+    // the heading wraps to a second line when a language needs it
+    let how = t!("join.how.heading");
+    let how_st = TextStyle::new(12.0, paper::muted()).weight(600).spacing(0.6).line(16.0).wrap().top();
+    let how_extra = if ui.measure(how, &how_st) > w { ui.text_height(how, &how_st, w).1 - 15.0 } else { 0.0 };
+    let steps_h = 31.0 + how_extra + heights.iter().map(|h| h.max(24.0) + 12.0).sum::<f32>();
 
     // the lock note sits at the foot of the column; a short column scrolls and the note follows the steps
     let fits = y + steps_h + 8.0 <= pinned;
@@ -254,8 +268,12 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
     let lock_icon = &l.icons.lock;
     widgets::scroll_view(ui, Id::new("join.how"), area, content, |ui, off| {
         let top = y - off;
-        paper::heading(ui, Rect::new(x, top, w, 15.0), t!("join.how.heading"));
-        let mut y = top + 31.0;
+        if how_extra > 0.0 {
+            ui.text(Rect::new(x, top, w, 15.0 + how_extra), how, &how_st);
+        } else {
+            paper::heading(ui, Rect::new(x, top, w, 15.0), how);
+        }
+        let mut y = top + 31.0 + how_extra;
         for (i, (t, h)) in steps.iter().zip(heights).enumerate() {
             let n = Rect::new(x, y, 24.0, 24.0);
             paper::fill(ui, n, paper::blue(), 12.0);
