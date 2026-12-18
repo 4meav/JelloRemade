@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,6 +103,22 @@ class FlightPilotTest {
         assertEquals(FlightPilot.Result.LANDED, pilot.result());
         assertTrue(sim.inWater);
         assertEquals(0.0, sim.damage);
+    }
+
+    @Test
+    void aTargetOnTheBeachLandsAFewBlocksInland() {
+        // the sea starts at x 603; the target is on the beach two blocks from it
+        FlightSim sim = new FlightSim((x, z) -> x > 602 ? 62 : 64).at(0.5, 0.5);
+        sim.rockets = 32;
+        sim.water = (x, z) -> x > 602 ? 1 : 0;
+        FlightPilot pilot = new FlightPilot(DEFAULT, 600.5, 0.5);
+        sim.fly(pilot, 12_000);
+        assertSafeLanding(sim, pilot);
+        assertFalse(sim.inWater);
+        LandingFinder.Spot spot = pilot.spot();
+        assertTrue(spot != null && spot.dry(), "spot " + spot);
+        assertTrue(spot.x() <= 602 - LandingFinder.DRY, "spot at x " + spot.x());
+        assertTrue(sim.distanceTo(600.5, 0.5) <= 20.0, "landed " + sim.distanceTo(600.5, 0.5) + " from the target");
     }
 
     @Test
