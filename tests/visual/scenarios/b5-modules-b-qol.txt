@@ -1,0 +1,55 @@
+# Beta 5 lane b5-modules-b: Server Profiles, the Profiles screen's Per server tab (board 08).
+# A server added through "+ Add server" (typed, Enter), KillAura and Fly put on "You die" through "+ Add", in the Jello 6
+# and 5 styles; then Jello Legit, where mc.hypixel.net shows its rules on file and how many modules they lock.
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-qol.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+sleep-real 7000
+frames 30
+enable KillAura
+enable Fly
+setting ServerProfiles|Per server|true
+run 1500
+frames 4
+capture b5-qol/per-server-empty
+mouse 600 371
+run 300
+ui6 click
+run 300
+ui6 type mc.hypixel.net
+ui6 key 40
+run 600
+mouse 830 507
+run 300
+ui6 click
+run 500
+frames 4
+capture b5-qol/per-server-add-menu
+mouse 880 545
+run 300
+ui6 click
+run 600
+mouse 0 0
+run 400
+frames 4
+capture b5-qol/per-server-jello6
+ui6 style 5
+run 1200
+frames 4
+capture b5-qol/per-server-jello5
+ui6 style 6
+ui6 key 41
+run 500
+mode legit
+sleep-real 3000
+world capture normal seed=4242 creative
+sleep-real 7000
+frames 30
+setting ServerProfiles|Per server|true
+run 1500
+frames 4
+capture b5-qol/per-server-legit
+log b5-qol: done
+quit
