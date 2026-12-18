@@ -37,7 +37,8 @@ app once. It takes about two minutes.
   stops. Jukeboxes, note blocks and every other sound play as usual. Turn it off in Jello Settings › Music ("Stop
   Minecraft's music while Spotify plays").
 - **Spotlight**: type "spotify" for play/pause, next and previous song, Play Liked Songs and search. "spotify" and
-  some words (for example "spotify night drive") searches Spotify in the Click GUI music panel.
+  some words (for example "spotify night drive") searches Spotify in the Click GUI music panel. With a Free account
+  only the search rows stay, once Spotify has said "Premium required" (or you chose "Show what's playing only").
 
 ## Sign-in and privacy
 
