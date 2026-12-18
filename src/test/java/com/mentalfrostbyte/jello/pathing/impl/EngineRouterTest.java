@@ -47,7 +47,7 @@ class EngineRouterTest {
     }
 
     @Test
-    void jelloAiRunsEverythingButFarmWithoutBaritone(@TempDir Path dir) {
+    void jelloAiRunsEverythingButBaritonesOwnWorkWithoutBaritone(@TempDir Path dir) {
         JelloAi.install(this.ai(true, Permission.Value.ALLOWED, Permission.Value.ALLOWED));
         EngineRouter router = this.router(dir);
         assertInstanceOf(JelloAiBackend.class, router.pick(EngineRouter.Work.WALK, false).backend());
@@ -59,7 +59,8 @@ class EngineRouterTest {
         assertEquals("Jello AI 1.0", router.nameForWalk(false));
         assertNull(router.whyNot(false));
         assertSame(router.jello(), router.forCommand("tunnel", false));
-        assertNull(router.forCommand("farm 10", false), "no Baritone: its commands go nowhere");
+        assertSame(router.jello(), router.forCommand("farm 10", false), "Jello AI farms too (CR-B5-AI-FARM)");
+        assertNull(router.forCommand("build house", false), "no Baritone: its own commands go nowhere");
     }
 
     @Test

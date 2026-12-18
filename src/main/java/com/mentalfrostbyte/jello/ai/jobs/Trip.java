@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.LongPredicate;
 
 /**
  * Takes the player to a goal (plan 3.3, 3.5): plans on the planner thread, in segments when the goal is past the loaded
@@ -62,6 +63,9 @@ final class Trip {
     private long blockedAt = Long.MIN_VALUE;
     private int guideCheck;
 
+    /** Floors this trip never drops onto (a farm's farmland); null for none. */
+    private @Nullable LongPredicate soft;
+
     Trip(JelloAiEngine ai, Goals goals, boolean walkOnly, boolean avoidWater, boolean widen, boolean column) {
         this.ai = ai;
         this.goals = goals;
@@ -69,6 +73,12 @@ final class Trip {
         this.avoidWater = avoidWater;
         this.ladder = new Ladder(widen, column);
         this.guide = ai.guiding();
+    }
+
+    /** Never drops onto a floor {@code soft} says yes to (farmland: a fall tramples it). */
+    Trip soft(LongPredicate soft) {
+        this.soft = soft;
+        return this;
     }
 
     State state() {
@@ -108,6 +118,9 @@ final class Trip {
             PlanOptions options = this.ai.planOptions(this.walkOnly, this.avoidWater, this.noPlacing)
                     .withBlocked(this.blocked.isEmpty() ? null : this.blocked::contains,
                             this.noBreak.isEmpty() ? null : this.noBreak::contains);
+            if (this.soft != null) {
+                options = options.withSoft(this.soft);
+            }
             this.ticket = this.ai.planner().plan(world, feet, this.planned, options);
             return;
         }

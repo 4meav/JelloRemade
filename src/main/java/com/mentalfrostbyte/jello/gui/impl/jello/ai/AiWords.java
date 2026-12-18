@@ -168,6 +168,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
+            case JobSpec.Farm f -> t("ai.job.farm", "Farming {0}", f.label());
         };
     }
 
@@ -206,6 +207,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
+            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", f.label());
         };
     }
 
@@ -224,6 +226,8 @@ public final class AiWords {
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
+            case JobSpec.Farm f -> t("ai.detail.farm", "{0} × {1} · {2}", f.sizeX(), f.sizeZ(),
+                    f.keep() ? t("ai.detail.farm_keep", "keeps farming") : t("ai.detail.farm_once", "once round"));
         };
     }
 
@@ -263,6 +267,7 @@ public final class AiWords {
             case JobSpec.Area a -> "minecraft:diamond_shovel";
             case JobSpec.Stash s -> "minecraft:chest";
             case JobSpec.Fly f -> "minecraft:elytra";
+            case JobSpec.Farm f -> "minecraft:wheat";
         };
     }
 
@@ -439,6 +444,7 @@ public final class AiWords {
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
+                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", f.label());
             };
         }
 

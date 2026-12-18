@@ -1060,6 +1060,33 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Why:** `.ai tunnel height width length` takes the length again (the user said yes to idea 3). Before, the third number was read but not used.
 - **For other lanes:** nothing to change. Code that copies a Mine with the 12-argument constructor drops the length: a copied tunnel then digs until stopped. AiChat's "then" copy keeps it. Owners of other copies (Tell Jello's `then`, the Mine screen) may pass `m.length()` when they want it.
 
+## CR-B5-AI-FARM: farming as a Jello AI job, `JobSpec.Farm` (lane b5-ai-engine, 2026-12-18; the user asked for "Auto farm" in Jello AI, via the integrator; screens wait on b5-ai-ux's mock-ups)
+- **Contract:** `ai/api/JobSpec.java` and `ai/api/Permission.java`, additive.
+  - `record Farm(BlockPos corner1, BlockPos corner2, List<Crop> crops, boolean store, @Nullable BlockPos chest, boolean boneMeal, boolean keep, String label)`, activity FARM. An empty `crops` farms every crop. `store` puts the harvest in `chest` when the bag is full, or in the nearest chest or barrel in the box when `chest` is null; without `store` the job ends on a full bag. `keep` waits for regrowth and goes round again; otherwise it ends after one round. `Farm.around(centre, radius, …)` is "around me": `radius` blocks each way across, and `min(radius, AROUND_HEIGHT)` (4) up and down. Helpers: `farms(crop)`, `sizeX/Y/Z()`, `volume()`. Boxes go up to 129 across and 32 high ("That farm is too big").
+  - `enum Crop { WHEAT, CARROTS, POTATOES, BEETROOT, NETHER_WART, SUGAR_CANE, MELON, PUMPKIN, COCOA, SWEET_BERRIES }`.
+  - `Permission.Activity.FARM`. The engine checks it as it checks Mining: `ServerLocks.aiVerdict("JelloAiFarm")`. **b5-ai-ux:** the "Auto farming" server-rules group should use that name, or tell b5-ai-engine the one it uses.
+- **What the job does:** clean room, with no code from Baritone or any other mod.
+  - It harvests only crops that are fully grown and plants the same crop back from the bag, then picks up the drops. Fully grown means:
+    - wheat, carrots, potatoes and beetroot at their last age, on farmland;
+    - nether wart at age 3;
+    - cocoa at age 2 (planted back on the same log face);
+    - sweet berries at age 3, picked with a click (the bush stays);
+    - sugar cane three tall, cut above the bottom block;
+    - melons and pumpkins with a stem attached.
+  - Walks are walk-only. They never drop onto farmland and never jump across gaps, so nothing is trampled. A crop is broken only while the crosshair is on it and it is still grown.
+  - Jello Legit: only crops the player has seen, human-speed turns, and seeds, bone meal and tools from the hotbar.
+  - Bone meal (off by default) is used on crops, cocoa, berries and stems that are still growing.
+  - The usual safety stops apply. The job ends with "Harvested N, replanted M", plus "No seeds left for some crops", "Inventory full" or "The chest is full" when that is why it ended.
+- **Planner:** `PlanOptions` gets a 17th component at the end, `@Nullable LongPredicate soft`: blocks a walk must never drop onto. `withSoft` sets it and turns parkour off. The record keeps the 16-argument constructor, which passes null, so no existing call changes.
+- **Switches over `JobSpec`:** this commit adds Farm cases to the exhaustive switches in JelloAiEngine, AiChat and b5-ai-ux's AiWords, whose owners may reword them. The new words are:
+  - "Farming {0}" and "Farm {0}";
+  - the detail "{0} × {1} · keeps farming / once round";
+  - "Farmed {0}";
+  - the icon `minecraft:wheat`.
+- **Commands and Spotlight:**
+  - `.ai farm [radius | x y z x y z | sel] [crops…] [keep] [bonemeal] [nochest]`. "Around you" is 16 blocks when no size is given.
+  - The Spotlight answers "farm", "auto farm" and "harvest" with "Farm … around you" and "Keep farming …", added in b5-ai-ux's AiSpotlight.
+  - No screen yet: b5-ai-ux mocks those up first.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**

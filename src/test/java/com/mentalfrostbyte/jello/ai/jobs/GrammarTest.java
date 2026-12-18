@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -194,6 +195,44 @@ class GrammarTest {
 
         assertEquals(Direction.NORTH, ((JobSpec.Explore) this.job("explore north")).direction());
         assertNull(((JobSpec.Explore) this.job("explore")).direction());
+    }
+
+    @Test
+    void farmAroundABoxCropsAndHow() {
+        JobSpec.Farm around = assertInstanceOf(JobSpec.Farm.class, this.job("farm"));
+        assertEquals(new BlockPos(100 - AiGrammar.FARM_RADIUS, 70 - JobSpec.Farm.AROUND_HEIGHT, 100 - AiGrammar.FARM_RADIUS),
+                around.corner1());
+        assertEquals(new BlockPos(100 + AiGrammar.FARM_RADIUS, 70 + JobSpec.Farm.AROUND_HEIGHT, 100 + AiGrammar.FARM_RADIUS),
+                around.corner2());
+        assertTrue(around.crops().isEmpty());
+        assertTrue(around.farms(JobSpec.Crop.COCOA), "no crops named: every crop");
+        assertTrue(around.store());
+        assertFalse(around.keep());
+        assertFalse(around.boneMeal());
+        assertEquals(Permission.Activity.FARM, around.activity());
+
+        JobSpec.Farm small = assertInstanceOf(JobSpec.Farm.class, this.job("farm 4 wheat carrot keep bonemeal nochest"));
+        assertEquals(9, small.sizeX());
+        assertEquals(List.of(JobSpec.Crop.WHEAT, JobSpec.Crop.CARROTS), small.crops());
+        assertFalse(small.farms(JobSpec.Crop.POTATOES));
+        assertTrue(small.keep());
+        assertTrue(small.boneMeal());
+        assertFalse(small.store());
+        assertEquals("wheat, carrots", small.label());
+
+        JobSpec.Farm box = assertInstanceOf(JobSpec.Farm.class, this.job("farm 0 64 0 8 66 4 cane"));
+        assertEquals(new BlockPos(0, 64, 0), box.corner1());
+        assertEquals(new BlockPos(8, 66, 4), box.corner2());
+        assertEquals(List.of(JobSpec.Crop.SUGAR_CANE), box.crops());
+
+        assertFalse(this.error("farm sel").isEmpty(), "no Atlas box yet");
+        this.world.selection = new JobSpec.Area(new BlockPos(1, 60, 1), new BlockPos(5, 62, 9), JobSpec.AreaOrder.LAYERS,
+                JobSpec.Keep.ORES, true, true, this.world.settings.mineRules(), "sel");
+        JobSpec.Farm sel = assertInstanceOf(JobSpec.Farm.class, this.job("farm sel"));
+        assertEquals(new BlockPos(1, 60, 1), sel.corner1());
+        assertEquals("5×9", sel.label());
+
+        assertFalse(this.error("farm 4 bananas").isEmpty());
     }
 
     @Test
