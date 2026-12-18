@@ -175,6 +175,9 @@ final class ScriptGame implements ScriptInterpreter.Host {
     public void act(String name, List<Object> args) {
         long start = System.nanoTime();
         try {
+            if (ScriptSafety.bannedHere(name, ScriptGame::safetyContext)) {
+                return;
+            }
             this.perform(name, args);
         } finally {
             this.actionNanos += System.nanoTime() - start;
@@ -235,10 +238,7 @@ final class ScriptGame implements ScriptInterpreter.Host {
             }
             case "chat.send" -> {
                 if (mc.getConnection() != null && !text.isBlank() && !text.stripLeading().startsWith("/") && this.limit(name, 3000)) {
-                    ScriptSafety.Rule rule = safetyContext().rule(ScriptSafety.CHAT_GROUP);
-                    if (rule == null || !rule.locks()) {
-                        mc.getConnection().sendChat(text);
-                    }
+                    mc.getConnection().sendChat(text);
                 }
             }
             default -> {

@@ -6,6 +6,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The safety checks a script gets before it runs: what the language can reach, the server's rules (the same rule groups
@@ -18,6 +22,31 @@ final class ScriptSafety {
 
     /** What a server's rules say about a group: {@code locks} bans it, {@code warns} is unclear or old. */
     record Rule(boolean locks, boolean warns, String why) {
+    }
+
+    /**
+     * Actions a server's rules cover: their rule group, whether a ban keeps the module off there ({@code FAIL}) or only
+     * flags it ({@code FLAG}), and what the check says when the rules ban it ({@code banned}, with the server's name) or
+     * may not allow it ({@code unclear}, with the rules' reason). A rule the server doesn't list counts as its default.
+     */
+    record Covered(Set<String> actions, String group, Safety.Status whenBanned, Function<String, String> banned,
+                   BiFunction<String, String, String> unclear) {
+    }
+
+    /**
+     * Which actions the server's rules cover, checked in this order; the first that applies is the check's answer. An
+     * action not here is not checked against server rules. The one place to change when that changes.
+     */
+    static final List<Covered> COVERED = List.of(
+            new Covered(Set.of("chat.send"), CHAT_GROUP, Safety.Status.FAIL,
+                    server -> JelloText.t("script.safety.server.chatBanned", "{0}'s rules ban automatic chat, so it stays off there.", server),
+                    (server, why) -> JelloText.t("script.safety.server.chatUnclear", "{0}'s rules may not allow automatic chat: {1}", server, why)),
+            new Covered(Set.of("ai.go_to"), WALK_GROUP, Safety.Status.FLAG,
+                    server -> walk(server),
+                    (server, why) -> walk(server)));
+
+    private static String walk(String server) {
+        return JelloText.t("script.safety.server.walk", "{0}'s rules may not allow bots that walk; Jello AI asks before it walks there.", server);
     }
 
     /** Where the module would run. */
@@ -60,22 +89,16 @@ final class ScriptSafety {
                     JelloText.t("script.safety.server.none", "No server rules apply here; checked again when you join a server."));
         }
         String server = context.server();
-        if (actions.contains("chat.send")) {
-            Rule rule = context.rule(CHAT_GROUP);
+        for (Covered c : COVERED) {
+            if (c.actions().stream().noneMatch(actions::contains)) {
+                continue;
+            }
+            Rule rule = context.rule(c.group());
             if (rule != null && rule.locks()) {
-                return new Safety("server", title, Safety.Status.FAIL,
-                        JelloText.t("script.safety.server.chatBanned", "{0}'s rules ban automatic chat, so it stays off there.", server));
+                return new Safety("server", title, c.whenBanned(), c.banned().apply(server));
             }
             if (rule != null && rule.warns()) {
-                return new Safety("server", title, Safety.Status.FLAG,
-                        JelloText.t("script.safety.server.chatUnclear", "{0}'s rules may not allow automatic chat: {1}", server, rule.why()));
-            }
-        }
-        if (actions.contains("ai.go_to")) {
-            Rule rule = context.rule(WALK_GROUP);
-            if (rule != null && (rule.locks() || rule.warns())) {
-                return new Safety("server", title, Safety.Status.FLAG,
-                        JelloText.t("script.safety.server.walk", "{0}'s rules may not allow bots that walk; Jello AI asks before it walks there.", server));
+                return new Safety("server", title, Safety.Status.FLAG, c.unclear().apply(server, rule.why()));
             }
         }
         if (!context.rulesOnFile()) {
@@ -93,6 +116,27 @@ final class ScriptSafety {
                     JelloText.t("script.safety.legit.items", "Within Jello Legit's limits: it uses items from your hotbar only, never with a menu open."));
         }
         return new Safety("legit", title, Safety.Status.PASS, JelloText.t("script.safety.legit.ok", "Within Jello Legit's limits."));
+    }
+
+    /**
+     * True when the server's rules ban {@code action} and that keeps a module off: checked again as the action runs, in
+     * case the rules changed after the module came on. The context is only made for an action {@link #COVERED} keeps off.
+     */
+    static boolean bannedHere(String action, Supplier<Context> context) {
+        Context here = null;
+        for (Covered c : COVERED) {
+            if (c.whenBanned() != Safety.Status.FAIL || !c.actions().contains(action)) {
+                continue;
+            }
+            if (here == null) {
+                here = context.get();
+            }
+            Rule rule = here.rule(c.group());
+            if (rule != null && rule.locks()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The first check that keeps the module off here, or null. */

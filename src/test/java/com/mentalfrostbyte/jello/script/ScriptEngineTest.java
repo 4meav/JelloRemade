@@ -430,6 +430,14 @@ class ScriptEngineTest {
         assertEquals("Allowed on Example.", find(allowed, "server").reason());
         assertTrue(find(allowed, "legit").reason().contains("hotbar"));
         assertFalse(allowed.stream().anyMatch(s -> s.id().equals("chat")));
+
+        // As an action runs: only what COVERED keeps off is stopped, and the context is only made for those.
+        assertTrue(ScriptSafety.bannedHere("chat.send", () -> new Server(false, banned, null)));
+        assertFalse(ScriptSafety.bannedHere("chat.send", () -> new Server(false, unclear, null)));
+        assertFalse(ScriptSafety.bannedHere("ai.go_to", () -> new Server(false, null, banned)));
+        assertFalse(ScriptSafety.bannedHere("inventory.eat", () -> {
+            throw new AssertionError("no rules to look up for inventory.eat");
+        }));
     }
 
     @Test
