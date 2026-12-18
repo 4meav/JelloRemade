@@ -18,8 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlightViewTest {
     private static final FlightPilot.Config DEFAULT = new FlightPilot.Config(40, true, 4, 20);
 
-    private static FlightView view(FlightPilot pilot, FlightSim sim) {
-        return FlightViews.of(pilot, sim, sim.x, sim.y, sim.z, "Home", sim.rockets, 4, sim.uses);
+    /** One flight per test: JUnit makes a new instance for each. */
+    private final RoughRockets.Tracker rough = new RoughRockets.Tracker();
+
+    private FlightView view(FlightPilot pilot, FlightSim sim) {
+        return FlightViews.of(pilot, sim, sim.x, sim.y, sim.z, "Home", sim.rockets, 4, sim.uses, this.rough);
     }
 
     @Test

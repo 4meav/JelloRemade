@@ -23,6 +23,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -81,6 +82,8 @@ public final class Executor {
     private long blockedAt;
     private Problem problem = Problem.NONE;
     private Verdict verdict = Verdict.NONE;
+    /** Blocks this executor broke since {@link #takeBroken()} was last called. */
+    private final LongArrayList broken = new LongArrayList();
 
     /** Starts walking {@code steps}; whatever ran before stops. */
     public void start(List<PathStep> steps, ExecOptions options) {
@@ -101,6 +104,7 @@ public final class Executor {
 
     /** Lets go of every key and the block being broken; {@link #tick()} carries on where it was. */
     public void pause() {
+        this.noteBroken();
         this.stopBreaking();
         this.inv.cancel();
         this.input.release();
@@ -173,12 +177,14 @@ public final class Executor {
             }
         }
         if (this.intent.act == Intent.Act.NONE) {
+            this.noteBroken();
             this.stopBreaking();
             this.hasTarget = false;
             return null;
         }
         long pos = this.intent.actPos;
         if (!this.hasTarget || this.target != pos) {
+            this.noteBroken();
             this.stopBreaking();
             this.hasTarget = true;
             this.target = pos;
@@ -288,6 +294,20 @@ public final class Executor {
         return this.fail(State.SAFETY, Problem.LAVA, pos);
     }
 
+    /** The block being broken is gone now: count it. */
+    private void noteBroken() {
+        if (this.hasTarget && this.breaking && MoveSteer.gone(this.live.entry(this.target))) {
+            this.broken.add(this.target);
+        }
+    }
+
+    /** Blocks broken since the last call, oldest first; the list is cleared. */
+    public long[] takeBroken() {
+        long[] out = this.broken.toLongArray();
+        this.broken.clear();
+        return out;
+    }
+
     /** Picks the tool for {@code state}; false while it is being moved into the hotbar. */
     private boolean pickTool(Inventory inventory, BlockState state, boolean hotbarOnly) {
         int slot = ToolPicker.best(inventory, state, hotbarOnly, this.options.toolFloor(), this.options.fortune());
@@ -351,7 +371,7 @@ public final class Executor {
         player.swing(InteractionHand.MAIN_HAND, attack ? held.getAttackAnimation() : held.getInteractAnimation(), false);
     }
 
-    static Body body(LocalPlayer player) {
+    public static Body body(LocalPlayer player) {
         return new Body(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
                 player.getEyeHeight(), player.onGround(), player.isInWater(), player.onClimbable(),
                 player.horizontalCollision);

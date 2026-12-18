@@ -1,0 +1,144 @@
+# Jello AI round 2 path looks (pathdesign boards r2-*): Waymarks (the default) and Ribbon in the world, walking by day
+# and at night, the preview before Go, Jello Legit's guide, stuck and mining in a tunnel, with the HUD card for each look;
+# the Atlas route and Settings › Look and path in both looks and both styles. The HUD keeps the Jello 5 look, so one
+# style is enough there. look_wm, look_rb and look_fly are what Settings › Look and path's pictures are cropped from.
+# Runs on the dev harness's fake engine, whose routes carry the engine's per-node detail (moves and times).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-path.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+sleep-real 9000
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 4000
+cmd /clear @s
+enable TabGUI
+enable ActiveMods
+# a flat field of plains grass around the player, so the marks near the feet show as on the boards
+cmd /fill ~-24 ~-1 ~-24 ~24 ~-1 ~24 minecraft:grass_block
+cmd /fill ~-24 ~ ~-24 ~24 ~11 ~24 minecraft:air
+cmd /fillbiome ~-24 ~-3 ~-24 ~24 ~9 ~24 minecraft:plains
+frames 20
+sleep-real 2000
+cmd /tp @s ~ ~ ~ -120 24
+ai fake goto
+ai look waymarks
+frames 30
+capture path_wm_day
+ai look ribbon
+frames 20
+capture path_rb_day
+# the still pictures for Settings › Look and path, framed to crop clear of the HUD
+cmd /clear @s
+cmd /kill @e[type=!minecraft:player]
+cmd /tp @s ~ ~ ~ -120 18
+ai look waymarks
+frames 20
+capture look_wm
+ai look ribbon
+frames 20
+capture look_rb
+# a stand-in for the flying picture, until the flight ribbon can be captured: the Ribbon from 20 blocks up, late in the day
+cmd /clear @s
+cmd /time set 11800
+cmd /setblock ~ ~19 ~ minecraft:barrier
+cmd /tp @s ~ ~20 ~ -122 30
+frames 30
+capture look_fly
+cmd /tp @s ~ ~-20 ~ -120 24
+cmd /setblock ~ ~19 ~ minecraft:air
+cmd /time set 6000
+frames 10
+cmd /tp @s ~ ~ ~ 8 24
+ai fake preview
+ai look waymarks
+frames 20
+capture path_wm_preview
+ai look ribbon
+frames 20
+capture path_rb_preview
+cmd /tp @s ~ ~ ~ -127 22
+ai fake guiding
+ai look waymarks
+frames 30
+capture path_wm_legit
+ai look ribbon
+frames 20
+capture path_rb_legit
+cmd /time set 18000
+cmd /tp @s ~ ~ ~ -120 24
+ai fake goto
+ai look waymarks
+frames 30
+capture path_wm_night
+ai look ribbon
+frames 20
+capture path_rb_night
+cmd /time set 6000
+# the Atlas route in both looks, Jello 6 and Jello 5
+ai look waymarks
+atlas open
+sleep-real 3000
+atlas center 80 -60
+atlas zoom 2
+frames 24
+capture path_atlas_wm_j6
+ai look ribbon
+frames 16
+capture path_atlas_rb_j6
+ui6 style 5
+frames 12
+capture path_atlas_rb_j5
+ai look waymarks
+frames 12
+capture path_atlas_wm_j5
+ui6 style 6
+atlas close
+frames 10
+# the route card when Jello is stuck, in both looks
+cmd /tp @s ~ ~ ~ 63 16
+ai fake stuck
+ai look waymarks
+frames 40
+capture path_wm_stuck
+ai look ribbon
+frames 20
+capture path_rb_stuck
+cmd /tp @s 40.5 100 -7.5 180 8
+sleep-real 4000
+cmd /fill ~-3 ~-1 ~-15 ~3 ~4 ~2 minecraft:deepslate
+cmd /fill ~ ~ ~-5 ~1 ~2 ~1 minecraft:air
+cmd /setblock ~-1 ~1 ~-3 minecraft:deepslate_diamond_ore
+cmd /setblock ~-1 ~ ~-3 minecraft:deepslate_diamond_ore
+cmd /setblock ~1 ~1 ~-6 minecraft:deepslate_iron_ore
+cmd /setblock ~1 ~1 ~-1 minecraft:wall_torch[facing=west]
+cmd /effect give @s night_vision 600 0 true
+frames 20
+ai fake mining
+ai look waymarks
+frames 30
+capture path_wm_cave
+ai look ribbon
+frames 20
+capture path_rb_cave
+# Settings › Look and path in both looks
+ai look waymarks
+ai open settings 4
+frames 20
+capture path_settings_wm_j6
+ai look ribbon
+frames 12
+capture path_settings_rb_j6
+ui6 style 5
+frames 12
+capture path_settings_rb_j5
+ai look waymarks
+frames 12
+capture path_settings_wm_j5
+ui6 style 6
+ai look waymarks
+quit

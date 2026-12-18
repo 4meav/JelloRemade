@@ -25,9 +25,10 @@ final class FlightViews {
      * @param rockets       safe rockets on the player
      * @param rocketsKept   the Keep spare setting
      * @param elytraSeconds gliding seconds the worn elytra has left (the pilot's own count)
+     * @param rough         this flight's rough rocket points, kept from tick to tick
      */
     static FlightView of(FlightPilot pilot, TerrainView terrain, double x, double y, double z, String label, int rockets,
-                         int rocketsKept, int elytraSeconds) {
+                         int rocketsKept, int elytraSeconds, RoughRockets.Tracker rough) {
         FlightView.Phase phase = phase(pilot.phase());
         if (phase == FlightView.Phase.IDLE) {
             return FlightView.NONE;
@@ -51,20 +52,24 @@ final class FlightViews {
         int eta;
         int rocketsNeeded;
         int elytraNeeded;
+        double climbTo = y;
         if (phase == FlightView.Phase.LAND) {
             eta = TripEstimate.secondsToLand(TerrainView.known(landY) ? y - landY : y - 64.0);
             rocketsNeeded = 0;
             elytraNeeded = eta;
         } else {
             boolean rising = phase != FlightView.Phase.DESCEND && plan != null;
-            TripEstimate trip = TripEstimate.of(left, y, rising ? Math.max(y, cruiseY) : y, landY);
+            climbTo = rising ? Math.max(y, cruiseY) : y;
+            TripEstimate trip = TripEstimate.of(left, y, climbTo, landY);
             eta = trip.seconds();
-            rocketsNeeded = trip.rockets();
+            // the glide down to the spot sheds height on purpose: no rockets on it
+            rocketsNeeded = phase == FlightView.Phase.DESCEND ? 0 : trip.rockets();
             elytraNeeded = trip.usesNeeded();
         }
+        List<FlightView.RoughRocketPoint> roughPoints = rough.update(phase, x, y, z, toX, toZ, climbTo, landY, rocketsNeeded);
         return new FlightView(phase, note(pilot.note()), pilot.targetX(), pilot.targetZ(), label, landing, course, cruiseY,
                 highest, loaded, profile(terrain, x, z, toX, toZ), left, eta, rockets, rocketsKept, rocketsNeeded,
-                elytraSeconds, elytraNeeded);
+                elytraSeconds, elytraNeeded, roughPoints);
     }
 
     /**
@@ -94,7 +99,8 @@ final class FlightViews {
         }
         TripEstimate trip = TripEstimate.of(distance, y, cruiseY, landY);
         return new FlightEstimate(true, refusal, distance, trip.seconds(), cruiseY, rockets, rocketsKept, trip.rockets(),
-                elytraSeconds, trip.usesNeeded(), profile);
+                elytraSeconds, trip.usesNeeded(), profile,
+                RoughRockets.layout(x, y, z, toX, toZ, Math.max(y, cruiseY), landY, trip.rockets(), true));
     }
 
     /** The ground every {@link #PROFILE_STEP} blocks from {@code (x, z)} towards {@code (toX, toZ)}, up to the look-ahead. */

@@ -8,7 +8,9 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
  */
 public enum AiIcon {
     NAV, PAUSE, PLAY, STOP, CHECK, WARN, X, PIN, SEARCH, PLUS, DRAG, CHEVRON, LOCK, CROSSHAIR, KEYBOARD, LIST, GEAR, SHIELD,
-    EYE, CLOCK, HOME, BOX, RETRY, MAP, ROUTE;
+    EYE, CLOCK, HOME, BOX, RETRY, MAP, ROUTE,
+    // round 2 path looks: the next move (turns worked out from the path, jobs from its parts) and the card states
+    STRAIGHT, BEAR_LEFT, BEAR_RIGHT, TURN_LEFT, TURN_RIGHT, U_TURN, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK;
 
     private static final float W = 2.0F;
 
@@ -164,6 +166,81 @@ public enum AiIcon {
                 c.polyline(curve(9.0F, 12.0F, 5.0F, 12.0F, 5.0F, 6.0F, 9.0F, 6.0F, 6), W, 2.5F, 2.5F, k);
                 c.polyline(new float[]{9.0F, 6.0F, 16.0F, 6.0F}, W, 2.5F, 2.5F, k);
             }
+            case STRAIGHT -> {
+                path(c, k, 2.6F, 12.0F, 21.0F, 12.0F, 8.0F);
+                c.triangle(12.0F, 2.5F, 18.0F, 10.0F, 6.0F, 10.0F, 0.0F, k);
+            }
+            case BEAR_LEFT, BEAR_RIGHT -> {
+                boolean m = this == BEAR_RIGHT;
+                path(c, k, 2.6F, mx(m, 14.0F), 21.0F, mx(m, 14.0F), 13.0F, mx(m, 8.5F), 7.5F);
+                c.triangle(mx(m, 4.5F), 3.5F, mx(m, 13.0F), 4.5F, mx(m, 5.5F), 12.0F, 0.0F, k);
+            }
+            case TURN_LEFT, TURN_RIGHT -> {
+                boolean m = this == TURN_RIGHT;
+                path(c, k, 2.6F, mx(m, 16.0F), 21.0F, mx(m, 16.0F), 10.0F, mx(m, 8.0F), 10.0F);
+                c.triangle(mx(m, 2.5F), 10.0F, mx(m, 9.0F), 4.0F, mx(m, 9.0F), 16.0F, 0.0F, k);
+            }
+            case U_TURN -> {
+                path(c, k, 2.6F, 16.0F, 21.0F, 16.0F, 10.0F);
+                c.polyline(curve(16.0F, 10.0F, 16.0F, 4.5F, 8.0F, 4.5F, 8.0F, 10.0F, 8), 2.6F, 0.0F, 0.0F, k);
+                path(c, k, 2.6F, 8.0F, 10.0F, 8.0F, 13.5F);
+                c.triangle(8.0F, 20.5F, 3.0F, 13.0F, 13.0F, 13.0F, 0.0F, k);
+            }
+            case BRIDGE -> {
+                c.roundRect(3.0F, 12.0F, 18.0F, 8.0F, 1.5F, 0, W, k);
+                path(c, k, W, 12.0F, 4.0F, 12.0F, 12.0F);
+                path(c, k, W, 8.0F, 7.5F, 12.0F, 4.0F, 16.0F, 7.5F);
+            }
+            case BREAK -> {
+                c.roundRect(4.0F, 4.0F, 16.0F, 16.0F, 1.5F, 0, W, k);
+                path(c, k, 1.8F, 9.0F, 4.5F, 12.5F, 10.0F, 10.0F, 13.0F, 14.5F, 19.5F);
+            }
+            case SWIM -> {
+                for (float y : new float[]{9.0F, 15.0F}) {
+                    c.polyline(curve(3.0F, y, 7.0F, y - 4.0F, 9.0F, y + 4.0F, 12.0F, y, 6), W, 0.0F, 0.0F, k);
+                    c.polyline(curve(12.0F, y, 15.0F, y - 4.0F, 17.0F, y + 4.0F, 21.0F, y, 6), W, 0.0F, 0.0F, k);
+                }
+            }
+            case CLIMB -> {
+                path(c, k, W, 7.0F, 3.0F, 7.0F, 21.0F);
+                path(c, k, W, 17.0F, 3.0F, 17.0F, 21.0F);
+                for (float y : new float[]{7.0F, 12.0F, 17.0F}) {
+                    path(c, k, W, 7.0F, y, 17.0F, y);
+                }
+            }
+            case LEDGE -> {
+                path(c, k, 2.6F, 4.0F, 20.0F, 20.0F, 20.0F);
+                path(c, k, 2.6F, 12.0F, 17.0F, 12.0F, 9.0F);
+                c.triangle(12.0F, 2.5F, 18.0F, 10.0F, 6.0F, 10.0F, 0.0F, k);
+            }
+            case FLAG -> {
+                path(c, k, 2.4F, 6.0F, 3.0F, 6.0F, 21.0F);
+                c.triangle(6.0F, 3.5F, 19.0F, 8.0F, 6.0F, 12.5F, 0.0F, k);
+            }
+            case PICK -> {
+                c.polyline(curve(4.0F, 9.0F, 9.0F, 3.0F, 15.0F, 3.0F, 20.0F, 9.0F, 8), 2.4F, 0.0F, 0.0F, k);
+                path(c, k, 2.4F, 12.0F, 5.0F, 12.0F, 21.0F);
+            }
         }
+    }
+
+    /** {@code x} mirrored about the grid's middle when {@code mirror} (the right-hand turn glyphs). */
+    private static float mx(boolean mirror, float x) {
+        return mirror ? 24.0F - x : x;
+    }
+
+    /** The glyph of a turn by its signed angle in degrees (positive: right), as {@code AiRoute} names turns. */
+    public static AiIcon turn(float degrees) {
+        float a = Math.abs(degrees);
+        boolean right = degrees > 0;
+        if (a < 28.0F) {
+            return STRAIGHT;
+        }
+
+        if (a < 65.0F) {
+            return right ? BEAR_RIGHT : BEAR_LEFT;
+        }
+
+        return a < 140.0F ? right ? TURN_RIGHT : TURN_LEFT : U_TURN;
     }
 }

@@ -266,9 +266,10 @@ class FlightCardTest {
         sim.rockets = 32;
         FlightPilot pilot = new FlightPilot(new FlightPilot.Config(40, true, 4, 20), 600.5, 0.5);
         int plans = 0;
+        RoughRockets.Tracker rough = new RoughRockets.Tracker();
         while (sim.ticks < 12_000 && pilot.phase() != FlightPilot.Phase.DONE) {
             sim.step(pilot.tick(sim.input(), sim));
-            FlightView v = FlightViews.of(pilot, sim, sim.x, sim.y, sim.z, "Home", sim.rockets, 4, sim.uses);
+            FlightView v = FlightViews.of(pilot, sim, sim.x, sim.y, sim.z, "Home", sim.rockets, 4, sim.uses, rough);
             SkyRibbon.Plan plan = SkyRibbon.plan(v, sim.x, sim.y, sim.z);
             if (!v.flying()) {
                 assertNull(plan);

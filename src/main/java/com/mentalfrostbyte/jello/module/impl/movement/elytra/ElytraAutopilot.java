@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.ElytraSettings;
 import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
@@ -71,6 +72,7 @@ public class ElytraAutopilot extends Module {
     private final BooleanSetting swapSpare;
     private final NumberSetting<Float> landBelow;
     private final ModeSetting nether;
+    private final PanelSettings settings;
 
     /** Where {@link #start} asked to go; used by the next {@link #onEnable()} instead of the Target setting. */
     private @Nullable Destination pending;
@@ -102,6 +104,7 @@ public class ElytraAutopilot extends Module {
         boolean jump;
         FlightPilot.Note shownNote = FlightPilot.Note.NONE;
         boolean toldOutOfRockets;
+        final RoughRockets.Tracker rough = new RoughRockets.Tracker();
         boolean toldWaiting;
 
         Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
@@ -152,17 +155,26 @@ public class ElytraAutopilot extends Module {
                 JelloText.t("elytra.setting.pick", "Puts the next waypoint of this dimension in Target"),
                 JelloText.t("elytra.setting.pick.button", "Next waypoint"), this::pickWaypoint));
         this.registerSetting(this.cruiseHeight = new NumberSetting<>("Cruise height",
-                JelloText.t("elytra.setting.cruise", "Blocks above the highest ground ahead"), 40.0F, 20.0F, 120.0F, 5.0F));
+                JelloText.t("elytra.setting.cruise", "Blocks above the highest ground ahead"), ElytraSettings.CRUISE_HEIGHT.byDefault(),
+                ElytraSettings.CRUISE_HEIGHT.min(), ElytraSettings.CRUISE_HEIGHT.max(), ElytraSettings.CRUISE_HEIGHT.step()));
         this.registerSetting(this.fireworks = new BooleanSetting("Allow fireworks",
-                JelloText.t("elytra.setting.fireworks", "Climb and keep speed with plain rockets from your offhand or hotbar"), true));
+                JelloText.t("elytra.setting.fireworks", "Climb and keep speed with plain rockets from your offhand or hotbar"),
+                ElytraSettings.ALLOW_FIREWORKS));
         this.registerSetting(this.keepSpare = new NumberSetting<>("Keep spare",
-                JelloText.t("elytra.setting.spare", "Rockets kept back for pulling up and emergencies"), 4.0F, 0.0F, 16.0F, 1.0F));
+                JelloText.t("elytra.setting.spare", "Rockets kept back for pulling up and emergencies"), ElytraSettings.KEEP_SPARE.byDefault(),
+                ElytraSettings.KEEP_SPARE.min(), ElytraSettings.KEEP_SPARE.max(), ElytraSettings.KEEP_SPARE.step()));
         this.registerSetting(this.swapSpare = new BooleanSetting("Swap spare elytra",
-                JelloText.t("elytra.setting.swap", "Puts on a fresher elytra from your inventory before landing for wear"), true));
+                JelloText.t("elytra.setting.swap", "Puts on a fresher elytra from your inventory before landing for wear"),
+                ElytraSettings.SWAP_SPARE_ELYTRA));
         this.registerSetting(this.landBelow = new NumberSetting<>("Land below",
-                JelloText.t("elytra.setting.land", "Lands when the elytra has this many seconds of gliding left"), 20.0F, 5.0F, 100.0F, 1.0F));
+                JelloText.t("elytra.setting.land", "Lands when the elytra has this many seconds of gliding left"), ElytraSettings.LAND_BELOW.byDefault(),
+                ElytraSettings.LAND_BELOW.min(), ElytraSettings.LAND_BELOW.max(), ElytraSettings.LAND_BELOW.step()));
         this.registerSetting(this.nether = new ModeSetting("Nether",
-                JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), 1, "Refuse", "Above roof only"));
+                JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), ElytraSettings.NETHER.ordinal(),
+                "Refuse", "Above roof only"));
+        // the same six for the Elytra section of Jello AI Settings (the modes above are ElytraSettings.Nether's, in order)
+        this.settings = new PanelSettings(this.cruiseHeight, this.fireworks, this.keepSpare, this.swapSpare, this.landBelow,
+                this.nether);
         registerCommand();
         HudRegistry.register(new FlightCard(this));
         SkyRibbon.install(this);
@@ -176,6 +188,11 @@ public class ElytraAutopilot extends Module {
         if (commands != null && commands.commands.stream().noneMatch(command -> command instanceof FlyCommand)) {
             commands.register(new FlyCommand());
         }
+    }
+
+    /** The six flight settings for {@link ElytraFlight#settings()}. */
+    ElytraSettings settings() {
+        return this.settings;
     }
 
     // ---- starting and stopping ------------------------------------------------------------------------------------
@@ -386,7 +403,7 @@ public class ElytraAutopilot extends Module {
             ElytraGear.fireRocket(mc);
         }
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
-                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player));
+                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player), flight.rough);
         this.ribbon = SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ());
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {

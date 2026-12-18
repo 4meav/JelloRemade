@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
@@ -787,34 +788,33 @@ public final class AiSettingsScreen extends AiScreen {
     }
 
     /**
-     * "In the world": how the path shows, Show the path then Path look, then these. The path's look is being redrawn
-     * (round 2), so the section is this one method and this one list; m07's picture of it comes with the new look.
+     * "In the world" (round 2 boards {@code r2-s1/s2-settings-look-*}): Path look first, then the switches, their
+     * sub-lines saying what the chosen look draws.
      */
     private static void pathRows(Ui6Context ui, AiSettings s, float x, float y, float w) {
-        boolean shown = s.showPath();
-        if (toggleRow(ui, "path", x, y, w, AiWords.t("ai.look.path", "Show the path"),
-                AiWords.t("ai.look.path_sub", "While a job runs, and when you preview one"), shown) != shown) {
-            s.setShowPath(!shown);
-        }
-
         String[] looks = {AiWords.t("ai.look.waymarks", "Waymarks"), AiWords.t("ai.look.ribbon", "Ribbon")};
         int look = AiLookPrefs.pathLook().ordinal();
-        row(ui, x, y + 58.0F, w, AiWords.t("ai.look.style", "Path look"),
-                AiWords.t("ai.look.style_sub", "Waymarks on the ground, or a ribbon; flights use the ribbon"));
+        row(ui, x, y, w, AiWords.t("ai.look.style", "Path look"), AiWords.t("ai.look.style_sub", "How the way is drawn on the ground"));
         float sw = AiKit.segWidth(ui, looks, 14.0F);
-        int picked = AiKit.seg(ui, "path_look", x + w - sw, y + 58.0F + 4.0F, looks, look, 14.0F, s.showPath());
+        int picked = AiKit.seg(ui, "path_look", x + w - sw, y + 4.0F, looks, look, 14.0F, true);
         if (picked != look) {
             AiLookPrefs.setPathLook(AiLookPrefs.PathLook.values()[picked]);
         }
 
-        switches(ui, pathSwitches(s), x, y + 116.0F, w);
+        switches(ui, pathSwitches(s), x, y + 58.0F, w);
     }
 
     private static List<Switch> pathSwitches(AiSettings s) {
         String key = AiKeysText.go();
+        boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
         return List.of(
+                new Switch("path", AiWords.t("ai.look.path", "Show the path"), ribbon
+                        ? AiWords.t("ai.look.path_sub_ribbon", "A ribbon of light at knee height while a job runs")
+                        : AiWords.t("ai.look.path_sub_waymarks", "Chevrons on the ground, turn arrows and signs while a job runs"),
+                        s::showPath, s::setShowPath),
                 new Switch("break_place", AiWords.t("ai.look.break_place", "Blocks to break and place"),
-                        AiWords.t("ai.look.break_place_sub", "Outlined red and blue on the way"), s::showBreakPlace, s::setShowBreakPlace),
+                        AiWords.t("ai.look.break_place_sub2", "Coral to break, mint to place, on the way"), s::showBreakPlace,
+                        s::setShowBreakPlace),
                 new Switch("beam", AiWords.t("ai.look.beam", "Goal beam"), AiWords.t("ai.look.beam_sub", "A light beam over the goal, seen from far"),
                         s::showGoalBeam, s::setShowGoalBeam),
                 new Switch("preview", AiWords.t("ai.look.preview", "Preview before going"), key.isEmpty()
@@ -825,10 +825,12 @@ public final class AiSettingsScreen extends AiScreen {
 
     /** "On screen": the HUD card, toasts and chat. */
     private static List<Switch> screenSwitches() {
+        boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
         return List.of(
-                new Switch("card", AiWords.t("ai.look.card", "Path card"),
-                        AiWords.t("ai.look.card_sub", "Progress, time left and the next step (HUD editor moves it)"), AiLookPrefs::pathCard,
-                        AiLookPrefs::setPathCard),
+                new Switch("card", AiWords.t("ai.look.card", "Path card"), ribbon
+                        ? AiWords.t("ai.look.card_sub_ribbon", "Progress, the route’s shape and the next step (HUD editor moves it)")
+                        : AiWords.t("ai.look.card_sub_waymarks", "The next move big and the two after it (HUD editor moves it)"),
+                        AiLookPrefs::pathCard, AiLookPrefs::setPathCard),
                 new Switch("toasts", AiWords.t("ai.look.toasts", "Toasts"), AiWords.t("ai.look.toasts_sub", "Arrived, done, safety stops and stuck"),
                         AiLookPrefs::toasts, AiLookPrefs::setToasts),
                 new Switch("chat", AiWords.t("ai.look.chat", "Chat lines"), AiWords.t("ai.look.chat_sub", "Also say it in chat"),
@@ -840,9 +842,51 @@ public final class AiSettingsScreen extends AiScreen {
         AiKit.h2(ui, names()[LOOK], x, y + 26.0F, Ui6Canvas.Align.LEFT);
         AiKit.sect(ui, AiWords.t("ai.look.world", "In the world"), x, y + 76.0F);
         pathRows(ui, s, x, y + 100.0F, 560.0F);
+        AiKit.sect(ui, AiWords.t("ai.look.screen", "On screen"), x, y + 410.0F);
+        switches(ui, screenSwitches(), x, y + 434.0F, 560.0F);
         AiKit.divV(ui, x + 592.0F, y + 76.0F, 560.0F);
-        AiKit.sect(ui, AiWords.t("ai.look.screen", "On screen"), x + 624.0F, y + 76.0F);
-        switches(ui, screenSwitches(), x + 624.0F, y + 100.0F, 540.0F);
+        lookPictures(ui, x + 624.0F, y + 69.0F, 540.0F);
+    }
+
+    /**
+     * The preview column: a still picture of the chosen look and one of flying, both shipped with the game (no live
+     * render), each with its caption.
+     */
+    private static void lookPictures(Ui6Context ui, float x, float y, float w) {
+        boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
+        float h = w * 0.63F;
+        picture(ui, ribbon ? "look-ribbon" : "look-waymarks", ribbon ? AiWords.t("ai.look.ribbon", "Ribbon") : AiWords.t("ai.look.waymarks", "Waymarks"),
+                x, y, w, h);
+        String caption = ribbon
+                ? AiWords.t("ai.look.ribbon_says", "Ribbon: a ribbon of light to the goal, ghost blocks for the bridge, a ring and beam on the goal.")
+                : AiWords.t("ai.look.waymarks_says", "Waymarks: chevrons on the ground, a sign for the next turn and the bridge, a pin on the goal.");
+        float cy = y + h + 18.0F;
+        for (String line : ui.canvas().wrap(AiLook.ui(), caption, 13.0F, w, 2)) {
+            ui.textMiddle(AiLook.ui(), line, x, cy, 13.0F, AiLook.muted());
+            cy += 16.0F;
+        }
+
+        float fy = y + 390.0F;
+        float fh = 150.0F;
+        picture(ui, "look-flying", AiWords.t("ai.look.flying", "Flying"), x, fy, w, fh);
+        ui.textMiddle(AiLook.ui(), AiWords.t("ai.look.flying_says", "Flying always uses the Ribbon, whatever you pick above."), x, fy + fh + 17.0F,
+                13.0F, AiLook.muted());
+    }
+
+    /** One picture with its name in a dark pill at the top left; a plain tile while the picture is missing. */
+    private static void picture(Ui6Context ui, String file, String name, float x, float y, float w, float h) {
+        Ui6Canvas c = ui.canvas();
+        float r = AiLook.rTile();
+        Ui6Texture picture = LookPictures.get(file);
+        if (picture != null) {
+            c.image(picture, x, y, w, h, r, Ui6Canvas.Fit.COVER, 0xFFFFFFFF);
+        } else {
+            AiKit.tile(ui, x, y, w, h);
+        }
+
+        float pw = ui.textWidth(AiLook.medium(), name, 13.0F) + 22.0F;
+        c.roundRect(x + 14.0F, y + 12.0F, pw, 25.0F, 12.5F, 0xB3141820, 0.0F, 0);
+        ui.textMiddle(AiLook.medium(), name, x + 25.0F, y + 24.5F, 13.0F, 0xFFFFFFFF);
     }
 
     private static void switches(Ui6Context ui, List<Switch> list, float x, float y, float w) {

@@ -45,6 +45,7 @@ public final class PathRunner {
     private int index;
     private int idle;
     private int acting;
+    private long actingOn;
     private double best = Double.MAX_VALUE;
     private int changedAt = -1;
     private long blockedAt;
@@ -97,6 +98,11 @@ public final class PathRunner {
     private State progress(Body b, PathStep step, MoveSteer.Result result, Intent out) {
         if (result == MoveSteer.Result.ACTING) {
             this.idle = 0;
+            if (out.actPos != this.actingOn) {
+                // The limit is per block: a stand step may break many.
+                this.actingOn = out.actPos;
+                this.acting = 0;
+            }
             if (++this.acting > ACT_TICKS) {
                 this.why = Why.CANT_ACT;
                 this.blockedAt = out.actPos;
@@ -132,18 +138,31 @@ public final class PathRunner {
         return Math.abs(b.by() - Pos.y(step.to())) > 2 && Math.abs(b.by() - Pos.y(step.from())) > 2;
     }
 
-    /** Standing at the end of a later step (walked faster, fell further): those steps are done. */
+    /**
+     * Standing at the end of a later step (walked faster, fell further): those steps are done. Never past a step that
+     * stands still to break or place (mining), since being at its spot says nothing about its blocks.
+     */
     private void skipAhead(Body b) {
         if (!b.settled()) {
             return;
         }
         int last = Math.min(this.steps.size() - 1, this.index + 3);
+        for (int j = this.index + 1; j <= last; j++) {
+            if (standsToAct(this.steps.get(j))) {
+                last = j - 1;
+                break;
+            }
+        }
         for (int i = last; i > this.index; i--) {
             if (b.at(this.steps.get(i).to())) {
                 this.advance(i + 1);
                 return;
             }
         }
+    }
+
+    static boolean standsToAct(PathStep step) {
+        return step.from() == step.to() && (step.breaksAny() || step.placesAny());
     }
 
     private void advance(int to) {

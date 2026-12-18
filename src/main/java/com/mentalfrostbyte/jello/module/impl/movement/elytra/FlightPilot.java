@@ -535,9 +535,11 @@ public final class FlightPilot {
         if (due) {
             LandingFinder.Spot found = LandingFinder.find(terrain, (int) Math.floor(this.targetX), (int) Math.floor(this.targetZ),
                     this.wideSearch ? WIDE_RADIUS : SEARCH_RADIUS);
-            // as closer chunks load, a spot nearer the target may show up; a small gain isn't worth a new course
-            if (found != null && (this.spot == null
-                    || found.distanceTo(this.targetX, this.targetZ) < this.spot.distanceTo(this.targetX, this.targetZ) - 4.0)) {
+            // as closer chunks load, a spot nearer the target may show up; a small gain isn't worth a new course. A dry
+            // spot (away from water) replaces a wet one: the finder only offers one within its detour
+            if (found != null && (this.spot == null || found.dry() && !this.spot.dry()
+                    || found.dry() == this.spot.dry()
+                    && found.distanceTo(this.targetX, this.targetZ) < this.spot.distanceTo(this.targetX, this.targetZ) - 4.0)) {
                 this.spot = found;
             }
         }

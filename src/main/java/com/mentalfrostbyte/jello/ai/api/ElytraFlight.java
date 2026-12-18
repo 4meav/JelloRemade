@@ -69,6 +69,14 @@ public interface ElytraFlight {
         return FlightEstimate.UNAVAILABLE;
     }
 
+    /**
+     * The autopilot's six flight settings, for the Elytra section of Jello AI Settings: the same settings as the module's
+     * panel, so a change shows in both. {@link ElytraSettings#NONE} without the autopilot; never null.
+     */
+    default ElytraSettings settings() {
+        return ElytraSettings.NONE;
+    }
+
     /** {@link #IDLE}, and where {@link #install} keeps the autopilot. */
     final class Idle implements ElytraFlight {
         static volatile @Nullable ElytraFlight installed;

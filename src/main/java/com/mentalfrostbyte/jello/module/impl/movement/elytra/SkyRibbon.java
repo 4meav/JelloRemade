@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.ui6.gfx.RibbonStrip;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mojang.blaze3d.platform.Window;
@@ -62,8 +63,12 @@ final class SkyRibbon {
     private static final double NEAR_FULL = 30.0;
     private static final double PULSE_PERIOD = 40.0;
     private static final double PULSE_SPEED = 26.0;
-    private static final double[] ROWS = {-1.0, -0.55, 0.0, 0.55, 1.0};
-    private static final float[] ROW_ALPHA = {0.0F, 0.85F, 1.0F, 0.85F, 0.0F};
+    /** Across the strip: clear at the rims, blue at 0.55 half widths in, a light core. */
+    private static final RibbonStrip.Profile SOFT = RibbonStrip.Profile.soft(UxRender.alpha(BLUE, 0.85F), CORE, 0.55);
+    /** The glow, 1.9 times as wide, added on. */
+    private static final RibbonStrip.Profile GLOW = RibbonStrip.Profile.glow(UxRender.alpha(BLUE, 0.24F));
+    /** Reused each frame (the render thread only). */
+    private static final RibbonStrip STRIP = new RibbonStrip();
 
     /** A point of the course, feet height, with its distance along the course from you. */
     record Point(double x, double y, double z, double s) {
@@ -302,75 +307,21 @@ final class SkyRibbon {
 
     /** The strip: five rows across (soft edges, a light core), then the same strip wider, added on as its glow. */
     private static void strip(Ui6World w, List<Point> points, Vec3 me, Vec3 cam, Fade fade, double time) {
-        int n = points.size();
-        double[] cx = new double[n];
-        double[] cy = new double[n];
-        double[] cz = new double[n];
-        float[] alpha = new float[n];
-        for (int i = 0; i < n; i++) {
+        RibbonStrip strip = STRIP.clear();
+        for (int i = 0; i < points.size(); i++) {
             Point p = points.get(i);
             // the start follows you between ticks
-            double x = i == 0 ? me.x : p.x();
-            double y = (i == 0 ? me.y : p.y()) + BODY;
-            double z = i == 0 ? me.z : p.z();
-            cx[i] = x - cam.x;
-            cy[i] = y - cam.y;
-            cz[i] = z - cam.z;
-            double distance = Math.sqrt(cx[i] * cx[i] + cy[i] * cy[i] + cz[i] * cz[i]);
+            double x = (i == 0 ? me.x : p.x()) - cam.x;
+            double y = (i == 0 ? me.y : p.y()) + BODY - cam.y;
+            double z = (i == 0 ? me.z : p.z()) - cam.z;
+            double distance = Math.sqrt(x * x + y * y + z * z);
             double phase = (p.s() - time * PULSE_SPEED) / PULSE_PERIOD;
             double pulse = Math.pow(0.5 + 0.5 * Math.cos(phase * Math.PI * 2.0), 8.0);
-            alpha[i] = (float) (smooth(NEAR_IN, NEAR_FULL, distance) * fade.at(cx[i], cy[i], cz[i]) * (0.72 + 0.28 * pulse));
+            strip.add(x, y, z, (float) (smooth(NEAR_IN, NEAR_FULL, distance) * fade.at(x, y, z) * (0.72 + 0.28 * pulse)));
         }
 
-        // across the strip at each point, turned to face you
-        double[] sx = new double[n];
-        double[] sy = new double[n];
-        double[] sz = new double[n];
-        for (int i = 0; i < n; i++) {
-            int a = Math.max(0, i - 1);
-            int b = Math.min(n - 1, i + 1);
-            double tx = cx[b] - cx[a];
-            double ty = cy[b] - cy[a];
-            double tz = cz[b] - cz[a];
-            double ax = ty * cz[i] - tz * cy[i];
-            double ay = tz * cx[i] - tx * cz[i];
-            double az = tx * cy[i] - ty * cx[i];
-            double length = Math.sqrt(ax * ax + ay * ay + az * az);
-            if (length < 1.0E-6) {
-                // looking straight along it: across on the level
-                ax = -tz;
-                ay = 0.0;
-                az = tx;
-                length = Math.max(1.0E-6, Math.sqrt(ax * ax + az * az));
-            }
-            sx[i] = ax / length;
-            sy[i] = ay / length;
-            sz[i] = az / length;
-        }
-
-        for (int lane = 0; lane + 1 < ROWS.length; lane++) {
-            w.start(Ui6World.Mode.TRIANGLE_STRIP);
-            for (int i = 0; i < n; i++) {
-                for (int row = lane; row <= lane + 1; row++) {
-                    double k = ROWS[row] * HALF_WIDTH;
-                    int color = row == 2 ? CORE : BLUE;
-                    w.vertex(cx[i] + sx[i] * k, cy[i] + sy[i] * k, cz[i] + sz[i] * k, UxRender.alpha(color, alpha[i] * ROW_ALPHA[row]));
-                }
-            }
-            w.end();
-        }
-
-        w.additive(true);
-        for (int side = -1; side <= 1; side += 2) {
-            w.start(Ui6World.Mode.TRIANGLE_STRIP);
-            for (int i = 0; i < n; i++) {
-                double k = side * HALF_WIDTH * 1.9;
-                w.vertex(cx[i], cy[i], cz[i], UxRender.alpha(BLUE, alpha[i] * 0.24F));
-                w.vertex(cx[i] + sx[i] * k, cy[i] + sy[i] * k, cz[i] + sz[i] * k, UxRender.alpha(BLUE, 0.0F));
-            }
-            w.end();
-        }
-        w.additive(false);
+        strip.draw(w, HALF_WIDTH, RibbonStrip.Facing.CAMERA, SOFT);
+        strip.draw(w, HALF_WIDTH * 1.9, RibbonStrip.Facing.CAMERA, GLOW);
     }
 
     /** A bead: a small round dot facing you, big enough to see far off. */

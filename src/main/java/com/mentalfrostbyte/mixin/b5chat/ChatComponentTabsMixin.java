@@ -28,6 +28,10 @@ public abstract class ChatComponentTabsMixin implements ChatView {
     private List<GuiMessage.Line> trimmedMessages;
 
     @Shadow
+    @Final
+    private List<GuiMessage> allMessages;
+
+    @Shadow
     private int chatScrollbarPos;
 
     @Shadow
@@ -40,6 +44,11 @@ public abstract class ChatComponentTabsMixin implements ChatView {
     @Override
     public void sigma$refresh() {
         this.refreshTrimmedMessages();
+    }
+
+    @Override
+    public List<GuiMessage> sigma$history() {
+        return this.allMessages;
     }
 
     @Override
