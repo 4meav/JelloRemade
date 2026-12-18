@@ -3,8 +3,9 @@
 //! and the first-start "Jello 6 is here" card (`autoupdate-FirstStart`). Only the launcher needs a restart, so
 //! only it gets the pill; the Jello client goes in when Play is pressed.
 use crate::launcher::{Launcher, Screen};
-use crate::screens::updates::{btn, btn_w, launcher, note_rows, progress_bar};
+use crate::screens::updates::{btn, btn_w, note_rows, progress_bar};
 use crate::updater::{self, Phase};
+use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui};
 
@@ -43,9 +44,9 @@ pub fn pill(l: &Launcher, ui: &mut Ui, right: f32, top: f32) -> bool {
     };
     let ts = TextStyle::new(14.0, WHITE).weight(500);
     let label = match kind {
-        Kind::Checking => "Checking for updates".to_string(),
-        Kind::Downloading(f) => format!("Downloading {:.0}%", (f * 100.0).floor()),
-        Kind::Ready => "Update ready".to_string(),
+        Kind::Checking => t!("update_overlay.pill.checking").to_string(),
+        Kind::Downloading(f) => t!("update_overlay.pill.downloading", percent = (f * 100.0).floor() as i64),
+        Kind::Ready => t!("update_overlay.pill.ready").to_string(),
     };
     let tw = ui.measure(&label, &ts).ceil();
     let extra = if matches!(kind, Kind::Downloading(_)) { 12.0 + 50.0 } else { 0.0 };
@@ -127,10 +128,10 @@ fn popover(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) {
     let w = 380.0;
     let sz = ui.size();
     // the pill sits 25 px left of the toolbar; centre the popover under it
-    let pill_w = 18.0 + 16.0 + 10.0 + ui.measure("Update ready", &TextStyle::new(14.0, WHITE).weight(500)).ceil() + 18.0;
+    let pill_w = 18.0 + 16.0 + 10.0 + ui.measure(t!("update_overlay.pill.ready"), &TextStyle::new(14.0, WHITE).weight(500)).ceil() + 18.0;
     let cx = toolbar.x - 25.0 - pill_w * 0.5;
     let x = (cx - w * 0.5).clamp(262.0, sz.x - 20.0 - w).round();
-    let body = "Restart the launcher to finish. The game and your saves stay as they are; the Jello client isn't touched.";
+    let body = t!("update_overlay.ready.body");
     let bst = TextStyle::new(14.0, Color::white(0.9)).wrap().top().line(20.0);
     let bh = ui.text_height(body, &bst, w - 42.0).1;
     let h = 21.0 + 44.0 + 14.0 + bh + 18.0 + 38.0 + 21.0;
@@ -147,17 +148,18 @@ fn popover(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) {
         let tile = Rect::new(r.x + 21.0, r.y + 21.0, 36.0, 36.0);
         ui.rect(tile, &BoxStyle::gradient(135.0, Color::hex(0x6aa8ff), Color::hex(0x3f7be6)).radius(10.0).border(1.0, Color::white(0.35)));
         ui.icon(&l.icons.app, tile, 18.0, WHITE);
-        ui.text(Rect::new(tile.right() + 14.0, tile.y - 1.0, w - 100.0, 21.0), &format!("{} is ready", launcher(&release.version)), &TextStyle::new(16.0, WHITE).weight(600));
-        ui.text(Rect::new(tile.right() + 14.0, tile.y + 20.0, w - 100.0, 18.0), "Downloaded and checked", &TextStyle::new(13.0, Color::white(0.82)));
+        ui.text(Rect::new(tile.right() + 14.0, tile.y - 1.0, w - 100.0, 21.0), &t!("update_overlay.ready.title", version = updater::short(&release.version)), &TextStyle::new(16.0, WHITE).weight(600).ellipsis());
+        ui.text(Rect::new(tile.right() + 14.0, tile.y + 20.0, w - 100.0, 18.0), t!("update_overlay.ready.sub"), &TextStyle::new(13.0, Color::white(0.82)).ellipsis());
         let by = tile.bottom() + 22.0;
         ui.text(Rect::new(r.x + 21.0, by, w - 42.0, bh), body, &bst);
         let y = by + bh + 18.0;
-        let rw = btn_w(ui, "Restart to update", true);
-        let lw = btn_w(ui, "Later", false);
-        if btn(ui, Id::new("update.pop.restart"), Rect::new(r.right() - 21.0 - rw, y, rw, 38.0), Some(&l.icons.refresh), "Restart to update", true) {
+        let (restart_label, later_label) = (t!("update_overlay.ready.restart"), t!("update_overlay.ready.later"));
+        let rw = btn_w(ui, restart_label, true);
+        let lw = btn_w(ui, later_label, false);
+        if btn(ui, Id::new("update.pop.restart"), Rect::new(r.right() - 21.0 - rw, y, rw, 38.0), Some(&l.icons.refresh), restart_label, true) {
             restart = true;
         }
-        if btn(ui, Id::new("update.pop.later"), Rect::new(r.right() - 21.0 - rw - 10.0 - lw, y, lw, 38.0), None, "Later", false) {
+        if btn(ui, Id::new("update.pop.later"), Rect::new(r.right() - 21.0 - rw - 10.0 - lw, y, lw, 38.0), None, later_label, false) {
             close = true;
         }
     });
@@ -186,10 +188,11 @@ fn installing(l: &mut Launcher, ui: &mut Ui) {
         ui.interact(Id::new("update.install.bg"), Rect::new(0.0, 0.0, sz.x, sz.y));
         // the logo image loses its thin strokes this small, so the word is set as light text
         ui.text(Rect::new(r.x, r.y + 28.0, w, 46.0), "Jello", &TextStyle::new(36.0, WHITE).weight(300).align(Align::Center));
-        let v = launcher(&release.version);
-        ui.text(Rect::new(r.x, r.y + 84.0, w, 28.0), &format!("Installing {v}"), &TextStyle::new(21.0, WHITE).weight(600).align(Align::Center));
-        ui.text(Rect::new(r.x, r.y + 114.0, w, 20.0), "The window closes and opens again by itself.", &TextStyle::new(13.5, Color::white(0.85)).align(Align::Center));
-        let steps = ["Checked the file", "Closing the launcher", "Replacing the launcher", &format!("Starting {v}")];
+        let v = updater::short(&release.version);
+        ui.text(Rect::new(r.x, r.y + 84.0, w, 28.0), &t!("update_overlay.install.title", version = v), &TextStyle::new(21.0, WHITE).weight(600).align(Align::Center));
+        ui.text(Rect::new(r.x, r.y + 114.0, w, 20.0), t!("update_overlay.install.sub"), &TextStyle::new(13.5, Color::white(0.85)).align(Align::Center));
+        let starting = t!("update_overlay.install.step.starting", version = v);
+        let steps = [t!("update_overlay.install.step.checked"), t!("update_overlay.install.step.closing"), t!("update_overlay.install.step.replacing"), &starting];
         // step 0 is "checking the file", so the first row turns into a tick once it is past
         let done = step;
         for (i, s) in steps.iter().enumerate() {
@@ -206,14 +209,14 @@ fn installing(l: &mut Launcher, ui: &mut Ui) {
                 _ => ui.rect(row, &BoxStyle::solid(Color::rgba(0, 0, 0, 0.0)).radius(12.0).border(1.5, Color::white(0.25))),
             }
             let a = if state == 0 { 0.45 } else { 0.95 };
-            ui.text(Rect::new(c.x + 24.0, y, w - 90.0, 24.0), s, &TextStyle::new(15.0, Color::white(a)));
+            ui.text(Rect::new(c.x + 24.0, y, w - 90.0, 24.0), s, &TextStyle::new(15.0, Color::white(a)).ellipsis());
         }
         let bar = Rect::new(r.x + 29.0, r.y + 322.0, w - 58.0, 6.0);
         let target = (done as f32 + 0.5) / 4.0;
         let f = ui.tween(Id::new("update.install.bar"), target, 0.6, Ease::OUT);
         progress_bar(ui, bar, Some(f));
         let old = updater::short(&l.updates.current);
-        let foot = format!("If it doesn't start, Jello puts launcher {old} back.\nThe Jello client and your profiles aren't touched.");
+        let foot = t!("update_overlay.install.foot", version = old);
         ui.text(Rect::new(r.x + 20.0, r.y + 340.0, w - 40.0, 38.0), &foot, &TextStyle::new(12.5, Color::white(0.78)).align(Align::Center).wrap().top().line(18.0));
     });
 }
@@ -253,19 +256,22 @@ fn whats_new(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
         let x = r.x + 30.0;
         let mut y = r.y + hero + 28.0;
-        ui.text(Rect::new(x, y, w - 60.0, 32.0), "Jello 6 is here", &TextStyle::new(24.0, WHITE).weight(700));
+        ui.text(Rect::new(x, y, w - 60.0, 32.0), t!("update_overlay.whats_new.title"), &TextStyle::new(24.0, WHITE).weight(700).ellipsis());
         y += 36.0;
-        ui.text(Rect::new(x, y, w - 60.0, 20.0), "You are up to date. Here is what changed:", &TextStyle::new(14.5, Color::white(0.86)));
+        ui.text(Rect::new(x, y, w - 60.0, 20.0), t!("update_overlay.whats_new.sub"), &TextStyle::new(14.5, Color::white(0.86)).ellipsis());
         y += 34.0;
         note_rows(l, ui, x, y, w - 60.0, &notes, false);
         let by = r.bottom() - 26.0 - 38.0;
-        ui.text(Rect::new(x, by, 160.0, 38.0), "Opens in the game", &TextStyle::new(13.0, Color::white(0.8)));
-        let sw = btn_w(ui, "See what's new", true);
-        let nw = btn_w(ui, "Not now", false);
-        if btn(ui, Id::new("whatsnew.see"), Rect::new(r.right() - 30.0 - sw, by, sw, 38.0), Some(&l.icons.sparkle), "See what's new", true) {
+        let (see_label, later_label) = (t!("update_overlay.whats_new.see"), t!("common.not_now"));
+        let sw = btn_w(ui, see_label, true);
+        let nw = btn_w(ui, later_label, false);
+        // the note takes the room left of the buttons
+        let note_w = (r.right() - 30.0 - sw - 10.0 - nw - 12.0 - x).max(40.0);
+        ui.text(Rect::new(x, by, note_w, 38.0), t!("update_overlay.whats_new.in_game"), &TextStyle::new(13.0, Color::white(0.8)).ellipsis());
+        if btn(ui, Id::new("whatsnew.see"), Rect::new(r.right() - 30.0 - sw, by, sw, 38.0), Some(&l.icons.sparkle), see_label, true) {
             act = 2;
         }
-        if btn(ui, Id::new("whatsnew.later"), Rect::new(r.right() - 30.0 - sw - 10.0 - nw, by, nw, 38.0), None, "Not now", false) {
+        if btn(ui, Id::new("whatsnew.later"), Rect::new(r.right() - 30.0 - sw - 10.0 - nw, by, nw, 38.0), None, later_label, false) {
             act = 1;
         }
     });
