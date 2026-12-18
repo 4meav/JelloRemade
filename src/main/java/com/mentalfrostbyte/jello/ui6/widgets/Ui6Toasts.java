@@ -24,6 +24,8 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.compat.HudCompat;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * The one queue of {@link Ui6Toast}s. In game they draw on the HUD. With a screen open they draw on top of it, with working
@@ -90,7 +92,7 @@ public final class Ui6Toasts {
     public static void register() {
         if (!registered) {
             registered = true;
-            HudElementRegistry.addLast(ID, Ui6Toasts::extract);
+            HudCompat.addLast(ID, Ui6Toasts::extract);
             ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> overScreen(screen));
         }
     }
@@ -102,7 +104,7 @@ public final class Ui6Toasts {
 
         pressed = false;
         HIT.clear();
-        ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
+        ScreenCompat.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
             HIT.clear();
             if (QUEUE.isEmpty()) {
                 return;

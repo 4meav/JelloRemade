@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * A Minecraft protocol version as Sigma sees it: the version ViaFabricPlus translates to, or the native 26.3 version
+ * A Minecraft protocol version as Sigma sees it: the version ViaFabricPlus translates to, or the native 26.4.1 version
  * when ViaFabricPlus is absent. Immutable, safe to compare from any thread.
  * <p>Ordering follows ViaVersion's: first the {@link Era} (protocol ids restarted for classic, alpha, beta and the
  * pre-netty releases), then the protocol id. April Fools and other {@link Era#SPECIAL} versions sort right after the
@@ -76,10 +76,12 @@ public final class TargetVersion implements Comparable<TargetVersion> {
     public static final TargetVersion V1_21_9 = release(773, "1.21.9-1.21.10");
     public static final TargetVersion V26_1 = release(775, "26.1-26.1.2");
     public static final TargetVersion V26_2 = release(776, "26.2");
+    public static final TargetVersion V26_3 = release(777, "26.3");
+    public static final TargetVersion V26_4 = release(778, "26.4");
     /** The game's own version: what everything reports without ViaFabricPlus, and in singleplayer. */
     @SuppressWarnings("deprecation")
-    public static final TargetVersion NATIVE = release(SharedConstants.RELEASE_NETWORK_PROTOCOL_VERSION, "26.3");
-    public static final TargetVersion V26_3 = NATIVE;
+    public static final TargetVersion NATIVE = release(SharedConstants.RELEASE_NETWORK_PROTOCOL_VERSION, "26.4.1");
+    public static final TargetVersion V26_4_1 = NATIVE;
 
     private static final int RANK_ERA_SHIFT = 40;
     private static final int RANK_PROTOCOL_SHIFT = 8;

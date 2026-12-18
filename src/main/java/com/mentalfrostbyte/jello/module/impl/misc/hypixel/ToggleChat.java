@@ -130,7 +130,7 @@ public class ToggleChat extends Module {
 
 		MutableComponent result = Component.empty();
 		boolean[] done = {false};
-		message.visit((style, piece) -> {
+		message.visitUnbounded((style, piece) -> {
 			String content = piece;
 			if (!done[0] && content.toLowerCase(Locale.ROOT).contains(from.toLowerCase(Locale.ROOT))) {
 				int at = content.toLowerCase(Locale.ROOT).indexOf(from.toLowerCase(Locale.ROOT));

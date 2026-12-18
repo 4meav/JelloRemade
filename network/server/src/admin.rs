@@ -340,6 +340,9 @@ async fn toggle(
     if feature == Feature::Positions && !form.enabled {
         state.hub.clear_positions();
     }
+    if matches!(feature, Feature::Positions | Feature::Pings) && !form.enabled {
+        state.hub.clear_pings();
+    }
     state.hub.broadcast(&ServerMessage::Features {
         features: state.flags.snapshot(),
     });

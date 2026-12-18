@@ -20,7 +20,7 @@ abstract class CameraAspectRatioMixin {
         original.call(camera, zNear, zFar, fov, ratio > 0.0F && height > 0.0F ? height * ratio : width, height);
     }
 
-    @WrapOperation(method = "createProjectionMatrixForCulling", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;"))
+    @WrapOperation(method = "createCullFrustum", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;"))
     private Matrix4f sigmaJ6$cullAspect(Matrix4f matrix, float fovy, float aspect, float zNear, float zFar, boolean zZeroToOne, Operation<Matrix4f> original) {
         return original.call(matrix, fovy, Math.max(aspect, AspectRatio.ratio()), zNear, zFar, zZeroToOne);
     }

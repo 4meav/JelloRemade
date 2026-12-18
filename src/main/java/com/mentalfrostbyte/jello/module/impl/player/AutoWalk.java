@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.border.WorldBorder;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Port of upstream {@code player/AutoWalk} plus a "Smart" mode (Meteor parity, 07 §B.3): instead of holding the
@@ -102,8 +103,8 @@ public class AutoWalk extends Module {
         double x = mc.player.getX() - Mth.sin(yaw) * SMART_DISTANCE;
         double z = mc.player.getZ() + Mth.cos(yaw) * SMART_DISTANCE;
         WorldBorder border = mc.level.getWorldBorder();
-        x = Mth.clamp(x, border.getMinX() + 1, border.getMaxX() - 1);
-        z = Mth.clamp(z, border.getMinZ() + 1, border.getMaxZ() - 1);
+        x = MthCompat.clamp(x, border.getMinX() + 1, border.getMaxX() - 1);
+        z = MthCompat.clamp(z, border.getMinZ() + 1, border.getMaxZ() - 1);
 
         boolean walkOnly = !this.getBooleanValueFromSettingName("Break blocks");
         GotoOptions options = new GotoOptions(GotoOptions.Precision.XZ_ONLY, 0, walkOnly, false, LABEL);

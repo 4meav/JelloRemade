@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Base class of every Sigma module. Settings are registered in the constructor with {@link #registerSetting} and read
@@ -436,7 +437,7 @@ public class Module {
                 client.soundManager.play(enabled ? "activate" : "deactivate");
             }
         } else if (client.clientMode == ClientMode.CLASSIC && mc != null) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
         }
     }
 
