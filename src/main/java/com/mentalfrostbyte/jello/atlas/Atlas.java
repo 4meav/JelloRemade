@@ -59,6 +59,10 @@ public final class Atlas {
     /** Called once from the mod entry point. */
     public static void init() {
         EventBus.register(INSTANCE);
+        TerrainStore.watchGameThread(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc != null && mc.isSameThread();
+        }, FabricLoader.getInstance().isDevelopmentEnvironment());
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
             if (INSTANCE.store != null) {
                 INSTANCE.store.saveAndWait();
@@ -110,13 +114,13 @@ public final class Atlas {
             return;
         }
         if (this.store != null) {
-            this.store.save();
+            this.store.close();
         }
         this.route.clear();
         this.worldKey = key;
         Path world = directory().resolve(key.replaceAll("[^A-Za-z0-9._-]", "_"));
         this.store = TerrainStore.open(world);
-        this.snapshots = new Snapshots(world.resolve("snapshots"));
+        this.snapshots = new Snapshots(world);
         this.sampled.clear();
     }
 
@@ -193,6 +197,7 @@ public final class Atlas {
             this.sampled.clear();
         }
         ChunkPos centre = mc.player.chunkPosition();
+        this.store.focus(dimension, mc.player.getBlockX(), mc.player.getBlockZ());
         if (this.ticks % 100 == 0) {
             // what is near may have been built on since
             for (int dx = -2; dx <= 2; dx++) {

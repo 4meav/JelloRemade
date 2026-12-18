@@ -354,7 +354,7 @@ public final class AtlasScreen extends Screen {
     int surfaceY(int x, int z, ResourceKey<Level> dimension) {
         TerrainStore store = this.store();
         if (store != null) {
-            var chunk = store.chunk(RouteSession.dimensionId(dimension), x >> 4, z >> 4);
+            var chunk = store.peek(RouteSession.dimensionId(dimension), x >> 4, z >> 4);
             if (chunk != null) {
                 return chunk.height[(x & 15) + (z & 15) * 16] + 1;
             }
