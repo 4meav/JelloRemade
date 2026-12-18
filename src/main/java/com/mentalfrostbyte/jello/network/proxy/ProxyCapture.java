@@ -101,7 +101,15 @@ public final class ProxyCapture {
             }
             case "exitip" -> ProxyTester.exitIpService = a[1].equals("off") ? null : ProxyTester.ExitIpService.IPIFY;
             case "settings" -> com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxiesPage.openSettings();
-            case "edit" -> com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxyEditScreen.open(a[1].equals("new") ? null : store.find(a[1]));
+            // edit failed: the sheet over the screen showing now for the last failed join's proxy, as L6's Edit proxy
+            case "edit" -> {
+                if (a[1].equals("failed")) {
+                    com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxyEditScreen.openOver(
+                            net.minecraft.client.Minecraft.getInstance().gui.screen(), java.util.Objects.requireNonNull(ProxyRoutes.lastFailedEntry()));
+                } else {
+                    com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxyEditScreen.open(a[1].equals("new") ? null : store.find(a[1]));
+                }
+            }
             default -> throw new IllegalArgumentException("proxy " + a[0]);
         }
     }

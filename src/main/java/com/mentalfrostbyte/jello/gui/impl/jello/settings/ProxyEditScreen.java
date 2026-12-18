@@ -15,6 +15,7 @@ import com.mentalfrostbyte.jello.network.proxy.ProxyEntry;
 import com.mentalfrostbyte.jello.network.proxy.ProxyStore;
 import com.mentalfrostbyte.jello.network.proxy.ProxyTester;
 import com.mentalfrostbyte.jello.network.proxy.ProxyType;
+import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,6 +42,8 @@ public class ProxyEditScreen extends Screen {
     private static final int PASSWORD = 4;
 
     private final @Nullable CustomGuiScreen parent;
+    /** The vanilla screen the sheet was opened over ({@link #openOver}), shown again when it closes. */
+    private net.minecraft.client.gui.screens.@Nullable Screen back;
     private final @Nullable ProxyEntry original;
     private final StringBuilder[] text = {new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder()};
     private ProxyType type = ProxyType.SOCKS5;
@@ -104,6 +107,16 @@ public class ProxyEditScreen extends Screen {
         SigmaScreenHost.open(new ProxyEditScreen(parent, entry));
     }
 
+    /**
+     * Opens the sheet for {@code entry} over a vanilla screen, such as b5-splash's L6 on the Disconnected screen
+     * ({@code ProxyRoutes.lastFailedEntry()}); that screen comes back when the sheet closes (Save, Delete, Esc or ×).
+     */
+    public static void openOver(net.minecraft.client.gui.screens.Screen back, ProxyEntry entry) {
+        ProxyEditScreen sheet = new ProxyEditScreen(null, entry);
+        sheet.back = back;
+        SigmaScreenHost.open(sheet);
+    }
+
     private void close() {
         if (this.parent != null) {
             // a fresh settings screen re-measures the Proxies page, so a new or deleted proxy shows at once
@@ -112,6 +125,8 @@ public class ProxyEditScreen extends Screen {
             } else {
                 SigmaScreenHost.open(this.parent);
             }
+        } else if (this.back != null) {
+            Minecraft.getInstance().gui.setScreen(this.back);
         } else {
             Minecraft.getInstance().gui.setScreen(null);
         }
@@ -387,6 +402,9 @@ public class ProxyEditScreen extends Screen {
     public void draw(float partialTicks) {
         if (this.parent != null) {
             this.parent.draw(partialTicks);
+        } else if (this.back != null && Minecraft.getInstance().level == null) {
+            // over a vanilla screen out of a world: the blurred panorama Jello Settings draws
+            GuiUx.image(-this.widthA / 2, -57, this.widthA * 2, this.heightA + 114, Resources.panoramaPNG);
         }
         UxRender.rect(0, 0, this.widthA, this.heightA, alpha(0xFF0B0F1A, 0.45F));
         this.hits.clear();

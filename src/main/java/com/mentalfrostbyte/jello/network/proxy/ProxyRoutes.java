@@ -43,6 +43,8 @@ public final class ProxyRoutes {
     private static volatile @Nullable ProxyRoute lastJoin;
     /** The join in progress or the current server's route, for "via …" lines. */
     private static volatile @Nullable ProxyRoute current;
+    /** The route the last failed join went through; set and cleared with {@link #lastFailure}. */
+    private static volatile @Nullable ProxyRoute lastFailedRoute;
     /** The last join that failed because of its proxy, for the failure screen. */
     private static volatile @Nullable ProxyException lastFailure;
     /** The route each game connection went through, for the Mojang session join during its login. */
@@ -280,6 +282,7 @@ public final class ProxyRoutes {
     public static void joinStarting() {
         current = null;
         lastFailure = null;
+        lastFailedRoute = null;
     }
 
     /** The proxy's name for the join in progress or the current server, or null when direct. */
@@ -298,6 +301,23 @@ public final class ProxyRoutes {
         return lastFailure;
     }
 
+    /**
+     * The route the last failed join went through: its proxy as it was then ({@link ProxyRoute#entry()}: kind, address)
+     * and who chose it ({@link ProxyRoute#source()}). Null when {@link #lastFailure()} is.
+     */
+    public static @Nullable ProxyRoute lastFailedRoute() {
+        return lastFailedRoute;
+    }
+
+    /**
+     * The proxy the last failed join went through, as it is saved now, for an Edit proxy button; null when no join
+     * failed at its proxy or that proxy was deleted since.
+     */
+    public static @Nullable ProxyEntry lastFailedEntry() {
+        ProxyRoute route = lastFailedRoute;
+        return route == null ? null : ProxyStore.get().find(route.entry().id());
+    }
+
     /** {@code connection} goes through {@code route}; its login's session join goes the same way. */
     public static void bind(Connection connection, ProxyRoute route) {
         BY_CONNECTION.put(connection, route);
@@ -310,6 +330,7 @@ public final class ProxyRoutes {
 
     /** A join failed (or a new one started, with null). */
     public static void noteJoinFailure(@Nullable ProxyException failure) {
+        lastFailedRoute = failure == null ? null : current;
         lastFailure = failure;
         if (failure != null) {
             LOGGER.warn("Couldn't join through proxy {}: {}", failure.proxyName(), failure.summary(), failure.origin());

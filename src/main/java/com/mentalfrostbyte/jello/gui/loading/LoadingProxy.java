@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * What b5-proxy's boards 05 and 06 put on L1 and L6: the proxy a join goes through, and why a join through it failed.
  *
  * <p>The two reads below take b5-proxy's read-only API ({@link ProxyRoutes#viaLabel()}, {@link ProxyRoutes#lastFailure()}
- * with the failed join's {@link ProxyRoutes#current()} route). {@link #sample} is the capture runner's stand-in (dev
+ * and {@link ProxyRoutes#lastFailedRoute()}). {@link #sample} is the capture runner's stand-in (dev
  * only) and wins while it is set.
  */
 public final class LoadingProxy {
@@ -46,11 +46,10 @@ public final class LoadingProxy {
             return null;
         }
         // the failed join's route names the proxy's kind, address and who chose it
-        ProxyRoute route = ProxyRoutes.current();
-        boolean same = route != null && route.label().equals(e.proxyName());
-        String kind = same ? route.entry().type().label() : "";
-        String address = same ? route.entry().address() : "";
-        String chosenBy = !same ? "" : switch (route.source()) {
+        ProxyRoute route = ProxyRoutes.lastFailedRoute();
+        String kind = route != null ? route.entry().type().label() : "";
+        String address = route != null ? route.entry().address() : "";
+        String chosenBy = route == null ? "" : switch (route.source()) {
             case SERVER -> JelloText.t("proxy.chosen.server", "server's choice");
             case ACCOUNT -> JelloText.t("proxy.chosen.account", "account's proxy");
             case TRANSFER -> JelloText.t("proxy.chosen.transfer", "kept from the last server");
