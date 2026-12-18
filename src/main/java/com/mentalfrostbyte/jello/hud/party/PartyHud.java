@@ -84,6 +84,22 @@ public final class PartyHud implements HudColumn.Member {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sigma", "party_hud"), element::extract);
     }
 
+    /**
+     * Jello Orbit turned on or off ({@code BuiltInFeature.ORBIT}): the party list joins or leaves the HUD editor. Its
+     * place and size stay saved under its id.
+     */
+    public static void setAvailable(boolean available) {
+        PartyHud element = instance;
+        if (element == null) {
+            return;
+        }
+        if (available) {
+            HudRegistry.register(element);
+        } else {
+            HudRegistry.unregister(ID);
+        }
+    }
+
     /** True while the list is on screen, so the compass strip can leave the party's heads out. */
     public static boolean shownNow() {
         PartyHud hud = instance;
