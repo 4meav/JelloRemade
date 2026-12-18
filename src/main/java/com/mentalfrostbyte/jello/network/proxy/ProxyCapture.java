@@ -21,7 +21,7 @@ import java.util.UUID;
  * proxy alt &lt;offline name&gt; &lt;id|none&gt; (an offline alt, by the UUID its login makes)
  * proxy join &lt;address&gt;
  * proxy test &lt;id&gt;
- * proxy list &lt;name&gt; &lt;address&gt;     (the server list becomes this one entry)
+ * proxy list &lt;name&gt; &lt;address&gt; …   (the server list becomes these; _ in a name is a space)
  * proxy state                     (logs the current route and the last failure)
  * proxy rename &lt;id&gt; &lt;name…&gt;
  * proxy fake &lt;id&gt; ok &lt;ms&gt; [exit IP] | fail &lt;FAILURE&gt; [detail…]   (a last Test result, for shots)
@@ -64,7 +64,9 @@ public final class ProxyCapture {
                 while (list.size() > 0) {
                     list.remove(list.get(0));
                 }
-                list.add(new ServerData(a[1], a[2], ServerData.Type.OTHER), false);
+                for (int i = 1; i + 1 < a.length; i += 2) {
+                    list.add(new ServerData(a[i].replace('_', ' '), a[i + 1], ServerData.Type.OTHER), false);
+                }
                 list.save();
             }
             case "join" -> {
