@@ -1,0 +1,56 @@
+# Spotify in the HUD (boards 13 and 14), over the demo account (no network): the corner with still art and the logo
+# placeholder, the status pill with the Spotify icon, and Spotify's toasts. The HUD keeps the Jello 5 look.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/spotify-hud.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable ActiveMods
+enable AutoRespawn
+enable Fullbright
+spotify demo
+sleep-real 2500
+run 1200
+frames 2
+capture hud-playing
+spotify paused
+spotify device Living Room Speaker
+sleep-real 4800
+run 300
+frames 2
+capture hud-paused-other-device
+spotify toast NO_DEVICE
+run 400
+frames 2
+capture toast-no-device
+spotify toast LIKED
+run 400
+frames 2
+capture toast-liked
+spotify toast BUSY 30
+spotify toast SIGNED_OUT
+spotify toast QUOTA
+run 400
+frames 2
+capture toasts-stacked
+spotify device This PC
+spotify podcast
+sleep-real 4800
+run 300
+frames 2
+capture pill-podcast
+spotify podcast off
+spotify premium off
+sleep-real 4800
+run 300
+frames 2
+capture pill-view-only
+quit

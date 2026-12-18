@@ -1,0 +1,26 @@
+# Lane b5-settings, board S05c: the launcher profile sets the backend (JAVA_TOOL_OPTIONS=-Djello.graphics=opengl), so the
+# game starts on OpenGL and the Graphics row is locked on it; a click on Vulkan changes nothing:
+# JAVA_TOOL_OPTIONS=-Djello.graphics=opengl bash tests/visual/new-client-run.sh tests/visual/scenarios/b5-settings-graphics-launcher.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+screen settings
+run 800
+mouse 340 457
+click
+run 700
+mouse 0 0
+frames 2
+capture graphics-launcher-6
+ui6 style 5
+frames 3
+capture graphics-launcher-5
+ui6 style 6
+mouse 1420 483
+click
+run 700
+mouse 0 0
+frames 2
+capture graphics-launcher-clicked-6
+quit

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.welcome;
 
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -109,8 +110,13 @@ final class WelcomeDraft {
             HudLayoutStore.save();
         }
 
-        this.saveNetwork();
-        this.saveReplay(this.buffer);
+        // A step the tour skipped (Orbit or Studio turned off) changes nothing.
+        if (BuiltInFeature.ORBIT.isEnabled()) {
+            this.saveNetwork();
+        }
+        if (BuiltInFeature.STUDIO.isEnabled()) {
+            this.saveReplay(this.buffer);
+        }
         Client.getInstance().saveClientData();
     }
 

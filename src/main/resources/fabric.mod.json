@@ -51,7 +51,15 @@
 		{ "config": "sigma.legithud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6hud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6icons.mixins.json", "environment": "client" },
-		{ "config": "sigma.j5hud.mixins.json", "environment": "client" }
+		{ "config": "sigma.b5spotify.mixins.json", "environment": "client" },
+		{ "config": "sigma.j5hud.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5lang.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5hud.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5screens.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5chat.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5qol.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5render.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5world.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {
