@@ -17,7 +17,7 @@ import java.util.Map;
  * S  scaffolding  W  cobweb       G  glass pane
  * </pre>
  */
-final class TestWorld implements NavWorld {
+public final class TestWorld implements NavWorld {
     static final Map<Character, Integer> PALETTE = new HashMap<>();
 
     static {
@@ -52,7 +52,7 @@ final class TestWorld implements NavWorld {
     private final Map<Long, NavSection> built = new HashMap<>();
 
     /** Bounds inclusive in X/Z; Y from minY (inclusive) to maxY (exclusive). */
-    TestWorld(int minX, int minZ, int maxX, int maxZ, int minY, int maxY) {
+    public TestWorld(int minX, int minZ, int maxX, int maxZ, int minY, int maxY) {
         this.minX = minX;
         this.minZ = minZ;
         this.maxX = maxX;
@@ -62,7 +62,7 @@ final class TestWorld implements NavWorld {
     }
 
     /** -32..32 in X/Z, Y -16..48. */
-    TestWorld() {
+    public TestWorld() {
         this(-32, -32, 32, 32, -16, 48);
     }
 
@@ -74,7 +74,7 @@ final class TestWorld implements NavWorld {
         return this.table.intern(e);
     }
 
-    TestWorld set(int x, int y, int z, char c) {
+    public TestWorld set(int x, int y, int z, char c) {
         if (!this.inside(x, y, z)) {
             throw new IllegalArgumentException("Outside the test world: " + x + " " + y + " " + z);
         }
@@ -89,7 +89,7 @@ final class TestWorld implements NavWorld {
         return this;
     }
 
-    TestWorld fill(int x1, int y1, int z1, int x2, int y2, int z2, char c) {
+    public TestWorld fill(int x1, int y1, int z1, int x2, int y2, int z2, char c) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) {
                 for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
@@ -101,7 +101,7 @@ final class TestWorld implements NavWorld {
     }
 
     /** One horizontal layer: row i is z = z0 + i, character j is x = x0 + j. Spaces are skipped. */
-    TestWorld layer(int y, int x0, int z0, String... rows) {
+    public TestWorld layer(int y, int x0, int z0, String... rows) {
         for (int i = 0; i < rows.length; i++) {
             String row = rows[i];
             for (int j = 0; j < row.length(); j++) {
@@ -115,7 +115,7 @@ final class TestWorld implements NavWorld {
     }
 
     /** A stone floor at {@code y} over the whole world. */
-    TestWorld floor(int y) {
+    public TestWorld floor(int y) {
         return this.fill(this.minX, y, this.minZ, this.maxX, y, this.maxZ, '#');
     }
 
