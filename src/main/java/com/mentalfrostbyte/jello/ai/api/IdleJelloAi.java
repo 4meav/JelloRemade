@@ -55,6 +55,16 @@ final class IdleJelloAi implements JelloAi {
     }
 
     @Override
+    public StartResult start(JobSpec spec, Origin origin) {
+        return StartResult.refused(reason());
+    }
+
+    @Override
+    public StartResult enqueue(JobSpec spec, Origin origin) {
+        return StartResult.refused(reason());
+    }
+
+    @Override
     public StartResult start(JobSpec spec) {
         return StartResult.refused(reason());
     }

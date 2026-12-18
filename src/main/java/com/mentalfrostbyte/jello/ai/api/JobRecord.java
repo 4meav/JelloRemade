@@ -23,10 +23,24 @@ import java.util.Map;
  * @param loot        items gained, by item id, most first
  * @param mining      final mining counts, or null for walking jobs
  * @param route       sampled positions walked (for the Atlas), at most a few hundred
+ * @param origin      who asked for it (history: "by …")
  */
 public record JobRecord(long id, JobSpec spec, Outcome outcome, @Nullable String reason, String engine,
                         long startedAtMs, long endedAtMs, @Nullable ResourceKey<Level> dimension, double walked,
-                        Map<String, Integer> loot, AiStatus.@Nullable Mining mining, List<BlockPos> route) {
+                        Map<String, Integer> loot, AiStatus.@Nullable Mining mining, List<BlockPos> route,
+                        Origin origin) {
+
+    public JobRecord {
+        java.util.Objects.requireNonNull(origin);
+    }
+
+    /** Asked for by the player. */
+    public JobRecord(long id, JobSpec spec, Outcome outcome, @Nullable String reason, String engine,
+                     long startedAtMs, long endedAtMs, @Nullable ResourceKey<Level> dimension, double walked,
+                     Map<String, Integer> loot, AiStatus.@Nullable Mining mining, List<BlockPos> route) {
+        this(id, spec, outcome, reason, engine, startedAtMs, endedAtMs, dimension, walked, loot, mining, route,
+                Origin.PLAYER);
+    }
 
     public enum Outcome {
         /** Reached the goal or the count. */

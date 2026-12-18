@@ -1,0 +1,39 @@
+# Beta 5 chat lane (b5-modules-a), board 05c as the user chose: Chat's own "Player heads", whose sender ChatSender finds.
+# The player here is "Capture", the only name on the tab list. Heads: the rank line, the Party line, the line whose name
+# carries the server's hover (selector @s) and the line typed in chat (player chat: the sender's UUID). No head, lined up
+# by "Indent other lines": the welcome, [Guild] Kite (nobody called Kite here), the join line and [Server].
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+frames 30
+disable Replay
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 3000
+cmd /fill 95 99 -145 106 99 -135 minecraft:grass_block
+cmd /fill 95 100 -145 106 106 -135 minecraft:air
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 500
+enable Chat
+clear-chat
+cmd /tellraw @s {"text":"Welcome back to the server!","color":"yellow"}
+cmd /tellraw @s [{"text":"[MVP+] Capture","color":"aqua"},": anyone up for bedwars?"]
+cmd /tellraw @s [{"text":"Party > ","color":"blue"},{"text":"[VIP] Capture","color":"green"},": ty, on my way"]
+cmd /tellraw @s [{"text":"[Guild] ","color":"dark_green"},"Kite: gg"]
+cmd /tellraw @s {"text":"Capture joined the game","color":"yellow"}
+cmd /tellraw @s [{"text":"[Server] ","color":"red"},"Restarting in 5 minutes"]
+cmd /tellraw @s [{"text":"[VIP] ","color":"green"},{"selector":"@s"},": the server's hover is on my name"]
+sleep-real 500
+ui6 chat
+frames 2
+ui6 type back from the nether
+ui6 key 40
+sleep-real 1000
+ui6 chat
+frames 3
+capture chat-heads
+quit

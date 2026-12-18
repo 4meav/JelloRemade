@@ -4,6 +4,7 @@ import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.gui.ui6.world.WorldLabels;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
@@ -50,12 +51,9 @@ public class RedstoneLens extends Module {
     private static final float MIN_SCALE = 0.86F;
     private static final float MAX_SCALE = 1.1F;
 
-    private static final int J6_FILL = 0xC214161C;
-    private static final int J6_PILL = 0xCC14161C;
-    private static final int J6_GREY = 0xFFAEB4BF;
-    private static final int J5_FILL = 0x8C121212;
-    private static final int J5_SUB = 0xB8FFFFFF;
-    private static final int J5_LOOK = 0xBFFFFFFF;
+    private static final int FILL = 0xC214161C;
+    private static final int PILL = 0xCC14161C;
+    private static final int GREY = 0xFFAEB4BF;
 
     private record Shown(BlockPos pos, Vec3 anchor, RedstoneParts.Label label, double distanceSqr) {
     }
@@ -209,7 +207,6 @@ public class RedstoneLens extends Module {
         Matrix4f projection = camera.getViewRotationProjectionMatrix(new Matrix4f()).mul(view.invert());
         float focal = Math.abs(projection.m11()) * mc.getWindow().getHeight() / 2.0F;
         float unit = SigmaFrame.scaleFactor;
-        boolean six = GuiUx.six();
 
         // farthest first, so the nearest is drawn on top
         for (int i = this.shown.size() - 1; i >= 0; i--) {
@@ -223,11 +220,11 @@ public class RedstoneLens extends Module {
             // one painter unit = k frame units (window px), whatever the depth
             float blocksPerUnit = (float) (k * depth * unit / focal);
             RedstoneParts.Label label = s.label();
-            event.labels.billboard(a.x, a.y, a.z, blocksPerUnit, () -> GuiUx.draw(c -> {
+            event.labels.billboard(a.x, a.y, a.z, blocksPerUnit, WorldLabels.Look.JELLO6, () -> GuiUx.draw(c -> {
                 if (label.kind() == RedstoneParts.Kind.DUST) {
-                    dust(c, label, six);
+                    dust(c, label);
                 } else {
-                    part(c, label, six);
+                    part(c, label);
                 }
             }));
         }
@@ -236,78 +233,63 @@ public class RedstoneLens extends Module {
         if (line != null && !HudState.isHudHidden() && mc.gui.screen() == null) {
             float w = mc.getWindow().getWidth() / unit;
             float h = mc.getWindow().getHeight() / unit;
-            GuiUx.draw(c -> look(c, RedstoneParts.line(line), w / 2.0F, h / 2.0F + 26.0F, six));
+            WorldLabels.paint(WorldLabels.Look.JELLO6,
+                    () -> GuiUx.draw(c -> look(c, RedstoneParts.line(line), w / 2.0F, h / 2.0F + 26.0F)));
         }
     }
 
     // ---- the labels, as the board drew them (sizes in window px) ---------------------------------------------------
+    // Redstone Lens is new since Jello 6, with no Jello 5 design behind it: always the Jello 6 look (user, 2026-12-18).
 
-    /** The strength in a chip centred on the dust: a ring of its colour in Jello 6, a bar under it in Jello 5. */
-    private static void dust(Ui6Canvas c, RedstoneParts.Label label, boolean six) {
-        int colour = RedstoneParts.colour(label.strength());
-        if (six) {
-            Ui6Font font = Ui6Font.get("bodyMedium");
-            c.shadow(-16.0F, -16.0F, 32.0F, 32.0F, 16.0F, new ShadowStyle(0.0F, 1.0F, 6.0F, 0.0F, 0x40000000));
-            c.roundRect(-16.0F, -16.0F, 32.0F, 32.0F, 16.0F, J6_FILL, 2.5F, colour);
-            centred(c, font, label.main(), 0.0F, 0.0F, 16.0F, 0xFFFFFFFF);
-        } else {
-            Ui6Font font = Ui6Font.get("body");
-            c.rect(-15.0F, -16.5F, 30.0F, 30.0F, J5_FILL);
-            c.rect(-15.0F, 13.5F, 30.0F, 3.0F, colour);
-            centred(c, font, label.main(), 0.0F, -1.5F, 17.0F, 0xFFFFFFFF);
-        }
+    /** The strength in a round chip centred on the dust, ringed in its colour. */
+    private static void dust(Ui6Canvas c, RedstoneParts.Label label) {
+        Ui6Font font = Ui6Font.get("bodyMedium");
+        c.shadow(-16.0F, -16.0F, 32.0F, 32.0F, 16.0F, new ShadowStyle(0.0F, 1.0F, 6.0F, 0.0F, 0x40000000));
+        c.roundRect(-16.0F, -16.0F, 32.0F, 32.0F, 16.0F, FILL, 2.5F, RedstoneParts.colour(label.strength()));
+        centred(c, font, label.main(), 0.0F, 0.0F, 16.0F, 0xFFFFFFFF);
     }
 
-    /** The main text and its grey second part in a box standing on the part. */
-    private static void part(Ui6Canvas c, RedstoneParts.Label label, boolean six) {
-        Ui6Font font = Ui6Font.get(six ? "bodyMedium" : "body");
+    /** The main text and its grey second part in a pill standing on the part. */
+    private static void part(Ui6Canvas c, RedstoneParts.Label label) {
+        Ui6Font font = Ui6Font.get("bodyMedium");
         float mainSize = 18.0F;
-        float subSize = six ? 15.0F : 16.0F;
-        float gap = six ? 7.0F : 6.0F;
-        float padX = six ? 13.0F : 11.0F;
-        float padTop = six ? 5.0F : 4.0F;
-        float padBottom = six ? 6.0F : 5.0F;
+        float subSize = 15.0F;
+        float gap = 7.0F;
+        float padX = 13.0F;
+        float padTop = 5.0F;
+        float padBottom = 6.0F;
         String sub = label.sub();
         float mainW = c.textWidth(font, label.main(), mainSize);
         float subW = sub == null ? 0.0F : c.textWidth(font, sub, subSize);
-        float lineH = c.lineHeight(font, mainSize);
         float w = padX * 2.0F + mainW + (sub == null ? 0.0F : gap + subW);
-        float h = padTop + lineH + padBottom;
+        float h = padTop + c.lineHeight(font, mainSize) + padBottom;
         float x = -w / 2.0F;
         float y = -h;
-        if (six) {
-            c.shadow(x, y, w, h, 14.0F, new ShadowStyle(0.0F, 1.0F, 8.0F, 0.0F, 0x40000000));
-            c.roundRect(x, y, w, h, 14.0F, J6_PILL);
-        } else {
-            c.rect(x, y, w, h, J5_FILL);
-        }
+        c.shadow(x, y, w, h, 14.0F, new ShadowStyle(0.0F, 1.0F, 8.0F, 0.0F, 0x40000000));
+        c.roundRect(x, y, w, h, 14.0F, PILL);
         float top = y + padTop;
         c.text(font, label.main(), x + padX, top, mainSize, 0xFFFFFFFF);
         if (sub != null) {
             // on the main text's baseline
             float subTop = top + baseline(c, font, mainSize) - baseline(c, font, subSize);
-            c.text(font, sub, x + padX + mainW + gap, subTop, subSize, six ? J6_GREY : J5_SUB);
+            c.text(font, sub, x + padX + mainW + gap, subTop, subSize, GREY);
         }
     }
 
     /** The line under the crosshair: the part's name, then the rest in grey. */
-    private static void look(Ui6Canvas c, String[] line, float cx, float top, boolean six) {
-        Ui6Font font = Ui6Font.get(six ? "bodyMedium" : "body");
-        float size = six ? 17.0F : 18.0F;
-        float padX = six ? 14.0F : 12.0F;
-        float padY = six ? 6.0F : 5.0F;
+    private static void look(Ui6Canvas c, String[] line, float cx, float top) {
+        Ui6Font font = Ui6Font.get("bodyMedium");
+        float size = 17.0F;
+        float padX = 14.0F;
+        float padY = 6.0F;
         float nameW = c.textWidth(font, line[0], size);
         float restW = c.textWidth(font, line[1], size);
         float w = padX * 2.0F + nameW + restW;
         float h = padY * 2.0F + c.lineHeight(font, size);
         float x = cx - w / 2.0F;
-        if (six) {
-            c.roundRect(x, top, w, h, 12.0F, J6_PILL);
-        } else {
-            c.rect(x, top, w, h, J5_FILL);
-        }
+        c.roundRect(x, top, w, h, 12.0F, PILL);
         c.text(font, line[0], x + padX, top + padY, size, 0xFFFFFFFF);
-        c.text(font, line[1], x + padX + nameW, top + padY, size, six ? J6_GREY : J5_LOOK);
+        c.text(font, line[1], x + padX + nameW, top + padY, size, GREY);
     }
 
     private static void centred(Ui6Canvas c, Ui6Font font, String text, float cx, float cy, float size, int colour) {

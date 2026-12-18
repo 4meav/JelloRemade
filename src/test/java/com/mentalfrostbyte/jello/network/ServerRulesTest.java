@@ -55,6 +55,23 @@ class ServerRulesTest {
         assertTrue(missing.isEmpty(), "Add these to a group in server-rules.json: " + missing);
     }
 
+    /** Jello AI's two rule groups (beta 5): names, not modules; banned where a server bans any automation. */
+    @Test
+    void jelloAiGroups() {
+        assertEquals("G21", book().groupOf.get("JelloAiWalk"));
+        assertEquals("G22", book().groupOf.get("JelloAiMine"));
+        assertEquals("G21", book().groupOf.get("AutoWalk"));
+        assertEquals("G22", book().groupOf.get("Tunneler"));
+        for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
+            assertTrue(on(host, "JelloAiWalk").locks(), host);
+            assertTrue(on(host, "JelloAiMine").locks(), host);
+        }
+        // a server whose rules don't say: unclear, so Jello AI asks once
+        assertEquals(Kind.UNCLEAR, on("play.wynncraft.com", "JelloAiMine").kind());
+        // singleplayer and servers not on file: nothing to say
+        assertNull(book().verdict(null, "JelloAiWalk", DAY));
+    }
+
     @Test
     void hostsMatchSubdomainsOnly() {
         assertNotNull(book().server("mc.hypixel.net"));

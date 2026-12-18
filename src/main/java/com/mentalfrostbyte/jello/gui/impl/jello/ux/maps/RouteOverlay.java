@@ -225,6 +225,12 @@ public final class RouteOverlay {
 
     // ---- world ----
 
+    /** Jello AI draws its own job's path in the world ({@code ai.render.AiWorld}); this line then steps aside. */
+    private static boolean jelloAiDraws() {
+        com.mentalfrostbyte.jello.ai.api.JelloAi ai = com.mentalfrostbyte.jello.ai.api.JelloAi.get();
+        return ai.status().active() && ai.route() != com.mentalfrostbyte.jello.ai.api.RouteView.NONE;
+    }
+
     /** Registers the in-world route (once): an accent line at waist height (above Baritone's own path), fading with distance. */
     public static void registerWorld() {
         if (!worldRegistered) {
@@ -234,7 +240,7 @@ public final class RouteOverlay {
     }
 
     private static void drawInWorld() {
-        if (!UxRender.jello()) {
+        if (!UxRender.jello() || jelloAiDraws()) {
             return;
         }
         Route route = current();

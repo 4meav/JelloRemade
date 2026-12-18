@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5ai",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MinecraftAiKeysMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

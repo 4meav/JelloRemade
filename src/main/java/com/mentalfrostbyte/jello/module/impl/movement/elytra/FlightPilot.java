@@ -115,6 +115,20 @@ public final class FlightPilot {
     }
 
     /** What to do this tick. */
+    /**
+     * Which way it is going this tick: straight to {@link #destX()}/{@link #destZ()}, or round a circle (a spiral climb
+     * beside a cliff, holding for chunks, circling the target or the spot).
+     */
+    public record Course(Shape shape, double centreX, double centreZ, double radius) {
+        static final Course STRAIGHT = new Course(Shape.STRAIGHT, 0.0, 0.0, 0.0);
+
+        public enum Shape {
+            STRAIGHT,
+            SPIRAL,
+            CIRCLE
+        }
+    }
+
     public record Output(float yaw, float pitch, boolean jump, boolean fireRocket) {
     }
 
@@ -148,6 +162,7 @@ public final class FlightPilot {
     private boolean finalLeg;
     private double spiralX;
     private double spiralZ;
+    private Course course = Course.STRAIGHT;
 
     public FlightPilot(Config config, double targetX, double targetZ) {
         this.config = config;
@@ -173,6 +188,15 @@ public final class FlightPilot {
 
     public CruisePlanner.@Nullable Plan plan() {
         return this.plan;
+    }
+
+    public Course course() {
+        return this.course;
+    }
+
+    /** While true, the spot was picked before the ground round the target loaded: a better one may replace it. */
+    public boolean spotProvisional(TerrainView terrain) {
+        return this.spot != null && this.provisional(terrain);
     }
 
     public boolean emergency() {
@@ -220,6 +244,7 @@ public final class FlightPilot {
 
     public Output tick(Input in, TerrainView terrain) {
         this.ticks++;
+        this.course = Course.STRAIGHT;
         if (this.phase == Phase.DONE) {
             return this.release(in);
         }
@@ -370,14 +395,14 @@ public final class FlightPilot {
         // where to head
         float yaw;
         if (this.spiral) {
-            yaw = orbitYaw(in, this.spiralX, this.spiralZ, SPIRAL_RADIUS);
+            yaw = this.circle(Course.Shape.SPIRAL, in, this.spiralX, this.spiralZ, SPIRAL_RADIUS);
             this.lastProgress = this.ticks;
             this.note = Note.CLIMBING;
         } else if (this.phase == Phase.HOLD) {
-            yaw = orbitYaw(in, this.holdX, this.holdZ, HOLD_RADIUS);
+            yaw = this.circle(Course.Shape.CIRCLE, in, this.holdX, this.holdZ, HOLD_RADIUS);
             this.note = Note.WAITING_FOR_CHUNKS;
         } else if (circlingForSpot) {
-            yaw = orbitYaw(in, this.targetX, this.targetZ, HOLD_RADIUS);
+            yaw = this.circle(Course.Shape.CIRCLE, in, this.targetX, this.targetZ, HOLD_RADIUS);
             this.note = this.wideSearch ? Note.NO_GOOD_SPOT : Note.FINDING_SPOT;
         } else {
             yaw = GlideModel.yawTowards(this.destX() - in.x(), this.destZ() - in.z());
@@ -481,7 +506,7 @@ public final class FlightPilot {
         } else if (this.finalLeg || d > circle * 1.5 + 2.0 || in.rocketAttached()) {
             yaw = GlideModel.yawTowards(spot.x() + 0.5 - in.x(), spot.z() + 0.5 - in.z());
         } else {
-            yaw = orbitYaw(in, spot.x() + 0.5, spot.z() + 0.5, circle);
+            yaw = this.circle(Course.Shape.CIRCLE, in, spot.x() + 0.5, spot.z() + 0.5, circle);
         }
         float pitch;
         if (in.rocketAttached()) {
@@ -664,11 +689,18 @@ public final class FlightPilot {
         return Math.max(20.0, 10.0 + 22.0 * speed);
     }
 
-    private double destX() {
+    /** Circles {@code (cx, cz)} (see {@link #orbitYaw}) and says so in {@link #course()}. */
+    private float circle(Course.Shape shape, Input in, double cx, double cz, double radius) {
+        this.course = new Course(shape, cx, cz, radius);
+        return orbitYaw(in, cx, cz, radius);
+    }
+
+    /** Where it heads after any circling: the landing spot once chosen, else the target. */
+    double destX() {
         return this.spot != null ? this.spot.x() + 0.5 : this.targetX;
     }
 
-    private double destZ() {
+    double destZ() {
         return this.spot != null ? this.spot.z() + 0.5 : this.targetZ;
     }
 

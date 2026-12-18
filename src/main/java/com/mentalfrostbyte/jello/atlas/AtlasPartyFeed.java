@@ -51,6 +51,21 @@ public interface AtlasPartyFeed {
                 long expiresAtMillis) {
     }
 
+    /**
+     * A ping with its kind, for feeds that have kinds (Orbit pings).
+     *
+     * @param kind      "go", "danger", "loot", "omw", "help" or "look"
+     * @param label     the kind in words, such as "Danger"
+     * @param title     what the map label says, such as "Danger · Zombie"
+     * @param onTheWay  the members on their way to it (never the player)
+     * @param meOnTheWay whether the player said On my way to it
+     * @param joins     for an On my way, the ping it joins
+     * @param face      the sender's head, or null for a plain one
+     */
+    record LivePing(Ping ping, String kind, String label, String title, int color, List<UUID> onTheWay,
+                    boolean meOnTheWay, @Nullable UUID joins, @Nullable BufferedImage face) {
+    }
+
     /** Whether there is a party to show. When false the Atlas offers only what it has. */
     boolean connected();
 
@@ -63,6 +78,38 @@ public interface AtlasPartyFeed {
 
     /** Pings that have not expired. */
     List<Ping> pings();
+
+    /**
+     * The live pings with their kinds, the player's own first-class too. Empty for a feed with plain pings only: the
+     * Atlas then draws {@link #pings()} as it always has.
+     */
+    default List<LivePing> livePings() {
+        return List.of();
+    }
+
+    /** Pings a place with a kind ({@link LivePing#kind()}). A feed without kinds pings it as {@link #ping}. */
+    default @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension, String kind) {
+        return this.ping(pos, dimension);
+    }
+
+    /** The colour of the player's own pings. */
+    default int pingColor() {
+        return 0xFF3D99F6;
+    }
+
+    /** The game's ping key in words, such as "Z", or null when there is none. */
+    default @Nullable String pingKey() {
+        return null;
+    }
+
+    /** Says the player is on the way to a member's ping, or takes that back when they already said so. */
+    default void onMyWay(UUID id) {
+    }
+
+    /** Takes back all of the player's own pings. */
+    default void clearMine() {
+        this.pings().stream().filter(ping -> ping.by() == null).forEach(ping -> this.undoPing(ping.id()));
+    }
 
     /** Pings a place for the party. Returns the ping, or null when it could not be sent. */
     @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension);

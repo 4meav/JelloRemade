@@ -1,6 +1,6 @@
 {
  "format": 1,
- "revision": 3,
+ "revision": 4,
  "checked": "2026-12-16",
  "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. versionMods: what its rules say about multi-version mods (ViaFabricPlus). Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
@@ -138,8 +138,7 @@
     "TimeChanger",
     "MinimalBobbing",
     "Ambience",
-    "EntityToggles",
-    "EntityCulling"
+    "EntityToggles"
    ]
   },
   "G13": {
@@ -264,10 +263,36 @@
     "UhcOverlay"
    ]
   },
+  "G21": {
+   "name": "Bots and auto walking",
+   "modules": [
+    "JelloAiWalk",
+    "AutoWalk",
+    "TreeBot",
+    "AutoFarm",
+    "HighwayBuilder",
+    "SchematicBuilder"
+   ]
+  },
+  "G22": {
+   "name": "Auto mining",
+   "modules": [
+    "JelloAiMine",
+    "InfinityMiner",
+    "Tunneler",
+    "Excavator"
+   ]
+  },
   "G23": {
    "name": "Inventory input helpers",
    "modules": [
     "QuickMove"
+   ]
+  },
+  "G24": {
+   "name": "Performance",
+   "modules": [
+    "EntityCulling"
    ]
   }
  },
@@ -371,9 +396,21 @@
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     },
+    "G21": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
+    },
     "G23": {
      "v": "banned",
      "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -636,9 +673,21 @@
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     },
+    "G21": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
+    },
     "G23": {
      "v": "banned",
      "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -935,6 +984,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is on the allowed list"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1045,6 +1098,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay mod is listed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1205,6 +1262,10 @@
     "G18": {
      "v": "unclear",
      "why": "Only the general unfair-advantage rule"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {},
@@ -1302,6 +1363,10 @@
     "G18": {
      "v": "allowed",
      "why": "No combat advantage"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1462,6 +1527,10 @@
     "G23": {
      "v": "allowed",
      "why": "Anarchy: no rules on clients or mods"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1574,6 +1643,10 @@
     "G18": {
      "v": "unclear",
      "why": "Not named; unfair-advantage test"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1714,6 +1787,10 @@
     "G18": {
      "v": "unclear",
      "why": "Not named"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -1854,6 +1931,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is named"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2010,6 +2091,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is allowed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2134,6 +2219,10 @@
     "G18": {
      "v": "allowed",
      "why": "Replay Mod is listed"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2287,9 +2376,21 @@
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     },
+    "G21": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
+    },
     "G23": {
      "v": "unclear",
      "why": "Inventory tweaks are not named; it only speeds up clicks you make"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {
@@ -2495,6 +2596,10 @@
     "G18": {
      "v": "unclear",
      "why": "No mod list; player servers decide"
+    },
+    "G24": {
+     "v": "allowed",
+     "why": "Performance only: it skips drawing what walls already hide"
     }
    },
    "modules": {},

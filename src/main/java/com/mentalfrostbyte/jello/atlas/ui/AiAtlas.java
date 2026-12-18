@@ -1,0 +1,347 @@
+package com.mentalfrostbyte.jello.atlas.ui;
+
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.render.AiHudWords;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * Jello AI on the Atlas (beta 5, boards 16 and 17). Right-clicking the map opens Jello AI's menu and its Go to panel,
+ * which plans a path to the spot in the background; "Mine an area here…" opens the Area panel, where a drag on the map
+ * picks the box. The map shows the path Jello AI plans or walks and the box ({@link AiAtlasMap}), and the strip at the
+ * bottom of the side column shows the preview or the running job. The Atlas calls in at four places: {@link #menu} and
+ * {@link #map} from MapPane, {@link #view} and the strip ({@link #owns}, {@link #strip}) from AtlasScreen.
+ */
+final class AiAtlas {
+    /** The strip's room at the bottom of the side column: the card and its margins. */
+    static final float STRIP = 128;
+
+    private static final Map<AtlasScreen, State> STATES = new WeakHashMap<>();
+
+    private static final class State {
+        @Nullable View view;
+        AtlasScreen.Board over = AtlasScreen.Board.HOME;
+        float shown;
+        @Nullable Strip last;
+    }
+
+    /** What the strip shows: a preview (Go, Clear, Hub) or the running job (pause, Stop). */
+    private record Strip(boolean job, String chip, String corner, String title, String value, float fraction, int color,
+                         String foot, boolean ready, boolean paused) {
+    }
+
+    private AiAtlas() {
+    }
+
+    private static State state(AtlasScreen screen) {
+        return STATES.computeIfAbsent(screen, s -> new State());
+    }
+
+    /** Jello AI is there to ask: an engine is in, and the map shows the player's dimension. */
+    static boolean usable(AtlasScreen screen) {
+        return JelloAi.get().available() && Minecraft.getInstance().player != null && screen.dim.equals(screen.playerDim());
+    }
+
+    // ------------------------------------------------------------------------------------------------ panels
+
+    /** AtlasScreen's board: the Jello AI panel open over the current board, or null. Another board closes it. */
+    static @Nullable View view(AtlasScreen screen) {
+        State st = STATES.get(screen);
+        if (st == null || st.view == null) {
+            return null;
+        }
+
+        if (screen.board() != st.over) {
+            leave(screen);
+            return null;
+        }
+
+        return st.view;
+    }
+
+    static @Nullable View current(AtlasScreen screen) {
+        State st = STATES.get(screen);
+        return st == null ? null : st.view;
+    }
+
+    static void open(AtlasScreen screen, View view) {
+        State st = state(screen);
+        st.view = view;
+        st.over = screen.board();
+        screen.closeMenu();
+        view.opened();
+    }
+
+    /** Back to the Atlas board the panel opened over; the Go to panel's preview ends unless it was sent off. */
+    static void leave(AtlasScreen screen) {
+        State st = STATES.get(screen);
+        if (st != null && st.view != null) {
+            View view = st.view;
+            st.view = null;
+            if (view instanceof AiGoToView go) {
+                go.closed();
+            }
+        }
+    }
+
+    /** The Go to panel's preview went on as a job, into the queue or into the world: close the panel, keep it. */
+    static void sentOff(AtlasScreen screen) {
+        if (current(screen) instanceof AiGoToView go) {
+            go.keep();
+            leave(screen);
+        }
+    }
+
+    /** MapPane's right-click: Jello AI's menu and Go to panel for the spot; false leaves the Atlas's own menu. */
+    static boolean menu(AtlasScreen screen, MapPane map, float px, float py) {
+        if (!usable(screen)) {
+            return false;
+        }
+
+        AiGoToView go = current(screen) instanceof AiGoToView open ? open : null;
+        if (go == null) {
+            leave(screen);
+            go = new AiGoToView(screen);
+            open(screen, go);
+        }
+
+        go.pin(map.blockAt(px, py), px, py);
+        return true;
+    }
+
+    /** MapPane's route layer: Jello AI's path, its marks and the Area panel's box. */
+    static void map(Paint p, MapPane map, AtlasScreen screen, MapPane.Options options, float x, float y, float w, float h) {
+        if (options.route) {
+            AiAtlasMap.draw(p, map, screen, x, y, w, h);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ strip
+
+    /** Whether Jello AI's strip takes the goto strip's place this frame (it has a preview or a job, or is sliding away). */
+    static boolean owns(AtlasScreen screen) {
+        State st = state(screen);
+        Strip now = JelloAi.get().available() ? content() : null;
+        if (now != null) {
+            st.last = now;
+        }
+
+        st.shown = screen.anim.appear("ai-strip", 0, now != null, Spring.SNAPPY);
+        return st.last != null && st.shown > 0.001F;
+    }
+
+    /** The strip as a card at the bottom of the side column; returns the height it takes from the column. */
+    static float strip(AtlasScreen screen, Paint p, float x, float bottom, float w) {
+        State st = state(screen);
+        Strip s = st.last;
+        if (s == null) {
+            return 0;
+        }
+
+        float top = bottom - STRIP * st.shown;
+        float cx = x + 13;
+        float cw = w - 26;
+        float cy = top + 14;
+        p.push();
+        p.clip(x, top, w, bottom - top);
+        p.shadow(cx, cy, cw, 100, 14, Style.Elevation.CARD);
+        p.round(cx, cy, cw, 100, 14, Style.card());
+
+        float chipW = p.textWidth(s.chip(), 11, Paint.Weight.MEDIUM) + 27;
+        int text = s.color() == Style.accent() ? Style.accentText() : s.color();
+        p.round(cx + 12, cy + 9, chipW, 20, 10, Ui6Color.withAlpha(s.color(), 0.12F));
+        p.circle(cx + 22, cy + 19, 3, s.color());
+        p.mid(s.chip(), cx + 29, cy + 19, 11, text, Paint.Weight.MEDIUM);
+        p.mid(s.corner(), cx + cw - 12, cy + 19, 11, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        float valueW = p.textWidth(s.value(), 13, Paint.Weight.LIGHT);
+        p.mid(p.fit(s.title(), 16, Paint.Weight.LIGHT, cw - 36 - valueW), cx + 12, cy + 42, 16, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(s.value(), cx + cw - 12, cy + 42, 13, Style.ink(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+
+        JelloAi ai = JelloAi.get();
+        Widgets kit = screen.widgets;
+        if (s.job()) {
+            p.round(cx + 12, cy + 56, cw - 24, 3, 1.5F, Style.wash(0.1F));
+            if (s.fraction() > 0) {
+                float f = kit.ease("ai-strip", "progress", Math.min(1, s.fraction()));
+                p.round(cx + 12, cy + 56, Math.max(3, (cw - 24) * f), 3, 1.5F, s.color());
+            }
+
+            float stopX = cx + cw - 12 - 44;
+            kit.tinted(p, "ai-strip-stop", stopX, cy + 67, 44, 22, null, t("ai.atlas.stop", "Stop"), Style.danger(0.12F), Style.danger(),
+                    ai::stop);
+            float pauseX = stopX - 8 - 11;
+            boolean hover = screen.hits.hover("ai-strip-pause");
+            p.circle(pauseX, cy + 78, 11, Style.wash(hover ? 0.12F : 0.07F));
+            p.icon(s.paused() ? "play" : "pause", pauseX - 6, cy + 72, 12, Style.ink(), 2);
+            screen.hits.add("ai-strip-pause", pauseX - 11, cy + 67, 22, 22).click(ai::togglePause);
+            p.mid(p.fit(s.foot(), 11, Paint.Weight.LIGHT, pauseX - 11 - 8 - cx - 12), cx + 12, cy + 78, 11, Style.ink3(), Paint.Weight.LIGHT);
+        } else {
+            float at = cx + 12;
+            if (s.ready()) {
+                kit.tinted(p, "ai-strip-go", at, cy + 64, 52, 24, "arrow", t("ai.atlas.go", "Go"), Style.accent(), Style.onAccent(), () -> {
+                    if (AiActions.handle(ai::goPreview)) {
+                        sentOff(screen);
+                    }
+                });
+                at += 60;
+            }
+
+            kit.tinted(p, "ai-strip-clear", at, cy + 64, 52, 24, null, t("ai.atlas.clear", "Clear"), Style.wash(0.07F), Style.ink(), () -> {
+                ai.cancelPreview();
+                if (current(screen) instanceof AiGoToView) {
+                    leave(screen);
+                }
+            });
+            kit.tinted(p, "ai-strip-hub", cx + cw - 12 - 56, cy + 64, 56, 24, null, t("ai.atlas.hub", "Hub »"), Style.wash(0.07F),
+                    Style.ink(), AiScreens::openHub);
+        }
+
+        p.pop();
+        return STRIP * st.shown;
+    }
+
+    /** What the strip says now: the preview first (the panel or the world is showing it), else the running job. */
+    private static @Nullable Strip content() {
+        JelloAi ai = JelloAi.get();
+        RouteView preview = ai.previewRoute();
+        if (preview.state() != RouteView.State.NONE) {
+            String chip = t("ai.atlas.chip_preview", "Jello AI · preview");
+            return switch (preview.state()) {
+                case PLANNING -> new Strip(false, chip, "", t("ai.atlas.planning", "Planning the path…"), "", -1, Style.accent(), "", false,
+                        false);
+                case FAILED -> new Strip(false, chip, "", t("ai.atlas.no_path", "No path there"), "", -1, Style.danger(), "", false, false);
+                default -> new Strip(false, chip,
+                        preview.planMillis() >= 0 ? t("ai.atlas.planned_in", "Planned in {0} s",
+                                String.format(Locale.ROOT, "%.2f", preview.planMillis() / 1000.0)) : "",
+                        t("ai.atlas.ready", "Ready to go"), join(AiWords.distance(preview.distance()), AiWords.eta(preview.etaTicks())), -1,
+                        Style.accent(), "", true, false);
+            };
+        }
+
+        AiStatus s = ai.status();
+        JobSpec job = s.job();
+        if (!s.active() || job == null) {
+            return null;
+        }
+
+        int color = switch (s.phase()) {
+            case PAUSED, SAFETY_STOP -> Style.warning();
+            case STUCK -> Style.danger();
+            default -> Style.accent();
+        };
+        int queued = ai.queue().size();
+        String corner = queued > 0 ? t("ai.atlas.job_of", "Job 1 of {0}", queued + 1) : "";
+        String value;
+        String foot;
+        AiStatus.Mining m = s.mining();
+        if (m != null) {
+            value = AiWords.num(m.gained()) + (m.wanted() > 0 ? " / " + AiWords.num(m.wanted()) : "");
+            String how = job instanceof JobSpec.Mine mine ? AiWords.pattern(mine.pattern()) : AiWords.jobName(job);
+            foot = join(how, "Y " + AiWords.num(m.y()), AiWords.clock(System.currentTimeMillis() - s.startedAtMs()));
+        } else {
+            value = s.distanceLeft() >= 0 ? AiWords.distance(s.distanceLeft()) : "";
+            foot = join(AiWords.step(s.stepKind(), s.step(), s.steps()),
+                    s.etaTicks() >= 0 ? t("ai.atlas.left", "{0} left", AiWords.eta(s.etaTicks())) : "");
+        }
+
+        return new Strip(true, t("ai.atlas.chip_job", "Jello AI · {0}", AiWords.phase(s).toLowerCase(Locale.ROOT)), corner,
+                AiWords.jobTitle(job), value, AiHudWords.fraction(s, job, ai.route()), color, foot, false,
+                s.phase() == AiStatus.Phase.PAUSED);
+    }
+
+    // ------------------------------------------------------------------------------------------------ shared pieces
+
+    /** A label on the map: a light pill with dark text ("You", "Bridge", "Not loaded yet"). */
+    static void tag(Paint p, String text, float cx, float cy) {
+        float w = tagWidth(p, text);
+        p.shadow(cx - w / 2, cy - 11, w, 22, 11, Style.Elevation.CARD);
+        p.round(cx - w / 2, cy - 11, w, 22, 11, Style.card(0.96F));
+        p.mid(text, cx, cy, 12, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+    }
+
+    /**
+     * The width a kit segmented control needs so no label is cut: its widest label at the style's control size (Jello 5's
+     * is bigger), at least {@code min}.
+     */
+    static float segmentedWidth(String[] labels, float h, float min) {
+        float size = com.mentalfrostbyte.jello.ui6.Ui6Tokens.type("control").size() - (h >= 30.0F ? 0.0F : 1.0F);
+        float widest = 0;
+        for (String label : labels) {
+            widest = Math.max(widest, com.mentalfrostbyte.jello.ui6.widgets.Ui6Context.medium().width(label, size));
+        }
+        return Math.max(min, (widest + 16.0F) * labels.length + 4.0F);
+    }
+
+    static float tagWidth(Paint p, String text) {
+        return p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
+    }
+
+    /** A filled label on the map ("0:52", the box's size). */
+    static void chip(Paint p, String text, float cx, float cy, int fill, int color) {
+        float w = p.textWidth(text, 11, Paint.Weight.MEDIUM) + 16;
+        p.shadow(cx - w / 2, cy - 10, w, 20, 10, Style.Elevation.CARD);
+        p.round(cx - w / 2, cy - 10, w, 20, 10, fill);
+        p.mid(text, cx, cy, 11, color, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+    }
+
+    /** The pill at the top left of the map: an icon, what is going on, and the rest in grey (boards 16 and 17). */
+    static void hint(AtlasScreen screen, Paint p, float left, float top, String icon, String bold, String rest) {
+        float bw = p.textWidth(bold, 13, Paint.Weight.MEDIUM);
+        float rw = p.textWidth(rest, 13, Paint.Weight.LIGHT);
+        screen.widgets.pill(p, left, top, 36 + bw + 6 + rw + 14, 28);
+        p.icon(icon, left + 13, top + 7, 14, Style.accent(), 2);
+        p.mid(bold, left + 36, top + 14, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(rest, left + 36 + bw + 6, top + 14, 13, Style.ink2(), Paint.Weight.LIGHT);
+    }
+
+    /** {@code text} in lines no wider than {@code width}. */
+    static List<String> wrap(Paint p, String text, float size, Paint.Weight weight, float width) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : text.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && p.textWidth(next, size, weight) > width) {
+                lines.add(line);
+                line = word;
+            } else {
+                line = next;
+            }
+        }
+
+        if (!line.isEmpty()) {
+            lines.add(line);
+        }
+
+        return lines;
+    }
+
+    static String join(String... parts) {
+        StringBuilder out = new StringBuilder();
+        for (String part : parts) {
+            if (part != null && !part.isEmpty()) {
+                out.append(out.isEmpty() ? "" : " · ").append(part);
+            }
+        }
+
+        return out.toString();
+    }
+
+    static String t(String key, String english, Object... args) {
+        return AiWords.t(key, english, args);
+    }
+}

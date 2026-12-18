@@ -287,6 +287,17 @@ public final class SpotlightSearch {
                 }
             }
         }
+        // B5-AI: Jello AI's answer to a phrase ("mine 32 diamonds", "go home"), above the ranked results
+        List<PaletteItem> ai = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.answer(typed);
+        if (!ai.isEmpty()) {
+            this.header(PaletteItem.Kind.ACTION, "JELLO AI");
+            ai.forEach(item -> this.item(item, 0, NONE));
+            for (com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.Section section
+                    : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.related(typed, all)) {
+                this.header(section.kind(), section.kind().header);
+                section.items().forEach(item -> this.item(item, 0, NONE));
+            }
+        }
         List<PaletteItem> typedRows = PaletteIndex.typed(typed);
         for (PaletteItem item : typedRows) {
             this.header(item.kind, item.header != null ? item.header : item.kind.header);
@@ -369,7 +380,7 @@ public final class SpotlightSearch {
         if (quick != null) {
             this.header(PaletteItem.Kind.QUICK, "ALSO TRY");
             this.chips(quick.tries());
-        } else if (order.isEmpty() && typedRows.isEmpty()) {
+        } else if (order.isEmpty() && ai.isEmpty() && typedRows.isEmpty()) { // B5-AI: Jello AI's answer is a result
             this.nothing(typed, all);
         }
     }
