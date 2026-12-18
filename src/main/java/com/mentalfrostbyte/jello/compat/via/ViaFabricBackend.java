@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Talks to ViaFabric (with ViaBackwards for older servers) through reflection, so Jello has no dependency on it.
+ * Talks to ViaFabric (ViaVersion joins older servers, ViaBackwards newer ones) through reflection, so Jello has no dependency on it.
  * ViaFabric only translates packets: unlike ViaFabricPlus it does not emulate an old version's movement, so
  * {@link ViaCompat#emulatedVersion()} stays native with it.
  * <p><b>Assumed names</b> (ViaFabric 0.4.22+203-26.x, ViaVersion 5.13, read 2026-12-17); a missing optional one only
@@ -39,7 +39,7 @@ import java.util.Set;
  *   and static {@code getProtocol(int)} required; {@code getVersionType()} and static {@code getProtocols()}
  *   optional.</li>
  *   <li>{@code com.viaversion.fabric.common.util.ProtocolUtils.isSupportedClientSide(ProtocolVersion)}: which versions
- *   the installed translators reach (older ones need ViaBackwards). Optional: without it every version is listed.</li>
+ *   the installed translators reach (newer ones need ViaBackwards). Optional: without it every version is listed.</li>
  *   <li>{@code com.viaversion.fabric.common.AddressParser.parse(String).protocol()}: a version pinned in a server's
  *   address ({@code example.com._v1_8.viafabric}). Optional.</li>
  *   <li>{@code com.viaversion.viaversion.api.Via.getManager().getConnectionManager().getConnections()}, each

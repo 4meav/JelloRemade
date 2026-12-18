@@ -1,0 +1,145 @@
+# Jello Launcher on Windows, macOS and Linux.
+#
+# Every push and pull request that touches the launcher: the tests on all three systems, and the Mac and Linux
+# release files (dmg, zip, AppImage, tar.gz) as artifacts, plus Linux screenshots of a few screens. No secrets.
+#
+# A release: run this workflow by hand with the version (Actions > launcher > Run workflow, or
+# `gh workflow run launcher.yml --ref <branch> -f version=6.0.0-beta.5`); then make-release.ps1 -WithCi takes its
+# Mac and Linux files. Windows stays built by make-release.ps1 on the release PC.
+#
+# The Mac build is signed ad hoc (no Developer ID): the first start needs right-click > Open.
+name: launcher
+
+on:
+  push:
+    paths: ['launcher/**', '.github/workflows/launcher.yml']
+  pull_request:
+    paths: ['launcher/**', '.github/workflows/launcher.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Launcher version, like 6.0.0-beta.5 (empty: a test build)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  # tests never touch the Keychain / Secret Service item a real launcher uses
+  JELLO_SECRETS_SERVICE: Jello Launcher CI
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            launcher/target
+          key: windows-${{ hashFiles('launcher/Cargo.lock') }}
+      - name: Tests
+        working-directory: launcher
+        run: cargo test --workspace --locked
+
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            launcher/target
+          key: mac-${{ hashFiles('launcher/Cargo.lock') }}
+      - name: Tests
+        working-directory: launcher
+        run: cargo test --workspace --locked
+      - name: Jello.app, dmg and zip
+        working-directory: launcher
+        run: release/package-mac.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jello-launcher-macos
+          path: launcher/release/out/
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    # Debian 11 (glibc 2.31): the program then runs on Ubuntu 20.04+, Fedora, Arch and SteamOS
+    container: debian:11
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config curl ca-certificates git squashfs-tools
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            launcher/target
+          key: linux-${{ hashFiles('launcher/Cargo.lock') }}
+      - name: Tests
+        working-directory: launcher
+        run: cargo test --workspace --locked
+      - name: AppImage and tar.gz
+        working-directory: launcher
+        env:
+          # set the repository variable after checking the runtime once; then any other file stops the build
+          APPIMAGE_RUNTIME_SHA256: ${{ vars.APPIMAGE_RUNTIME_SHA256 }}
+        run: release/package-linux.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jello-launcher-linux
+          path: launcher/release/out/
+          if-no-files-found: error
+
+  linux-screens:
+    # the Debian 11 build on a newer system, drawing with Mesa's software Vulkan (no window, no GPU)
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jello-launcher-linux
+          path: dist
+      - name: Mesa
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - name: Screens
+        run: |
+          tar -xzf dist/*.tar.gz
+          bin="$(ls -d jello-launcher-*-linux-x86_64)/jello-launcher"
+          mkdir shots
+          for platform in linux mac; do
+            for screen in home settings updates mods; do
+              "$bin" --snapshot "$screen" "shots/$screen-$platform.png" --platform "$platform"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jello-launcher-linux-screens
+          path: shots/
+          if-no-files-found: error

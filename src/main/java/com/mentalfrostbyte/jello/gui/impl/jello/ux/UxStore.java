@@ -24,7 +24,7 @@ import java.util.Set;
 /**
  * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
  * version whose changelog was last seen, the
- * Spotlight pins and recent results, the last status of the servers that were pinged, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
+ * mode kept by "Remember my choice" on the mode-select screen, the Spotlight pins and recent results, the last status of the servers that were pinged, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
  */
 public final class UxStore {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -35,6 +35,10 @@ public final class UxStore {
     private static String welcomeInstall;
     /** The client version whose changelog was last seen; null before any. */
     private static String changelogSeen;
+    /** The mode "Remember my choice" kept ({@code ClientMode} name), started without asking; null asks every start. */
+    private static String rememberedMode;
+    /** The mode picked last time on the mode-select screen ({@code ClientMode} name), remembered or not; null before any. */
+    private static String lastMode;
     private static boolean pillTotems = true;
     private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
@@ -71,6 +75,8 @@ public final class UxStore {
                 welcomeSeen = json.has("welcomeSeen") && json.get("welcomeSeen").getAsBoolean();
                 welcomeInstall = json.has("welcomeInstall") ? json.get("welcomeInstall").getAsString() : null;
                 changelogSeen = json.has("changelogSeen") ? json.get("changelogSeen").getAsString() : null;
+                rememberedMode = json.has("rememberedMode") ? json.get("rememberedMode").getAsString() : null;
+                lastMode = json.has("lastMode") ? json.get("lastMode").getAsString() : null;
                 pillTotems = !json.has("pillTotems") || json.get("pillTotems").getAsBoolean();
                 pillToggles = !json.has("pillToggles") || json.get("pillToggles").getAsBoolean();
                 if (json.has("pins") && json.get("pins").isJsonArray()) {
@@ -104,6 +110,12 @@ public final class UxStore {
         }
         if (changelogSeen != null) {
             json.addProperty("changelogSeen", changelogSeen);
+        }
+        if (rememberedMode != null) {
+            json.addProperty("rememberedMode", rememberedMode);
+        }
+        if (lastMode != null) {
+            json.addProperty("lastMode", lastMode);
         }
         json.addProperty("pillTotems", pillTotems);
         json.addProperty("pillToggles", pillToggles);
@@ -157,6 +169,37 @@ public final class UxStore {
     public static void setChangelogSeen(String version) {
         load();
         changelogSeen = version;
+        save();
+    }
+
+    /** The mode "Remember my choice" kept (a {@code ClientMode} name), or null when the screen asks every start. */
+    public static String rememberedMode() {
+        load();
+        return rememberedMode;
+    }
+
+    /** {@code mode} null forgets it. */
+    public static void setRememberedMode(String mode) {
+        load();
+        if (java.util.Objects.equals(rememberedMode, mode)) {
+            return;
+        }
+        rememberedMode = mode;
+        save();
+    }
+
+    /** The mode picked last time (a {@code ClientMode} name), or null before the first pick. */
+    public static String lastMode() {
+        load();
+        return lastMode;
+    }
+
+    public static void setLastMode(String mode) {
+        load();
+        if (java.util.Objects.equals(lastMode, mode)) {
+            return;
+        }
+        lastMode = mode;
         save();
     }
 

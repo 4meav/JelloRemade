@@ -34,6 +34,14 @@ public class Notification {
     public int drawnX, drawnY, drawnW, drawnH;
     /** Elapsed time the clock is held at while hovered, or -1. */
     public long heldAt = -1L;
+    /** A mark drawn at the toast's right (the Spotify icon beside Spotify content), or null. */
+    public Badge badge;
+
+    /** Draws a small mark centred on (cx, cy), {@code size} across. */
+    @FunctionalInterface
+    public interface Badge {
+        void paint(com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas c, float cx, float cy, float size, float alpha);
+    }
 
     public Notification(String title, String desc, int showTime, Texture icon) {
         this.title = title;

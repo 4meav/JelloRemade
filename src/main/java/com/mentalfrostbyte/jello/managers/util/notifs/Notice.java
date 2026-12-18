@@ -36,6 +36,8 @@ public final class Notice {
     public boolean pillShowsItself;
     /** What a click on the toast opens (chat open), or null. */
     public @Nullable Runnable onClick;
+    /** A mark drawn at the toast's right (the Spotify icon beside Spotify content), or null. */
+    public Notification.@Nullable Badge badge;
 
     private Notice(NoticeKind kind, String title, @Nullable String detail) {
         this.kind = kind;

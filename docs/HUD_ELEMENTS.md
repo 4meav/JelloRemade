@@ -14,6 +14,7 @@ view in Render). Its element registers with M6's `HudRegistry`, so the HUD edito
 | Spawn-proofing view | `SpawnProofing` | `jello.spawn-proofing` (the chip) | in the world, chip above the hotbar | Jello and Legit (Legit-safe) |
 | Crystal HUD (crystals, obsidian, totems, target, crystal modules) | `AutoCrystal` ("Crystal HUD") | `jello.crystal-hud` | top left, under the watermark | Jello only, **not Legit-safe** |
 | Allowed-here tag ("Surround · allowed on ...") | `Surround` | `jello.legit-allowed` | top centre | Legit only, while an allowed Jello-only module runs |
+| Portal Linker card (where a nether portal leads, which of your portals catches you, Atlas mini map; board 03, beta 5) | `PortalLinker` | `jello.portal-linker` | under the crosshair, while you stand in or near a portal | Jello and Legit (Legit-safe, server-rules G2) |
 
 ## Family rules
 
