@@ -19,7 +19,9 @@ public record Permission(Value value, @Nullable String server, @Nullable String 
         /** Go to, follow, explore (G21). */
         WALK,
         /** Mine and area (G22). */
-        MINE
+        MINE,
+        /** Farm (b5-ai-ux's "Auto farming" group, name {@code JelloAiFarm}). */
+        FARM
     }
 
     public enum Value {

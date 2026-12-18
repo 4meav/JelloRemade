@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai;
 
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
@@ -82,6 +83,26 @@ class AiWordsTest {
         JobSpec.Area area = new JobSpec.Area(new BlockPos(100, 60, -200), new BlockPos(112, 49, -188), JobSpec.AreaOrder.LAYERS,
                 JobSpec.Keep.ORES, true, true, MineRules.DEFAULTS, "13 × 12 × 13");
         assertEquals("13 × 12 × 13 · 2,028 blocks", AiWords.jobDetail(area));
+    }
+
+    @Test
+    void aFlyJobOnTheGroundSaysWhereItWalks() {
+        JobSpec.Fly home = new JobSpec.Fly(new BlockPos(1200, 70, -400), net.minecraft.world.level.Level.OVERWORLD, true, "Home",
+                com.mentalfrostbyte.jello.ai.api.ElytraFlight.TakeOff.HIGH_SPOT_FIRST);
+        RouteView rest = route(new BlockPos(1197, 70, -396));
+        RouteView spot = route(new BlockPos(12, 80, 30));
+        assertEquals("Flying to Home", AiWords.jobTitle(home, rest, true));
+        assertEquals("Walking to Home", AiWords.jobTitle(home, rest, false));
+        assertEquals("Walking to the take-off spot", AiWords.jobTitle(home, spot, false));
+        assertEquals("Flying to Home", AiWords.jobTitle(home, RouteView.NONE, false));
+        assertEquals("Flying to Home", AiWords.jobTitle(home, null, false));
+        JobSpec.GoTo village = JobSpec.GoTo.near(new BlockPos(412, 64, -180), net.minecraft.world.level.Level.OVERWORLD, "Village");
+        assertEquals(AiWords.jobTitle(village), AiWords.jobTitle(village, rest, false));
+    }
+
+    private static RouteView route(BlockPos goal) {
+        return new RouteView(RouteView.State.READY, null, List.of(BlockPos.ZERO, goal), List.of(), 0, List.of(), List.of(), goal,
+                List.of(), List.of(), null, List.of(), 0, 0, 0, 0, false, false, 0, null, null);
     }
 
     private static long ms(LocalDateTime at) {
