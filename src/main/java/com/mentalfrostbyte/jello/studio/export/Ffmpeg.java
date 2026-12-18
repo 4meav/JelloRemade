@@ -24,9 +24,9 @@ public final class Ffmpeg {
 				return Files.isRegularFile(path) ? path : null;
 			}
 			String search = System.getenv("PATH");
-			if (search == null) {
-				return null;
-			}
+			// a Mac game started from the Dock gets no Homebrew folders in PATH, so look there too
+			String homebrew = File.pathSeparator + "/opt/homebrew/bin" + File.pathSeparator + "/usr/local/bin";
+			search = (search == null ? "" : search) + (System.getProperty("os.name", "").startsWith("Mac") ? homebrew : "");
 			for (String entry : search.split(File.pathSeparator)) {
 				if (entry.isBlank()) {
 					continue;

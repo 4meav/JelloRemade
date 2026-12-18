@@ -115,6 +115,7 @@ public class NotificationManager extends Manager {
         if (route == NoticeKind.Route.TOAST) {
             Notification toast = new Notification(notice.title, notice.detail, notice.toastMs, notice.icon);
             toast.onClick = notice.onClick;
+            toast.badge = notice.badge;
             this.show(toast);
         } else if (route == NoticeKind.Route.PILL && !notice.pillShowsItself && UxRender.jello()) {
             long now = SigmaClock.millis();
@@ -194,6 +195,7 @@ public class NotificationManager extends Manager {
                 shown.lastSendAt = now;
                 shown.desc = notification.desc;
                 shown.icon = notification.icon;
+                shown.badge = notification.badge;
                 if (notification.onClick != null) {
                     shown.onClick = notification.onClick;
                 }
@@ -329,8 +331,11 @@ public class NotificationManager extends Manager {
         c.rect(x, y + HEIGHT - 1, WIDTH, 1, edge);
         c.rect(x, y + 1, 1, HEIGHT - 2, edge);
         c.rect(x + WIDTH - 1, y + 1, 1, HEIGHT - 2, edge);
+        if (notif.badge != null) {
+            notif.badge.paint(c, x + WIDTH - PADDING - 12, y + HEIGHT / 2.0F, 22, alpha);
+        }
         c.push();
-        c.clip(x, y, WIDTH - PADDING, HEIGHT);
+        c.clip(x, y, WIDTH - PADDING - (notif.badge != null ? 32 : 0), HEIGHT);
         Ui6Font font = HudLook.text();
         float textX = x + HEIGHT + PADDING - 2;
         c.text(font, notif.title, textX, y + PADDING, 20, white);
