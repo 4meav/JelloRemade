@@ -53,7 +53,8 @@
 		{ "config": "sigma.j6icons.mixins.json", "environment": "client" },
 		{ "config": "sigma.j5hud.mixins.json", "environment": "client" },
 		{ "config": "sigma.b5hud.mixins.json", "environment": "client" },
-		{ "config": "sigma.b5screens.mixins.json", "environment": "client" }
+		{ "config": "sigma.b5screens.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5chat.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {

@@ -31,6 +31,10 @@ public final class ChatMutes {
     private ChatMutes() {
     }
 
+    public static boolean none() {
+        return names().isEmpty();
+    }
+
     public static boolean isMuted(String name) {
         return !name.isEmpty() && names().contains(name.toLowerCase(Locale.ROOT));
     }
@@ -43,6 +47,7 @@ public final class ChatMutes {
             names().add(key);
         }
         save();
+        ChatTabs.refresh();
         return muted;
     }
 

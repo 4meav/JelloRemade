@@ -227,7 +227,9 @@
     "CompactHearts",
     "LowHealth",
     "Captions",
-    "PlayerMenu"
+    "PlayerMenu",
+    "ChatTabs",
+    "CoordGuard"
    ]
   },
   "G18": {
