@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai;
 
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
@@ -165,6 +166,7 @@ public final class AiWords {
             case JobSpec.Mine m -> t("ai.job.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
+            case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
         };
     }
 
@@ -179,6 +181,7 @@ public final class AiWords {
             case JobSpec.Mine m -> t("ai.name.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
+            case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
         };
     }
 
@@ -194,6 +197,9 @@ public final class AiWords {
             case JobSpec.Mine m -> mineHow(m);
             case JobSpec.Area a -> t("ai.detail.area", "{0} × {1} × {2} · {3} blocks", a.sizeX(), a.sizeY(), a.sizeZ(), num(a.volume()));
             case JobSpec.Stash s -> dimension(s.place().dimension()) + " · " + coords(s.place().pos());
+            case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
+                    + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
+                    ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
         };
     }
 
@@ -232,6 +238,7 @@ public final class AiWords {
             case JobSpec.Mine m -> m.blocks().isEmpty() ? "minecraft:iron_pickaxe" : m.blocks().getFirst();
             case JobSpec.Area a -> "minecraft:diamond_shovel";
             case JobSpec.Stash s -> "minecraft:chest";
+            case JobSpec.Fly f -> "minecraft:elytra";
         };
     }
 
@@ -262,6 +269,7 @@ public final class AiWords {
             case RUNNING -> isMining(status.job()) ? t("ai.phase.mining", "Mining")
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
+                    : status.job() instanceof JobSpec.Fly && ElytraFlight.get().flying() ? t("ai.phase.flying", "Flying")
                     : t("ai.phase.walking", "Walking");
             case PAUSED -> t("ai.phase.paused", "Paused");
             case SAFETY_STOP -> t("ai.phase.safety", "Safety stop");
@@ -390,6 +398,7 @@ public final class AiWords {
                 case JobSpec.Mine m -> t("ai.done.mine", "{0} mined", m.label());
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
+                case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
             };
         }
 

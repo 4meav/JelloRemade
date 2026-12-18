@@ -44,6 +44,17 @@ public interface ElytraFlight {
      */
     StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label);
 
+    /**
+     * {@link #flyTo(BlockPos, boolean, ResourceKey, String)} for a flight someone else reports on (Jello AI's Fly job,
+     * whose toast says how it ended). With {@code quietEnding}, the autopilot doesn't announce how this flight ended: no
+     * notification or chat line for landing, the player taking over, the elytra not opening or no place to land.
+     * {@link #lastEnding()} still has it. Its other lines (the start, notes on the way) are as for any flight. A new
+     * course mid-flight takes the newest call's choice.
+     */
+    default StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label, boolean quietEnding) {
+        return this.flyTo(pos, yKnown, dim, label);
+    }
+
     /** True while a flight runs (taking off, cruising or landing). */
     boolean flying();
 

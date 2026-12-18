@@ -173,6 +173,7 @@ final class AiChat {
                     : JelloText.t("ai.cmd.what.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> JelloText.t("ai.cmd.what.area", "Clear an area of {0}", a.label());
             case JobSpec.Stash s -> JelloText.t("ai.cmd.what.stash", "Stash at {0}", s.label());
+            case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
         };
     }
 

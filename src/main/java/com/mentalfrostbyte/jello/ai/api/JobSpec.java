@@ -142,6 +142,15 @@ public sealed interface JobSpec {
     }
 
     /**
+     * Fly there with the elytra (Go to's "Fly there"; lane b5-elytra's autopilot flies, see {@link ElytraFlight}).
+     * {@link ElytraFlight.TakeOff#HIGH_SPOT_FIRST} walks to {@link ElytraFlight#takeOffSpot} first when there is one.
+     * The flight lands near {@code pos}: {@code yKnown} and the y are only a hint. WALK rules; no guide line.
+     */
+    record Fly(BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, String label, ElytraFlight.TakeOff takeOff)
+            implements JobSpec {
+    }
+
+    /**
      * A named spot (an Atlas place or waypoint) as it was when the spec was made.
      */
     record Place(String name, BlockPos pos, ResourceKey<Level> dimension) {

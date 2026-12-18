@@ -401,6 +401,7 @@ public final class AiQueueScreen extends AiScreen {
             case JobSpec.GoTo g -> g.pos();
             case JobSpec.Area a -> a.corner1();
             case JobSpec.Stash s -> s.place().pos();
+            case JobSpec.Fly f -> f.pos();
             default -> null;
         };
     }
