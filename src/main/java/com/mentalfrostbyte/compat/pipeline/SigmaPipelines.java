@@ -222,7 +222,7 @@ public final class SigmaPipelines {
     private static final RenderPipeline[][][][] WORLD = new RenderPipeline[3][2][2][CompareOp.values().length + 1];
 
     static {
-        // The common variants are registered so they compile with the resource reload; the rest compile on first use.
+        // The common variants are built up front; 26.4.1 compiles every pipeline the first time a pass uses it.
         for (int textured = 0; textured < 2; textured++) {
             boolean t = textured == 1;
             WORLD[MASK_NONE][1][textured][0] = worldPipeline(t, true, null, MASK_NONE);
@@ -292,7 +292,7 @@ public final class SigmaPipelines {
         return Identifier.fromNamespaceAndPath(NAMESPACE, path);
     }
 
-    /** Forces class init so the pipelines are registered before the first resource reload. */
+    /** Forces class init so the pipelines exist before the first resource reload (and the startup preload). */
     public static void bootstrap() {
     }
 
