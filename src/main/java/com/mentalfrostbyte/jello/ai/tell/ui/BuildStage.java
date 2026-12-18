@@ -176,10 +176,13 @@ final class BuildStage {
         List<Layer> layers = layers(v);
         float fit = Math.min(1.0F, 4.4F / (layers.size() + 0.4F));
         float ws = fit * (1.0F - 0.14F * shift);
+        float offset = 205.0F * shift;
+        // The stage's left and right edges, 16 px in, in the world's coordinates: the labels' pills stay inside them.
+        float[] room = {OX + (16.0F + offset - OX) / ws, OX + (W - 16.0F + offset - OX) / ws};
         c.push();
-        c.translate(x - 205.0F * shift, y);
+        c.translate(x - offset, y);
         c.scaleAbout(ws, OX, OY);
-        this.world(ui, v, now, sentAt, layers, readyAt, ready, codeFrac, testFrac);
+        this.world(ui, v, now, sentAt, layers, readyAt, ready, codeFrac, testFrac, room);
         c.pop();
 
         this.words(ui, x, y, v, now);
@@ -321,7 +324,7 @@ final class BuildStage {
 
     /** The plate, the layers falling in, their labels, the setting knob, the merge. Drawn in the world's coordinates. */
     private void world(Ui6Context ui, BuildView v, long now, long sentAt, List<Layer> layers, long readyAt, boolean ready,
-                       float codeFrac, float testFrac) {
+                       float codeFrac, float testFrac, float[] room) {
         Ui6Canvas c = ui.canvas();
         long plateAt = plus(sentAt, 1.0F);
         long mergeAt = ready ? plus(readyAt, 0.45F) : BuildView.NEVER;
@@ -375,7 +378,7 @@ final class BuildStage {
         this.drop(c, now, knobAt, plus(mergeAt, 0.0F), 1.25F, 1.25F, top, 0.5F, 0.5F, 0.34F, VIOLET, 0.02F,
                 glow(now, pulseAt, top), conv);
 
-        this.labels(ui, v, now, layers, knobAt, codeFrac, testFrac, mergeAt);
+        this.labels(ui, v, now, layers, knobAt, codeFrac, testFrac, mergeAt, room);
     }
 
     /** One block falling in at {@code t0}, glowing by {@code glow}, and merging into the tile from {@code merge}. */
@@ -448,7 +451,7 @@ final class BuildStage {
 
     /** The labels beside each layer, and the setting's above the knob; ticks as the safety sweep passes them. */
     private void labels(Ui6Context ui, BuildView v, long now, List<Layer> layers, long knobAt, float codeFrac, float testFrac,
-                        long mergeAt) {
+                        long mergeAt, float[] room) {
         float hidden = (1.0F - codeFrac) * (1.0F - testFrac) * (1.0F - progress(now, mergeAt, 0.25F));
         if (hidden <= 0.0F) {
             return;
@@ -461,7 +464,7 @@ final class BuildStage {
             boolean right = z % 2 == 0;
             long showAt = plus(layer.at, 0.75F);
             long tick = passed ? plus(checkAt, 0.4F + Math.max(0.0F, (py - 227.0F) / 485.0F) * 1.8F) : BuildView.NEVER;
-            this.label(ui, layer.kind, layer.label, right ? 1 : -1, py, now, showAt, tick, hidden);
+            this.label(ui, layer.kind, layer.label, right ? 1 : -1, py, now, showAt, tick, hidden, room);
         }
         ModuleEngine.Summary sum = v.summary();
         if (sum != null && knobAt != BuildView.NEVER) {
@@ -475,14 +478,18 @@ final class BuildStage {
             if (text != null) {
                 float knobTop = p(1.5F, 1.5F, layers.size() + 0.34F)[1];
                 long tick = passed ? plus(checkAt, 0.4F) : BuildView.NEVER;
-                this.label(ui, ModuleEngine.Kind.SETTING, text, 0, knobTop - 57.0F, now, plus(knobAt, 0.75F), tick, hidden);
+                this.label(ui, ModuleEngine.Kind.SETTING, text, 0, knobTop - 57.0F, now, plus(knobAt, 0.75F), tick, hidden,
+                        room);
             }
         }
     }
 
-    /** One {@code .lb}: side 1 right of the tower, -1 left of it, 0 above it; {@code cy} its middle. */
+    /**
+     * One {@code .lb}: side 1 right of the tower, -1 left of it, 0 above it; {@code cy} its middle. The whole pill, tag
+     * and tick included, stays between {@code room}'s edges: a long text ends in "…" (the card keeps it whole).
+     */
     private void label(Ui6Context ui, ModuleEngine.Kind kind, String text, int side, float cy, long now, long showAt, long tick,
-                       float alpha) {
+                       float alpha, float[] room) {
         float a = progress(now, showAt, 0.35F) * alpha;
         if (a <= 0.0F) {
             return;
@@ -490,7 +497,12 @@ final class BuildStage {
         Ui6Canvas c = ui.canvas();
         String kindText = kindWord(kind);
         float kindW = kindWidth(ui, kindText);
-        String fitted = c.fit(AiLook.light(), text, 14.0F, 260.0F);
+        float space = side > 0 ? room[1] - (OX + 2.0F * HW + 22.0F)
+                : side < 0 ? OX - 2.0F * HW - 22.0F - room[0]
+                : 2.0F * Math.min(OX - room[0], room[1] - OX);
+        // The tick's place is kept from the start, so the text doesn't shorten again when it lands.
+        float textRoom = space - (10.0F + 10.0F + 8.0F + kindW + 8.0F + 14.0F + 18.0F);
+        String fitted = c.fit(AiLook.light(), text, 14.0F, Math.max(40.0F, Math.min(260.0F, textRoom)));
         float textW = ui.textWidth(AiLook.light(), fitted, 14.0F);
         float tickP = progress(now, tick, 0.2F);
         float w = 10.0F + 10.0F + 8.0F + kindW + 8.0F + textW + 14.0F + (after(now, tick) ? 18.0F : 0.0F);
