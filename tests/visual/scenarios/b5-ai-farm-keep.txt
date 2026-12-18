@@ -1,0 +1,93 @@
+# Jello AI keeps farming (b5-ai-engine, CR-B5-AI-FARM): a ripe row of wheat and one of carrots, ".ai farm … keep".
+# Round 1 harvests and replants, then the job waits ("Waiting for crops to grow"). Random ticks are then turned up so
+# the replanted crops grow back, and round 2 harvests them again. Stopped by hand; its loot counts both rounds.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-keep.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+# A platform at Y 149 (feet at 150), clear above.
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+# Farmland rows (z 2, 3, 4) with water beside them (z 5).
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 before
+ai engine blocks 0 149 0 18 153 18
+log step 2 round 1
+ai engine exec farm 0 149 0 18 153 18 wheat carrots keep
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+frames 2
+capture keep_01_waiting
+log step 3 regrow
+cmd /gamerule random_tick_speed 1000
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+frames 2
+capture keep_02_round2
+cmd /gamerule random_tick_speed 0
+log step 4 stop
+ai engine exec stop
+sleep-real 1500
+ai engine status
+ai engine blocks 0 149 0 18 153 18
+log step end
+quit

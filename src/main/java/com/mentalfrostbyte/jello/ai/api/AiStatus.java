@@ -31,6 +31,8 @@ import java.util.Map;
  * @param againstRules true while this job runs against this server's rules (Jello mode, after "Start anyway")
  * @param choices      what the player can answer now ({@link JelloAi#choose}), the suggested one first (the Hub's
  *                     primary button, the toast's first key); empty unless SAFETY_STOP or STUCK
+ * @param farming      farm counts while a Farm job runs, and its last counts in {@link Phase#DONE}; else null
+ *                     (CR-B5-AI-FARM)
  */
 public record AiStatus(
         Phase phase,
@@ -52,10 +54,20 @@ public record AiStatus(
         @Nullable Stuck stuck,
         @Nullable JobRecord finished,
         boolean againstRules,
-        List<AiChoice> choices
+        List<AiChoice> choices,
+        @Nullable Farming farming
 ) {
     public static final AiStatus IDLE = new AiStatus(Phase.IDLE, 0, null, "", StepKind.NONE, 0, 0, -1, -1, 0, 0, 0,
-            null, null, null, null, null, null, false, List.of());
+            null, null, null, null, null, null, false, List.of(), null);
+
+    /** The form from before farming: no farm counts. */
+    public AiStatus(Phase phase, long jobId, @Nullable JobSpec job, String engine, StepKind stepKind, int step, int steps,
+                    double etaTicks, double distanceLeft, int toBreak, int toPlace, long startedAtMs, @Nullable String message,
+                    @Nullable Mining mining, @Nullable Supplies supplies, @Nullable SafetyStop safetyStop, @Nullable Stuck stuck,
+                    @Nullable JobRecord finished, boolean againstRules, List<AiChoice> choices) {
+        this(phase, jobId, job, engine, stepKind, step, steps, etaTicks, distanceLeft, toBreak, toPlace, startedAtMs, message,
+                mining, supplies, safetyStop, stuck, finished, againstRules, choices, null);
+    }
 
     public enum Phase {
         IDLE,
@@ -104,6 +116,43 @@ public record AiStatus(
      */
     public record Mining(@Nullable String target, int gained, int wanted, Map<String, Integer> alsoKept,
                          int blocksBroken, int torchesPlaced, int toolSwaps, int safetyStops, int trips, int y) {
+    }
+
+    /**
+     * Farm counts (CR-B5-AI-FARM).
+     *
+     * @param stage         what it is doing now
+     * @param harvested     crops harvested so far in this job
+     * @param replanted     crops planted back so far
+     * @param ripeFound     grown crops found this round (every look in it)
+     * @param replantsLeft  spots harvested and not planted back yet
+     * @param crop          the crop it is on now, or null
+     * @param round         1-based; keep farming counts up after each wait for regrowth
+     * @param waitTicks     about how many ticks until the next crop is grown (a guess from growth stages and the
+     *                      farmland, at the normal random tick speed), -1 when unknown or none is growing
+     * @param waitCrop      which crop that is, or null
+     * @param chest         {@link Stage#STORING}: the chest it is taking the harvest to, else null
+     * @param chestDistance {@link Stage#STORING}: blocks from the player to that chest, else -1
+     * @param byCrop        crops harvested so far, by crop
+     * @param seedsOut      the crop it has no seeds left to plant back, while it asks what to do about that; else
+     *                      null
+     * @param skipped       crops and spots it gave up on this round: out of reach, or the crosshair couldn't get on
+     *                      them (Jello Legit)
+     */
+    public record Farming(Stage stage, int harvested, int replanted, int ripeFound, int replantsLeft,
+                          JobSpec.@Nullable Crop crop, int round, double waitTicks, JobSpec.@Nullable Crop waitCrop,
+                          @Nullable BlockPos chest, double chestDistance, Map<JobSpec.Crop, Integer> byCrop,
+                          JobSpec.@Nullable Crop seedsOut, int skipped) {
+        public enum Stage {
+            /** Cutting or picking grown crops, picking up drops, or using bone meal. */
+            HARVESTING,
+            /** Planting back. */
+            REPLANTING,
+            /** Taking the harvest to a chest. */
+            STORING,
+            /** Keep farming: nothing grown, waiting for regrowth. */
+            WAITING
+        }
     }
 
     /**

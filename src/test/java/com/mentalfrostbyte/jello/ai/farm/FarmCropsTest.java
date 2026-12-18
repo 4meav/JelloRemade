@@ -174,4 +174,33 @@ class FarmCropsTest {
         assertTrue(FarmCrops.soft(Blocks.FARMLAND.defaultBlockState()));
         assertFalse(FarmCrops.soft(Blocks.DIRT.defaultBlockState()));
     }
+
+    @Test
+    void ticksToGrownFromStagesAndFarmland() {
+        BlockState wet = Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7);
+        World w = new World();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                w.set(AT.below().offset(dx, 0, dz), wet);
+            }
+        }
+        w.set(AT, age((CropBlock) Blocks.WHEAT, 0));
+        // Speed 1 + 3 + 8 x 3/4 = 10: one in 25 / 10 + 1 = 3 random ticks, 7 stages.
+        assertEquals(FarmCrops.RANDOM_TICK_EVERY * 7 * 3, FarmCrops.ticksToGrown(w::at, AT), 1e-6);
+        // The same crop on both axes halves the speed: one in 25 / 5 + 1 = 6.
+        w.set(AT.east(), age((CropBlock) Blocks.WHEAT, 0)).set(AT.north(), age((CropBlock) Blocks.WHEAT, 0));
+        assertEquals(FarmCrops.RANDOM_TICK_EVERY * 7 * 6, FarmCrops.ticksToGrown(w::at, AT), 1e-6);
+        w.set(AT, age((CropBlock) Blocks.WHEAT, 7));
+        assertEquals(0, FarmCrops.ticksToGrown(w::at, AT));
+
+        World wart = new World().set(AT, Blocks.NETHER_WART.defaultBlockState().setValue(NetherWartBlock.AGE, 1));
+        assertEquals(FarmCrops.RANDOM_TICK_EVERY * 2 * 10, FarmCrops.ticksToGrown(wart::at, AT), 1e-6);
+
+        World cane = new World().set(AT, Blocks.SUGAR_CANE.defaultBlockState()).set(AT.above(), Blocks.SUGAR_CANE.defaultBlockState());
+        assertEquals(-1, FarmCrops.ticksToGrown(cane::at, AT), "not the top of the stack");
+        assertEquals(FarmCrops.RANDOM_TICK_EVERY * 16, FarmCrops.ticksToGrown(cane::at, AT.above()), 1e-6);
+
+        assertEquals(-1, FarmCrops.ticksToGrown(new World().set(AT, Blocks.STONE.defaultBlockState())::at, AT));
+        assertEquals(JobSpec.Crop.MELON, FarmCrops.plantOf(Blocks.MELON_STEM.defaultBlockState()));
+    }
 }

@@ -179,6 +179,94 @@ public final class FarmCrops {
         };
     }
 
+    /** The crop a block is or grows into: crops as {@link #crop}, and melon and pumpkin stems as MELON and PUMPKIN. */
+    public static JobSpec.@Nullable Crop plantOf(BlockState state) {
+        Block b = state.getBlock();
+        return b == Blocks.MELON_STEM ? JobSpec.Crop.MELON : b == Blocks.PUMPKIN_STEM ? JobSpec.Crop.PUMPKIN : crop(state);
+    }
+
+    /** Ticks between random ticks of one block at the normal random tick speed (3 a section a tick). */
+    public static final double RANDOM_TICK_EVERY = 4096.0 / 3;
+
+    /**
+     * About how many ticks until the crop at {@code pos} is grown, at the normal random tick speed: the stages it has
+     * left over its chance to grow one on a random tick. For field crops and stems that chance comes from the farmland
+     * around and the same crop beside it, as the game works it out; light is taken as enough. 0 when grown, -1 when it
+     * is not a crop that grows here (a cane that isn't the top of its stack, an attached stem, anything else).
+     */
+    public static double ticksToGrown(Function<BlockPos, BlockState> at, BlockPos pos) {
+        BlockState state = at.apply(pos);
+        Block b = state.getBlock();
+        double stages;
+        double chance;
+        if (b instanceof CropBlock c) {
+            stages = c.getMaxAge() - c.getAge(state);
+            chance = fieldChance(at, pos, b) * (b == Blocks.BEETROOTS ? 2.0 / 3 : 1);
+        } else if (b == Blocks.MELON_STEM || b == Blocks.PUMPKIN_STEM) {
+            // Its stages, then the fruit, each on the same chance.
+            stages = StemBlock.MAX_AGE - state.getValue(StemBlock.AGE) + 1;
+            chance = fieldChance(at, pos, b);
+        } else if (b == Blocks.NETHER_WART) {
+            stages = NetherWartBlock.MAX_AGE - state.getValue(NetherWartBlock.AGE);
+            chance = 1.0 / 10;
+        } else if (b == Blocks.COCOA) {
+            stages = CocoaBlock.MAX_AGE - state.getValue(CocoaBlock.AGE);
+            chance = 1.0 / 5;
+        } else if (b == Blocks.SWEET_BERRY_BUSH) {
+            stages = SweetBerryBushBlock.MAX_AGE - state.getValue(SweetBerryBushBlock.AGE);
+            chance = 1.0 / 5;
+        } else if (b == Blocks.SUGAR_CANE) {
+            // Only the top of a stack grows: a block every 16 random ticks, up to three tall.
+            if (!at.apply(pos.above()).isAir()) {
+                return -1;
+            }
+            int height = 1;
+            while (height < 3 && at.apply(pos.below(height)).is(Blocks.SUGAR_CANE)) {
+                height++;
+            }
+            if (height >= 3) {
+                return 0;
+            }
+            stages = (3 - height) * 16 - state.getValue(net.minecraft.world.level.block.SugarCaneBlock.AGE);
+            chance = 1;
+        } else {
+            return -1;
+        }
+        return stages <= 0 ? 0 : RANDOM_TICK_EVERY * stages / chance;
+    }
+
+    /**
+     * A field crop's or stem's chance to grow on a random tick: one in (25 / speed) + 1, the speed one plus the
+     * farmland under it and around (3 when wet, 1 when dry; a quarter for the eight around), halved when the same crop
+     * stands on both axes beside it or on a corner.
+     */
+    private static double fieldChance(Function<BlockPos, BlockState> at, BlockPos pos, Block crop) {
+        float speed = 1;
+        BlockPos below = pos.below();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                BlockState soil = at.apply(below.offset(dx, 0, dz));
+                float g = 0;
+                if (soil.is(Blocks.FARMLAND)) {
+                    g = soil.getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) > 0 ? 3 : 1;
+                }
+                if (dx != 0 || dz != 0) {
+                    g /= 4;
+                }
+                speed += g;
+            }
+        }
+        boolean eastWest = at.apply(pos.west()).is(crop) || at.apply(pos.east()).is(crop);
+        boolean northSouth = at.apply(pos.north()).is(crop) || at.apply(pos.south()).is(crop);
+        if (eastWest && northSouth) {
+            speed /= 2;
+        } else if (at.apply(pos.north().west()).is(crop) || at.apply(pos.north().east()).is(crop)
+                || at.apply(pos.south().east()).is(crop) || at.apply(pos.south().west()).is(crop)) {
+            speed /= 2;
+        }
+        return 1.0 / ((int) (25.0F / speed) + 1);
+    }
+
     /** Farmland: a fall onto it tramples it, so a farm's walks never drop onto it. */
     public static boolean soft(BlockState state) {
         return state.is(Blocks.FARMLAND);
