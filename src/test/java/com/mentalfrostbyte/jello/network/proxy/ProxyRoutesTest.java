@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.proxy;
 
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.vault.MemoryVault;
 import com.mentalfrostbyte.jello.util.vault.TokenVault;
 
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -153,5 +155,26 @@ class ProxyRoutesTest {
     void theRouteNeverPrintsThePassword() {
         this.store.setAccountProxy(ALICE, this.work.id());
         assertTrue(!this.decide(SERVER, false, ALICE).toString().contains("s3cret"));
+    }
+
+    @Test
+    void pickNamesTheProxyWithoutItsPassword() {
+        this.store.setAccountProxy(ALICE, this.work.id());
+        assertEquals(new ProxyRoutes.Pick(this.work.id(), ProxyRoute.Source.ACCOUNT), ProxyRoutes.pick(this.store, SERVER, false, ALICE));
+        this.store.setServerChoice(SERVER, new ProxyStore.UseProxy(this.home.id()));
+        assertEquals(new ProxyRoutes.Pick(this.home.id(), ProxyRoute.Source.SERVER), ProxyRoutes.pick(this.store, SERVER, false, ALICE));
+        this.store.setServerChoice(SERVER, ProxyStore.NO_PROXY);
+        assertNull(ProxyRoutes.pick(this.store, SERVER, false, ALICE));
+    }
+
+    @Test
+    void noAddonsAsksOnlyWhenJelloWouldUseAProxy() {
+        ProxyRoutes.Pick pick = new ProxyRoutes.Pick(this.home.id(), ProxyRoute.Source.ACCOUNT);
+        assertTrue(ProxyNoAddonsWarning.warns(ClientMode.NOADDONS, pick, false));
+        assertFalse(ProxyNoAddonsWarning.warns(ClientMode.NOADDONS, pick, true), "after Join directly");
+        assertFalse(ProxyNoAddonsWarning.warns(ClientMode.NOADDONS, null, false), "no proxy in Jello either");
+        assertFalse(ProxyNoAddonsWarning.warns(ClientMode.JELLO, pick, false), "Jello uses the proxy");
+        assertFalse(ProxyNoAddonsWarning.warns(ClientMode.LEGIT, pick, false));
+        assertFalse(ProxyNoAddonsWarning.warns(null, pick, false));
     }
 }

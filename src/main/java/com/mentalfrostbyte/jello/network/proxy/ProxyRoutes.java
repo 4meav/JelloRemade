@@ -61,22 +61,41 @@ public final class ProxyRoutes {
         return client != null && client.clientMode != null && client.clientMode.isJello();
     }
 
+    /** Which proxy a connection would use and who picked it, before its password is read. */
+    public record Pick(String id, ProxyRoute.Source source) {
+    }
+
     /**
-     * The route for a connection to {@code address}, or null to connect directly. Pure: it reads only the store.
+     * The proxy for a connection to {@code address}, or null to connect directly. Pure: it reads only the store, not the
+     * vault.
      *
      * @param address the server entry's address as typed ({@link ProxyStore#serverKey})
      * @param lan     true for a LAN world, which never follows the account's proxy
      * @param account the signed-in account, or null when unknown
      */
-    public static @Nullable ProxyRoute decide(ProxyStore store, String address, boolean lan, @Nullable UUID account) {
+    public static @Nullable Pick pick(ProxyStore store, String address, boolean lan, @Nullable UUID account) {
         return switch (store.serverChoice(address)) {
             case ProxyStore.NoProxy n -> null;
-            case ProxyStore.UseProxy u -> route(store, u.id(), ProxyRoute.Source.SERVER);
+            case ProxyStore.UseProxy u -> new Pick(u.id(), ProxyRoute.Source.SERVER);
             case ProxyStore.FollowAccount f -> {
                 String id = lan ? null : store.accountProxy(account);
-                yield id == null ? null : route(store, id, ProxyRoute.Source.ACCOUNT);
+                yield id == null ? null : new Pick(id, ProxyRoute.Source.ACCOUNT);
             }
         };
+    }
+
+    /** The route for a connection to {@code address} ({@link #pick}), or null to connect directly. */
+    public static @Nullable ProxyRoute decide(ProxyStore store, String address, boolean lan, @Nullable UUID account) {
+        Pick pick = pick(store, address, lan, account);
+        return pick == null ? null : route(store, pick.id(), pick.source());
+    }
+
+    /**
+     * For No Addons mode, which never routes: the proxy this join would use in Jello or Jello Legit, or null. Reads no
+     * password.
+     */
+    public static @Nullable Pick wouldPick(@Nullable ServerData server, ServerAddress address) {
+        return pick(ProxyStore.get(), addressOf(server, address), server != null && server.isLan(), account());
     }
 
     /** The route through proxy {@code id}, or a failing route when it's gone or its password is. */
