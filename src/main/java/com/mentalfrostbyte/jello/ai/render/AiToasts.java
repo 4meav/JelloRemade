@@ -425,7 +425,7 @@ public final class AiToasts implements SigmaHudElement {
             }
 
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> TOASTS.isEmpty() || !click(sigmaX(mc), sigmaY(mc)));
-            ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
+            com.mentalfrostbyte.compat.ScreenCompat.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
                 mouseX = sigmaX(mc);
                 mouseY = sigmaY(mc);
             });
@@ -437,11 +437,11 @@ public final class AiToasts implements SigmaHudElement {
     }
 
     private static int sigmaX(Minecraft mc) {
-        return (int) (mc.mouseHandler.xpos() * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+        return (int) (com.mentalfrostbyte.compat.MouseCompat.xpos(mc.mouseHandler) * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
     }
 
     private static int sigmaY(Minecraft mc) {
-        return (int) (mc.mouseHandler.ypos() * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+        return (int) (com.mentalfrostbyte.compat.MouseCompat.ypos(mc.mouseHandler) * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
     }
 
     // ------------------------------------------------------------------------------------------------ the toasts
