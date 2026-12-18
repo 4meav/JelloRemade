@@ -1101,6 +1101,31 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
     - `skipped`: crops and spots it gave up on this round, because it couldn't reach them or (Jello Legit) couldn't get the crosshair on them.
   - `JelloAi.route()` for a Farm job: `toBreak` holds the grown crops next in line (the one in hand first, then the nearest), and `toPlace` holds the spots waiting to be planted back, up to 32 each. Between walks the route's state is NONE, with only these marks.
   - `FarmCrops.plantOf(state)` and `FarmCrops.ticksToGrown(at, pos)` are public.
+- **Setup scan, no seeds and Skip them (hand-in 18, second sha), additive:**
+  - `ai/farm/FarmScan`, a public record for the setup screen (f02):
+    - `FarmScan.of(corner1, corner2)` looks at a box, and `FarmScan.around(centre, radius)` at the box `Farm.around` would farm. Both run on the calling thread, in the world the player is in.
+    - It returns `counts` (ripe and growing for each crop found, as `Counts(ripe, growing)`), `farmland`, `chests` (chests and barrels, nearest to the player first), `waitTicks` and `waitCrop` (the soonest crop to grow, -1 and null when none).
+    - Helpers: `nearestChest()`, `ripe()`, `growing()`.
+    - In Jello Legit it counts only crops and chests the player has seen, as the job does. Farmland always counts.
+    - Cost: one block read per block. "Around me" (33 × 9 × 33) is about 10,000 reads. The biggest box (129 × 32 × 129) is about 530,000, tens of milliseconds. Run it when the screen opens or the box changes, not every frame.
+  - `AiChoice` gets `TAKE_FROM_CHEST`, `LEAVE_BARE` and `SKIP_THEM`. `AiStatus.SafetyStop.Reason` gets `NO_SEEDS`.
+  - **No seeds (f05):** when a round ends and a harvested spot has no seed to plant it with (hotbar only in Jello Legit), the job pauses with a NO_SEEDS safety stop.
+    - `Farming.seedsOut` names the crop, and the stop's `detail` is null.
+    - Choices: Take from chest, then Leave bare, then Stop. Take from chest is offered only when the farm has a chest (the one chosen, else the nearest found) and that crop's seeds haven't already come back empty from it.
+    - Take from chest walks to the chest and takes every stack of that seed. The stage reads REPLANTING, with `chest` set. Then it plants them.
+    - Leave bare skips that crop's spots for the rest of the job. The job then ends as before, with "No seeds left for some crops" in the summary.
+  - **Stuck (f05):** a walk to a crop that fails the retry ladder now stops the job on the stuck choice instead of skipping the crop quietly.
+    - Choices: Skip them, Try again, Stop.
+    - Skip them gives up that crop and, until the next round, skips every crop it can't reach without asking.
+    - A work walk's goal widens only to 4 blocks (eyes to the crop), inside the 4.5 reach. Before, it widened to 7 and 11 blocks, walked there, and then couldn't reach the crop.
+  - **Words in the shared word files** (b5-ai-ux may reword them; keys added to en.json):
+    - The exhaustive switches in AiWords, AiHudWords and AiRouteCard gain cases for the new choices and reason:
+      - "Take from chest", "Leave bare" and "Skip them";
+      - the Hub's rows, with sub-lines;
+      - "No seeds left";
+      - the toast's "Jello AI paused the farm: no seeds left to plant back.".
+    - The asking toast offers Leave bare on B (AiToasts takes B) next to the suggested answer on R and Stop on X.
+  - The walks to the chest, to store or to take seeds, now also never drop onto farmland, like the farm's other walks.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**

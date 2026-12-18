@@ -159,6 +159,11 @@ abstract class Job {
         return true;
     }
 
+    /** Offered on a no-seeds stop before STOP, suggested first. */
+    List<AiChoice> seedChoices() {
+        return List.of(AiChoice.LEAVE_BARE);
+    }
+
     /** Offered when stuck, suggested first. */
     List<AiChoice> stuckChoices() {
         Trip trip = this.trip();

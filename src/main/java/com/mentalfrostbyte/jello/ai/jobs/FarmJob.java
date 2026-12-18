@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
@@ -37,6 +38,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +65,11 @@ final class FarmJob extends WalkJobs.TripJob {
     private static final int WAIT_TICKS = 100;
     /** Where to stand for a crop: eyes within this of it. */
     private static final double STAND = 3.0;
+    /**
+     * The farthest a work trip's goal widens to (eyes to the block's centre): inside the 4.5 survival reach, so a crop
+     * it can't get this close to goes to the stuck choice instead of being walked to and never reached.
+     */
+    private static final double REACH = 4.0;
     /** Ticks to get the crosshair on a target before trying something else. */
     private static final int AIM_TICKS = 60;
     /** Ticks a break or a click may take before giving up on it. */
@@ -75,7 +82,7 @@ final class FarmJob extends WalkJobs.TripJob {
     private static final int FULL_SLOTS = 1;
 
     private enum Step {
-        SCAN, NEXT, GO, ACT, PICKUP, STORE, WAIT
+        SCAN, NEXT, GO, ACT, PICKUP, STORE, TAKE, WAIT
     }
 
     private enum Kind {
@@ -130,8 +137,16 @@ final class FarmJob extends WalkJobs.TripJob {
     private @Nullable BlockPos storeChest;
     /** Crops and spots given up on this round: out of reach, or the crosshair couldn't get on them. */
     private final Set<BlockPos> roundSkipped = new HashSet<>();
-    /** The crop it has no seeds for while it asks (NO_SEEDS), else null. */
+    /** The crop it has no seeds for, while it asks (NO_SEEDS) and while it fetches them; else null. */
     private JobSpec.@Nullable Crop seedsOut;
+    /** Crops the player chose to leave bare (Leave bare). */
+    private final Set<JobSpec.Crop> bare = EnumSet.noneOf(JobSpec.Crop.class);
+    /** Crops whose seeds it went to the chest for and found none: not offered again. */
+    private final Set<JobSpec.Crop> chestTried = EnumSet.noneOf(JobSpec.Crop.class);
+    /** "Skip them": for the rest of this round, crops it can't reach are skipped without asking. */
+    private boolean skipUnreachable;
+    /** Fetching seeds from the chest. */
+    private @Nullable ChestTrip take;
 
     private Step step = Step.SCAN;
     private int scanX;
@@ -196,6 +211,7 @@ final class FarmJob extends WalkJobs.TripJob {
             case ACT -> this.act(mc, player, level);
             case PICKUP -> this.pickup();
             case STORE -> this.storing();
+            case TAKE -> this.taking();
             case WAIT -> this.waiting();
         };
     }
@@ -274,6 +290,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 this.round++;
                 this.roundRipe.clear();
                 this.roundSkipped.clear();
+                this.skipUnreachable = false;
                 this.waitingRound = false;
             }
             for (FarmCrops.Harvest h : this.ripe) {
@@ -377,7 +394,15 @@ final class FarmJob extends WalkJobs.TripJob {
             this.startScan();
             return Tick.RUNNING;
         }
-        // The round is over: a spot harvested and still bare, with nothing in the bag to plant it with.
+        // The round is over. A spot harvested and still bare with nothing in the bag to plant it with: ask, once per
+        // crop, unless the player said to leave that crop bare.
+        for (FarmCrops.Replant r : this.replants.values()) {
+            if (!this.bare.contains(r.crop()) && !this.skipped.contains(r.pos()) && !this.unseen.contains(r.pos())
+                    && this.slotOf(inventory, r.item()) < 0) {
+                this.seedsOut = r.crop();
+                return Tick.ask(AiStatus.SafetyStop.Reason.NO_SEEDS);
+            }
+        }
         this.seedsShort = this.replants.values().stream().anyMatch(r -> this.slotOf(inventory, r.item()) < 0);
         if (this.farm.keep()) {
             this.step = Step.WAIT;
@@ -435,7 +460,7 @@ final class FarmJob extends WalkJobs.TripJob {
         this.breaking = false;
         this.clicked = false;
         BlockPos b = work.block();
-        this.trip = new Trip(this.ai, (radius, column) -> Goals.reach(b.getX(), b.getY(), b.getZ(), STAND + radius),
+        this.trip = new Trip(this.ai, (radius, column) -> Goals.reach(b.getX(), b.getY(), b.getZ(), Math.min(STAND + radius, REACH)),
                 true, true, true, false).soft(this.soft::contains);
         this.step = Step.GO;
     }
@@ -462,8 +487,12 @@ final class FarmJob extends WalkJobs.TripJob {
             return Tick.RUNNING;
         }
         if (walk == Tick.STUCK) {
-            this.giveUp(w);
-            return Tick.RUNNING;
+            if (this.skipUnreachable) {
+                this.giveUp(w);
+                return Tick.RUNNING;
+            }
+            // The trip stays for the stuck card: Skip them, Try again or Stop.
+            return Tick.STUCK;
         }
         return walk;
     }
@@ -740,11 +769,8 @@ final class FarmJob extends WalkJobs.TripJob {
 
     // ---- full bag ----
 
-    /** The bag is full: into the chest (the one chosen, else the nearest in the farm), or end here. */
-    private @Nullable Tick full(Inventory inventory) {
-        if (!this.farm.store()) {
-            return Tick.done(JelloText.t("ai.farm.full", "Inventory full") + " · " + this.summary());
-        }
+    /** The farm's chest: the one chosen, else the nearest found in the farm; null when there is none. */
+    private @Nullable BlockPos chest() {
         BlockPos chest = this.farm.chest();
         if (chest == null) {
             long feet = this.ai.feet();
@@ -757,6 +783,15 @@ final class FarmJob extends WalkJobs.TripJob {
                 }
             }
         }
+        return chest;
+    }
+
+    /** The bag is full: into the chest (the one chosen, else the nearest in the farm), or end here. */
+    private @Nullable Tick full(Inventory inventory) {
+        if (!this.farm.store()) {
+            return Tick.done(JelloText.t("ai.farm.full", "Inventory full") + " · " + this.summary());
+        }
+        BlockPos chest = this.chest();
         if (chest == null) {
             return Tick.done(JelloText.t("ai.farm.noChest", "Inventory full and no chest in the farm"));
         }
@@ -764,6 +799,7 @@ final class FarmJob extends WalkJobs.TripJob {
         ResourceKey<Level> dim = this.ai.dimension();
         this.store = new ChestTrip(this.ai, new JobSpec.Place("chest", chest, dim != null ? dim : Level.OVERWORLD),
                 stack -> !FarmCrops.yield(stack) || this.keptSeed(inventory, stack));
+        this.store.trip().soft(this.soft::contains);
         this.ai.message(JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"));
         this.storeChest = chest;
         this.step = Step.STORE;
@@ -832,6 +868,94 @@ final class FarmJob extends WalkJobs.TripJob {
         };
     }
 
+    // ---- no seeds ----
+
+    /** Take from the chest: every stack of the crop's seed it holds, then back to work. */
+    private void startTake(JobSpec.Crop crop, BlockPos chest) {
+        Item seed = FarmCrops.seed(crop);
+        ResourceKey<Level> dim = this.ai.dimension();
+        this.take = ChestTrip.take(this.ai, new JobSpec.Place("chest", chest, dim != null ? dim : Level.OVERWORLD),
+                stack -> stack.is(seed));
+        this.take.trip().soft(this.soft::contains);
+        this.storeChest = chest;
+        this.step = Step.TAKE;
+    }
+
+    private Tick taking() {
+        ChestTrip take = this.take;
+        if (take == null) {
+            this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        ChestTrip.State state = take.tick();
+        if (state != ChestTrip.State.DONE && state != ChestTrip.State.FAILED) {
+            return Tick.RUNNING;
+        }
+        // Still nothing to plant it with (none there, no way to it, or in Jello Legit nowhere in the hotbar): not
+        // offered for this crop again, and the next round end asks Leave bare or Stop.
+        LocalPlayer player = Minecraft.getInstance().player;
+        JobSpec.Crop crop = this.seedsOut;
+        if (crop != null && (take.moved() == 0 || player == null || this.slotOf(player.getInventory(), FarmCrops.seed(crop)) < 0)) {
+            this.chestTried.add(crop);
+        }
+        this.take = null;
+        this.storeChest = null;
+        this.seedsOut = null;
+        this.lookedSinceWork = false;
+        this.step = Step.NEXT;
+        return Tick.RUNNING;
+    }
+
+    @Override
+    List<AiChoice> seedChoices() {
+        List<AiChoice> out = new ArrayList<>();
+        if (this.seedsOut != null && !this.chestTried.contains(this.seedsOut) && this.chest() != null) {
+            out.add(AiChoice.TAKE_FROM_CHEST);
+        }
+        out.add(AiChoice.LEAVE_BARE);
+        return out;
+    }
+
+    @Override
+    List<AiChoice> stuckChoices() {
+        return List.of(AiChoice.SKIP_THEM, AiChoice.RETRY, AiChoice.STOP);
+    }
+
+    @Override
+    boolean choose(AiChoice choice) {
+        switch (choice) {
+            case TAKE_FROM_CHEST -> {
+                JobSpec.Crop crop = this.seedsOut;
+                BlockPos chest = this.chest();
+                if (crop == null || chest == null) {
+                    return false;
+                }
+                this.startTake(crop, chest);
+            }
+            case LEAVE_BARE -> {
+                if (this.seedsOut != null) {
+                    this.bare.add(this.seedsOut);
+                }
+                this.seedsOut = null;
+                this.step = Step.NEXT;
+            }
+            case SKIP_THEM -> {
+                this.skipUnreachable = true;
+                Work w = this.work;
+                if (w != null) {
+                    this.giveUp(w);
+                } else {
+                    this.endTrip();
+                    this.step = Step.NEXT;
+                }
+            }
+            default -> {
+                return super.choose(choice);
+            }
+        }
+        return true;
+    }
+
     // ---- keep farming ----
 
     private Tick waiting() {
@@ -876,6 +1000,9 @@ final class FarmJob extends WalkJobs.TripJob {
         if (this.step == Step.STORE && this.store != null) {
             return this.store.trip();
         }
+        if (this.step == Step.TAKE && this.take != null) {
+            return this.take.trip();
+        }
         return this.trip;
     }
 
@@ -894,10 +1021,10 @@ final class FarmJob extends WalkJobs.TripJob {
     AiStatus.Farming farming() {
         AiStatus.Farming.Stage stage = this.step == Step.STORE ? AiStatus.Farming.Stage.STORING
                 : this.waitingRound ? AiStatus.Farming.Stage.WAITING
-                : this.work != null && this.work.kind() == Kind.REPLANT ? AiStatus.Farming.Stage.REPLANTING
+                : this.seedsOut != null || this.work != null && this.work.kind() == Kind.REPLANT ? AiStatus.Farming.Stage.REPLANTING
                 : AiStatus.Farming.Stage.HARVESTING;
         Work w = this.work;
-        BlockPos chest = this.step == Step.STORE ? this.storeChest : null;
+        BlockPos chest = this.step == Step.STORE || this.step == Step.TAKE ? this.storeChest : null;
         LocalPlayer player = Minecraft.getInstance().player;
         double chestDistance = chest != null && player != null ? Math.sqrt(chest.distToCenterSqr(player.position())) : -1;
         return new AiStatus.Farming(stage, this.harvested, this.replanted, this.roundRipe.size(), this.replants.size(),
@@ -988,6 +1115,10 @@ final class FarmJob extends WalkJobs.TripJob {
         ChestTrip store = this.store;
         if (store != null) {
             store.stop();
+        }
+        ChestTrip take = this.take;
+        if (take != null) {
+            take.stop();
         }
         this.stopBreaking();
         this.ai.executor().input().release();

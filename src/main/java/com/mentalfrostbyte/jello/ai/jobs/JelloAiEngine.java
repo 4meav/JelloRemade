@@ -458,6 +458,7 @@ public final class JelloAiEngine implements JelloAi {
                 }
                 out.add(AiChoice.RESUME);
             }
+            case NO_SEEDS -> out.addAll(job.seedChoices());
             default -> out.add(AiChoice.RESUME);
         }
         out.add(AiChoice.STOP);

@@ -72,37 +72,127 @@ frames 2
 capture farm_01_before
 log step 2 farm
 ai engine exec farm 0 149 0 18 153 18
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
 ai engine status
 frames 2
 capture farm_02_farming
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
 ai engine status
-sleep-real 4000
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
 ai engine status
 log step 3 after
 ai engine blocks 0 149 0 18 153 18

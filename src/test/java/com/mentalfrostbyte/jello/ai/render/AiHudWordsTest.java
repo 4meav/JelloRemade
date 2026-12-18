@@ -107,6 +107,18 @@ class AiHudWordsTest {
     }
 
     @Test
+    void aFarmWithNoSeedsOffersTheChestLeavingBareAndStop() {
+        JobSpec.Farm farm = JobSpec.Farm.around(BlockPos.ZERO, 16, List.of(JobSpec.Crop.CARROTS), true, null, false, true, "carrots");
+        AiStatus.SafetyStop stop = new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.NO_SEEDS, null, null);
+        AiStatus s = status(AiStatus.Phase.SAFETY_STOP, farm, -1, -1, 0, null, stop, null,
+                List.of(AiChoice.TAKE_FROM_CHEST, AiChoice.LEAVE_BARE, AiChoice.STOP));
+        List<AiHudWords.Action> actions = AiHudWords.actions(s);
+        assertEquals(List.of("R", "B", "X"), actions.stream().map(AiHudWords.Action::key).toList());
+        assertEquals(List.of("Take from chest", "Leave bare", "Stop"), actions.stream().map(AiHudWords.Action::label).toList());
+        assertEquals("Jello AI paused the farm: no seeds left to plant back.", AiHudWords.safetyBody(s));
+    }
+
+    @Test
     void stuckOnAWalkOnlyTrip() {
         JobSpec.GoTo oldMine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), Level.OVERWORLD, true, "Old Mine", JobSpec.Precision.NEAR, 2,
                 true, false);

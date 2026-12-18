@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.dev;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
@@ -69,6 +70,12 @@ public final class AiEngineDev {
                 LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
             }
             case "status" -> status(mc);
+            case "choose" -> {
+                // choose <choice>: answers a safety stop or a stuck job (skip_them, take_from_chest, leave_bare, retry, stop…).
+                AiChoice choice = AiChoice.valueOf(rest.trim().toUpperCase(java.util.Locale.ROOT));
+                var offered = JelloAi.get().status().choices();
+                LOGGER.info("choose {} -> {} (offered {})", choice, JelloAi.get().choose(choice), offered);
+            }
             case "blocks" -> {
                 // blocks x y z x y z: counts of each block state in a box but air, and the player's items (a farm check).
                 String[] c = rest.split("\\s+");
