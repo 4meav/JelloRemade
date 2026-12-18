@@ -1563,6 +1563,8 @@
   "settings.language.builtIn": "Built in",
   "settings.language.description": "Jello's own menus, settings and messages. Minecraft's screens follow its own language.",
   "settings.language.draft": "Draft · {0}% reviewed",
+  "settings.language.fontDownloading": "Downloading font…",
+  "settings.language.fontFailed": "Couldn't download the font",
   "settings.language.notTranslated": "Not translated yet",
   "settings.language.note": "Words not translated yet show in English. Module names stay English.",
   "settings.language.percentDone": "{0}% done",
