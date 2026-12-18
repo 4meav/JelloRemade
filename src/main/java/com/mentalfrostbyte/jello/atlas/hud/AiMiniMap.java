@@ -45,7 +45,7 @@ final class AiMiniMap {
         }
 
         List<BlockPos> path = r.path();
-        BlockPos goal = r.goal() != null ? r.goal() : !r.rough().isEmpty() ? r.rough().getLast() : path.isEmpty() ? null : path.getLast();
+        BlockPos goal = r.goal() != null ? r.goal() : !r.rough().isEmpty() ? r.rough().getLast() : path.size() > 1 ? path.getLast() : null;
         return goal == null ? null : Vec3.atBottomCenterOf(goal);
     }
 
@@ -66,8 +66,10 @@ final class AiMiniMap {
     }
 
     private static boolean here(RouteView r, Minecraft mc) {
+        // something to show: a route of two nodes at least (a route still being planned is where you stand), or a mine's
+        // face and ores
         return r.state() != RouteView.State.NONE
-                && !(r.path().isEmpty() && r.rough().isEmpty() && r.nextDig().isEmpty() && r.seenOres().isEmpty())
+                && (r.path().size() > 1 || !r.rough().isEmpty() || !r.nextDig().isEmpty() || !r.seenOres().isEmpty())
                 && (r.dimension() == null || r.dimension().equals(mc.level.dimension()));
     }
 
