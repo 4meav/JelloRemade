@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -17,14 +18,14 @@ import java.util.stream.Collectors;
  */
 public class Find extends Command {
     public Find() {
-        super("find", "Find an item in the containers you opened");
+        super("find", () -> JelloText.t("command.find.desc", "Find an item in the containers you opened"));
         this.registerSubCommands("item", "goto <n>", "clear");
     }
 
     @Override
     public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
         if (args.length == 0) {
-            throw new CommandException("Usage : .find <item> | .find goto <n> | .find clear");
+            throw new CommandException(JelloText.t("command.find.usage", "Usage : .find <item> | .find goto <n> | .find clear"));
         }
 
         String first = args[0].getArguments().toLowerCase(Locale.ROOT);
@@ -34,7 +35,7 @@ public class Find extends Command {
         }
         if (first.equals("clear") && args.length == 1) {
             ContainerFinder.clearHighlight();
-            executor.send("Outline cleared");
+            executor.send(JelloText.t("command.find.cleared", "Outline cleared"));
             return;
         }
 

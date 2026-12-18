@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.pvpqol;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.player.qol.InventorySearch;
 import com.mentalfrostbyte.jello.module.impl.player.qol.LockSlots;
 import com.mentalfrostbyte.jello.module.impl.player.qol.ScrollableTooltips;
@@ -63,8 +64,8 @@ abstract class AbstractContainerScreenMixin extends Screen {
             return;
         }
 
-        EditBox box = new EditBox(this.font, this.leftPos + this.imageWidth - 100, this.topPos - 16, 100, 12, Component.literal("Search"));
-        box.setHint(Component.literal("Search..."));
+        EditBox box = new EditBox(this.font, this.leftPos + this.imageWidth - 100, this.topPos - 16, 100, 12, Component.literal(JelloText.t("mixin.containerSearch.name", "Search")));
+        box.setHint(Component.literal(JelloText.t("mixin.containerSearch.hint", "Search...")));
         box.setMaxLength(48);
         box.setValue(previous);
         this.sigmaPvpQol$search = box;

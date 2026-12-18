@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.impl.dev.CmdDevHarness;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
@@ -44,7 +45,7 @@ public class MacroCommand extends SuggestingCommand {
 	}
 
 	MacroCommand(Supplier<MacroManager> macros) {
-		super("macro", "Run lists of chat lines and commands from a key", "macros");
+		super("macro", () -> JelloText.t("command.macro.desc", "Run lists of chat lines and commands from a key"), "macros");
 		this.macros = macros;
 		this.registerSubCommands("add/line/delline/remove/list/run/stop", "name", "key/text");
 	}
@@ -63,47 +64,49 @@ public class MacroCommand extends SuggestingCommand {
 				case "line" -> {
 					String text = rawAfter(message, 3);
 					if (name == null || text.isEmpty()) {
-						executor.send("Usage : .macro line <name> <text...>");
-						executor.send("A line is chat, a .command, a /command or \"wait <ms>\"");
+						executor.send(JelloText.t("command.macro.usageLine", "Usage : .macro line <name> <text...>"));
+						executor.send(JelloText.t("command.macro.lineHelp", "A line is chat, a .command, a /command or \"wait <ms>\""));
 						return;
 					}
 					MacroStep step = manager.addLine(name, text);
 					Macro macro = manager.find(name);
-					executor.send("Added line " + macro.steps().size() + " to " + macro.name() + ": §f" + step.text());
+					executor.send(JelloText.t("command.macro.lineAdded", "Added line {0} to {1}: §f{2}", macro.steps().size(), macro.name(), step.text()));
 				}
 				case "delline" -> {
 					if (args.length != 3 || !isInteger(args[2].getArguments())) {
-						executor.send("Usage : .macro delline <name> <line number>");
+						executor.send(JelloText.t("command.macro.usageDelline", "Usage : .macro delline <name> <line number>"));
 						return;
 					}
 					MacroStep removed = manager.removeLine(name, Integer.parseInt(args[2].getArguments()));
-					executor.send("Removed line " + args[2].getArguments() + " of " + manager.find(name).name() + ": §f" + removed.text());
+					executor.send(JelloText.t("command.macro.lineRemoved", "Removed line {0} of {1}: §f{2}", args[2].getArguments(), manager.find(name).name(), removed.text()));
 				}
 				case "remove", "delete" -> {
 					if (args.length != 2) {
-						executor.send("Usage : .macro remove <name>");
+						executor.send(JelloText.t("command.macro.usageRemove", "Usage : .macro remove <name>"));
 					} else if (manager.remove(name)) {
-						executor.send("Removed macro " + name);
+						executor.send(JelloText.t("command.macro.removed", "Removed macro {0}", name));
 					} else {
-						executor.send("No macro named \"" + name + "\"");
+						executor.send(JelloText.t("command.macro.noneNamed", "No macro named \"{0}\"", name));
 					}
 				}
 				case "list" -> this.list(manager, name, executor);
 				case "run" -> {
 					if (args.length != 2) {
-						executor.send("Usage : .macro run <name>");
+						executor.send(JelloText.t("command.macro.usageRun", "Usage : .macro run <name>"));
 					} else if (manager.run(name)) {
-						executor.send("Running macro " + manager.find(name).name());
+						executor.send(JelloText.t("command.macro.running", "Running macro {0}", manager.find(name).name()));
 					} else {
-						executor.send(manager.find(name).name() + " is already running (.macro stop " + manager.find(name).name() + ")");
+						executor.send(JelloText.t("command.macro.alreadyRunning", "{0} is already running (.macro stop {0})", manager.find(name).name()));
 					}
 				}
 				case "stop" -> {
 					int stopped = manager.stop(name);
-					executor.send(stopped == 0 ? (name == null ? "No macro is running" : name + " is not running")
-							: "Stopped " + stopped + " macro" + (stopped == 1 ? "" : "s"));
+					executor.send(stopped == 0
+							? (name == null ? JelloText.t("command.macro.noneRunning", "No macro is running") : JelloText.t("command.macro.notRunning", "{0} is not running", name))
+							: stopped == 1 ? JelloText.t("command.macro.stopped.one", "Stopped 1 macro")
+							: JelloText.t("command.macro.stopped.many", "Stopped {0} macros", stopped));
 				}
-				default -> throw new CommandException("Unknown option \"" + args[0].getArguments() + "\"");
+				default -> throw new CommandException(JelloText.t("command.macro.unknownOption", "Unknown option \"{0}\"", args[0].getArguments()));
 			}
 		} catch (IllegalArgumentException exception) {
 			throw new CommandException(exception.getMessage());
@@ -112,26 +115,28 @@ public class MacroCommand extends SuggestingCommand {
 
 	private void add(MacroManager manager, ChatCommandArguments[] args, ChatCommandExecutor executor) {
 		if (args.length != 3) {
-			executor.send("Usage : .macro add <name> <key|none>");
+			executor.send(JelloText.t("command.macro.usageAdd", "Usage : .macro add <name> <key|none>"));
 			return;
 		}
 		String name = args[1].getArguments();
 		String typedKey = args[2].getArguments().toLowerCase(Locale.ROOT);
 		String key = typedKey.equals("none") ? null : macroKey(typedKey);
 		if (key == null && !typedKey.equals("none")) {
-			executor.send("Key \"" + args[2].getArguments() + "\" not found (examples: g, f6, right_shift, mouse_middle, none)");
+			executor.send(JelloText.t("command.macro.keyNotFound", "Key \"{0}\" not found (examples: g, f6, right_shift, mouse_middle, none)", args[2].getArguments()));
 			return;
 		}
 		boolean created = manager.put(name, key);
 		Macro macro = manager.find(name);
-		String bound = key == null ? "no key" : Bind.displayName(key);
-		executor.send((created ? "Created macro " : "Rebound macro ") + macro.name() + " to " + bound);
+		String bound = key == null ? JelloText.t("command.macro.noKey", "no key") : Bind.displayName(key);
+		executor.send(created
+				? JelloText.t("command.macro.created", "Created macro {0} to {1}", macro.name(), bound)
+				: JelloText.t("command.macro.rebound", "Rebound macro {0} to {1}", macro.name(), bound));
 		if (created) {
-			executor.send("Add lines with .macro line " + macro.name() + " <text...>");
+			executor.send(JelloText.t("command.macro.addLines", "Add lines with .macro line {0} <text...>", macro.name()));
 		}
 		String others = otherBinds(key);
 		if (others != null) {
-			executor.send("Note: " + bound + " also " + others);
+			executor.send(JelloText.t("command.macro.note", "Note: {0} also {1}", bound, others));
 		}
 	}
 
@@ -140,7 +145,7 @@ public class MacroCommand extends SuggestingCommand {
 		if (name != null) {
 			Macro macro = manager.find(name);
 			if (macro == null) {
-				executor.send("No macro named \"" + name + "\"");
+				executor.send(JelloText.t("command.macro.noneNamed", "No macro named \"{0}\"", name));
 				return;
 			}
 			shown = List.of(macro);
@@ -148,16 +153,19 @@ public class MacroCommand extends SuggestingCommand {
 			shown = manager.macros();
 		}
 		if (shown.isEmpty()) {
-			executor.send("You have no macros. Create one with .macro add <name> <key>");
+			executor.send(JelloText.t("command.macro.none", "You have no macros. Create one with .macro add <name> <key>"));
 			return;
 		}
 		if (name == null) {
-			executor.send("Macros : (" + shown.size() + ")");
+			executor.send(JelloText.t("command.macro.listTitle", "Macros : ({0})", shown.size()));
 		}
 		for (Macro macro : shown) {
-			executor.send("§f" + macro.name() + "§7 [" + (macro.key() == null ? "no key" : Bind.displayName(macro.key())) + "] "
-					+ macro.steps().size() + " line" + (macro.steps().size() == 1 ? "" : "s")
-					+ (manager.isRunning(macro.name()) ? " §a(running)" : ""));
+			String keyText = macro.key() == null ? JelloText.t("command.macro.noKey", "no key") : Bind.displayName(macro.key());
+			String lines = macro.steps().size() == 1
+					? JelloText.t("command.macro.lines.one", "1 line")
+					: JelloText.t("command.macro.lines.many", "{0} lines", macro.steps().size());
+			executor.send("§f" + macro.name() + "§7 [" + keyText + "] " + lines
+					+ (manager.isRunning(macro.name()) ? " " + JelloText.t("command.macro.runningTag", "§a(running)") : ""));
 			for (int i = 0; i < macro.steps().size(); i++) {
 				executor.send("  §8" + (i + 1) + ".§7 " + macro.steps().get(i).text());
 			}
@@ -221,9 +229,9 @@ public class MacroCommand extends SuggestingCommand {
 		List<String> uses = new ArrayList<>();
 		for (KeyManager.Bound bound : client.moduleManager.getKeyManager().getBindedObjects(key)) {
 			uses.add(switch (bound.getKeybindType()) {
-				case MODULE -> "toggles " + bound.module().getName();
-				case SCREEN -> "opens " + bound.screen();
-				case PROFILE -> "switches to profile " + bound.profile();
+				case MODULE -> JelloText.t("command.macro.also.toggles", "toggles {0}", bound.module().getName());
+				case SCREEN -> JelloText.t("command.macro.also.opens", "opens {0}", bound.screen());
+				case PROFILE -> JelloText.t("command.macro.also.profile", "switches to profile {0}", bound.profile());
 			});
 		}
 		return uses.isEmpty() ? null : String.join(", ", uses);

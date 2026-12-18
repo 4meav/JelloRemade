@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
 import com.mentalfrostbyte.jello.managers.CommandManager;
@@ -13,14 +14,14 @@ import java.util.Locale;
 /** {@code .stats [session|today|all]}: opens the Stats dashboard, on the given span. Kept in Jello Legit. */
 public class Stats extends Command {
 	public Stats() {
-		super("stats", "Open your session, today and all-time stats", "statistics");
+		super("stats", () -> JelloText.t("command.stats.desc", "Open your session, today and all-time stats"), "statistics");
 		this.registerSubCommands("session/today/all");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length > 1) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		Span span = Span.SESSION;
 		if (args.length == 1) {
@@ -28,7 +29,7 @@ public class Stats extends Command {
 				case "session" -> Span.SESSION;
 				case "today" -> Span.TODAY;
 				case "all", "alltime", "all-time" -> Span.ALL;
-				default -> throw new CommandException("Use session, today or all");
+				default -> throw new CommandException(JelloText.t("command.stats.use", "Use session, today or all"));
 			};
 		}
 		Span open = span;

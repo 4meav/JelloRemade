@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 
@@ -21,7 +22,7 @@ public final class PlayerRadarElement extends TextListElement {
 
     @Override
     public String displayName() {
-        return "Player Radar";
+        return JelloText.t("hud.element.playerRadar", "Player Radar");
     }
 
     /** Bottom left, between Coords and InfoHUD's default places. */

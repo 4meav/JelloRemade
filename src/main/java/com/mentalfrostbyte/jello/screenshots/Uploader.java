@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.visuals.dev.VisualsSelfTest;
 import net.minecraft.client.Minecraft;
@@ -81,7 +82,7 @@ public final class Uploader {
             return;
         }
         ImageHost host = current;
-        statuses.put(name, new Status(State.UPLOADING, "Uploading…"));
+        statuses.put(name, new Status(State.UPLOADING, JelloText.t("screenshots.uploader.uploading", "Uploading…")));
         worker.execute(() -> {
             ShotLibrary.Upload upload = null;
             String error = null;
@@ -89,17 +90,17 @@ public final class Uploader {
                 guard(host);
                 long bytes = Files.size(shot.file());
                 if (bytes > host.maxBytes()) {
-                    throw new IOException("Too big for " + host.displayName());
+                    throw new IOException(JelloText.t("screenshots.uploader.tooBig", "Too big for {0}", host.displayName()));
                 }
                 upload = host.upload(shot.file());
             } catch (IOException e) {
-                error = e.getMessage() == null ? "Upload failed" : e.getMessage();
+                error = e.getMessage() == null ? JelloText.t("screenshots.uploader.failed", "Upload failed") : e.getMessage();
                 Client.logger.warn("Screenshot upload failed: {}", error);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                error = "Upload cancelled";
+                error = JelloText.t("screenshots.uploader.cancelled", "Upload cancelled");
             } catch (RuntimeException e) {
-                error = "Upload failed";
+                error = JelloText.t("screenshots.uploader.failed", "Upload failed");
                 Client.logger.warn("Screenshot upload failed", e);
             }
             ShotLibrary.Upload result = upload;
@@ -125,7 +126,7 @@ public final class Uploader {
             return;
         }
         ImageHost host = hosts.getOrDefault(upload.host(), current);
-        statuses.put(name, new Status(State.REMOVING, "Removing…"));
+        statuses.put(name, new Status(State.REMOVING, JelloText.t("screenshots.uploader.removing", "Removing…")));
         worker.execute(() -> {
             String error = null;
             try {
@@ -135,13 +136,13 @@ public final class Uploader {
                 }
                 host.delete(upload);
             } catch (IOException e) {
-                error = e.getMessage() == null ? "Remove failed" : e.getMessage();
+                error = e.getMessage() == null ? JelloText.t("screenshots.uploader.removeFailed", "Remove failed") : e.getMessage();
                 Client.logger.warn("Removing an upload failed: {}", error);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                error = "Remove cancelled";
+                error = JelloText.t("screenshots.uploader.removeCancelled", "Remove cancelled");
             } catch (RuntimeException e) {
-                error = "Remove failed";
+                error = JelloText.t("screenshots.uploader.removeFailed", "Remove failed");
                 Client.logger.warn("Removing an upload failed", e);
             }
             String failure = error;

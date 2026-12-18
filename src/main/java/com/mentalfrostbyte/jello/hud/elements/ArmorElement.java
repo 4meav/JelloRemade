@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -29,7 +30,7 @@ public final class ArmorElement implements SigmaHudElement {
 
     @Override
     public String displayName() {
-        return "Armor";
+        return JelloText.t("hud.element.armor", "Armor");
     }
 
     /** Centred above the vanilla hotbar and status bars. */

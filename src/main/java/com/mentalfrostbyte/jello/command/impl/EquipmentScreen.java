@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.preview.GuiItems;
 import com.mentalfrostbyte.jello.preview.PreviewPanel;
@@ -161,8 +162,9 @@ public class EquipmentScreen extends Screen {
         int[] handHover = new int[1];
         ItemStack hovered = this.hoveredStack(mouseX, mouseY, armourHover, handHover);
         String note = loaded
-                ? String.format("Read only, health %.0f/%.0f, armour %d", this.target.getHealth(), this.target.getMaxHealth(), this.target.getArmorValue())
-                : "Read only, out of range (last seen equipment)";
+                ? JelloText.t("command.equipment.note", "Read only, health {0}/{1}, armour {2}", String.format("%.0f", this.target.getHealth()),
+                        String.format("%.0f", this.target.getMaxHealth()), this.target.getArmorValue())
+                : JelloText.t("command.equipment.outOfRange", "Read only, out of range (last seen equipment)");
 
         SigmaFrame.begin(graphics, false);
         try {

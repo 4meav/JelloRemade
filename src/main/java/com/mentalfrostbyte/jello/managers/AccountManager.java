@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -119,14 +120,14 @@ public class AccountManager extends Manager {
 	private static void swapSession(User user) throws AccountLoginException {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.getConnection() != null) {
-			throw new AccountLoginException("Disconnect before switching accounts.");
+			throw new AccountLoginException(JelloText.t("managers.account.disconnectFirst", "Disconnect before switching accounts."));
 		}
 
 		try {
 			mc.executeBlocking(() -> SessionAccess.swap(user));
 		} catch (RuntimeException exception) {
 			LOGGER.error("Session swap failed", exception);
-			throw new AccountLoginException("Could not switch the session: " + exception.getMessage());
+			throw new AccountLoginException(JelloText.t("managers.account.switchFailed", "Could not switch the session: {0}", exception.getMessage()));
 		}
 	}
 

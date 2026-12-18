@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.stats;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -311,8 +312,11 @@ public final class StatsTracker {
         this.resetTickState();
         StatCounters s = this.session;
         if (this.summaryOnLeave && s.playMs() >= 60_000L) {
-            String line = String.join(" · ", formatTime(s.playMs()), s.minedTotal() + (s.minedTotal() == 1 ? " block" : " blocks"), formatDistance(s.distance()));
-            Client.getInstance().notificationManager.post(Notice.of(NoticeKind.GENERAL, "Session", line)
+            String blocks = s.minedTotal() == 1
+                    ? JelloText.t("stats.summary.block.one", "1 block")
+                    : JelloText.t("stats.summary.block.many", "{0} blocks", s.minedTotal());
+            String line = String.join(" · ", formatTime(s.playMs()), blocks, formatDistance(s.distance()));
+            Client.getInstance().notificationManager.post(Notice.of(NoticeKind.GENERAL, JelloText.t("stats.summary.title", "Session"), line)
                     .toastMs(9000)
                     .onClick(StatsPalette::openDashboard));
         }
@@ -604,7 +608,7 @@ public final class StatsTracker {
             text = text.substring(4);
         }
         if (text.isEmpty()) {
-            return "Died";
+            return JelloText.t("stats.death.died", "Died");
         }
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
@@ -617,17 +621,17 @@ public final class StatsTracker {
         long hours = seconds / 3600L;
         long minutes = seconds / 60L % 60L;
         if (hours > 0) {
-            return minutes > 0 ? hours + " h " + minutes + " m" : hours + " h";
+            return minutes > 0 ? JelloText.t("stats.time.hoursMinutes", "{0} h {1} m", hours, minutes) : JelloText.t("stats.time.hours", "{0} h", hours);
         }
-        return minutes > 0 ? minutes + " m" : seconds + " s";
+        return minutes > 0 ? JelloText.t("stats.time.minutes", "{0} m", minutes) : JelloText.t("stats.time.seconds", "{0} s", seconds);
     }
 
     /** "2.1 km", "340 m". */
     public static String formatDistance(double metres) {
         if (metres >= 1000.0) {
-            return String.format(Locale.ROOT, metres >= 100_000.0 ? "%.0f km" : "%.1f km", metres / 1000.0);
+            return JelloText.t("stats.distance.km", "{0} km", String.format(Locale.ROOT, metres >= 100_000.0 ? "%.0f" : "%.1f", metres / 1000.0));
         }
-        return Math.round(metres) + " m";
+        return JelloText.t("stats.distance.m", "{0} m", Math.round(metres));
     }
 
     // ---- storage ----

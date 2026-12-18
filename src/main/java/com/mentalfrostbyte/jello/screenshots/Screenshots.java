@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
@@ -39,8 +40,15 @@ import com.mentalfrostbyte.compat.MouseCompat;
 public final class Screenshots {
     /** Keybind and GuiManager name. */
     public static final String SCREEN = "Screenshots";
-    public static final String TOAST_TITLE = "Screenshot saved";
-    public static final String TOAST_ACTIONS = "Copy · Upload · Open";
+    public static String toastTitle() {
+        return JelloText.t("screenshots.toast.title", "Screenshot saved");
+    }
+
+    public static String toastActions() {
+        return JelloText.t("screenshots.toast.copy", "Copy") + " · " + JelloText.t("screenshots.toast.upload", "Upload") + " · "
+                + JelloText.t("screenshots.toast.open", "Open");
+    }
+
     private static final int TOAST_MS = 6000;
     private static boolean installed;
     private static @Nullable Texture toastIcon;
@@ -56,13 +64,16 @@ public final class Screenshots {
             return;
         }
         installed = true;
-        PaletteIndex.registerAction(() -> PaletteIndex.action("open:screenshots", "Screenshots", "Browse, copy and upload your F2 shots", UxIcons.LIST,
+        PaletteIndex.registerAction(() -> PaletteIndex.action("open:screenshots", JelloText.t("screenshots.palette.open", "Screenshots"),
+                JelloText.t("screenshots.palette.openDetail", "Browse, copy and upload your F2 shots"), UxIcons.LIST,
                 Screenshots::open));
         PaletteIndex.registerAction(() -> ShotLibrary.shots().isEmpty() && ShotLibrary.newest() == null ? null
-                : PaletteIndex.action("screenshots:copy-last", "Copy last screenshot", "Puts the newest shot on the clipboard", UxIcons.COPY,
+                : PaletteIndex.action("screenshots:copy-last", JelloText.t("screenshots.palette.copyLast", "Copy last screenshot"),
+                JelloText.t("screenshots.palette.copyLastDetail", "Puts the newest shot on the clipboard"), UxIcons.COPY,
                 Screenshots::copyLast));
         PaletteIndex.registerAction(() -> ShotLibrary.shots().isEmpty() ? null
-                : PaletteIndex.action("screenshots:upload-last", "Upload last screenshot", "To " + Uploader.host().displayName() + "; the link is copied",
+                : PaletteIndex.action("screenshots:upload-last", JelloText.t("screenshots.palette.uploadLast", "Upload last screenshot"),
+                JelloText.t("screenshots.palette.uploadLastDetail", "To {0}; the link is copied", Uploader.host().displayName()),
                 UxIcons.GO, Screenshots::uploadLast));
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && UxRender.jello()) {
@@ -119,7 +130,7 @@ public final class Screenshots {
             }
         }
         toastShot = file;
-        Notice notice = Notice.of(NoticeKind.GENERAL, TOAST_TITLE, TOAST_ACTIONS).toastMs(TOAST_MS).onClick(Screenshots::toastClicked);
+        Notice notice = Notice.of(NoticeKind.GENERAL, toastTitle(), toastActions()).toastMs(TOAST_MS).onClick(Screenshots::toastClicked);
         if (texture != null) {
             notice.icon(texture);
         }
@@ -154,20 +165,23 @@ public final class Screenshots {
         float mx = (float) (MouseCompat.xpos(mc.mouseHandler) * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
         float my = (float) (MouseCompat.ypos(mc.mouseHandler) * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
         for (Notification n : Client.getInstance().notificationManager.getNotifications()) {
-            if (!TOAST_TITLE.equals(n.title) || n.drawnW <= 0) {
+            if (!toastTitle().equals(n.title) || n.drawnW <= 0) {
                 continue;
             }
             // NotificationManager draws the description at (x + HEIGHT + PADDING - 2, y + PADDING + title height).
             float x = n.drawnX + NotificationManager.HEIGHT + NotificationManager.PADDING - 2;
             float y = n.drawnY + NotificationManager.PADDING + ResourceRegistry.JelloLightFont20.getHeight(n.title);
-            if (my < y - 4 || my > y + ResourceRegistry.JelloLightFont14.getHeight(TOAST_ACTIONS) + 6) {
+            if (my < y - 4 || my > y + ResourceRegistry.JelloLightFont14.getHeight(toastActions()) + 6) {
                 return "";
             }
-            String[] words = {"Copy", " · ", "Upload", " · ", "Open"};
-            for (String part : words) {
+            String[] words = {JelloText.t("screenshots.toast.copy", "Copy"), " · ", JelloText.t("screenshots.toast.upload", "Upload"), " · ",
+                    JelloText.t("screenshots.toast.open", "Open")};
+            String[] ids = {"Copy", " · ", "Upload", " · ", "Open"};
+            for (int i = 0; i < words.length; i++) {
+                String part = words[i];
                 float w = ResourceRegistry.JelloLightFont14.getWidth(part);
                 if (mx >= x - 3 && mx <= x + w + 3 && !part.startsWith(" ")) {
-                    return part;
+                    return ids[i];
                 }
                 x += w;
             }
@@ -183,14 +197,15 @@ public final class Screenshots {
     // ---- shared actions (toast, Spotlight, manager) ----
 
     public static void copy(ShotLibrary.Shot shot) {
-        ShotActions.copyImage(shot.file(), ok -> notice(ok ? "Image copied" : "Couldn't copy the image", ok ? shot.name() : "Your system has no image clipboard tool"));
+        ShotActions.copyImage(shot.file(), ok -> notice(ok ? JelloText.t("screenshots.copy.done", "Image copied") : JelloText.t("screenshots.copy.failedTitle", "Couldn't copy the image"),
+                ok ? shot.name() : JelloText.t("screenshots.copy.noTool", "Your system has no image clipboard tool")));
     }
 
     public static void upload(ShotLibrary.Shot shot) {
         ShotLibrary.Upload existing = ShotLibrary.upload(shot.name());
         if (existing != null) {
             ShotActions.copyText(existing.url());
-            notice("Link copied", existing.url());
+            notice(JelloText.t("screenshots.link.copied", "Link copied"), existing.url());
             return;
         }
         if (!ShotLibrary.uploadsConfirmed()) {
@@ -199,14 +214,14 @@ public final class Screenshots {
             ScreenshotsScreen.askToUpload(java.util.List.of(shot.name()));
             return;
         }
-        notice("Uploading screenshot", "To " + Uploader.host().displayName());
+        notice(JelloText.t("screenshots.upload.running", "Uploading screenshot"), JelloText.t("screenshots.upload.to", "To {0}", Uploader.host().displayName()));
         Uploader.upload(shot, upload -> {
             if (upload != null) {
                 ShotActions.copyText(upload.url());
-                notice("Uploaded · link copied", upload.url());
+                notice(JelloText.t("screenshots.upload.done", "Uploaded · link copied"), upload.url());
             } else {
                 Uploader.Status status = Uploader.status(shot.name());
-                notice("Upload failed, kept on this computer", status == null ? "" : status.message());
+                notice(JelloText.t("screenshots.upload.failedKept", "Upload failed, kept on this computer"), status == null ? "" : status.message());
             }
         });
     }

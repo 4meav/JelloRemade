@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.plugin;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -168,16 +169,21 @@ public final class LoadedPlugin {
     /** "2 modules · 1 HUD element · 1 Spotlight entry", or "" when it adds nothing (yet). */
     public String addsSummary() {
         List<String> parts = new ArrayList<>();
-        count(parts, this.moduleCount(), "module", "modules");
-        count(parts, this.hudElementCount(), "HUD element", "HUD elements");
-        count(parts, this.commandCount(), "command", "commands");
-        count(parts, this.spotlightCount(), "Spotlight entry", "Spotlight entries");
+        int modules = this.moduleCount();
+        count(parts, modules, JelloText.t("plugin.adds.module.one", "1 module"), JelloText.t("plugin.adds.module.many", "{0} modules", modules));
+        int huds = this.hudElementCount();
+        count(parts, huds, JelloText.t("plugin.adds.hud.one", "1 HUD element"), JelloText.t("plugin.adds.hud.many", "{0} HUD elements", huds));
+        int commands = this.commandCount();
+        count(parts, commands, JelloText.t("plugin.adds.command.one", "1 command"), JelloText.t("plugin.adds.command.many", "{0} commands", commands));
+        int spotlight = this.spotlightCount();
+        count(parts, spotlight, JelloText.t("plugin.adds.spotlight.one", "1 Spotlight entry"),
+                JelloText.t("plugin.adds.spotlight.many", "{0} Spotlight entries", spotlight));
         return String.join(" · ", parts);
     }
 
     private static void count(List<String> parts, int n, String one, String many) {
         if (n > 0) {
-            parts.add(n + " " + (n == 1 ? one : many));
+            parts.add(n == 1 ? one : many);
         }
     }
 

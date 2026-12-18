@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -26,7 +27,7 @@ import java.util.stream.Collectors;
  */
 public class Waypoints extends Command {
 	public Waypoints() {
-		super("waypoint", "Manage waypoints", "wp", "waypoints");
+		super("waypoint", () -> JelloText.t("command.waypoint.desc", "Manage waypoints"), "wp", "waypoints");
 		this.registerSubCommands("add/remove/list/goto", "name", "x y z");
 	}
 
@@ -42,10 +43,10 @@ public class Waypoints extends Command {
 			case "list" -> {
 				List<Waypoint> all = store.all();
 				if (all.isEmpty()) {
-					executor.send("No waypoints in " + store.contextName());
+					executor.send(JelloText.t("command.waypoint.none", "No waypoints in {0}", store.contextName()));
 					return;
 				}
-				executor.send("Waypoints : (" + all.size() + ")");
+				executor.send(JelloText.t("command.waypoint.listTitle", "Waypoints : ({0})", all.size()));
 				for (Waypoint waypoint : all) {
 					BlockPos pos = waypoint.pos();
 					executor.send(waypoint.name() + "§8 " + pos.getX() + " " + (waypoint.yKnown() ? pos.getY() : "~") + " " + pos.getZ()
@@ -54,7 +55,7 @@ public class Waypoints extends Command {
 			}
 			case "add" -> {
 				if (rest.length == 0) {
-					throw new CommandException("Usage : .waypoint add <name> [x y z]");
+					throw new CommandException(JelloText.t("command.waypoint.usageAdd", "Usage : .waypoint add <name> [x y z]"));
 				}
 				BlockPos pos = mc.player.blockPosition();
 				int nameEnd = rest.length;
@@ -64,19 +65,23 @@ public class Waypoints extends Command {
 				}
 				String name = join(rest, nameEnd);
 				store.add(Waypoint.create(name, pos, mc.level.dimension(), WaypointColors.GRAY.color, WaypointIcons.PIN, Waypoint.Type.MANUAL));
-				executor.send("Added waypoint \"" + name + "\" at " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+				executor.send(JelloText.t("command.waypoint.added", "Added waypoint \"{0}\" at {1} {2} {3}", name, pos.getX(), pos.getY(), pos.getZ()));
 			}
 			case "remove", "delete", "del" -> {
 				String name = join(rest, rest.length);
 				List<Waypoint> matches = find(store, name);
 				matches.forEach(waypoint -> store.remove(waypoint.id()));
-				executor.send("Removed " + matches.size() + " waypoint" + (matches.size() == 1 ? "" : "s") + " named \"" + name + "\"");
+				executor.send(matches.size() == 1
+						? JelloText.t("command.waypoint.removed.one", "Removed 1 waypoint named \"{0}\"", name)
+						: JelloText.t("command.waypoint.removed.many", "Removed {0} waypoints named \"{1}\"", matches.size(), name));
 			}
 			case "goto" -> {
 				String name = join(rest, rest.length);
 				List<Waypoint> matches = find(store, name);
 				GotoHandle handle = PathingService.get().goTo(matches.getFirst(), GotoOptions.defaults(name));
-				executor.send(handle.accepted() ? "Going to \"" + name + "\"" : "Cannot go there: " + handle.failureReason());
+				executor.send(handle.accepted()
+						? JelloText.t("command.waypoint.going", "Going to \"{0}\"", name)
+						: JelloText.t("command.waypoint.cannotGo", "Cannot go there: {0}", handle.failureReason()));
 			}
 			default -> throw new CommandException();
 		}
@@ -89,7 +94,7 @@ public class Waypoints extends Command {
 	private static String join(ChatCommandArguments[] args, int end) throws CommandException {
 		String name = Arrays.stream(args, 0, end).map(ChatCommandArguments::getArguments).collect(Collectors.joining(" "));
 		if (name.isBlank()) {
-			throw new CommandException("Missing waypoint name");
+			throw new CommandException(JelloText.t("command.waypoint.missingName", "Missing waypoint name"));
 		}
 		return name;
 	}
@@ -98,7 +103,7 @@ public class Waypoints extends Command {
 	private static List<Waypoint> find(WaypointStore store, String name) throws CommandException {
 		List<Waypoint> matches = store.all().stream().filter(waypoint -> waypoint.name().equalsIgnoreCase(name)).toList();
 		if (matches.isEmpty()) {
-			throw new CommandException("No waypoint named \"" + name + "\"");
+			throw new CommandException(JelloText.t("command.waypoint.noneNamed", "No waypoint named \"{0}\"", name));
 		}
 		return matches;
 	}

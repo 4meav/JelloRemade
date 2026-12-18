@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.macro;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
@@ -20,7 +21,7 @@ final class GameMacroExecutor implements MacroExecutor {
             case MacroStep.SigmaCommand command -> {
                 CommandManager commands = Client.getInstance().commandManager;
                 if (commands == null || !commands.handleChatMessage(normalize(command.text()))) {
-                    throw new MacroException("Jello commands are not available");
+                    throw new MacroException(JelloText.t("macro.noCommands", "Jello commands are not available"));
                 }
             }
             case MacroStep.ServerCommand command -> connection().sendCommand(normalize(command.command()));
@@ -43,7 +44,7 @@ final class GameMacroExecutor implements MacroExecutor {
     private static ClientPacketListener connection() throws MacroException {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null || Minecraft.getInstance().player == null) {
-            throw new MacroException("not in a world");
+            throw new MacroException(JelloText.t("macro.notInWorld", "not in a world"));
         }
         return connection;
     }

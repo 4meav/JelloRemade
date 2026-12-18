@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -16,20 +17,20 @@ import net.minecraft.world.item.ItemStack;
  */
 public class Peek extends Command {
 	public Peek() {
-		super("peek", "Preview a shulker content without opening it", "shulker");
+		super("peek", () -> JelloText.t("command.peek.desc", "Preview a shulker content without opening it"), "shulker");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length != 0) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		ItemStack item = PeekScreen.target();
 		if (item.isEmpty()) {
-			throw new CommandException("You must hold the shulker you want to peek into first");
+			throw new CommandException(JelloText.t("command.peek.hold", "You must hold the shulker you want to peek into first"));
 		}
 		peekContainerItem(item);
-		executor.send("Now peeking shulker");
+		executor.send(JelloText.t("command.peek.now", "Now peeking shulker"));
 	}
 
 	/** Opens the preview on the next tick, so closing the chat screen does not close it. */

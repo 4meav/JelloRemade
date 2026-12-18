@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
@@ -182,8 +183,8 @@ public class CommandManager extends Manager {
 	}
 
 	public void invalidCommandMessage(String name) {
-		MinecraftUtil.addChatMessage(this.getPrefix() + " Invalid command \"" + CHAT_COMMAND_CHAR + name + "\"");
-		MinecraftUtil.addChatMessage(this.getPrefix() + " Use \"" + CHAT_COMMAND_CHAR + "help\" for a list of commands.");
+		MinecraftUtil.addChatMessage(this.getPrefix() + " " + JelloText.t("command.invalid", "Invalid command \"{0}\"", CHAT_COMMAND_CHAR + name));
+		MinecraftUtil.addChatMessage(this.getPrefix() + " " + JelloText.t("command.useHelp", "Use \"{0}help\" for a list of commands.", CHAT_COMMAND_CHAR));
 	}
 
 	/** The full {@link #CHAT_PREFIX} on the first line of a command's output, eight spaces on the following lines. */
@@ -247,13 +248,13 @@ public class CommandManager extends Manager {
 		try {
 			this.dispatcher.execute(input, this.newSource());
 		} catch (CommandSyntaxException exception) {
-			MinecraftUtil.addChatMessage(this.getPrefix() + " Error: " + exception.getMessage());
+			MinecraftUtil.addChatMessage(this.getPrefix() + " " + JelloText.t("command.error", "Error: {0}", exception.getMessage()));
 		} catch (RuntimeException | LinkageError exception) {
 			// A plugin's command that throws turns its plugin off; Jello's own commands fail as before.
 			if (!PluginManager.reportCommandError(command, exception)) {
 				throw exception;
 			}
-			MinecraftUtil.addChatMessage(this.getPrefix() + " Error: the plugin's command failed. Details are in the log.");
+			MinecraftUtil.addChatMessage(this.getPrefix() + " " + JelloText.t("command.pluginFailed", "Error: the plugin's command failed. Details are in the log."));
 		}
 		MinecraftUtil.addChatMessage(" ");
 		return true;

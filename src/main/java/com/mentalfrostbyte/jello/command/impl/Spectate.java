@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -31,7 +32,7 @@ public class Spectate extends SuggestingCommand {
 	private static boolean tickHooked;
 
 	public Spectate() {
-		super("spectate", "Watch another player through their eyes (client-side)", "spec");
+		super("spectate", () -> JelloText.t("command.spectate.desc", "Watch another player through their eyes (client-side)"), "spec");
 		this.registerSubCommands("player");
 		EventBus.register(this);
 	}
@@ -39,34 +40,34 @@ public class Spectate extends SuggestingCommand {
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length > 1) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		if (args.length == 0) {
 			if (!isSpectating()) {
-				throw new CommandException("Not spectating anyone");
+				throw new CommandException(JelloText.t("command.spectate.nobody", "Not spectating anyone"));
 			}
-			executor.send("Stopped spectating " + targetName);
+			executor.send(JelloText.t("command.spectate.stopped", "Stopped spectating {0}", targetName));
 			stop();
 			return;
 		}
 		if (mc.player == null || mc.level == null) {
-			throw new CommandException("You are not in a world");
+			throw new CommandException(JelloText.t("command.notInWorld", "You are not in a world"));
 		}
 		String name = args[0].getArguments();
 		if (name.equalsIgnoreCase(mc.player.getGameProfile().name())) {
 			if (isSpectating()) {
-				executor.send("Stopped spectating " + targetName);
+				executor.send(JelloText.t("command.spectate.stopped", "Stopped spectating {0}", targetName));
 				stop();
 				return;
 			}
-			throw new CommandException("You are already watching yourself");
+			throw new CommandException(JelloText.t("command.spectate.self", "You are already watching yourself"));
 		}
 		Player target = findLoadedPlayer(name);
 		if (target == null) {
-			throw new CommandException("Player " + name + " is not loaded (they must be within render distance)");
+			throw new CommandException(JelloText.t("command.inventory.notLoaded", "Player {0} is not loaded (they must be within render distance)", name));
 		}
 		start(target);
-		executor.send("Spectating " + target.getGameProfile().name() + ". Press Esc or type .spectate to stop");
+		executor.send(JelloText.t("command.spectate.now", "Spectating {0}. Press Esc or type .spectate to stop", target.getGameProfile().name()));
 	}
 
 	public static boolean isSpectating() {
@@ -99,7 +100,7 @@ public class Spectate extends SuggestingCommand {
 			event.cancelled = true;
 			String name = targetName;
 			stop();
-			MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " Stopped spectating " + name);
+			MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + JelloText.t("command.spectate.stopped", "Stopped spectating {0}", name));
 		}
 	}
 
@@ -128,7 +129,7 @@ public class Spectate extends SuggestingCommand {
 		targetName = null;
 		if (ours) {
 			client.setCameraEntity(client.player);
-			MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " Stopped spectating " + name + " (no longer loaded)");
+			MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + JelloText.t("command.spectate.unloaded", "Stopped spectating {0} (no longer loaded)", name));
 		}
 	}
 

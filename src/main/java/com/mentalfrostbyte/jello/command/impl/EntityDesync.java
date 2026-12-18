@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -16,7 +17,7 @@ public class EntityDesync extends Command {
 	private Entity entityToRide;
 
 	public EntityDesync() {
-		super("entitydesync", "Forces a client side entity dismount", "vanish", "riderdesync");
+		super("entitydesync", () -> JelloText.t("command.entitydesync.desc", "Forces a client side entity dismount"), "vanish", "riderdesync");
 		this.registerSubCommands("remount/dismount");
 	}
 
@@ -26,28 +27,28 @@ public class EntityDesync extends Command {
 			throw new CommandException();
 		}
 		if (args.length > 1) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 
 		String action = args[0].getArguments();
 		if (action.startsWith("d")) {
 			Entity vehicle = mc.player.getVehicle();
 			if (vehicle == null) {
-				throw new CommandException("You must be riding an entity to use this command");
+				throw new CommandException(JelloText.t("command.entitydesync.notRiding", "You must be riding an entity to use this command"));
 			}
 			this.entityToRide = vehicle;
 			mc.player.stopRiding();
-			executor.send("Dismounted entity " + vehicle.getType().getDescription().getString());
+			executor.send(JelloText.t("command.entitydesync.dismounted", "Dismounted entity {0}", vehicle.getType().getDescription().getString()));
 		} else if (action.startsWith("m") || action.startsWith("r")) {
 			if (this.entityToRide == null) {
-				throw new CommandException("No entity to remount");
+				throw new CommandException(JelloText.t("command.entitydesync.noRemount", "No entity to remount"));
 			}
 			if (this.entityToRide.isRemoved()) {
 				this.entityToRide = null;
-				throw new CommandException("The entity is gone");
+				throw new CommandException(JelloText.t("command.entitydesync.gone", "The entity is gone"));
 			}
 			mc.player.startRiding(this.entityToRide, true, false);
-			executor.send("Remounted entity " + this.entityToRide.getType().getDescription().getString());
+			executor.send(JelloText.t("command.entitydesync.remounted", "Remounted entity {0}", this.entityToRide.getType().getDescription().getString()));
 			this.entityToRide = null;
 		} else {
 			throw new CommandException();

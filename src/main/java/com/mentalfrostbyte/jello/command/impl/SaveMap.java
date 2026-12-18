@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
 import com.mentalfrostbyte.jello.managers.util.command.CommandException;
@@ -34,44 +35,44 @@ public class SaveMap extends SuggestingCommand {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
 	public SaveMap() {
-		super("save-map", "Save the held map as a PNG", "savemap", "mapsave");
+		super("save-map", () -> JelloText.t("command.savemap.desc", "Save the held map as a PNG"), "savemap", "mapsave");
 		this.registerSubCommands("scale");
 	}
 
 	@Override
 	public void run(String message, ChatCommandArguments[] args, ChatCommandExecutor executor) throws CommandException {
 		if (args.length > 1) {
-			throw new CommandException("Too many arguments");
+			throw new CommandException(JelloText.t("command.tooManyArgs", "Too many arguments"));
 		}
 		int scale = 1;
 		if (args.length == 1) {
 			String typed = args[0].getArguments();
 			if (!typed.matches("\\d{1,2}") || Integer.parseInt(typed) < 1 || Integer.parseInt(typed) > MAX_SCALE) {
-				throw new CommandException("Scale must be a whole number from 1 to " + MAX_SCALE);
+				throw new CommandException(JelloText.t("command.savemap.scale", "Scale must be a whole number from 1 to {0}", MAX_SCALE));
 			}
 			scale = Integer.parseInt(typed);
 		}
 		if (mc.level == null || mc.player == null) {
-			throw new CommandException("You are not in a world");
+			throw new CommandException(JelloText.t("command.notInWorld", "You are not in a world"));
 		}
 		ItemStack map = target();
 		MapId id = map.isEmpty() ? null : map.get(DataComponents.MAP_ID);
 		if (id == null) {
-			throw new CommandException("Hold a filled map or look at one in an item frame");
+			throw new CommandException(JelloText.t("command.savemap.hold", "Hold a filled map or look at one in an item frame"));
 		}
 		MapItemSavedData data = mc.level.getMapData(id);
 		if (data == null) {
-			throw new CommandException("Map #" + id.id() + " has not been received from the server yet; try again in a moment");
+			throw new CommandException(JelloText.t("command.savemap.notReceived", "Map #{0} has not been received from the server yet; try again in a moment", id.id()));
 		}
 
 		Path file = directory().resolve(fileName(id.id(), LocalDateTime.now(), scale));
 		try {
 			write(toArgb(data.colors, scale, MapColor::getColorFromPackedId), SIZE * scale, file);
 		} catch (IOException exception) {
-			throw new CommandException("Could not save the map: " + exception.getMessage());
+			throw new CommandException(JelloText.t("command.savemap.failed", "Could not save the map: {0}", exception.getMessage()));
 		}
 		int size = SIZE * scale;
-		executor.send("Saved map #" + id.id() + " (" + size + "x" + size + ") to §f" + FabricLoader.getInstance().getGameDir().relativize(file));
+		executor.send(JelloText.t("command.savemap.saved", "Saved map #{0} ({1}x{1}) to §f{2}", id.id(), size, FabricLoader.getInstance().getGameDir().relativize(file)));
 	}
 
 	/** The held map (main hand, then off hand), else the map in the item frame under the crosshair; else empty. */

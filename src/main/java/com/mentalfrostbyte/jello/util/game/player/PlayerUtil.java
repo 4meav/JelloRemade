@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.util.game.player;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.game.world.EntityUtil;
 import com.mentalfrostbyte.jello.util.system.other.SimpleEntryPair;
@@ -48,7 +49,7 @@ public class PlayerUtil implements MinecraftUtil {
 			} catch (IllegalArgumentException ignored) {
 			}
 		}
-		names.add(info != null ? info.getProfile().name() : "Unknown owner");
+		names.add(info != null ? info.getProfile().name() : JelloText.t("util.player.unknownOwner", "Unknown owner"));
 		return names;
 	}
 

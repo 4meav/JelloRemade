@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.FriendManager;
 
@@ -8,7 +9,32 @@ import java.util.List;
 /** {@code .friend add|remove|list|clear [name]}. The list includes Jello Network friends; the rest is this computer's. */
 public class Friend extends NameListCommand {
 	public Friend() {
-		super("friend", "friends", "Manage friends", "friends", "f");
+		super("friend", () -> JelloText.t("command.friend.desc", "Manage friends"), "friends", "f");
+	}
+
+	@Override
+	protected String addedMessage(String name) {
+		return JelloText.t("command.friend.added", "\"{0}\" is now your friend.", name);
+	}
+
+	@Override
+	protected String alreadyMessage(String name) {
+		return JelloText.t("command.friend.already", "\"{0}\" is already your friend.", name);
+	}
+
+	@Override
+	protected String removedMessage(String name) {
+		return JelloText.t("command.friend.removed", "\"{0}\" is no longer your friend.", name);
+	}
+
+	@Override
+	protected String listTitle(int count) {
+		return JelloText.t("command.friend.list", "Friends : ({0})", count);
+	}
+
+	@Override
+	protected String clearedMessage() {
+		return JelloText.t("command.friend.cleared", "Cleared all your friends.");
 	}
 
 	@Override
@@ -33,14 +59,14 @@ public class Friend extends NameListCommand {
 
 	@Override
 	protected String emptyMessage() {
-		return "You have no friends :(";
+		return JelloText.t("command.friend.empty", "You have no friends :(");
 	}
 
 	@Override
 	protected String notListedMessage(String name) {
 		if (Client.getInstance().friendManager.isNetworkFriend(name)) {
-			return "\"" + name + "\" is a Jello friend. Remove them from the friends list.";
+			return JelloText.t("command.friend.networkFriend", "\"{0}\" is a Jello friend. Remove them from the friends list.", name);
 		}
-		return "\"" + name + "\" is not your friend :(.";
+		return JelloText.t("command.friend.notListed", "\"{0}\" is not your friend :(.", name);
 	}
 }

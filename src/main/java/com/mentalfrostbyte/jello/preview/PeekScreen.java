@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.preview;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -141,7 +142,9 @@ public class PeekScreen extends Screen {
         this.layout();
         int hovered = this.slotAt(mouseX, mouseY);
         int stacks = (int) this.slots.stream().filter(item -> !item.isEmpty()).count();
-        String note = "Read only, " + stacks + (stacks == 1 ? " stack" : " stacks");
+        String note = stacks == 1
+                ? JelloText.t("preview.peek.note.one", "Read only, 1 stack")
+                : JelloText.t("preview.peek.note.many", "Read only, {0} stacks", stacks);
         SigmaFrame.begin(graphics, false);
         try {
             GuiUx.rect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(),

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
@@ -336,7 +337,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
                 this.songThumbnail = BufferedImageUtil.getTexture("picture", thumbnail);
                 this.notificationImage = BufferedImageUtil.getTexture("picture", scaled);
-                Client.getInstance().notificationManager.send(new Notification("Now Playing", this.songTitle, 7000, this.notificationImage));
+                Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.nowPlaying", "Now Playing"), this.songTitle, 7000, this.notificationImage));
                 this.thumbnailReady = false;
                 this.processing = false;
             }
@@ -617,13 +618,13 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
 
         Thread thread = new Thread(() -> {
-            Client.getInstance().notificationManager.send(new Notification("Jello Music", "Downloading yt-dlp..."));
+            Client.getInstance().notificationManager.send(new Notification("Jello Music", JelloText.t("notify.music.ytdlpDownloading", "Downloading yt-dlp...")));
             try {
                 YtDlpInstaller.install();
-                Client.getInstance().notificationManager.send(new Notification("Jello Music", "yt-dlp is ready."));
+                Client.getInstance().notificationManager.send(new Notification("Jello Music", JelloText.t("notify.music.ytdlpReady", "yt-dlp is ready.")));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.error("Could not install yt-dlp", exception);
-                Client.getInstance().notificationManager.send(new Notification("Jello Music", "yt-dlp download failed."));
+                Client.getInstance().notificationManager.send(new Notification("Jello Music", JelloText.t("notify.music.ytdlpDownloadFailed", "yt-dlp download failed.")));
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
             } finally {
@@ -664,9 +665,9 @@ public class MusicManager extends Manager implements MinecraftUtil {
             }
 
             LOGGER.info("Updating yt-dlp {} -> {}", installed, latest);
-            Client.getInstance().notificationManager.send(new Notification("Jello Music", "Updating yt-dlp..."));
+            Client.getInstance().notificationManager.send(new Notification("Jello Music", JelloText.t("notify.music.ytdlpUpdating", "Updating yt-dlp...")));
             YtDlpInstaller.install();
-            Client.getInstance().notificationManager.send(new Notification("Jello Music", "yt-dlp updated."));
+            Client.getInstance().notificationManager.send(new Notification("Jello Music", JelloText.t("notify.music.ytdlpUpdated", "yt-dlp updated.")));
             return true;
         } catch (IOException | RuntimeException exception) {
             LOGGER.warn("Could not update yt-dlp", exception);
@@ -688,7 +689,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
 
         if (!YtDlp.isAvailable()) {
-            Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "yt-dlp is not installed."));
+            Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.failedTitle", "Failed to Play Song"), JelloText.t("notify.music.ytdlpMissing", "yt-dlp is not installed.")));
             return null;
         }
 
@@ -698,21 +699,21 @@ public class MusicManager extends Manager implements MinecraftUtil {
             String reason = exception.reason();
             LOGGER.warn("Could not resolve the stream of {}: {}", videoId, reason);
             if (reason.contains("blocked it in your country") || reason.contains("not available in your country")) {
-                Client.getInstance().notificationManager.send(new Notification("Now Playing", "Not available in your region."));
+                Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.nowPlaying", "Now Playing"), JelloText.t("notify.music.region", "Not available in your region.")));
             } else if (!this.isVideoSpecific(reason) && this.selfUpdateYtDlp()) {
                 // YouTube changes break older yt-dlp builds: after updating, try this song once more.
                 try {
                     return this.streamUrls.resolve(videoId);
                 } catch (IOException | IllegalArgumentException retry) {
                     LOGGER.warn("Could not resolve the stream of {} after updating yt-dlp", videoId, retry);
-                    Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "Check the logs for more details."));
+                    Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.failedTitle", "Failed to Play Song"), JelloText.t("notify.music.checkLogs", "Check the logs for more details.")));
                 }
             } else {
-                Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "Check the logs for more details."));
+                Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.failedTitle", "Failed to Play Song"), JelloText.t("notify.music.checkLogs", "Check the logs for more details.")));
             }
         } catch (IOException | IllegalArgumentException exception) {
             LOGGER.warn("Could not resolve the stream of {}", videoId, exception);
-            Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "Check the logs for more details."));
+            Client.getInstance().notificationManager.send(new Notification(JelloText.t("notify.music.failedTitle", "Failed to Play Song"), JelloText.t("notify.music.checkLogs", "Check the logs for more details.")));
         }
 
         return null;
@@ -927,7 +928,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
                         }
 
                         LOGGER.warn("Could not play {} ({})", video.title, video.videoId, exception);
-                        MusicManager.this.notify("Failed to Play Song", "Check the logs for more details.");
+                        MusicManager.this.notify(JelloText.t("notify.music.failedTitle", "Failed to Play Song"), JelloText.t("notify.music.checkLogs", "Check the logs for more details."));
                         Thread.sleep(1000L);
                     }
                 } else {
@@ -1002,7 +1003,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 MusicManager.this.duration = trackDuration;
                 if (trackDuration > MAX_DURATION) {
                     LOGGER.info("Skipping \"{}\" ({}): {} s is too long", video.title, videoId, trackDuration);
-                    MusicManager.this.notify("Now Playing", "Music is too long.");
+                    MusicManager.this.notify(JelloText.t("notify.music.nowPlaying", "Now Playing"), JelloText.t("notify.music.tooLong", "Music is too long."));
                     return;
                 }
 

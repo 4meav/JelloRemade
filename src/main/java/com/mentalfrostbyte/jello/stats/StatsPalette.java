@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.stats;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
@@ -13,7 +14,8 @@ public final class StatsPalette {
     }
 
     static void register() {
-        PaletteIndex.registerAction(() -> PaletteIndex.action("open:stats", "Stats", "Playtime, distance, blocks and combat", UxIcons.CLOCK,
+        PaletteIndex.registerAction(() -> PaletteIndex.action("open:stats", JelloText.t("stats.palette.open", "Stats"),
+                JelloText.t("stats.palette.openDetail", "Playtime, distance, blocks and combat"), UxIcons.CLOCK,
                 StatsPalette::openDashboard));
     }
 

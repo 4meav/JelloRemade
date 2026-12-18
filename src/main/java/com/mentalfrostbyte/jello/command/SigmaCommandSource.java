@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
 
 /**
@@ -10,6 +11,6 @@ public interface SigmaCommandSource extends ChatCommandExecutor {
 
 	/** Prints {@code "Error: " + message} with the Sigma prefix. */
 	default void error(String message) {
-		this.send("Error: " + message);
+		this.send(JelloText.t("command.error", "Error: {0}", message));
 	}
 }

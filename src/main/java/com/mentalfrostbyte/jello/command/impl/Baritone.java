@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
  */
 public class Baritone extends Command {
 	public Baritone() {
-		super("b", "Run a Baritone command", "baritone");
+		super("b", () -> JelloText.t("command.b.desc", "Run a Baritone command"), "baritone");
 		this.registerSubCommands("command");
 	}
 
@@ -33,11 +34,13 @@ public class Baritone extends Command {
 		PathingService pathing = PathingService.get();
 		if (!pathing.isAvailable()) {
 			String reason = pathing.unavailableReason();
-			throw new CommandException("Baritone is not available" + (reason != null ? ": " + reason : ""));
+			throw new CommandException(reason != null
+					? JelloText.t("command.b.unavailableReason", "Baritone is not available: {0}", reason)
+					: JelloText.t("command.b.unavailable", "Baritone is not available"));
 		}
 		String command = Arrays.stream(args).map(ChatCommandArguments::getArguments).collect(Collectors.joining(" "));
 		if (!pathing.executeCommand(command)) {
-			throw new CommandException("Baritone did not run \"" + command + "\"");
+			throw new CommandException(JelloText.t("command.b.didNotRun", "Baritone did not run \"{0}\"", command));
 		}
 	}
 

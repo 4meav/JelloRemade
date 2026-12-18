@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.macro;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import java.util.Locale;
 
 /**
@@ -51,11 +52,11 @@ public sealed interface MacroStep {
     static MacroStep parse(String line) {
         String text = line == null ? "" : line.strip();
         if (text.isEmpty()) {
-            throw new IllegalArgumentException("Empty macro line");
+            throw new IllegalArgumentException(JelloText.t("macro.emptyLine", "Empty macro line"));
         }
 
         if (text.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException("Macro lines are limited to " + MAX_LENGTH + " characters");
+            throw new IllegalArgumentException(JelloText.t("macro.lineTooLong", "Macro lines are limited to {0} characters", MAX_LENGTH));
         }
 
         String lower = text.toLowerCase(Locale.ROOT);
@@ -68,22 +69,22 @@ public sealed interface MacroStep {
             try {
                 millis = Long.parseLong(amount);
             } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException("\"wait\" needs a delay in milliseconds, like \"wait 500\"");
+                throw new IllegalArgumentException(JelloText.t("macro.waitNeeds", "\"wait\" needs a delay in milliseconds, like \"wait 500\""));
             }
             if (millis < 0 || millis > MAX_WAIT_MS) {
-                throw new IllegalArgumentException("Wait must be between 0 and " + MAX_WAIT_MS + " ms");
+                throw new IllegalArgumentException(JelloText.t("macro.waitRange", "Wait must be between 0 and {0} ms", MAX_WAIT_MS));
             }
             return new Wait(millis);
         }
         if (text.startsWith("/")) {
             if (text.length() == 1 || Character.isWhitespace(text.charAt(1))) {
-                throw new IllegalArgumentException("Missing server command after \"/\"");
+                throw new IllegalArgumentException(JelloText.t("macro.missingServer", "Missing server command after \"/\""));
             }
             return new ServerCommand(text);
         }
         if (text.startsWith(".")) {
             if (text.length() == 1 || Character.isWhitespace(text.charAt(1))) {
-                throw new IllegalArgumentException("Missing Jello command after \".\"");
+                throw new IllegalArgumentException(JelloText.t("macro.missingJello", "Missing Jello command after \".\""));
             }
             return new SigmaCommand(text);
         }

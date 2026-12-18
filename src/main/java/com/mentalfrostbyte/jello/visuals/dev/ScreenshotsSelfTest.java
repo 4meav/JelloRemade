@@ -90,7 +90,7 @@ final class ScreenshotsSelfTest {
         then.then(20, mc -> {
             boolean toast = false;
             for (Notification n : Client.getInstance().notificationManager.getNotifications()) {
-                toast |= Screenshots.TOAST_TITLE.equals(n.title) && Screenshots.TOAST_ACTIONS.equals(n.desc);
+                toast |= Screenshots.toastTitle().equals(n.title) && Screenshots.toastActions().equals(n.desc);
             }
             check.accept(toast, "F2 shows the \"Screenshot saved\" toast with Copy · Upload · Open");
             shot.accept("21-toast");
