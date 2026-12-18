@@ -100,7 +100,8 @@ import com.mentalfrostbyte.compat.MouseCompat;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code capture-in}, {@code capture-on}, {@code connect}, {@code loading-proxy}, {@code pause}, {@code quit-world},
+ * {@code screen-key}, {@code screen-click}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -154,6 +155,10 @@ public final class CaptureRunner {
     private static boolean waitWorld;
     /** A command is running; world loading renders nested frames, which must not run further commands. */
     private static boolean executing;
+    /** {@code capture-in}: captures due at a frame number, taken even in the frames a command renders itself. */
+    private static final List<Object[]> timedCaptures = new ArrayList<>();
+    /** {@code capture-on}: captures that start counting frames when a screen of a class opens, in order. */
+    private static final List<Object[]> armedCaptures = new ArrayList<>();
     /** {@code backdrop true}: the fixed photo over the world, as the old fork draws it before the blur pass. */
     private static boolean backdrop;
     private static final int BACKDROP_W = 3840;
@@ -187,6 +192,19 @@ public final class CaptureRunner {
         }
         // vanilla toasts (recipes, advancements) slide on real time and are not Sigma UI: never in a capture
         mc.gui.toastManager().clear();
+        while (!armedCaptures.isEmpty() && mc.gui.screen() != null
+                && mc.gui.screen().getClass().getSimpleName().equals(armedCaptures.getFirst()[0])) {
+            Object[] armed = armedCaptures.removeFirst();
+            int due = frame + (int) armed[1];
+            int at = 0;
+            while (at < timedCaptures.size() && (int) timedCaptures.get(at)[0] <= due) {
+                at++;
+            }
+            timedCaptures.add(at, new Object[]{due, armed[2]});
+        }
+        if (pendingCapture == null && !timedCaptures.isEmpty() && frame >= (int) timedCaptures.getFirst()[0]) {
+            pendingCapture = (String) timedCaptures.removeFirst()[1];
+        }
         if (executing) {
             return; // a nested frame (world loading): the clock runs, as in the old fork, but no commands
         }
@@ -409,6 +427,70 @@ public final class CaptureRunner {
                 waitWorld = true;
                 enterWorld(mc, arg);
                 return true;
+            }
+            case "capture-in" -> {
+                // capture-in <frames> <name>: a capture that many frames from now, also inside the frames a command
+                // renders itself (a world loading, a world saving); queue them in order
+                String[] c = arg.split("\\s+", 2);
+                timedCaptures.add(new Object[]{frame + Integer.parseInt(c[0]), c[1]});
+                return false;
+            }
+            case "capture-on" -> {
+                // capture-on <ScreenClass> <frames> <name>: a capture that many frames after a screen of that class
+                // (simple name) opens, also inside frames a command renders itself; armed in order
+                String[] c = arg.split("\\s+", 3);
+                armedCaptures.add(new Object[]{c[0], Integer.parseInt(c[1]), c[2]});
+                return false;
+            }
+            case "connect" -> {
+                // connect <address>: join a server, as the server list does (b5-splash loading screens)
+                net.minecraft.client.multiplayer.ServerData data = new net.minecraft.client.multiplayer.ServerData(
+                        "Capture server", arg, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
+                net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc,
+                        net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(arg), data, false, null);
+                return false;
+            }
+            case "screen-key", "screen-click" -> {
+                // a vanilla screen's own input (key and click reach only Jello's screens): screen-key escape|<glfw>,
+                // screen-click <x> <y> in window pixels (b5-splash loading screens)
+                net.minecraft.client.gui.screens.Screen screen = mc.gui.screen();
+                if (screen == null) {
+                    throw new IllegalStateException(cmd + ": no screen");
+                }
+                if (cmd.equals("screen-key")) {
+                    int code = arg.equals("escape") ? GLFW.GLFW_KEY_ESCAPE : Integer.parseInt(arg);
+                    screen.keyPressed(new net.minecraft.client.input.KeyEvent(code, 0, 0, false));
+                } else {
+                    String[] xy = arg.split("\\s+");
+                    double scale = mc.getWindow().getGuiScale();
+                    // as a real click: 26.4 widgets take clicks only after mouse input
+                    mc.setLastInputType(net.minecraft.client.InputType.MOUSE);
+                    net.minecraft.client.input.MouseButtonEvent click = new net.minecraft.client.input.MouseButtonEvent(
+                            coord(mc, xy[0]) / scale, coord(mc, xy[1]) / scale, new net.minecraft.client.input.MouseButtonInfo(
+                            com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+                    screen.mouseClicked(click, false);
+                    screen.mouseReleased(click);
+                }
+                return false;
+            }
+            case "loading-proxy" -> {
+                // loading-proxy sample|off: b5-proxy's board sample on L1 and L6 (a proxy named Home SOCKS that turned
+                // the login down), until b5-proxy's API is on main (b5-splash loading screens)
+                com.mentalfrostbyte.jello.gui.loading.LoadingProxy.sample = arg.equals("off") ? null
+                        : new com.mentalfrostbyte.jello.gui.loading.LoadingProxy.Failure("Home SOCKS", "SOCKS5",
+                        "127.0.0.1:1080", "server's choice", "Wrong username or password", "the proxy said no to the login",
+                        true, true);
+                return false;
+            }
+            case "pause" -> {
+                // the pause menu, as Esc in a world opens it (b5-splash loading screens)
+                mc.pauseGame(false);
+                return false;
+            }
+            case "quit-world" -> {
+                // Save and Quit, as the pause menu does (b5-splash loading screens)
+                mc.disconnectFromWorld(Component.translatable("menu.savingLevel"));
+                return false;
             }
             case "cmd" -> {
                 // as the player, without chat feedback (the old fork's world has send_command_feedback false)

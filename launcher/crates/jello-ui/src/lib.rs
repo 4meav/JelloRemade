@@ -22,7 +22,7 @@ pub use app::{App, Config, SnapEvent, Waker, run, snapshot};
 pub use geom::{Color, Rect, Vec2, vec2};
 pub use icons::Icon;
 pub use input::{Input, Key};
-pub use model3d::{Attach, ColorBox, PlayerModel, SkinTexture};
+pub use model3d::{Attach, ColorBox, MeshBlend, MeshPart, MeshVertex, PlayerModel, SkinTexture};
 pub use render::Gfx;
 pub use style::BoxStyle;
 pub use text::{Align, Cjk, TextStyle};

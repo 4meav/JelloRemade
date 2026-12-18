@@ -1,4 +1,4 @@
-# Atlas Storage (lane b5-mapstore, boards 01 and 02) in the Jello 6 and Jello 5 looks, and a real move of an old map:
+# Atlas Storage (lane b5-mapstore, boards 01, 02 and 03) in the Jello 6 and Jello 5 looks, and a real move of an old map:
 # the explored map is written as beta 4 kept it, the new files are dropped, the map is moved over again on reopen and
 # shot from the same place before and after (the shots must be pixel-equal). A few other worlds' maps fill the list.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-storage.txt 1920 1080 2 <out>
@@ -93,6 +93,22 @@ atlas wait
 run 800
 frames 3
 capture atlas-storage
+# board 03: the three confirmations
+atlas storage sheet forget
+run 600
+frames 3
+capture atlas-storage-forget
+atlas storage close-sheet
+atlas storage sheet off
+run 600
+frames 3
+capture atlas-storage-off
+atlas storage close-sheet
+atlas storage sheet old
+run 600
+frames 3
+capture atlas-storage-old
+atlas storage close-sheet
 atlas board home
 atlas board storage
 atlas storage worlds
@@ -112,6 +128,22 @@ atlas wait
 run 800
 frames 3
 capture atlas-jello5-storage
+# board 03: the three confirmations
+atlas storage sheet forget
+run 600
+frames 3
+capture atlas-jello5-storage-forget
+atlas storage close-sheet
+atlas storage sheet off
+run 600
+frames 3
+capture atlas-jello5-storage-off
+atlas storage close-sheet
+atlas storage sheet old
+run 600
+frames 3
+capture atlas-jello5-storage-old
+atlas storage close-sheet
 atlas board home
 atlas board storage
 atlas storage worlds
