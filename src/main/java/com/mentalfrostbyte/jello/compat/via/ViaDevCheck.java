@@ -125,7 +125,7 @@ public final class ViaDevCheck {
             heard.clear();
             Objects.requireNonNull(portal(mc)).slider().pick(TargetVersion.V1_8);
         }, () -> simulated.target.equals(TargetVersion.V1_8) && ViaCompat.targetVersion().equalTo(TargetVersion.V1_8)
-                && heard.contains("26.3->1.8.x") && portal(mc).slider().getMessage().getString().equals("1.8.x"), 40, "portal-1_8");
+                && heard.contains("26.4.1->1.8.x") && portal(mc).slider().getMessage().getString().equals("1.8.x"), 40, "portal-1_8");
         add("follows outside change", () -> simulated.change(TargetVersion.V1_12_2),
                 () -> portal(mc).slider().selected().equals(TargetVersion.V1_12_2), 40, "portal-follows-1_12_2");
         add("auto-detect stop", () -> {
