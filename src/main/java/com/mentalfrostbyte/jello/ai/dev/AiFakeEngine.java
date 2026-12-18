@@ -208,6 +208,21 @@ public final class AiFakeEngine implements JelloAi {
         this.listeners.remove(listener);
     }
 
+    /** For the harness: a stash trip's event, as an engine sends it (board 24's toasts). */
+    void fireStashed(int items, JobSpec.Place place) {
+        for (AiListener l : List.copyOf(this.listeners)) {
+            l.stashed(items, place);
+        }
+    }
+
+    /** For the harness: a job that ended, into history and to the listeners. */
+    void fireFinished(JobRecord record) {
+        this.history.addFirst(record);
+        for (AiListener l : List.copyOf(this.listeners)) {
+            l.jobFinished(record);
+        }
+    }
+
     private void set(AiStatus next) {
         AiStatus previous = this.status;
         this.status = next;

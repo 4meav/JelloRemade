@@ -26,7 +26,10 @@ import java.util.Map;
  * Jello AI's dev harness (AI-10), driven by the capture runner's {@code ai} command:
  * <ul>
  *   <li>{@code ai fake <state>}: installs {@link AiFakeEngine} in a board state: idle, goto, mining, paused, safety,
- *       stuck, done, guide (Jello Legit where the rules ban bots), ask / warn (the next start asks the rules question).</li>
+ *       stuck, done, guide (Jello Legit where the rules ban bots), guiding (that guide line running, board 26), preview
+ *       (a route previewed in the world, board 25), ask / warn (the next start asks the rules question). Paths run from
+ *       where the player stands, on the ground.</li>
+ *   <li>{@code ai toast stash|arrive}: the engine's stash and "arrived at Home" events (board 24).</li>
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
  * </ul>
@@ -47,6 +50,7 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "toast" -> toast(a.length > 1 ? a[1] : "stash");
             default -> throw new UnsupportedOperationException("ai " + a[0]);
         }
     }
@@ -95,6 +99,44 @@ public final class AiDevHarness {
         }
     }
 
+    /** Board 24's other two toasts: a stash trip, then arriving at Home. */
+    private static void toast(String what) {
+        if (fake == null) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        switch (what) {
+            case "stash" -> fake.fireStashed(1652, new JobSpec.Place("Storage", new BlockPos(118, 64, -22), AiFakeEngine.OVERWORLD));
+            case "arrive" -> fake.fireFinished(fake.record(AiFakeEngine.place("Home", 120, 64, -30), JobRecord.Outcome.DONE, null,
+                    now - 95_000L, now, 120, Map.of(), null));
+            default -> throw new UnsupportedOperationException("ai toast " + what);
+        }
+    }
+
+    /** {@code path} with each block set on the ground (the top of the terrain), where that chunk is loaded. */
+    private static List<BlockPos> ground(Minecraft mc, List<BlockPos> path) {
+        if (mc.level == null) {
+            return path;
+        }
+
+        List<BlockPos> out = new java.util.ArrayList<>(path.size());
+        for (BlockPos p : path) {
+            int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
+            out.add(y > mc.level.getMinY() + 1 ? new BlockPos(p.getX(), y, p.getZ()) : p);
+        }
+
+        return out;
+    }
+
+    /** Two wandering lines joined at {@code via}. */
+    private static List<BlockPos> through(BlockPos from, BlockPos via, BlockPos to, float wobble) {
+        List<BlockPos> path = new java.util.ArrayList<>(AiFakeEngine.line(from, via, wobble, 1));
+        List<BlockPos> rest = AiFakeEngine.line(via, to, wobble, 4);
+        path.addAll(rest.subList(1, rest.size()));
+        return path;
+    }
+
     private static AiFakeEngine engine(Minecraft mc) {
         if (fake == null) {
             fake = new AiFakeEngine();
@@ -116,8 +158,8 @@ public final class AiDevHarness {
             case "goto" -> {
                 JobSpec.GoTo village = AiFakeEngine.place("Village", 412, 64, -180);
                 BlockPos goal = me.offset(260, 0, -150);
-                List<BlockPos> path = AiFakeEngine.line(me.offset(-110, 0, 40), goal, 26.0F, 1);
-                int index = path.size() * 38 / 100;
+                List<BlockPos> path = ground(mc, through(me.offset(-110, 0, 40), me, goal, 14.0F));
+                int index = AiFakeEngine.line(me.offset(-110, 0, 40), me, 14.0F, 1).size() - 1;
                 f.route = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), index,
                         List.of(path.get(index + 20), path.get(index + 21)), List.of(), goal, List.of(), List.of(), null, List.of(),
                         412, 1440, 6, 3, false, false, 40, "Crosses the river at the ford; no drops over 3, no lava within 4.", null);
@@ -130,6 +172,7 @@ public final class AiDevHarness {
             }
             case "mining", "paused" -> {
                 f.status = mining(state.equals("paused") ? AiStatus.Phase.PAUSED : AiStatus.Phase.RUNNING, now, null, List.of());
+                f.route = miningRoute(mc, me);
                 f.queue.add(new QueuedJob(8, AiFakeEngine.iron(), now));
                 f.queue.add(new QueuedJob(9, AiFakeEngine.place("Home", 120, 64, -30), now));
             }
@@ -149,6 +192,7 @@ public final class AiDevHarness {
                         "lava flowing into the tunnel");
                 f.status = mining(AiStatus.Phase.SAFETY_STOP, now, stop,
                         List.of(AiChoice.SEAL_AND_GO, AiChoice.DIG_AROUND, AiChoice.GO_HOME, AiChoice.STOP));
+                f.route = miningRoute(mc, me);
                 f.queue.add(new QueuedJob(8, AiFakeEngine.iron(), now));
                 f.queue.add(new QueuedJob(9, AiFakeEngine.place("Home", 120, 64, -30), now));
             }
@@ -157,8 +201,9 @@ public final class AiDevHarness {
                         JobSpec.Precision.NEAR, 2, true, false);
                 BlockPos goal = me.offset(-150, 0, 70);
                 BlockPos at = me.offset(-60, 0, 30);
-                List<BlockPos> path = AiFakeEngine.line(me.offset(40, 0, -10), at, 8.0F, 2);
-                List<BlockPos> around = AiFakeEngine.line(at, goal, 10.0F, 5);
+                List<BlockPos> path = ground(mc, AiFakeEngine.line(me, at, 8.0F, 2));
+                at = path.getLast();
+                List<BlockPos> around = ground(mc, AiFakeEngine.line(at, goal, 10.0F, 5));
                 f.route = new RouteView(RouteView.State.FAILED, AiFakeEngine.OVERWORLD, path, List.of(), path.size() - 1, List.of(),
                         List.of(), goal, List.of(), List.of(), at, around, -1, -1, 0, 0, false, false, 60, null, "No way in");
                 AiStatus.Stuck stuck = new AiStatus.Stuck("There is no way in without breaking blocks: the mine’s entrance is closed by stone.",
@@ -196,10 +241,53 @@ public final class AiDevHarness {
                 f.legit = true;
                 f.askNext = Permission.Value.ASK;
             }
+            case "guiding" -> { // board 26: the guide line running where the rules ban bots
+                f.legit = true;
+                f.walk = new Permission(Permission.Value.GUIDE_ONLY, "hypixel.net", "Bots are not allowed");
+                f.mine = new Permission(Permission.Value.OFF, "hypixel.net", "Bots are not allowed");
+                JobSpec.GoTo village = AiFakeEngine.place("Village", 412, 64, -180);
+                BlockPos goal = me.offset(330, 0, -250);
+                List<BlockPos> path = ground(mc, AiFakeEngine.line(me, goal, 20.0F, 6));
+                f.route = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(), List.of(), goal,
+                        List.of(), List.of(), null, List.of(), 468, 2950, 4, 2, false, false, 30, null, null);
+                f.status = new AiStatus(AiStatus.Phase.GUIDING, 31, village, "Guide", AiStatus.StepKind.NONE, 0, 0, 2600, 412, 0, 0,
+                        now - 40_000L, null, null, null, null, null, null, false, List.of());
+            }
+            case "preview" -> { // board 25: a route previewed in the world, a bridge over water
+                JobSpec.GoTo village = AiFakeEngine.place("Village", 412, 64, -180);
+                BlockPos goal = me.offset(-60, 0, 400);
+                List<BlockPos> path = ground(mc, AiFakeEngine.line(me, goal, 12.0F, 3));
+                List<BlockPos> bridge = new java.util.ArrayList<>();
+                for (int i = 9; i < 16 && i < path.size(); i++) {
+                    bridge.add(path.get(i).below());
+                }
+
+                BlockPos wall = path.get(Math.min(path.size() - 1, 40));
+                f.previewSpec = village;
+                f.preview = new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, path, List.of(), 0, List.of(wall, wall.above()),
+                        bridge, goal, List.of(), List.of(), null, List.of(), 412, 2500, 6, 2, false, false, 40,
+                        "Bridges the pond; no drops over 3.", null);
+            }
             case "warn" -> f.askNext = Permission.Value.WARN;
             case "legit" -> f.legit = true;
             default -> throw new UnsupportedOperationException("ai fake " + state);
         }
+    }
+
+    /** Board 21's marks around the player: the 2 × 3 face ahead to dig next, two known diamonds on the left wall. */
+    private static RouteView miningRoute(Minecraft mc, BlockPos me) {
+        net.minecraft.core.Direction facing = mc.player != null ? mc.player.getDirection() : net.minecraft.core.Direction.NORTH;
+        net.minecraft.core.Direction left = facing.getCounterClockWise();
+        BlockPos face = me.relative(facing, 3);
+        List<BlockPos> next = new java.util.ArrayList<>();
+        for (int up = 0; up < 3; up++) {
+            next.add(face.above(up));
+            next.add(face.relative(left.getOpposite()).above(up));
+        }
+
+        BlockPos wall = me.relative(facing, 2).relative(left, 2);
+        return new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, List.of(), List.of(), 0, List.of(), List.of(), null, next,
+                List.of(wall, wall.above()), null, List.of(), -1, -1, 0, 0, false, false, 20, null, null);
     }
 
     private static AiStatus mining(AiStatus.Phase phase, long now, AiStatus.SafetyStop stop, List<AiChoice> choices) {

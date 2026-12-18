@@ -1,0 +1,244 @@
+package com.mentalfrostbyte.jello.ai.render;
+
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.ui6.GlassStyle;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
+
+/**
+ * The Jello AI progress card on the HUD (boards 20 to 24, 26), in the Jello 5 look in both styles: frosted dark glass,
+ * Helvetica light, a coloured dot and bar, the keys at the foot. {@code pathing.progress} draws it while Jello AI has
+ * something to show. Sizes are window pixels, as on the boards.
+ */
+public final class AiHudCard {
+    public static final int W = 360;
+    static final int ACCENT = 0xFF3B99FD;
+    static final int ORANGE = 0xFFFFAA55;
+    static final int RED = 0xFFFF5555;
+    static final int GREEN = 0xFF72C95C;
+    private static final int PAD_X = 16;
+    private static final int PAD_Y = 14;
+    private static final HudUx.Font SMALL = HudUx.LIGHT14;
+    private static final HudUx.Font NOTE = HudUx.LIGHT12;
+    private static final HudUx.Font TITLE = HudUx.LIGHT25;
+    private static final HudUx.Font MID = HudUx.LIGHT18;
+    /** The mined count; drawn only, never measured for a line height. */
+    private static final HudUx.Font BIG = new HudUx.Font(30);
+    private static final GlassStyle GLASS = new GlassStyle(0xFF161618, 0.55F, 1.0F, 0.0F, 0.0F, null, false);
+
+    private AiHudCard() {
+    }
+
+    /** The card for Jello AI's state now, or null when there is nothing to show. */
+    public static AiHudWords.@Nullable Card current() {
+        JelloAi ai = JelloAi.get();
+        boolean legit = ai.legit();
+        return AiHudWords.card(ai.status(), ai.route(), legit, legit ? ai.permission(Permission.Activity.WALK) : Permission.ALLOWED,
+                System.currentTimeMillis());
+    }
+
+    /** Fades the "Nothing running" card out over its last half second. */
+    public static float alpha(AiStatus status) {
+        if (status.phase() != AiStatus.Phase.DONE || status.finished() == null) {
+            return 1.0F;
+        }
+
+        long left = AiHudWords.LINGER_MS - (System.currentTimeMillis() - status.finished().endedAtMs());
+        return Math.max(0.0F, Math.min(1.0F, left / 500.0F));
+    }
+
+    static int color(AiHudWords.Tone tone) {
+        return switch (tone) {
+            case ACCENT -> ACCENT;
+            case WARN -> ORANGE;
+            case BAD -> RED;
+            case GOOD -> GREEN;
+        };
+    }
+
+    public static int height(AiHudWords.Card c) {
+        int small = HudUx.height(SMALL);
+        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small;
+        if (c.fraction() >= 0) {
+            h += 12 + 3;
+        }
+
+        if (c.miningBlock()) {
+            h += 12 + 36 + 12 + 16;
+        } else if (!c.facts().isEmpty()) {
+            h += 10 + small;
+        }
+
+        if (c.footnote() != null) {
+            h += 8 + HudUx.height(NOTE);
+        }
+
+        if (c.keys()) {
+            h += 12 + 22;
+        }
+
+        return h + PAD_Y;
+    }
+
+    /** The frosted dark panel the card, the guide box and the labels sit on. */
+    static void backdrop(Ui6Canvas c, float x, float y, float w, float h) {
+        HudLook.softShadow(c, x, y, w, h, 10.0F, 0.6F);
+        if (GuiManager.get().getHqIngameBlur()) {
+            c.glass(x, y, w, h, 0.0F, GLASS);
+        } else {
+            c.rect(x, y, w, h, 0xC8161618);
+        }
+    }
+
+    /** Draws the card at the origin; call inside {@link HudUx#frame}. */
+    public static void draw(AiHudWords.Card card, AiStatus status, float alpha) {
+        Ui6Canvas c = HudUx.canvas();
+        int h = height(card);
+        int color = color(card.tone());
+        int small = HudUx.height(SMALL);
+        float inner = W - PAD_X * 2;
+        c.push();
+        c.opacity(alpha);
+        backdrop(c, 0.0F, 0.0F, W, h);
+
+        float y = PAD_Y;
+        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, color);
+        HudUx.text(SMALL, PAD_X + 16.0F, y, t("ai.card.name", "Jello AI"), HudLook.alpha(0xFFFFFF, 0.75F));
+        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, card.status()), y, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
+        y += small + 6;
+        HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
+        y += HudUx.height(TITLE) + 2;
+        HudUx.textFit(SMALL, PAD_X, y, card.sub(), (int) inner, HudLook.alpha(0xFFFFFF, 0.7F));
+        y += small;
+        if (card.fraction() >= 0) {
+            y += 12;
+            c.rect(PAD_X, y, inner, 3.0F, HudLook.alpha(0xFFFFFF, 0.18F));
+            c.rect(PAD_X, y, inner * card.fraction(), 3.0F, color);
+            y += 3;
+        }
+
+        if (card.miningBlock()) {
+            y += 12;
+            mining(c, status, y);
+            y += 36 + 12 + 16;
+        } else if (!card.facts().isEmpty()) {
+            y += 10;
+            HudUx.textFit(SMALL, PAD_X, y, card.facts(), (int) inner, 0xFFFFFFFF);
+            y += small;
+        }
+
+        if (card.footnote() != null) {
+            y += 8;
+            int ink = status.againstRules() ? ORANGE : HudLook.alpha(0xFFFFFF, 0.6F);
+            HudUx.textFit(NOTE, PAD_X, y, card.footnote(), (int) inner, ink);
+            y += HudUx.height(NOTE);
+        }
+
+        if (card.keys()) {
+            y += 12;
+            List<String[]> keys = new ArrayList<>();
+            keys.add(new String[]{AiKeysText.pause(), status.phase() == AiStatus.Phase.PAUSED ? t("ai.card.resume", "Resume")
+                    : t("ai.card.pause", "Pause")});
+            keys.add(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")});
+            keys.add(new String[]{AiKeysText.hub(), t("ai.card.hub", "Hub")});
+            keyRow(c, PAD_X, y, keys, 0.8F);
+        }
+
+        c.pop();
+    }
+
+    /** Board 21's counts: the item and how many of how many, the step and Y, then inventory, tool, torches and food. */
+    private static void mining(Ui6Canvas c, AiStatus s, float y) {
+        AiStatus.Mining m = s.mining();
+        if (m == null) {
+            return;
+        }
+
+        String icon = m.target() != null ? m.target() : s.job() != null ? AiWords.jobIcon(s.job()) : "minecraft:iron_pickaxe";
+        HudUx.item(AiKit.stack(icon), PAD_X, y + 3.0F, 30.0F);
+        String count = AiWords.num(m.gained());
+        float x = PAD_X + 40.0F;
+        HudUx.text(BIG, x, y - 1.0F, count, 0xFFFFFFFF);
+        x += HudUx.advance(BIG, count) + 8.0F;
+        if (m.wanted() > 0) {
+            HudUx.text(MID, x, y + 10.0F, "/ " + AiWords.num(m.wanted()), HudLook.alpha(0xFFFFFF, 0.6F));
+        }
+
+        int dim = HudLook.alpha(0xFFFFFF, 0.75F);
+        int small = HudUx.height(SMALL);
+        String step = AiWords.step(s.stepKind(), s.step(), s.steps());
+        String where = AiHudWords.join(m.y() != Integer.MIN_VALUE ? "Y " + AiWords.num(m.y()) : "",
+                s.startedAtMs() > 0 ? AiWords.clock(System.currentTimeMillis() - s.startedAtMs()) : "");
+        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, step), y + 1.0F, step, dim);
+        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, where), y + 1.0F + small, where, dim);
+
+        float ry = y + 36 + 12;
+        float rx = PAD_X;
+        int ink = HudLook.alpha(0xFFFFFF, 0.85F);
+        AiStatus.Supplies sup = s.supplies();
+        if (sup != null) {
+            AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
+            rx = fact(rx + 22.0F, ry, sup.usedSlots() + "/" + sup.totalSlots(), ink);
+            if (sup.tool() != null) {
+                HudUx.item(AiKit.stack(sup.tool()), rx, ry, 16.0F);
+                rx = fact(rx + 22.0F, ry, sup.toolUsesLeft() >= 0 ? AiWords.num(sup.toolUsesLeft()) : "∞", ink);
+            }
+
+            HudUx.item(AiKit.stack("minecraft:torch"), rx, ry, 16.0F);
+            rx = fact(rx + 22.0F, ry, AiWords.num(sup.torches()), ink);
+            if (sup.food() != null) {
+                HudUx.item(AiKit.stack(sup.food()), rx, ry, 16.0F);
+                fact(rx + 22.0F, ry, AiWords.num(sup.foodCount()), ink);
+            }
+        } else {
+            AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
+            fact(rx + 22.0F, ry, t("ai.card.broken", "{0} blocks broken", AiWords.num(m.blocksBroken())), ink);
+        }
+    }
+
+    private static float fact(float x, float y, String text, int ink) {
+        HudUx.text(SMALL, x, y, text, ink);
+        return x + HudUx.width(SMALL, text) + 14.0F;
+    }
+
+    /**
+     * A row of Jello 5 keycaps with their words ({"N", "Pause"}), 22 high; returns the width taken. Unbound keys (an empty
+     * name) are left out.
+     */
+    static float keyRow(Ui6Canvas c, float x, float y, List<String[]> keys, float labelAlpha) {
+        float start = x;
+        for (String[] k : keys) {
+            if (k[0] == null || k[0].isEmpty()) {
+                continue;
+            }
+
+            x += keycap(c, x, y, k[0]) + 8.0F;
+            HudUx.text(SMALL, x, y + (22 - HudUx.height(SMALL)) / 2.0F, k[1], HudLook.alpha(0xFFFFFF, labelAlpha));
+            x += HudUx.width(SMALL, k[1]) + 8.0F;
+        }
+
+        return x - start;
+    }
+
+    /** One keycap, 22 high; returns its width. */
+    static float keycap(Ui6Canvas c, float x, float y, String key) {
+        float w = Math.max(22.0F, HudUx.width(NOTE, key) + 12.0F);
+        HudUx.roundStroke(x, y, w, 22.0F, 0.0F, 1.0F, HudLook.alpha(0xFFFFFF, 0.45F));
+        HudUx.text(NOTE, x + (w - HudUx.width(NOTE, key)) / 2.0F, y + (22 - HudUx.height(NOTE)) / 2.0F, key, 0xFFFFFFFF);
+        return w;
+    }
+}

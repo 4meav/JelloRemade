@@ -1,0 +1,53 @@
+# Jello AI in game (beta 5, HUD boards 20 to 26) on the dev harness's fake engine: the card under the TabGUI, the
+# path in the world, the toasts with their keys, the guide box and the preview bar. The HUD keeps the Jello 5 look, so
+# one style is enough. Paths run from where the player lands; each state turns the camera toward its goal.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-hud.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+sleep-real 9000
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 4000
+enable TabGUI
+enable ActiveMods
+cmd /tp @s ~ ~ ~ -120 16
+ai fake goto
+frames 30
+capture ai_hud_goto
+ai fake mining
+frames 20
+capture ai_hud_mining
+ai fake safety
+frames 20
+capture ai_hud_safety
+gamekey 82
+frames 20
+capture ai_hud_safety_answered
+cmd /tp @s ~ ~ ~ 63 16
+ai fake stuck
+frames 20
+capture ai_hud_stuck
+ai fake done
+frames 8
+ai toast stash
+frames 8
+ai toast arrive
+frames 20
+capture ai_hud_done
+cmd /tp @s ~ ~ ~ -127 12
+ai fake guiding
+frames 20
+capture ai_hud_guide
+cmd /tp @s ~ ~ ~ 8 16
+ai fake preview
+frames 20
+capture ai_hud_preview
+gamekey 256
+frames 10
+capture ai_hud_preview_cancelled
+quit
