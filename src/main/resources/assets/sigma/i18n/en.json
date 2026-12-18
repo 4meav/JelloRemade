@@ -110,6 +110,8 @@
   "ai.history.gone": "That job is no longer in the history",
   "ai.home": "Home",
   "ai.job.farm": "Farming {0}",
+  "ai.job.fly_spot": "Walking to the take-off spot",
+  "ai.job.fly_walk": "Walking to {0}",
   "ai.mine.chooseBlocks": "Choose what to mine",
   "ai.mine.droppingJunk": "Dropping junk",
   "ai.mine.full": "Inventory full",

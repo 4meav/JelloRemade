@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
@@ -169,6 +170,29 @@ public final class AiWords {
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> t("ai.job.farm", "Farming {0}", f.label());
         };
+    }
+
+    /** A Fly job's route ending this close to the place (blocks across) walks to it; farther, it walks to the take-off spot. */
+    private static final int FLY_THERE = 8;
+
+    /**
+     * The running job's big line: {@link #jobTitle(JobSpec)}, but a Fly job on the ground with a route says where it walks:
+     * "Walking to Home" for the rest after a flight that came down short, "Walking to the take-off spot" before one.
+     */
+    public static String jobTitle(JobSpec job, @Nullable RouteView route) {
+        return jobTitle(job, route, ElytraFlight.get().flying());
+    }
+
+    static String jobTitle(JobSpec job, @Nullable RouteView route, boolean flying) {
+        if (job instanceof JobSpec.Fly f && !flying && route != null && route.path().size() > 1) {
+            BlockPos end = route.goal() != null ? route.goal() : route.path().getLast();
+            long dx = end.getX() - f.pos().getX();
+            long dz = end.getZ() - f.pos().getZ();
+            return dx * dx + dz * dz <= FLY_THERE * FLY_THERE ? t("ai.job.fly_walk", "Walking to {0}", f.label())
+                    : t("ai.job.fly_spot", "Walking to the take-off spot");
+        }
+
+        return jobTitle(job);
     }
 
     /** A queue row's title: what will happen ("Go to Home", "Mine 64 iron"). */

@@ -51,10 +51,10 @@ public final class AiSpotlight {
         }
 
         if (q.equals("stop") && ai.status().active()) {
-            out.add(row("stop", t("ai.spot.stop", "Stop Jello AI"), AiWords.jobTitle(ai.status().job()), UxIcons.STOP, null, ai::stop));
+            out.add(row("stop", t("ai.spot.stop", "Stop Jello AI"), AiWords.jobTitle(ai.status().job(), ai.route()), UxIcons.STOP, null, ai::stop));
         } else if ((q.equals("pause") || q.equals("resume")) && ai.status().active()) {
             out.add(row("pause", ai.isPaused() ? t("ai.spot.resume", "Resume Jello AI") : t("ai.spot.pause", "Pause Jello AI"),
-                    AiWords.jobTitle(ai.status().job()), ai.isPaused() ? UxIcons.PLAY : UxIcons.PAUSE, null, ai::togglePause));
+                    AiWords.jobTitle(ai.status().job(), ai.route()), ai.isPaused() ? UxIcons.PLAY : UxIcons.PAUSE, null, ai::togglePause));
         }
 
         Matcher mine = MINE.matcher(q);

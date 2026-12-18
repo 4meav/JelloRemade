@@ -97,9 +97,9 @@ public final class AiHudWords {
             default -> AiWords.phase(s);
         };
         String title = switch (s.phase()) {
-            case STUCK -> walks(job) ? t("ai.card.cant_reach", "Can’t reach {0}", job.label()) : AiWords.jobTitle(job);
-            case GUIDING -> walks(job) ? t("ai.card.guiding", "Guiding to {0}", job.label()) : AiWords.jobTitle(job);
-            default -> AiWords.jobTitle(job);
+            case STUCK -> walks(job) ? t("ai.card.cant_reach", "Can’t reach {0}", job.label()) : AiWords.jobTitle(job, route);
+            case GUIDING -> walks(job) ? t("ai.card.guiding", "Guiding to {0}", job.label()) : AiWords.jobTitle(job, route);
+            default -> AiWords.jobTitle(job, route);
         };
         boolean mining = AiWords.isMining(job) && s.mining() != null;
         boolean block = mining && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED);

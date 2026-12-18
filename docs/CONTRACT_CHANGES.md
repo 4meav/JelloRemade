@@ -1087,3 +1087,22 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - `.ai farm [radius | x y z x y z | sel] [crops…] [keep] [bonemeal] [nochest]`. "Around you" is 16 blocks when no size is given.
   - The Spotlight answers "farm", "auto farm" and "harvest" with "Farm … around you" and "Keep farming …", added in b5-ai-ux's AiSpotlight.
   - No screen yet: b5-ai-ux mocks those up first.
+## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
+- **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
+- **Methods:**
+  - `check(source)` → `Check`: problems, id ("auto_apple"), name, category, the hooks and actions used, `Setting`s, the When/If/Do/Setting `Block` summary (plain English, in source order, with a depth), and `Safety` checks (PASS, FLAG or FAIL, each with a reason).
+  - `test(source, scenarios)` → `TestRun`: each `Result` is a plain-English outcome ("Ate a golden apple · health 5 → 9") plus pass or fail against the scenario's expectation. It runs in the sandbox; nothing in the game is read or changed.
+  - `defaultScenarios(source)` → boundary cases built from the conditions, each with what should happen.
+  - `install(source)` saves `modules/<id>.jello` and adds the module, off. The same id replaces the installed one in place.
+  - `remove(id)`, `installed()`, and `setEnabled(id, on)` for "Switch on".
+  - `catalogue()` → the language reference, the categories and every hook, as data and as one `text()`. The writer's prompt is built from it.
+- **Language:**
+  - Lines: `module "Name" in Category`; `setting x = slider(d, min, max)`, `toggle(b)` or `choice(...)`; `on <event> { }`; `every N ticks { }`; `let`; `if c: stop`; `if c { } else if c { } else { }`.
+  - Expressions: arithmetic, comparisons, `and`, `or`, `not`, text with `+`.
+  - It has no loops, and its only calls are the catalogue's functions.
+- **Limits:**
+  - 5000 steps per run;
+  - 2 ms per module per tick;
+  - rate-limited actions, and `chat.send` at most once every 3 s.
+- **For now:** only `catalogue()` is real. The other methods answer "The script engine isn't ready yet" until the engine lands, so b5-tell-jello can build the screen against this.
+
