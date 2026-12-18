@@ -171,6 +171,51 @@ class PlannerTest {
         }
     }
 
+    /**
+     * Land at feet Y 3, a 51-block water tunnel (Y 1..2) sealed under an unbreakable ridge, open pools at both ends,
+     * and a dry way round the ridge at Z 21+ about 140 blocks long.
+     */
+    private static TestWorld sealedSwim() {
+        TestWorld w = new TestWorld();
+        w.fill(-32, 0, -32, 32, 2, 32, '#');
+        w.fill(-25, 3, -32, 25, 6, 20, 'B');
+        w.fill(-30, 1, -22, 30, 2, -18, 'w');
+        w.fill(-25, 1, -22, 25, 2, -21, '#').fill(-25, 1, -19, 25, 2, -18, '#');
+        return w;
+    }
+
+    @Test
+    void goesRoundASealedSwimLongerThanABar() {
+        // Priced as a swim alone, the tunnel is cheaper than the way round; but its middle is more than half a bar of
+        // air from either pool, so no swimmer gets through on one breath.
+        PathResult r = plan(sealedSwim(), -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
+        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
+        for (PathStep step : r.steps()) {
+            assertFalse(Pos.y(step.to()) < 3 && Math.abs(Pos.x(step.to())) <= 25, "swam the tunnel: " + r.steps());
+        }
+        assertTrue(r.steps().stream().anyMatch(s -> Pos.z(s.to()) >= 21), r.steps().toString());
+    }
+
+    @Test
+    void swimsASealedStretchWhenThereIsNoOtherWay() {
+        TestWorld w = sealedSwim();
+        w.fill(-32, 3, 21, 32, 6, 32, 'B');
+        PathResult r = plan(w, -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
+        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
+        assertTrue(r.steps().stream().anyMatch(s -> Pos.y(s.to()) == 1 && Pos.x(s.to()) == 0), r.steps().toString());
+    }
+
+    @Test
+    void aSealedSwimWithinABarCostsNothingMore() {
+        // Air in the ridge's middle: no step is further than half a bar from it, so the tunnel is priced as a swim.
+        TestWorld w = sealedSwim();
+        w.fill(-1, 3, -20, 1, 6, -20, '.');
+        w.fill(-1, 2, -20, 1, 2, -20, 'w');
+        PathResult r = plan(w, -31, 3, -20, Goals.block(31, 3, -20), WALK_ONLY);
+        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
+        assertTrue(r.steps().stream().anyMatch(s -> Pos.y(s.to()) == 1 && Pos.x(s.to()) == 10), r.steps().toString());
+    }
+
     @Test
     void keepsAwayFromLavaWhenItCan() {
         TestWorld w = flat();

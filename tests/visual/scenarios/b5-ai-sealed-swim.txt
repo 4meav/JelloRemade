@@ -1,0 +1,46 @@
+# Jello AI keeps out of a sealed swim longer than a bar of air (b5-ai-engine), on a stone platform in the sky:
+# a 51-block water tunnel under a barrier ridge, with open pools at both ends, and a dry way round the ridge about
+# 140 blocks long. Priced as a swim alone the tunnel is cheaper; its middle is more than half a bar of air from either
+# pool, so Go to walks round instead (PlannerTest.goesRoundASealedSwimLongerThanABar is the same world).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-sealed-swim.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /difficulty peaceful
+cmd /tp @s 1 170 12
+sleep-real 3000
+# Ground (feet at Y 153), the ridge (barrier, Y 153..156, Z 0..52), the pools and the tunnel at Z 12 (Y 151..152).
+cmd /fill 0 150 0 64 152 64 stone
+cmd /fill 7 153 0 57 156 52 barrier
+cmd /fill 2 151 10 62 152 14 water
+cmd /fill 7 151 10 57 152 11 stone
+cmd /fill 7 151 13 57 152 14 stone
+cmd /tp @s 1 153 12 90 0
+sleep-real 2000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:cooked_beef 16
+sleep-real 2000
+log step 1 sealed
+ai engine goto 63 153 12
+sleep-real 4000
+ai engine status
+frames 2
+capture sealed_01_start
+sleep-real 8000
+ai engine status
+frames 2
+capture sealed_02_round
+sleep-real 10000
+ai engine status
+sleep-real 10000
+ai engine status
+frames 2
+capture sealed_03_there
+log step end
+quit
