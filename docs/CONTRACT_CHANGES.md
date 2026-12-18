@@ -1059,3 +1059,89 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **What:** `JobSpec.Mine` gets a 13th component at the end, `int length`. It is the TUNNEL pattern's length in blocks; 0 means "until stopped", which is how every tunnel dug before. The record keeps a 12-argument constructor that passes 0, so no existing `new JobSpec.Mine(…)` call changes. Other patterns ignore it.
 - **Why:** `.ai tunnel height width length` takes the length again (the user said yes to idea 3). Before, the third number was read but not used.
 - **For other lanes:** nothing to change. Code that copies a Mine with the 12-argument constructor drops the length: a copied tunnel then digs until stopped. AiChat's "then" copy keeps it. Owners of other copies (Tell Jello's `then`, the Mine screen) may pass `m.length()` when they want it.
+
+## CR-B5-AI-FARM: farming as a Jello AI job, `JobSpec.Farm` (lane b5-ai-engine, 2026-12-18; the user asked for "Auto farm" in Jello AI, via the integrator; screens wait on b5-ai-ux's mock-ups)
+- **Contract:** `ai/api/JobSpec.java` and `ai/api/Permission.java`, additive.
+  - `record Farm(BlockPos corner1, BlockPos corner2, List<Crop> crops, boolean store, @Nullable BlockPos chest, boolean boneMeal, boolean keep, String label)`, activity FARM. An empty `crops` farms every crop. `store` puts the harvest in `chest` when the bag is full, or in the nearest chest or barrel in the box when `chest` is null; without `store` the job ends on a full bag. `keep` waits for regrowth and goes round again; otherwise it ends after one round. `Farm.around(centre, radius, …)` is "around me": `radius` blocks each way across, and `min(radius, AROUND_HEIGHT)` (4) up and down. Helpers: `farms(crop)`, `sizeX/Y/Z()`, `volume()`. Boxes go up to 129 across and 32 high ("That farm is too big").
+  - `enum Crop { WHEAT, CARROTS, POTATOES, BEETROOT, NETHER_WART, SUGAR_CANE, MELON, PUMPKIN, COCOA, SWEET_BERRIES }`.
+  - `Permission.Activity.FARM`. The engine checks it as it checks Mining: `ServerLocks.aiVerdict("JelloAiFarm")`. **b5-ai-ux:** the "Auto farming" server-rules group should use that name, or tell b5-ai-engine the one it uses.
+- **What the job does:** clean room, with no code from Baritone or any other mod.
+  - It harvests only crops that are fully grown and plants the same crop back from the bag, then picks up the drops. Fully grown means:
+    - wheat, carrots, potatoes and beetroot at their last age, on farmland;
+    - nether wart at age 3;
+    - cocoa at age 2 (planted back on the same log face);
+    - sweet berries at age 3, picked with a click (the bush stays);
+    - sugar cane three tall, cut above the bottom block;
+    - melons and pumpkins with a stem attached.
+  - Walks are walk-only. They never drop onto farmland and never jump across gaps, so nothing is trampled. A crop is broken only while the crosshair is on it and it is still grown.
+  - Jello Legit: only crops the player has seen, human-speed turns, and seeds, bone meal and tools from the hotbar.
+  - Bone meal (off by default) is used on crops, cocoa, berries and stems that are still growing.
+  - The usual safety stops apply. The job ends with "Harvested N, replanted M", plus "No seeds left for some crops", "Inventory full" or "The chest is full" when that is why it ended.
+  - While keep farming waits for regrowth, the status phase is PLANNING with the message "Waiting for crops to grow": the card's waiting words, as for "Waiting for the landing". Hand-in 18 added this.
+- **Planner:** `PlanOptions` gets a 17th component at the end, `@Nullable LongPredicate soft`: blocks a walk must never drop onto. `withSoft` sets it and turns parkour off. The record keeps the 16-argument constructor, which passes null, so no existing call changes.
+- **Switches over `JobSpec`:** this commit adds Farm cases to the exhaustive switches in JelloAiEngine, AiChat and b5-ai-ux's AiWords, whose owners may reword them. The new words are:
+  - "Farming {0}" and "Farm {0}";
+  - the detail "{0} × {1} · keeps farming / once round";
+  - "Farmed {0}";
+  - the icon `minecraft:wheat`.
+- **Commands and Spotlight:**
+  - `.ai farm [radius | x y z x y z | sel] [crops…] [keep] [bonemeal] [nochest]`. "Around you" is 16 blocks when no size is given.
+  - The Spotlight answers "farm", "auto farm" and "harvest" with "Farm … around you" and "Keep farming …", added in b5-ai-ux's AiSpotlight.
+  - No screen yet: b5-ai-ux mocks those up first.
+- **Live farm data (hand-in 18, first sha), additive:** for the Farm boards f03 to f05.
+  - `AiStatus` gets a 21st component at the end, `@Nullable Farming farming`. It is set while a Farm job runs and kept in its DONE status, else null. The record keeps the 20-argument constructor, which passes null, so no existing call changes.
+  - `record AiStatus.Farming(Stage stage, int harvested, int replanted, int ripeFound, int replantsLeft, @Nullable Crop crop, int round, double waitTicks, @Nullable Crop waitCrop, @Nullable BlockPos chest, double chestDistance, Map<Crop, Integer> byCrop, @Nullable Crop seedsOut, int skipped)`:
+    - `stage` is HARVESTING, REPLANTING, STORING or WAITING. Picking up drops and bone meal count as HARVESTING.
+    - `harvested`, `replanted`: so far in this job. `ripeFound`: grown crops found this round. `replantsLeft`: spots harvested and not planted back yet.
+    - `crop`: the one it is on now, or null. `round`: 1-based. Keep farming counts up when a wait ends with something grown.
+    - `waitTicks`, `waitCrop`: about how long until the soonest crop in the box is grown, and which crop, from the last look. It is -1 and null when nothing is growing. It is a guess from the stages left, the farmland under and around, and the normal random tick speed (`FarmCrops.ticksToGrown`), so the UI should round it ("about 4 min").
+    - `chest`, `chestDistance`: while STORING, the chest it is taking the harvest to and the blocks to it; else null and -1.
+    - `byCrop`: crops harvested so far, by crop ("52 carrots · 28 wheat · …"). The DONE status keeps the last `Farming`, so the toast and history can read it there.
+    - `seedsOut`: the crop it has no seeds left to plant back, while it asks what to do about that. It stays null until the second sha's no-seeds stop.
+    - `skipped`: crops and spots it gave up on this round, because it couldn't reach them or (Jello Legit) couldn't get the crosshair on them.
+  - `JelloAi.route()` for a Farm job: `toBreak` holds the grown crops next in line (the one in hand first, then the nearest), and `toPlace` holds the spots waiting to be planted back, up to 32 each. Between walks the route's state is NONE, with only these marks.
+  - `FarmCrops.plantOf(state)` and `FarmCrops.ticksToGrown(at, pos)` are public.
+- **Setup scan, no seeds and Skip them (hand-in 18, second sha), additive:**
+  - `ai/farm/FarmScan`, a public record for the setup screen (f02):
+    - `FarmScan.of(corner1, corner2)` looks at a box, and `FarmScan.around(centre, radius)` at the box `Farm.around` would farm. Both run on the calling thread, in the world the player is in.
+    - It returns `counts` (ripe and growing for each crop found, as `Counts(ripe, growing)`), `farmland`, `chests` (chests and barrels, nearest to the player first), `waitTicks` and `waitCrop` (the soonest crop to grow, -1 and null when none).
+    - Helpers: `nearestChest()`, `ripe()`, `growing()`.
+    - In Jello Legit it counts only crops and chests the player has seen, as the job does. Farmland always counts.
+    - Cost: one block read per block. "Around me" (33 × 9 × 33) is about 10,000 reads. The biggest box (129 × 32 × 129) is about 530,000, tens of milliseconds. Run it when the screen opens or the box changes, not every frame.
+  - `AiChoice` gets `TAKE_FROM_CHEST`, `LEAVE_BARE` and `SKIP_THEM`. `AiStatus.SafetyStop.Reason` gets `NO_SEEDS`.
+  - **No seeds (f05):** when a round ends and a harvested spot has no seed to plant it with (hotbar only in Jello Legit), the job pauses with a NO_SEEDS safety stop.
+    - `Farming.seedsOut` names the crop, and the stop's `detail` is null.
+    - Choices: Take from chest, then Leave bare, then Stop. Take from chest is offered only when the farm has a chest (the one chosen, else the nearest found) and that crop's seeds haven't already come back empty from it.
+    - Take from chest walks to the chest and takes every stack of that seed. The stage reads REPLANTING, with `chest` set. Then it plants them.
+    - Leave bare skips that crop's spots for the rest of the job. The job then ends as before, with "No seeds left for some crops" in the summary.
+  - **Stuck (f05):** a walk to a crop that fails the retry ladder now stops the job on the stuck choice instead of skipping the crop quietly.
+    - Choices: Skip them, Try again, Stop.
+    - Skip them gives up that crop and, until the next round, skips every crop it can't reach without asking.
+    - A work walk's goal widens only to 4 blocks (eyes to the crop), inside the 4.5 reach. Before, it widened to 7 and 11 blocks, walked there, and then couldn't reach the crop.
+  - **Words in the shared word files** (b5-ai-ux may reword them; keys added to en.json):
+    - The exhaustive switches in AiWords, AiHudWords and AiRouteCard gain cases for the new choices and reason:
+      - "Take from chest", "Leave bare" and "Skip them";
+      - the Hub's rows, with sub-lines;
+      - "No seeds left";
+      - the toast's "Jello AI paused the farm: no seeds left to plant back.".
+    - The asking toast offers Leave bare on B (AiToasts takes B) next to the suggested answer on R and Stop on X.
+  - The walks to the chest, to store or to take seeds, now also never drop onto farmland, like the farm's other walks.
+## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
+- **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
+- **Methods:**
+  - `check(source)` → `Check`: problems, id ("auto_apple"), name, category, the hooks and actions used, `Setting`s, the When/If/Do/Setting `Block` summary (plain English, in source order, with a depth), and `Safety` checks (PASS, FLAG or FAIL, each with a reason).
+  - `test(source, scenarios)` → `TestRun`: each `Result` is a plain-English outcome ("Ate a golden apple · health 5 → 9") plus pass or fail against the scenario's expectation. It runs in the sandbox; nothing in the game is read or changed.
+  - `defaultScenarios(source)` → boundary cases built from the conditions, each with what should happen.
+  - `install(source)` saves `modules/<id>.jello` and adds the module, off. The same id replaces the installed one in place.
+  - `remove(id)`, `installed()`, and `setEnabled(id, on)` for "Switch on".
+  - `catalogue()` → the language reference, the categories and every hook, as data and as one `text()`. The writer's prompt is built from it.
+- **Language:**
+  - Lines: `module "Name" in Category`; `setting x = slider(d, min, max)`, `toggle(b)` or `choice(...)`; `on <event> { }`; `every N ticks { }`; `let`; `if c: stop`; `if c { } else if c { } else { }`.
+  - Expressions: arithmetic, comparisons, `and`, `or`, `not`, text with `+`.
+  - It has no loops, and its only calls are the catalogue's functions.
+- **Limits:**
+  - 5000 steps per run;
+  - 2 ms per module per tick;
+  - rate-limited actions, and `chat.send` at most once every 3 s.
+- **For now:** only `catalogue()` is real. The other methods answer "The script engine isn't ready yet" until the engine lands, so b5-tell-jello can build the screen against this.
+

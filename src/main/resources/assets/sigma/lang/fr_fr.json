@@ -1,0 +1,17 @@
+{
+	"key.category.sigma.jello": "Jello",
+	"key.category.sigma.studio": "Jello Studio",
+	"key.category.sigma.jello_ai": "Jello AI",
+	"key.sigma.emote_wheel": "Roue d’emotes",
+	"key.sigma.ai.hub": "Ouvrir Jello AI",
+	"key.sigma.ai.go": "Aller là où je regarde",
+	"key.sigma.ai.mine": "Miner ce type de bloc",
+	"key.sigma.ai.pause": "Pause ou reprise",
+	"key.sigma.ai.stop": "Arrêter",
+	"key.sigma.ai.path": "Afficher le trajet dans le monde",
+	"key.sigma.ai.next": "Tâche suivante",
+	"key.sigma.studio_save": "Enregistrer le replay instantané",
+	"key.sigma.studio_open": "Ouvrir Jello Studio",
+	"key.sigma.jello_friends": "Amis Jello",
+	"key.sigma.orbit_ping": "Ping Orbit"
+}

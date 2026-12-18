@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiPlaces;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -31,6 +32,8 @@ public final class AiSpotlight {
     // longest first: "go to village" is "village", not "to village"
     private static final Pattern GO = Pattern.compile("^(?:go to|goto|go|walk to|take me to)\\s+(.+)$");
     private static final Pattern FOLLOW = Pattern.compile("^follow\\s+(\\S+)$");
+    /** "farm", "auto farm", "farm wheat carrots", "harvest here" (b5-ai-engine, CR-B5-AI-FARM). */
+    private static final Pattern FARM = Pattern.compile("^(?:auto ?)?(?:farm|harvest)(?:ing)?(?:\\s+(.+))?$");
     private static final int ACCENT = 0xFF3D99F6;
 
     private AiSpotlight() {
@@ -48,10 +51,10 @@ public final class AiSpotlight {
         }
 
         if (q.equals("stop") && ai.status().active()) {
-            out.add(row("stop", t("ai.spot.stop", "Stop Jello AI"), AiWords.jobTitle(ai.status().job()), UxIcons.STOP, null, ai::stop));
+            out.add(row("stop", t("ai.spot.stop", "Stop Jello AI"), AiWords.jobTitle(ai.status().job(), ai.route()), UxIcons.STOP, null, ai::stop));
         } else if ((q.equals("pause") || q.equals("resume")) && ai.status().active()) {
             out.add(row("pause", ai.isPaused() ? t("ai.spot.resume", "Resume Jello AI") : t("ai.spot.pause", "Pause Jello AI"),
-                    AiWords.jobTitle(ai.status().job()), ai.isPaused() ? UxIcons.PLAY : UxIcons.PAUSE, null, ai::togglePause));
+                    AiWords.jobTitle(ai.status().job(), ai.route()), ai.isPaused() ? UxIcons.PLAY : UxIcons.PAUSE, null, ai::togglePause));
         }
 
         Matcher mine = MINE.matcher(q);
@@ -75,6 +78,11 @@ public final class AiSpotlight {
                     }
                 }
             }
+        }
+
+        Matcher farm = FARM.matcher(q);
+        if (farm.matches()) {
+            farm(out, farm.group(1));
         }
 
         Matcher follow = FOLLOW.matcher(q);
@@ -113,6 +121,36 @@ public final class AiSpotlight {
     static @Nullable String goWhere(String q) {
         Matcher go = GO.matcher(q);
         return go.matches() ? go.group(1).replaceFirst("^the ", "") : null;
+    }
+
+    /**
+     * "Farm wheat around you" (once round) and "Keep farming wheat around you", {@link AiGrammar#FARM_RADIUS} blocks
+     * around the player; crops named after the word, every crop when none. Other words: no rows.
+     */
+    private static void farm(List<PaletteItem> out, @Nullable String rest) {
+        List<JobSpec.Crop> crops = new ArrayList<>();
+        if (rest != null) {
+            for (String word : rest.split(" ")) {
+                JobSpec.Crop crop = AiGrammar.crop(word);
+                if (crop != null) {
+                    if (!crops.contains(crop)) {
+                        crops.add(crop);
+                    }
+                } else if (!List.of("here", "around", "me", "crops", "my", "the", "farm").contains(word)) {
+                    return;
+                }
+            }
+        }
+        BlockPos feet = Minecraft.getInstance().player.blockPosition();
+        String what = crops.isEmpty() ? t("ai.cmd.farm.around", "around you")
+                : String.join(", ", crops.stream().map(AiGrammar::cropWord).toList());
+        JobSpec.Farm once = JobSpec.Farm.around(feet, AiGrammar.FARM_RADIUS, List.copyOf(crops), true, null, false, false, what);
+        JobSpec.Farm keep = JobSpec.Farm.around(feet, AiGrammar.FARM_RADIUS, List.copyOf(crops), true, null, false, true, what);
+        out.add(row("farm", t("ai.spot.farm", "Farm {0}", what),
+                t("ai.spot.farm_sub", "{0} blocks around you · once round", AiGrammar.FARM_RADIUS), UxIcons.PLAY,
+                t("ai.spot.enter", "Enter"), () -> AiActions.run(once, false)));
+        out.add(row("farm_keep", t("ai.spot.farm_keep", "Keep farming {0}", what),
+                t("ai.spot.farm_keep_sub", "Waits for crops to grow back"), UxIcons.PLAY, null, () -> AiActions.run(keep, false)));
     }
 
     /** "Mine 32 diamonds", "Go to the nearest diamond ore", "Mine diamonds until I stop". */

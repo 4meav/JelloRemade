@@ -187,7 +187,7 @@ public final class TellFailure extends Exception {
                 JelloText.t("ai.tell.error.ollamaOffline.detail", "Start Ollama, then try again."));
     }
 
-    static TellFailure timeout(String service) {
+    public static TellFailure timeout(String service) {
         return new TellFailure(Kind.TIMEOUT, JelloText.t("ai.tell.error.timeout", "{0} took too long to answer", service),
                 JelloText.t("ai.tell.error.again", "Try again."));
     }
@@ -202,7 +202,7 @@ public final class TellFailure extends Exception {
                 JelloText.t("ai.tell.error.cutOff.detail", "Try a shorter request."));
     }
 
-    static TellFailure unreadable() {
+    public static TellFailure unreadable() {
         return new TellFailure(Kind.UNREADABLE, JelloText.t("ai.tell.error.unreadable", "Jello couldn't read the answer"),
                 JelloText.t("ai.tell.error.again", "Try again."));
     }

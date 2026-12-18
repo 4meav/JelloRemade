@@ -44,8 +44,9 @@ public final class JelloUi {
     private static final String GLASS_TINTED = "glassTinted";
     private static final List<Consumer<Style>> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile Style current = Style.JELLO6;
-    /** The thread inside {@link #jello5}, or null: style and token reads on it see Jello 5. */
+    /** The thread inside {@link #jello5} or {@link #jello6}, or null: style and token reads on it see {@link #pinnedStyle}. */
     private static volatile @Nullable Thread pinned;
+    private static volatile Style pinnedStyle = Style.JELLO5;
 
     private JelloUi() {
     }
@@ -54,27 +55,48 @@ public final class JelloUi {
      * Runs {@code draw} in the Jello 5 style whatever style is chosen: the in-game HUD, its editor, the ClickGUI with its
      * music player and the music spectrum keep their Jello 5 look in both Jello modes (user, 2026-12-17). Inside it,
      * {@link #style()}, {@link #isUi6()} and {@link Ui6Tokens} read Jello 5 on this thread only; nothing is saved and no
-     * listener is called. Nesting is fine.
+     * listener is called. Nesting is fine, and {@link #jello6} inside it draws Jello 6 until it returns.
      */
     public static void jello5(Runnable draw) {
+        pin(Style.JELLO5, draw);
+    }
+
+    /**
+     * Runs {@code draw} in the Jello 6 style whatever style is chosen: new features with no Jello 5 version (Build a
+     * module) keep the Jello 6 look in both styles. The mirror of {@link #jello5}.
+     */
+    public static void jello6(Runnable draw) {
+        pin(Style.JELLO6, draw);
+    }
+
+    private static void pin(Style style, Runnable draw) {
         Thread thread = Thread.currentThread();
-        if (pinned == thread) {
+        @Nullable Style outer = pinned == thread ? pinnedStyle : null;
+        if (outer == style) {
             draw.run();
             return;
         }
 
-        style(); // a style saved meanwhile is taken up (and its listeners run) outside the pin
+        if (outer == null) {
+            style(); // a style saved meanwhile is taken up (and its listeners run) outside the pin
+        }
+        pinnedStyle = style;
         pinned = thread;
-        Ui6Tokens.pin(thread);
+        Ui6Tokens.pin(thread, style);
         try {
             draw.run();
         } finally {
-            pinned = null;
-            Ui6Tokens.pin(null);
+            if (outer == null) {
+                pinned = null;
+                Ui6Tokens.pin(null, style);
+            } else {
+                pinnedStyle = outer;
+                Ui6Tokens.pin(thread, outer);
+            }
         }
     }
 
-    /** True inside {@link #jello5} on this thread. */
+    /** True inside {@link #jello5} or {@link #jello6} on this thread. */
     public static boolean isPinned() {
         return pinned == Thread.currentThread();
     }
@@ -82,7 +104,7 @@ public final class JelloUi {
     /** The active style. Cheap; also notices a config that changed under it and tells the listeners. */
     public static Style style() {
         if (pinned == Thread.currentThread()) {
-            return Style.JELLO5;
+            return pinnedStyle;
         }
 
         Style saved = saved();

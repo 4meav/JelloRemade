@@ -66,7 +66,7 @@ public final class Ui6Theme {
     /** The accent right now (mid-transition while it eases). */
     public static int accent() {
         if (!custom && JelloUi.isPinned()) {
-            return Ui6Tokens.color("accent") | 0xFF000000; // Jello 5's own, not the eased Jello 6 one
+            return Ui6Tokens.color("accent") | 0xFF000000; // the pinned style's own, not the eased one
         }
         return Ui6Color.argb(255, Math.round(RED.get()), Math.round(GREEN.get()), Math.round(BLUE.get()));
     }

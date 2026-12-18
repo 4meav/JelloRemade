@@ -298,8 +298,8 @@ public class MineScreen extends JelloCardScreen {
         private static List<String> wrap(String text, int width, int maxLines) {
             List<String> lines = new ArrayList<>();
             StringBuilder line = new StringBuilder();
-            for (String word : text.split(" ")) {
-                String next = line.isEmpty() ? word : line + " " + word;
+            for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+                String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
                 if (GuiUx.width(ResourceRegistry.JelloLightFont18, next) > width && !line.isEmpty()) {
                     lines.add(line.toString());
                     line = new StringBuilder(word);

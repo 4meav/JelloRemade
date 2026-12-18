@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.dev;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
@@ -24,6 +25,8 @@ import java.util.List;
  *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
  *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
+ *   <li>{@code blocks x y z x y z}: each block state in a box (but air) counted, the player's items and what the
+ *   containers in the box hold</li>
  * </ul>
  */
 public final class AiEngineDev {
@@ -67,6 +70,55 @@ public final class AiEngineDev {
                 LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
             }
             case "status" -> status(mc);
+            case "choose" -> {
+                // choose <choice>: answers a safety stop or a stuck job (skip_them, take_from_chest, leave_bare, retry, stop…).
+                AiChoice choice = AiChoice.valueOf(rest.trim().toUpperCase(java.util.Locale.ROOT));
+                var offered = JelloAi.get().status().choices();
+                LOGGER.info("choose {} -> {} (offered {})", choice, JelloAi.get().choose(choice), offered);
+            }
+            case "blocks" -> {
+                // blocks x y z x y z: counts of each block state in a box but air, and the player's items (a farm check).
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos from = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
+                BlockPos to = new BlockPos(coord(c[3], feet.getX()), coord(c[4], feet.getY()), coord(c[5], feet.getZ()));
+                java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+                for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                    var state = mc.level.getBlockState(p);
+                    if (!state.isAir()) {
+                        String name = state.toString().replace("Block{minecraft:", "").replace("}", "");
+                        counts.merge(name.replaceAll("moisture=\\d,?|,?distance=\\d", "").replace("[]", ""), 1, Integer::sum);
+                    }
+                }
+                LOGGER.info("blocks {}..{}: {}", from, to, counts);
+                java.util.Map<String, Integer> items = new java.util.TreeMap<>();
+                for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                    var stack = mc.player.getInventory().getItem(i);
+                    if (!stack.isEmpty()) {
+                        items.merge(stack.getItem().toString(), stack.getCount(), Integer::sum);
+                    }
+                }
+                LOGGER.info("items: {}", items);
+                var server = mc.getSingleplayerServer();
+                var dim = mc.level.dimension();
+                if (server != null) {
+                    server.execute(() -> {
+                        var level = server.getLevel(dim);
+                        for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                            if (level != null && level.getBlockEntity(p) instanceof net.minecraft.world.Container box) {
+                                java.util.Map<String, Integer> in = new java.util.TreeMap<>();
+                                for (int i = 0; i < box.getContainerSize(); i++) {
+                                    var stack = box.getItem(i);
+                                    if (!stack.isEmpty()) {
+                                        in.merge(stack.getItem().toString(), stack.getCount(), Integer::sum);
+                                    }
+                                }
+                                LOGGER.info("container {}: {}", p, in);
+                            }
+                        }
+                    });
+                }
+            }
             default -> throw new UnsupportedOperationException("ai engine " + a[0]);
         }
     }
@@ -83,6 +135,13 @@ public final class AiEngineDev {
                 Math.round(s.distanceLeft()), s.safetyStop(), s.stuck() == null ? null : s.stuck().reason(), s.engine());
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
+        }
+        if (s.farming() != null) {
+            var f = s.farming();
+            LOGGER.info("jello farming: {} harvested={} replanted={} ripeFound={} replantsLeft={} crop={} round={} wait={}s ({}) chest={} {}m byCrop={} marks={}/{}",
+                    f.stage(), f.harvested(), f.replanted(), f.ripeFound(), f.replantsLeft(), f.crop(), f.round(),
+                    Math.round(f.waitTicks() / 20), f.waitCrop(), f.chest(), Math.round(f.chestDistance()), f.byCrop(),
+                    JelloAi.get().route().toBreak().size(), JelloAi.get().route().toPlace().size());
         }
         List<JobRecord> history = JelloAi.get().history();
         if (!history.isEmpty()) {

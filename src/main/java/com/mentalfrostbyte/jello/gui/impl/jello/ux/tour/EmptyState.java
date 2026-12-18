@@ -107,8 +107,8 @@ public class EmptyState extends CustomGuiScreen {
             return lines;
         }
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (UxRender.width(UxRender.LIGHT14, next) > maxWidth && !line.isEmpty()) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

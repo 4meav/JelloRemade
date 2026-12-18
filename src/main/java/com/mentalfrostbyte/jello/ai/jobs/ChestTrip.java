@@ -38,6 +38,8 @@ final class ChestTrip {
     private final JelloAiEngine ai;
     private final BlockPos chest;
     private final Predicate<ItemStack> keep;
+    /** Taking out of the chest instead: what to take; null when putting away. */
+    private final @Nullable Predicate<ItemStack> take;
     private final Random random = new Random();
     private final Turner turner;
     private final Intent still = new Intent();
@@ -47,14 +49,26 @@ final class ChestTrip {
     private int opening;
     private boolean clicked;
     private int moved;
+    /** A stack would not go in: the chest is full. */
+    private boolean full;
     private int lastSlot = -1;
     private int lastCount;
     private @Nullable String failure;
 
     ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep) {
+        this(ai, place, keep, null);
+    }
+
+    /** A trip the other way: shift-clicks what {@code want} matches out of the chest into the bag. */
+    static ChestTrip take(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> want) {
+        return new ChestTrip(ai, place, stack -> true, want);
+    }
+
+    private ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep, @Nullable Predicate<ItemStack> take) {
         this.ai = ai;
         this.chest = place.pos();
         this.keep = keep;
+        this.take = take;
         this.turner = new Turner(ai.legit() ? Turner.Mode.HUMAN : ai.turning(), this.random);
         int x = this.chest.getX();
         int y = this.chest.getY();
@@ -139,15 +153,19 @@ final class ChestTrip {
             int now = last.hasItem() ? last.getItem().getCount() : 0;
             this.moved += this.lastCount - now;
             if (now == this.lastCount) {
-                // Nothing went in: the chest is full.
+                // Nothing went in: the chest is full (taking: the bag is).
+                this.full = true;
                 this.close(player);
                 return;
             }
             this.lastSlot = -1;
         }
         for (Slot slot : menu.slots) {
-            if (slot.container == player.getInventory() && slot.getContainerSlot() < Bag.SLOTS && slot.hasItem()
-                    && !this.keep.test(slot.getItem())) {
+            boolean move = this.take != null
+                    ? slot.container != player.getInventory() && slot.hasItem() && this.take.test(slot.getItem())
+                    : slot.container == player.getInventory() && slot.getContainerSlot() < Bag.SLOTS && slot.hasItem()
+                    && !this.keep.test(slot.getItem());
+            if (move) {
                 this.lastSlot = slot.index;
                 this.lastCount = slot.getItem().getCount();
                 ItemModuleUtil.click(menu.containerId, slot.index, 0, ContainerInput.QUICK_MOVE);
@@ -189,6 +207,11 @@ final class ChestTrip {
 
     int moved() {
         return this.moved;
+    }
+
+    /** It stopped because the chest was full (taking: because the bag was). */
+    boolean full() {
+        return this.full;
     }
 
     @Nullable String failure() {

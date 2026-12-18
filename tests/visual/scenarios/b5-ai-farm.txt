@@ -1,0 +1,202 @@
+# Jello AI farms a small mixed farm (b5-ai-engine, CR-B5-AI-FARM): ripe wheat and carrots, a row of unripe wheat that
+# must stay, three-tall sugar cane, a melon on its stem and a chest. The bag is full of dirt but 6 slots, so the harvest
+# goes into the chest. ".ai farm" over the box, once round. "ai engine blocks" counts the box before and after: the
+# unripe row and all the farmland must still be there, the ripe crops replanted.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+# A platform at Y 149 (feet at 150), clear above.
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+# Farmland rows (z 2, 3, 4) with water beside them (z 5).
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+cmd /fill 2 150 4 10 150 4 wheat[age=3]
+# Sugar cane three tall on dirt by the water (sand would fall: the platform floats).
+cmd /setblock 11 149 5 dirt
+cmd /fill 11 150 5 11 152 5 sugar_cane
+# A melon on its stem (the melon first, or the stem lets go of it).
+cmd /setblock 13 149 2 farmland[moisture=7]
+cmd /setblock 14 150 2 melon
+cmd /setblock 13 150 2 attached_melon_stem[facing=east]
+# The chest.
+cmd /setblock 6 150 9 chest
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.1 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.2 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.3 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.4 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.5 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.6 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.7 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.8 with minecraft:dirt 64
+cmd /item replace entity @s inventory.0 with minecraft:dirt 64
+cmd /item replace entity @s inventory.1 with minecraft:dirt 64
+cmd /item replace entity @s inventory.2 with minecraft:dirt 64
+cmd /item replace entity @s inventory.3 with minecraft:dirt 64
+cmd /item replace entity @s inventory.4 with minecraft:dirt 64
+cmd /item replace entity @s inventory.5 with minecraft:dirt 64
+cmd /item replace entity @s inventory.6 with minecraft:dirt 64
+cmd /item replace entity @s inventory.7 with minecraft:dirt 64
+cmd /item replace entity @s inventory.8 with minecraft:dirt 64
+cmd /item replace entity @s inventory.9 with minecraft:dirt 64
+cmd /item replace entity @s inventory.10 with minecraft:dirt 64
+cmd /item replace entity @s inventory.11 with minecraft:dirt 64
+cmd /item replace entity @s inventory.12 with minecraft:dirt 64
+cmd /item replace entity @s inventory.13 with minecraft:dirt 64
+cmd /item replace entity @s inventory.14 with minecraft:dirt 64
+cmd /item replace entity @s inventory.15 with minecraft:dirt 64
+cmd /item replace entity @s inventory.16 with minecraft:dirt 64
+cmd /item replace entity @s inventory.17 with minecraft:dirt 64
+cmd /item replace entity @s inventory.18 with minecraft:dirt 64
+cmd /item replace entity @s inventory.19 with minecraft:dirt 64
+cmd /item replace entity @s inventory.20 with minecraft:dirt 64
+cmd /item replace entity @s inventory.21 with minecraft:dirt 64
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 before
+ai engine blocks 0 149 0 18 153 18
+frames 2
+capture farm_01_before
+log step 2 farm
+ai engine exec farm 0 149 0 18 153 18
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+frames 2
+capture farm_02_farming
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+log step 3 after
+ai engine blocks 0 149 0 18 153 18
+frames 2
+capture farm_03_after
+log step end
+quit

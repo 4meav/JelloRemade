@@ -46,6 +46,9 @@ import java.util.Map;
  *   <li>{@code tell firstuse [paste]}: the first-use sheet, optionally with the made-up key pasted (board t04b).</li>
  *   <li>{@code tell settings}: Settings › Tell Jello; {@code tell check} checks the key there (boards t05b–d).</li>
  *   <li>{@code tell capmenu}: Raise cap…'s menu; {@code tell clear}: the cards or the line closed (board t05e).</li>
+ *   <li>{@code tell build [words]}: Build a module, sending the words if given (board mb01); {@code tell build
+ *       say <words>} sends to the one showing; {@code tell build on|script|copy|done|change|notnow} presses that card
+ *       button; {@code tell build new} forgets the last build.</li>
  * </ul>
  */
 public final class TellDev {
@@ -87,8 +90,36 @@ public final class TellDev {
             case "check" -> TellSettingsPage.get().checkKey();
             case "capmenu" -> TellCapMenu.open();
             case "clear" -> TellBox.get().clearSheet();
+            case "build" -> build(rest);
             default -> {
             }
+        }
+    }
+
+    private static void build(String arg) {
+        String[] a = arg.trim().split("\\s+", 2);
+        String rest = a.length > 1 ? a[1] : "";
+        BuildScreen screen = Minecraft.getInstance().gui.screen() instanceof BuildScreen b ? b : null;
+        switch (a[0]) {
+            case "say" -> {
+                if (screen != null) {
+                    screen.devSend(rest);
+                }
+            }
+            case "on" -> press(screen, BuildStage.Action.SWITCH_ON);
+            case "script" -> press(screen, BuildStage.Action.SHOW_SCRIPT);
+            case "copy" -> press(screen, BuildStage.Action.COPY);
+            case "done" -> press(screen, BuildStage.Action.DONE);
+            case "change" -> press(screen, BuildStage.Action.CHANGE);
+            case "notnow" -> press(screen, BuildStage.Action.NOT_NOW);
+            case "new" -> BuildScreen.forget();
+            default -> BuildScreen.open(arg.isBlank() ? null : arg.trim());
+        }
+    }
+
+    private static void press(@Nullable BuildScreen screen, BuildStage.Action action) {
+        if (screen != null) {
+            screen.devPress(action);
         }
     }
 

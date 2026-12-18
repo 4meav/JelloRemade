@@ -38,7 +38,9 @@ import org.jspecify.annotations.Nullable;
  * </ol>
  * The English file {@code assets/sigma/i18n/en.json} lists every key with its English text for translators; it is
  * written from the code by {@code JelloTextKeysTest} ({@code JELLO_I18N_WRITE=1 gradlew test --tests *JelloTextKeysTest}).
- * Beta 5 ships English only; the other languages fall back to English until their files come.
+ * Beta 5 ships the other eight languages as drafts: {@code assets/sigma/i18n/status/<tag>.json} lists the keys a native
+ * speaker has checked, each with a hash of the English it was checked against ({@link #englishHash}), so a review goes
+ * stale when the English changes. Jello Settings shows "Draft · N% reviewed" until a language is checked.
  *
  * <p>Safe to call from any thread and before the game has started (it answers in English then).
  */
@@ -48,6 +50,8 @@ public final class JelloText {
     private static final String FOLDER = "assets/sigma/i18n/";
 
     private static final Map<JelloLanguage, Map<String, String>> TABLES = new ConcurrentHashMap<>();
+    private static final Map<JelloLanguage, Map<String, String>> REVIEWS = new ConcurrentHashMap<>();
+    private static final Map<JelloLanguage, java.util.Set<String>> WHOLE = new ConcurrentHashMap<>();
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
     /** The player's choice; null until read from {@code config.json}. */
     private static volatile @Nullable String choice;
@@ -208,9 +212,81 @@ public final class JelloText {
         return found / (float) english.size();
     }
 
+    /**
+     * How much of {@code language} a native speaker has checked, from 0 to 1: keys in its status file whose English is
+     * still the English they were checked against.
+     */
+    public static float reviewed(JelloLanguage language) {
+        if (language == JelloLanguage.ENGLISH) {
+            return 1.0F;
+        }
+        Map<String, String> english = table(JelloLanguage.ENGLISH);
+        if (english.isEmpty()) {
+            return 0.0F;
+        }
+        Map<String, String> marks = REVIEWS.computeIfAbsent(language, l -> reviews(read("status/" + l.tag() + ".json")));
+        int still = 0;
+        for (Map.Entry<String, String> mark : marks.entrySet()) {
+            String text = english.get(mark.getKey());
+            if (text != null && englishHash(text).equals(mark.getValue())) {
+                still++;
+            }
+        }
+        return still / (float) english.size();
+    }
+
+    /** The hash a review is stamped with: FNV-1a (32 bit) of the English's UTF-8 bytes, as 8 hex digits (the launcher's). */
+    public static String englishHash(String english) {
+        int hash = 0x811c9dc5;
+        for (byte b : english.getBytes(StandardCharsets.UTF_8)) {
+            hash ^= b & 0xFF;
+            hash *= 0x01000193;
+        }
+        return String.format("%08x", hash);
+    }
+
+    /** A status file's {@code "reviewed"} object: keys to the hash of the English they were checked against. */
+    static Map<String, String> reviews(@Nullable JsonObject status) {
+        JsonElement reviewed = status == null ? null : status.get("reviewed");
+        if (reviewed == null || !reviewed.isJsonObject()) {
+            return Map.of();
+        }
+        Map<String, String> marks = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : reviewed.getAsJsonObject().entrySet()) {
+            if (entry.getValue().isJsonPrimitive()) {
+                marks.put(entry.getKey(), entry.getValue().getAsString());
+            }
+        }
+        return Collections.unmodifiableMap(marks);
+    }
+
+    /** True when {@code text} is a whole text of the current language or English (not one cut short to fit). */
+    static boolean isWholeText(String text) {
+        JelloLanguage language = language();
+        return WHOLE.computeIfAbsent(language, l -> {
+            java.util.Set<String> all = new java.util.HashSet<>(table(JelloLanguage.ENGLISH).values());
+            all.addAll(table(l).values());
+            return all;
+        }).contains(text);
+    }
+
     /** {@code language}'s file as keys to text; empty when there is no file. */
     static Map<String, String> table(JelloLanguage language) {
         return TABLES.computeIfAbsent(language, JelloText::load);
+    }
+
+    private static @Nullable JsonObject read(String name) {
+        String path = FOLDER + name;
+        try (InputStream in = JelloText.class.getClassLoader().getResourceAsStream(path)) {
+            if (in == null) {
+                return null;
+            }
+            JsonElement json = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            return json.isJsonObject() ? json.getAsJsonObject() : null;
+        } catch (IOException | RuntimeException exception) {
+            Client.logger.warn("Could not read {}", path, exception);
+            return null;
+        }
     }
 
     private static Map<String, String> load(JelloLanguage language) {
@@ -242,11 +318,18 @@ public final class JelloText {
     /** For tests: forget the files read and the choice. */
     static void reset(@Nullable String newChoice) {
         TABLES.clear();
+        REVIEWS.clear();
+        WHOLE.clear();
         choice = newChoice;
     }
 
     /** For tests: {@code language}'s words without a file. */
     static void useTable(JelloLanguage language, Map<String, String> words) {
         TABLES.put(language, words);
+    }
+
+    /** For tests: {@code language}'s reviews without a status file. */
+    static void useReviews(JelloLanguage language, Map<String, String> marks) {
+        REVIEWS.put(language, marks);
     }
 }

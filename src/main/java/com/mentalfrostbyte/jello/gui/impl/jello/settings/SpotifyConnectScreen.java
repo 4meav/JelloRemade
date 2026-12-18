@@ -596,8 +596,8 @@ public class SpotifyConnectScreen extends Screen {
     private static List<String> wrap(UxRender.Font font, String text, float width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (UxRender.width(font, next) > width && !line.isEmpty()) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

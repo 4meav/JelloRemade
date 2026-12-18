@@ -67,8 +67,8 @@ public final class LegitAllowUi {
     public static List<String> wrap(TrueTypeFont font, String text, float width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (!line.isEmpty() && GuiUx.width(font, next) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

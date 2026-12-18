@@ -1,0 +1,68 @@
+# Jello AI walks the rest after a flight that came down short (b5-ai-engine): an elytra with about 10 s of gliding
+# above the autopilot's "land below" mark (20 s) flies a Fly job 250 blocks east; the autopilot lands early ("Elytra
+# low"), and the same job walks the rest. One toast at the end. Same world as b5-ai-fly.txt (seed 20261217).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-fly-rest.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra[damage=401]
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 flight with a worn elytra
+ai engine fly ~250 ~ ~0
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+frames 2
+capture rest_01_walking
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+sleep-real 4000
+ai engine status
+frames 2
+capture rest_02_end
+log step end
+quit

@@ -51,8 +51,8 @@ final class WardrobeFonts {
     static java.util.List<String> wrap(TrueTypeFont font, String text, float width) {
         java.util.List<String> lines = new java.util.ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (!line.isEmpty() && font.getWidth(next) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);

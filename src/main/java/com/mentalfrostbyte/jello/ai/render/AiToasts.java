@@ -291,8 +291,8 @@ public final class AiToasts implements SigmaHudElement {
         }
 
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (!line.isEmpty() && HudUx.advance(BODY, next) > TEXT_W) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);
@@ -363,6 +363,7 @@ public final class AiToasts implements SigmaHudElement {
             case GLFW.GLFW_KEY_R -> "R";
             case GLFW.GLFW_KEY_H -> "H";
             case GLFW.GLFW_KEY_G -> "G";
+            case GLFW.GLFW_KEY_B -> "B";
             case GLFW.GLFW_KEY_X -> "X";
             default -> null;
         };

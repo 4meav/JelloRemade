@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
@@ -167,7 +168,31 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
+            case JobSpec.Farm f -> t("ai.job.farm", "Farming {0}", f.label());
         };
+    }
+
+    /** A Fly job's route ending this close to the place (blocks across) walks to it; farther, it walks to the take-off spot. */
+    private static final int FLY_THERE = 8;
+
+    /**
+     * The running job's big line: {@link #jobTitle(JobSpec)}, but a Fly job on the ground with a route says where it walks:
+     * "Walking to Home" for the rest after a flight that came down short, "Walking to the take-off spot" before one.
+     */
+    public static String jobTitle(JobSpec job, @Nullable RouteView route) {
+        return jobTitle(job, route, ElytraFlight.get().flying());
+    }
+
+    static String jobTitle(JobSpec job, @Nullable RouteView route, boolean flying) {
+        if (job instanceof JobSpec.Fly f && !flying && route != null && route.path().size() > 1) {
+            BlockPos end = route.goal() != null ? route.goal() : route.path().getLast();
+            long dx = end.getX() - f.pos().getX();
+            long dz = end.getZ() - f.pos().getZ();
+            return dx * dx + dz * dz <= FLY_THERE * FLY_THERE ? t("ai.job.fly_walk", "Walking to {0}", f.label())
+                    : t("ai.job.fly_spot", "Walking to the take-off spot");
+        }
+
+        return jobTitle(job);
     }
 
     /** A queue row's title: what will happen ("Go to Home", "Mine 64 iron"). */
@@ -182,6 +207,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
+            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", f.label());
         };
     }
 
@@ -200,6 +226,8 @@ public final class AiWords {
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
+            case JobSpec.Farm f -> t("ai.detail.farm", "{0} × {1} · {2}", f.sizeX(), f.sizeZ(),
+                    f.keep() ? t("ai.detail.farm_keep", "keeps farming") : t("ai.detail.farm_once", "once round"));
         };
     }
 
@@ -239,6 +267,7 @@ public final class AiWords {
             case JobSpec.Area a -> "minecraft:diamond_shovel";
             case JobSpec.Stash s -> "minecraft:chest";
             case JobSpec.Fly f -> "minecraft:elytra";
+            case JobSpec.Farm f -> "minecraft:wheat";
         };
     }
 
@@ -310,6 +339,7 @@ public final class AiWords {
             case TOOL_WORN -> t("ai.safety.tool", "Tool almost broken");
             case INVENTORY_FULL -> t("ai.safety.full", "Inventory full");
             case NO_FOOD -> t("ai.safety.food", "Out of food");
+            case NO_SEEDS -> t("ai.safety.seeds", "No seeds left");
         };
     }
 
@@ -345,6 +375,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.choice.allow", "Allow breaking blocks for this trip");
             case GUIDE_ME -> t("ai.choice.guide", "Guide me");
             case RETRY -> t("ai.choice.retry", "Try again");
+            case TAKE_FROM_CHEST -> t("ai.choice.take_chest", "Take seeds from the chest");
+            case LEAVE_BARE -> t("ai.choice.leave_bare", "Leave them bare");
+            case SKIP_THEM -> t("ai.choice.skip_them", "Skip them");
         };
     }
 
@@ -366,6 +399,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.choice.allow_sub", "Breaks and places blocks on this trip only");
             case GUIDE_ME -> t("ai.choice.guide_sub", "Draws the way; you walk");
             case RETRY -> t("ai.choice.retry_sub", "Runs the whole retry ladder again");
+            case TAKE_FROM_CHEST -> t("ai.choice.take_chest_sub", "Walks to the farm's chest for more, then plants them");
+            case LEAVE_BARE -> t("ai.choice.leave_bare_sub", "Farms on; those spots stay empty");
+            case SKIP_THEM -> t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
         };
     }
 
@@ -380,6 +416,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.action.allow", "Allow breaking and retry");
             case GUIDE_ME -> t("ai.action.guide", "Guide me");
             case RETRY -> t("ai.action.retry", "Try again");
+            case TAKE_FROM_CHEST -> t("ai.action.take_chest", "Take from chest");
+            case LEAVE_BARE -> t("ai.action.leave_bare", "Leave bare");
+            case SKIP_THEM -> t("ai.action.skip_them", "Skip them");
         };
     }
 
@@ -415,6 +454,7 @@ public final class AiWords {
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
+                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", f.label());
             };
         }
 

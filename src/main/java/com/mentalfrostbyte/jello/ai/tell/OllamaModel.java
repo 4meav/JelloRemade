@@ -53,6 +53,11 @@ public final class OllamaModel implements TellModel {
         return this.chat.ask(null, model, userMessage);
     }
 
+    @Override
+    public ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure, InterruptedException {
+        return this.chat.call(null, model, call);
+    }
+
     /** True when Ollama answers; there is no key. */
     @Override
     public boolean checkKey(@Nullable String key) throws TellFailure, InterruptedException {

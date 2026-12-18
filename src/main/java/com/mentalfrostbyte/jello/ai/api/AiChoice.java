@@ -17,5 +17,11 @@ public enum AiChoice {
     /** Stuck: switch to the guide line and let the player walk. */
     GUIDE_ME,
     /** Stuck: try the whole ladder again. */
-    RETRY
+    RETRY,
+    /** Farm, no seeds left ({@link AiStatus.SafetyStop.Reason#NO_SEEDS}): fetch that crop's seeds from the farm's chest. */
+    TAKE_FROM_CHEST,
+    /** Farm, no seeds left: leave that crop's spots bare for the rest of the job. */
+    LEAVE_BARE,
+    /** Farm, stuck: skip the crops it can't reach for the rest of this round. */
+    SKIP_THEM
 }

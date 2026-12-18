@@ -86,6 +86,11 @@ abstract class Job {
         return null;
     }
 
+    /** Farm counts for the status (CR-B5-AI-FARM); null for every other job. */
+    AiStatus.@Nullable Farming farming() {
+        return null;
+    }
+
     /** Items gained, for history. */
     java.util.Map<String, Integer> loot() {
         return java.util.Map.of();
@@ -152,6 +157,11 @@ abstract class Job {
             }
         }
         return true;
+    }
+
+    /** Offered on a no-seeds stop before STOP, suggested first. */
+    List<AiChoice> seedChoices() {
+        return List.of(AiChoice.LEAVE_BARE);
     }
 
     /** Offered when stuck, suggested first. */

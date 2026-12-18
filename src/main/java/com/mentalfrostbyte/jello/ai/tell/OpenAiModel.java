@@ -74,13 +74,40 @@ public final class OpenAiModel implements TellModel {
         if (model == null || model.isBlank()) {
             throw TellFailure.noModel();
         }
-        String body = TellRequest.json(TellRequest.chatBody(model.strip(), userMessage));
+        return this.post(uri, key, model, TellRequest.json(TellRequest.chatBody(model.strip(), userMessage)), null);
+    }
+
+    @Override
+    public ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure, InterruptedException {
+        URI uri = TellAddress.resolve(this.base.get(), "/chat/completions");
+        if (uri == null) {
+            throw TellFailure.noAddress();
+        }
+        if (model == null || model.isBlank()) {
+            throw TellFailure.noModel();
+        }
+        com.google.gson.JsonObject body = call.chatBody(model.strip());
+        if (call.onText() == null) {
+            return this.post(uri, key, model, TellRequest.json(body), null);
+        }
+        body.addProperty("stream", true);
+        com.google.gson.JsonObject options = new com.google.gson.JsonObject();
+        options.addProperty("include_usage", true);
+        body.add("stream_options", options);
+        return this.post(uri, key, model, TellRequest.json(body), new StreamedReply(false, call.onText()));
+    }
+
+    /** One POST with the retries in the class comment. */
+    private ModelReply post(URI uri, @Nullable String key, String model, String body, @Nullable StreamedReply streamed)
+            throws TellFailure, InterruptedException {
         boolean retried = false;
         while (true) {
-            Transport.Response response = this.exchange("POST", uri, headers(key), body);
+            Transport.Response response = streamed == null
+                    ? this.exchange("POST", uri, headers(key), body)
+                    : this.exchangeStreamed(uri, headers(key), body, streamed);
             int status = response.status();
             if (status == 200) {
-                return parse(response.body(), model.strip());
+                return streamed == null ? parse(response.body(), model.strip()) : streamed.reply(model.strip(), this.serviceName());
             }
             if (!retried) {
                 if (status == 429) {
@@ -119,6 +146,19 @@ public final class OpenAiModel implements TellModel {
     Transport.Response exchange(String method, URI uri, Map<String, String> headers, @Nullable String body)
             throws TellFailure, InterruptedException {
         return this.exchange(method, uri, headers, body, this.timeout);
+    }
+
+    /** A streamed POST: at least two minutes for the answer to start, since a local model may be slow to load. */
+    private Transport.Response exchangeStreamed(URI uri, Map<String, String> headers, String body, StreamedReply streamed)
+            throws TellFailure, InterruptedException {
+        Duration timeout = this.timeout.compareTo(Duration.ofSeconds(120)) > 0 ? this.timeout : Duration.ofSeconds(120);
+        try {
+            return this.transport.stream("POST", uri, headers, body, timeout, streamed::line);
+        } catch (HttpTimeoutException e) {
+            throw TellFailure.timeout(this.serviceName());
+        } catch (IOException e) {
+            throw this.offline.apply(this.serviceName());
+        }
     }
 
     /** A GET with its own timeout (Ollama's model list). */
