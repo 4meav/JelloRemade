@@ -102,6 +102,7 @@ public class ElytraAutopilot extends Module {
         boolean jump;
         FlightPilot.Note shownNote = FlightPilot.Note.NONE;
         boolean toldOutOfRockets;
+        final RoughRockets.Tracker rough = new RoughRockets.Tracker();
         boolean toldWaiting;
 
         Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
@@ -386,7 +387,7 @@ public class ElytraAutopilot extends Module {
             ElytraGear.fireRocket(mc);
         }
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
-                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player));
+                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player), flight.rough);
         this.ribbon = SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ());
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
