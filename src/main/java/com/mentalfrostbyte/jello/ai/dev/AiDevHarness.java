@@ -30,6 +30,8 @@ import java.util.Map;
  *       (a route previewed in the world, board 25), ask / warn (the next start asks the rules question). Paths run from
  *       where the player stands, on the ground.</li>
  *   <li>{@code ai toast stash|arrive}: the engine's stash and "arrived at Home" events (board 24).</li>
+ *   <li>{@code ai atlas goto <x> <z> | menu off | area <x1> <z1> <x2> <z2> | leave}: Jello AI on the open Atlas (boards 16 and
+ *       17); see {@code AiAtlasDev}.</li>
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
  * </ul>
@@ -51,6 +53,7 @@ public final class AiDevHarness {
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
             case "toast" -> toast(a.length > 1 ? a[1] : "stash");
+            case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
             default -> throw new UnsupportedOperationException("ai " + a[0]);
         }
     }
@@ -115,7 +118,7 @@ public final class AiDevHarness {
     }
 
     /** {@code path} with each block set on the ground (the top of the terrain), where that chunk is loaded. */
-    private static List<BlockPos> ground(Minecraft mc, List<BlockPos> path) {
+    static List<BlockPos> ground(Minecraft mc, List<BlockPos> path) {
         if (mc.level == null) {
             return path;
         }
@@ -206,7 +209,7 @@ public final class AiDevHarness {
                 List<BlockPos> around = ground(mc, AiFakeEngine.line(at, goal, 10.0F, 5));
                 f.route = new RouteView(RouteView.State.FAILED, AiFakeEngine.OVERWORLD, path, List.of(), path.size() - 1, List.of(),
                         List.of(), goal, List.of(), List.of(), at, around, -1, -1, 0, 0, false, false, 60, null, "No way in");
-                AiStatus.Stuck stuck = new AiStatus.Stuck("There is no way in without breaking blocks: the mine’s entrance is closed by stone.",
+                AiStatus.Stuck stuck = new AiStatus.Stuck("The cave mouth is fenced in.",
                         true, List.of(new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.AGAIN, 2),
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.WIDER, 4),
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.COLUMN, 0)), at, 96);
@@ -274,20 +277,46 @@ public final class AiDevHarness {
         }
     }
 
-    /** Board 21's marks around the player: the 2 × 3 face ahead to dig next, two known diamonds on the left wall. */
+    /**
+     * Board 21's marks around the player: the face ahead to dig next (the first solid block in the way, the job's tunnel
+     * size), and the job's ores within 8 blocks outside that face as seen ores (two blocks on the left wall when there are none).
+     */
     private static RouteView miningRoute(Minecraft mc, BlockPos me) {
         net.minecraft.core.Direction facing = mc.player != null ? mc.player.getDirection() : net.minecraft.core.Direction.NORTH;
         net.minecraft.core.Direction left = facing.getCounterClockWise();
-        BlockPos face = me.relative(facing, 3);
-        List<BlockPos> next = new java.util.ArrayList<>();
-        for (int up = 0; up < 3; up++) {
-            next.add(face.above(up));
-            next.add(face.relative(left.getOpposite()).above(up));
+        JobSpec.Mine spec = AiFakeEngine.diamonds();
+        BlockPos face = me.relative(facing, 4);
+        for (int d = 1; d <= 20 && mc.level != null; d++) {
+            if (!mc.level.getBlockState(me.relative(facing, d)).isAir()) {
+                face = me.relative(facing, d);
+                break;
+            }
         }
 
-        BlockPos wall = me.relative(facing, 2).relative(left, 2);
+        List<BlockPos> next = new java.util.ArrayList<>();
+        for (int up = 0; up < spec.height(); up++) {
+            for (int across = 0; across < spec.width(); across++) {
+                next.add(face.relative(left.getOpposite(), across).above(up));
+            }
+        }
+
+        List<BlockPos> ores = new java.util.ArrayList<>();
+        if (mc.level != null) {
+            for (BlockPos p : BlockPos.betweenClosed(me.offset(-8, -4, -8), me.offset(8, 4, 8))) {
+                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(p).getBlock()).toString();
+                if (spec.blocks().contains(id) && !next.contains(p)) {
+                    ores.add(p.immutable());
+                }
+            }
+        }
+
+        if (ores.isEmpty()) {
+            BlockPos wall = me.relative(facing, 4).relative(left, 2);
+            ores = List.of(wall, wall.above());
+        }
+
         return new RouteView(RouteView.State.READY, AiFakeEngine.OVERWORLD, List.of(), List.of(), 0, List.of(), List.of(), null, next,
-                List.of(wall, wall.above()), null, List.of(), -1, -1, 0, 0, false, false, 20, null, null);
+                ores, null, List.of(), -1, -1, 0, 0, false, false, 20, null, null);
     }
 
     private static AiStatus mining(AiStatus.Phase phase, long now, AiStatus.SafetyStop stop, List<AiChoice> choices) {

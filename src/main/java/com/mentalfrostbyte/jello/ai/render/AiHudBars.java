@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import com.mojang.blaze3d.platform.InputConstants;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 
 import java.util.List;
 
@@ -246,7 +246,7 @@ public final class AiHudBars {
             JelloAi ai = JelloAi.get();
             RouteView.State state = ai.previewRoute().state();
             switch (key) {
-                case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
                     if (state == RouteView.State.READY) {
                         if (Minecraft.getInstance().hasShiftDown()) {
                             AiActions.handle(ai::queuePreview);
@@ -257,7 +257,7 @@ public final class AiHudBars {
 
                     return true;
                 }
-                case InputConstants.KEY_ESCAPE -> {
+                case GLFW.GLFW_KEY_ESCAPE -> {
                     ai.cancelPreview();
                     return true;
                 }

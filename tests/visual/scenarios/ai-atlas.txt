@@ -1,0 +1,51 @@
+# Jello AI on the Atlas (beta 5, boards 16 and 17) on the dev harness's fake engine: a right-click on the map (the menu,
+# the Go to panel, the planned path and the preview strip), Enter going, then the Area panel picking a box while a
+# mining job runs. Both styles. The capture cannot right-click or drag the map, so "ai atlas" stands in for them.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-atlas.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 4000
+ai places
+ai fake idle
+atlas open
+sleep-real 3000
+atlas center 266 -105
+frames 6
+ai atlas goto 412 -180
+frames 24
+capture ai_atlas_goto_j6
+ai atlas menu off
+frames 10
+capture ai_atlas_goto_nomenu_j6
+ui6 style 5
+frames 10
+ai atlas goto 412 -180
+frames 16
+capture ai_atlas_goto_j5
+ui6 style 6
+ai atlas menu off
+ui6 key 40
+frames 20
+capture ai_atlas_going_j6
+ai fake mining
+ai atlas area -100 40 -10 110
+atlas center -30 40
+frames 24
+capture ai_atlas_area_j6
+ui6 style 5
+frames 12
+capture ai_atlas_area_j5
+ui6 style 6
+ui6 key 41
+frames 16
+capture ai_atlas_area_left_j6
+atlas close
+quit

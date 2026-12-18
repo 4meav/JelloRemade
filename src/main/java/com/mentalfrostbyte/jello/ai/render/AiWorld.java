@@ -61,6 +61,9 @@ public final class AiWorld {
     private static final int AHEAD = 128;
     private static final double FADE_FROM = 64.0;
     private static final double FADE_TO = 120.0;
+    /** Lines fade in from here to here (blocks from the camera), so the part under the player does not fill the screen. */
+    private static final double NEAR_FROM = 1.5;
+    private static final double NEAR_TO = 5.0;
     private static boolean installed;
 
     private AiWorld() {
@@ -176,7 +179,7 @@ public final class AiWorld {
             }
 
             for (BlockPos p : route.seenOres()) {
-                box(w, cam, p, ACCENT, 0.12F, false);
+                box(w, cam, p, ACCENT, 0.05F, false);
             }
         }
 
@@ -226,7 +229,8 @@ public final class AiWorld {
         double y = goal.getY() - cam.y;
         double z = goal.getZ() + 0.5 - cam.z;
         double r = Math.max(0.16, Math.sqrt(x * x + z * z) / 240.0);
-        double h = 40.0;
+        // up to the sky, so it shows over hills from far away
+        double h = Math.max(40.0, 330.0 - goal.getY());
         int bottom = argb(rgb, 0.9F);
         int top = argb(rgb, 0.0F);
         w.start(Ui6World.Mode.QUADS);
@@ -280,8 +284,14 @@ public final class AiWorld {
             return v * v;
         }
 
-        float fade(int i) {
-            return (float) Math.max(0.0, Math.min(1.0, (FADE_TO - this.along[i]) / (FADE_TO - FADE_FROM)));
+        float fade(int i, Vec3 cam) {
+            double far = Math.max(0.0, Math.min(1.0, (FADE_TO - this.along[i]) / (FADE_TO - FADE_FROM)));
+            return (float) (far * near(this.x[i], this.z[i], cam));
+        }
+
+        static double near(double x, double z, Vec3 cam) {
+            double d = Math.sqrt(sq(x - cam.x) + sq(z - cam.z));
+            return Math.max(0.0, Math.min(1.0, (d - NEAR_FROM) / (NEAR_TO - NEAR_FROM)));
         }
 
         /** Ground direction at point i (unit, x and z). */
@@ -311,7 +321,7 @@ public final class AiWorld {
 
             w.start(Ui6World.Mode.TRIANGLE_STRIP);
             for (int i = 0; i < this.n; i++) {
-                int k = argb(rgb, fill * fade(i));
+                int k = argb(rgb, fill * fade(i, cam));
                 w.vertex(left[i][0], left[i][1], left[i][2], k);
                 w.vertex(right[i][0], right[i][1], right[i][2], k);
             }
@@ -320,7 +330,7 @@ public final class AiWorld {
             for (double[][] edge : new double[][][]{left, right}) {
                 w.lineWidth(2.0F).start(Ui6World.Mode.LINE_STRIP);
                 for (int i = 0; i < this.n; i++) {
-                    w.vertex(edge[i][0], edge[i][1], edge[i][2], argb(WHITE, 0.85F * fade(i)));
+                    w.vertex(edge[i][0], edge[i][1], edge[i][2], argb(WHITE, 0.85F * fade(i, cam)));
                 }
 
                 w.end();
@@ -342,7 +352,7 @@ public final class AiWorld {
                 double cx = this.x[i] - cam.x;
                 double cy = this.y[i] + 0.01 - cam.y;
                 double cz = this.z[i] - cam.z;
-                int k = argb(WHITE, fade(i));
+                int k = argb(WHITE, fade(i, cam));
                 w.start(Ui6World.Mode.LINE_STRIP);
                 w.vertex(cx - d[0] * 0.15 - d[1] * 0.22, cy, cz - d[1] * 0.15 + d[0] * 0.22, k);
                 w.vertex(cx + d[0] * 0.2, cy, cz + d[1] * 0.2, k);
@@ -363,7 +373,8 @@ public final class AiWorld {
             for (double d = 0; d < this.along[this.n - 1]; d += dash + gap) {
                 double[] a = this.at(d);
                 double[] b = this.at(Math.min(this.along[this.n - 1], d + dash));
-                int k = argb(rgb, alpha * (float) Math.max(0.0, Math.min(1.0, (FADE_TO * 2 - d) / FADE_TO)));
+                double far = Math.max(0.0, Math.min(1.0, (FADE_TO * 2 - d) / FADE_TO));
+                int k = argb(rgb, alpha * (float) (far * near(a[0], a[2], cam)));
                 w.vertex(a[0] - cam.x, a[1] + 0.06 - cam.y, a[2] - cam.z, k);
                 w.vertex(b[0] - cam.x, b[1] + 0.06 - cam.y, b[2] - cam.z, k);
             }

@@ -185,10 +185,11 @@ public final class AiHudWords {
             name = id.substring(id.indexOf(':') + 1).replace('_', ' ');
         }
 
-        return name.startsWith("raw ") ? name.substring(4) : name;
+        name = name.startsWith("raw ") ? name.substring(4) : name;
+        return name.endsWith(" dust") ? name.substring(0, name.length() - 5) : name;
     }
 
-    static float fraction(AiStatus s, JobSpec job, RouteView route) {
+    public static float fraction(AiStatus s, JobSpec job, RouteView route) {
         if (s.phase() == AiStatus.Phase.STUCK || s.phase() == AiStatus.Phase.PLANNING) {
             return -1.0F;
         }

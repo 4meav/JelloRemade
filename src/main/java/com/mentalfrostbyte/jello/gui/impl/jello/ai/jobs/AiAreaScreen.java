@@ -120,7 +120,8 @@ public final class AiAreaScreen extends AiScreen {
     private JobSpec.Area spec() {
         JobSpec.Area draft = new JobSpec.Area(this.corner1, this.corner2, this.order, this.keep, this.staircase, this.seal,
                 JelloAi.get().settings().mineRules(), "");
-        String label = AiWords.t("ai.area.label", "Clear {0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
+        // the size alone: job titles say "Clear {label}"
+        String label = AiWords.t("ai.area.label", "{0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
         return new JobSpec.Area(this.corner1, this.corner2, this.order, this.keep, this.staircase, this.seal,
                 JelloAi.get().settings().mineRules(), label);
     }

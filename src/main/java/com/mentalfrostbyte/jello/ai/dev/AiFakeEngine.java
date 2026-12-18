@@ -60,7 +60,7 @@ public final class AiFakeEngine implements JelloAi {
 
     static JobSpec.Mine diamonds() {
         return new JobSpec.Mine(List.of("minecraft:deepslate_diamond_ore", "minecraft:diamond_ore"), 32, JobSpec.Pattern.BRANCH,
-                -58, 3, 24, 1, 2, null, true, rules(), "32 diamonds");
+                -58, 3, 24, 2, 3, null, true, rules(), "32 diamonds");
     }
 
     static JobSpec.Mine iron() {
@@ -340,16 +340,42 @@ public final class AiFakeEngine implements JelloAi {
     public void preview(JobSpec spec) {
         this.previewSpec = spec;
         if (spec instanceof JobSpec.GoTo g) {
-            List<BlockPos> path = line(this.origin, g.pos(), 30.0F, 3);
-            this.preview = new RouteView(RouteView.State.READY, g.dimension(), path, List.of(), 0,
-                    List.of(path.get(path.size() / 3), path.get(path.size() / 3 + 1)), List.of(), g.pos(), List.of(), List.of(), null,
-                    List.of(), path.size() * 1.08, path.size() * 6.1, 18, 3, false, false, 40,
-                    "Crosses the river at the ford; no drops over 3 blocks, no lava within 4.", null);
+            this.preview = this.previewTo(g);
         } else {
             this.preview = RouteView.NONE;
         }
 
         this.listeners.forEach(l -> l.previewChanged(this.preview));
+    }
+
+    /**
+     * A plan like board 16's: from the player, planned block by block inside the loaded chunks and rough past them, three
+     * blocks to break and a short bridge on the planned part.
+     */
+    private RouteView previewTo(JobSpec.GoTo g) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        BlockPos from = mc.player != null ? mc.player.blockPosition() : this.origin;
+        List<BlockPos> all = AiDevHarness.ground(mc, line(from, g.pos(), 30.0F, 3));
+        int reach = (mc.options.getEffectiveRenderDistance() << 4) - 8;
+        List<BlockPos> path = new ArrayList<>();
+        List<BlockPos> rough = new ArrayList<>();
+        for (BlockPos p : all) {
+            boolean loaded = Math.abs(p.getX() - from.getX()) < reach && Math.abs(p.getZ() - from.getZ()) < reach;
+            if (loaded && rough.isEmpty()) {
+                path.add(p);
+            } else {
+                rough.add(p);
+            }
+        }
+
+        int n = path.size();
+        List<BlockPos> toBreak = n < 12 ? List.of() : List.of(path.get(n * 55 / 100).above(), path.get(n * 74 / 100).above(),
+                path.get(n * 9 / 10).above());
+        List<BlockPos> toPlace = n < 20 ? List.of() : path.subList(n * 36 / 100, n * 46 / 100).stream().map(BlockPos::below).toList();
+        double distance = all.size() * 1.08;
+        return new RouteView(RouteView.State.READY, g.dimension(), path, rough, 0, toBreak, toPlace, g.pos(), List.of(), List.of(), null,
+                List.of(), distance, distance * 5.6, 18, 3, false, false, 30,
+                "Crosses the river at the ford; no drops over 3 blocks, no lava within 4.", null);
     }
 
     @Override

@@ -24,7 +24,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.jspecify.annotations.Nullable;
-import com.mojang.blaze3d.platform.InputConstants;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +38,8 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
  * job's toast stays until a Jello AI screen is opened (it has been seen) or a button is used; the rest leave after 6 s.
  */
 public final class AiToasts implements SigmaHudElement {
+    /** The stack's default bottom margin, as board 24 has it. */
+    private static final int BOTTOM = 130;
     static final int W = 430;
     private static final int GAP = 10;
     private static final int MAX = 4;
@@ -125,6 +127,12 @@ public final class AiToasts implements SigmaHudElement {
         return Anchor.BOTTOM_RIGHT;
     }
 
+    /** Board 24: the stack sits above the hotbar's height. */
+    @Override
+    public int defaultOffsetY() {
+        return BOTTOM;
+    }
+
     @Override
     public boolean isVisible() {
         return !TOASTS.isEmpty();
@@ -149,7 +157,7 @@ public final class AiToasts implements SigmaHudElement {
     private static int lift() {
         NotificationManager notifications = Client.getInstance() == null ? null : Client.getInstance().getNotificationManager();
         int stack = Math.max(notifications == null ? 0 : notifications.stackHeight(), Ui6Toasts.bottomStackHeight());
-        return stack > 0 ? stack - 10 + GAP : 0;
+        return Math.max(0, stack > 0 ? stack + GAP - BOTTOM : 0);
     }
 
     @Override
@@ -342,10 +350,10 @@ public final class AiToasts implements SigmaHudElement {
     /** A key with no screen open; true when a toast took it. */
     static boolean key(int key) {
         String letter = switch (key) {
-            case InputConstants.KEY_R -> "R";
-            case InputConstants.KEY_H -> "H";
-            case InputConstants.KEY_G -> "G";
-            case InputConstants.KEY_X -> "X";
+            case GLFW.GLFW_KEY_R -> "R";
+            case GLFW.GLFW_KEY_H -> "H";
+            case GLFW.GLFW_KEY_G -> "G";
+            case GLFW.GLFW_KEY_X -> "X";
             default -> null;
         };
         if (letter == null) {
