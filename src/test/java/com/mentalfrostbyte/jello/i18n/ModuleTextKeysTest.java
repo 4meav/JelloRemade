@@ -1,8 +1,7 @@
 package com.mentalfrostbyte.jello.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.GsonBuilder;
@@ -27,8 +26,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every module's words on screen have a key in {@code en.json} ({@link ModuleText}): names, descriptions, categories,
- * settings and the settings of every mode, in every client mode.
+ * Every module's words on screen have a key in {@code en.json} ({@link ModuleText}): descriptions, categories, settings
+ * and the settings of every mode, in every client mode. Module names stay English.
  *
  * <p>Reports keys missing from {@code en.json}; with {@code JELLO_I18N_MODULES_WRITE=1} in the environment it adds
  * them instead, keeping every key already there. Fails when one key would need two English texts.
@@ -92,14 +91,12 @@ class ModuleTextKeysTest {
         assertEquals("Combat", ModuleText.category(ModuleCategory.COMBAT));
     }
 
+    /** Module names stay English: no key for them. */
     @Test
-    void commandsFindModulesByEnglishOrFormerNames() {
-        List<Module> modules = ModuleRegistry.create(ClientMode.JELLO);
-        Module sprint = modules.stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
-        assertSame(sprint, ModuleText.find(modules, "autosprint"));
-        assertSame(sprint, ModuleText.find(modules, "Auto Sprint"));
-        assertSame(sprint, ModuleText.find(modules, "Sprint"));
-        assertNull(ModuleText.find(modules, "NoSuchModule"));
+    void moduleNamesHaveNoKey() {
+        for (Module module : ModuleRegistry.create(ClientMode.JELLO)) {
+            assertFalse(ModuleText.keys(module).containsKey("module." + ModuleText.id(module.getName()) + ".name"), module.getName());
+        }
     }
 
     private static void add(Map<String, String> code, List<String> conflicts, String key, String english, String where) {

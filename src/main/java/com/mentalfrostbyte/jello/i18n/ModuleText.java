@@ -14,20 +14,20 @@ import java.util.WeakHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The words of modules on screen, in the player's language: names, descriptions, categories and settings.
+ * The words of modules on screen, in the player's language: descriptions, categories and settings.
  *
- * <p>Modules keep their English everywhere else: a module's name, a setting's name and every mode stay the ids that
- * configs, profiles and commands use. Only what is drawn goes through here. The keys are built from those English
- * names, so a module needs no change to be translated:
+ * <p>Module names stay English, as do commands and brands. A setting's name and every mode stay the ids that configs,
+ * profiles and commands use; only their labels on screen go through here. The keys are built from those English names,
+ * so a module needs no change to be translated:
  * <ul>
- *   <li>{@code module.<id>.name} and {@code module.<id>.description}, with {@code <id>} the English name in lower case,
- *   letters and digits only ({@code KillAura} → {@code killaura});</li>
+ *   <li>{@code module.<id>.description}, with {@code <id>} the English name in lower case, letters and digits only
+ *   ({@code KillAura} → {@code killaura});</li>
  *   <li>{@code module.<id>.setting.<slug>} for a setting's label and {@code module.<id>.setting.<slug>.description};
  *   {@code <slug>} is the setting's name in lower case with {@code _} between words. Settings inside a sub-option
  *   or a mode add the parent's slug or the mode's id: {@code module.fly.vanilla.setting.speed};</li>
  *   <li>{@code module.category.<id>} for a category;</li>
  *   <li>Classic mode's own versions of a module ({@code ...impl.gui.classic.ActiveMods}) put {@code classic.} after
- *   {@code module.} in every key but the name.</li>
+ *   {@code module.} in every key.</li>
  * </ul>
  * {@code en.json} lists them all; {@code ModuleTextKeysTest} builds every module to check it.
  */
@@ -57,16 +57,6 @@ public final class ModuleText {
         return slug.substring(start, end);
     }
 
-    /** The module's name on screen. */
-    public static String name(Module module) {
-        return name(module.getName());
-    }
-
-    /** The name on screen of the module whose English name this is; anything that is not a module comes back as is. */
-    public static String name(String englishName) {
-        return JelloText.t("module." + id(englishName) + ".name", englishName);
-    }
-
     public static String description(Module module) {
         String english = module.getDescription() == null ? "" : module.getDescription();
         return english.isEmpty() ? english : JelloText.t(prefix(module) + "description", english);
@@ -93,39 +83,10 @@ public final class ModuleText {
                 : JelloText.t(prefix + slug(setting.getName()) + ".description", english);
     }
 
-    /**
-     * The module a player typed: its English name or a former name (what commands always took), else its name on
-     * screen in the player's language. Case and spaces do not matter. Null when none matches.
-     */
-    public static @Nullable Module find(Collection<Module> modules, String typed) {
-        String wanted = typed.replace(" ", "");
-        for (Module module : modules) {
-            if (module.getName().replace(" ", "").equalsIgnoreCase(wanted)) {
-                return module;
-            }
-        }
-        for (Module module : modules) {
-            for (String old : module.getLegacyNames()) {
-                if (old.replace(" ", "").equalsIgnoreCase(wanted)) {
-                    return module;
-                }
-            }
-        }
-        for (Module module : modules) {
-            if (name(module).replace(" ", "").equalsIgnoreCase(wanted)) {
-                return module;
-            }
-        }
-        return null;
-    }
-
     /** Every key of a module, its modes and its settings, with the English: what {@code en.json} lists. */
     public static Map<String, String> keys(Module module) {
         Map<String, String> keys = new LinkedHashMap<>();
         String prefix = prefix(module);
-        if (module.access() == module) {
-            keys.put("module." + id(module.getName()) + ".name", module.getName());
-        }
         if (module.getDescription() != null && !module.getDescription().isEmpty()) {
             keys.put(prefix + "description", module.getDescription());
         }
