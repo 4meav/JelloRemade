@@ -34,13 +34,60 @@ pub enum Client {
     #[default]
     Jello,
     JelloLegit,
+    /// Minecraft's own screens without Jello's modules. A launcher from before beta 5 reads it as Jello.
+    NoAddons,
 }
 
 impl Client {
+    pub const ALL: [Client; 3] = [Client::Jello, Client::JelloLegit, Client::NoAddons];
+
     pub fn label(self) -> &'static str {
         match self {
             Client::Jello => "Jello",
             Client::JelloLegit => "Jello Legit",
+            Client::NoAddons => "No Addons",
+        }
+    }
+
+    /// Its name in `profiles.json`, also how a party carries it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Client::Jello => "jello",
+            Client::JelloLegit => "jello_legit",
+            Client::NoAddons => "no_addons",
+        }
+    }
+
+    /// The other way round. A name this launcher doesn't know is Jello.
+    pub fn from_key(key: &str) -> Client {
+        Client::ALL.into_iter().find(|c| c.key() == key).unwrap_or_default()
+    }
+
+    /// The game's name for the mode, as `-Djello.mode` passes it.
+    pub fn mode(self) -> &'static str {
+        match self {
+            Client::Jello => "jello",
+            Client::JelloLegit => "legit",
+            Client::NoAddons => "noaddons",
+        }
+    }
+}
+
+/// The graphics backend a profile starts the game on, when it sets one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Graphics {
+    Vulkan,
+    #[serde(rename = "opengl")]
+    OpenGl,
+}
+
+impl Graphics {
+    /// As `-Djello.graphics` passes it.
+    pub fn arg(self) -> &'static str {
+        match self {
+            Graphics::Vulkan => "vulkan",
+            Graphics::OpenGl => "opengl",
         }
     }
 }
@@ -73,6 +120,8 @@ pub struct Profile {
     pub java_args: Option<String>,
     /// Advanced: window size `[width, height]` for this profile.
     pub window_size: Option<[u32; 2]>,
+    /// `None` uses the choice in Jello Settings, in the game (then Minecraft's default).
+    pub graphics: Option<Graphics>,
     /// Built-in mod on/off overrides by [`BuiltinMod::key`](crate::BuiltinMod); a mod
     /// not listed uses its default.
     pub builtin_mods: BTreeMap<String, bool>,
@@ -91,6 +140,7 @@ impl Default for Profile {
             memory_mb: None,
             java_args: None,
             window_size: None,
+            graphics: None,
             builtin_mods: BTreeMap::new(),
         }
     }

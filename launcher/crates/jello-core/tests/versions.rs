@@ -171,3 +171,62 @@ fn only_your_mods_that_say_they_work_come_along() {
     let p264 = store.update("default", |p| p.version = "26.4".into()).unwrap().clone();
     assert!(version_move::plan(&paths, &p264, "26.4.1", &|_| false).mods_along.is_empty());
 }
+
+#[test]
+fn storage_lists_world_backups_newest_first_and_trashes_only_backups() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    let other = store.create("Hardcore").unwrap().clone();
+    world(&paths, "default", "Pinegrove", b"blocks");
+    world(&paths, "default", "Skyblock", b"more blocks");
+    let p = store.get("default").unwrap().clone();
+    backup_saves(&paths, &p, "2026-12-02", &mut |_| {}).unwrap();
+    backup_saves(&paths, &p, "2026-12-02", &mut |_| {}).unwrap();
+    world(&paths, &other.id, "Hard", b"x");
+    let mut o = other.clone();
+    o.version = "26.4.1".into();
+    backup_saves(&paths, &o, "2026-12-17", &mut |_| {}).unwrap();
+    // not backups: a stray file, a folder with another name, a name without a date
+    let b = paths.profile_dir("default").join("backups");
+    std::fs::write(b.join("notes.txt"), "x").unwrap();
+    std::fs::create_dir_all(b.join("screenshots-old")).unwrap();
+    std::fs::create_dir_all(b.join("saves-26.3")).unwrap();
+
+    let all = version_move::world_backups(&paths, store.list());
+    let seen: Vec<_> = all.iter().map(|b| (b.profile_id.as_str(), b.version.as_str(), b.date.as_str(), b.worlds)).collect();
+    assert_eq!(seen, [(other.id.as_str(), "26.4.1", "2026-12-17", 1), ("default", "26.3", "2026-12-02", 2), ("default", "26.3", "2026-12-02", 2)]);
+    assert!(all[1].dir.ends_with("saves-26.3-2026-12-02") && all[2].dir.ends_with("saves-26.3-2026-12-02-2"));
+    assert_eq!(all[1].bytes, 2 * (6 + 11));
+
+    // Delete moves it to Jello's Trash, worlds and all
+    let gone = all[1].clone();
+    let to = version_move::trash_backup(&paths, &gone).unwrap();
+    assert!(to.starts_with(paths.trash_dir().join("backups")));
+    assert!(!gone.dir.exists());
+    assert_eq!(std::fs::read(to.join("Pinegrove/level.dat")).unwrap(), b"blocks");
+    assert_eq!(version_move::world_backups(&paths, store.list()).len(), 2);
+    // the profile's own worlds are untouched
+    assert_eq!(jello_core::versions::worlds(&paths.profile_dir("default")), ["Pinegrove", "Skyblock"]);
+
+    // anything else is refused, even when it looks like one
+    let saves = WorldBackup { dir: paths.profile_dir("default").join("saves"), ..all[2].clone() };
+    assert!(version_move::trash_backup(&paths, &saves).is_err());
+    let elsewhere = WorldBackup { profile_id: other.id.clone(), ..all[2].clone() };
+    assert!(version_move::trash_backup(&paths, &elsewhere).is_err());
+    assert!(paths.profile_dir("default").join("saves/Pinegrove/level.dat").is_file());
+    assert!(all[2].dir.is_dir());
+}
+
+#[test]
+fn backup_names_with_dashes_in_the_version_still_read() {
+    let (_t, paths) = common::temp_paths();
+    let store = ProfileStore::open(&paths).unwrap();
+    let b = paths.profile_dir("default").join("backups");
+    for n in ["saves-26.4-pre1-2026-11-30", "saves-26.4-pre1-2026-11-30-12", "saves--2026-11-30", "saves-26.3-2026-1-30"] {
+        std::fs::create_dir_all(b.join(n)).unwrap();
+    }
+    let all = version_move::world_backups(&paths, store.list());
+    let seen: Vec<_> = all.iter().map(|b| (b.version.as_str(), b.date.as_str())).collect();
+    assert_eq!(seen, [("26.4-pre1", "2026-11-30"), ("26.4-pre1", "2026-11-30")]);
+}

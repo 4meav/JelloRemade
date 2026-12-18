@@ -212,7 +212,7 @@ pub struct Launcher {
 
 /// See [`Launcher::party_profile`].
 fn party_pick(list: &[Profile], selected: &Profile, q: &LaunchProfile) -> Option<Profile> {
-    let client = if q.client == "jello_legit" { Client::JelloLegit } else { Client::Jello };
+    let client = Client::from_key(&q.client);
     let version = |p: &&Profile| p.version == q.version;
     let same = |p: &&Profile| version(p) && p.client == client;
     list.iter()
@@ -231,7 +231,13 @@ fn party_pick(list: &[Profile], selected: &Profile, q: &LaunchProfile) -> Option
 /// The mode the game starts in (`-Djello.mode`): the profile's client. The game's mode screen picks it unless the
 /// player chose to remember another.
 fn mode_arg(client: Client) -> String {
-    format!("-Djello.mode={}", if client == Client::JelloLegit { "legit" } else { "jello" })
+    format!("-Djello.mode={}", client.mode())
+}
+
+/// `-Djello.graphics` only when the profile sets a backend. Without it the game goes by Jello Settings, then by
+/// Minecraft's default.
+fn graphics_arg(p: &Profile) -> Option<String> {
+    p.graphics.map(|g| format!("-Djello.graphics={}", g.arg()))
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
@@ -490,7 +496,7 @@ impl Launcher {
 
     /// A profile as a party sees it.
     pub fn launch_profile_of(p: &Profile) -> LaunchProfile {
-        LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: if p.client == Client::JelloLegit { "jello_legit" } else { "jello" }.into() }
+        LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: p.client.key().into() }
     }
 
     pub fn launch_profile(&self) -> LaunchProfile {
@@ -617,6 +623,7 @@ impl Launcher {
             server,
             jvm_args: {
                 let mut a = vec![mode_arg(profile.client)];
+                a.extend(graphics_arg(&profile));
                 a.extend(network::game_args(&self.paths));
                 a.extend(plugins::launch_args(&self.paths, &profile, &self.plugin_changes, safe));
                 a
@@ -907,7 +914,11 @@ impl Launcher {
                 .iter()
                 .map(|p| SidebarProfile {
                     name: p.name.clone(),
-                    mode: if p.client == Client::JelloLegit { "Legit" } else { "Jello" },
+                    mode: match p.client {
+                        Client::Jello => "Jello",
+                        Client::JelloLegit => "Legit",
+                        Client::NoAddons => "No Addons",
+                    },
                     dot: u32::from_str_radix(p.colour.trim_start_matches('#'), 16).unwrap_or(0x5aa9ff),
                     selected: &p.id == sel,
                 })
@@ -1297,5 +1308,27 @@ mod tests {
     fn the_game_is_told_the_profiles_mode() {
         assert_eq!(mode_arg(Client::Jello), "-Djello.mode=jello");
         assert_eq!(mode_arg(Client::JelloLegit), "-Djello.mode=legit");
+        assert_eq!(mode_arg(Client::NoAddons), "-Djello.mode=noaddons");
+    }
+
+    #[test]
+    fn the_graphics_backend_is_passed_only_when_the_profile_sets_one() {
+        let mut p = profile("p", "26.4.1", Client::Jello);
+        assert_eq!(graphics_arg(&p), None);
+        p.graphics = Some(jello_core::Graphics::Vulkan);
+        assert_eq!(graphics_arg(&p).as_deref(), Some("-Djello.graphics=vulkan"));
+        p.graphics = Some(jello_core::Graphics::OpenGl);
+        assert_eq!(graphics_arg(&p).as_deref(), Some("-Djello.graphics=opengl"));
+    }
+
+    #[test]
+    fn a_party_carries_no_addons_and_an_older_launcher_reads_it_as_jello() {
+        let plain = profile("plain", "26.4.1", Client::NoAddons);
+        let q = Launcher::launch_profile_of(&plain);
+        assert_eq!(q.client, "no_addons");
+        let mine = profile("mine", "26.4.1", Client::Jello);
+        assert_eq!(party_pick(&[mine.clone()], &mine, &q).unwrap().client, Client::NoAddons);
+        let unknown = LaunchProfile { client: "from_the_future".into(), ..q };
+        assert_eq!(party_pick(&[mine.clone()], &mine, &unknown).unwrap().client, Client::Jello);
     }
 }

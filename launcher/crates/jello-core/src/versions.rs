@@ -155,8 +155,12 @@ fn term(t: &str, v: &str) -> Option<bool> {
 
 /// The worlds in a game folder: the folders under `saves/` that hold a `level.dat`, by name.
 pub fn worlds(game_dir: &Path) -> Vec<String> {
-    let saves = game_dir.join("saves");
-    let mut out: Vec<String> = std::fs::read_dir(&saves)
+    worlds_in(&game_dir.join("saves"))
+}
+
+/// The worlds directly in `saves` (a `saves/` folder, or a backup of one).
+pub fn worlds_in(saves: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(saves)
         .into_iter()
         .flatten()
         .flatten()

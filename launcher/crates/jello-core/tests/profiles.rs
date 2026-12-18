@@ -242,3 +242,50 @@ fn palette_and_memory_constants_match_the_mock() {
     assert_eq!((MEMORY_SUGGEST_MIN_MB, MEMORY_SUGGEST_MAX_MB), (4096, 8192));
     assert_eq!(Client::JelloLegit.label(), "Jello Legit");
 }
+
+#[test]
+fn no_addons_and_the_graphics_choice_are_kept_and_older_files_still_read() {
+    let (_t, paths) = common::temp_paths();
+    paths.ensure_layout().unwrap();
+    let file = serde_json::json!({
+        "selected": "plain",
+        "profiles": [
+            { "id": "plain", "name": "Plain", "client": "no_addons", "graphics": "opengl" },
+            { "id": "fast", "name": "Fast", "client": "jello_legit", "graphics": "vulkan" },
+            { "id": "old", "name": "Old", "client": "jello" },
+            { "id": "future", "name": "Future", "client": "something_new", "graphics": "metal" }
+        ]
+    });
+    std::fs::write(paths.profiles_file(), file.to_string()).unwrap();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    let got = |s: &ProfileStore, id: &str| {
+        let p = s.get(id).unwrap();
+        (p.client, p.graphics)
+    };
+    assert_eq!(got(&store, "plain"), (Client::NoAddons, Some(Graphics::OpenGl)));
+    assert_eq!(got(&store, "fast"), (Client::JelloLegit, Some(Graphics::Vulkan)));
+    // a file from before has no graphics choice: Jello Settings decides
+    assert_eq!(got(&store, "old"), (Client::Jello, None));
+    // a value this launcher doesn't know falls back, the rest of the profile stays
+    assert_eq!(got(&store, "future"), (Client::Jello, None));
+    assert_eq!(store.get("future").unwrap().name, "Future");
+
+    store.update("old", |p| p.graphics = Some(Graphics::OpenGl)).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(paths.profiles_file()).unwrap()).unwrap();
+    let ps = saved["profiles"].as_array().unwrap();
+    assert_eq!(ps[0]["client"], "no_addons");
+    assert_eq!(ps[0]["graphics"], "opengl");
+    assert_eq!(ps[1]["graphics"], "vulkan");
+    assert_eq!(ps[2]["graphics"], "opengl");
+
+    let again = ProfileStore::open(&paths).unwrap();
+    assert_eq!(got(&again, "plain"), (Client::NoAddons, Some(Graphics::OpenGl)));
+    assert_eq!(got(&again, "old"), (Client::Jello, Some(Graphics::OpenGl)));
+    // a copy for another version keeps both
+    let copy = again.version_copy("plain", "26.3").unwrap();
+    assert_eq!((copy.client, copy.graphics), (Client::NoAddons, Some(Graphics::OpenGl)));
+
+    assert_eq!(Client::ALL.map(Client::mode), ["jello", "legit", "noaddons"]);
+    assert_eq!(Client::ALL.map(Client::label), ["Jello", "Jello Legit", "No Addons"]);
+    assert_eq!([Graphics::Vulkan, Graphics::OpenGl].map(Graphics::arg), ["vulkan", "opengl"]);
+}

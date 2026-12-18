@@ -10,11 +10,15 @@
 //! Config, keybinds (stored by name) and resource packs carry over as they are. Mods don't: every Minecraft version
 //! has its own mods folder ([`crate::versions`]), and only the player's own jars that say they work on the new
 //! version are offered to come along ([`plan`], [`bring_mods`]).
+//!
+//! Settings › Storage lists the backups ([`world_backups`]) so they don't pile up unseen, and moves one to Jello's Trash
+//! on request ([`trash_backup`]).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, IoContext, Result};
+use crate::fsutil::move_to_trash;
 use crate::mods::{ModList, UserMod, minecraft_dependency};
 use crate::paths::Paths;
 use crate::profile::Profile;
@@ -154,6 +158,68 @@ pub fn backup_saves(paths: &Paths, profile: &Profile, date: &str, progress: &mut
         let _ = fs::remove_dir_all(&dst);
     }
     r.map(|_| dst)
+}
+
+/// A backup "Switch and keep a backup" made: `<profile folder>/backups/saves-<version>-<date>[-n]`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldBackup {
+    pub profile_id: String,
+    pub dir: PathBuf,
+    /// The Minecraft version the worlds were last played on, from the folder's name.
+    pub version: String,
+    /// `YYYY-MM-DD`, from the folder's name.
+    pub date: String,
+    pub worlds: usize,
+    pub bytes: u64,
+}
+
+/// Read `saves-<version>-<YYYY-MM-DD>` or `saves-<version>-<YYYY-MM-DD>-<n>` into the version and the date.
+fn backup_name(name: &str) -> Option<(String, String)> {
+    let rest = name.strip_prefix("saves-")?;
+    let is_date = |d: &str| {
+        let b = d.as_bytes();
+        b.len() == 10 && b[4] == b'-' && b[7] == b'-' && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    };
+    // the date is the last `-YYYY-MM-DD`, before an optional `-<n>`
+    let body = match rest.rsplit_once('-') {
+        Some((b, n)) if !n.is_empty() && n.len() <= 3 && n.bytes().all(|c| c.is_ascii_digit()) && b.len() > 11 && is_date(&b[b.len() - 10..]) => b,
+        _ => rest,
+    };
+    if body.len() < 12 || !is_date(&body[body.len() - 10..]) || body.as_bytes()[body.len() - 11] != b'-' {
+        return None;
+    }
+    let version = &body[..body.len() - 11];
+    (!version.is_empty()).then(|| (version.to_string(), body[body.len() - 10..].to_string()))
+}
+
+/// Every world backup in `profiles`' folders, newest first (profile order among the same date).
+pub fn world_backups(paths: &Paths, profiles: &[Profile]) -> Vec<WorldBackup> {
+    let mut out = Vec::new();
+    for p in profiles {
+        let Ok(rd) = fs::read_dir(paths.profile_dir(&p.id).join("backups")) else { continue };
+        let mut dirs: Vec<_> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).collect();
+        dirs.sort_by_key(|e| e.file_name());
+        for e in dirs {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some((version, date)) = backup_name(&name) else { continue };
+            let dir = e.path();
+            out.push(WorldBackup { profile_id: p.id.clone(), worlds: versions::worlds_in(&dir).len(), bytes: tree_size(&dir, &|_| false), dir, version, date });
+        }
+    }
+    // stable: the same date keeps profile order
+    out.sort_by(|a, b| b.date.cmp(&a.date));
+    out
+}
+
+/// Move a backup [`world_backups`] listed to Jello's Trash, where Settings › Storage › Trash empties it. Anything
+/// that isn't a `backups/saves-*` folder of that profile is refused.
+pub fn trash_backup(paths: &Paths, b: &WorldBackup) -> Result<PathBuf> {
+    let parent = paths.profile_dir(&b.profile_id).join("backups");
+    let name = b.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if b.dir.parent() != Some(parent.as_path()) || backup_name(&name).is_none() || !b.dir.is_dir() {
+        return Err(Error::Invalid(format!("{} is not a world backup", b.dir.display())));
+    }
+    move_to_trash(paths, &b.dir, "backups")
 }
 
 /// Copy the jars `files` into `dir` (the new version's mods folder). A jar of the same name there stays as it is.

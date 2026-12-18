@@ -24,7 +24,7 @@ pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, EXCLUSIVE_MODS, ModLis
 pub use paths::Paths;
 pub use plugins::{Choice, ConfigRead, Hold, Incompatible, PendingChanges, PluginApi, PluginMeta, PluginRun, RunState, StateFile};
 pub use profile::{
-    Client, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, MEMORY_SUGGEST_MAX_MB,
+    Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, MEMORY_SUGGEST_MAX_MB,
     MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, ProfileStore, Sharing,
 };
 pub use runlog::{
@@ -36,5 +36,5 @@ pub use settings::{
     UpdateSettings, WhilePlaying, WindowMode,
 };
 pub use skins::{Skin, SkinLibrary, SkinModel};
-pub use version_move::MovePlan;
+pub use version_move::{MovePlan, WorldBackup};
 pub use versions::{DEFAULT_VERSION, LEGACY_VERSION, MINECRAFT_VERSIONS};
