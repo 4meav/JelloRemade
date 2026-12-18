@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
@@ -68,6 +69,12 @@ final class AutopilotFlight implements ElytraFlight {
     public boolean flying() {
         ElytraAutopilot autopilot = module();
         return autopilot != null && autopilot.flying();
+    }
+
+    @Override
+    public FlightView view() {
+        ElytraAutopilot autopilot = module();
+        return autopilot == null ? FlightView.NONE : autopilot.view();
     }
 
     @Override
