@@ -4,7 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels.MapPanel;
@@ -110,7 +110,7 @@ public class MapsScreen extends Screen {
 
    private void openHub() {
       RenderUtil2.resetShaders();
-      Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen());
+      AiScreens.openHub(); // B5-AI: the Jello AI Hub
    }
 
    private void closePopover() {

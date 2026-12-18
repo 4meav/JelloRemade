@@ -263,6 +263,26 @@
     "UhcOverlay"
    ]
   },
+  "G21": {
+   "name": "Bots and auto walking",
+   "modules": [
+    "JelloAiWalk",
+    "AutoWalk",
+    "TreeBot",
+    "AutoFarm",
+    "HighwayBuilder",
+    "SchematicBuilder"
+   ]
+  },
+  "G22": {
+   "name": "Auto mining",
+   "modules": [
+    "JelloAiMine",
+    "InfinityMiner",
+    "Tunneler",
+    "Excavator"
+   ]
+  },
   "G23": {
    "name": "Inventory input helpers",
    "modules": [
@@ -375,6 +395,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
     },
     "G23": {
      "v": "banned",
@@ -644,6 +672,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
     },
     "G23": {
      "v": "banned",
@@ -2339,6 +2375,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
     },
     "G23": {
      "v": "unclear",

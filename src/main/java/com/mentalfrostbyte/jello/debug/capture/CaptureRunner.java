@@ -727,6 +727,10 @@ public final class CaptureRunner {
                 com.mentalfrostbyte.jello.welcome.WelcomeCapture.run(mc, arg);
                 return true;
             }
+            case "ai" -> { // B5-AI-UX: Jello AI dev harness (fake engine states, open screens)
+                com.mentalfrostbyte.jello.ai.dev.AiDevHarness.run(mc, arg);
+                return true;
+            }
             case "changelog" -> {
                 com.mentalfrostbyte.jello.changelog.ChangelogCapture.run(mc, arg);
                 return true;

@@ -1,5 +1,9 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.render.AiHud;
+import com.mentalfrostbyte.jello.ai.render.AiHudCard;
+import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -8,12 +12,18 @@ import com.mentalfrostbyte.jello.pathing.PathStatus;
 
 /**
  * {@code pathing.progress}: goal, state line (distance, ETA or the session's message) and a progress bar, in the Jello
- * notification style (dark rounded panel, shadow, Jello Light fonts).
+ * notification style (dark rounded panel, shadow, Jello Light fonts). While Jello AI has a job (or just finished one) it
+ * is the Jello AI card instead ({@link AiHudCard}, HUD boards 20 to 26), under the TabGUI on the left.
  */
 final class PathProgressElement implements SigmaHudElement {
     private static final int WIDTH = 190;
     private static final int HEIGHT = 44;
     private static final int PADDING = 8;
+
+    PathProgressElement() {
+        // B5-AI-UX: Jello AI's toasts, guide box, preview bar, keys and world overlay come up with the pathing HUD.
+        AiHud.install();
+    }
 
     @Override
     public String id() {
@@ -22,21 +32,34 @@ final class PathProgressElement implements SigmaHudElement {
 
     @Override
     public Anchor defaultAnchor() {
-        return Anchor.TOP_CENTER;
+        return Anchor.TOP_LEFT;
+    }
+
+    @Override
+    public int defaultOffsetY() {
+        return 300;
     }
 
     @Override
     public Size size() {
-        return new Size(WIDTH, HEIGHT);
+        AiHudWords.Card card = AiHudCard.current();
+        return card != null ? new Size(AiHudCard.W, AiHudCard.height(card)) : new Size(WIDTH, HEIGHT);
     }
 
     @Override
     public boolean isVisible() {
-        return PathingHud.shown() != null && !PathingHud.pillCovers();
+        return AiHudCard.current() != null || PathingHud.shown() != null && !PathingHud.pillCovers();
     }
 
     @Override
     public void render(float partialTicks) {
+        AiHudWords.Card card = AiHudCard.current();
+        if (card != null) {
+            var status = JelloAi.get().status();
+            HudUx.frame(() -> AiHudCard.draw(card, status, AiHudCard.alpha(status)));
+            return;
+        }
+
         PathStatus status = PathingHud.shown();
         float alpha = PathingHud.lingerAlpha();
         String title = status == null ? "Goto" : status.goal() == null ? status.process() : status.goal();

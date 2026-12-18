@@ -132,6 +132,7 @@ final class MapPane {
             this.route(p);
             this.liveRoute(p);
         }
+        AiAtlas.map(p, this, this.screen, options, x, y, w, h); // B5-AI: Jello AI's path and area box
         if (options.players) {
             this.players(p, settings);
         }
@@ -257,6 +258,9 @@ final class MapPane {
     }
 
     private void contextMenu(float px, float py) {
+        if (AiAtlas.menu(this.screen, this, px, py)) { // B5-AI: Jello AI's menu and Go to panel
+            return;
+        }
         BlockPos pos = this.blockAt(px, py);
         List<AtlasScreen.Item> items = new ArrayList<>();
         if (AtlasParty.active()) {

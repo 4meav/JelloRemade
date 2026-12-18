@@ -1,0 +1,136 @@
+package com.mentalfrostbyte.jello.ai.render;
+
+import com.mentalfrostbyte.jello.ai.api.AiListener;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
+import team.sdhq.eventBus.EventBus;
+import team.sdhq.eventBus.annotations.EventTarget;
+
+import java.util.Objects;
+
+/**
+ * Jello AI's in-game parts (lane b5-ai-ux, AI-6), installed once with the pathing HUD: the toasts, the guide box, the
+ * preview bar, the world overlay, and the keys the toasts and the preview take with no screen open. The card itself is
+ * {@code pathing.progress} ({@link AiHudCard}).
+ *
+ * <p>Each toast comes once: safety stops and stuck jobs when the status first enters them (per job and reason), a finished
+ * job once per record, a stash trip per event. The status is read every tick, so states set without an event (and an
+ * engine installed late) are seen too; the listener moves to whichever engine {@link JelloAi#get()} returns.
+ */
+public final class AiHud {
+    private static boolean installed;
+    private static @Nullable JelloAi attached;
+    private static AiStatus last = AiStatus.IDLE;
+    private static long lastDoneId;
+
+    private static final AiListener LISTENER = new AiListener() {
+        @Override
+        public void jobFinished(JobRecord record) {
+            done(record);
+        }
+
+        @Override
+        public void stashed(int items, JobSpec.Place place) {
+            AiToasts.stashed(items, place);
+        }
+    };
+
+    private AiHud() {
+    }
+
+    public static void install() {
+        if (installed) {
+            return;
+        }
+
+        installed = true;
+        HudRegistry.register(new AiToasts());
+        HudRegistry.register(new AiHudBars.Guide());
+        HudRegistry.register(new AiHudBars.Preview());
+        AiWorld.install();
+        AiToasts.hookChat();
+        EventBus.register(new Events());
+    }
+
+    private static void done(JobRecord record) {
+        if (record.id() != lastDoneId) {
+            lastDoneId = record.id();
+            AiToasts.done(record);
+        }
+    }
+
+    /** Once a tick: follow the installed engine, toast what changed, age the toasts. */
+    static void watch() {
+        JelloAi ai = JelloAi.get();
+        if (ai != attached) {
+            if (attached != null) {
+                attached.removeListener(LISTENER);
+            }
+
+            ai.addListener(LISTENER);
+            attached = ai;
+            last = AiStatus.IDLE;
+        }
+
+        AiStatus now = ai.status();
+        if (now != last) {
+            changed(last, now);
+            last = now;
+        }
+
+        AiToasts.tick(now);
+    }
+
+    static void changed(AiStatus before, AiStatus now) {
+        boolean sameJob = before.jobId() == now.jobId();
+        switch (now.phase()) {
+            case SAFETY_STOP -> {
+                boolean same = sameJob && before.phase() == AiStatus.Phase.SAFETY_STOP && before.safetyStop() != null
+                        && now.safetyStop() != null && before.safetyStop().reason() == now.safetyStop().reason();
+                if (!same) {
+                    AiToasts.safety(now);
+                }
+            }
+            case STUCK -> {
+                if (!sameJob || before.phase() != AiStatus.Phase.STUCK) {
+                    AiToasts.stuck(now);
+                }
+            }
+            case DONE -> {
+                if (now.finished() != null && !Objects.equals(before.finished(), now.finished())) {
+                    done(now.finished());
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    public static final class Events {
+        @EventTarget
+        public void onTick(EventUpdate event) {
+            if (Minecraft.getInstance().player != null) {
+                watch();
+            }
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            // isPressed() is a key repeat; a block position marks a synthetic press
+            if (event.isPressed() || event.getBlockPos() != null || Minecraft.getInstance().gui.screen() != null) {
+                return;
+            }
+
+            if (AiToasts.key(event.getKey()) || AiHudBars.Preview.key(event.getKey())) {
+                event.setCancelled(true);
+            }
+        }
+    }
+}

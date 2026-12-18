@@ -11,7 +11,7 @@ import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
@@ -147,6 +147,10 @@ public final class AtlasScreen extends Screen {
     }
 
     private View view() {
+        View ai = AiAtlas.view(this); // B5-AI: Jello AI's Go to and Area panels
+        if (ai != null) {
+            return ai;
+        }
         return switch (this.board) {
             case HOME -> this.dim.equals(Level.NETHER) ? this.nether : this.home;
             case LAYERS -> this.layers;
@@ -517,7 +521,7 @@ public final class AtlasScreen extends Screen {
         p.pop();
         this.roundCorners(p, cardX + cardW, cardY, cardH, Style.corner(cardW, cardH, 14));
 
-        float strip = this.gotoStrip(p, cardX, cardY + cardH, side);
+        float strip = AiAtlas.owns(this) ? AiAtlas.strip(this, p, cardX, cardY + cardH, side) : this.gotoStrip(p, cardX, cardY + cardH, side);
         if (strip > 0) {
             // the side column gives the strip its room, as the old waypoint list did
             p.push();
@@ -573,7 +577,7 @@ public final class AtlasScreen extends Screen {
             });
             if (W2Services.hasBaritone()) {
                 this.widgets.button(p, "strip-hub", stopX - 8 - 60, y - 3, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
-                        () -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen()));
+                        AiScreens::openHub); // B5-AI: the Jello AI hub
             }
         }
         String goal = status.goal() == null ? "" : status.goal();
@@ -772,7 +776,7 @@ public final class AtlasScreen extends Screen {
                 this.menu = null;
             } else if (this.kit.input.isCapturingText()) {
                 this.kit.input.clearFocus();
-            } else {
+            } else if (!this.view().key(key)) { // B5-AI: Esc leaves a Jello AI panel first
                 this.onClose();
             }
             return true;

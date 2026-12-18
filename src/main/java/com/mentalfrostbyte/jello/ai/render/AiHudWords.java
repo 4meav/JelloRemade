@@ -1,0 +1,462 @@
+package com.mentalfrostbyte.jello.ai.render;
+
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
+
+/**
+ * What the in-game parts of Jello AI say (HUD boards 20 to 26): the progress card's lines and the toasts' words. Pure:
+ * built from snapshots, drawn by {@link AiHudCard} and {@link AiToasts}.
+ */
+public final class AiHudWords {
+    /** How long the card stays up with "Nothing running" after a job ends. */
+    static final long LINGER_MS = 20_000L;
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
+
+    private AiHudWords() {
+    }
+
+    /** The card's colour: the accent while it runs, orange while paused, red when stuck. */
+    public enum Tone {
+        ACCENT, WARN, BAD, GOOD
+    }
+
+    /**
+     * The card (boards 20 to 24, 26).
+     *
+     * @param status      the word at the top right ("Walking", "Mining", "Paused", "Stuck", "Guide", "Idle")
+     * @param fraction    the bar, 0 to 1; negative for no bar
+     * @param facts       the numbers line ("287 m · 1:12 left · 2 to break"), or ""
+     * @param miningBlock draw the mining counts block (board 21) instead of {@code facts}
+     * @param footnote    a small last line ("Jello Legit · this server bans bots"), or null
+     * @param keys        draw the Pause / Stop / Hub keys
+     */
+    public record Card(Tone tone, String status, String title, String sub, float fraction, String facts, boolean miningBlock,
+                       @Nullable String footnote, boolean keys) {
+    }
+
+    /** One button of a toast; {@code key} is the letter that picks it with no screen open, "" for none. */
+    public record Action(String key, String label, @Nullable AiChoice choice) {
+    }
+
+    // ------------------------------------------------------------------------------------------------ card
+
+    /** The card for this snapshot, or null when there is nothing to show. */
+    public static @Nullable Card card(AiStatus s, RouteView route, boolean legit, Permission walk, long now) {
+        if (s.phase() == AiStatus.Phase.IDLE) {
+            return null;
+        }
+
+        if (s.phase() == AiStatus.Phase.DONE) {
+            JobRecord r = s.finished();
+            if (r == null || now - r.endedAtMs() > LINGER_MS) {
+                return null;
+            }
+
+            String at = hour(r.endedAtMs());
+            String how = switch (r.outcome()) {
+                case DONE -> t("ai.card.done_at", "done {0}", at);
+                case STOPPED -> t("ai.card.stopped_at", "stopped {0}", at);
+                case FAILED -> t("ai.card.failed_at", "failed {0}", at);
+            };
+            return new Card(Tone.ACCENT, t("ai.phase.idle", "Idle"), t("ai.card.nothing", "Nothing running"),
+                    t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), -1.0F, "", false, null, false);
+        }
+
+        JobSpec job = s.job();
+        if (job == null) {
+            return null;
+        }
+
+        Tone tone = switch (s.phase()) {
+            case PAUSED, SAFETY_STOP -> Tone.WARN;
+            case STUCK -> Tone.BAD;
+            default -> Tone.ACCENT;
+        };
+        String status = switch (s.phase()) {
+            case SAFETY_STOP -> t("ai.phase.paused", "Paused");
+            case GUIDING -> t("ai.card.guide", "Guide");
+            default -> AiWords.phase(s);
+        };
+        String title = switch (s.phase()) {
+            case STUCK -> walks(job) ? t("ai.card.cant_reach", "Can’t reach {0}", job.label()) : AiWords.jobTitle(job);
+            case GUIDING -> walks(job) ? t("ai.card.guiding", "Guiding to {0}", job.label()) : AiWords.jobTitle(job);
+            default -> AiWords.jobTitle(job);
+        };
+        boolean mining = AiWords.isMining(job) && s.mining() != null;
+        boolean block = mining && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED);
+        String footnote = null;
+        if (s.againstRules()) {
+            footnote = t("ai.card.against", "Against this server’s rules");
+        } else if (legit && walk.value() == Permission.Value.GUIDE_ONLY) {
+            footnote = t("ai.card.legit_ban", "Jello Legit · this server bans bots");
+        }
+
+        return new Card(tone, status, title, sub(s, job, route), fraction(s, job, route), block ? "" : facts(s, job), block,
+                footnote, true);
+    }
+
+    /** Walking jobs: the ones "Can’t reach" and "Guiding to" read right for. */
+    private static boolean walks(JobSpec job) {
+        return job instanceof JobSpec.GoTo || job instanceof JobSpec.GoToBlock || job instanceof JobSpec.Stash;
+    }
+
+    static String sub(AiStatus s, JobSpec job, RouteView route) {
+        switch (s.phase()) {
+            case SAFETY_STOP -> {
+                AiStatus.SafetyStop stop = s.safetyStop();
+                String what = stop == null ? "" : stop.detail() != null ? AiWords.lowerFirst(stop.detail())
+                        : AiWords.safetyTitle(stop.reason()).toLowerCase(Locale.ROOT);
+                return join(t("ai.phase.safety", "Safety stop"), what);
+            }
+            case STUCK -> {
+                AiStatus.Stuck stuck = s.stuck();
+                if (stuck == null) {
+                    return "";
+                }
+
+                String tried = stuck.tried().isEmpty() ? "" : t("ai.card.tried", "Tried {0} ways", stuck.tried().size());
+                return join(tried, AiWords.lowerFirst(firstClause(stuck.reason())));
+            }
+            case GUIDING -> {
+                return t("ai.card.guide_sub", "You walk; Jello AI redraws the line as you go");
+            }
+            case PLANNING -> {
+                return s.message() != null ? s.message() : t("ai.card.planning", "Planning the route");
+            }
+            default -> {
+            }
+        }
+
+        if (job instanceof JobSpec.Mine m) {
+            return join(AiWords.pattern(m.pattern()), keeps(s.mining()));
+        }
+
+        if (job instanceof JobSpec.Area) {
+            return AiWords.jobDetail(job);
+        }
+
+        String step = AiWords.step(s.stepKind(), s.step(), s.steps());
+        String note = route.note() == null ? "" : AiWords.lowerFirst(firstClause(route.note()));
+        String line = join(step, note);
+        return line.isEmpty() ? AiWords.jobDetail(job) : line;
+    }
+
+    /** "keeps iron, gold, redstone": the first three other items kept, or "". */
+    static String keeps(AiStatus.@Nullable Mining mining) {
+        if (mining == null || mining.alsoKept().isEmpty()) {
+            return "";
+        }
+
+        List<String> names = new ArrayList<>();
+        for (String id : mining.alsoKept().keySet()) {
+            names.add(shortName(id));
+            if (names.size() == 3) {
+                break;
+            }
+        }
+
+        return t("ai.card.keeps", "keeps {0}", String.join(", ", names));
+    }
+
+    /** "minecraft:raw_iron" → "iron": the lower-case name without "raw". */
+    static String shortName(String id) {
+        String name;
+        try {
+            name = AiKit.itemName(id).toLowerCase(Locale.ROOT);
+        } catch (RuntimeException e) {
+            // item components not bound yet (unit tests, very early start): the id's own words
+            name = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+        }
+
+        name = name.startsWith("raw ") ? name.substring(4) : name;
+        return name.endsWith(" dust") ? name.substring(0, name.length() - 5) : name;
+    }
+
+    public static float fraction(AiStatus s, JobSpec job, RouteView route) {
+        if (s.phase() == AiStatus.Phase.STUCK || s.phase() == AiStatus.Phase.PLANNING) {
+            return -1.0F;
+        }
+
+        AiStatus.Mining m = s.mining();
+        if (AiWords.isMining(job)) {
+            return m != null && m.wanted() > 0 ? clamp(m.gained() / (float) m.wanted()) : -1.0F;
+        }
+
+        if (route.distance() > 0 && s.distanceLeft() >= 0) {
+            return clamp(1.0F - (float) (s.distanceLeft() / route.distance()));
+        }
+
+        return -1.0F;
+    }
+
+    static String facts(AiStatus s, JobSpec job) {
+        AiStatus.Mining m = s.mining();
+        if (AiWords.isMining(job) && m != null) {
+            String count = m.wanted() > 0 ? AiWords.num(m.gained()) + " / " + AiWords.num(m.wanted()) : AiWords.num(m.gained());
+            return join(count, AiWords.lowerFirst(AiWords.step(s.stepKind(), s.step(), s.steps())));
+        }
+
+        switch (s.phase()) {
+            case STUCK -> {
+                AiStatus.Stuck stuck = s.stuck();
+                return stuck != null && stuck.remaining() >= 0 ? t("ai.card.left", "{0} left", AiWords.distance(stuck.remaining())) : "";
+            }
+            case GUIDING -> {
+                if (s.distanceLeft() < 0) {
+                    return "";
+                }
+
+                return join(AiWords.distance(s.distanceLeft()),
+                        s.etaTicks() >= 0 ? t("ai.card.on_foot", "about {0} on foot", AiWords.eta(s.etaTicks())) : "");
+            }
+            case PLANNING -> {
+                return "";
+            }
+            default -> {
+            }
+        }
+
+        List<String> parts = new ArrayList<>();
+        if (s.distanceLeft() >= 0) {
+            parts.add(AiWords.distance(s.distanceLeft()));
+        }
+
+        if (s.etaTicks() >= 0) {
+            parts.add(t("ai.card.eta_left", "{0} left", AiWords.eta(s.etaTicks())));
+        }
+
+        if (s.toBreak() > 0) {
+            parts.add(t("ai.card.to_break", "{0} to break", s.toBreak()));
+        }
+
+        if (s.toPlace() > 0) {
+            parts.add(t("ai.card.to_place", "{0} to place", s.toPlace()));
+        }
+
+        return String.join(" · ", parts);
+    }
+
+    // ------------------------------------------------------------------------------------------------ toasts
+
+    /** A safety stop's toast body (board 22): what it stopped for, and the suggested answer as a question. */
+    public static String safetyBody(AiStatus s) {
+        AiStatus.SafetyStop stop = s.safetyStop();
+        if (stop == null) {
+            return "";
+        }
+
+        String what = switch (stop.reason()) {
+            case LAVA -> t("ai.toast.lava", "Jello AI stopped before breaking into lava.");
+            case WATER -> t("ai.toast.water", "Jello AI stopped before breaking into water.");
+            case FALL -> t("ai.toast.fall", "Jello AI stopped before a drop it can’t land safely.");
+            case LOW_HEALTH -> t("ai.toast.health", "Jello AI paused the job: your health is low.");
+            case HOSTILE -> t("ai.toast.hostile", "Jello AI paused the job: a hostile mob is close.");
+            case CREEPER -> t("ai.toast.creeper", "Jello AI paused the job: a creeper is close.");
+            case DAMAGE -> t("ai.toast.damage", "Jello AI paused the job: you are taking damage.");
+            case TOOL_WORN -> t("ai.toast.tool", "Jello AI paused the job: your tool is almost broken.");
+            case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
+            case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
+        };
+        if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {
+            AiStatus.Supplies supplies = s.supplies();
+            String with = supplies != null && supplies.throwaway() != null ? AiKit.itemName(supplies.throwaway()).toLowerCase(Locale.ROOT)
+                    : t("ai.toast.a_block", "a block");
+            what += " " + t("ai.toast.seal_q", "Seal it with {0} and carry on?", with);
+        }
+
+        return what;
+    }
+
+    /** A stuck job's toast body (board 23). */
+    public static String stuckBody(AiStatus s) {
+        AiStatus.Stuck stuck = s.stuck();
+        if (stuck == null) {
+            return "";
+        }
+
+        JobSpec job = s.job();
+        if (stuck.walkOnly() && job != null) {
+            return t("ai.toast.walk_only", "No way to {0} without breaking blocks, and Walk only is on.", job.label());
+        }
+
+        return stuck.reason();
+    }
+
+    /**
+     * The buttons of an asking toast (boards 22, 23): the suggested answer on R, Go home on H, Guide me on G and Stop on
+     * X. At most three.
+     */
+    public static List<Action> actions(AiStatus s) {
+        List<Action> out = new ArrayList<>();
+        List<AiChoice> choices = s.choices();
+        if (choices.isEmpty()) {
+            return out;
+        }
+
+        AiChoice first = choices.getFirst();
+        out.add(new Action(key(first), choiceLabel(first, s), first));
+        for (AiChoice c : new AiChoice[]{AiChoice.GO_HOME, AiChoice.GUIDE_ME, AiChoice.STOP}) {
+            if (c != first && choices.contains(c) && out.size() < 3) {
+                out.add(new Action(key(c), choiceLabel(c, s), c));
+            }
+        }
+
+        return out;
+    }
+
+    static String key(AiChoice choice) {
+        return switch (choice) {
+            case GO_HOME -> "H";
+            case GUIDE_ME -> "G";
+            case STOP -> "X";
+            default -> "R";
+        };
+    }
+
+    /** A toast button's words: shorter than the Hub's rows. */
+    static String choiceLabel(AiChoice choice, AiStatus s) {
+        return switch (choice) {
+            case RESUME -> t("ai.toast.resume", "Carry on");
+            case SEAL_AND_GO -> s.safetyStop() != null && s.safetyStop().reason() == AiStatus.SafetyStop.Reason.WATER
+                    ? t("ai.toast.block_go", "Block it and go on") : t("ai.toast.seal_go", "Seal and go on");
+            case DIG_AROUND -> t("ai.toast.around", "Go around");
+            case GO_HOME -> t("ai.choice.home", "Go home");
+            case STOP -> t("ai.action.stop", "Stop");
+            case ALLOW_BREAKING -> t("ai.toast.allow", "Allow breaking");
+            case GUIDE_ME -> t("ai.choice.guide", "Guide me");
+            case RETRY -> t("ai.choice.retry", "Try again");
+        };
+    }
+
+    /** A finished job's toast title (board 24): "32 diamonds mined", "Arrived at Home". */
+    public static String doneTitle(JobRecord r) {
+        return AiWords.recordTitle(r);
+    }
+
+    /** A finished job's toast body (board 24). */
+    public static String doneBody(JobRecord r) {
+        JobSpec spec = r.spec();
+        if (spec instanceof JobSpec.GoTo g) {
+            return switch (g.precision()) {
+                case EXACT -> t("ai.toast.on_block", "On the block");
+                case NEAR -> t("ai.toast.within", "Within {0} blocks", g.radius());
+                case COLUMN -> t("ai.toast.column", "Above or below the spot");
+            };
+        }
+
+        if (AiWords.isMining(spec)) {
+            String also = also(r.loot(), spec instanceof JobSpec.Mine m ? m.blocks() : List.of(), r.mining());
+            return also.isEmpty() ? hour(r.endedAtMs()) : hour(r.endedAtMs()) + " · " + also;
+        }
+
+        return hour(r.endedAtMs());
+    }
+
+    /** "also 41 iron, 12 gold, 30 redstone.": the three biggest other finds, or "". */
+    static String also(Map<String, Integer> loot, List<String> blocks, AiStatus.@Nullable Mining mining) {
+        String target = mining != null ? mining.target() : null;
+        List<Map.Entry<String, Integer>> others = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : loot.entrySet()) {
+            if (!e.getKey().equals(target) && !blocks.contains(e.getKey()) && e.getValue() > 0) {
+                others.add(e);
+            }
+        }
+
+        if (others.isEmpty()) {
+            return "";
+        }
+
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : others.subList(0, Math.min(3, others.size()))) {
+            parts.add(AiWords.num(e.getValue()) + " " + shortName(e.getKey()));
+        }
+
+        return t("ai.toast.also", "also {0}.", String.join(", ", parts));
+    }
+
+    /** "Stashed 412 items" (board 24, counted in items: the engine reports items, not stacks). */
+    public static String stashTitle(int items) {
+        return t("ai.toast.stashed", "Stashed {0} items", AiWords.num(items));
+    }
+
+    public static String stashBody(JobSpec.Place place) {
+        return t("ai.toast.stash_body", "{0} chest · kept tools, food and torches", place.name());
+    }
+
+    // ------------------------------------------------------------------------------------------------ guide
+
+    /** Words for the guide box's turn (board 26), {@code relative} degrees clockwise from where the camera faces. */
+    public static String turn(float relative) {
+        float a = Math.abs(relative);
+        if (a < 20.0F) {
+            return t("ai.guide.ahead", "Straight on");
+        }
+
+        boolean right = relative > 0;
+        if (a < 60.0F) {
+            return right ? t("ai.guide.bear_right", "Bear right") : t("ai.guide.bear_left", "Bear left");
+        }
+
+        if (a < 140.0F) {
+            return right ? t("ai.guide.turn_right", "Turn right") : t("ai.guide.turn_left", "Turn left");
+        }
+
+        return t("ai.guide.around", "Turn around");
+    }
+
+    // ------------------------------------------------------------------------------------------------ helpers
+
+    static String hour(long atMs) {
+        return HOUR.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()));
+    }
+
+    /** "Crosses the river at the ford; no drops over 3." → "Crosses the river at the ford". */
+    static String firstClause(String text) {
+        int cut = text.length();
+        for (char c : new char[]{';', '.', ':'}) {
+            int at = text.indexOf(c);
+            if (at > 0 && at < cut) {
+                cut = at;
+            }
+        }
+
+        return text.substring(0, cut).trim();
+    }
+
+    /** Joins the non-empty parts with " · ". */
+    static String join(String... parts) {
+        StringBuilder out = new StringBuilder();
+        for (String p : parts) {
+            if (p != null && !p.isEmpty()) {
+                if (!out.isEmpty()) {
+                    out.append(" · ");
+                }
+
+                out.append(p);
+            }
+        }
+
+        return out.toString();
+    }
+
+    private static float clamp(float f) {
+        return Math.max(0.0F, Math.min(1.0F, f));
+    }
+}
