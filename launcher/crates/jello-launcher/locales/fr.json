@@ -913,7 +913,7 @@
   "skins.note.default": "Votre compte Minecraft porte un skin par défaut. Portez l’un des vôtres pour le changer.",
   "skins.note.how": "Cliquez sur Porter pour mettre le skin sur votre compte Minecraft. Un skin choisi sur minecraft.net s’affiche aussi ici.",
   "skins.note.putting_on": "Application sur votre compte Minecraft…",
-  "skins.note.signed_out": "Connectez-vous avec Microsoft pour porter un skin dans Minecraft. D’ici là, Porter le marque seulement dans cette bibliothèque.",
+  "skins.note.signed_out": "Connectez-vous avec Microsoft pour porter un skin dans Minecraft. D’ici là, Porter ne le marque qu’ici.",
   "skins.rename": "Renommer",
   "skins.subtitle": "Gardez une bibliothèque et changez en un clic.",
   "skins.title": "Skins",
