@@ -23,7 +23,9 @@
     "Compass",
     "InfoHUD",
     "Speedometer",
-    "DayCounter"
+    "DayCounter",
+    "FlightHud",
+    "PortalLinker"
    ]
   },
   "G3": {
@@ -82,7 +84,9 @@
     "MaceHud",
     "HitMarkers",
     "DamageDirection",
-    "JumpReset"
+    "JumpReset",
+    "ChargeMeter",
+    "DeathRecap"
    ]
   },
   "G10": {
@@ -111,7 +115,8 @@
     "ColorSaturation",
     "Crosshair",
     "DespawnFlash",
-    "MobSize"
+    "MobSize",
+    "SkinLayers3D"
    ]
   },
   "G12": {
@@ -151,7 +156,8 @@
     "DurabilityHalo",
     "HeldItemInfo",
     "HorseStats",
-    "PickupTracker"
+    "PickupTracker",
+    "TradeFinder"
    ]
   },
   "G14": {
@@ -221,7 +227,13 @@
     "F3Customizer",
     "SystemResources",
     "CompactHearts",
-    "LowHealth"
+    "LowHealth",
+    "Captions",
+    "PlayerMenu",
+    "ChatTabs",
+    "CoordGuard",
+    "ServerProfiles",
+    "GuiScale"
    ]
   },
   "G18": {
@@ -262,6 +274,12 @@
     "InfinityMiner",
     "Tunneler",
     "Excavator"
+   ]
+  },
+  "G23": {
+   "name": "Inventory input helpers",
+   "modules": [
+    "QuickMove"
    ]
   }
  },
@@ -372,6 +390,10 @@
     "G22": {
      "v": "banned",
      "why": "Any automation of gameplay is banned"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
@@ -514,6 +536,18 @@
     "TeamView": {
      "v": "banned",
      "why": "Teammates through walls fits no allowed category"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -621,6 +655,10 @@
     "G22": {
      "v": "banned",
      "why": "Mods that automate a player's actions are not allowed"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
@@ -803,6 +841,18 @@
     "MobSize": {
      "v": "banned",
      "why": "Altering models beyond vanilla is not allowed"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -1418,6 +1468,10 @@
      "why": "Anarchy: no rules on clients or mods"
     },
     "G20": {
+     "v": "allowed",
+     "why": "Anarchy: no rules on clients or mods"
+    },
+    "G23": {
      "v": "allowed",
      "why": "Anarchy: no rules on clients or mods"
     }
@@ -2252,6 +2306,10 @@
     "G22": {
      "v": "banned",
      "why": "Any form of macro is punished"
+    },
+    "G23": {
+     "v": "unclear",
+     "why": "Inventory tweaks are not named; it only speeds up clicks you make"
     }
    },
    "modules": {
@@ -2338,6 +2396,10 @@
     "TeamView": {
      "v": "banned",
      "why": "Through-wall markers are banned"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [

@@ -54,6 +54,7 @@ public final class PaletteIndex {
     /** The open reason profile switches from the Spotlight show in their toast. */
     public static final String SPOTLIGHT_REASON = "Spotlight";
     private static final List<Supplier<PaletteItem>> EXTRA_ACTIONS = new ArrayList<>();
+    private static final List<java.util.function.Function<String, PaletteItem>> TYPED = new ArrayList<>();
     private static Object cachedFor;
     private static int cachedModuleCount = -1;
     private static List<PaletteItem> cachedModules = List.of();
@@ -64,6 +65,22 @@ public final class PaletteIndex {
     /** Adds an action result (rebuilt each time the Spotlight opens; return null to hide it). */
     public static void registerAction(Supplier<PaletteItem> action) {
         EXTRA_ACTIONS.add(action);
+    }
+
+    /** Adds a result made from the typed text, listed first (return null to stay out): "Search Spotify for …". */
+    public static void registerTyped(java.util.function.Function<String, PaletteItem> make) {
+        TYPED.add(make);
+    }
+
+    static List<PaletteItem> typed(String typed) {
+        List<PaletteItem> out = new ArrayList<>();
+        for (java.util.function.Function<String, PaletteItem> make : TYPED) {
+            PaletteItem item = make.apply(typed);
+            if (item != null) {
+                out.add(item);
+            }
+        }
+        return out;
     }
 
     public static List<PaletteItem> build() {

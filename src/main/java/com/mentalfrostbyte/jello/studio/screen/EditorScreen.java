@@ -1121,7 +1121,7 @@ public final class EditorScreen extends StudioScreen {
 			return false;
 		}
 		int key = event.key();
-		boolean control = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+		boolean control = com.mentalfrostbyte.jello.util.client.Shortcuts.down(); // Command on a Mac
 		boolean shift = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
 		if (control && key == InputConstants.KEY_Z) {
 			this.restore(this.undo, this.redo);

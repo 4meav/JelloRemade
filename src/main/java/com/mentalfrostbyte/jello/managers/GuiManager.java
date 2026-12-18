@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.holders.NoAddonHolder;
 import com.mentalfrostbyte.jello.gui.combined.impl.LoadingScreen;
+import com.mentalfrostbyte.jello.gui.combined.impl.ModeStart;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.host.MenuBlur;
 import com.mentalfrostbyte.jello.gui.host.PlaceholderScreen;
@@ -108,6 +109,7 @@ public class GuiManager {
             blurGuardRegistered = true;
             ClientTickEvents.END_CLIENT_TICK.register(minecraft -> SigmaScreenHost.guardBlur(false));
             SigmaFrame.addWorldPassListener(MenuBlur::update);
+            ModeStart.init(); // b5-splash: Ctrl held while Jello loads skips the remembered mode
         }
     }
 
@@ -285,6 +287,14 @@ public class GuiManager {
         boolean title = screen instanceof TitleScreen && !(screen instanceof NoAddonHolder);
         ClientMode clientMode = getClientMode();
         if (title && clientMode == ClientMode.INDETERMINATE) {
+            // b5-splash: a mode kept with "Remember my choice" starts without asking (the loading screen said so),
+            // unless Ctrl was held while Jello loaded; then this is the first screen with that mode's menus.
+            ClientMode remembered = ModeStart.rememberedStart();
+            if (remembered != null) {
+                LOGGER.info("Starting the remembered mode {}", remembered);
+                Client.getInstance().setupClient(remembered);
+                return replaceVanillaScreen(screen);
+            }
             // The old code showed SwitchScreen for any screen until a mode was picked; the title
             // screen is the only one reachable before that in practice. Holder screens (opened by
             // the dev key before a mode exists) still go through the registry below.

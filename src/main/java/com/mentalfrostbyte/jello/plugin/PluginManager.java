@@ -5,11 +5,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -256,12 +258,15 @@ public final class PluginManager {
         if (safeMode == null) {
             boolean on = Boolean.getBoolean(SAFE_MODE_PROPERTY) || shiftSeen || shiftDown();
             safeMode = on;
-            if (on && !PLUGINS.isEmpty()) {
-                LOGGER.info("Safe mode: {} plugin(s) stay off this session", PLUGINS.size());
-                notifyUser("Safe mode", "Plugins stay off until the next start.");
+            if (on) {
+                // Jello Studio, Jello Orbit and Spotify are off in safe mode too, so it is always worth saying.
+                LOGGER.info("Safe mode: Studio, Orbit, Spotify and {} plugin(s) stay off this session", PLUGINS.size());
+                notifyUser(JelloText.t("plugins.safeMode.toast.title", "Safe mode"),
+                        JelloText.t("plugins.safeMode.toast.body", "Jello's parts and plugins are off for now."));
             } else {
                 announceNew();
             }
+            BuiltInFeature.refresh();
         }
 
         for (LoadedPlugin plugin : PLUGINS) {
