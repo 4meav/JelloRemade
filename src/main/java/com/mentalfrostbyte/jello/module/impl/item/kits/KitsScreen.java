@@ -320,7 +320,14 @@ public final class KitsScreen extends Ui6Screen {
 
         boolean regearing = this.module.isRegearing();
         String regear = regearing ? JelloText.t("kits.regearing", "Regearing…") : JelloText.t("kits.regearNow", "Regear now");
-        if (Ui6Widgets.button(ui, "regear", regear, x, y + 296.0F, w, 36.0F, Ui6Widgets.ButtonKind.PRIMARY) && kit != null && !regearing) {
+        boolean canRegear = kit != null && !regearing;
+        ui.canvas().push();
+        if (!canRegear) {
+            ui.canvas().opacity(0.45F);
+        }
+        boolean pressed = Ui6Widgets.button(ui, "regear", regear, x, y + 296.0F, w, 36.0F, Ui6Widgets.ButtonKind.PRIMARY);
+        ui.canvas().pop();
+        if (pressed && canRegear) {
             this.onClose();
             this.module.regear();
             return;

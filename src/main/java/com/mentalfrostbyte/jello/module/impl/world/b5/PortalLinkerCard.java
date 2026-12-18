@@ -145,7 +145,7 @@ final class PortalLinkerCard extends JelloHudElement {
                     : JelloText.t("portallinker.catches", "Your portal at {0} catches it ({1} blocks off)", at, link.blocksOff(catches))));
         } else {
             lines.add(new Line(AMBER, JelloText.t("portallinker.none",
-                    "None of your known portals is in range, so the game builds a new one near there")));
+                    "None of your portals is in range: the game makes a new one")));
         }
         if (!link.outside().isEmpty()) {
             PortalLink.Known next = link.outside().get(0);
@@ -176,10 +176,6 @@ final class PortalLinkerCard extends JelloHudElement {
             HudUx.rect(x, y, MAP_W, H, HudUx.alpha(AtlasPeek.UNSEEN, alpha));
         }
 
-        if (!preview && (texture == null || this.mapEmpty)) {
-            HudUx.textCentered(HudUx.LIGHT12, x + MAP_W / 2.0F, y + 12.0F,
-                    JelloText.t("portallinker.map.unseen", "Atlas has not mapped this area"), HudUx.alpha(SOFT, alpha));
-        }
         HudUx.clip(x, y, MAP_W, H);
         try {
             // the searched square, dashed
@@ -208,6 +204,12 @@ final class PortalLinkerCard extends JelloHudElement {
             HudUx.unclip();
         }
         String label = JelloText.t("portallinker.map", "Atlas · {0}", PortalLinker.dimensionName(shown.to()));
+        if (!preview && (texture == null || this.mapEmpty)) {
+            // in the label line, clear of the search square
+            label = JelloText.t("portallinker.map.unseen", "{0} · not mapped yet", label);
+        }
+        // a dark backing keeps the label readable over snow and sand
+        HudUx.round(x + 4.0F, y + H - 20.0F, HudUx.advance(HudUx.LIGHT12, label) + 8.0F, 17.0F, 3.0F, HudUx.alpha(0x99000000, alpha));
         HudUx.text(HudUx.LIGHT12, x + 8.0F, y + H - 18.0F, label, HudUx.alpha(WHITE, alpha));
     }
 
