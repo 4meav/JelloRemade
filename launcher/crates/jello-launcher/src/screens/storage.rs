@@ -549,6 +549,20 @@ fn wrap(ui: &mut Ui, r: Rect, s: &str, size: f32, color: Color) -> f32 {
 }
 
 /// The height [`wrap`] takes, without drawing.
+/// One-folder's small lines (12.5 px, 18 px a line): how much taller than one line `s` is at width `w`.
+fn line_extra(ui: &mut Ui, w: f32, s: &str) -> f32 {
+    (ui.text_height(s, &TextStyle::new(12.5, WHITE).wrap().top().line(18.0), w).1 - 18.0).max(0.0)
+}
+
+/// A small line in its 18 px row, or wrapped downward when it needs more (`extra` from `line_extra`).
+fn small_lines(ui: &mut Ui, r: Rect, s: &str, st: TextStyle, extra: f32) {
+    if extra > 0.0 {
+        ui.text(Rect::new(r.x, r.y, r.w, r.h + extra), s, &st.wrap().top().line(18.0));
+    } else {
+        ui.text(r, s, &st.ellipsis());
+    }
+}
+
 fn wrap_h(ui: &mut Ui, w: f32, s: &str, size: f32) -> f32 {
     ui.text_height(s, &TextStyle::new(size, WHITE).wrap().top().line(size * 1.42), w).1
 }
@@ -649,6 +663,15 @@ fn move_note(l: &Launcher, to: &Path, leave_game: bool) -> String {
     }
     let size = u.map(|u| if leave_game { u.total() - u.game } else { u.total() }).map(gb);
     let free = install::free_space(to).or(if l.snapshot { Some(812 * (1u64 << 30)) } else { None }).map(gb);
+    if crate::selfbuild::shown().os != "windows" {
+        // no drive letters: name the other drive without one
+        return match (size, free) {
+            (Some(size), Some(free)) => t!("storage.move.note.other_drive.free", size = size, free = free),
+            (Some(size), None) => t!("storage.move.note.other_drive", size = size),
+            (None, Some(free)) => t!("storage.move.note.other_drive_all.free", free = free),
+            (None, None) => t!("storage.move.note.other_drive_all").into(),
+        };
+    }
     let drive = drive_of(to);
     match (size, free) {
         (Some(size), Some(free)) => t!("storage.move.note.copy.free", drive = drive, size = size, free = free),
@@ -781,8 +804,12 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
     // measure first: the card grows with the text
     let intro = t!("storage.one.intro");
     let exe_sub = t!("storage.one.exe.sub");
-    let room = 594.0 + wrap_h(ui, iw, intro, 14.5) + checkbox_h(ui, iw, exe_sub) + if m.error.is_some() { 22.0 } else { 0.0 } + 30.0;
-    let r = card(ui, w, (716.0f32 + if m.error.is_some() { 30.0 } else { 0.0 }).max(room.ceil()));
+    let note_extra = line_extra(ui, iw, &note.0);
+    let later_extra = line_extra(ui, iw, t!("storage.one.later"));
+    let close_extra = line_extra(ui, iw, t!("storage.one.close_first"));
+    let extra = note_extra + later_extra + close_extra;
+    let room = 594.0 + wrap_h(ui, iw, intro, 14.5) + checkbox_h(ui, iw, exe_sub) + if m.error.is_some() { 22.0 } else { 0.0 } + 30.0 + extra;
+    let r = card(ui, w, (716.0f32 + extra + if m.error.is_some() { 30.0 } else { 0.0 }).max(room.ceil()));
     let (x, mut y) = (r.x + pad, r.y + 30.0);
     ui.text(Rect::new(x, y, iw, 32.0), t!("storage.one.title"), &TextStyle::new(24.0, WHITE).weight(600).ellipsis());
     y += 40.0;
@@ -824,8 +851,8 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
     }
     y += 52.0;
     let ns = TextStyle::new(12.5, if note.1 { RED } else { DIM });
-    ui.text(Rect::new(x + 2.0, y, iw, 18.0), &note.0, &ns.ellipsis());
-    y += 32.0;
+    small_lines(ui, Rect::new(x + 2.0, y, iw, 18.0), &note.0, ns, note_extra);
+    y += 32.0 + note_extra;
     y += checkbox(ui, &l.icons, Id::new("st.of.exe"), x, y, iw, t!("firststart.move"), exe_sub, &mut m.move_exe) + 22.0;
     if let Some(e) = &m.error {
         ui.text(Rect::new(x, y - 12.0, iw, 18.0), e, &TextStyle::new(13.0, RED).ellipsis());
@@ -848,8 +875,8 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
         act = 1;
     }
     y += 62.0;
-    ui.text(Rect::new(x, y, iw, 18.0), t!("storage.one.later"), &TextStyle::new(12.5, DIM).ellipsis());
-    ui.text(Rect::new(x, y + 40.0, iw, 18.0), t!("storage.one.close_first"), &TextStyle::new(12.5, Color::white(0.6)).ellipsis());
+    small_lines(ui, Rect::new(x, y, iw, 18.0), t!("storage.one.later"), TextStyle::new(12.5, DIM), later_extra);
+    small_lines(ui, Rect::new(x, y + 40.0 + later_extra, iw, 18.0), t!("storage.one.close_first"), TextStyle::new(12.5, Color::white(0.6)), close_extra);
     match act {
         1 => {
             l.settings.general.one_folder_asked = true;

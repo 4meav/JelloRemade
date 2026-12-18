@@ -191,21 +191,44 @@ pub fn delete_backup(size: &str) -> String {
 
 /// Delete asks on the backup's own row first.
 pub fn trash_backup_ask(name: &str, os: &str) -> String {
-    if recycle_bin(os) { t!("storage.backups.ask_bin", name = name) } else { t!("storage.backups.ask", name = name) }
+    match bin(os) {
+        Bin::Recycle => t!("storage.backups.ask_bin", name = name),
+        Bin::MacTrash => t!("storage.backups.ask_mac", name = name),
+        Bin::Trash => t!("storage.backups.ask", name = name),
+    }
 }
 
 pub fn trash_frees(size: &str, os: &str) -> String {
-    if recycle_bin(os) { t!("storage.backups.frees_bin", size = size) } else { t!("storage.backups.frees", size = size) }
+    match bin(os) {
+        Bin::Recycle => t!("storage.backups.frees_bin", size = size),
+        Bin::MacTrash => t!("storage.backups.frees_mac", size = size),
+        Bin::Trash => t!("storage.backups.frees", size = size),
+    }
 }
 
 /// The confirm button: "Move to Recycle Bin" or "Move to Trash".
 pub fn to_bin(os: &str) -> &'static str {
-    if recycle_bin(os) { t!("storage.backups.to_bin") } else { t!("storage.backups.to_trash") }
+    match bin(os) {
+        Bin::Recycle => t!("storage.backups.to_bin"),
+        Bin::MacTrash => t!("storage.backups.to_trash_mac"),
+        Bin::Trash => t!("storage.backups.to_trash"),
+    }
 }
 
 /// Deleted backups go to the system's bin: Windows calls it the Recycle Bin, macOS and Linux the Trash.
-fn recycle_bin(os: &str) -> bool {
-    os == "windows"
+/// The Mac's Trash has its own keys: some languages name it differently from Linux's (zh-Hans 废纸篓, pt-BR Lixo).
+enum Bin {
+    Recycle,
+    MacTrash,
+    Trash,
+}
+
+fn bin(os: &str) -> Bin {
+    match os {
+        "windows" => Bin::Recycle,
+        "macos" => Bin::MacTrash,
+        _ => Bin::Trash,
+    }
 }
 
 /// The list's foot: "2 backups · 5.8 GB".
@@ -214,7 +237,11 @@ pub fn backups_total(n: usize, size: &str) -> String {
 }
 
 pub fn trash_failed(e: &str, os: &str) -> String {
-    if recycle_bin(os) { t!("storage.backups.failed_bin", error = e) } else { t!("storage.backups.failed", error = e) }
+    match bin(os) {
+        Bin::Recycle => t!("storage.backups.failed_bin", error = e),
+        Bin::MacTrash => t!("storage.backups.failed_mac", error = e),
+        Bin::Trash => t!("storage.backups.failed", error = e),
+    }
 }
 
 // ---- helpers ----
@@ -290,7 +317,7 @@ mod tests {
         assert_eq!(sidebar_label(Client::NoAddons, "26.4.1", true), "No Addons 26.4.1");
         // V11
         assert_eq!(graphics_choices(), ["Same as Jello Settings", "Vulkan", "OpenGL"]);
-        assert_eq!(graphics_hint(None), "The game's choice in Jello Settings");
+        assert_eq!(graphics_hint(None), "Uses Graphics in the game's Jello Settings");
         assert_eq!(client_hint(Client::NoAddons), "Minecraft's own screens, without Jello's modules");
         // V9 and V10
         assert_eq!(backups_row(2), "2 backups, kept when a profile switched to another Minecraft version.");
@@ -302,7 +329,8 @@ mod tests {
         assert_eq!(trash_backup_ask("Survival", "macos"), "Move the Survival backup to the Trash?");
         assert_eq!(trash_frees("2.9 GB", "windows"), "Empty the Recycle Bin to free 2.9 GB.");
         assert_eq!(trash_frees("2.9 GB", "linux"), "Empty the Trash to free 2.9 GB.");
-        assert_eq!((to_bin("windows"), to_bin("macos")), ("Move to Recycle Bin", "Move to Trash"));
+        assert_eq!((to_bin("windows"), to_bin("macos"), to_bin("linux")), ("Move to Recycle Bin", "Move to Trash", "Move to Trash"));
+        assert_eq!(trash_failed("busy", "macos"), "Couldn't move it to the Trash: busy");
         // a date that isn't one is shown as it is
         assert_eq!(day("2026-13-01"), "2026-13-01");
         assert_eq!(day("2026-12-17-2"), "2026-12-17-2");

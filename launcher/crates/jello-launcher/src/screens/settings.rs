@@ -145,6 +145,11 @@ fn about_launcher() -> &'static str {
     }
 }
 
+/// "Starts hidden in the tray"; a Mac has the menu bar.
+fn autostart_sub() -> &'static str {
+    if crate::selfbuild::shown().os == "macos" { t!("settings.general.autostart.sub.mac") } else { t!("settings.general.autostart.sub") }
+}
+
 fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
     let s = &l.settings;
     let short = crate::updater::short;
@@ -170,7 +175,7 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
                 t!("settings.general.motion.sub"),
                 Kind::Seg(vec![t!("settings.general.motion.full"), t!("settings.general.motion.reduced")], s.general.motion as usize),
             ),
-            row("autostart", t!("settings.general.autostart.title"), t!("settings.general.autostart.sub"), Kind::Toggle(s.general.start_with_computer)),
+            row("autostart", t!("settings.general.autostart.title"), autostart_sub(), Kind::Toggle(s.general.start_with_computer)),
             row(
                 "lang",
                 t!("settings.general.language.title"),
