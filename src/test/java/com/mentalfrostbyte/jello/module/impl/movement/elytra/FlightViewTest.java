@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
 import org.junit.jupiter.api.Test;
 
@@ -134,6 +135,62 @@ class FlightViewTest {
         FlightView.Profile here = FlightViews.profile(terrain, 0.5, 0.5, 0.5, 0.5);
         assertEquals(List.of(70), here.ground());
         assertEquals(0.0, here.dirX());
+    }
+
+    @Test
+    void anEstimateBeforeTakeOff() {
+        FlightSim flat = new FlightSim((x, z) -> 64);
+        FlightEstimate e = FlightViews.estimate(flat, 0.5, 64.0, 0.5, 600.5, 0.5, FlightView.UNKNOWN, 40, 23, 2, 300, null);
+        assertTrue(e.available());
+        assertTrue(e.canFly());
+        assertEquals(600.0, e.distance(), 1.0E-9);
+        assertEquals(104, e.cruiseY());
+        TripEstimate trip = TripEstimate.of(600.0, 64.0, 104, 64);
+        assertEquals(trip.seconds(), e.airSeconds());
+        assertEquals(trip.rockets(), e.rocketsNeeded());
+        assertEquals(trip.usesNeeded(), e.elytraSecondsNeeded());
+        assertEquals(23, e.rockets());
+        assertEquals(2, e.rocketsKept());
+        assertEquals(300, e.elytraSeconds());
+        // 600 blocks in at most 64 columns: one every 10 blocks
+        assertEquals(10, e.profile().step());
+        assertEquals(61, e.profile().ground().size());
+        assertEquals(1.0, e.profile().dirX());
+
+        // a short trip keeps the 8-block step; a long one stays within 64 columns
+        assertEquals(FlightViews.PROFILE_STEP, FlightViews.estimate(flat, 0.5, 64.0, 0.5, 40.5, 0.5, FlightView.UNKNOWN, 40, 0, 0, 0, null).profile().step());
+        FlightEstimate far = FlightViews.estimate(flat, 0.5, 64.0, 0.5, 0.5, 5000.5, FlightView.UNKNOWN, 40, 0, 0, 0, null);
+        assertTrue(far.profile().ground().size() <= FlightEstimate.PROFILE_COLUMNS, "" + far.profile().ground().size());
+        assertTrue(far.rocketsNeeded() > e.rocketsNeeded());
+
+        // a refusal comes with the numbers
+        FlightEstimate refused = FlightViews.estimate(flat, 0.5, 64.0, 0.5, 600.5, 0.5, FlightView.UNKNOWN, 40, 0, 0, 300, "Need rockets");
+        assertTrue(refused.available());
+        assertFalse(refused.canFly());
+        assertEquals("Need rockets", refused.refusal());
+        assertEquals(e.airSeconds(), refused.airSeconds());
+        assertFalse(FlightEstimate.UNAVAILABLE.available());
+    }
+
+    @Test
+    void anEstimateUsesOnlyTheLoadedGround() {
+        // a 150-high ridge at x 300..310, loaded only up to x 200; the place's chunk isn't loaded either
+        TerrainView terrain = new TerrainView() {
+            @Override
+            public int ground(int x, int z) {
+                return x > 200 ? UNKNOWN : 70;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return Surface.SOLID;
+            }
+        };
+        FlightEstimate e = FlightViews.estimate(terrain, 0.5, 70.0, 0.5, 900.5, 0.5, 120, 40, 0, 0, 0, null);
+        assertEquals(110, e.cruiseY());
+        assertEquals(TripEstimate.of(900.0, 70.0, 110, 120).seconds(), e.airSeconds());
+        assertEquals(70, e.profile().ground().getFirst());
+        assertEquals(FlightView.UNKNOWN, e.profile().ground().getLast());
     }
 
     @Test
