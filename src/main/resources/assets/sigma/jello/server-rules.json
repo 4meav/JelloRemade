@@ -23,7 +23,8 @@
     "Compass",
     "InfoHUD",
     "Speedometer",
-    "DayCounter"
+    "DayCounter",
+    "FlightHud"
    ]
   },
   "G3": {
@@ -82,7 +83,9 @@
     "MaceHud",
     "HitMarkers",
     "DamageDirection",
-    "JumpReset"
+    "JumpReset",
+    "ChargeMeter",
+    "DeathRecap"
    ]
   },
   "G10": {
@@ -151,7 +154,8 @@
     "DurabilityHalo",
     "HeldItemInfo",
     "HorseStats",
-    "PickupTracker"
+    "PickupTracker",
+    "TradeFinder"
    ]
   },
   "G14": {
@@ -221,7 +225,11 @@
     "F3Customizer",
     "SystemResources",
     "CompactHearts",
-    "LowHealth"
+    "LowHealth",
+    "Captions",
+    "PlayerMenu",
+    "ChatTabs",
+    "CoordGuard"
    ]
   },
   "G18": {
@@ -486,6 +494,18 @@
     "TeamView": {
      "v": "banned",
      "why": "Teammates through walls fits no allowed category"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -767,6 +787,18 @@
     "MobSize": {
      "v": "banned",
      "why": "Altering models beyond vanilla is not allowed"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -2294,6 +2326,10 @@
     "TeamView": {
      "v": "banned",
      "why": "Through-wall markers are banned"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [

@@ -1,0 +1,57 @@
+# Beta 5 Death Recap (lane b5-modules-a), board 04: a totem pop, a real fall, an arrow and two sword hits, then the death
+# screen in Jello 6 and Jello 5. 1920x1080, GUI 2. DeathRecap is in Jello Legit too.
+mode legit
+enable DeathRecap
+disable DeathRecap
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 12500
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /difficulty easy
+cmd /gamerule spawn_mobs false
+cmd /gamerule doMobSpawning false
+cmd /fill -24 65 -28 20 65 12 minecraft:grass_block
+cmd /fill -24 66 -28 20 90 12 minecraft:air
+cmd /tp @s 6.5 66 -7.5 90 4
+sleep-real 3000
+cmd /kill @e[type=!player]
+disable Replay
+disable DeathCam
+cmd /summon minecraft:husk 3.5 66 -7.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,CustomName:"RiverKite",Rotation:[-90f,0f],equipment:{mainhand:{id:"minecraft:netherite_sword",components:{"minecraft:enchantments":{"minecraft:sharpness":5}}}}}
+cmd /summon minecraft:pillager 6.5 66 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,CustomName:"Blaze_77"}
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate[minecraft:damage=300]
+cmd /item replace entity @s weapon.offhand with minecraft:totem_of_undying
+cmd /gamemode survival
+enable DeathRecap
+sleep-real 1500
+run 1000
+clear-chat
+
+# a totem pops, then the health comes back (easy difficulty halves mob hits and armour takes its share: 60 is lethal and leaves the armour on)
+cmd /damage @s 60 minecraft:mob_attack by @e[name=RiverKite,limit=1]
+sleep-real 1500
+cmd /effect clear @s
+cmd /effect give @s minecraft:instant_health 1 4 true
+sleep-real 1500
+# a real fall of 12 blocks
+cmd /tp @s 6.5 78 -7.5 90 4
+sleep-real 2500
+cmd /summon minecraft:arrow 6.5 70 2.5 {NoGravity:1b}
+cmd /damage @s 3 minecraft:arrow by @e[type=arrow,limit=1] from @e[name=Blaze_77,limit=1]
+sleep-real 2600
+cmd /damage @s 7 minecraft:mob_attack by @e[name=RiverKite,limit=1]
+sleep-real 1200
+cmd /damage @s 60 minecraft:mob_attack by @e[name=RiverKite,limit=1]
+sleep-real 2500
+run 300
+frames 2
+capture death-recap-jello6
+ui6 style 5
+frames 3
+capture death-recap-jello5
+quit

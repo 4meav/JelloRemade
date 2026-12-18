@@ -1,0 +1,60 @@
+# Beta 5 Chat Tabs and Coord Guard (lane b5-modules-a), board 05: tabs with unread counts and the search over the chat,
+# the Party tab, the menu of a coordinate link, and Coord Guard's bar over the input, in Jello 6 and Jello 5.
+# 1920x1080, GUI 2. Chat lines come from /tellraw (server lines, as on a server that formats its own chat). "ui6 click"
+# hands the window position to the screen as GUI units, so the mouse lines below are GUI positions.
+mode legit
+enable ChatTabs
+enable CoordGuard
+disable ChatTabs
+disable CoordGuard
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+frames 30
+disable Replay
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 3000
+cmd /fill 95 99 -145 106 99 -135 minecraft:grass_block
+cmd /fill 95 100 -145 106 106 -135 minecraft:air
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 500
+enable ChatTabs
+enable CoordGuard
+clear-chat
+cmd /tellraw @s "Welcome back to the server!"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: back from the nether"]
+cmd /tellraw @s "<RiverKite> anyone selling elytra?"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"Blaze_77: anyone got spare rockets?"]
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: yes, 2 stacks in the shulker"]
+cmd /tellraw @s [{"text":"From RiverKite: ","color":"light_purple"},"psst, got a minute?"]
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"Blaze_77: ty, on my way"]
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: meet at 812 64 -1204 by the lake"]
+sleep-real 500
+ui6 chat
+frames 3
+capture chat-tabs-all
+# the Party tab
+mouse 54 411
+frames 1
+ui6 click
+frames 3
+capture chat-tabs-party
+# Coord Guard: a message with a place near you
+ui6 type my base is at 101 70 -150, come by
+ui6 key 40
+frames 2
+# the link in the last line
+mouse 140 495
+frames 1
+ui6 click
+frames 3
+capture chat-tabs-jello6
+ui6 style 5
+frames 3
+capture chat-tabs-jello5
+quit
