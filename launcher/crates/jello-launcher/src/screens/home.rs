@@ -166,8 +166,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 match i {
                     0 => {
                         ui.text(Rect::new(x, y, w, 16.0), t!("home.card.news.title"), &head);
-                        ui.text(Rect::new(x, y + 23.0, w, 23.0), t!("home.card.news.headline"), &TextStyle::new(17.0, WHITE).weight(500));
-                        ui.text(Rect::new(x, y + 53.0, w, 36.0), t!("home.card.news.text"), &TextStyle::new(13.0, Color::white(0.82)).line(18.0).wrap().top());
+                        ui.text(Rect::new(x, y + 23.0, w, 23.0), t!("home.card.news.headline"), &TextStyle::new(17.0, WHITE).weight(500).ellipsis());
+                        ui.text(Rect::new(x, y + 53.0, w, 36.0), t!("home.card.news.text"), &TextStyle::new(13.0, Color::white(0.82)).line(18.0).lines(2).top());
                         ui.text(Rect::new(x, r.bottom() - 17.0 - 17.0, w, 17.0), t!("home.card.news.more"), &TextStyle::new(13.0, WHITE).weight(500));
                     }
                     1 => {
