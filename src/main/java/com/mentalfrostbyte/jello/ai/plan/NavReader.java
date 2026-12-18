@@ -23,6 +23,7 @@ public final class NavReader {
     private final long[] keys = new long[SLOTS];
     private final NavSection[] sections = new NavSection[SLOTS];
     private final long[][] seenWords = new long[SLOTS][];
+    private final short[][] skies = new short[SLOTS][];
 
     public NavReader(NavWorld world) {
         if (world instanceof SeenView view) {
@@ -55,6 +56,7 @@ public final class NavReader {
             this.sections[slot] = this.world.section(sx, sy, sz);
             if (this.seen != null) {
                 this.seenWords[slot] = this.seen.words(key);
+                this.skies[slot] = this.seen.sky(sx, sz);
             }
         }
         NavSection section = this.sections[slot];
@@ -66,7 +68,10 @@ public final class NavReader {
             long[] words = this.seenWords[slot];
             int i = NavSection.index(x & 15, y & 15, z & 15);
             if (words == null || (words[i >> 6] & 1L << (i & 63)) == 0) {
-                return Nav.HIDDEN;
+                short[] sky = this.skies[slot];
+                if (sky == null || y < sky[(z & 15) << 4 | x & 15]) {
+                    return Nav.HIDDEN;
+                }
             }
         }
         return this.table.entry(id);

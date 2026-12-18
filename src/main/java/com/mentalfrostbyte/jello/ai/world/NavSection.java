@@ -58,13 +58,20 @@ public final class NavSection {
 
     /** A copy with one block changed (block update packets between full re-copies). */
     public NavSection with(int lx, int ly, int lz, int id) {
+        return this.with(1, new int[]{index(lx, ly, lz)}, new int[]{id});
+    }
+
+    /** A copy with {@code n} blocks changed at once: {@code ids[i]} at {@code indexes[i]} ({@link #index}). */
+    public NavSection with(int n, int[] indexes, int[] ids) {
         byte[] copy = new byte[4096];
         if (this.ids == null) {
             java.util.Arrays.fill(copy, this.uniform);
         } else {
             System.arraycopy(this.ids, 0, copy, 0, 4096);
         }
-        copy[index(lx, ly, lz)] = (byte) id;
+        for (int i = 0; i < n; i++) {
+            copy[indexes[i]] = (byte) ids[i];
+        }
         return of(copy);
     }
 }

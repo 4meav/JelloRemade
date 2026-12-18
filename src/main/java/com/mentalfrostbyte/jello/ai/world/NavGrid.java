@@ -56,6 +56,15 @@ public final class NavGrid implements NavWorld {
         this.sections.computeIfPresent(key, (k, section) -> section.with(x & 15, y & 15, z & 15, id));
     }
 
+    /** Swaps several ids in one section with one copy. Ignored when the section is not cached. */
+    public void setIds(long sectionKey, int n, int[] indexes, int[] ids) {
+        this.sections.computeIfPresent(sectionKey, (k, section) -> section.with(n, indexes, ids));
+    }
+
+    public boolean hasSection(long sectionKey) {
+        return this.sections.containsKey(sectionKey);
+    }
+
     /** Puts a column's summary; marks it loaded. */
     public void putColumn(int cx, int cz, ColumnSummary summary) {
         this.columns.put(NavWorld.columnKey(cx, cz), summary);
