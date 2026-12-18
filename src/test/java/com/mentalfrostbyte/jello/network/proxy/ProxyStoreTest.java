@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.network.proxy;
 
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,7 +25,7 @@ class ProxyStoreTest {
     @Test
     void roundTripKeepsPasswordsOutOfTheJson() throws Exception {
         Path file = this.dir.resolve("jello").resolve("proxies.json");
-        ProxySecrets vault = ProxySecrets.memory();
+        TokenVault vault = new MemoryVault();
         UUID account = UUID.fromString("00000000-0000-4000-8000-000000000003");
 
         ProxyStore store = new ProxyStore(file, vault);
@@ -57,7 +60,7 @@ class ProxyStoreTest {
 
     @Test
     void savingWithoutAPasswordKeepsTheOneInTheVault() {
-        ProxySecrets vault = ProxySecrets.memory();
+        TokenVault vault = new MemoryVault();
         ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), vault);
         ProxyEntry e = store.save(new ProxyEntry("", "P", ProxyType.HTTP, "127.0.0.1", 8080, "player", true, null), "first");
         store.save(new ProxyEntry(e.id(), "P renamed", ProxyType.HTTP, "127.0.0.1", 8081, "player", true, null), null);
@@ -68,7 +71,7 @@ class ProxyStoreTest {
 
     @Test
     void droppingTheLoginDeletesThePassword() {
-        ProxySecrets vault = ProxySecrets.memory();
+        TokenVault vault = new MemoryVault();
         ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), vault);
         ProxyEntry e = store.save(new ProxyEntry("", "P", ProxyType.SOCKS5, "127.0.0.1", 1080, "player", true, null), "pw");
         store.save(new ProxyEntry(e.id(), "P", ProxyType.SOCKS5, "127.0.0.1", 1080, "", true, null), null);
@@ -77,10 +80,10 @@ class ProxyStoreTest {
 
     @Test
     void aFailedTestIsKept() {
-        ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), ProxySecrets.memory());
+        ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), new MemoryVault());
         ProxyEntry e = store.save(new ProxyEntry("", "P", ProxyType.SOCKS5, "127.0.0.1", 1080, "", true, null), null);
         store.setLastTest(e.id(), new ProxyEntry.TestResult(1L, -1L, null, ProxyFailure.AUTH_FAILED, "the proxy said no to the login"));
-        ProxyEntry.TestResult t = new ProxyStore(this.dir.resolve("proxies.json"), ProxySecrets.memory()).find(e.id()).lastTest();
+        ProxyEntry.TestResult t = new ProxyStore(this.dir.resolve("proxies.json"), new MemoryVault()).find(e.id()).lastTest();
         assertEquals(ProxyFailure.AUTH_FAILED, t.failure());
         assertEquals("the proxy said no to the login", t.detail());
         assertFalse(t.ok());
@@ -90,14 +93,14 @@ class ProxyStoreTest {
     void aBrokenFileStartsEmpty() throws Exception {
         Path file = this.dir.resolve("proxies.json");
         Files.writeString(file, "{ not json", StandardCharsets.UTF_8);
-        ProxyStore store = new ProxyStore(file, ProxySecrets.memory());
+        ProxyStore store = new ProxyStore(file, new MemoryVault());
         assertTrue(store.proxies().isEmpty());
         assertSame(ProxyStore.FOLLOW_ACCOUNT, store.serverChoice("mc.example.net"));
     }
 
     @Test
     void newIdsAreShortAndDistinct() {
-        ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), ProxySecrets.memory());
+        ProxyStore store = new ProxyStore(this.dir.resolve("proxies.json"), new MemoryVault());
         ProxyEntry a = store.save(new ProxyEntry(null, "A", ProxyType.SOCKS5, "127.0.0.1", 1080, "", true, null), null);
         ProxyEntry b = store.save(new ProxyEntry("", "B", ProxyType.SOCKS5, "127.0.0.1", 1081, "", true, null), null);
         assertEquals(8, a.id().length());

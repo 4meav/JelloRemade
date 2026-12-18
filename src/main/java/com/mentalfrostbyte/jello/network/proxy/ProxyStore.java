@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ import java.util.UUID;
  *   "servers":  { "mc.example.net:25565": "3f9c0a1e", "127.0.0.1:25601": "none" },
  *   "accounts": { "<account uuid>": "3f9c0a1e" } }
  * }</pre>
- * Passwords are in the vault ({@link ProxySecrets}) under {@link #vaultTarget}. A server without an entry follows the
+ * Passwords are in the shared vault ({@link TokenVault}) under {@link #vaultTarget}. A server without an entry follows the
  * account's proxy; {@code "none"} is an explicit "No proxy". Every method is safe from any thread.
  */
 public final class ProxyStore {
@@ -48,7 +49,7 @@ public final class ProxyStore {
     private static volatile @Nullable ProxyStore instance;
 
     private final Path file;
-    private final ProxySecrets secrets;
+    private final TokenVault secrets;
     private final List<ProxyEntry> proxies = new ArrayList<>();
     private final Map<String, String> servers = new LinkedHashMap<>();
     private final Map<String, String> accounts = new LinkedHashMap<>();
@@ -69,7 +70,7 @@ public final class ProxyStore {
     public static final ServerChoice FOLLOW_ACCOUNT = new FollowAccount();
     public static final ServerChoice NO_PROXY = new NoProxy();
 
-    public ProxyStore(Path file, ProxySecrets secrets) {
+    public ProxyStore(Path file, TokenVault secrets) {
         this.file = file;
         this.secrets = secrets;
         this.load();
@@ -82,7 +83,7 @@ public final class ProxyStore {
             synchronized (ProxyStore.class) {
                 store = instance;
                 if (store == null) {
-                    store = new ProxyStore(FabricLoader.getInstance().getGameDir().resolve("jello").resolve("proxies.json"), ProxySecrets.system());
+                    store = new ProxyStore(FabricLoader.getInstance().getGameDir().resolve("jello").resolve("proxies.json"), TokenVault.open("Jello Proxies", "Jello: proxy password"));
                     instance = store;
                 }
             }
@@ -106,7 +107,7 @@ public final class ProxyStore {
         }
     }
 
-    public ProxySecrets secrets() {
+    public TokenVault secrets() {
         return this.secrets;
     }
 

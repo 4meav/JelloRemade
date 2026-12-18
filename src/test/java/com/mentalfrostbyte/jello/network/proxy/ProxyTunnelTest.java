@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.network.proxy;
 
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
+
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -349,7 +352,7 @@ class ProxyTunnelTest {
     @Test
     void aBrokenRouteNeverDials() throws IOException {
         try (EchoTarget echo = new EchoTarget()) {
-            ProxyStore store = new ProxyStore(java.nio.file.Files.createTempDirectory("proxy-test").resolve("proxies.json"), ProxySecrets.memory());
+            ProxyStore store = new ProxyStore(java.nio.file.Files.createTempDirectory("proxy-test").resolve("proxies.json"), new MemoryVault());
             ProxyRoute missing = ProxyRoutes.route(store, "gone", ProxyRoute.Source.ACCOUNT);
             Game game = new Game();
             ProxyException e = assertThrows(ProxyException.class, () -> this.connect(missing, byName(echo), game, 5_000));

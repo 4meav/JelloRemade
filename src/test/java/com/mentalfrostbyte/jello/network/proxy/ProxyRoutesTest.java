@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.network.proxy;
 
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,7 +30,7 @@ class ProxyRoutesTest {
 
     @BeforeEach
     void setUp() {
-        this.store = new ProxyStore(this.dir.resolve("proxies.json"), ProxySecrets.memory());
+        this.store = new ProxyStore(this.dir.resolve("proxies.json"), new MemoryVault());
         this.home = this.store.save(new ProxyEntry("", "Home SOCKS", ProxyType.SOCKS5, "127.0.0.1", 1080, "", true, null), null);
         this.work = this.store.save(new ProxyEntry("", "Work HTTP", ProxyType.HTTP, "127.0.0.1", 8080, "player", true, null), "s3cret");
     }
