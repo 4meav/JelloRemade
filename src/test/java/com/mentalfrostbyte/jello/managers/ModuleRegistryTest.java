@@ -39,8 +39,8 @@ class ModuleRegistryTest {
 	@Test
 	void modeSpecificModules() {
 		int shared = ModuleRegistry.create(ClientMode.NOADDONS).size();
-		assertEquals(shared + 176, ModuleRegistry.create(ClientMode.JELLO).size()); // 205 less the 29 Legit-only GUI modules
-		assertEquals(shared + 3, ModuleRegistry.create(ClientMode.CLASSIC).size());
+		assertEquals(shared + 173, ModuleRegistry.create(ClientMode.JELLO).size()); // beta 5 merged the restyles and BossBar into their tweaks
+		assertEquals(shared + 5, ModuleRegistry.create(ClientMode.CLASSIC).size()); // + ChatCleaner and LightOverlay (beta 5)
 	}
 
 	@Test

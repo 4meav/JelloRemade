@@ -1,9 +1,16 @@
 package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner;
+import com.mentalfrostbyte.jello.module.legacy.LegacyEntry;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -30,6 +37,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,6 +46,8 @@ import java.util.regex.Pattern;
  * custom highlight words, click-to-copy, a short slide when chat opens, and the chat background opacity.
  * <p>The text work happens in {@link #process}, called by {@code ChatComponentChatMixin} on the main thread for every
  * line that enters chat (client or server). Nothing is ever sent to the server.
+ * <p>Beta 5: "Spam filter" is ChatCleaner's filter (its hooks and word lists stay in {@link ChatCleaner}, which is
+ * Classic-only now). "ChatCleaner" and its older name "BetterChat" are legacy names of this module.
  */
 public class ChatTweaks extends Module {
 	private static final String[] COLOR_NAMES = {"Gold", "Yellow", "Green", "Aqua", "Red", "Pink"};
@@ -46,6 +56,9 @@ public class ChatTweaks extends Module {
 	private static final DateTimeFormatter TIME_12 = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
 	private static final float ANIMATION_MS = 160.0F;
 	private static final int ANIMATION_DISTANCE = 14;
+	/** Chat's parts that are on by default: a profile that had only ChatCleaner on gets Chat with these off. */
+	private static final String[] DEFAULT_ON = {"Stack spam", "Timestamps", "Long history", "Mention sound",
+			"Highlight mentions", "Player heads", "Open animation"};
 
 	// Stack state; main thread only.
 	private static String lastRaw;
@@ -72,6 +85,32 @@ public class ChatTweaks extends Module {
 		this.registerSetting(new BooleanSetting("Click to copy", "Click a line to copy its text", false));
 		this.registerSetting(new BooleanSetting("Open animation", "Slide the chat in when you open it", true));
 		this.registerSetting(new NumberSetting<Float>("Background opacity", "Chat line background, in percent of vanilla", 100.0F, 0.0F, 200.0F, 5.0F));
+		this.registerSetting(new BooleanSetting(ChatCleaner.SPAM_FILTER,
+				JelloText.t("module.chat.spamfilter", "Hide common anarchy-server spam (ChatCleaner's filter)"), false));
+		this.addLegacyName("ChatCleaner");
+		this.addLegacyName("BetterChat");
+		ChatCleaner.registerHooks();
+	}
+
+	/**
+	 * An old ChatCleaner (or BetterChat) entry that was on turns Chat on with its spam filter; when Chat itself was off,
+	 * Chat's other parts stay off, so the chat looks as it did.
+	 */
+	@Override
+	public JsonObject initialize(JsonObject config) {
+		BiFunction<JsonObject, Boolean, JsonArray> cleaner = (legacy, chatOn) -> {
+			JsonArray options = new JsonArray();
+			JsonElement filter = LegacyEntry.value(legacy, ChatCleaner.SPAM_FILTER);
+			LegacyEntry.put(options, ChatCleaner.SPAM_FILTER, filter != null ? filter : new JsonPrimitive(true));
+			if (!chatOn) {
+				for (String part : DEFAULT_ON) {
+					LegacyEntry.put(options, part, new JsonPrimitive(false));
+				}
+			}
+			return options;
+		};
+		config = LegacyEntry.merge(config, this.getName(), "ChatCleaner", cleaner);
+		return super.initialize(LegacyEntry.merge(config, this.getName(), "BetterChat", cleaner));
 	}
 
 	/** The module when it is registered and enabled, else null. Hooks call this per message and per frame. */

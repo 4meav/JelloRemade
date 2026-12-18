@@ -13,11 +13,11 @@ import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
 import com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter;
 import com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo;
 import com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory;
-import com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle;
 import com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer;
-import com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle;
 import com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.ScoreboardTweaks;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.TitlesTweaks;
 import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -92,7 +92,10 @@ final class M1HudScene {
                 "scoreboard players set site sw 1",
                 "scoreboard players display name site sw {\"text\":\"play.example.net\",\"color\":\"yellow\"}"), null, 30, false);
         shot("Scoreboard vanilla", () -> mc.level.getScoreboard().getObjective("sw") != null);
-        M1DevCheck.add("restyle scoreboard", () -> M1DevCheck.enable(ScoreboardRestyle.class), null, 40, false);
+        M1DevCheck.add("restyle scoreboard", () -> {
+            M1DevCheck.module(ScoreboardTweaks.class).setSetting("Style", "Jello"); // beta 5: Scoreboard's Jello style
+            M1DevCheck.enable(ScoreboardTweaks.class);
+        }, null, 40, false);
         shot("Scoreboard restyle", () -> mc.level.getScoreboard().getObjective("sw") != null);
 
         // ---- Titles: vanilla, then restyled (the restyle follows the server's fade times). ----
@@ -102,7 +105,8 @@ final class M1HudScene {
         shot("Title vanilla", () -> true);
         M1DevCheck.add("restyled title", () -> {
             M1DevCheck.cmd("title @s clear");
-            M1DevCheck.enable(TitlesRestyle.class);
+            M1DevCheck.module(TitlesTweaks.class).setSetting("Style", "Jello"); // beta 5: Titles' Jello style
+            M1DevCheck.enable(TitlesTweaks.class);
             M1DevCheck.cmd("title @s times 10 100 20", "title @s subtitle {\"text\":\"You were the last one standing · 3 kills\"}",
                     "title @s title {\"text\":\"Victory\"}");
         }, null, 40, false);

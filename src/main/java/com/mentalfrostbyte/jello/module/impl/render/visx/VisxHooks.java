@@ -14,12 +14,13 @@ public final class VisxHooks {
      */
     public static int moonPhase = -1;
 
-    /** BossBarStack is on: the mixin draws the boss bars itself (merged, scaled or hidden). */
+    /** BossBar's Stacked style is on: the mixin draws the boss bars itself (merged, scaled or hidden). BossBar keeps
+     * the scale at 1 and never hides here: it scales and hides around the whole overlay. */
     public static boolean bossBars;
-    /** BossBarStack: merge bars with the same name, colour and style into one with a "×N" count. */
+    /** BossBar Stacked: merge bars with the same name, colour and style into one with a "×N" count. */
     public static boolean bossStack = true;
-    /** BossBarStack: hide every boss bar. */
+    /** Hide every boss bar. */
     public static boolean bossHide;
-    /** BossBarStack: size of the bars and names (1 = vanilla). */
+    /** Size of the bars and names (1 = vanilla). */
     public static float bossScale = 1.0F;
 }

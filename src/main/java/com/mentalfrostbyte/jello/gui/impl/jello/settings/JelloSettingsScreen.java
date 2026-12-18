@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
@@ -372,6 +373,11 @@ public class JelloSettingsScreen extends Screen {
         credits.link = "Open";
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
         about.rows.add(credits);
+        // Beta 5 (module fixes): unfinished modes stay out of the mode lists unless this is on.
+        this.header(about, JelloText.t("settings.developer.header", "Developer"));
+        this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
+                JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
+                UnfinishedModes::show, UnfinishedModes::setShow);
 
         for (Category category : this.categories) {
             this.layout(category);

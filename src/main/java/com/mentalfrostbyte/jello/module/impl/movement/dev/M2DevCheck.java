@@ -886,14 +886,15 @@ public final class M2DevCheck {
                     () -> "min health " + minHealth);
         }
 
-        // AutoMLG and NoFall's "Water Bucket" mode: a 25-block fall lands in placed water with no damage.
-        for (String mlg : new String[]{"AutoMLG", "NoFall Water Bucket"}) {
+        // Clutch (AutoMLG before beta 5) and NoFall's "Water Bucket" mode: a 25-block fall lands in placed water with no
+        // damage.
+        for (String mlg : new String[]{"Clutch water", "NoFall Water Bucket"}) {
             reset(mlg);
             add(mlg + " bucket", () -> cmd("effect clear @s", "effect give @s instant_health 1 5 true",
                     "item replace entity @s hotbar.3 with water_bucket"), null, 20, false);
             add(mlg + " drop", () -> {
                 mark();
-                if (mlg.equals("AutoMLG")) {
+                if (mlg.equals("Clutch water")) {
                     enable(AutoMLG.class);
                 } else {
                     setting(NoFall.class, "Mode", "Water Bucket");
@@ -907,6 +908,49 @@ public final class M2DevCheck {
                     () -> "min health " + minHealth + ", aimed " + sawPlacing + ", active " + mlgModule(mlg) + ", " + position());
             add(mlg + " clear", () -> cmd("clear @s", fill(-3, 0, -3, 3, 1, 3, "air")), null, 10, false);
         }
+
+        // Clutch without water: each item alone in the hotbar, a 25-block fall (the ladder beside a stone pillar). Hay
+        // takes a fifth of the damage (a 25-block fall does 22, so about 4.4).
+        String[][] clutches = {{"powder snow", "powder_snow_bucket", "19.5"}, {"slime", "slime_block", "19.5"},
+                {"hay", "hay_block", "14"}, {"cobweb", "cobweb", "19.5"}, {"wind charge", "wind_charge 4", "19.5"},
+                {"ladder", "ladder 8", "19.5"}};
+        for (String[] clutch : clutches) {
+            String name = "Clutch " + clutch[0];
+            float least = Float.parseFloat(clutch[2]);
+            reset(name);
+            add(name + " item", () -> {
+                cmd("clear @s", "effect clear @s", "effect give @s instant_health 1 5 true",
+                        "item replace entity @s hotbar.3 with " + clutch[1]);
+                if (clutch[0].equals("ladder")) {
+                    cmd(fill(1, 0, 0, 1, 27, 0, "stone"));
+                }
+            }, null, 20, false);
+            add(name + " drop", () -> {
+                mark();
+                enable(AutoMLG.class);
+                place(0, 25, 0);
+            }, null, 10, false);
+            add(name + " land", () -> {
+            }, () -> mc.player.onGround() || mc.player.onClimbable(), 100, false, null);
+            check(name + (least < 19.0F ? " takes a fifth of the damage" : " lands with no damage"),
+                    () -> stepTicks >= 30 && minHealth >= least, 31, () -> "min health " + minHealth + ", " + position());
+            add(name + " clear", () -> cmd("kill @e[type=minecraft:item]", "clear @s", fill(-3, 0, -3, 3, 1, 3, "air"),
+                    fill(1, 0, 0, 1, 27, 0, "air")), null, 10, false);
+        }
+
+        // Clutch over the void: a one-block hole to the bottom of the world under the player, a block from the hotbar.
+        reset("Clutch void block");
+        add("Clutch void block hole", () -> cmd("clear @s", "item replace entity @s hotbar.3 with cobblestone 8",
+                "fill " + (base.getX() + 2) + " " + mc.level.getMinY() + " " + base.getZ() + " " + (base.getX() + 2) + " "
+                        + (base.getY() - 1) + " " + base.getZ() + " air"), null, 20, false);
+        add("Clutch void block drop", () -> {
+            enable(AutoMLG.class);
+            place(2, 0, 0);
+        }, null, 40, false);
+        check("Clutch void block stops the fall", () -> stepTicks >= 20 && mc.player.onGround() && mc.player.getY() > base.getY() - 4.0,
+                21, M2DevCheck::position);
+        add("Clutch void block clear", () -> cmd("clear @s", "fill " + (base.getX() + 2) + " " + mc.level.getMinY() + " " + base.getZ()
+                + " " + (base.getX() + 2) + " " + (base.getY() - 1) + " " + base.getZ() + " stone"), null, 10, false);
 
         // ElytraFly, with resistance and an elytra.
         reset("ElytraFly");
@@ -1406,7 +1450,7 @@ public final class M2DevCheck {
     }
 
     private static String mlgModule(String scenario) {
-        Module module = scenario.equals("AutoMLG") ? Client.getInstance().getModule(AutoMLG.class)
+        Module module = scenario.equals("Clutch water") ? Client.getInstance().getModule(AutoMLG.class)
                 : ((ModuleWithModuleSettings) Client.getInstance().getModule(NoFall.class)).getModWithTypeSetToName();
         return module.getName() + (module.isEnabled() ? " on" : " off");
     }
