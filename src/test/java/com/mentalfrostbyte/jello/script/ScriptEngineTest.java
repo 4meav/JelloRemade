@@ -35,6 +35,18 @@ class ScriptEngineTest {
         return s.toString();
     }
 
+    /** Each row's chips, one a line ("IF 6 = below"), after checking each sits in the row's text where it says. */
+    private static String chips(List<ScriptModules.Block> blocks) {
+        StringBuilder s = new StringBuilder();
+        for (ScriptModules.Block b : blocks) {
+            for (ScriptModules.Block.Value v : b.values()) {
+                assertEquals(v.text(), b.text().substring(v.start(), v.end()), b.text());
+                s.append(b.kind()).append(' ').append(v.text()).append(v.setting() == null ? "" : " = " + v.setting()).append('\n');
+            }
+        }
+        return s.toString();
+    }
+
     private ScriptModules.Problem onlyProblem(String source) {
         ScriptModules.Check check = this.engine.check(source);
         assertFalse(check.ok(), "expected a problem in:\n" + source);
@@ -67,6 +79,54 @@ class ScriptEngineTest {
                 IF Health is below 6 and no menu is open
                 DO Eat a golden apple from your hotbar or inventory
                 """, rows(check.blocks()));
+
+        // The card's chips: "Health below [6] · 3 hearts", "Health is below [6] and no menu is open", "Eat a [golden apple]".
+        assertEquals(List.of(new ScriptModules.Block.Value("6", "below", 13, 14)), check.blocks().get(0).values());
+        assertEquals(List.of(), check.blocks().get(1).values());
+        assertEquals(List.of(new ScriptModules.Block.Value("6", "below", 16, 17)), check.blocks().get(2).values());
+        assertEquals(List.of(new ScriptModules.Block.Value("golden apple", null, 6, 18)), check.blocks().get(3).values());
+    }
+
+    @Test
+    void valuesAreTheChipsTheCardShows() {
+        ScriptModules.Check check = this.engine.check("""
+                module "Chips" in Misc
+                setting near = slider(8, 1, 32)
+                on key.pressed("r") {
+                  if player.hunger < 10 {
+                    inventory.eat("bread")
+                  }
+                  hotbar.select(3)
+                  module.on("Sprint")
+                }
+                on chat.received {
+                  if contains(event.message, "home"): stop
+                  chat.local("Hello " + event.message)
+                }
+                every 100 ticks {
+                  if players.nearby(near) > 0 {
+                    toast("Someone is near")
+                  }
+                }
+                """);
+        assertTrue(check.ok(), check.problems().toString());
+        // Messages the script shows are not chips; numbers, items, keys, module names and settings' values are.
+        assertEquals("""
+                SETTING 8 = near
+                WHEN R
+                IF 10
+                DO bread
+                DO 3
+                DO Sprint
+                IF home
+                WHEN 5
+                IF 8 = near
+                IF 0
+                """, chips(check.blocks()));
+        // The rows read as before: the marks never show.
+        for (ScriptModules.Block b : check.blocks()) {
+            assertTrue(b.text().chars().noneMatch(c -> c >= 0xE000 && c <= 0xE002), b.text());
+        }
     }
 
     @Test

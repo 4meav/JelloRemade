@@ -106,8 +106,22 @@ public interface ScriptModules {
     /**
      * One row of the When/If/Do summary, in source order: {@code depth} 0 for a handler's own rows, deeper inside an
      * {@code if} block. {@code text} is plain English ("Your health changes", "Health is below 6 and no menu is open").
+     * {@code values} are the values inside {@code text} that the card shows as chips, in order: numbers, items, keys,
+     * module names, text a condition looks for, and settings' values. Messages a script shows or sends are not values.
      */
-    record Block(Kind kind, String text, int line, int depth) {
+    record Block(Kind kind, String text, int line, int depth, List<Value> values) {
+        public Block {
+            values = List.copyOf(values);
+        }
+
+        /**
+         * A value in {@link Block#text()}: {@code text.substring(start, end)} is {@link #text()} (end exclusive, without
+         * quotes: "6", "golden apple", "R"). {@code setting} is the setting's id when the value is a setting's
+         * ("below"), so the card can move the chip with its slider; null for a value written in the script.
+         */
+        public record Value(String text, @Nullable String setting, int start, int end) {
+        }
+
         public enum Kind {
             WHEN,
             IF,

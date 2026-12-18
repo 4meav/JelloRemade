@@ -16,23 +16,36 @@ import java.util.Map;
  * open", "Eat a golden apple from your hotbar or inventory") and the settings' labels ("Health below").
  */
 final class ScriptWords {
+    // Around a value while a row is built ({@link #mark}): start, the setting's id, separator, the value, end. Private use
+    // characters, so they pass through t()'s templates; {@link #row} takes them out and keeps where the values are.
+    private static final char START = 0xE000;
+    private static final char SEP = 0xE001;
+    private static final char END = 0xE002;
+
     private final Map<String, ScriptChecker.SettingInfo> settings;
+    private final boolean marking;
     private final List<Block> rows = new ArrayList<>();
     private ScriptAst.@Nullable Handler handler;
 
-    private ScriptWords(Map<String, ScriptChecker.SettingInfo> settings) {
+    private ScriptWords(Map<String, ScriptChecker.SettingInfo> settings, boolean marking) {
         this.settings = settings;
+        this.marking = marking;
     }
 
     /** The rows, in source order: each setting, then each block's WHEN and what it does. */
     static List<Block> blocks(ScriptAst.Script script, Map<String, ScriptChecker.SettingInfo> settings) {
-        ScriptWords words = new ScriptWords(settings);
+        ScriptWords words = new ScriptWords(settings, true);
         for (ScriptChecker.SettingInfo s : settings.values()) {
-            words.rows.add(new Block(Block.Kind.SETTING, s.view().label() + " " + s.view().shown(), s.view().line(), 0));
+            // "Health below 6 · 3 hearts": the chip is the value, the hearts stay words.
+            String shown = s.view().shown();
+            String value = ScriptValues.text(s.initial());
+            String chip = shown.startsWith(value) ? words.mark(value, s.view().id()) + shown.substring(value.length())
+                    : words.mark(shown, s.view().id());
+            words.rows.add(row(Block.Kind.SETTING, s.view().label() + " " + chip, s.view().line(), 0));
         }
         for (ScriptAst.Handler h : script.handlers()) {
             words.handler = h;
-            words.rows.add(new Block(Block.Kind.WHEN, when(h), h.pos().line(), 0));
+            words.rows.add(row(Block.Kind.WHEN, words.whenText(h), h.pos().line(), 0));
             words.body(h.body(), 0);
         }
         return List.copyOf(words.rows);
@@ -40,29 +53,85 @@ final class ScriptWords {
 
     /** One condition in words, as it reads inside {@code handler}: lower case. */
     static String condition(Map<String, ScriptChecker.SettingInfo> settings, ScriptAst.Handler handler, Expr e, boolean negate) {
-        ScriptWords words = new ScriptWords(settings);
+        ScriptWords words = new ScriptWords(settings, false);
         words.handler = handler;
         return words.condition(e, negate);
     }
 
     /** What a reading is, as a noun ("health"), inside {@code handler}. */
     static String noun(Map<String, ScriptChecker.SettingInfo> settings, ScriptAst.Handler handler, Expr e) {
-        ScriptWords words = new ScriptWords(settings);
+        ScriptWords words = new ScriptWords(settings, false);
         words.handler = handler;
         return words.noun(e);
+    }
+
+    // ---- values ----------------------------------------------------------------------------------------------------
+
+    /** {@code text} marked as a value (of {@code setting}, or written in the script) while rows are built. */
+    private String mark(String text, @Nullable String setting) {
+        if (!this.marking || text.isEmpty()) {
+            return text;
+        }
+        return START + (setting == null ? "" : setting) + SEP + text + END;
+    }
+
+    /** A row from marked text: the marks out, the values with where they are. */
+    private static Block row(Block.Kind kind, String marked, int line, int depth) {
+        StringBuilder out = new StringBuilder(marked.length());
+        List<Block.Value> values = new ArrayList<>();
+        int start = -1;
+        String setting = null;
+        for (int i = 0; i < marked.length(); i++) {
+            char c = marked.charAt(i);
+            if (c == START) {
+                int sep = marked.indexOf(SEP, i + 1);
+                if (sep < 0) {
+                    continue;
+                }
+                if (start < 0) {
+                    String id = marked.substring(i + 1, sep);
+                    setting = id.isEmpty() ? null : id;
+                    start = out.length();
+                }
+                i = sep;
+            } else if (c == END) {
+                if (start >= 0 && out.length() > start) {
+                    values.add(new Block.Value(out.substring(start), setting, start, out.length()));
+                }
+                start = -1;
+                setting = null;
+            } else if (c != SEP) {
+                out.append(c);
+            }
+        }
+        return new Block(kind, out.toString(), line, depth, values);
+    }
+
+    /** A text literal's value, without the characters {@link #mark} uses. */
+    private static String lit(ScriptAst.Text t) {
+        String v = t.value();
+        for (char c = START; c <= END; c++) {
+            v = v.replace(String.valueOf(c), "");
+        }
+        return v;
     }
 
     // ---- WHEN ------------------------------------------------------------------------------------------------------
 
     static String when(ScriptAst.Handler h) {
+        return new ScriptWords(Map.of(), false).whenText(h);
+    }
+
+    private String whenText(ScriptAst.Handler h) {
         if (h.isEvery()) {
             if (h.every() == 20) {
                 return JelloText.t("script.when.everySecond", "Every second");
             }
             if (h.every() % 20 == 0) {
-                return JelloText.t("script.when.everySeconds", "Every {0} seconds", h.every() / 20);
+                return JelloText.t("script.when.everySeconds", "Every {0} seconds", this.mark(String.valueOf(h.every() / 20), null));
             }
-            return h.every() == 1 ? JelloText.t("script.when.tick", "Every tick") : JelloText.t("script.when.everyTicks", "Every {0} ticks", h.every());
+            return h.every() == 1 ? JelloText.t("script.when.tick", "Every tick")
+                    : JelloText.t("script.when.everyTicks", "Every {0} ticks", this.mark(String.valueOf(h.every()), null));
         }
         String arg = h.args().isEmpty() ? "" : plainArg(h.args().get(0));
         return switch (h.event()) {
@@ -70,20 +139,21 @@ final class ScriptWords {
             case "health.changed" -> JelloText.t("script.when.health", "Your health changes");
             case "hunger.changed" -> JelloText.t("script.when.hunger", "Your hunger changes");
             case "damage.taken" -> JelloText.t("script.when.damage", "You take damage");
-            case "key.pressed" -> JelloText.t("script.when.key", "You press {0}", arg.length() == 1 ? arg.toUpperCase(Locale.ROOT) : arg.replace('_', ' '));
+            case "key.pressed" -> JelloText.t("script.when.key", "You press {0}",
+                    this.mark(arg.length() == 1 ? arg.toUpperCase(Locale.ROOT) : arg.replace('_', ' '), null));
             case "chat.received" -> JelloText.t("script.when.chat", "A chat message arrives");
             case "screen.opened" -> JelloText.t("script.when.screenOpened", "A menu opens");
             case "screen.closed" -> JelloText.t("script.when.screenClosed", "A menu closes");
             case "world.joined" -> JelloText.t("script.when.joined", "You join a world or server");
             case "dimension.changed" -> JelloText.t("script.when.dimension", "You change dimension");
-            case "player.near" -> JelloText.t("script.when.near", "A player comes within {0} blocks", arg);
+            case "player.near" -> JelloText.t("script.when.near", "A player comes within {0} blocks", this.mark(arg, null));
             default -> h.event();
         };
     }
 
     private static String plainArg(Expr e) {
         return switch (e) {
-            case ScriptAst.Text t -> t.value();
+            case ScriptAst.Text t -> lit(t);
             case ScriptAst.Num n -> ScriptValues.show(n.value());
             default -> "";
         };
@@ -106,28 +176,28 @@ final class ScriptWords {
             i++;
         }
         if (!leading.isEmpty()) {
-            this.rows.add(new Block(Block.Kind.IF, ScriptValues.capitalise(String.join(and(), leading)), firstLine, depth));
+            this.rows.add(row(Block.Kind.IF, ScriptValues.capitalise(String.join(and(), leading)), firstLine, depth));
         }
         for (; i < body.size(); i++) {
             Stmt s = body.get(i);
             switch (s) {
-                case ScriptAst.Guard g -> this.rows.add(new Block(Block.Kind.IF,
+                case ScriptAst.Guard g -> this.rows.add(row(Block.Kind.IF,
                         JelloText.t("script.if.onlyIf", "Then only if {0}", this.condition(g.condition(), true)), g.pos().line(), depth));
                 case ScriptAst.Let let -> {
                 }
-                case ScriptAst.Stop stop -> this.rows.add(new Block(Block.Kind.DO, JelloText.t("script.do.stop", "Stop"), stop.pos().line(), depth));
-                case ScriptAst.Do d -> this.rows.add(new Block(Block.Kind.DO, this.action(d.call()), d.pos().line(), depth));
+                case ScriptAst.Stop stop -> this.rows.add(row(Block.Kind.DO, JelloText.t("script.do.stop", "Stop"), stop.pos().line(), depth));
+                case ScriptAst.Do d -> this.rows.add(row(Block.Kind.DO, this.action(d.call()), d.pos().line(), depth));
                 case ScriptAst.If f -> {
                     for (int b = 0; b < f.branches().size(); b++) {
                         ScriptAst.Branch branch = f.branches().get(b);
                         String c = this.condition(branch.condition(), false);
-                        this.rows.add(new Block(Block.Kind.IF, b == 0 ? ScriptValues.capitalise(c)
+                        this.rows.add(row(Block.Kind.IF, b == 0 ? ScriptValues.capitalise(c)
                                 : JelloText.t("script.if.otherwiseIf", "Otherwise, if {0}", c), branch.pos().line(), depth));
                         this.body(branch.body(), depth + 1);
                     }
                     if (f.otherwise() != null) {
                         int line = f.otherwise().isEmpty() ? f.pos().line() : f.otherwise().get(0).pos().line();
-                        this.rows.add(new Block(Block.Kind.ELSE, JelloText.t("script.if.otherwise", "Otherwise"), line, depth));
+                        this.rows.add(row(Block.Kind.ELSE, JelloText.t("script.if.otherwise", "Otherwise"), line, depth));
                         this.body(f.otherwise(), depth + 1);
                     }
                 }
@@ -189,8 +259,8 @@ final class ScriptWords {
                 }
             }
         } else if (e instanceof ScriptAst.Call c && c.name().equals("contains") && c.args().size() == 2) {
-            yes = JelloText.t("script.cond.contains", "{0} contains “{1}”", this.noun(c.args().get(0)), this.text(c.args().get(1)));
-            no = JelloText.t("script.cond.notContains", "{0} doesn't contain “{1}”", this.noun(c.args().get(0)), this.text(c.args().get(1)));
+            yes = JelloText.t("script.cond.contains", "{0} contains “{1}”", this.noun(c.args().get(0)), this.valueText(c.args().get(1)));
+            no = JelloText.t("script.cond.notContains", "{0} doesn't contain “{1}”", this.noun(c.args().get(0)), this.valueText(c.args().get(1)));
         }
         if (yes != null) {
             return negate ? no : yes;
@@ -262,10 +332,10 @@ final class ScriptWords {
     /** What a reading is compared against: numbers as they are, a setting as its value now. */
     private String value(Expr e) {
         return switch (e) {
-            case ScriptAst.Num n -> ScriptValues.show(n.value());
-            case ScriptAst.Text t -> "“" + t.value() + "”";
-            case ScriptAst.Bool b -> b.value() ? "true" : "false";
-            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> ScriptValues.text(this.settings.get(n.name()).initial());
+            case ScriptAst.Num n -> this.mark(ScriptValues.show(n.value()), null);
+            case ScriptAst.Text t -> "“" + this.mark(lit(t), null) + "”";
+            case ScriptAst.Bool b -> this.mark(b.value() ? "true" : "false", null);
+            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> this.mark(ScriptValues.text(this.settings.get(n.name()).initial()), n.name());
             default -> this.noun(e);
         };
     }
@@ -324,15 +394,15 @@ final class ScriptWords {
             return this.source(c);
         }
         return switch (c.name()) {
-            case "inventory.eat" -> JelloText.t("script.do.eat", "Eat {0} from your hotbar or inventory", ScriptValues.withArticle(this.item(a.get(0))));
-            case "inventory.use" -> JelloText.t("script.do.use", "Use {0} from your hotbar or inventory", ScriptValues.withArticle(this.item(a.get(0))));
+            case "inventory.eat" -> JelloText.t("script.do.eat", "Eat {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
+            case "inventory.use" -> JelloText.t("script.do.use", "Use {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
             case "hotbar.select" -> JelloText.t("script.do.select", "Select hotbar slot {0}", this.value(a.get(0)));
             case "chat.local" -> JelloText.t("script.do.chatLocal", "Show “{0}” in your chat, just for you", this.text(a.get(0)));
             case "toast" -> JelloText.t("script.do.toast", "Show a notification: “{0}”", this.text(a.get(0)));
             case "hud.text" -> JelloText.t("script.do.hud", "Show “{0}” on your HUD", this.text(a.get(0)));
             case "hud.clear" -> JelloText.t("script.do.hudClear", "Clear its line on your HUD");
-            case "module.on" -> JelloText.t("script.do.moduleOn", "Switch {0} on", this.text(a.get(0)));
-            case "module.off" -> JelloText.t("script.do.moduleOff", "Switch {0} off", this.text(a.get(0)));
+            case "module.on" -> JelloText.t("script.do.moduleOn", "Switch {0} on", this.valueText(a.get(0)));
+            case "module.off" -> JelloText.t("script.do.moduleOff", "Switch {0} off", this.valueText(a.get(0)));
             case "ai.go_to" -> JelloText.t("script.do.goTo", "Ask Jello AI to walk to {0} {1} {2}", this.value(a.get(0)), this.value(a.get(1)), this.value(a.get(2)));
             case "ai.stop" -> JelloText.t("script.do.aiStop", "Stop Jello AI");
             case "chat.send" -> JelloText.t("script.do.chatSend", "Send “{0}” in chat, for everyone", this.text(a.get(0)));
@@ -340,15 +410,27 @@ final class ScriptWords {
         };
     }
 
+    /** "a golden apple", the name a value when the script names the item. */
+    private String itemWithArticle(Expr e) {
+        String name = this.item(e);
+        String full = ScriptValues.withArticle(name);
+        return e instanceof ScriptAst.Text ? full.substring(0, full.length() - name.length()) + this.mark(name, null) : full;
+    }
+
+    /** A text argument that is a value (a module's name, what a message must contain): marked when written in the script. */
+    private String valueText(Expr e) {
+        return e instanceof ScriptAst.Text t ? this.mark(lit(t), null) : this.text(e);
+    }
+
     /** An item argument as a name: "golden apple". */
     private String item(Expr e) {
-        return e instanceof ScriptAst.Text t ? ScriptValues.itemName(t.value()) : this.source(e);
+        return e instanceof ScriptAst.Text t ? ScriptValues.itemName(lit(t)) : this.source(e);
     }
 
     /** A text argument as it will read: literals as they are, values in brackets ("Ping: [ping]"). */
     private String text(Expr e) {
         return switch (e) {
-            case ScriptAst.Text t -> t.value();
+            case ScriptAst.Text t -> lit(t);
             case ScriptAst.Num n -> ScriptValues.show(n.value());
             case ScriptAst.Binary b when b.op().equals("+") && (textual(b.left()) || textual(b.right())) -> this.text(b.left()) + this.text(b.right());
             default -> "[" + this.noun(e) + "]";
@@ -362,7 +444,7 @@ final class ScriptWords {
     private String source(Expr e) {
         return switch (e) {
             case ScriptAst.Num n -> ScriptValues.show(n.value());
-            case ScriptAst.Text t -> "“" + t.value() + "”";
+            case ScriptAst.Text t -> "“" + lit(t) + "”";
             case ScriptAst.Bool b -> b.value() ? "true" : "false";
             case ScriptAst.Name n -> n.name();
             case ScriptAst.Call c -> {
