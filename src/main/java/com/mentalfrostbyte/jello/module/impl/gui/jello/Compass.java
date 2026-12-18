@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.ai.render.AiTripStrip;
 import com.mentalfrostbyte.jello.atlas.hud.CompassMarks;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
@@ -18,6 +19,8 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.mixin.pvptweaks.BossHealthOverlayAccessor;
+import net.minecraft.world.scores.DisplaySlot;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -31,6 +34,11 @@ import java.util.List;
  * The 1.16 strip draws again for this module (user, 2026-12-17: the old compass, shorter than the Atlas strip that had
  * replaced it). New: while the status pill shows over it, the strip slides down under the pill, as the Atlas strip did,
  * and waypoints and party members show in a row under the labels ({@link CompassMarks}).
+ * <p>
+ * B5-AI (round 2 board r2-t1): the strip also moves down under boss bars, 19 GUI px a bar, on the same drop spring
+ * (the two drops add); it hides while the player list shows and when the boss bars fill the top third of the screen.
+ * Jello AI's Trip strip hangs under it ({@link AiTripStrip}); with the module off, the Trip strip draws this compass
+ * itself while a trip runs ({@link #paint()}), so there is never a second one.
  */
 public class Compass extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.compass");
@@ -49,8 +57,24 @@ public class Compass extends Module {
 
     @EventTarget
     public void onRender(EventRender2DOffset eventRender2DOffset) {
-        if (this.isEnabled() && mc.player != null) {
-            if (!HudState.isHudHidden() && this.hudElement.isShown()) {
+        if (this.isEnabled()) {
+            this.paint();
+        }
+    }
+
+    /**
+     * Draws the strip, its marks and, while a trip runs with the Trip strip on, the trip under it. Called by the module
+     * when it is on, and by the Trip strip when it is off (B5-AI).
+     */
+    public void paint() {
+        if (mc.player != null) {
+            if (!HudState.isHudHidden() && this.hudElement.isShown() && !playerListShown()) {
+                int bars = bossBars();
+                // vanilla stops drawing bars at a third of the screen: there the stack would reach the crosshair
+                if (bars * 19.0 * HudState.guiScale() > HudState.height() / 3.0) {
+                    return;
+                }
+
                 int var4 = 5;
                 int var5 = 60;
                 int dropped = Math.round(this.drop.get());
@@ -63,17 +87,45 @@ public class Compass extends Module {
 
                 int left = HudState.width() / 2 - var4 * var5;
                 this.hudElement.track(left, 30 + var6, var4 * var5 * 2, 60);
-                this.drop.target(this.underPill(left, 30 + var6 - dropped));
+                this.drop.target(this.underPill(left, 30 + var6 - dropped) + this.underBossBars(bars));
                 this.hudElement.pushPlacement();
 
                 float yaw = this.method16662(mc.player.getYRot());
                 float var9 = 7.0F + yaw - (float) var8;
                 double var10 = var9 / 15.0F * (float) var5;
                 float centre = HudState.width() / 2;
-                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6, yaw));
+                boolean trip = AiTripStrip.shows();
+                HudCanvas.draw(c -> {
+                    this.draw(c, var7, var10, centre, var6, yaw, trip);
+                    if (trip) {
+                        AiTripStrip.draw(c, centre, 30 + var6);
+                    }
+                });
                 this.hudElement.popPlacement();
             }
         }
+    }
+
+    /** Boss bars on screen now. */
+    private static int bossBars() {
+        return ((BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).sigmaTweaks$events().size();
+    }
+
+    /** How far the strip goes down to clear {@code bars} boss bars (Sigma units): 0 when moved or while the HUD editor is open. */
+    private float underBossBars(int bars) {
+        if (bars == 0 || this.hudElement.isMoved() || Ui6HudEditorScreen.isOpen()) {
+            return 0.0F;
+        }
+        return (float) (bars * 19.0 * HudState.guiScale());
+    }
+
+    /** True while the player list (Tab) shows, as vanilla decides it. */
+    private static boolean playerListShown() {
+        if (!mc.options.keyPlayerList.isDown() || mc.level == null || mc.player == null) {
+            return false;
+        }
+        return !mc.isLocalServer() || mc.player.connection.getListedOnlinePlayers().size() > 1
+                || mc.level.getScoreboard().getDisplayObjective(DisplaySlot.LIST) != null;
     }
 
     /**
@@ -91,7 +143,7 @@ public class Compass extends Module {
     }
 
     /** The strip. The labels sit in the same places in both styles; only what is behind them differs. */
-    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift, float yaw) {
+    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift, float yaw, boolean trip) {
         int var4 = 5;
         int var5 = 60;
         HudLook.image(c, "assets/sigma/gui/alt/shadow.png", centre - (float) (var4 * var5) * 1.5F, -40.0F,
@@ -106,7 +158,7 @@ public class Compass extends Module {
             float x = centre + var12 * var5 - (int) scroll - (var4 + 1) * var5 - 2;
             this.method16658(c, x, 30 + debugShift, var5, var14, var19 * 0.8F);
         }
-        CompassMarks.draw(c, centre, 30 + debugShift, yaw);
+        CompassMarks.draw(c, centre, 30 + debugShift, yaw, trip ? AiTripStrip.marks() : null);
     }
 
     /** The label of a heading on the strip: a compass point at the eighths, otherwise the number (0 is south). */

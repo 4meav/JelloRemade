@@ -1,4 +1,5 @@
-# Jello AI Settings (beta 5, mockups m06 to m08): Mining rules, Look and path, Server rules, Jello 6 then Jello 5.
+# Jello AI Settings (beta 5, mockups m06 to m08, round 2 r2-s3): Mining rules, Look and path, Elytra, Server rules,
+# Jello 6 then Jello 5; then Jello Legit, where the nav has no Elytra row.
 mode jello
 ui6 style 6
 mouse 0 0
@@ -14,7 +15,10 @@ capture ai_settings_mining_j6
 ai open settings 4
 frames 30
 capture ai_settings_look_j6
-ai open settings 6
+ai open settings 5
+frames 30
+capture ai_settings_elytra_j6
+ai open settings 7
 frames 30
 capture ai_settings_rules_j6
 ui6 style 5
@@ -24,7 +28,15 @@ capture ai_settings_mining_j5
 ai open settings 4
 frames 30
 capture ai_settings_look_j5
-ai open settings 6
+ai open settings 5
+frames 30
+capture ai_settings_elytra_j5
+ai open settings 7
 frames 30
 capture ai_settings_rules_j5
+ui6 style 6
+ai fake legit
+ai open settings 4
+frames 30
+capture ai_settings_look_legit_j6
 quit

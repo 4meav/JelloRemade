@@ -4,7 +4,7 @@
 //! The UI owns a [`PlayHandle`]; it drains [`Ev`]s each frame (and whenever the task calls the
 //! window [`Waker`]) and sends [`Cmd`]s to cancel or force quit.
 use jello_auth::{Account, AuthConfig, AuthError, Authenticator, SecretStore};
-use jello_core::{Paths, Profile, RunLine, RunLogStore, RunOutcome, Settings, WindowMode};
+use jello_core::{Paths, Profile, RunLine, RunLogStore, RunOutcome, Settings, WindowMode, t};
 use jello_game::{Auth, ExitInfo, InstallSpec, Installer, JavaChoice, LaunchSpec, LogLine, Progress, launch};
 use jello_ui::Waker;
 use std::path::PathBuf;
@@ -112,7 +112,7 @@ impl Backend {
         let (tx, rx) = mpsc::channel();
         let waker = self.waker.clone();
         std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new().set_title("Add a mod file").add_filter("Mod (.jar)", &["jar"]).pick_file();
+            let picked = rfd::FileDialog::new().set_title(t!("mods.add_file.title")).add_filter(t!("mods.add_file.filter"), &["jar"]).pick_file();
             let _ = tx.send(picked);
             if let Some(w) = waker {
                 w.wake();
@@ -245,15 +245,16 @@ enum Stop {
     SignIn(String),
 }
 
-fn fail<E: std::fmt::Display>(prefix: &str) -> impl Fn(E) -> Stop + '_ {
-    move |e| Stop::Failed(format!("{prefix}{e}"))
+/// `msg` puts the error's text into a sentence.
+fn fail<E: std::fmt::Display>(msg: fn(String) -> String) -> impl Fn(E) -> Stop {
+    move |e| Stop::Failed(msg(e.to_string()))
 }
 
 /// The message Home shows when an account cannot be used.
 fn auth_message(e: &AuthError) -> String {
     match e {
-        AuthError::SignInRequired => "Your Microsoft sign-in has expired. Sign in again to play.".into(),
-        AuthError::ClientIdNotConfigured => "Microsoft sign-in is not set up in this build yet, so a saved account cannot be used. For development, start with JELLO_DEV_OFFLINE=<name> to play offline.".into(),
+        AuthError::SignInRequired => t!("play.error.expired").into(),
+        AuthError::ClientIdNotConfigured => t!("play.error.client_id").into(),
         other => other.user_message(),
     }
 }
@@ -261,7 +262,7 @@ fn auth_message(e: &AuthError) -> String {
 async fn session_auth(job: &PlayJob) -> Result<Auth, Stop> {
     match &job.who {
         Who::Offline(name) => Ok(Auth::offline(name)),
-        Who::None => Err(Stop::SignIn("Sign in with a Microsoft account to play.".into())),
+        Who::None => Err(Stop::SignIn(t!("play.error.no_account").into())),
         Who::Account(a) => {
             let auth = Authenticator::new(AuthConfig::from_env(), job.secrets.clone());
             let s = auth.refresh(a).await.map_err(|e| match e {
@@ -328,7 +329,7 @@ async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> R
     tokio::pin!(prepare);
     let prepared = loop {
         tokio::select! {
-            r = &mut prepare => break r.map_err(fail("Could not get the game files: "))?,
+            r = &mut prepare => break r.map_err(fail(|e| t!("play.error.files", error = e)))?,
             c = cmds.recv() => match c {
                 Some(Cmd::Cancel) | None => return Err(Stop::Cancelled),
                 Some(Cmd::Kill) => {}
@@ -371,8 +372,8 @@ async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> R
             ls.window = Some((w, h));
         }
     }
-    let mut game = launch(&ls).map_err(fail("Could not start the game: "))?;
-    let mut writer = RunLogStore::new(paths).begin(&profile.id).map_err(fail("Could not open the run log: "))?;
+    let mut game = launch(&ls).map_err(fail(|e| t!("play.error.start", error = e)))?;
+    let mut writer = RunLogStore::new(paths).begin(&profile.id).map_err(fail(|e| t!("play.error.run_log", error = e)))?;
     let rec = writer.record().clone();
     out.send(Ev::Started { run_id: rec.id.clone(), started_ms: rec.started_ms });
 
@@ -395,7 +396,7 @@ async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> R
             },
         }
     }
-    let exit = game.wait().await.map_err(fail("Lost track of the game: "))?;
+    let exit = game.wait().await.map_err(fail(|e| t!("play.error.lost", error = e)))?;
     let _ = writer.finish(outcome(&exit));
     out.send(Ev::Exited(Finished { crashed: exit.crashed, crash_report: exit.crash_report, likely_cause: exit.likely_cause }));
     Ok(())

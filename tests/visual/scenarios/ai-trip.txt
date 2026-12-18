@@ -1,0 +1,66 @@
+# Jello AI's Trip strip (round 2 board r2-t1), on the Compass: walking, under a boss bar, with the Compass module off
+# (the strip draws the compass itself), Jello Legit's guide, a job without a route (mining), and flying; then the
+# Compass alone under a boss bar with no trip. Runs on the dev harness's fake engine and a stand-in flight.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-trip.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+sleep-real 9000
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 4000
+cmd /clear @s
+enable TabGUI
+enable ActiveMods
+cmd /fill ~-24 ~-1 ~-24 ~24 ~-1 ~24 minecraft:grass_block
+cmd /fill ~-24 ~ ~-24 ~24 ~11 ~24 minecraft:air
+cmd /fillbiome ~-24 ~-3 ~-24 ~24 ~9 ~24 minecraft:plains
+frames 20
+sleep-real 2000
+cmd /tp @s ~ ~ ~ -120 8
+enable Compass
+ai trip on
+ai look waymarks
+ai fake goto
+frames 30
+capture trip_walk
+cmd /bossbar add jello:raid "Raid"
+cmd /bossbar set jello:raid players @a
+cmd /bossbar set jello:raid color red
+cmd /bossbar set jello:raid value 70
+frames 60
+capture trip_boss
+cmd /bossbar remove jello:raid
+frames 40
+disable Compass
+frames 20
+capture trip_nocompass
+enable Compass
+cmd /tp @s ~ ~ ~ -127 8
+ai fake guiding
+frames 30
+capture trip_legit
+ai fake mining
+frames 30
+capture trip_mining
+ai fake idle
+cmd /tp @s ~ ~ ~ -120 -8
+ai elytra flying
+frames 30
+capture trip_fly
+ai elytra on
+ai trip off
+cmd /bossbar add jello:raid "Raid"
+cmd /bossbar set jello:raid players @a
+cmd /bossbar set jello:raid color red
+cmd /bossbar set jello:raid value 70
+frames 60
+capture compass_boss
+cmd /bossbar remove jello:raid
+frames 40
+capture compass_plain
+quit

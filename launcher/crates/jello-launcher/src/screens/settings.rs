@@ -3,6 +3,7 @@ use crate::data;
 use crate::launcher::{Launcher, Screen};
 use crate::network::Cmd;
 use crate::shell::{self, Wall};
+use jello_core::i18n::fmt;
 use jello_core::{Glass, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, Motion, UpdateChannel, WhilePlaying, WindowMode};
 use jello_ui::style;
 use jello_ui::widgets::{self, ButtonKind, Tab, TabsLook};
@@ -28,7 +29,7 @@ impl SettingsState {
 }
 
 enum Kind {
-    Seg(&'static [&'static str], usize),
+    Seg(Vec<&'static str>, usize),
     Toggle(bool),
     Text(String),
     /// Value with - and + buttons.
@@ -60,14 +61,20 @@ fn row(key: &str, name: &str, hint: impl Into<String>, kind: Kind) -> Row {
 /// Orbit's first row: the server in use, and Change (or Add server).
 fn server_row(l: &Launcher) -> Row {
     use crate::network::config::Safety;
+    let title = t!("settings.orbit.server.title");
     match &l.net.state.server {
-        None => row("n-srv", "Server", "Add one to use Jello Orbit: your own, or a friend’s.", Kind::Value("No server".into(), Some(("n-srv", "Add server")))),
-        Some(s) if s.from_env => row("n-srv", "Server", "Set by JELLO_NETWORK_URL", Kind::Value(s.name.clone(), None)),
+        None => row(
+            "n-srv",
+            title,
+            t!("settings.orbit.server.sub_none"),
+            Kind::Value(t!("settings.orbit.server.none").into(), Some(("n-srv", t!("settings.orbit.server.add")))),
+        ),
+        Some(s) if s.from_env => row("n-srv", title, t!("settings.orbit.server.sub_env", name = "JELLO_NETWORK_URL"), Kind::Value(s.name.clone(), None)),
         Some(s) if s.safety == Safety::Unencrypted => Row {
             warn: true,
-            ..row("n-srv", "Server", "Not encrypted on your network · Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change"))))
+            ..row("n-srv", title, t!("settings.orbit.server.sub_unencrypted"), Kind::Value(s.name.clone(), Some(("n-srv", t!("settings.orbit.server.change")))))
         },
-        Some(s) => row("n-srv", "Server", "Where Jello Orbit runs. Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change")))),
+        Some(s) => row("n-srv", title, t!("settings.orbit.server.sub"), Kind::Value(s.name.clone(), Some(("n-srv", t!("settings.orbit.server.change"))))),
     }
 }
 
@@ -76,43 +83,46 @@ fn launcher_row(l: &Launcher, button: Option<(&'static str, &'static str)>) -> R
     use crate::selfbuild::{self, Blocked};
     let build = selfbuild::shown();
     let ver = crate::updater::short(&l.updates.current);
+    let name = t!("updates.stream.launcher");
     match selfbuild::shown_blocked() {
-        None => row("ver", "Jello Launcher", format!("{} · updates itself after a restart", build.platform_line()), Kind::Value(ver, button)),
-        Some(Blocked::Flatpak) => row("ver", "Jello Launcher", build.platform_line(), Kind::Value(ver, None)),
+        None => row("ver", name, t!("settings.updates.launcher.sub", platform = build.platform_line()), Kind::Value(ver, button)),
+        Some(Blocked::Flatpak) => row("ver", name, build.platform_line(), Kind::Value(ver, None)),
         Some(b) => {
-            let (title, mv) = if build.os == "macos" { ("Jello can't update itself here", "Move to Applications") } else { ("Jello can't replace itself here", "Move into the Jello folder") };
+            let (title, mv) = if build.os == "macos" {
+                (t!("settings.updates.launcher.cant_update"), t!("settings.updates.launcher.move_mac"))
+            } else {
+                (t!("settings.updates.launcher.cant_replace"), t!("settings.updates.launcher.move"))
+            };
             Row { warn: true, ..row("ver", title, selfbuild::blocked_sentence(b, build.os), Kind::Value(ver, Some(("l-move", mv)))) }
         }
     }
 }
 
-/// "Last checked today at 09:12 · Launcher 6.0 beta 2 is ready".
+/// "Last checked today at 09:12 · Launcher 6.0 beta 2 is ready": the same "Last checked" sentences as the
+/// Updates screen, and what that check found.
 fn check_hint(l: &Launcher) -> String {
-    use crate::updater::Phase;
-    let now = crate::timefmt::now_ms();
+    use crate::timefmt;
+    use crate::updater::{Phase, short};
+    let now = timefmt::now_ms();
     let when = match l.settings.updates.last_checked {
-        Some(ms) if crate::timefmt::day_number(now) == crate::timefmt::day_number(ms) => format!("Last checked today at {}", crate::timefmt::clock(ms)),
-        Some(ms) => format!("Last checked {}", crate::timefmt::run_label(ms, now).to_lowercase()),
-        None => "Not checked yet".into(),
+        Some(ms) if timefmt::day_number(now) == timefmt::day_number(ms) => t!("updates.last_checked.today", time = timefmt::clock(ms)),
+        Some(ms) if timefmt::day_number(now) - timefmt::day_number(ms) == 1 => t!("updates.last_checked.yesterday", time = timefmt::clock(ms)),
+        Some(ms) => t!("updates.last_checked.on", when = timefmt::run_label(ms, now)),
+        None => t!("updates.last_checked.never").into(),
     };
-    let launcher = |v: &str| crate::screens::updates::launcher(v);
     let what = match &l.updates.phase {
-        Phase::Checking { .. } => "checking now".to_string(),
-        Phase::Ready { release, .. } => format!("{} is ready", launcher(&release.version)),
-        Phase::Downloading { release, .. } => format!("downloading {}", launcher(&release.version).to_lowercase()),
-        Phase::UpToDate => "nothing new".to_string(),
-        Phase::Failed(crate::updater::Fail::Check(_)) => "couldn't reach GitHub".to_string(),
+        Phase::Checking { .. } => t!("settings.updates.check.checking").to_string(),
+        Phase::Ready { release, .. } => t!("settings.updates.check.ready", version = short(&release.version)),
+        Phase::Downloading { release, .. } => t!("settings.updates.check.downloading", version = short(&release.version)),
+        Phase::UpToDate => t!("settings.updates.check.nothing_new").to_string(),
+        Phase::Failed(crate::updater::Fail::Check(_)) => t!("settings.updates.check.failed").to_string(),
         _ => match l.updates.newer() {
-            Some(r) => format!("{} is available", launcher(&r.version)),
-            None if l.settings.updates.last_checked.is_some() => "nothing new".to_string(),
+            Some(r) => t!("settings.updates.check.available", version = short(&r.version)),
+            None if l.settings.updates.last_checked.is_some() => t!("settings.updates.check.nothing_new").to_string(),
             None => return when,
         },
     };
     format!("{when} · {what}")
-}
-
-fn gb(mb: u32) -> String {
-    if mb.is_multiple_of(1024) { format!("{} GB", mb / 1024) } else { format!("{:.1} GB", mb as f32 / 1024.0) }
 }
 
 /// "Sodium, Lithium and 7 more".
@@ -121,22 +131,46 @@ fn addon_names(l: &Launcher) -> Option<String> {
     Some(match mods.as_slice() {
         [] => return None,
         [a] => a.title.clone(),
-        [a, b] => format!("{} and {}", a.title, b.title),
-        [a, b, rest @ ..] => format!("{}, {} and {} more", a.title, b.title, rest.len()),
+        [a, b] => t!("list.and", first = a.title.as_str(), last = b.title.as_str()),
+        [a, b, rest @ ..] => t!("settings.updates.addons.more", names = [a.title.as_str(), b.title.as_str()].join(t!("list.sep")), count = rest.len()),
     })
+}
+
+/// About's launcher line, for the system it runs on (or the `--platform` it shows).
+fn about_launcher() -> &'static str {
+    match crate::selfbuild::shown().os {
+        "macos" => t!("settings.about.launcher.sub.mac"),
+        "linux" => t!("settings.about.launcher.sub.linux"),
+        _ => t!("settings.about.launcher.sub"),
+    }
 }
 
 fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
     let s = &l.settings;
     let short = crate::updater::short;
     let mc = l.updates.target.as_ref().map_or_else(|| l.selected_profile().version.clone(), |r| r.manifest.minecraft.clone());
-    let client_value = installed.map_or("Not installed yet".to_string(), short);
+    let client_value = installed.map_or(t!("updates.versions.not_installed").to_string(), short);
     match tab {
         0 => vec![
-            row("while", "While you play", "What the launcher does once the game starts", Kind::Seg(&["Hide", "Close", "Stay open"], s.general.while_playing as usize)),
-            row("glass", "Glass", "How see-through panels are", Kind::Seg(&["Clear", "Tinted"], s.general.glass as usize)),
-            row("motion", "Motion", "Animations in the launcher", Kind::Seg(&["Full", "Reduced"], s.general.motion as usize)),
-            row("autostart", "Open Jello when your computer starts", "Starts hidden in the tray", Kind::Toggle(s.general.start_with_computer)),
+            row(
+                "while",
+                t!("settings.general.while.title"),
+                t!("settings.general.while.sub"),
+                Kind::Seg(vec![t!("settings.general.while.hide"), t!("settings.general.while.close"), t!("settings.general.while.stay_open")], s.general.while_playing as usize),
+            ),
+            row(
+                "glass",
+                t!("settings.general.glass.title"),
+                t!("settings.general.glass.sub"),
+                Kind::Seg(vec![t!("settings.general.glass.clear"), t!("settings.general.glass.tinted")], s.general.glass as usize),
+            ),
+            row(
+                "motion",
+                t!("settings.general.motion.title"),
+                t!("settings.general.motion.sub"),
+                Kind::Seg(vec![t!("settings.general.motion.full"), t!("settings.general.motion.reduced")], s.general.motion as usize),
+            ),
+            row("autostart", t!("settings.general.autostart.title"), t!("settings.general.autostart.sub"), Kind::Toggle(s.general.start_with_computer)),
             row(
                 "lang",
                 t!("settings.general.language.title"),
@@ -145,88 +179,132 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
             ),
         ],
         1 => vec![
-            row("memory", "Memory", "Used by profiles that do not set their own", Kind::Stepper(gb(s.game.memory_mb))),
-            row("window", "Window", "How the game opens", Kind::Seg(&["Window", "Full screen"], s.game.window_mode as usize)),
-            row("size", "Window size", "When not full screen", Kind::Text(format!("{} × {}", s.game.window_width, s.game.window_height))),
-            row("logs", "Open Logs when the game starts", "Shows what the game prints while it runs", Kind::Toggle(s.game.open_logs_on_start)),
+            row("memory", t!("settings.game.memory.title"), t!("settings.game.memory.sub"), Kind::Stepper(fmt::gb(s.game.memory_mb as f64 / 1024.0))),
+            row(
+                "window",
+                t!("settings.game.window.title"),
+                t!("settings.game.window.sub"),
+                Kind::Seg(vec![t!("settings.game.window.window"), t!("settings.game.window.full_screen")], s.game.window_mode as usize),
+            ),
+            row("size", t!("settings.game.size.title"), t!("settings.game.size.sub"), Kind::Text(format!("{} × {}", s.game.window_width, s.game.window_height))),
+            row("logs", t!("settings.game.logs.title"), t!("settings.game.logs.sub"), Kind::Toggle(s.game.open_logs_on_start)),
         ],
         2 => vec![
-            row("java", "Java", "Jello includes the right Java for each version", Kind::Text("Included (25)".into())),
-            row("jargs", "Java arguments", "For experts only", Kind::Text(if s.java.args.is_empty() { "Default".into() } else { s.java.args.clone() })),
-            row("jown", "Use my own Java", "Pick an installed Java instead", Kind::Text(s.java.custom_path.as_ref().map_or("Choose…".into(), |p| p.display().to_string()))),
+            row("java", "Java", t!("settings.java.java.sub"), Kind::Text(t!("settings.java.java.value", version = 25))),
+            row(
+                "jargs",
+                t!("settings.java.args.title"),
+                t!("settings.java.args.sub"),
+                Kind::Text(if s.java.args.is_empty() { t!("settings.java.args.default").into() } else { s.java.args.clone() }),
+            ),
+            row(
+                "jown",
+                t!("settings.java.own.title"),
+                t!("settings.java.own.sub"),
+                Kind::Text(s.java.custom_path.as_ref().map_or(t!("settings.java.own.choose").into(), |p| p.display().to_string())),
+            ),
         ],
         3 => {
             let mut v = Vec::new();
             if let Some(n) = &l.dev_offline {
+                // development only (JELLO_DEV_OFFLINE): stays in English
                 v.push(row("dev", n, "Offline development account (JELLO_DEV_OFFLINE)", Kind::Text("In use".into())));
             }
             if let Some(a) = &l.accounts {
                 for acc in a.list() {
                     let selected = l.dev_offline.is_none() && a.selected().is_some_and(|x| x.id == acc.id);
-                    let hint = if selected { "Microsoft account · playing" } else { "Microsoft account" };
+                    let hint = if selected { t!("settings.accounts.sub_playing") } else { t!("settings.accounts.sub") };
                     v.push(row(&format!("acc:{}", acc.id), &acc.name, hint, Kind::Account(selected)));
                 }
             }
             if v.iter().all(|r| r.key == "dev") {
-                v.push(row("add", "Not signed in", "Microsoft account", Kind::Button("Sign in")));
+                v.push(row("add", t!("settings.accounts.none.title"), t!("settings.accounts.sub"), Kind::Button(t!("settings.accounts.sign_in"))));
             } else {
-                v.push(row("add", "Add another account", "Switch between them from the sidebar", Kind::Button("Add account")));
+                v.push(row("add", t!("settings.accounts.add.title"), t!("settings.accounts.add.sub"), Kind::Button(t!("settings.accounts.add.button"))));
             }
             v
         }
         4 => {
             use crate::updater::Phase;
             let lbtn = match &l.updates.phase {
-                Phase::Ready { .. } => Some(("l-restart", "Restart")),
-                Phase::Available(_) | Phase::Failed(crate::updater::Fail::Download { .. }) => Some(("l-download", "Download")),
+                Phase::Ready { .. } => Some(("l-restart", t!("updates.button.restart"))),
+                Phase::Available(_) | Phase::Failed(crate::updater::Fail::Download { .. }) => Some(("l-download", t!("updates.button.download"))),
                 _ => None,
             };
             let client_hint = if let Some((v, need)) = &l.updates.client_needs {
-                format!("For Minecraft {mc} · {} needs launcher {}", short(v), short(need))
+                t!("settings.updates.client.needs", minecraft = mc.as_str(), version = short(v), launcher = short(need))
             } else if let Some(r) = l.updates.client_waiting(installed) {
-                format!("For Minecraft {mc} · {} goes in at the next Play", short(&r.version))
+                t!("settings.updates.client.next_play", minecraft = mc.as_str(), version = short(&r.version))
             } else {
-                format!("For Minecraft {mc} · updates when you press Play")
+                t!("settings.updates.client.at_play", minecraft = mc.as_str())
             };
             let addons = match addon_names(l) {
-                Some(n) => format!("{n}, from their authors' pages. Switch them in Mods."),
-                None => "Mods Jello works with, from their authors' pages. Switch them in Mods.".into(),
+                Some(n) => t!("settings.updates.addons.sub_named", names = n),
+                None => t!("settings.updates.addons.sub").into(),
             };
             vec![
-                row("auto", "Update automatically", "Checks once a day and downloads quietly, for the launcher and the client. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
-                row("channel", "Channel", "Beta gets new versions earlier, for both the launcher and the client.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
-                row("checknow", "Check now", check_hint(l), Kind::Button("Check now")),
+                row("auto", t!("settings.updates.auto.title"), t!("settings.updates.auto.sub"), Kind::Toggle(s.updates.auto_update)),
+                row(
+                    "channel",
+                    t!("updates.versions.channel"),
+                    t!("settings.updates.channel.sub"),
+                    Kind::Seg(vec![t!("updates.channel.stable"), t!("updates.channel.beta")], s.updates.channel as usize),
+                ),
+                row("checknow", t!("updates.check_now"), check_hint(l), Kind::Button(t!("updates.check_now"))),
                 launcher_row(l, lbtn),
-                row("cver", "Jello client", client_hint, Kind::Value(client_value, None)),
-                row("addons", "Compatible add-ons", addons, Kind::Button("See list")),
-                row("whatsnew", "What's new", "Opens the notes of the newest client and launcher.", Kind::Button("Show what's new")),
-                row("trust", "How updates stay safe", "Where files come from, how they are checked and what is never touched.", Kind::Button("Read")),
+                row("cver", t!("updates.versions.client"), client_hint, Kind::Value(client_value, None)),
+                row("addons", t!("settings.updates.addons.title"), addons, Kind::Button(t!("settings.updates.addons.button"))),
+                row("whatsnew", t!("updates.whats_new"), t!("settings.updates.whats_new.sub"), Kind::Button(t!("settings.updates.whats_new.button"))),
+                row("trust", t!("settings.updates.trust.title"), t!("settings.updates.trust.sub"), Kind::Button(t!("settings.updates.trust.button"))),
             ]
         }
         5 if l.net.state.server.is_none() && !l.net.is_mock() => vec![
             server_row(l),
-            row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Text("Add a server first".into())),
+            row("netjoin", "Jello Orbit", t!("settings.orbit.join.sub"), Kind::Text(t!("settings.orbit.join.add_server_first").into())),
         ],
-        5 if !l.net.joined() => vec![server_row(l), row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
+        5 if !l.net.joined() => vec![server_row(l), row("netjoin", "Jello Orbit", t!("settings.orbit.join.sub"), Kind::Button(t!("settings.orbit.join.button")))],
         5 => {
             let p = l.net.state.cfg.privacy;
-            let delete = if l.settings_ui.confirm_delete { "Click again to delete" } else { "Delete" };
+            let delete = if l.settings_ui.confirm_delete { t!("settings.orbit.data.delete_confirm") } else { t!("settings.orbit.data.delete") };
             vec![
                 server_row(l),
-                row("n-offline", "Appear offline", "Friends see you as offline. You still see them.", Kind::Toggle(p.appear_offline)),
-                row("n-server", "Show my server to friends", "Friends see server and dimension, never coordinates.", Kind::Toggle(p.show_server)),
-                row("n-position", "Share my position with my party only", "Stops when you leave the party.", Kind::Toggle(p.share_position)),
-                row("n-cosmetics", "Show my cosmetics to Jello users", "Everyone else sees your normal skin.", Kind::Toggle(p.show_cosmetics)),
-                row("n-sync", "Cloud sync", "Settings, keybinds, HUD layouts and waypoints between PCs.", Kind::Toggle(l.net.state.cfg.sync.enabled)),
-                row("n-data", "Your data", "A copy of everything, or delete your account and all of it.", Kind::Two([("n-export", "Download"), ("n-delete", delete)])),
-                row("n-leave", "Leave Jello Orbit", "Signs this PC out of this server. Your friends list stays for next time.", Kind::Button("Leave")),
+                row("n-offline", t!("settings.orbit.offline.title"), t!("settings.orbit.offline.sub"), Kind::Toggle(p.appear_offline)),
+                row("n-server", t!("settings.orbit.show_server.title"), t!("settings.orbit.show_server.sub"), Kind::Toggle(p.show_server)),
+                row("n-position", t!("settings.orbit.position.title"), t!("settings.orbit.position.sub"), Kind::Toggle(p.share_position)),
+                row("n-cosmetics", t!("settings.orbit.cosmetics.title"), t!("settings.orbit.cosmetics.sub"), Kind::Toggle(p.show_cosmetics)),
+                row("n-sync", t!("settings.orbit.sync.title"), t!("settings.orbit.sync.sub"), Kind::Toggle(l.net.state.cfg.sync.enabled)),
+                row("n-data", t!("settings.orbit.data.title"), t!("settings.orbit.data.sub"), Kind::Two([("n-export", t!("settings.orbit.data.download")), ("n-delete", delete)])),
+                row("n-leave", t!("settings.orbit.leave.title"), t!("settings.orbit.leave.sub"), Kind::Button(t!("settings.orbit.leave.button"))),
             ]
         }
         _ => vec![
-            row("ver2", "Jello Launcher", "Native app for Windows, no browser engine inside", Kind::Text(short(crate::updater::VERSION))),
-            row("cver2", "Jello client", format!("A Fabric mod for Minecraft {mc}"), Kind::Text(client_value)),
-            row("credits", "Credits and licences", "Jello, and the add-ons it works with", Kind::Button("Open")),
+            row("ver2", t!("updates.stream.launcher"), about_launcher(), Kind::Text(short(crate::updater::VERSION))),
+            row("cver2", t!("updates.versions.client"), t!("settings.about.client.sub", minecraft = mc.as_str()), Kind::Text(client_value)),
+            row("credits", t!("settings.about.credits.title"), t!("settings.about.credits.sub"), Kind::Button(t!("settings.about.credits.button"))),
         ],
+    }
+}
+
+/// How much of a row `w` wide the control on its right takes, as `draw` lays it out.
+fn control_w(ui: &mut Ui, kind: &Kind, w: f32) -> f32 {
+    let value = |ui: &mut Ui, v: &str, st: &TextStyle, max: f32| ui.measure(v, st).min(max);
+    match kind {
+        // as `widgets::segmented` measures it
+        Kind::Seg(opts, _) => opts.iter().map(|o| ui.measure(o, &TextStyle::new(13.0, Color::WHITE)).ceil() + 24.0).sum::<f32>() + 6.0,
+        Kind::Toggle(_) => 40.0,
+        Kind::Text(v) => value(ui, v, &TextStyle::new(14.0, Color::WHITE), (w * 0.38).max(120.0)),
+        Kind::Stepper(_) => 140.0,
+        Kind::Account(selected) => {
+            let out = widgets::button_width(ui, t!("settings.accounts.sign_out"), 18.0);
+            if *selected { out } else { out + 8.0 + widgets::button_width(ui, t!("settings.accounts.use"), 18.0) }
+        }
+        Kind::Two(buttons) => buttons.iter().map(|(_, label)| widgets::button_width(ui, label, 18.0)).sum::<f32>() + 8.0,
+        Kind::Button(label) => widgets::button_width(ui, label, 18.0),
+        Kind::Value(v, button) => {
+            let b = button.map_or(0.0, |(_, label)| crate::screens::updates::btn_w(ui, label, false) + 16.0);
+            b + value(ui, v, &TextStyle::new(15.0, Color::WHITE).weight(700), (w * 0.3).max(120.0))
+        }
+        Kind::Open(v) => 18.0 + value(ui, v, &TextStyle::new(14.0, Color::WHITE), (w * 0.38).max(120.0)),
     }
 }
 
@@ -319,7 +397,7 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
             let r = crate::relocate::move_home(l.paths.root(), &crate::relocate::ShortcutDirs::from_env()).and_then(|next| crate::relocate::start_launcher(&next, None));
             match r {
                 Ok(()) => l.storage.close_for_handover(),
-                Err(e) => l.show_toast(format!("Jello could not move ({e}).")),
+                Err(e) => l.show_toast(t!("settings.updates.launcher.move_failed", error = e.to_string())),
             }
             return;
         }
@@ -353,9 +431,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let mut go = l.sidebar(ui, None, false, true);
     let (tb, to) = l.toolbar(ui, false);
     go = to.or(go);
-    shell::page_title(ui, "Settings", "For the launcher and every profile. Changes save as you make them.");
+    shell::page_title(ui, t!("settings.title"), t!("settings.subtitle"));
 
-    let tabs: Vec<Tab> = data::SETTINGS_TABS.iter().map(|n| Tab::new(n)).collect();
+    let tabs: Vec<Tab> = data::settings_tabs().into_iter().map(Tab::new).collect();
     if let Some(i) = widgets::pill_tabs(ui, Id::new("stabs"), vec2(262.0, 96.0), &tabs, l.settings_ui.tab, TabsLook::SETTINGS) {
         l.settings_ui.tab = i;
         if i == data::STORAGE_TAB {
@@ -372,26 +450,50 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let installed = l.installed_client();
     let rows = rows(l, page, installed.as_deref());
     let n = rows.len();
-    let h = 2.0 + 16.0 + n as f32 * 61.0 - 1.0;
-    let card = Rect::new(262.0, 152.0, 740.0, h);
+    let card_w = 740.0;
+    let inner_w = card_w - 50.0;
+    // each row: the width left of its control (24 px apart), and its hint's wrapped height when it is too long
+    // for one line; such a row grows
+    let fit: Vec<(f32, Option<(f32, f32)>)> = rows
+        .iter()
+        .map(|row| {
+            let text_w = inner_w - control_w(ui, &row.kind, inner_w) - 24.0;
+            let st = TextStyle::new(12.0, Color::WHITE);
+            let wrap = st.wrap().top();
+            let wrapped = (ui.measure(&row.hint, &st) > text_w).then(|| (ui.text_height(&row.hint, &wrap, 10_000.0).1, ui.text_height(&row.hint, &wrap, text_w).1));
+            (text_w, wrapped)
+        })
+        .collect();
+    let row_h: Vec<f32> = fit.iter().map(|(_, w)| 60.0 + w.map_or(0.0, |(one, all)| (all - one).ceil())).collect();
+    let h = 2.0 + 16.0 + row_h.iter().sum::<f32>() + n as f32 - 1.0;
+    let card = Rect::new(262.0, 152.0, card_w, h);
     let mut changes: Vec<(String, Change)> = Vec::new();
     let chevron = l.icons.chevron_right.clone();
     let xf = ui.rise(12.0, 0.0, 0.5, Ease::SPRING);
     ui.with_xf(xf, |ui| {
         ui.rect(card, &style::glass(24.0));
         let inner = card.pad(25.0, 9.0, 25.0, 9.0);
+        let mut y = inner.y;
         for (i, row) in rows.iter().enumerate() {
-            let r = Rect::new(inner.x, inner.y + i as f32 * 61.0, inner.w, 60.0);
+            let r = Rect::new(inner.x, y, inner.w, row_h[i]);
+            y += r.h + 1.0;
             let last = i == n - 1;
-            ui.text(Rect::new(r.x, r.y + 11.0, r.w * 0.6, 20.0), &row.name, &TextStyle::new(15.0, Color::WHITE).ellipsis());
-            // a toggle leaves the hint more room than a button or a choice
-            let hint_w = if matches!(row.kind, Kind::Toggle(_)) { r.w - 64.0 } else { r.w * 0.66 };
+            let (text_w, wrapped) = fit[i];
+            ui.text(Rect::new(r.x, r.y + 11.0, text_w, 20.0), &row.name, &TextStyle::new(15.0, Color::WHITE).ellipsis());
             let hint_c = if row.warn { Color::hex(0xffd28a) } else { Color::white(0.7) };
-            ui.text(Rect::new(r.x, r.y + 33.0, hint_w, 16.0), &row.hint, &TextStyle::new(12.0, hint_c).ellipsis());
-            if !last {
-                ui.rect(Rect::new(r.x, r.y + 60.0, r.w, 1.0), &BoxStyle::solid(Color::white(0.12)));
+            match wrapped {
+                None => {
+                    ui.text(Rect::new(r.x, r.y + 33.0, text_w, 16.0), &row.hint, &TextStyle::new(12.0, hint_c).ellipsis());
+                }
+                // the first line where a one-line hint sits, the rest below it
+                Some((one, all)) => {
+                    ui.text(Rect::new(r.x, r.y + 33.0 + (16.0 - one) * 0.5, text_w, all), &row.hint, &TextStyle::new(12.0, hint_c).wrap().top());
+                }
             }
-            let (right, cy) = (r.right(), r.y + 30.0);
+            if !last {
+                ui.rect(Rect::new(r.x, r.y + r.h, r.w, 1.0), &BoxStyle::solid(Color::white(0.12)));
+            }
+            let (right, cy) = (r.right(), r.y + (r.h * 0.5).round());
             let id = Id::new("srow").with((page, i));
             match &row.kind {
                 Kind::Seg(opts, sel) => {
@@ -423,14 +525,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
                 Kind::Account(selected) => {
                     let id_part = row.key.trim_start_matches("acc:");
-                    let w = widgets::button_width(ui, "Sign out", 18.0);
+                    let (sign_out, use_it) = (t!("settings.accounts.sign_out"), t!("settings.accounts.use"));
+                    let w = widgets::button_width(ui, sign_out, 18.0);
                     let out = Rect::new(right - w, cy - 17.0, w, 34.0);
-                    if widgets::button(ui, id.with("out"), out, "Sign out", ButtonKind::Soft).clicked {
+                    if widgets::button(ui, id.with("out"), out, sign_out, ButtonKind::Soft).clicked {
                         changes.push((format!("signout:{id_part}"), Change::Click));
                     }
                     if !selected {
-                        let uw = widgets::button_width(ui, "Use", 18.0);
-                        if widgets::button(ui, id.with("use"), Rect::new(out.x - 8.0 - uw, cy - 17.0, uw, 34.0), "Use", ButtonKind::Glass).clicked {
+                        let uw = widgets::button_width(ui, use_it, 18.0);
+                        if widgets::button(ui, id.with("use"), Rect::new(out.x - 8.0 - uw, cy - 17.0, uw, 34.0), use_it, ButtonKind::Glass).clicked {
                             changes.push((format!("use:{id_part}"), Change::Click));
                         }
                     }
@@ -513,7 +616,11 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
     let mods = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| a.mods.clone()).unwrap_or_default();
     let w = 560.0;
     let row_h = 46.0;
-    let list_h = if mods.is_empty() { 60.0 } else { mods.len() as f32 * row_h };
+    let empty = t!("settings.addons.empty");
+    let empty_st = TextStyle::new(13.5, Color::white(0.8)).wrap().top().line(20.0);
+    // two lines in English; a longer translation makes room for its own
+    let empty_h = ui.text_height(empty, &empty_st, w - 56.0).1.max(40.0);
+    let list_h = if mods.is_empty() { empty_h + 20.0 } else { mods.len() as f32 * row_h };
     let h = (28.0 + 30.0 + 8.0 + 40.0 + 14.0 + list_h + 18.0 + 38.0 + 24.0).min(sz.y - 40.0);
     let r = Rect::new(((sz.x - w) * 0.5).round(), ((sz.y - h) * 0.5).round(), w, h);
     let mut close = false;
@@ -525,15 +632,15 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
         let x = r.x + 28.0;
         let iw = w - 56.0;
         let mut y = r.y + 28.0;
-        ui.text(Rect::new(x, y, iw, 30.0), "Credits and add-ons", &TextStyle::new(21.0, Color::WHITE).weight(600));
+        ui.text(Rect::new(x, y, iw, 30.0), t!("settings.addons.title"), &TextStyle::new(21.0, Color::WHITE).weight(600).ellipsis());
         y += 38.0;
-        let intro = "These add-ons are made by their own authors and are not part of Jello. The launcher downloads each one, unmodified, from its own page and checks it; Jello runs without them.";
+        let intro = t!("settings.addons.intro");
         let st = TextStyle::new(13.0, Color::white(0.86)).wrap().top().line(19.0);
         let ih = ui.text_height(intro, &st, iw).1;
         ui.text(Rect::new(x, y, iw, ih), intro, &st);
         y += ih + 14.0;
         if mods.is_empty() {
-            ui.text(Rect::new(x, y, iw, 40.0), "The list comes with the Jello client release. Check for updates to read it.", &TextStyle::new(13.5, Color::white(0.8)).wrap().top().line(20.0));
+            ui.text(Rect::new(x, y, iw, empty_h), empty, &empty_st);
         }
         for (i, m) in mods.iter().enumerate() {
             let rr = Rect::new(x, y + i as f32 * row_h, iw, row_h);
@@ -552,8 +659,9 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
                 }
             }
         }
-        let cw = widgets::button_width(ui, "Close", 18.0);
-        if widgets::button(ui, Id::new("addons.close"), Rect::new(r.right() - 28.0 - cw, r.bottom() - 24.0 - 36.0, cw, 36.0), "Close", ButtonKind::Soft).clicked {
+        let close_label = t!("common.close");
+        let cw = widgets::button_width(ui, close_label, 18.0);
+        if widgets::button(ui, Id::new("addons.close"), Rect::new(r.right() - 28.0 - cw, r.bottom() - 24.0 - 36.0, cw, 36.0), close_label, ButtonKind::Soft).clicked {
             close = true;
         }
     });

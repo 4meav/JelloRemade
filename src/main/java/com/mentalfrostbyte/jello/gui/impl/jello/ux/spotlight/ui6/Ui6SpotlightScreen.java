@@ -1048,6 +1048,10 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
             this.research();
         }
 
+        if (changed) { // B5-AI: "go to " opens Spotlight Go to (pathdesign r2-g7)
+            com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.goToScope(this.query.text());
+        }
+
         if (!this.waiting.isEmpty()) {
             List<KeyEvent> keys = List.copyOf(this.waiting);
             this.waiting.clear();

@@ -6,6 +6,7 @@ use crate::screens::join;
 use crate::screens::paper::{self, Pill};
 use crate::shell::{self, Wall};
 use crate::timefmt;
+use jello_core::t;
 use jello_ui::style::BoxStyle;
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Id, Rect, TextStyle, Ui};
@@ -25,9 +26,9 @@ pub struct FriendsState {
 
 pub fn dimension_name(d: &str) -> &str {
     match d {
-        "minecraft:overworld" => "Overworld",
-        "minecraft:the_nether" => "The Nether",
-        "minecraft:the_end" => "The End",
+        "minecraft:overworld" => t!("friends.dimension.overworld"),
+        "minecraft:the_nether" => t!("friends.dimension.nether"),
+        "minecraft:the_end" => t!("friends.dimension.end"),
         other => other.rsplit(':').next().unwrap_or(other),
     }
 }
@@ -48,16 +49,16 @@ pub fn status_line(p: &Presence, now: i64) -> String {
                 Some(d) => format!("{} · {}", s.label(), dimension_name(d)),
                 None => s.label().to_string(),
             },
-            (None, Some(Activity::Singleplayer)) => "In singleplayer".into(),
-            _ => "In game".into(),
+            (None, Some(Activity::Singleplayer)) => t!("friends.status.singleplayer").into(),
+            _ => t!("friends.status.in_game").into(),
         },
         PresenceState::Online => match p.activity {
-            Some(Activity::Menu) => "In the main menu".into(),
-            _ => "In the launcher".into(),
+            Some(Activity::Menu) => t!("friends.status.menu").into(),
+            _ => t!("friends.status.launcher").into(),
         },
         _ => match p.last_seen_at {
-            Some(t) => format!("Last seen {}", timefmt::ago(t, now)),
-            None => "Offline".into(),
+            Some(t) => t!("friends.status.last_seen", ago = timefmt::ago(t, now)),
+            None => t!("friends.status.offline").into(),
         },
     }
 }
@@ -76,10 +77,10 @@ pub fn presence_dot(ui: &mut Ui, head: Rect, state: PresenceState, ring: Color) 
 pub fn link_line(s: &NetState) -> (String, Color) {
     let name = s.server.as_ref().map_or("Jello Orbit", |v| v.name.as_str());
     match s.link {
-        Link::Online { ping_ms: Some(p) } => (format!("{name} · {p} ms"), paper::green()),
+        Link::Online { ping_ms: Some(p) } => (t!("friends.link.ping", server = name, ms = p), paper::green()),
         Link::Online { ping_ms: None } => (name.to_string(), paper::green()),
-        Link::Connecting => (format!("Connecting to {name}…"), paper::muted()),
-        _ => (format!("Can’t reach {name} · Play works as usual"), Color::hex(0x8a919e)),
+        Link::Connecting => (t!("friends.link.connecting", server = name), paper::muted()),
+        _ => (t!("friends.link.offline", server = name), Color::hex(0x8a919e)),
     }
 }
 
@@ -110,26 +111,27 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let x = r.x + 28.0;
         let w = r.w - card_w - 56.0;
         let mut y = r.y + 26.0;
-        ui.text(Rect::new(x, y, w, 36.0), "Friends", &TextStyle::new(30.0, paper::ink()).weight(300));
+        ui.text(Rect::new(x, y, w, 36.0), t!("friends.title"), &TextStyle::new(30.0, paper::ink()).weight(300));
         let (link, dot) = link_line(&s);
         let lw = ui.measure(&link, &TextStyle::new(13.0, paper::muted())).ceil();
         ui.rect(Rect::new(x + w - lw - 14.0, y + 14.0, 8.0, 8.0), &BoxStyle::solid(dot).radius(4.0));
         ui.text(Rect::new(x + w - lw, y + 9.0, lw + 2.0, 18.0), &link, &TextStyle::new(13.0, paper::muted()));
         y += 38.0;
-        let counts = format!("{} online · {} in game", s.online_friends(), s.playing_friends());
+        let counts = format!("{} · {}", t!("friends.count.online", count = s.online_friends()), t!("friends.count.in_game", count = s.playing_friends()));
         ui.text(Rect::new(x, y, w, 18.0), &counts, &TextStyle::new(14.0, paper::muted()));
         y += 30.0;
 
         // add a friend
-        let add_w = paper::pill_width(ui, "Add friend", 14.0, 18.0);
+        let add_label = t!("friends.add.button");
+        let add_w = paper::pill_width(ui, add_label, 14.0, 18.0);
         let field = Rect::new(x, y, w - add_w - 10.0, 40.0);
         paper::fill(ui, field, paper::soft(), 20.0);
         let ts = TextStyle::new(14.0, paper::ink());
         let inner = Rect::new(field.x + 18.0, field.y, field.w - 36.0, field.h);
         let entered = ui.input.keys.contains(&jello_ui::Key::Enter) && ui.focus == Some(Id::new("friends.add"));
-        widgets::text_field_on(ui, Id::new("friends.add"), inner, &mut l.friends_ui.add, "Add a friend by Minecraft name", &ts, paper::muted(), paper::ink());
+        widgets::text_field_on(ui, Id::new("friends.add"), inner, &mut l.friends_ui.add, t!("friends.add.placeholder"), &ts, paper::muted(), paper::ink());
         let valid = valid_name(l.friends_ui.add.trim());
-        let pressed = paper::pill(ui, Id::new("friends.addgo"), Rect::new(x + w - add_w, y, add_w, 40.0), "Add friend", 14.0, Pill::Primary, valid);
+        let pressed = paper::pill(ui, Id::new("friends.addgo"), Rect::new(x + w - add_w, y, add_w, 40.0), add_label, 14.0, Pill::Primary, valid);
         if valid && (pressed || entered) {
             cmds.push(Cmd::AddFriend(std::mem::take(&mut l.friends_ui.add).trim().to_string()));
         }
@@ -137,8 +139,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
         // footer: appear offline
         let foot = Rect::new(x, r.bottom() - 62.0, w, 44.0);
-        ui.text(Rect::new(x, foot.y + 4.0, w - 60.0, 19.0), "Appear offline", &TextStyle::new(14.0, paper::ink()).weight(500));
-        ui.text(Rect::new(x, foot.y + 24.0, w - 60.0, 16.0), "Friends see you as offline. You still see them.", &TextStyle::new(12.0, paper::muted()).ellipsis());
+        ui.text(Rect::new(x, foot.y + 4.0, w - 60.0, 19.0), t!("friends.offline.title"), &TextStyle::new(14.0, paper::ink()).weight(500).ellipsis());
+        ui.text(Rect::new(x, foot.y + 24.0, w - 60.0, 16.0), t!("friends.offline.sub"), &TextStyle::new(12.0, paper::muted()).ellipsis());
         if paper::switch(ui, Id::new("friends.offline"), x + w - 46.0, foot.y + 8.0, s.cfg.privacy.appear_offline) {
             let mut p = s.cfg.privacy;
             p.appear_offline = !p.appear_offline;
@@ -148,7 +150,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
         // the list
         let area = Rect::new(x, y, w, foot.y - 16.0 - y);
-        let groups = [("IN GAME", PresenceState::InGame), ("ONLINE", PresenceState::Online), ("OFFLINE", PresenceState::Offline)];
+        let groups = [(t!("friends.group.in_game"), PresenceState::InGame), (t!("friends.group.online"), PresenceState::Online), (t!("friends.group.offline"), PresenceState::Offline)];
         let members = |g: PresenceState| -> Vec<&Friend> {
             s.friends.friends.iter().filter(|f| if g == PresenceState::Offline { matches!(f.presence.state, PresenceState::Offline | PresenceState::Unknown) } else { f.presence.state == g }).collect()
         };
@@ -169,22 +171,23 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         widgets::scroll_view(ui, Id::new("friends.list"), area, content, |ui, off| {
             let mut y = area.y - off;
             if s.friends.friends.is_empty() && s.friends.incoming.is_empty() {
-                ui.text(Rect::new(x, y + 8.0, w, 60.0), "No friends yet. Add someone by their Minecraft name; they need to have joined Jello Orbit.", &TextStyle::new(14.0, paper::muted()).line(20.0).wrap().top());
+                ui.text(Rect::new(x, y + 8.0, w, 60.0), t!("friends.empty"), &TextStyle::new(14.0, paper::muted()).line(20.0).wrap().top());
             }
             if !s.friends.incoming.is_empty() {
-                paper::heading(ui, Rect::new(x, y, w, 16.0), &format!("FRIEND REQUESTS · {}", s.friends.incoming.len()));
+                paper::heading(ui, Rect::new(x, y, w, 16.0), &format!("{} · {}", t!("friends.requests.heading"), s.friends.incoming.len()));
                 y += 26.0;
                 for (i, q) in s.friends.incoming.iter().enumerate() {
                     l.faces.draw(ui, Rect::new(x + 8.0, y + 8.0, 36.0, 36.0), 9.0, &q.from.uuid, &q.from.name);
-                    let aw = paper::pill_width(ui, "Accept", 13.0, 14.0);
-                    let dw = paper::pill_width(ui, "Decline", 13.0, 14.0);
+                    let (accept, decline) = (t!("friends.request.accept"), t!("friends.request.decline"));
+                    let aw = paper::pill_width(ui, accept, 13.0, 14.0);
+                    let dw = paper::pill_width(ui, decline, 13.0, 14.0);
                     let tw = w - 56.0 - aw - dw - 24.0;
                     ui.text(Rect::new(x + 56.0, y + 8.0, tw, 19.0), &q.from.name, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
-                    ui.text(Rect::new(x + 56.0, y + 28.0, tw, 16.0), "wants to be friends", &TextStyle::new(12.0, paper::muted()).ellipsis());
-                    if paper::pill(ui, Id::new("req.accept").with(i), Rect::new(x + w - aw - dw - 16.0, y + 11.0, aw, 30.0), "Accept", 13.0, Pill::Primary, true) {
+                    ui.text(Rect::new(x + 56.0, y + 28.0, tw, 16.0), t!("friends.request.sub"), &TextStyle::new(12.0, paper::muted()).ellipsis());
+                    if paper::pill(ui, Id::new("req.accept").with(i), Rect::new(x + w - aw - dw - 16.0, y + 11.0, aw, 30.0), accept, 13.0, Pill::Primary, true) {
                         cmds.push(Cmd::Accept(q.id.clone()));
                     }
-                    if paper::pill(ui, Id::new("req.decline").with(i), Rect::new(x + w - dw - 8.0, y + 11.0, dw, 30.0), "Decline", 13.0, Pill::Outline, true) {
+                    if paper::pill(ui, Id::new("req.decline").with(i), Rect::new(x + w - dw - 8.0, y + 11.0, dw, 30.0), decline, 13.0, Pill::Outline, true) {
                         cmds.push(Cmd::Decline(q.id.clone()));
                     }
                     y += 54.0;
@@ -216,17 +219,17 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     let invite = f.presence.state != PresenceState::Offline && !in_party(&f.uuid);
                     let mut right = row.right() - 8.0;
                     if let Some(server) = join {
-                        let bw = paper::pill_width(ui, "Join", 13.0, 16.0);
+                        let bw = paper::pill_width(ui, t!("friends.join"), 13.0, 16.0);
                         right -= bw;
-                        if paper::pill(ui, id.with("join"), Rect::new(right, y + 11.0, bw, 30.0), "Join", 13.0, Pill::Primary, true) {
+                        if paper::pill(ui, id.with("join"), Rect::new(right, y + 11.0, bw, 30.0), t!("friends.join"), 13.0, Pill::Primary, true) {
                             join_addr = Some(server.address.clone());
                         }
                         right -= 8.0;
                     }
                     if invite {
-                        let bw = paper::pill_width(ui, "Invite", 13.0, 14.0);
+                        let bw = paper::pill_width(ui, t!("friends.invite"), 13.0, 14.0);
                         right -= bw;
-                        if paper::pill(ui, id.with("invite"), Rect::new(right, y + 11.0, bw, 30.0), "Invite", 13.0, Pill::Outline, true) {
+                        if paper::pill(ui, id.with("invite"), Rect::new(right, y + 11.0, bw, 30.0), t!("friends.invite"), 13.0, Pill::Outline, true) {
                             cmds.push(Cmd::Invite { uuid: f.uuid.clone(), profile: profile.clone() });
                         }
                         right -= 8.0;
@@ -245,7 +248,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 y += 8.0;
             }
             for q in &s.friends.outgoing {
-                ui.text(Rect::new(x, y, w, 18.0), &format!("Waiting for {} to answer.", q.to.name), &TextStyle::new(12.0, paper::muted()).ellipsis());
+                ui.text(Rect::new(x, y, w, 18.0), &t!("friends.outgoing", player = q.to.name), &TextStyle::new(12.0, paper::muted()).ellipsis());
                 y += 20.0;
             }
         });
@@ -257,7 +260,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         match selected.and_then(|u| s.friends.friends.iter().find(|f| f.uuid == u)) {
             Some(f) => profile_card(l, ui, c, f, &s, now, &mut cmds, &mut join_addr),
             None => {
-                ui.text(Rect::new(c.x + 24.0, c.y, c.w - 48.0, c.h), "Your friend's profile shows here.", &TextStyle::new(14.0, paper::muted()).align(Align::Center).wrap());
+                ui.text(Rect::new(c.x + 24.0, c.y, c.w - 48.0, c.h), t!("friends.card.empty"), &TextStyle::new(14.0, paper::muted()).align(Align::Center).wrap());
             }
         }
     });
@@ -289,7 +292,7 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
     jello_tag(ui, x + 78.0, y + 46.0, Color::WHITE, paper::ink());
     y += 76.0;
     if let Some(t) = f.since {
-        ui.text(Rect::new(x, y, w, 18.0), &format!("Friends since {}", timefmt::month_year(t)), &TextStyle::new(13.0, paper::muted()));
+        ui.text(Rect::new(x, y, w, 18.0), &t!("friends.card.since", date = timefmt::month_year(t)), &TextStyle::new(13.0, paper::muted()).ellipsis());
         y += 28.0;
     }
 
@@ -299,7 +302,7 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
     let box_h = if playing { 112.0 } else { 78.0 };
     let b = Rect::new(x, y, w, box_h);
     paper::fill(ui, b, Color::WHITE, 14.0);
-    paper::heading(ui, Rect::new(x + 14.0, y + 12.0, w - 28.0, 16.0), if playing { "PLAYING NOW" } else { "STATUS" });
+    paper::heading(ui, Rect::new(x + 14.0, y + 12.0, w - 28.0, 16.0), if playing { t!("friends.card.playing") } else { t!("friends.card.status") });
     let first = match (playing, server) {
         (true, Some(sv)) => sv.label().to_string(),
         _ => status_line(&f.presence, now),
@@ -311,18 +314,18 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
             parts.push(dimension_name(d).to_string());
         }
         if let Some(n) = f.presence.players {
-            parts.push(format!("{n} players"));
+            parts.push(t!("friends.card.players", count = n));
         }
         ui.text(Rect::new(x + 14.0, y + 52.0, w - 28.0, 16.0), &parts.join(" · "), &TextStyle::new(12.0, paper::muted()).ellipsis());
         let can_join = server.is_some_and(|sv| !sv.address.is_empty());
-        let jw = paper::pill_width(ui, "Join", 13.0, 20.0);
-        if paper::pill(ui, Id::new("card.join"), Rect::new(x + 14.0, y + 74.0, jw, 28.0), "Join", 13.0, Pill::Primary, can_join)
+        let jw = paper::pill_width(ui, t!("friends.join"), 13.0, 20.0);
+        if paper::pill(ui, Id::new("card.join"), Rect::new(x + 14.0, y + 74.0, jw, 28.0), t!("friends.join"), 13.0, Pill::Primary, can_join)
             && let Some(sv) = server
         {
             *join_addr = Some(sv.address.clone());
         }
-        let iw = paper::pill_width(ui, "Invite to party", 13.0, 14.0);
-        if paper::pill(ui, Id::new("card.invite"), Rect::new(x + 22.0 + jw, y + 74.0, iw, 28.0), "Invite to party", 13.0, Pill::Outline, true) {
+        let iw = paper::pill_width(ui, t!("friends.card.invite_party"), 13.0, 14.0);
+        if paper::pill(ui, Id::new("card.invite"), Rect::new(x + 22.0 + jw, y + 74.0, iw, 28.0), t!("friends.card.invite_party"), 13.0, Pill::Outline, true) {
             cmds.push(Cmd::Invite { uuid: f.uuid.clone(), profile: l.launch_profile() });
         }
     }
@@ -332,7 +335,7 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
     let limit = c.bottom() - 112.0;
     if let Some(p) = s.profiles.get(&f.uuid) {
         if p.mutual_count > 0 && y + 54.0 <= limit {
-            paper::heading(ui, Rect::new(x, y, w, 16.0), &format!("{} MUTUAL FRIEND{}", p.mutual_count, if p.mutual_count == 1 { "" } else { "S" }));
+            paper::heading(ui, Rect::new(x, y, w, 16.0), &t!("friends.card.mutual", count = p.mutual_count));
             y += 24.0;
             for (i, m) in p.mutual.iter().take(5).enumerate() {
                 l.faces.draw(ui, Rect::new(x + i as f32 * 36.0, y, 30.0, 30.0), 8.0, &m.uuid, &m.name);
@@ -345,7 +348,7 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
             }
             ui.icon(&l.icons.pin, Rect::new(x, y + 6.0, 20.0, 20.0), 18.0, paper::link_blue());
             ui.text(Rect::new(x + 30.0, y, w - 30.0, 18.0), &folder.name, &TextStyle::new(14.0, paper::ink()).weight(500).ellipsis());
-            ui.text(Rect::new(x + 30.0, y + 19.0, w - 30.0, 16.0), &format!("Shared waypoint folder · {} waypoints", folder.waypoint_count), &TextStyle::new(12.0, paper::muted()).ellipsis());
+            ui.text(Rect::new(x + 30.0, y + 19.0, w - 30.0, 16.0), &format!("{} · {}", t!("friends.card.folder"), t!("friends.card.waypoints", count = folder.waypoint_count)), &TextStyle::new(12.0, paper::muted()).ellipsis());
             y += 44.0;
         }
     }
@@ -354,8 +357,8 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
     let ay = c.bottom() - 92.0;
     paper::fill(ui, Rect::new(x, ay - 10.0, w, 1.0), paper::line(), 0.0);
     if l.friends_ui.reporting {
-        ui.text(Rect::new(x, ay, w, 16.0), "Why are you reporting them?", &TextStyle::new(12.0, paper::muted()));
-        let reasons = [("Harassment", "harassment"), ("Spam", "spam"), ("Name", "offensive_name"), ("Cheating", "cheating")];
+        ui.text(Rect::new(x, ay, w, 16.0), t!("friends.report.title"), &TextStyle::new(12.0, paper::muted()).ellipsis());
+        let reasons = [(t!("friends.report.harassment"), "harassment"), (t!("friends.report.spam"), "spam"), (t!("friends.report.name"), "offensive_name"), (t!("friends.report.cheating"), "cheating")];
         let mut px = x;
         for (i, (label, code)) in reasons.iter().enumerate() {
             let bw = paper::pill_width(ui, label, 12.0, 9.0);
@@ -365,12 +368,12 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
             }
             px += bw + 6.0;
         }
-        if paper::link(ui, Id::new("report.cancel"), x, ay + 56.0, "Cancel", 12.0, paper::muted()) {
+        if paper::link(ui, Id::new("report.cancel"), x, ay + 56.0, t!("common.cancel"), 12.0, paper::muted()) {
             l.friends_ui.reporting = false;
         }
         return;
     }
-    let remove = if l.friends_ui.confirm == Some("remove") { "Click again to remove" } else { "Remove friend" };
+    let remove = if l.friends_ui.confirm == Some("remove") { t!("friends.card.remove.confirm") } else { t!("friends.card.remove") };
     if paper::link(ui, Id::new("card.remove"), x, ay, remove, 13.0, paper::ink()) {
         if l.friends_ui.confirm == Some("remove") {
             cmds.push(Cmd::RemoveFriend(f.uuid.clone()));
@@ -379,7 +382,7 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
             l.friends_ui.confirm = Some("remove");
         }
     }
-    let block = if l.friends_ui.confirm == Some("block") { "Click again to block" } else { "Block" };
+    let block = if l.friends_ui.confirm == Some("block") { t!("friends.card.block.confirm") } else { t!("friends.card.block") };
     if paper::link(ui, Id::new("card.block"), x, ay + 24.0, block, 13.0, paper::red()) {
         if l.friends_ui.confirm == Some("block") {
             cmds.push(Cmd::Block(f.uuid.clone()));
@@ -388,11 +391,12 @@ fn profile_card(l: &mut Launcher, ui: &mut Ui, c: Rect, f: &Friend, s: &NetState
             l.friends_ui.confirm = Some("block");
         }
     }
-    let rw = ui.measure("Report", &TextStyle::new(13.0, paper::red()).weight(500)).ceil() + 2.0;
-    if paper::link(ui, Id::new("card.report"), x + w - rw, ay + 24.0, "Report", 13.0, paper::red()) {
+    let report = t!("friends.card.report");
+    let rw = ui.measure(report, &TextStyle::new(13.0, paper::red()).weight(500)).ceil() + 2.0;
+    if paper::link(ui, Id::new("card.report"), x + w - rw, ay + 24.0, report, 13.0, paper::red()) {
         l.friends_ui.reporting = true;
     }
-    ui.text(Rect::new(x, ay + 50.0, w, 34.0), "Blocked players can't see you, invite you or message you.", &TextStyle::new(11.0, paper::muted()).line(15.0).wrap().top());
+    ui.text(Rect::new(x, ay + 50.0, w, 34.0), t!("friends.card.block_note"), &TextStyle::new(11.0, paper::muted()).line(15.0).wrap().top());
 }
 
 /// The "J Jello" badge.

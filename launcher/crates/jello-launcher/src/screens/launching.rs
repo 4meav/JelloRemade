@@ -1,7 +1,8 @@
 //! Launching: progress pill, the four steps with MB counts, Cancel and Show log.
 use crate::launcher::{Launcher, Phase, Play, STEPS, Screen};
 use crate::shell::{self, Wall};
-use jello_core::WhilePlaying;
+use jello_core::i18n::fmt;
+use jello_core::{WhilePlaying, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Color, Ease, Id, Rect, TextStyle, Ui};
@@ -31,30 +32,30 @@ fn rows(p: &Play) -> [RowInfo; 4] {
     let bytes = |i: usize, s: State| -> String {
         let (d, t) = p.steps[i];
         match s {
-            State::Now if t > 0 => format!("{} of {} MB", mb(d), mb(t)),
+            State::Now if t > 0 => t!("launching.mb_of", done = fmt::int(mb(d) as i64), total = fmt::int(mb(t) as i64)),
             State::Now => String::new(),
-            State::Done if t > 0 => format!("{} MB", mb(t)),
+            State::Done if t > 0 => t!("unit.mb", n = fmt::int(mb(t) as i64)),
             _ => String::new(),
         }
     };
     let (s0, s1, s2, s3) = (state(0), state(1), state(2), state(3));
     let files = match s0 {
-        State::Now if p.steps[0].1 > 0 => format!("{} of {} files", p.steps[0].0, p.steps[0].1),
+        State::Now if p.steps[0].1 > 0 => t!("launching.files_of", done = fmt::int(p.steps[0].0 as i64), count = p.steps[0].1),
         _ => String::new(),
     };
     [
-        RowInfo { label: if s0 == State::Done { "Files checked" } else { "Checking your files" }, note: files, state: s0 },
+        RowInfo { label: if s0 == State::Done { t!("launching.files.done") } else { t!("launching.files.now") }, note: files, state: s0 },
         RowInfo {
-            label: if s1 == State::Done { "Java ready" } else { "Getting Java" },
-            note: if s1 == State::Done && p.steps[1].1 == 0 { "included".into() } else { bytes(1, s1) },
+            label: if s1 == State::Done { t!("launching.java.done") } else { t!("launching.java.now") },
+            note: if s1 == State::Done && p.steps[1].1 == 0 { t!("launching.java.included").into() } else { bytes(1, s1) },
             state: s1,
         },
         RowInfo {
-            label: if s2 == State::Done { "Game files ready" } else { "Game files" },
-            note: if s2 == State::Done && p.steps[2].1 == 0 { "up to date".into() } else { bytes(2, s2) },
+            label: if s2 == State::Done { t!("launching.game.done") } else { t!("launching.game.now") },
+            note: if s2 == State::Done && p.steps[2].1 == 0 { t!("launching.game.up_to_date").into() } else { bytes(2, s2) },
             state: s2,
         },
-        RowInfo { label: if s3 == State::Done { "Minecraft started" } else { "Starting Minecraft" }, note: String::new(), state: s3 },
+        RowInfo { label: if s3 == State::Done { t!("launching.start.done") } else { t!("launching.start.now") }, note: String::new(), state: s3 },
     ]
 }
 
@@ -84,10 +85,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         (step_prog.0 as f64 / step_prog.1 as f64).min(1.0) as f32
     };
     let pill_text = match (preparing, cur) {
-        (false, _) | (_, 3) => "Starting Minecraft…".to_string(),
+        (false, _) | (_, 3) => t!("launching.pill.start").to_string(),
         (_, i) => {
-            let name = ["Checking files", "Getting Java", "Getting game files"][i];
-            if step_prog.1 == 0 { format!("{name}…") } else { format!("{name} · {}%", (frac * 100.0).floor() as u32) }
+            let step = [t!("launching.pill.files"), t!("launching.pill.java"), t!("launching.pill.game")][i];
+            if step_prog.1 == 0 { t!("launching.pill.busy", step = step) } else { t!("launching.pill.percent", step = step, percent = (frac * 100.0).floor() as u32) }
         }
     };
     let _ = STEPS;
@@ -156,7 +157,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let dy = card.y + 154.0;
         ui.rect(Rect::new(x, dy, w, 1.0), &BoxStyle::solid(Color::white(0.18)));
         let ty = card.y + 170.0;
-        ui.text(Rect::new(x, ty, w - 60.0, 22.0), "Hide the launcher while you play", &TextStyle::new(14.0, WHITE));
+        ui.text(Rect::new(x, ty, w - 60.0, 22.0), t!("launching.hide"), &TextStyle::new(14.0, WHITE));
         toggled = widgets::toggle(ui, Id::new("hide"), Rect::new(x + w - 40.0, ty, 40.0, 22.0), &mut hide);
     });
     if toggled {
@@ -165,14 +166,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
 
     // buttons
-    let (cw, lw2) = (widgets::button_width(ui, "Cancel", 18.0), widgets::button_width(ui, "Show log", 18.0));
+    let (cancel_label, log_label) = (t!("common.cancel"), t!("launching.show_log"));
+    let (cw, lw2) = (widgets::button_width(ui, cancel_label, 18.0), widgets::button_width(ui, log_label, 18.0));
     let by = card.bottom() + 22.0;
     let bx = (cx - (cw + 10.0 + lw2) * 0.5).round();
     let xf = ui.rise(28.0, 0.4, 0.7, Ease::OUT);
     let (mut cancel, mut log) = (false, false);
     ui.with_xf(xf, |ui| {
-        cancel = widgets::button(ui, Id::new("cancel"), Rect::new(bx, by, cw, 36.0), "Cancel", ButtonKind::Glass).clicked;
-        log = widgets::button(ui, Id::new("showlog"), Rect::new(bx + cw + 10.0, by, lw2, 36.0), "Show log", ButtonKind::Glass).clicked;
+        cancel = widgets::button(ui, Id::new("cancel"), Rect::new(bx, by, cw, 36.0), cancel_label, ButtonKind::Glass).clicked;
+        log = widgets::button(ui, Id::new("showlog"), Rect::new(bx + cw + 10.0, by, lw2, 36.0), log_label, ButtonKind::Glass).clicked;
     });
     if cancel && matches!(l.play.as_ref().map(|p| &p.phase), Some(Phase::Preparing)) {
         l.cancel_play();

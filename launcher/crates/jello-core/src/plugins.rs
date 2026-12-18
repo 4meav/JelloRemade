@@ -9,6 +9,7 @@
 //!   memory and rewrites all of it when it closes), changes only those keys, writes a temp file and renames it over,
 //!   and gives up if the file changed after it was read. It never creates `config.json`: a missing one tells Jello it
 //!   is starting for the first time. A choice that cannot be written yet waits in [`PendingChanges`].
+use crate::t;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fs;
@@ -75,24 +76,24 @@ pub struct Incompatible {
 /// installed Jello's; a check whose number is unknown is skipped (the game still makes it).
 pub fn check(meta: &PluginMeta, jello_version: Option<&str>, api: Option<PluginApi>) -> Option<Incompatible> {
     if meta.api <= 0 {
-        return Some(Incompatible { newer_jello: false, reason: "It does not say which plugin API it was built for.".into() });
+        return Some(Incompatible { newer_jello: false, reason: t!("plugins.incompatible.no_api").into() });
     }
     if let Some(a) = api {
         if meta.api > a.version {
-            return Some(Incompatible { newer_jello: true, reason: format!("Built for plugin API {}; this Jello has API {}.", meta.api, a.version) });
+            return Some(Incompatible { newer_jello: true, reason: t!("plugins.incompatible.newer_api", api = meta.api, have = a.version) });
         }
         if meta.api < a.min_supported {
-            return Some(Incompatible { newer_jello: false, reason: format!("Built for plugin API {}, which this Jello no longer runs. Ask its author for an update.", meta.api) });
+            return Some(Incompatible { newer_jello: false, reason: t!("plugins.incompatible.old_api", api = meta.api) });
         }
     }
     if let Some(min) = &meta.min_jello {
         if parse_version(min).is_none() {
-            return Some(Incompatible { newer_jello: false, reason: format!("Its minimum Jello version \"{min}\" is not a version number.") });
+            return Some(Incompatible { newer_jello: false, reason: t!("plugins.incompatible.bad_min", min = min) });
         }
         if let Some(have) = jello_version
             && compare_versions(have, min) == Some(Ordering::Less)
         {
-            return Some(Incompatible { newer_jello: true, reason: format!("Made for Jello {min}, you have {have}.") });
+            return Some(Incompatible { newer_jello: true, reason: t!("plugins.incompatible.newer_jello", min = min, have = have) });
         }
     }
     None

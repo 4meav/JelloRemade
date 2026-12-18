@@ -241,7 +241,7 @@ final class ServerEntry {
         this.positionText = record != null && record.hasPosition
                 ? String.format(Locale.ROOT, "X %,d  ·  Z %,d", record.x, record.z) + dimensionSuffix(record.dimension)
                 : null;
-        this.offlineDetail = this.lastPlayedText != null ? "Can't reach server  ·  last played " + this.lastPlayedText : this.failure;
+        this.offlineDetail = this.lastPlayedText != null ? this.failure + "  ·  last played " + this.lastPlayedText : this.failure;
         this.cardDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.cardDetailRoom);
         this.panelDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.panelDetailRoom);
     }

@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.settings;
 
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.ElytraSettings;
 import com.mentalfrostbyte.jello.ai.api.EngineCard;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -39,8 +41,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Settings › Jello AI (boards 12 to 14): Engine, Movement and safety, Keys and commands. Mining rules, Look and path
- * and Server rules wait for their boards.
+ * Settings › Jello AI (boards 12 to 14, m07, m08, round 2 {@code r2-s1} to {@code r2-s3}): Engine, Movement, Safety,
+ * Mining rules, Look and path, Elytra (Jello only: not listed in Jello Legit), Keys and commands, Server rules.
  */
 public final class AiSettingsScreen extends AiScreen {
     public static final int ENGINE = 0;
@@ -48,17 +50,20 @@ public final class AiSettingsScreen extends AiScreen {
     public static final int SAFETY = 2;
     public static final int MINING = 3;
     public static final int LOOK = 4;
-    public static final int KEYS = 5;
-    public static final int RULES = 6;
+    /** Elytra Autopilot's flight settings (r2-s3), through {@link ElytraFlight#settings()}. Not listed in Jello Legit. */
+    public static final int ELYTRA = 5;
+    public static final int KEYS = 6;
+    public static final int RULES = 7;
     /** Another lane's page after Server rules ({@link AiHooks#settingsPage()}): Tell Jello. */
-    public static final int EXTRA = 7;
+    public static final int EXTRA = 8;
 
     private static final float X = 200.0F;
     private static final float Y = 196.0F;
     private static final float W = 1520.0F;
     private static final float H = 724.0F;
     private static final float NAV_W = 286.0F;
-    private static final AiIcon[] ICONS = {AiIcon.GEAR, AiIcon.NAV, AiIcon.SHIELD, AiIcon.BOX, AiIcon.EYE, AiIcon.KEYBOARD, AiIcon.LOCK};
+    private static final AiIcon[] ICONS = {AiIcon.GEAR, AiIcon.NAV, AiIcon.SHIELD, AiIcon.BOX, AiIcon.EYE, AiIcon.WING, AiIcon.KEYBOARD,
+            AiIcon.LOCK};
 
     private int page;
     private final Ui6TextModel search = new Ui6TextModel().maxLength(40);
@@ -74,6 +79,11 @@ public final class AiSettingsScreen extends AiScreen {
         return AiHooks.settingsPage() != null ? EXTRA + 1 : RULES + 1;
     }
 
+    /** Whether page {@code i} is in the nav: Elytra Autopilot is a Jello module, so Jello Legit doesn't list it. */
+    private static boolean listed(int i) {
+        return i != ELYTRA || !JelloAi.get().legit();
+    }
+
     private static String pageName(int i) {
         AiHooks.SettingsPage extra = AiHooks.settingsPage();
         return i == EXTRA && extra != null ? extra.name() : names()[i];
@@ -87,7 +97,7 @@ public final class AiSettingsScreen extends AiScreen {
     private static String[] names() {
         return new String[]{AiWords.t("ai.set.engine", "Engine"), AiWords.t("ai.set.movement", "Movement"),
                 AiWords.t("ai.set.safety", "Safety"), AiWords.t("ai.set.mining", "Mining rules"), AiWords.t("ai.set.look", "Look and path"),
-                AiWords.t("ai.set.keys", "Keys and commands"), AiWords.t("ai.set.rules", "Server rules")};
+                AiWords.t("ai.set.elytra", "Elytra"), AiWords.t("ai.set.keys", "Keys and commands"), AiWords.t("ai.set.rules", "Server rules")};
     }
 
     /** Words each page holds, for the search field. */
@@ -96,7 +106,8 @@ public final class AiSettingsScreen extends AiScreen {
             "movement break place blocks parkour jumps drop doors gates trapdoors swim sprint turning human quick",
             "safety low health eat hunger lava seal hostile mobs pause move damage tool containers",
             "mining rules full stash junk fortune silk torches when done",
-            "look path waymarks ribbon world beam break place preview card toasts chat",
+            "look path waymarks ribbon world beam break place preview card toasts chat trip strip compass",
+            "elytra autopilot fly flying cruise height nether roof rockets fireworks spare swap land",
             "keys commands bind hub go mine pause stop next chat .ai",
             "server rules allow ask bots auto walking mining"};
 
@@ -108,7 +119,7 @@ public final class AiSettingsScreen extends AiScreen {
         this.nav(ui, x, y);
         AiKit.divV(ui, x + NAV_W, y + 24.0F, H - 48.0F);
         float cx = x + NAV_W + 34.0F;
-        if (this.page >= pages()) {
+        if (this.page >= pages() || !listed(this.page)) {
             this.page = ENGINE;
         }
 
@@ -118,6 +129,7 @@ public final class AiSettingsScreen extends AiScreen {
             case MOVEMENT, SAFETY -> this.safety(ui, cx, y);
             case MINING -> this.mining(ui, cx, y);
             case LOOK -> this.look(ui, cx, y);
+            case ELYTRA -> elytra(ui, cx, y);
             case KEYS -> this.keys(ui, cx, y);
             case RULES -> this.serverRules(ui, cx, y);
             default -> {
@@ -135,8 +147,13 @@ public final class AiSettingsScreen extends AiScreen {
         String query = this.search.text().trim().toLowerCase(Locale.ROOT);
         Ui6Canvas c = ui.canvas();
         int pages = pages();
+        int shown = 0;
         for (int i = 0; i < pages; i++) {
-            float ry = y + 56.0F + i * 52.0F;
+            if (!listed(i)) {
+                continue;
+            }
+
+            float ry = y + 56.0F + shown++ * 52.0F;
             boolean on = i == this.page;
             String name = pageName(i);
             boolean match = query.isEmpty() || name.toLowerCase(Locale.ROOT).contains(query) || pageWords(i).contains(query);
@@ -167,7 +184,7 @@ public final class AiSettingsScreen extends AiScreen {
                 AiWords.t("ai.set.search", "Search settings"), AiIcon.SEARCH);
         if (this.search.submitted() && !query.isEmpty()) {
             for (int i = 0; i < pages; i++) {
-                if (pageName(i).toLowerCase(Locale.ROOT).contains(query) || pageWords(i).contains(query)) {
+                if (listed(i) && (pageName(i).toLowerCase(Locale.ROOT).contains(query) || pageWords(i).contains(query))) {
                     this.page = i;
                     break;
                 }
@@ -823,7 +840,7 @@ public final class AiSettingsScreen extends AiScreen {
                         AiLookPrefs::previewFirst, AiLookPrefs::setPreviewFirst));
     }
 
-    /** "On screen": the HUD card, toasts and chat. */
+    /** "On screen": the HUD card, the Trip strip, toasts and chat. */
     private static List<Switch> screenSwitches() {
         boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
         return List.of(
@@ -831,6 +848,8 @@ public final class AiSettingsScreen extends AiScreen {
                         ? AiWords.t("ai.look.card_sub_ribbon", "Progress, the route’s shape and the next step (HUD editor moves it)")
                         : AiWords.t("ai.look.card_sub_waymarks", "The next move big and the two after it (HUD editor moves it)"),
                         AiLookPrefs::pathCard, AiLookPrefs::setPathCard),
+                new Switch("trip", AiWords.t("ai.look.trip", "Trip strip"), AiWords.t("ai.look.trip_sub", "The trip under the compass at the top of the screen"),
+                        AiLookPrefs::tripStrip, AiLookPrefs::setTripStrip),
                 new Switch("toasts", AiWords.t("ai.look.toasts", "Toasts"), AiWords.t("ai.look.toasts_sub", "Arrived, done, safety stops and stuck"),
                         AiLookPrefs::toasts, AiLookPrefs::setToasts),
                 new Switch("chat", AiWords.t("ai.look.chat", "Chat lines"), AiWords.t("ai.look.chat_sub", "Also say it in chat"),
@@ -875,6 +894,11 @@ public final class AiSettingsScreen extends AiScreen {
 
     /** One picture with its name in a dark pill at the top left; a plain tile while the picture is missing. */
     private static void picture(Ui6Context ui, String file, String name, float x, float y, float w, float h) {
+        picture(ui, file, name, x, y, w, h, false);
+    }
+
+    /** As above, the pill at the top right when {@code right}. */
+    private static void picture(Ui6Context ui, String file, String name, float x, float y, float w, float h, boolean right) {
         Ui6Canvas c = ui.canvas();
         float r = AiLook.rTile();
         Ui6Texture picture = LookPictures.get(file);
@@ -885,8 +909,9 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         float pw = ui.textWidth(AiLook.medium(), name, 13.0F) + 22.0F;
-        c.roundRect(x + 14.0F, y + 12.0F, pw, 25.0F, 12.5F, 0xB3141820, 0.0F, 0);
-        ui.textMiddle(AiLook.medium(), name, x + 25.0F, y + 24.5F, 13.0F, 0xFFFFFFFF);
+        float px = right ? x + w - 14.0F - pw : x + 14.0F;
+        c.roundRect(px, y + 12.0F, pw, 25.0F, 12.5F, 0xB3141820, 0.0F, 0);
+        ui.textMiddle(AiLook.medium(), name, px + 11.0F, y + 24.5F, 13.0F, 0xFFFFFFFF);
     }
 
     private static void switches(Ui6Context ui, List<Switch> list, float x, float y, float w) {
@@ -899,6 +924,193 @@ public final class AiSettingsScreen extends AiScreen {
 
             ry += 58.0F;
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------ Elytra (r2-s3)
+
+    /**
+     * Elytra Autopilot's six flight settings, grouped Flying, Rockets, Elytra. They are the module's own settings
+     * ({@link ElytraFlight#settings()}): its panel shows the same values, and a change in either shows in both. The right
+     * column is for reading only: a drawn side view of a flight and a picture of the flight card.
+     */
+    private static void elytra(Ui6Context ui, float x, float y) {
+        ElytraSettings e = ElytraFlight.get().settings();
+        boolean on = e.available();
+        float w = 560.0F;
+        float tw = AiKit.h2(ui, AiWords.t("elytra.settings.title", "Elytra Autopilot"), x, y + 26.0F, Ui6Canvas.Align.LEFT);
+        AiKit.chip(ui, AiWords.t("elytra.settings.jello_only", "Jello only"), Chip.AC, false, x + tw + 14.0F, y + 27.0F);
+
+        AiKit.sect(ui, AiWords.t("elytra.settings.flying", "Flying"), x, y + 76.0F);
+        int cruise = number(ui, "el_cruise", x, y + 100.0F, w, AiWords.t("elytra.settings.cruise", "Cruise height"),
+                AiWords.t("elytra.settings.cruise_sub", "Above the highest ground ahead · {0} to {1}", ElytraSettings.CRUISE_HEIGHT.min(),
+                        ElytraSettings.CRUISE_HEIGHT.max()), e.cruiseHeight(), ElytraSettings.CRUISE_HEIGHT,
+                AiWords.t("elytra.settings.blocks", "blocks"));
+        if (on && cruise != e.cruiseHeight()) {
+            e.setCruiseHeight(cruise);
+        }
+
+        String[] nether = {AiWords.t("elytra.settings.refuse", "Refuse"), AiWords.t("elytra.settings.roof", "Above roof only")};
+        row(ui, x, y + 158.0F, w, AiWords.t("elytra.settings.nether", "Nether"),
+                AiWords.t("elytra.settings.nether_sub", "Above the roof: cruises the set height over it, lands on it"));
+        float sw = AiKit.segWidth(ui, nether, 14.0F);
+        int was = e.nether().ordinal();
+        int picked = AiKit.seg(ui, "el_nether", x + w - sw, y + 162.0F, nether, was, 14.0F, on);
+        if (on && picked != was) {
+            e.setNether(ElytraSettings.Nether.values()[picked]);
+        }
+
+        AiKit.sect(ui, AiWords.t("elytra.settings.rockets", "Rockets"), x, y + 236.0F);
+        boolean fireworks = e.allowFireworks();
+        row(ui, x, y + 260.0F, w, AiWords.t("elytra.settings.fireworks", "Allow fireworks"),
+                AiWords.t("elytra.settings.fireworks_sub", "Rockets keep height and speed; off glides only"));
+        if (AiKit.toggle(ui, "el_fireworks", x + w - 46.0F, y + 268.5F, fireworks, on) != fireworks && on) {
+            e.setAllowFireworks(!fireworks);
+        }
+
+        int spare = number(ui, "el_spare", x, y + 318.0F, w, AiWords.t("elytra.settings.spare", "Keep spare"),
+                AiWords.t("elytra.settings.spare_sub", "Saved for high ground and emergencies · {0} to {1}", ElytraSettings.KEEP_SPARE.min(),
+                        ElytraSettings.KEEP_SPARE.max()), e.keepSpare(), ElytraSettings.KEEP_SPARE,
+                AiWords.t("elytra.settings.rockets_unit", "rockets"));
+        if (on && spare != e.keepSpare()) {
+            e.setKeepSpare(spare);
+        }
+
+        AiKit.sect(ui, AiWords.t("elytra.settings.elytra", "Elytra"), x, y + 390.0F);
+        boolean swap = e.swapSpareElytra();
+        row(ui, x, y + 414.0F, w, AiWords.t("elytra.settings.swap", "Swap spare elytra"),
+                AiWords.t("elytra.settings.swap_sub", "Puts on one with more uses from your inventory"));
+        if (AiKit.toggle(ui, "el_swap", x + w - 46.0F, y + 422.5F, swap, on) != swap && on) {
+            e.setSwapSpareElytra(!swap);
+        }
+
+        int land = number(ui, "el_land", x, y + 472.0F, w, AiWords.t("elytra.settings.land", "Land below"),
+                AiWords.t("elytra.settings.land_sub", "Lands at a safe spot this low · {0} to {1}", ElytraSettings.LAND_BELOW.min(),
+                        ElytraSettings.LAND_BELOW.max()), e.landBelow(), ElytraSettings.LAND_BELOW,
+                AiWords.t("elytra.settings.uses", "uses"));
+        if (on && land != e.landBelow()) {
+            e.setLandBelow(land);
+        }
+
+        Ui6Canvas c = ui.canvas();
+        sparkle(c, x + 8.0F, y + 559.0F, AiLook.accent());
+        String note = on ? AiWords.t("elytra.settings.note", "The module’s own settings: its panel shows the same values, and a change in either shows in both. Target and the HUD card stay in the module.")
+                : AiWords.t("elytra.settings.note_off", "Elytra Autopilot isn’t here in this mode: these are its defaults.");
+        float ny = y + 550.0F;
+        for (String line : c.wrap(AiLook.ui(), note, 13.0F, w - 26.0F, 3)) {
+            AiKit.text(ui, AiLook.ui(), line, x + 26.0F, ny, 13.0F, AiLook.muted());
+            ny += 18.0F;
+        }
+
+        AiKit.divV(ui, x + 592.0F, y + 76.0F, 560.0F);
+        flightDrawing(ui, x + 624.0F, y + 76.0F, 540.0F, 235.0F);
+        float cy = y + 76.0F + 235.0F + 16.0F;
+        for (String line : c.wrap(AiLook.ui(), AiWords.t("elytra.settings.drawing_says",
+                "Takes off, climbs, cruises the set height above the highest ground it can see, then glides down next to the target."), 13.0F, 540.0F, 2)) {
+            ui.textMiddle(AiLook.ui(), line, x + 624.0F, cy, 13.0F, AiLook.muted());
+            cy += 16.0F;
+        }
+
+        float py = y + 376.0F;
+        picture(ui, "elytra-flying", AiWords.t("elytra.settings.flying_pill", "Flying"), x + 624.0F, py, 540.0F, 174.0F, true);
+        cy = py + 174.0F + 17.0F;
+        for (String line : c.wrap(AiLook.ui(), AiWords.t("elytra.settings.card_says",
+                "The card while flying: rockets with the spares kept, and the elytra left against what the trip needs."), 13.0F, 540.0F, 2)) {
+            ui.textMiddle(AiLook.ui(), line, x + 624.0F, cy, 13.0F, AiLook.muted());
+            cy += 16.0F;
+        }
+    }
+
+    /** A number row: words on the left, then {@code − n +} and its unit on the right. Returns the new value, snapped. */
+    private static int number(Ui6Context ui, String id, float x, float y, float w, String title, String sub, int value,
+                              ElytraSettings.Range range, String unit) {
+        row(ui, x, y, w, title, sub);
+        float uw = ui.textWidth(AiLook.ui(), unit, 14.0F);
+        ui.textMiddle(AiLook.ui(), unit, x + w - uw, y + 20.0F, 14.0F, AiLook.muted());
+        int next = AiKit.stepper(ui, id, x + w - uw - 12.0F - AiKit.STEPPER_W, y + 4.0F, value, range.min(), range.max(), range.step(),
+                Integer.toString(value));
+        return range.snap(next);
+    }
+
+    /** The four-pointed star the boards put before a note. */
+    private static void sparkle(Ui6Canvas c, float cx, float cy, int color) {
+        c.triangle(cx, cy - 7.0F, cx + 2.0F, cy, cx - 2.0F, cy, 0.0F, color);
+        c.triangle(cx, cy + 7.0F, cx - 2.0F, cy, cx + 2.0F, cy, 0.0F, color);
+        c.triangle(cx - 7.0F, cy, cx, cy - 2.0F, cx, cy + 2.0F, 0.0F, color);
+        c.triangle(cx + 7.0F, cy, cx, cy + 2.0F, cx, cy - 2.0F, 0.0F, color);
+    }
+
+    /**
+     * A side view of a flight, drawn (it doesn't follow the values): ground with the highest point ahead, the course
+     * taking off from you, climbing, cruising "40" above that point and gliding down to a ring by the target, and soft
+     * amber marks where rockets roughly go.
+     */
+    private static void flightDrawing(Ui6Context ui, float x, float y, float w, float h) {
+        Ui6Canvas c = ui.canvas();
+        boolean six = AiLook.six();
+        c.roundRect(x, y, w, h, AiLook.rTile(), six ? 0xFFF2F4F7 : 0xFFEDEFF2);
+        c.push();
+        c.clip(x, y, w, h);
+        // the ground: rolling, the highest point a little past the middle
+        float base = y + 172.0F;
+        float[] ground = {0.0F, 6.0F, 0.07F, 2.0F, 0.15F, 10.0F, 0.24F, 4.0F, 0.33F, 16.0F, 0.42F, 12.0F, 0.52F, 30.0F, 0.6F, 18.0F,
+                0.68F, 26.0F, 0.78F, 10.0F, 0.88F, 16.0F, 0.95F, 8.0F, 1.0F, 12.0F};
+        int n = ground.length / 2;
+        float[] top = new float[n * 2];
+        for (int i = 0; i < n; i++) {
+            top[i * 2] = x + ground[i * 2] * w;
+            top[i * 2 + 1] = base - ground[i * 2 + 1];
+        }
+
+        int earth = six ? 0xFFD9DDE3 : 0xFFD5D8DD;
+        for (int i = 0; i < n - 1; i++) {
+            float ax = top[i * 2];
+            float ay = top[i * 2 + 1];
+            float bx = top[i * 2 + 2];
+            float by = top[i * 2 + 3];
+            // each piece reaches a little into the next, so no seam shows between them
+            c.triangle(ax - 0.6F, ay, bx + 0.6F, by, ax - 0.6F, y + h, 0.0F, earth);
+            c.triangle(bx + 0.6F, by, bx + 0.6F, y + h, ax - 0.6F, y + h, 0.0F, earth);
+        }
+
+        // the course: take off at you, climb, cruise, glide down to the ring
+        float sx = x + 34.0F;
+        float sy = base - 4.0F;
+        float cruise = y + 70.0F;
+        float lx = x + w - 36.0F;
+        float ly = base - 6.0F;
+        float[] course = {sx, sy, x + 62.0F, y + 132.0F, x + 92.0F, y + 84.0F, x + 122.0F, cruise, x + w - 122.0F, cruise,
+                x + w - 86.0F, y + 86.0F, x + w - 58.0F, y + 128.0F, lx, ly - 4.0F};
+        int amber = 0xF2FFAA55;
+        // soft marks along the climb and one on the cruise
+        int soft = 0xB3FFAA55;
+        for (int i = 0; i < 4; i++) {
+            float k = i / 3.0F;
+            c.glow(x + 50.0F + k * 34.0F - 4.0F, y + 148.0F - k * 52.0F - 4.0F, 8.0F, 8.0F, 4.0F, 9.0F, soft);
+        }
+
+        c.glow(x + w * 0.5F - 22.0F, cruise - 3.0F, 44.0F, 6.0F, 3.0F, 9.0F, amber);
+        c.polyline(course, 3.0F, 0.0F, 0.0F, AiLook.accent());
+        c.circle(sx, sy, 6.0F, AiLook.accent());
+        c.circle(sx, sy, 3.5F, 0xFFFFFFFF);
+        c.ring(lx, ly, 13.0F, 2.0F, 0xFF72C95C);
+        c.circle(lx, ly, 11.0F, 0x5572C95C);
+        // the height above the highest point
+        float hx = x + w * 0.52F;
+        float hy = base - 30.0F;
+        c.polyline(new float[]{hx, cruise + 6.0F, hx, hy - 4.0F}, 1.6F, 3.0F, 3.0F, AiLook.accent());
+        c.triangle(hx - 4.0F, cruise + 10.0F, hx + 4.0F, cruise + 10.0F, hx, cruise + 4.0F, 0.0F, AiLook.accent());
+        c.circle(hx, hy - 3.0F, 2.5F, 0xFF5B6470);
+        ui.textMiddle(AiLook.medium(), "40", hx + 12.0F, cruise + 22.0F, 19.0F, AiLook.accent());
+        ui.textMiddle(AiLook.ui(), AiWords.t("elytra.settings.d_cruise", "Cruise height"), hx + 12.0F, cruise + 42.0F, 12.0F, AiLook.muted());
+        ui.textMiddle(AiLook.ui(), AiWords.t("elytra.settings.d_highest", "highest ground ahead"), hx - 10.0F, hy + 12.0F, 12.0F, AiLook.muted(),
+                Ui6Canvas.Align.RIGHT);
+        ui.textMiddle(AiLook.ui(), AiWords.t("elytra.settings.d_you", "you"), sx - 10.0F, base + 20.0F, 12.0F, AiLook.muted());
+        ui.textMiddle(AiLook.ui(), AiWords.t("elytra.settings.d_lands", "lands by the target"), x + w - 12.0F, base + 20.0F, 12.0F,
+                AiLook.muted(), Ui6Canvas.Align.RIGHT);
+        c.roundRect(x + 20.0F, y + h - 21.0F, 18.0F, 7.0F, 3.5F, 0xFFFFB36B);
+        ui.textMiddle(AiLook.ui(), AiWords.t("elytra.settings.d_rockets", "roughly where rockets go"), x + 46.0F, y + h - 17.5F, 12.0F,
+                AiLook.muted());
+        c.pop();
     }
 
     // ------------------------------------------------------------------------------------------------ Server rules (m08)

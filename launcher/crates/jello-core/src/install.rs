@@ -21,6 +21,8 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::t;
+
 /// Marks a Jello folder; next to a launcher outside the folder, points at it.
 pub const MARKER: &str = "jello-folder.json";
 /// The launcher's name inside the folder.
@@ -212,41 +214,41 @@ fn is_empty_dir(p: &Path) -> bool {
 pub fn check_target(picked: &Path, current: Option<&Path>, program_files: &[PathBuf]) -> Result<Target, String> {
     if !picked.is_absolute() {
         let eg = if cfg!(windows) { "D:\\Games\\Jello" } else { "/home/you/Games/Jello" };
-        return Err(format!("Pick a whole folder path, such as {eg}."));
+        return Err(t!("install.target.not_absolute", example = eg));
     }
     if picked.to_string_lossy().starts_with("\\\\") && !picked.to_string_lossy().starts_with("\\\\?\\") {
-        return Err("Jello can't live on a network drive. Pick a folder on this PC.".into());
+        return Err(t!("install.target.network").into());
     }
     if program_files.iter().any(|pf| starts_with_ci(picked, pf)) {
-        return Err("Program Files needs admin rights, so Jello couldn't update itself there. Pick another folder.".into());
+        return Err(t!("install.target.program_files").into());
     }
     let mut path = picked.to_path_buf();
     if path.is_file() {
-        return Err("That is a file. Pick a folder.".into());
+        return Err(t!("install.target.file").into());
     }
     // a folder with things in it (a drive, Documents, ...) gets a Jello folder inside, so Remove never touches what was there
     let drive_root = path.parent().is_none();
     if (path.is_dir() && !is_empty_dir(&path) && !is_jello_folder(&path)) || drive_root {
         path = path.join(SUBFOLDER);
         if path.is_file() || (path.is_dir() && !is_empty_dir(&path) && !is_jello_folder(&path)) {
-            return Err(format!("{} already has things in it. Pick an empty folder.", path.display()));
+            return Err(t!("install.target.not_empty", folder = path.display().to_string()));
         }
     }
     if let Some(cur) = current {
         if starts_with_ci(&path, cur) {
-            return Err("That is inside the Jello folder. Pick a folder outside it.".into());
+            return Err(t!("install.target.inside").into());
         }
         if starts_with_ci(cur, &path) {
-            return Err("That folder holds the Jello folder. Pick a new, empty folder.".into());
+            return Err(t!("install.target.holds").into());
         }
     }
     if is_jello_folder(&path) {
-        return Err("That folder already has Jello in it. Use “I already have a Jello folder” for it.".into());
+        return Err(t!("install.target.has_jello").into());
     }
     let warning = path
         .components()
         .any(|c| matches!(c, Component::Normal(n) if n.to_string_lossy().to_lowercase().starts_with("onedrive")))
-        .then(|| "This folder is in OneDrive. Minecraft's thousands of small files will sync too, which is slow. A folder outside OneDrive is better.".to_string());
+        .then(|| t!("install.target.onedrive").to_string());
     Ok(Target { path, warning })
 }
 
@@ -339,9 +341,9 @@ pub fn verify_copy(from: &Path, to: &Path, skip: &[&str]) -> io::Result<()> {
         if t.is_dir() {
             verify_copy(&e.path(), &dst, &[])?;
         } else if t.is_file() {
-            let (a, b) = (e.metadata()?.len(), fs::metadata(&dst).map(|m| m.len()).map_err(|_| io::Error::other(format!("{} was not copied", dst.display())))?);
+            let (a, b) = (e.metadata()?.len(), fs::metadata(&dst).map(|m| m.len()).map_err(|_| io::Error::other(t!("install.copy.missing", file = dst.display().to_string())))?);
             if a != b {
-                return Err(io::Error::other(format!("{} is {b} bytes, not {a}", dst.display())));
+                return Err(io::Error::other(t!("install.copy.size", file = dst.display().to_string(), size = b, expected = a)));
             }
         }
     }

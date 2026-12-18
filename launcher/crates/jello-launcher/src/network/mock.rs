@@ -4,6 +4,7 @@ use super::config::AccountCfg;
 use super::sync::Diff;
 use super::types::*;
 use super::{Choice, Cmd, Conflict, KindRow, Link, NetState, SyncView, UiEv, now_ms};
+use jello_core::t;
 use std::sync::mpsc;
 
 pub const ME: &str = "4a1f0000-0000-4000-8000-000000000001";
@@ -180,19 +181,19 @@ pub fn apply(s: &mut NetState, c: Cmd, events: &mpsc::Sender<UiEv>) {
             }
         }
         Cmd::Decline(id) => s.friends.incoming.retain(|r| r.id != id),
-        Cmd::AddFriend(name) => toast(&format!("Friend request sent to {}.", name.trim())),
+        Cmd::AddFriend(name) => toast(&t!("network.friend.sent", player = name.trim())),
         Cmd::RemoveFriend(uuid) => s.friends.friends.retain(|f| f.uuid != uuid),
         Cmd::Block(uuid) => {
             s.friends.friends.retain(|f| f.uuid != uuid);
-            toast("Blocked. They can't see you, invite you or message you.");
+            toast(t!("network.friend.blocked"));
         }
-        Cmd::Report { .. } => toast("Report sent. They are not told who sent it."),
+        Cmd::Report { .. } => toast(t!("network.friend.reported")),
         Cmd::Invite { uuid, profile } => {
             let Some(name) = name_of(s, &uuid) else { return };
             let p = s.party.get_or_insert_with(|| Party { id: "party-1".into(), leader: ME.into(), members: vec![member(ME.into(), "Nova_K", true)], profile: Some(profile), ..Party::default() });
             if !p.invites.iter().any(|i| i.to.uuid == uuid) && !p.members.iter().any(|m| m.uuid == uuid) {
                 p.invites.push(PartyInvite { party_id: p.id.clone(), to: UserRef { uuid, name: name.clone() }, ..PartyInvite::default() });
-                toast(&format!("Invited {name}."));
+                toast(t!("network.party.invite_sent"));
             }
         }
         Cmd::SetupParty { profile, server } => {
@@ -239,7 +240,7 @@ pub fn apply(s: &mut NetState, c: Cmd, events: &mpsc::Sender<UiEv>) {
                 r.synced_at = None;
                 r.needs_choice = false;
             }
-            toast("Your cloud data is deleted and sync is off.");
+            toast(t!("network.sync.deleted"));
         }
         Cmd::Export(_) => toast("Mock mode: nothing to download."),
         Cmd::Check(url) => {

@@ -57,7 +57,8 @@ public final class AiHudBars {
 
         @Override
         public boolean isVisible() {
-            return target() != null;
+            // the Trip strip says the same under the compass (the next turn, guide only), where this box would sit on it
+            return target() != null && !AiTripStrip.shows();
         }
 
         /** The point the arrow turns to: a few blocks ahead on the guide line, else the goal. */

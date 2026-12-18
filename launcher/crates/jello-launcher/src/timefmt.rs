@@ -1,4 +1,6 @@
-//! Small local-time helpers for run labels (no date/time crate): unix ms -> "Today 21:14".
+//! Small local-time helpers for run labels (no date/time crate): unix ms -> "Today 21:14". The words and the
+//! order of day and month come from the language files (`time.*`).
+use jello_core::t;
 use jello_ui::platform;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,6 +26,52 @@ fn parts(ms: i64) -> (i64, u32, u32, u32, u32) {
     (y, m, d, (rem / 3600) as u32, (rem % 3600 / 60) as u32)
 }
 
+/// "Dec", "Dez.", "12月".
+fn month_short(m: u32) -> &'static str {
+    match m {
+        1 => t!("time.month_short.1"),
+        2 => t!("time.month_short.2"),
+        3 => t!("time.month_short.3"),
+        4 => t!("time.month_short.4"),
+        5 => t!("time.month_short.5"),
+        6 => t!("time.month_short.6"),
+        7 => t!("time.month_short.7"),
+        8 => t!("time.month_short.8"),
+        9 => t!("time.month_short.9"),
+        10 => t!("time.month_short.10"),
+        11 => t!("time.month_short.11"),
+        _ => t!("time.month_short.12"),
+    }
+}
+
+/// "October", "Oktober", "10月" (on its own, as in "October 2026").
+fn month_name(m: u32) -> &'static str {
+    match m {
+        1 => t!("time.month.1"),
+        2 => t!("time.month.2"),
+        3 => t!("time.month.3"),
+        4 => t!("time.month.4"),
+        5 => t!("time.month.5"),
+        6 => t!("time.month.6"),
+        7 => t!("time.month.7"),
+        8 => t!("time.month.8"),
+        9 => t!("time.month.9"),
+        10 => t!("time.month.10"),
+        11 => t!("time.month.11"),
+        _ => t!("time.month.12"),
+    }
+}
+
+/// "Dec 11", "11. Dez.", "12月11日".
+fn short_date(m: u32, d: u32) -> String {
+    t!("time.date", month = month_short(m), day = d)
+}
+
+/// "Dec 17, 2026" (the language's order).
+pub fn date_year(m: u32, d: u32, y: i64) -> String {
+    t!("time.date_year", month = month_short(m), day = d, year = y)
+}
+
 /// Local calendar day number of a unix time in ms (for grouping and Today / Yesterday).
 pub fn day_number(ms: i64) -> i64 {
     (ms.div_euclid(1000) + platform::local_utc_offset_secs()).div_euclid(86400)
@@ -35,12 +83,9 @@ pub fn run_label(started_ms: i64, now: i64) -> String {
     let age = day_number(now) - day_number(started_ms);
     let hm = format!("{hh:02}:{mm:02}");
     match age {
-        0 => format!("Today {hm}"),
-        1 => format!("Yesterday {hm}"),
-        _ => {
-            const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            format!("{} {d} {hm}", MONTHS[(m - 1) as usize % 12])
-        }
+        0 => t!("time.today_at", time = hm),
+        1 => t!("time.yesterday_at", time = hm),
+        _ => t!("time.date_at", date = short_date(m, d), time = hm),
     }
 }
 
@@ -48,11 +93,11 @@ pub fn run_label(started_ms: i64, now: i64) -> String {
 pub fn ago(then_ms: i64, now: i64) -> String {
     let s = (now - then_ms).max(0) / 1000;
     match s {
-        0..60 => "just now".into(),
-        60..3600 => format!("{} min ago", s / 60),
-        3600..86400 => format!("{} h ago", s / 3600),
-        86400..172_800 => "yesterday".into(),
-        _ => format!("{} days ago", s / 86400),
+        0..60 => t!("time.ago.now").into(),
+        60..3600 => t!("time.ago.min", n = s / 60),
+        3600..86400 => t!("time.ago.h", n = s / 3600),
+        86400..172_800 => t!("time.ago.yesterday").into(),
+        _ => t!("time.ago.days", count = s / 86400),
     }
 }
 
@@ -89,20 +134,19 @@ pub fn iso_local(ms: i64) -> String {
 
 /// "October 2026".
 pub fn month_year(ms: i64) -> String {
-    const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     let (y, m, ..) = parts(ms);
-    format!("{} {y}", MONTHS[(m - 1) as usize % 12])
+    t!("time.month_year", month = month_name(m), year = y)
 }
 
 /// "13 s", "4 min", "1 h 1 min".
 pub fn duration(ms: i64) -> String {
     let s = (ms / 1000).max(0);
     if s < 60 {
-        format!("{s} s")
+        t!("time.duration.s", n = s)
     } else if s < 3600 {
-        format!("{} min", s / 60)
+        t!("time.duration.min", n = s / 60)
     } else {
-        format!("{} h {} min", s / 3600, s % 3600 / 60)
+        t!("time.duration.h_min", h = s / 3600, min = s % 3600 / 60)
     }
 }
 
@@ -110,13 +154,13 @@ pub fn duration(ms: i64) -> String {
 pub fn day_heading(ms: i64, now: i64) -> String {
     let age = day_number(now) - day_number(ms);
     match age {
-        i64::MIN..=0 => "TODAY".into(),
-        1 => "YESTERDAY".into(),
+        i64::MIN..=0 => t!("time.today").to_uppercase(),
+        1 => t!("time.yesterday").to_uppercase(),
         _ => {
-            const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
             let (y, m, d, _, _) = parts(ms);
             let (ny, ..) = parts(now);
-            if y == ny { format!("{} {d}", MONTHS[(m - 1) as usize % 12]) } else { format!("{} {d}, {y}", MONTHS[(m - 1) as usize % 12]) }
+            let date = if y == ny { short_date(m, d) } else { date_year(m, d, y) };
+            date.to_uppercase()
         }
     }
 }

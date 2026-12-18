@@ -98,7 +98,7 @@ public final class AiScreens {
         Minecraft.getInstance().gui.setScreen(new AiQueueScreen(parent));
     }
 
-    /** Settings at page {@code page} (0 Engine, 1 Movement, 2 Safety, 3 Mining rules, 4 Look and path, 5 Keys, 6 Server rules). */
+    /** Settings at page {@code page} (0 Engine, 1 Movement, 2 Safety, 3 Mining rules, 4 Look and path, 5 Elytra, 6 Keys, 7 Server rules). */
     public static void settings(Screen parent, int page) {
         Minecraft.getInstance().gui.setScreen(new AiSettingsScreen(parent, page));
     }
