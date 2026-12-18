@@ -14,6 +14,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -24,6 +25,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
@@ -124,6 +126,12 @@ public final class BuildScreen extends AiScreen {
     }
 
     // ---- Drawing -----------------------------------------------------------------------------------------------
+
+    /** Build a module has no Jello 5 version, so it keeps the Jello 6 look in both styles. */
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        JelloUi.jello6(() -> super.extractRenderState(graphics));
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {
