@@ -20,7 +20,7 @@ pub mod fmt;
 pub mod plural;
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -102,8 +102,8 @@ fn tables() -> &'static [Table] {
             let words = parse(words, tag);
             let en = &v[0].words;
             let present = en.keys().filter(|k| words.contains_key(*k)).count();
-            let reviewed: Vec<String> = serde_json::from_str::<Status>(status).map(|s| s.reviewed).unwrap_or_default();
-            let checked = reviewed.iter().filter(|k| en.contains_key(k.as_str()) && words.contains_key(k.as_str())).count();
+            let reviewed = serde_json::from_str::<Status>(status).map(|s| s.reviewed).unwrap_or_default();
+            let checked = still_reviewed(en, &words, &reviewed);
             let pct = |n: usize| ((n * 100) / total).min(100) as u8;
             v.push(Table { words, progress: Progress { translated: pct(present), reviewed: pct(checked) } });
         }
@@ -114,9 +114,22 @@ fn tables() -> &'static [Table] {
 /// `locales/status/<tag>.json`.
 #[derive(serde::Deserialize, serde::Serialize, Default)]
 pub struct Status {
-    /// Keys a native speaker has read and fixed where needed.
+    /// Keys a native speaker has read and fixed where needed, each with the [`english_hash`] of the English text it
+    /// was checked against. When the English changes the hash no longer matches, and the key is a draft again.
+    /// An empty hash marks a key just reviewed: `JELLO_I18N_WRITE=1` stamps the current hash in.
     #[serde(default)]
-    pub reviewed: Vec<String>,
+    pub reviewed: BTreeMap<String, String>,
+}
+
+/// A short hash of an English text for `status/<tag>.json`: FNV-1a, 32 bits, as 8 hex digits.
+pub fn english_hash(text: &str) -> String {
+    let h = text.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
+    format!("{h:08x}")
+}
+
+/// Reviewed keys that still count: the language has the key and its English is the text that was reviewed.
+fn still_reviewed(en: &HashMap<&str, &str>, words: &HashMap<&str, &str>, reviewed: &BTreeMap<String, String>) -> usize {
+    reviewed.iter().filter(|(k, h)| words.contains_key(k.as_str()) && en.get(k.as_str()).is_some_and(|e| english_hash(e) == **h)).count()
 }
 
 fn parse(json: &str, tag: &str) -> HashMap<&'static str, &'static str> {
@@ -372,6 +385,26 @@ mod tests {
 
     fn idx(tag: &str) -> Option<&'static str> {
         resolve(tag).map(|i| LANGUAGES[i].tag)
+    }
+
+    #[test]
+    fn a_review_goes_stale_when_the_english_changes() {
+        assert_eq!(english_hash(""), "811c9dc5");
+        assert_eq!(english_hash("Wear"), english_hash("Wear"));
+        assert_ne!(english_hash("Away"), english_hash("Offline"));
+        let words = HashMap::from([("party.member.away", "Abwesend"), ("skins.wear", "Tragen")]);
+        let reviewed = BTreeMap::from([
+            ("party.member.away".to_string(), english_hash("Away")),
+            ("skins.wear".to_string(), english_hash("Wear")),
+        ]);
+        let before = HashMap::from([("party.member.away", "Away"), ("skins.wear", "Wear")]);
+        assert_eq!(still_reviewed(&before, &words, &reviewed), 2);
+        // the English changed: that review counts as a draft again
+        let after = HashMap::from([("party.member.away", "Offline"), ("skins.wear", "Wear")]);
+        assert_eq!(still_reviewed(&after, &words, &reviewed), 1);
+        // a key just marked (no hash yet) and a key the language lacks don't count
+        let marked = BTreeMap::from([("skins.wear".to_string(), String::new()), ("skins.worn".to_string(), english_hash("Worn"))]);
+        assert_eq!(still_reviewed(&HashMap::from([("skins.wear", "Wear"), ("skins.worn", "Worn")]), &words, &marked), 0);
     }
 
     #[test]

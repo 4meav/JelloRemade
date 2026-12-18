@@ -4,7 +4,7 @@
 //! - `en.json` has no key the code doesn't use;
 //! - every other language only has keys `en.json` has (plus the plural forms its language needs), the same
 //!   `{{placeholders}}`, every plural form its language needs, and no empty text;
-//! - `status/<tag>.json` only lists keys that exist;
+//! - `status/<tag>.json` only lists keys that exist, each stamped with a hash of its English text;
 //! - every file is sorted and formatted as `JELLO_I18N_WRITE=1` writes it.
 //!
 //! `JELLO_I18N_WRITE=1 cargo test -p jello-core --test i18n_files` rewrites the files: sorted, unused English keys
@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use jello_core::i18n::plural::{self, Category};
-use jello_core::i18n::{LANGUAGES, Status, placeholders};
+use jello_core::i18n::{LANGUAGES, Status, english_hash, placeholders};
 
 /// Keys the code builds at run time rather than writing them out.
 const DYNAMIC: &[&str] = &["language.name."];
@@ -221,17 +221,31 @@ fn language_files_match_the_code_and_each_other() {
         let sfile = dir.join("status").join(format!("{}.json", lang.tag));
         let raw = std::fs::read_to_string(&sfile).unwrap_or_else(|e| panic!("{}: {e}", sfile.display()));
         let mut status: Status = serde_json::from_str(&raw).unwrap_or_else(|e| panic!("{}: {e}", sfile.display()));
-        let known = |k: &String| en.contains_key(k) || split_plural(k).is_some_and(|(b, _)| en_plural.contains_key(b));
-        let stale: Vec<String> = status.reviewed.iter().filter(|k| !known(k)).cloned().collect();
-        status.reviewed.retain(|k| !write || known(k));
-        status.reviewed.sort();
-        status.reviewed.dedup();
+        // the English a reviewed key was checked against: its own text, or every English form of a plural
+        let english_of = |k: &str| -> Option<String> {
+            if let Some(t) = en.get(k) {
+                return Some(t.clone());
+            }
+            let (b, _) = split_plural(k)?;
+            Some(en_plural.get(b)?.iter().map(|s| en[&format!("{b}{s}")].clone()).collect::<Vec<_>>().join("\n"))
+        };
+        let stale: Vec<String> = status.reviewed.keys().filter(|k| english_of(k).is_none()).cloned().collect();
+        let unstamped: Vec<String> = status.reviewed.iter().filter(|(k, h)| h.is_empty() && english_of(k).is_some()).map(|(k, _)| k.clone()).collect();
+        if write {
+            status.reviewed.retain(|k, _| english_of(k).is_some());
+            for k in &unstamped {
+                status.reviewed.insert(k.clone(), english_hash(&english_of(k).unwrap()));
+            }
+        }
         let stext = pretty(&status);
         if write {
             std::fs::write(&sfile, &stext).unwrap();
         } else {
             for k in &stale {
                 problems.push(format!("status/{}.json: {k} is not in en.json", lang.tag));
+            }
+            for k in &unstamped {
+                problems.push(format!("status/{}.json: {k} has no hash yet (JELLO_I18N_WRITE=1 stamps it)", lang.tag));
             }
             if raw.replace("\r\n", "\n") != stext {
                 problems.push(format!("status/{}.json: not sorted / formatted (JELLO_I18N_WRITE=1 fixes it)", lang.tag));
