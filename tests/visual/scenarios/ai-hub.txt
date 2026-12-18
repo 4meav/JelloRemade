@@ -1,0 +1,52 @@
+# Jello AI Hub (beta 5, boards 01 to 06 and 15) on the dev harness's fake engine, Jello 6 then Jello 5 style.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-hub.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+sleep-real 9000
+ai fake idle
+ai open hub
+frames 40
+capture ai_hub_idle_j6
+ai fake goto
+frames 30
+capture ai_hub_goto_j6
+ai fake mining
+frames 30
+capture ai_hub_mining_j6
+ai fake safety
+frames 30
+capture ai_hub_safety_j6
+ai fake stuck
+frames 30
+capture ai_hub_stuck_j6
+ai fake done
+frames 30
+capture ai_hub_done_j6
+ai fake guide
+frames 30
+capture ai_hub_guide_j6
+ui6 style 5
+ai fake idle
+frames 40
+capture ai_hub_idle_j5
+ai fake goto
+frames 30
+capture ai_hub_goto_j5
+ai fake mining
+frames 30
+capture ai_hub_mining_j5
+ai fake safety
+frames 30
+capture ai_hub_safety_j5
+ai fake stuck
+frames 30
+capture ai_hub_stuck_j5
+ai fake done
+frames 30
+capture ai_hub_done_j5
+quit
