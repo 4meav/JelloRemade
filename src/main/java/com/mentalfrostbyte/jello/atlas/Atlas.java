@@ -58,6 +58,8 @@ public final class Atlas {
     private int ticks;
     /** Screenshot scenarios take their own snapshots. */
     private boolean holdSnapshots;
+    /** Screenshot scenarios stop sampling to compare the map before and after a move. */
+    private volatile boolean holdSampling;
     /** True while "Clear this map" removes the folder; no store is opened meanwhile. */
     private volatile boolean clearing;
     private @Nullable List<BlockPos> places;
@@ -293,6 +295,10 @@ public final class Atlas {
         this.holdSnapshots = true;
     }
 
+    public void holdSampling(boolean hold) {
+        this.holdSampling = hold;
+    }
+
     /** The in-game day, counting from 1. */
     public static int day(ClientLevel level) {
         return (int) (level.getDefaultClockTime() / 24000L) + 1;
@@ -323,6 +329,9 @@ public final class Atlas {
     }
 
     private void sample(Minecraft mc, ClientLevel level) {
+        if (this.holdSampling) {
+            return;
+        }
         String dimension = RouteSession.dimensionId(level.dimension());
         if (!dimension.equals(this.sampledDimension)) {
             this.sampledDimension = dimension;

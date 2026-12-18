@@ -31,6 +31,7 @@ final class StorageDev {
     /** A marker write: null when none is queued, then false until the writer reaches it. */
     private static volatile @org.jspecify.annotations.Nullable Boolean flushed;
     private static long waitSince;
+    private static java.util.Map<String, Long> before = java.util.Map.of();
 
     private StorageDev() {
     }
@@ -97,10 +98,36 @@ final class StorageDev {
                         store != null && store.converting());
                 waitSince = 0;
             }
+            case "hold-sampling" -> atlas.holdSampling(a[2].equals("on"));
+            case "checksum" -> {
+                // checksum before|after: every chunk of the map (caves too); "after" logs how many differ from "before"
+                TerrainStore store = atlas.store();
+                if (store == null || busy) {
+                    return store == null;
+                }
+                store.save();
+                busy = true;
+                String label = a[2];
+                IoScheduler.write(() -> {
+                    try {
+                        java.util.Map<String, Long> sums = checksums(store);
+                        if (label.equals("before")) {
+                            before = sums;
+                        } else {
+                            compare(before, sums);
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        LogManager.getLogger("Jello").warn("Atlas dev: checksum failed", e);
+                    } finally {
+                        busy = false;
+                    }
+                });
+            }
             case "fake-world" -> fakeWorld(atlas, a[2], a[3].replace('_', ' '), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
             case "worlds" -> StorageView.of(screen(mc)).showWorlds();
             case "sheet" -> {
-                return StorageView.of(screen(mc)).showSheet(a[2], a.length > 3 ? a[3] : null);
+                // sheet clear <folder>: the approved Clear-map sheet (board 02)
+                return StorageView.of(screen(mc)).showClearSheet(a[3]);
             }
             default -> throw new UnsupportedOperationException("atlas storage " + a[1]);
         }
@@ -172,6 +199,71 @@ final class StorageDev {
         }
         Files.write(store.dir().resolve("biomes.txt"), names, StandardCharsets.UTF_8);
         LogManager.getLogger("Jello").info("[atlas] storage make-old: {} old region files in {}", regions, dims);
+    }
+
+    /** dimension/x/z → CRC32 of the chunk as beta 4 wrote it, with its biomes as names (ids differ between stores). */
+    private static java.util.Map<String, Long> checksums(TerrainStore store) throws IOException {
+        java.util.Map<String, Long> out = new java.util.TreeMap<>();
+        try (DirectoryStream<Path> folders = Files.newDirectoryStream(store.dir(), Files::isDirectory)) {
+            for (Path folder : folders) {
+                String id = folder.getFileName().toString();
+                int[] b = store.bounds(id);
+                if (b == null) {
+                    continue;
+                }
+                for (int cx = b[0]; cx <= b[2]; cx++) {
+                    for (int cz = b[1]; cz <= b[3]; cz++) {
+                        if (!store.has(id, cx, cz)) {
+                            continue;
+                        }
+                        ChunkData c = store.chunkWithSlices(id, cx, cz);
+                        if (c == null) {
+                            continue;
+                        }
+                        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                        DataOutputStream data = new DataOutputStream(bytes);
+                        c.write(data);
+                        for (short biome : c.biome) {
+                            data.writeUTF(store.biomeName(biome));
+                        }
+                        data.flush();
+                        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                        crc.update(bytes.toByteArray());
+                        out.put(id + "/" + cx + "/" + cz, crc.getValue());
+                    }
+                }
+            }
+        }
+        LogManager.getLogger("Jello").info("[atlas] storage checksum: {} chunks", out.size());
+        return out;
+    }
+
+    private static void compare(java.util.Map<String, Long> was, java.util.Map<String, Long> now) {
+        int same = 0;
+        int differ = 0;
+        int missing = 0;
+        List<String> examples = new ArrayList<>();
+        for (java.util.Map.Entry<String, Long> e : was.entrySet()) {
+            Long other = now.get(e.getKey());
+            if (other == null) {
+                missing++;
+            } else if (other.equals(e.getValue())) {
+                same++;
+            } else {
+                differ++;
+                if (examples.size() < 8) {
+                    examples.add(e.getKey());
+                }
+            }
+        }
+        int extra = 0;
+        for (String key : now.keySet()) {
+            if (!was.containsKey(key)) {
+                extra++;
+            }
+        }
+        LogManager.getLogger("Jello").info("[atlas] storage compare: {} same, {} differ, {} missing, {} new{}", same, differ,
+                missing, extra, examples.isEmpty() ? "" : " e.g. " + examples);
     }
 
     /** Beta 4's region file: a presence bitmap, then every chunk in one deflate stream. */

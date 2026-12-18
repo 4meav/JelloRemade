@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.atlas.data.store.IoScheduler;
 import com.mentalfrostbyte.jello.atlas.data.store.StoreStats;
 import com.mentalfrostbyte.jello.atlas.data.store.WorldMaps;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
@@ -251,7 +252,7 @@ final class StorageView extends View {
             this.item(p, x, row, w, oldColor(), true, JelloText.t("atlas.storage.old", "Old map files"), sub, size(s.old()));
             if (oldGoing) {
                 this.screen.widgets.button(p, "st-remove-old", x + 36, row + 37, 24, null,
-                        JelloText.t("atlas.storage.removeNow", "Remove now"), ButtonKind.SECONDARY, () -> this.ask(this.removeOldSheet(s)));
+                        JelloText.t("atlas.storage.removeNow", "Remove now"), ButtonKind.SECONDARY, this::removeOldFiles);
                 row += 30;
             }
             row += ROW;
@@ -262,7 +263,7 @@ final class StorageView extends View {
         AtlasSettings settings = this.screen.atlas.settings();
         String[] labels = {JelloText.t("atlas.storage.everywhere", "Everywhere"), JelloText.t("atlas.storage.near", "Near my places"),
                 JelloText.t("atlas.storage.off", "Off")};
-        this.screen.widgets.segmented(p, "st-caves", x + 20, row + 34, w - 40, 30, labels, settings.caves.ordinal(),
+        this.choice(p, x + 20, row + 34, w - 40, 30, labels, settings.caves.ordinal(),
                 index -> this.chooseCaves(AtlasSettings.Caves.values()[index], s));
         String about = switch (settings.caves) {
             case EVERYWHERE -> JelloText.t("atlas.storage.aboutEverywhere",
@@ -279,8 +280,8 @@ final class StorageView extends View {
         float buttons = line + 6;
         float forgetW = this.screen.widgets.button(p, "st-forget", x + 20, buttons, 26, null,
                 JelloText.t("atlas.storage.forgetCaves", "Forget caves"), ButtonKind.SECONDARY, () -> {
-                    if (s.caves() > 0) {
-                        this.ask(this.forgetSheet(s, false));
+                    if (s.caves() > 0 && this.sheet == null) {
+                        this.forgetCaves();
                     }
                 });
         String clear = JelloText.t("atlas.storage.clearMap", "Clear this map…");
@@ -293,6 +294,85 @@ final class StorageView extends View {
                 });
 
         SideParts.footer(this.screen, p, x, y, w, h, true, () -> this.screen.show(AtlasScreen.Board.HOME));
+    }
+
+    /** A segmented choice whose segments are as wide as their labels. */
+    private void choice(Paint p, float x, float y, float w, float h, String[] labels, int selected, java.util.function.IntConsumer pick) {
+        float[] widths = new float[labels.length];
+        float text = 0;
+        for (int i = 0; i < labels.length; i++) {
+            widths[i] = p.textWidth(labels[i], 13, Paint.Weight.LIGHT);
+            text += widths[i];
+        }
+        if (!JelloUi.isUi6()) {
+            this.choiceJello5(p, x, y, w, h, labels, widths, text, selected, pick);
+            return;
+        }
+        float extra = (w - 6 - text) / labels.length;
+        p.round(x, y, w, h, h / 2, Style.wash(0.06F));
+        float at = x + 3;
+        for (int i = 0; i < labels.length; i++) {
+            float sw = widths[i] + extra;
+            String id = "st-caves:" + i;
+            boolean on = i == selected;
+            if (on) {
+                p.shadow(at, y + 3, sw, h - 6, (h - 6) / 2, Style.Elevation.KNOB);
+                p.round(at, y + 3, sw, h - 6, (h - 6) / 2, Style.card());
+            } else if (this.screen.hits.hover(id)) {
+                p.round(at, y + 3, sw, h - 6, (h - 6) / 2, Style.wash(0.05F));
+            }
+            p.mid(labels[i], at + sw / 2, y + h / 2, 13, on ? Style.ink() : Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+            int index = i;
+            this.screen.hits.add(id, at, y, sw, h).click(() -> {
+                if (index != selected) {
+                    pick.accept(index);
+                }
+            });
+            at += sw;
+        }
+    }
+
+    private void choiceJello5(Paint p, float x, float y, float w, float h, String[] labels, float[] widths, float text, int selected,
+                              java.util.function.IntConsumer pick) {
+        float extra = (w - text) / labels.length;
+        float r = 5;
+        p.round(x, y, w, h, r, 0, 1, Style.divider());
+        float at = x;
+        for (int i = 0; i < labels.length; i++) {
+            float sw = widths[i] + extra;
+            String id = "st-caves:" + i;
+            boolean on = i == selected;
+            if (on) {
+                p.push();
+                p.clip(at, y, sw, h);
+                p.round(x, y, w, h, r, Style.accent());
+                p.pop();
+            } else if (this.screen.hits.hover(id)) {
+                p.rect(at, y, sw, h, Style.wash(0.04F));
+            }
+            if (i > 0) {
+                p.rect(at, y, 1, h, Style.divider());
+            }
+            p.mid(labels[i], at + sw / 2, y + h / 2, 13, on ? Style.onAccent() : Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+            int index = i;
+            this.screen.hits.add(id, at, y, sw, h).click(() -> {
+                if (index != selected) {
+                    pick.accept(index);
+                }
+            });
+            at += sw;
+        }
+    }
+
+    /** The Jello 5 look's check circle, centred on ({@code cx}, {@code cy}). */
+    private void check(Paint p, String id, float cx, float cy, boolean on, Runnable flip) {
+        if (on) {
+            p.circle(cx, cy, 11, Style.accent());
+            p.icon("check", cx - 7, cy - 7, 14, Style.onAccent(), 2.4F);
+        } else {
+            p.ring(cx, cy, 10.5F, 1.5F, this.screen.hits.hover(id) ? Style.ink2() : Style.ink3());
+        }
+        this.screen.hits.add(id, cx - 14, cy - 14, 28, 28).click(flip);
     }
 
     private String timelineSub() {
@@ -322,7 +402,8 @@ final class StorageView extends View {
             this.hatch(p, dx, dy, dot, dot, 3);
         }
         p.mid(name, x + 38, row + 14, 13, Style.ink(), Paint.Weight.LIGHT);
-        p.mid(p.fit(sub, 10.5F, Paint.Weight.LIGHT, w - 38 - 70), x + 38, row + 30, 10.5F, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(p.fit(sub, 10.5F, Paint.Weight.LIGHT, w - 38 - (hatched ? 20 : 70)), x + 38, row + 30, 10.5F, Style.ink3(),
+                Paint.Weight.LIGHT);
         p.mid(size, x + w - 20, row + (hatched ? 14 : 22), 13, Style.ink(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
     }
 
@@ -366,12 +447,11 @@ final class StorageView extends View {
             return;
         }
         AtlasSettings settings = this.screen.atlas.settings();
-        if (caves == AtlasSettings.Caves.OFF && s.caves() > 0) {
-            this.ask(this.forgetSheet(s, true));
-            return;
-        }
         settings.caves = caves;
         this.screen.atlas.saveSettings();
+        if (caves == AtlasSettings.Caves.OFF && s.caves() > 0) {
+            this.forgetCaves(); // "Off frees …" (board 01)
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ all worlds
@@ -441,10 +521,15 @@ final class StorageView extends View {
         p.mid(JelloText.t("atlas.storage.notice", "Tell me when maps pass 1 GB"), x + 20, sy + 22, 13, Style.ink(), Paint.Weight.LIGHT);
         p.mid(JelloText.t("atlas.storage.noticeSub", "A notice only. Jello never removes a map by itself."), x + 20, sy + 38, 10.5F,
                 Style.ink3(), Paint.Weight.LIGHT);
-        this.screen.widgets.toggle(p, "st-notice", x + w - 20, sy + 29, settings.sizeNotice, () -> {
+        Runnable flip = () -> {
             settings.sizeNotice = !settings.sizeNotice;
             this.screen.atlas.saveSettings();
-        });
+        };
+        if (JelloUi.isUi6()) {
+            this.screen.widgets.toggle(p, "st-notice", x + w - 20, sy + 29, settings.sizeNotice, flip);
+        } else {
+            this.check(p, "st-notice", x + w - 31, sy + 29, settings.sizeNotice, flip);
+        }
         String folder = JelloText.t("atlas.storage.openFolder", "Open the Atlas folder");
         boolean hover = this.screen.hits.hover("st-folder");
         float fw = p.mid(folder, x + 20, sy + 70, 12, hover ? Style.accent() : Style.accentText(), Paint.Weight.LIGHT);
@@ -507,38 +592,24 @@ final class StorageView extends View {
         });
     }
 
-    private Sheet forgetSheet(StoreStats s, boolean turnOff) {
-        String body = turnOff
-                ? JelloText.t("atlas.storage.offBody", "Frees {0}: the caves kept so far. The slice view then shows only the surface.", size(s.caves()))
-                : JelloText.t("atlas.storage.forgetBody", "Frees {0}: the caves kept so far. New caves are kept as you explore.", size(s.caves()));
-        return new Sheet(turnOff ? JelloText.t("atlas.storage.offTitle", "Turn caves off?")
-                : JelloText.t("atlas.storage.forgetTitle", "Forget the caves?"), body,
-                JelloText.t("atlas.storage.forgetKeeps", "The map, waypoints and timeline stay."),
-                turnOff ? JelloText.t("atlas.storage.offConfirm", "Turn off") : JelloText.t("atlas.storage.forgetConfirm", "Forget caves"), () -> {
-            if (turnOff) {
-                this.screen.atlas.settings().caves = AtlasSettings.Caves.OFF;
-                this.screen.atlas.saveSettings();
-            }
-            TerrainStore store = this.screen.store();
-            if (store != null) {
-                store.forgetCaves();
-                store.refreshStats();
-            }
-            this.statsAt = 0;
-        });
+    /** Forget caves (board 01: acts at once; a confirmation waits for board 03's approval). */
+    private void forgetCaves() {
+        TerrainStore store = this.screen.store();
+        if (store != null) {
+            store.forgetCaves();
+            store.refreshStats();
+        }
+        this.statsAt = 0;
     }
 
-    private Sheet removeOldSheet(StoreStats s) {
-        return new Sheet(JelloText.t("atlas.storage.oldTitle", "Remove the old map files?"),
-                JelloText.t("atlas.storage.oldBody", "Frees {0}: the backup from before beta 5. An older Jello can't read this map then.", size(s.old())),
-                JelloText.t("atlas.storage.oldKeeps", "The map, caves and timeline stay."),
-                JelloText.t("atlas.storage.oldConfirm", "Remove"), () -> {
-            TerrainStore store = this.screen.store();
-            if (store != null) {
-                store.removeOldFilesNow();
-            }
-            this.statsAt = 0;
-        });
+    /** Remove now (board 01: acts at once; a confirmation waits for board 03's approval). */
+    private void removeOldFiles() {
+        TerrainStore store = this.screen.store();
+        if (store != null) {
+            store.removeOldFilesNow();
+            store.refreshStats();
+        }
+        this.statsAt = 0;
     }
 
     // ------------------------------------------------------------------------------------------------ dev
@@ -550,22 +621,15 @@ final class StorageView extends View {
         this.listWorlds();
     }
 
-    /** A sheet: {@code clear <folder>}, {@code forget} or {@code old} (screenshot scenarios). False until the list is read. */
-    boolean showSheet(String kind, @Nullable String folder) {
-        StoreStats s = this.stats();
-        switch (kind) {
-            case "forget" -> this.ask(this.forgetSheet(s, false));
-            case "old" -> this.ask(this.removeOldSheet(s));
-            default -> {
-                if (!this.listed) {
-                    return false;
-                }
-                for (WorldMaps.Entry entry : this.worlds) {
-                    if (entry.dir().getFileName().toString().equals(folder)) {
-                        this.chosen = entry.dir();
-                        this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), entry.snapshots(), entry.dir()));
-                    }
-                }
+    /** The Clear-map sheet for the world in {@code folder} (screenshot scenarios). False until the list is read. */
+    boolean showClearSheet(String folder) {
+        if (!this.listed) {
+            return false;
+        }
+        for (WorldMaps.Entry entry : this.worlds) {
+            if (entry.dir().getFileName().toString().equals(folder)) {
+                this.chosen = entry.dir();
+                this.ask(this.clearSheet(entry.name(), entry.bytes(), entry.km2(), entry.snapshots(), entry.dir()));
             }
         }
         return true;
@@ -577,6 +641,7 @@ final class StorageView extends View {
     void pane(Paint p, float x, float y, float w, float h) {
         MapPane.Options options = new MapPane.Options();
         options.buttons = false;
+        options.coords = false;
         options.interactive = this.sheet == null;
         this.screen.map.draw(p, x, y, w, h, options);
         this.screen.home().savedPill(p, x + 16, y + 16);

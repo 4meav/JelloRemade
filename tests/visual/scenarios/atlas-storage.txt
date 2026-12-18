@@ -43,7 +43,11 @@ cmd /fill -4 72 24 0 82 28 stone_bricks
 sleep-real 4000
 atlas snapshot 41
 atlas snapshot-wait
-# the map from one place, before the move
+# the map from one place, before the move (no sampling until the after shot: the comparison is of the move alone)
+atlas storage hold-sampling on
+sleep-real 1000
+atlas storage checksum before
+atlas storage wait
 atlas open home
 run 1500
 atlas wait
@@ -59,6 +63,8 @@ atlas close
 atlas storage make-old
 atlas storage reopen old-only
 atlas storage wait
+atlas storage checksum after
+atlas storage wait
 atlas open home
 run 1500
 atlas wait
@@ -70,6 +76,7 @@ run 800
 frames 3
 capture atlas-convert-after
 atlas close
+atlas storage hold-sampling off
 # other worlds' maps for the list
 atlas storage fake-world server_smp.example.net Example_SMP 6 1
 atlas storage fake-world local_Old_Survival Old_Survival 3 21
@@ -86,10 +93,6 @@ atlas wait
 run 800
 frames 3
 capture atlas-storage
-atlas storage sheet forget
-run 600
-frames 3
-capture atlas-storage-forget
 atlas board home
 atlas board storage
 atlas storage worlds
