@@ -1145,6 +1145,6 @@ public class OrbitHubScreen extends NetScreen {
 
     private void openWardrobe() {
         NetworkEntry.reopenHubAfter(this.page);
-        UxScreens.open(WardrobeScreen::new);
+        WardrobeScreen.open();
     }
 }

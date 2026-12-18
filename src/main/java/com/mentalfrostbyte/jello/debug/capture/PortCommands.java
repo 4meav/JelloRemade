@@ -157,7 +157,13 @@ final class PortCommands {
                 ProfileManager profiles = ProfileManager.current();
                 profiles.duplicateConfig(profiles.getCurrentConfig());
             }
-            case "screen" -> SigmaScreenHost.open(screen(arg));
+            case "screen" -> {
+                if (arg.equals("wardrobe")) {
+                    WardrobeScreen.open();
+                } else {
+                    SigmaScreenHost.open(screen(arg));
+                }
+            }
             case "servers" -> servers(arg);
             case "rules" -> com.mentalfrostbyte.jello.network.ServerLocks.devJoin(arg.equals("off") ? null : arg);
             case "serverrules" -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(
@@ -447,7 +453,6 @@ final class PortCommands {
             case "stats" -> new StatsScreen();
             case "screenshots" -> new ScreenshotsScreen();
             case "quickplay" -> new QuickplayScreen();
-            case "wardrobe" -> new WardrobeScreen();
             case "emotes" -> new EmoteWheelScreen();
             case "placeholder" -> new PlaceholderScreen("Jello Maps");
             default -> throw new UnsupportedOperationException("screen " + name);

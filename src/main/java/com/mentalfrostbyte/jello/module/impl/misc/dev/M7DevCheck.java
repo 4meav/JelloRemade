@@ -678,8 +678,7 @@ public final class M7DevCheck {
 	}
 
 	private static @Nullable com.mentalfrostbyte.jello.cosmetics.WardrobeScreen wardrobe() {
-		com.mentalfrostbyte.jello.gui.host.SigmaScreenHost host = com.mentalfrostbyte.jello.gui.host.SigmaScreenHost.current();
-		return host != null && host.getRoot() instanceof com.mentalfrostbyte.jello.cosmetics.WardrobeScreen screen ? screen : null;
+		return Minecraft.getInstance().gui.screen() instanceof com.mentalfrostbyte.jello.cosmetics.WardrobeScreen screen ? screen : null;
 	}
 
 	private static @Nullable com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen wheel() {
