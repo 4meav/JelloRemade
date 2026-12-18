@@ -96,6 +96,7 @@ public final class FallbackPathing implements PathingBackend {
     }
 
     /** Why auto-walk stopped short ("Drop ahead"), for the status message; null when it did not. */
+    @Override
     public @Nullable String stopReason() {
         return this.stopReason;
     }

@@ -33,10 +33,13 @@ public interface PathingService {
 		Unavailable.installed = service;
 	}
 
-	/** True when Baritone is loaded and usable (probe passed, no {@code baritone-meteor} conflict). */
+	/**
+	 * True when the service can move the player (CR-1): Jello AI is built in, so this no longer means "Baritone is
+	 * there". False in guide mode (Jello Legit where the server's rules ban bots, or no engine).
+	 */
 	boolean isAvailable();
 
-	/** "Baritone 1.20.0" or "Guide", for the Hub header. */
+	/** The engine of the current job, else the one a goto would use: "Jello AI 1.0", "Baritone 1.20.0" or "Guide" (CR-1). */
 	String backendName();
 
 	/** One line for the user when {@link #isAvailable()} is false; null when available. */
@@ -47,10 +50,13 @@ public interface PathingService {
 
 	GotoHandle goTo(BlockPos pos, ResourceKey<Level> dimension, GotoOptions options);
 
-	/** The nearest block of this type (Baritone GetToBlockProcess); refused without Baritone. */
+	/** The nearest block of this type (Jello AI, or Baritone's GetToBlockProcess); refused in guide mode (CR-1). */
 	GotoHandle goToBlock(Block block, GotoOptions options);
 
-	/** Mines {@code blocks} until {@code quantity} items are gained, 0 meaning forever. False if it cannot. */
+	/**
+	 * Mines {@code blocks} until {@code quantity} items are gained, 0 meaning forever. False if it cannot. Jello AI mines
+	 * the nearest known ones (Jello Legit: the ones the player has seen) (CR-1).
+	 */
 	boolean mine(List<Block> blocks, int quantity);
 
 	/** Follows entities matching {@code target}. False if it cannot. */
@@ -59,7 +65,7 @@ public interface PathingService {
 	/** Explores outward from the player. False if it cannot. */
 	boolean explore();
 
-	/** Harvests and replants crops within {@code range} blocks. False if it cannot. */
+	/** Harvests and replants crops within {@code range} blocks. False if it cannot: farming needs the Baritone add-on (CR-1). */
 	boolean farm(int range);
 
 	/** Clears every block between the corners, inclusive (M7 Excavator; Baritone BuilderProcess.clearArea). CR-W1-3. */
@@ -82,7 +88,11 @@ public interface PathingService {
 
 	boolean isPaused();
 
-	/** Runs a Baritone console command without its prefix, e.g. "goto 100 64 200" (D's {@code .b}). Output goes to chat. CR-W1-3. */
+	/**
+	 * Runs a console command without its prefix, e.g. "goto 100 64 200" (D's {@code .b}). Output goes to chat. CR-W1-3.
+	 * CR-1: Jello AI's words ({@code goto, mine, tunnel, follow, explore, area, stop} and the rest of {@code .ai}) go to
+	 * Jello AI unless Baritone is the chosen engine; other commands go to Baritone when it is installed.
+	 */
 	default boolean executeCommand(String command) {
 		return false;
 	}
@@ -130,7 +140,7 @@ public interface PathingService {
 
 	void removeListener(PathListener listener);
 
-	/** Baritone's settings, wrapped; null when unavailable. */
+	/** Baritone's settings, wrapped, when Baritone is installed; null otherwise. Jello AI's are in {@code JelloAi.settings()} (CR-1). */
 	@Nullable PathingSettings settings();
 }
 

@@ -40,13 +40,20 @@ import com.mentalfrostbyte.jello.ai.world.SeenMap;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Creeper;
@@ -63,6 +70,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -99,6 +107,8 @@ public final class JelloAiEngine implements JelloAi {
     private final Eater eater = new Eater();
     private final McProbe live = new McProbe();
     private final Set<String> acknowledgedThisSession = new HashSet<>();
+    private final AiGrammar grammar = new AiGrammar(new GrammarWorld());
+    private Consumer<String> chat = JelloAiEngine::chatLine;
 
     private long ticks;
     private long nextId = 1;
@@ -163,6 +173,17 @@ public final class JelloAiEngine implements JelloAi {
     // =================================================================================================================
     // Client tick
     // =================================================================================================================
+
+    /** Out of a world: ends a running job ("Left the world") and lets go of the preview, once. */
+    public void tickWithoutPlayer() {
+        if (this.job != null || this.previewJob != null || !this.queue.isEmpty()) {
+            this.cancelPreviewJob();
+            this.previewSpec = null;
+            this.previewRoute = RouteView.NONE;
+            this.queue.clear();
+            this.tick();
+        }
+    }
 
     public void tick() {
         this.ticks++;
@@ -673,6 +694,14 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /**
+     * Ends the running job only (the pathing service's cancel): the queue stays and nothing from it starts. {@code arrived}:
+     * the goto it ran for got there first, so the job counts as done.
+     */
+    public void stopJob(boolean arrived) {
+        this.finish(arrived ? JobRecord.Outcome.DONE : JobRecord.Outcome.STOPPED, null, false);
+    }
+
     @Override
     public void skipToNext() {
         if (this.job == null) {
@@ -1140,14 +1169,139 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /** Runs a {@code .ai} line (board 27); replies go to chat. */
     @Override
     public boolean execute(String line) {
-        return false;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            this.chat.accept(JelloText.t("ai.end.notInWorld", "Not in a world"));
+            return false;
+        }
+        return AiChat.run(this, this.grammar, line, player.getBlockY(), this.chat);
     }
 
     @Override
     public List<String> complete(String partial) {
-        return List.of();
+        return Minecraft.getInstance().player == null ? List.of() : this.grammar.complete(partial);
+    }
+
+    /** Where {@code .ai} replies go; chat by default. */
+    public void setChat(Consumer<String> chat) {
+        this.chat = Objects.requireNonNull(chat);
+    }
+
+    private static void chatLine(String text) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui == null || mc.level == null) {
+            return;
+        }
+        MinecraftUtil.addChatMessage(Component.literal("[" + NAME + "] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
+    }
+
+    /** What the grammar reads from the game. */
+    private final class GrammarWorld implements AiGrammar.World {
+        @Override
+        public List<AiGrammar.Place> places() {
+            List<AiGrammar.Place> out = new ArrayList<>();
+            for (Waypoint w : WaypointStore.current().all()) {
+                if (w.type() == Waypoint.Type.DEATH || w.type() == Waypoint.Type.PORTAL) {
+                    continue;
+                }
+                out.add(new AiGrammar.Place(w.name(), w.pos(), w.dim(), w.yKnown(), isHome(w)));
+            }
+            return out;
+        }
+
+        @Override
+        public BlockPos feet() {
+            LocalPlayer player = Minecraft.getInstance().player;
+            return player == null ? BlockPos.ZERO : player.blockPosition();
+        }
+
+        @Override
+        public ResourceKey<Level> dimension() {
+            return JelloAiEngine.this.dimension();
+        }
+
+        @Override
+        public List<String> players() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) {
+                return List.of();
+            }
+            List<String> out = new ArrayList<>();
+            for (var p : mc.level.players()) {
+                if (p != mc.player) {
+                    out.add(p.getGameProfile().name());
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public List<String> mobs() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null) {
+                return List.of();
+            }
+            Set<String> out = new java.util.TreeSet<>();
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.Mob && e.distanceToSqr(mc.player) < 64 * 64) {
+                    out.add(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath());
+                }
+            }
+            return List.copyOf(out);
+        }
+
+        @Override
+        public boolean isBlock(String id) {
+            return KnownBlocks.block(id) != null;
+        }
+
+        @Override
+        public boolean isEntity(String id) {
+            Identifier key = Identifier.tryParse(id);
+            return key != null && BuiltInRegistries.ENTITY_TYPE.containsKey(key);
+        }
+
+        @Override
+        public @Nullable BlockPos look() {
+            LookTarget target = JelloAiEngine.this.lookTarget(128);
+            return target == null ? null : target.block();
+        }
+
+        @Override
+        public JobSpec.@Nullable Area selection() {
+            return JelloAiEngine.this.previewSpec instanceof JobSpec.Area area ? area : null;
+        }
+
+        @Override
+        public AiSettings settings() {
+            return JelloAiEngine.this.settings;
+        }
+    }
+
+    /** The home place: one with the home icon, else one called "home". */
+    static boolean isHome(Waypoint w) {
+        return WaypointIcons.HOME.equals(w.icon()) || w.name().equalsIgnoreCase("home");
+    }
+
+    /** The home place in {@code dimension} from the saved places; null when there is none. */
+    public static @Nullable BlockPos homeIn(ResourceKey<Level> dimension) {
+        BlockPos named = null;
+        for (Waypoint w : WaypointStore.current().all()) {
+            if (!w.dim().equals(dimension)) {
+                continue;
+            }
+            if (WaypointIcons.HOME.equals(w.icon())) {
+                return w.pos();
+            }
+            if (named == null && w.name().equalsIgnoreCase("home")) {
+                named = w.pos();
+            }
+        }
+        return named;
     }
 
     // =================================================================================================================

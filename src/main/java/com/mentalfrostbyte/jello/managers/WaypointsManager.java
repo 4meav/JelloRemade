@@ -55,6 +55,12 @@ public class WaypointsManager extends Manager {
 	public void init() {
 		super.init();
 		try {
+			// Jello AI starts first: the pathing service routes to it (b5 AI plan 5).
+			com.mentalfrostbyte.jello.ai.jobs.JelloAiStartup.start(FabricLoader.getInstance().getGameDir().resolve("sigma5"));
+		} catch (RuntimeException | LinkageError e) {
+			Client.logger.error("Jello AI failed to start", e);
+		}
+		try {
 			this.pathing = new SigmaPathingService(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("pathing.json"));
 			this.pathing.init();
 			com.mentalfrostbyte.jello.pathing.hud.PathingHud.register(this.pathing);

@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
  * Pathing snapshot, cheap enough to read every frame (C5; research 07 §D.1 screen 1). Shape from lane W2's proposal.
  *
  * @param state         GotoSession state
- * @param process       Baritone's {@code mostRecentInControl().displayName0()}, "Guide", or "" when idle
+ * @param process       Baritone's {@code mostRecentInControl().displayName0()}, Jello AI's ("Jello AI", "Jello AI · Mining"),
+ *                      "Guide", or "" when idle
  * @param goal          goal text, e.g. "Home (120, 64, -30)"; null when idle
  * @param goalPos       null when idle or when the goal has no single position (mine, follow)
  * @param goalDimension dimension of {@code goalPos}
@@ -21,7 +22,9 @@ import org.jspecify.annotations.Nullable;
  * @param pathIndex     executor position in that segment
  * @param leg           1-based leg of a cross-dimension route, 0 when not routed
  * @param legs          total legs, 0 when not routed
- * @param message       last notable event ("Recalculating", "Retry 2/3", a failure reason), or null
+ * @param message       last notable event ("Recalculating", "Retry 2/3", a failure reason), or null. A PAUSED status whose
+ *                      message starts "Safety stop:" is Jello AI held by a safety stop (lava, low health...), not
+ *                      the player's pause
  * @param startedAtMs   {@code Util.getMillis()} when this goto started, 0 when idle
  */
 public record PathStatus(

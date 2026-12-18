@@ -183,7 +183,8 @@ final class DigJob extends Job {
             int fx = facing.getStepX();
             int fz = facing.getStepZ();
             this.pattern = switch (this.mine.pattern()) {
-                case BRANCH -> new BranchPattern(feet, fx, fz, this.mine.y(), Math.max(2, this.mine.branchEvery()),
+                case BRANCH -> new BranchPattern(feet, fx, fz, this.mine.y() == Integer.MIN_VALUE ? Pos.y(feet) : this.mine.y(),
+                        Math.max(2, this.mine.branchEvery()),
                         Math.max(1, this.mine.branchLength()));
                 case TUNNEL -> new TunnelPattern(feet, fx, fz, Math.max(1, this.mine.width()), Math.max(2, this.mine.height()), true);
                 default -> TunnelPattern.strip(feet, fx, fz);
@@ -414,7 +415,7 @@ final class DigJob extends Job {
     private @Nullable Tick full(Inventory inventory) {
         MineRules.FullRule rule = this.rules.whenFull();
         if (rule == MineRules.FullRule.STOP) {
-            return Tick.done(JelloText.t("ai.mine.full", "Inventory full"));
+            return Tick.done(JelloText.t("ai.end.inventoryFull", "Inventory full"));
         }
         JobSpec.Place place = this.rules.stash();
         if (rule == MineRules.FullRule.STASH && place != null && place.dimension().equals(this.ai.dimension())) {
