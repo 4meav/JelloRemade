@@ -51,7 +51,7 @@ public class ConfigScreen extends Element {
         this.addToList(statsButton = new TextButton(this, "statsButton", this.widthA - 55 - statsWidth - 18, 0, statsWidth, 69, ColorHelper.field27961,
                 statsLabel, ResourceRegistry.JelloLightFont18));
         statsButton.onClick((var1x, var2x) -> com.mentalfrostbyte.jello.stats.StatsPalette.openDashboard());
-        this.addToList(this.field21300 = new ConfigGroup(this, "profile", 0, 69, this.widthA, 200));
+        this.addToList(this.field21300 = new ConfigGroup(this, "profile", 0, 69, this.widthA, 200 + com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodePanel.height()));
         this.field21300.setReAddChildren(true);
         this.method13615();
         // Start the open after building the popover, so it plays from 0.
