@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, IoContext, Result};
 use crate::fsutil::{load_tolerant, move_to_trash, now_ms, slug, write_atomic, write_json_atomic};
 use crate::paths::Paths;
+use crate::t;
 
 const MAX_SKIN_BYTES: u64 = 1024 * 1024;
 const NAME_MAX_CHARS: usize = 32;
@@ -91,7 +92,7 @@ impl SkinLibrary {
     pub fn import_file(&mut self, src: &Path, name: Option<&str>, model: SkinModel) -> Result<&Skin> {
         let meta = fs::metadata(src).at(src)?;
         if meta.len() > MAX_SKIN_BYTES {
-            return Err(Error::Invalid("that file is too big to be a skin".into()));
+            return Err(Error::Invalid(t!("skins.error.too_big").into()));
         }
         let bytes = fs::read(src).at(src)?;
         let default_name = src
@@ -144,7 +145,7 @@ impl SkinLibrary {
             .skins
             .iter()
             .position(|s| s.id == id)
-            .ok_or_else(|| Error::NotFound(format!("skin {id}")))?;
+            .ok_or_else(|| Error::Invalid(t!("skins.error.missing", id = id)))?;
         let png = self.png_path(id);
         if png.exists() {
             move_to_trash(&self.paths, &png, "skins")?;
@@ -161,7 +162,7 @@ impl SkinLibrary {
             .skins
             .iter_mut()
             .find(|s| s.id == id)
-            .ok_or_else(|| Error::NotFound(format!("skin {id}")))
+            .ok_or_else(|| Error::Invalid(t!("skins.error.missing", id = id)))
     }
 
     fn fresh_id(&self, name: &str) -> String {
@@ -181,7 +182,7 @@ fn clean_name(name: &str) -> Result<String> {
     let name: String = name.trim().chars().take(NAME_MAX_CHARS).collect();
     let name = name.trim().to_string();
     if name.is_empty() {
-        Err(Error::Invalid("a skin needs a name".into()))
+        Err(Error::Invalid(t!("skins.error.no_name").into()))
     } else {
         Ok(name)
     }
@@ -195,19 +196,17 @@ pub(crate) fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 fn validate_skin_png(bytes: &[u8]) -> Result<()> {
-    let (w, h) = png_size(bytes).ok_or_else(|| Error::Invalid("that file is not a PNG image".into()))?;
+    let (w, h) = png_size(bytes).ok_or_else(|| Error::Invalid(t!("skins.error.not_png").into()))?;
     if (w, h) != (64, 64) && (w, h) != (64, 32) {
-        return Err(Error::Invalid(format!(
-            "a skin is 64x64 or 64x32 pixels; this image is {w}x{h}"
-        )));
+        return Err(Error::Invalid(t!("skins.error.size", width = w.to_string(), height = h.to_string())));
     }
     // Header looks right; make sure the pixel data decodes too (a skin is tiny).
     let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
         .read_info()
-        .map_err(|_| Error::Invalid("that PNG is damaged".into()))?;
+        .map_err(|_| Error::Invalid(t!("skins.error.damaged").into()))?;
     let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
     reader
         .next_frame(&mut buf)
-        .map_err(|_| Error::Invalid("that PNG is damaged".into()))?;
+        .map_err(|_| Error::Invalid(t!("skins.error.damaged").into()))?;
     Ok(())
 }
