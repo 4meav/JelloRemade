@@ -113,7 +113,7 @@ public final class NavBlocks {
         FluidState fluid = state.getFluidState();
         if (!fluid.isEmpty()) {
             // Anything that is not lava swims like water (tags first, for modded fluids).
-            if (fluid.is(FluidTags.LAVA) || fluid.getType().isSame(Fluids.LAVA)) {
+            if (fluid.is(FluidTags.LAVA) || fluid.getType() == Fluids.LAVA) {
                 flags |= Nav.F_LAVA;
             } else {
                 flags |= Nav.F_WATER;
