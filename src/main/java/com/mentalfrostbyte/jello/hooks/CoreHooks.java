@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import team.sdhq.eventBus.EventBus;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * Event sites that go through Fabric API callbacks rather than mixins (lane A; the mixins are in
@@ -28,7 +29,7 @@ public final class CoreHooks {
     public static void register() {
         // Lane B's world pass: runs inside the GL 1.x world-mode frame after the level render, before the hand.
         SigmaFrame.addWorldPassListener(() -> render3D(null));
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
+        HudCompat.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
     }
 
     /**

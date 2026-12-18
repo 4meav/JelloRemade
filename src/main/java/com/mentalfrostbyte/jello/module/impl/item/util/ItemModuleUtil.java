@@ -56,6 +56,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Lane M3's shared inventory helpers: clicks, the Basic/OpenInv/FakeInv rules, and 26.x item scoring (components,
@@ -453,6 +454,6 @@ public final class ItemModuleUtil {
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float pitch = (float) -(Mth.atan2(dy, horizontal) * (180.0 / Math.PI));
-        return new float[]{Mth.wrapDegrees(yaw), Mth.clamp(pitch, -90.0F, 90.0F)};
+        return new float[]{Mth.wrapDegrees(yaw), MthCompat.clamp(pitch, -90.0F, 90.0F)};
     }
 }

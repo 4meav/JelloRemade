@@ -84,6 +84,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * TODO(release-remove): in-game check of NoResourcePack, SoundBlocker, PacketCanceller and AntiCrash (pattern:
@@ -410,8 +411,8 @@ public final class ProtectDevCheck {
             enable(SoundBlocker.class);
             setting(SoundBlocker.class, "Explosions", true);
             soundsBlockedBefore = SoundBlocker.BLOCKED.get();
-            var explode = mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EXPLODE, 1.0F));
-            var click = mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            var explode = mc.getSoundManager().play(SoundCompat.ui(SoundEvents.GENERIC_EXPLODE, 1.0F));
+            var click = mc.getSoundManager().play(SoundCompat.ui(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             uiClick = click.name().startsWith("STARTED") ? SoundEngineResult.STARTED : SoundEngineResult.NOT_STARTED;
             LOGGER.info("[PROTECTTEST] explode -> {}, click -> {}", explode, click);
         }, () -> SoundBlocker.BLOCKED.get() == soundsBlockedBefore + 1, 20, false);
@@ -425,8 +426,8 @@ public final class ProtectDevCheck {
             setting(SoundBlocker.class, "Other sounds", new ArrayList<>(List.of("block.note_block.b*")));
             setting(SoundBlocker.class, "Sounds", new ArrayList<>(List.of(SoundEvents.NOTE_BLOCK_HARP.value())));
             soundsBlockedBefore = SoundBlocker.BLOCKED.get();
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS, 1.0F));
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HARP, 1.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_BASS, 1.0F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_HARP, 1.0F));
         }, () -> SoundBlocker.BLOCKED.get() == soundsBlockedBefore + 2, 20, false);
 
         add("soundblocker settings panel", () -> openSettings(mc, SoundBlocker.class), () -> stepTicks >= 25, 40, true);

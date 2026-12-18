@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import com.mentalfrostbyte.compat.DyeCompat;
 
 /**
  * ShulkerInfo previews (Meteor's ShulkerInfo): container contents (shulker boxes and anything with a
@@ -135,7 +136,7 @@ public final class TooltipPreviews {
             return 0xF0402050;
         }
 
-        int rgb = color.getTextureDiffuseColor() & 0xFFFFFF;
+        int rgb = DyeCompat.textureDiffuse(color) & 0xFFFFFF;
         // Darken so the slots stay readable.
         int r = (rgb >> 16 & 0xFF) / 3;
         int g = (rgb >> 8 & 0xFF) / 3;

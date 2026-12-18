@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * The step logic HighwayBuilder and Tunneler share: each tick it looks at the slices around the player, picks the
@@ -192,8 +193,8 @@ public final class ConstructEngine {
 		double units = f.unitsPerBlock();
 		double remaining = (this.walkLimit - f.along(player.position())) / units;
 		double offCentre = ((this.band[0] + this.band[1]) / 2.0 - f.lateral(player.position())) / units;
-		double forward = Mth.clamp(remaining / 0.6, 0.0, 1.0);
-		double side = Mth.clamp(offCentre * 2.5, -0.6, 0.6);
+		double forward = MthCompat.clamp(remaining / 0.6, 0.0, 1.0);
+		double side = MthCompat.clamp(offCentre * 2.5, -0.6, 0.6);
 		double length = f.direction().stepLength();
 		double ax = f.direction().dx / length;
 		double az = f.direction().dz / length;
@@ -828,7 +829,7 @@ public final class ConstructEngine {
 	private void aimAt(LocalPlayer player, Vec3 point) {
 		Rotation rotation = RotationService.getRotationsToVector(point);
 		float yaw = player.getYRot() + Mth.wrapDegrees(rotation.yaw - player.getYRot());
-		this.aim = new Rotation(yaw, Mth.clamp(rotation.pitch, -90.0F, 90.0F));
+		this.aim = new Rotation(yaw, MthCompat.clamp(rotation.pitch, -90.0F, 90.0F));
 	}
 
 	private Predicate<ItemStack> floorFilter() {

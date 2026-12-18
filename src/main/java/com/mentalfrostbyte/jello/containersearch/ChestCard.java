@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * ChestContents' drawing. {@link #project} runs in the world pass (where {@code RenderUtil.worldToScreen} has the
@@ -68,7 +69,7 @@ public final class ChestCard {
             return;
         }
         installed = true;
-        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.fromNamespaceAndPath("sigma", "chest_contents"),
+        HudCompat.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.fromNamespaceAndPath("sigma", "chest_contents"),
                 ChestCard::extractHud);
     }
 
