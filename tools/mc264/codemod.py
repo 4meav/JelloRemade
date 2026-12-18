@@ -37,9 +37,15 @@ What it does (each rule is a function below; shims live in com.mentalfrostbyte.c
                  t.textureView().texture(); getTextureManager().getTexture(id).getTextureView() -> ....textureView()
   native_image_write  encoder.writeToTexture(texture, image[, mip, layer, x, y]) -> image.writeToGpuTexture(encoder,
                  texture[, mip, layer, x, y])
+  text_visit     text.visit((style, s) -> ...)        -> text.visitUnbounded((style, s) -> ...)
+  debug_entries  DebugScreenEntries.getEntry(id)      -> BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(id)
+  hovered_or_focused  w.isHoveredOrFocused()          -> (w.isHovered() || w.isFocused())
+  take_item_packet  p.getItemId()/getPlayerId()/getAmount() on a ClientboundTakeItemEntityPacket p -> p.itemId() ...
 
 Not covered (fix by hand, see docs/PORTING_GUIDE.md "Minecraft 26.4.1"): the rest of the render API (TextureHandle,
-GuiPipeline, startup pipeline preload), mixin targets (run tools/mc264/mixcheck.py), fluids, explosion knockback, slot widgets.
+GuiPipeline, startup pipeline preload), mixin targets (run tools/mc264/mixcheck.py), fluids, explosion knockback, slot
+widgets, widget.visible (now isVisible()/setVisible(); the name is too common to rewrite blindly), RandomState.create
+(now createForGenerator, with other arguments).
 Standard library only.
 """
 from __future__ import annotations
@@ -639,6 +645,46 @@ def rule_pipeline_register(src: str, path: str) -> str:
     return "".join(out)
 
 
+def rule_text_visit(src: str, path: str) -> str:
+    """FormattedText.visit(StyledContentConsumer) became visitUnbounded; only lambdas whose first parameter is a style."""
+    return re.sub(r"\.visit\((?=\(\s*(?:Style\s+)?\w*[sS]tyle\w*\s*,)", ".visitUnbounded(", src)
+
+
+def rule_debug_entries(src: str, path: str) -> str:
+    src2 = re.sub(r"(?<![\w$.])DebugScreenEntries\s*\.\s*getEntry\s*\(", "BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(", src)
+    if src2 != src:
+        src2 = add_import(src2, "net.minecraft.client.core.registries.BuiltInClientRegistries")
+    return src2
+
+
+def rule_hovered_or_focused(src: str, path: str) -> str:
+    """AbstractWidget.isHoveredOrFocused() is gone in 26.4.1."""
+    masked = mask_literals(src)
+    out, pos = [], 0
+    for m in re.finditer(r"(\.\s*)?(?<![\w$])isHoveredOrFocused\s*\(\s*\)", masked):
+        if m.group(1):
+            start = receiver_start(masked, m.start())
+            recv = src[start:m.start()].strip()
+        else:
+            start, recv = m.start(), "this"
+        out.append(src[pos:start])
+        out.append(f"({recv}.isHovered() || {recv}.isFocused())")
+        pos = m.end()
+    out.append(src[pos:])
+    return "".join(out)
+
+
+TAKE_ITEM_ACCESSORS = {"getItemId": "itemId", "getPlayerId": "playerId", "getAmount": "amount"}
+
+
+def rule_take_item_packet(src: str, path: str) -> str:
+    """ClientboundTakeItemEntityPacket became a record: getItemId() -> itemId() and so on, on variables of that type."""
+    for var in set(re.findall(r"\bClientboundTakeItemEntityPacket\s+(\w+)\b", src)):
+        for old, new in TAKE_ITEM_ACCESSORS.items():
+            src = re.sub(r"(?<![\w$.])" + re.escape(var) + r"\s*\.\s*" + old + r"\s*\(\s*\)", f"{var}.{new}()", src)
+    return src
+
+
 RULES = [
     ("moves", rule_moves),
     ("render_pass", rule_render_pass),
@@ -658,6 +704,10 @@ RULES = [
     ("extract_super", rule_extract_super),
     ("hud_registry", rule_hud_registry),
     ("screen_events", rule_screen_events),
+    ("text_visit", rule_text_visit),
+    ("debug_entries", rule_debug_entries),
+    ("hovered_or_focused", rule_hovered_or_focused),
+    ("take_item_packet", rule_take_item_packet),
 ]
 
 
