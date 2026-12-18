@@ -320,6 +320,10 @@ final class MiniMapView {
     }
 
     private static void route(HudPainter p) {
+        if (AiMiniMap.draws()) { // B5-AI: a Jello AI job's route, once, in Jello AI's look
+            AiMiniMap.draw(p, MiniMapView::sx, MiniMapView::sy);
+            return;
+        }
         RouteOverlay.Route route = RouteOverlay.current();
         if (route == null || route.points().size() < 2) {
             return;
@@ -348,7 +352,7 @@ final class MiniMapView {
 
     /** The route's goal: a dot on the map, or an edge arrow with the distance beside it. */
     private static void goal(HudPainter p, boolean round, double px, double pz) {
-        Vec3 goal = RouteOverlay.goal();
+        Vec3 goal = AiMiniMap.goal(RouteOverlay.goal()); // B5-AI: Jello AI's goal while it draws its route
         if (goal == null) {
             return;
         }
