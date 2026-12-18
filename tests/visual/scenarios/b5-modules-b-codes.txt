@@ -2,6 +2,8 @@
 # code and "Codes include keybinds"; Server Profiles' Share a profile section; the import preview of a pasted code
 # (passed to .config import so the run never touches the clipboard) and its error cards; then Jello Legit, where the
 # code's Jello modules are skipped and a Jello-only code gets "Nothing in it works".
+# The Profiles panel and the import sheet keep the Jello 5 look whichever style is chosen (user, 2026-12-18), so the
+# -jello6 and -jello5 frames should match.
 # tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-codes.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6

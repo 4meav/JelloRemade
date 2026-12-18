@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.player.b5qol;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -15,6 +16,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +28,9 @@ import java.util.Locale;
  * name (editable, made unique), what the code holds, what it turns on, what is skipped and why, the settings left out,
  * and "Use its keybinds", off by default. Add profile adds it as a new profile and nothing else: it never overwrites a
  * profile and never loads one. Cancel, OK, Esc and a click outside go back to {@code back}.
+ *
+ * <p>Profiles keep the Jello 5 look in either style (user, 2026-12-18): the sheet is drawn, and its input handled,
+ * inside {@link JelloUi#jello5}, still through UI 6.
  */
 public final class ConfigCodeScreen extends Ui6Screen {
     private static final float W = 640.0F;
@@ -60,6 +65,11 @@ public final class ConfigCodeScreen extends Ui6Screen {
     @Override
     public void onClose() {
         Minecraft.getInstance().gui.setScreen(this.back);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        JelloUi.jello5(() -> super.extractRenderState(graphics));
     }
 
     @Override
@@ -248,7 +258,7 @@ public final class ConfigCodeScreen extends Ui6Screen {
 
     private float chip(Ui6Context ui, String label, float x, float mid, int fill, int ink) {
         float chipW = this.chipWidth(ui, label);
-        ui.canvas().roundRect(x, mid - 14.0F, chipW, 28.0F, 14.0F, fill);
+        ui.canvas().roundRect(x, mid - 14.0F, chipW, 28.0F, Ui6Tokens.radius("field"), fill);
         ui.textMiddle(Ui6Context.regular(), label, x + 11.0F, mid, this.body() + 1.0F, ink);
         return chipW;
     }
@@ -310,7 +320,7 @@ public final class ConfigCodeScreen extends Ui6Screen {
         }
         Ui6Widgets.card(ui.canvas(), x, y, ERROR_W, this.height);
         float icon = 34.0F;
-        ui.canvas().roundRect(x + 26.0F, y + 28.0F, icon, icon, icon / 2.0F, amber ? AMBER_SOFT : RED_SOFT);
+        ui.canvas().roundRect(x + 26.0F, y + 28.0F, icon, icon, Ui6Tokens.radius("field"), amber ? AMBER_SOFT : RED_SOFT);
         ui.textMiddle(Ui6Context.medium(), String.valueOf(mark), x + 26.0F + icon / 2.0F, y + 28.0F + icon / 2.0F, this.body() + 4.0F,
                 amber ? AMBER : RED, Ui6Canvas.Align.CENTER);
         float left = x + 80.0F;
