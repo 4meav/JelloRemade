@@ -45,6 +45,7 @@
   "ai.safety.stop": "Safety stop: {0}",
   "ai.safety.toolWorn": "tool nearly broken",
   "ai.safety.water": "water ahead",
+  "ai.set.swim_sub2": "When it’s quicker than going round",
   "ai.stash.cantReach": "Can't reach the stash",
   "ai.stash.closed": "The stash closed",
   "ai.stash.didntOpen": "The stash didn't open",
