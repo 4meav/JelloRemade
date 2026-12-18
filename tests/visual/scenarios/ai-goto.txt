@@ -1,8 +1,8 @@
 # Jello AI Go to, map first (round 2 boards r2-g1 to r2-g6), and Mine setup (board 08), on the dev harness's fake
 # engine, Jello 6 then Jello 5: the empty screen, a place in each path look, each source, Fly there, and the trip card's
 # states (planning, far away, can't reach, busy, Jello Legit, Fly there not ready). An elytra and 23 rockets are worn and
-# carried, so Fly there is on; the autopilot's estimates are its own. Then Spotlight Go to (r2-g7, r2-g8): a place typed,
-# nothing typed, coordinates, a block, and Jello Legit.
+# carried, so Fly there is on; the autopilot's estimates are its own. The map pin dragged. Then Spotlight Go to (r2-g7,
+# r2-g8): a place typed, nothing typed, coordinates, a block, and Jello Legit.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-goto.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
@@ -80,6 +80,23 @@ frames 30
 capture goto_flyoff_j6
 ai elytra on
 ai preview ready
+# the map pin drags (positions in design units, where this framing puts the pin); a press elsewhere pans
+ai open goto source:map|type:302 -212
+frames 40
+mouse 1331 274
+frames 3
+ui6 down
+frames 3
+mouse 1310 320
+frames 3
+mouse 1250 460
+frames 5
+capture goto_pin_drag_j6
+ui6 up
+frames 40
+capture goto_pin_dropped_j6
+mouse 0 0
+frames 3
 ai open spotgo vill|0
 frames 40
 capture spotgo_vill_j6

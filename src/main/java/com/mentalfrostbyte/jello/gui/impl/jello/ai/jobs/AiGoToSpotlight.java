@@ -46,8 +46,8 @@ import java.util.UUID;
 
 /**
  * Spotlight Go to (round 2 boards {@code r2-g7} and {@code r2-g8}): the Spotlight's pill with a Go to chip; typing
- * searches places, blocks, players and coordinates together, grouped, and the selected row gets a route card with a
- * small map in the path look. No screen behind it: the quick way, planned as Go to plans (150 ms after the selection
+ * searches places, blocks, players and coordinates together, grouped, and the selected place, block or flight gets a
+ * route card with a small map in the path look (coordinates, players and Jello Legit don't: g8). No screen behind it: the quick way, planned as Go to plans (150 ms after the selection
  * last moved). Backspace on an empty field goes back to the Spotlight; Tab narrows to one kind of result.
  */
 public final class AiGoToSpotlight extends Ui6Screen {
@@ -468,12 +468,22 @@ public final class AiGoToSpotlight extends Ui6Screen {
         this.syncPreview();
         this.pill(ui, this.ox + FX, this.oy + FY);
         Row sel = this.selectedRow();
-        boolean card = !typed.isBlank() && sel != null && sel.target() != null && sel.target().pos() != null && sel.act() != Act.SAVE;
+        boolean card = !typed.isBlank() && sel != null && sel.target() != null && sel.target().pos() != null && sel.act() != Act.SAVE
+                && mapped(sel);
         float rw = card ? RW : FW;
         this.results(ui, this.ox + FX, this.oy + RY, rw, typed.isBlank());
         if (card) {
             this.routeCard(ui, sel, this.ox + CX, this.oy + RY);
         }
+    }
+
+    /**
+     * Whether a row gets the route card: g7's search does (a place, a block, a flight); g8's states don't (coordinates,
+     * a player, and everything in Jello Legit), where the results take the whole width.
+     */
+    private static boolean mapped(Row row) {
+        return !JelloAi.get().legit() && !row.group().equals(AiWords.t("ai.goto.coordinates", "Coordinates"))
+                && !row.group().equals(AiWords.t("ai.spot.players", "Players"));
     }
 
     private void pill(Ui6Context ui, float x, float y) {
