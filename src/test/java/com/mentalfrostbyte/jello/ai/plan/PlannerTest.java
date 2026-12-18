@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.plan;
 import com.mentalfrostbyte.jello.ai.world.Nav;
 import com.mentalfrostbyte.jello.ai.world.SeenMap;
 import com.mentalfrostbyte.jello.ai.world.SeenView;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -194,6 +195,32 @@ class PlannerTest {
             assertFalse(Pos.y(step.to()) < 3 && Math.abs(Pos.x(step.to())) <= 25, "swam the tunnel: " + r.steps());
         }
         assertTrue(r.steps().stream().anyMatch(s -> Pos.z(s.to()) >= 21), r.steps().toString());
+    }
+
+    @Test
+    void neverDropsOntoASoftFloorButWalksOverIt() {
+        // A ledge (feet at y 2 for x <= 0) above a field (feet at y 1 for x > 0) whose floor is soft (farmland).
+        TestWorld w = new TestWorld().floor(0);
+        w.fill(-32, 1, -32, 0, 1, 32, '#');
+        LongOpenHashSet soft = new LongOpenHashSet();
+        for (int x = 1; x <= 32; x++) {
+            for (int z = -32; z <= 32; z++) {
+                soft.add(Pos.pack(x, 0, z));
+            }
+        }
+        PlanOptions o = WALK_ONLY.withSoft(soft::contains);
+        assertEquals(PathResult.Status.NO_PATH, plan(w, -2, 2, 0, Goals.block(4, 1, 0), o).status(),
+                "every way down lands on the field");
+        // One firm spot at the field's edge: down there, then over the field on foot.
+        soft.remove(Pos.pack(1, 0, 3));
+        PathResult r = plan(w, -2, 2, 0, Goals.block(4, 1, 0), o);
+        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
+        for (PathStep s : r.steps()) {
+            if (s.kind() == MoveKind.DESCEND || s.kind() == MoveKind.FALL) {
+                assertEquals(Pos.pack(1, 1, 3), s.to(), "the only drop is onto the firm spot");
+            }
+        }
+        assertEquals(PathResult.Status.FOUND, plan(w, -2, 2, 0, Goals.block(4, 1, 0), WALK_ONLY).status());
     }
 
     @Test

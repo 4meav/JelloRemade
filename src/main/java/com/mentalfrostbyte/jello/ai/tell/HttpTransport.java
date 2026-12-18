@@ -46,4 +46,43 @@ public final class HttpTransport implements Transport {
         }
         return new Response(response.statusCode(), out, response.body() == null ? "" : response.body());
     }
+
+    @Override
+    public Response stream(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout,
+                           java.util.function.Consumer<String> lines) throws IOException, InterruptedException {
+        if (!TellAddress.allowed(uri)) {
+            throw new IOException("Address not allowed");
+        }
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout);
+        headers.forEach(request::header);
+        request.method(method, body == null
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        HttpResponse<java.util.stream.Stream<String>> response = this.client.send(request.build(),
+                HttpResponse.BodyHandlers.ofLines());
+        Map<String, String> out = new HashMap<>();
+        for (Map.Entry<String, List<String>> header : response.headers().map().entrySet()) {
+            if (!header.getValue().isEmpty()) {
+                out.put(header.getKey().toLowerCase(Locale.ROOT), header.getValue().get(0));
+            }
+        }
+        StringBuilder all = new StringBuilder();
+        boolean ok = response.statusCode() == 200;
+        try (java.util.stream.Stream<String> stream = response.body()) {
+            java.util.Iterator<String> it = stream.iterator();
+            while (it.hasNext()) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException();
+                }
+                String line = it.next();
+                all.append(line).append('\n');
+                if (ok) {
+                    lines.accept(line);
+                }
+            }
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
+        }
+        return new Response(response.statusCode(), out, all.toString());
+    }
 }
