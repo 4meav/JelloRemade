@@ -67,6 +67,11 @@ fn short_date(m: u32, d: u32) -> String {
     t!("time.date", month = month_short(m), day = d)
 }
 
+/// "Dec 17, 2026" (the language's order).
+pub fn date_year(m: u32, d: u32, y: i64) -> String {
+    t!("time.date_year", month = month_short(m), day = d, year = y)
+}
+
 /// Local calendar day number of a unix time in ms (for grouping and Today / Yesterday).
 pub fn day_number(ms: i64) -> i64 {
     (ms.div_euclid(1000) + platform::local_utc_offset_secs()).div_euclid(86400)
@@ -147,7 +152,7 @@ pub fn day_heading(ms: i64, now: i64) -> String {
         _ => {
             let (y, m, d, _, _) = parts(ms);
             let (ny, ..) = parts(now);
-            let date = if y == ny { short_date(m, d) } else { t!("time.date_year", month = month_short(m), day = d, year = y) };
+            let date = if y == ny { short_date(m, d) } else { date_year(m, d, y) };
             date.to_uppercase()
         }
     }

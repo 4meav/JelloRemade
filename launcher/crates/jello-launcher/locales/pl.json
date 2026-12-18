@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox odrzucił logowanie (błąd {{code}}). Spróbuj ponownie później.",
   "common.cancel": "Anuluj",
   "common.done": "Gotowe",
-  "common.list_sep": ", ",
   "common.not_now": "Nie teraz",
   "common.save": "Zapisz",
   "common.show_in_folder": "Pokaż w folderze",

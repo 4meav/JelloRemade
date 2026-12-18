@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox rechazó el inicio de sesión (error {{code}}). Inténtalo más tarde.",
   "common.cancel": "Cancelar",
   "common.done": "Listo",
-  "common.list_sep": ", ",
   "common.not_now": "Ahora no",
   "common.save": "Guardar",
   "common.show_in_folder": "Mostrar en la carpeta",

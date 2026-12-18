@@ -216,21 +216,7 @@ pub fn day(date: &str) -> String {
     let (Some(y), Some(m @ 1..=12), Some(d @ 1..=31), None) = (it.next().flatten(), it.next().flatten(), it.next().flatten(), it.next()) else {
         return date.to_string();
     };
-    let month = match m {
-        1 => t!("date.month.1"),
-        2 => t!("date.month.2"),
-        3 => t!("date.month.3"),
-        4 => t!("date.month.4"),
-        5 => t!("date.month.5"),
-        6 => t!("date.month.6"),
-        7 => t!("date.month.7"),
-        8 => t!("date.month.8"),
-        9 => t!("date.month.9"),
-        10 => t!("date.month.10"),
-        11 => t!("date.month.11"),
-        _ => t!("date.month.12"),
-    };
-    t!("date.short", month = month, day = d, year = y)
+    crate::timefmt::date_year(m as u32, d as u32, y as i64)
 }
 
 /// A version the network sent, only shown when it looks like one.

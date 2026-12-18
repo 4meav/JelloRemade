@@ -288,7 +288,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) {
                     }
                 }
                 Some((u, Some(Checked::Orbit { ms, signups, off }))) => {
-                    let features = if off.is_empty() { t!("orbit.check.all_on").to_string() } else { t!("orbit.check.off", features = off.join(t!("common.list_sep"))) };
+                    let features = if off.is_empty() { t!("orbit.check.all_on").to_string() } else { t!("orbit.check.off", features = off.join(t!("list.sep"))) };
                     let found = if *signups { t!("orbit.check.found", ms = ms, features = features) } else { t!("orbit.check.found_closed", ms = ms, features = features) };
                     y += note(ui, x, y, iw, GREEN, &found) + 8.0;
                     if config::safety(u) == Safety::Unencrypted {

@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox отклонил вход (ошибка {{code}}). Попробуйте позже.",
   "common.cancel": "Отмена",
   "common.done": "Готово",
-  "common.list_sep": ", ",
   "common.not_now": "Не сейчас",
   "common.save": "Сохранить",
   "common.show_in_folder": "Показать в папке",

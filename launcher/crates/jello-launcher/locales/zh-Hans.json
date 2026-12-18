@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox 拒绝了登录（错误 {{code}}）。请稍后重试。",
   "common.cancel": "取消",
   "common.done": "完成",
-  "common.list_sep": "、",
   "common.not_now": "以后再说",
   "common.save": "保存",
   "common.show_in_folder": "在文件夹中显示",

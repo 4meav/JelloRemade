@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox a refusé la connexion (erreur {{code}}). Réessayez plus tard.",
   "common.cancel": "Annuler",
   "common.done": "Terminé",
-  "common.list_sep": ", ",
   "common.not_now": "Pas maintenant",
   "common.save": "Enregistrer",
   "common.show_in_folder": "Afficher dans le dossier",

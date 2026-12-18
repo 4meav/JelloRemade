@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox がサインインを拒否しました（エラー {{code}}）。後でもう一度お試しください。",
   "common.cancel": "キャンセル",
   "common.done": "完了",
-  "common.list_sep": "、",
   "common.not_now": "今はしない",
   "common.save": "保存",
   "common.show_in_folder": "フォルダーで表示",

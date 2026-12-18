@@ -24,7 +24,6 @@
   "auth.error.xsts": "Xbox hat die Anmeldung abgelehnt (Fehler {{code}}). Versuch es später noch mal.",
   "common.cancel": "Abbrechen",
   "common.done": "Fertig",
-  "common.list_sep": ", ",
   "common.not_now": "Nicht jetzt",
   "common.save": "Speichern",
   "common.show_in_folder": "Im Ordner anzeigen",

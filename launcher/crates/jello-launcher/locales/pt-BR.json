@@ -24,7 +24,6 @@
   "auth.error.xsts": "O Xbox recusou o login (erro {{code}}). Tente novamente mais tarde.",
   "common.cancel": "Cancelar",
   "common.done": "Concluído",
-  "common.list_sep": ", ",
   "common.not_now": "Agora não",
   "common.save": "Salvar",
   "common.show_in_folder": "Mostrar na pasta",
