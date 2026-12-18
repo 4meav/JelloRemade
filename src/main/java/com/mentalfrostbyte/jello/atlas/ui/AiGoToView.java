@@ -81,7 +81,7 @@ final class AiGoToView extends View {
             return null;
         }
 
-        String label = t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.num(pos.getX()), AiWords.num(pos.getZ()));
+        String label = t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.coord(pos.getX()), AiWords.coord(pos.getZ()));
         return new JobSpec.GoTo(pos, this.screen.dim, false, label, this.precision, this.precision == JobSpec.Precision.NEAR ? 2 : 0,
                 this.walkOnly, false);
     }
@@ -158,8 +158,8 @@ final class AiGoToView extends View {
         p.icon("pinline", x + 25, y + 55, 14, Style.accent(), 2);
         p.mid(t("ai.atlas.spot", "Spot on the map"), x + 53, y + 55, 13, Style.ink(), Paint.Weight.MEDIUM);
         if (pos != null) {
-            p.mid(t("ai.atlas.spot_at", "X {0} · Z {1} · Y from the map, {2}", AiWords.num(pos.getX()), AiWords.num(pos.getZ()),
-                    AiWords.num(pos.getY())), x + 53, y + 71, 11, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(t("ai.atlas.spot_at", "X {0} · Z {1} · Y from the map, {2}", AiWords.coord(pos.getX()), AiWords.coord(pos.getZ()),
+                    AiWords.coord(pos.getY())), x + 53, y + 71, 11, Style.ink3(), Paint.Weight.LIGHT);
         }
 
         String wait = r.state() == RouteView.State.PLANNING ? "…" : "–";
@@ -352,7 +352,7 @@ final class AiGoToView extends View {
         RouteView r = JelloAi.get().previewRoute();
         Minecraft mc = Minecraft.getInstance();
         double straight = mc.player == null ? -1 : Math.hypot(pos.getX() - mc.player.getX(), pos.getZ() - mc.player.getZ());
-        String head = AiAtlas.join(t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.num(pos.getX()), AiWords.num(pos.getZ())),
+        String head = AiAtlas.join(t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.coord(pos.getX()), AiWords.coord(pos.getZ())),
                 AiWords.distance(r.state() == RouteView.State.READY ? r.distance() : straight));
         p.mid(head, x + 12, y + 13, 10.5F, Style.ink3(), Paint.Weight.LIGHT);
         float at = y + 25;

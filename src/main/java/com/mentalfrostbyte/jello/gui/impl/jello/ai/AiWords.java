@@ -35,17 +35,22 @@ public final class AiWords {
     // ------------------------------------------------------------------------------------------------ numbers
 
     /** "1,204"; negatives with a real minus. */
+    /** A count or amount, grouped as Jello's language writes it: "1,204", "1.204" in German. Not for coordinates. */
     public static String num(long n) {
-        String s = String.format(Locale.ROOT, "%,d", Math.abs(n));
-        return n < 0 ? MINUS + s : s;
+        return com.mentalfrostbyte.jello.i18n.JelloNumbers.count(n);
+    }
+
+    /** A coordinate or Y level, never grouped, with a real minus: "1204", "−58", the same in every language. */
+    public static String coord(long n) {
+        return n < 0 ? MINUS + Math.abs(n) : Long.toString(n);
     }
 
     public static String coords(BlockPos pos) {
-        return num(pos.getX()) + " " + num(pos.getY()) + " " + num(pos.getZ());
+        return coord(pos.getX()) + " " + coord(pos.getY()) + " " + coord(pos.getZ());
     }
 
     public static String coords(BlockPos pos, boolean yKnown) {
-        return yKnown ? coords(pos) : num(pos.getX()) + " ~ " + num(pos.getZ());
+        return yKnown ? coords(pos) : coord(pos.getX()) + " ~ " + coord(pos.getZ());
     }
 
     /** "287 m", "1.2 km". */
@@ -126,10 +131,10 @@ public final class AiWords {
         } else if (days == 1) {
             return t("ai.when.yesterday", "Yesterday");
         } else if (days < 7) {
-            return at.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH);
+            return com.mentalfrostbyte.jello.i18n.JelloNumbers.weekday(at.getDayOfWeek());
         }
 
-        return at.getDayOfMonth() + " " + at.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH);
+        return com.mentalfrostbyte.jello.i18n.JelloNumbers.dayMonth(at);
     }
 
     public static String dimension(@Nullable ResourceKey<Level> dimension) {
@@ -244,7 +249,7 @@ public final class AiWords {
             return pattern;
         }
 
-        return t("ai.detail.mine_at", "{0} at Y {1}", pattern, num(m.y()));
+        return t("ai.detail.mine_at", "{0} at Y {1}", pattern, coord(m.y()));
     }
 
     public static String pattern(JobSpec.Pattern pattern) {

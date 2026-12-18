@@ -155,7 +155,7 @@ public final class AiRouteCard {
             case PLANNING -> {
                 double straight = job instanceof JobSpec.GoTo g && mc.player != null ? Math.sqrt(mc.player.blockPosition().distSqr(g.pos())) : -1;
                 String took = planningTime(s, now);
-                String where = job instanceof JobSpec.GoTo g ? "X " + AiWords.num(g.pos().getX()) + " Z " + AiWords.num(g.pos().getZ()) : "";
+                String where = job instanceof JobSpec.GoTo g ? "X " + AiWords.coord(g.pos().getX()) + " Z " + AiWords.coord(g.pos().getZ()) : "";
                 yield new Model(ribbon, s.phase(), 0, HudLook.alpha(0xFFFFFF, 0.55F), AiIcon.RETRY, true, t("ai.phase.planning", "Planning"),
                         ribbon ? HudLook.alpha(0xFFFFFF, 0.6F) : WHITE, ribbon ? straight >= 0 ? AiWords.distance(straight) : "" : planningWords(s),
                         ribbon ? "—" : join(straight >= 0 ? AiWords.distance(straight) : "", took),

@@ -203,7 +203,7 @@ public final class AiHudCard {
         int dim = HudLook.alpha(0xFFFFFF, 0.75F);
         int small = HudUx.height(SMALL);
         String step = AiWords.step(s.stepKind(), s.step(), s.steps());
-        String where = AiHudWords.join(m.y() != Integer.MIN_VALUE ? "Y " + AiWords.num(m.y()) : "",
+        String where = AiHudWords.join(m.y() != Integer.MIN_VALUE ? "Y " + AiWords.coord(m.y()) : "",
                 s.startedAtMs() > 0 ? AiWords.clock(System.currentTimeMillis() - s.startedAtMs()) : "");
         HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, step), y + 1.0F, step, dim);
         HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, where), y + 1.0F + small, where, dim);

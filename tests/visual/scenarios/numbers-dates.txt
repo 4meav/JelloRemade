@@ -1,0 +1,48 @@
+# Counts and dates in Jello's language (b5-ai-ux, 2026-12-18): Atlas Storage's "removed on" date and the Jello AI
+# stash toast's count, in German, then the count in French (a narrow no-break space). "language cuts" logs any text drawn
+# cut short. Run at 1280x720, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/numbers-dates.txt 1280 720 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language de
+language cuts start
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+sleep-real 10000
+language cuts setup
+# an old (beta 4) copy of the map, so Storage says when it goes
+atlas storage hold-sampling on
+atlas storage wait
+atlas storage make-old
+atlas storage reopen old-only
+atlas storage wait
+atlas open home
+run 1500
+atlas wait
+atlas board storage
+run 1500
+atlas wait
+run 800
+frames 3
+capture de-atlas-storage
+language cuts de-atlas-storage
+atlas close
+atlas storage hold-sampling off
+# a count over a thousand: "1.652" in German, "1 652" in French
+ai fake idle
+ai toast stash
+run 400
+frames 2
+capture de-toast-stash
+language cuts de-toast-stash
+language fr
+ai toast stash
+run 400
+frames 2
+capture fr-toast-stash
+language cuts fr-toast-stash
+language en
+quit

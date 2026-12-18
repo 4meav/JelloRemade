@@ -30,6 +30,11 @@ class AiWordsTest {
         assertEquals("1,204", AiWords.num(1204));
         assertEquals("−58", AiWords.num(-58));
         assertEquals("0", AiWords.num(0));
+        // Coordinates are never grouped, in any language.
+        assertEquals("1204", AiWords.coord(1204));
+        assertEquals("−58", AiWords.coord(-58));
+        assertEquals("12345 64 −180", AiWords.coords(new BlockPos(12345, 64, -180)));
+        assertEquals("12345 ~ −180", AiWords.coords(new BlockPos(12345, 64, -180), false));
     }
 
     @Test

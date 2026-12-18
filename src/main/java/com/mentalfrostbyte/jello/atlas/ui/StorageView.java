@@ -21,11 +21,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Storage (boards 01 and 02): what the Atlas keeps for this world, the caves it keeps, and every world's map on this
@@ -35,7 +33,6 @@ import java.util.Locale;
 final class StorageView extends View {
     private static final float ROW = 44;
     private static final float WORLD_ROW = 48;
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
     private static @Nullable StorageView last;
 
     private enum Page {
@@ -162,7 +159,7 @@ final class StorageView extends View {
     }
 
     private static String date(long ms) {
-        return DAY.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
+        return JelloNumbers.dayMonth(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
     }
 
     private static List<String> wrap(Paint p, String text, float size, Paint.Weight weight, float width) {
@@ -220,8 +217,14 @@ final class StorageView extends View {
         this.bar(p, x + 20, y + 86, w - 40, 10, s);
         boolean oldGoing = s.old() > 0 && s.keepOldUntil() > 0;
         if (oldGoing) {
-            p.mid(JelloText.t("atlas.storage.afterOld", "{0} once the old files go on {1}", size(s.total() - s.old()), date(s.keepOldUntil())),
-                    x + 20, y + 108, 11, Style.ink3(), Paint.Weight.LIGHT);
+            // Some languages run this line long ("…, sobald die alten Dateien am 1. Jan. gelöscht werden"): it steps
+            // down to fit under the bar, so the date is never cut off.
+            String after = JelloText.t("atlas.storage.afterOld", "{0} once the old files go on {1}", size(s.total() - s.old()), date(s.keepOldUntil()));
+            float size = 11;
+            while (size > 9 && p.textWidth(after, size, Paint.Weight.LIGHT) > w - 40) {
+                size -= 0.5F;
+            }
+            p.mid(after, x + 20, y + 108, size, Style.ink3(), Paint.Weight.LIGHT);
         }
 
         float row = y + 122;

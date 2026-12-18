@@ -162,7 +162,7 @@ public final class AiSpotlight {
         JobSpec.Mine branch = new JobSpec.Mine(ore.blocks(), count, JobSpec.Pattern.BRANCH, ore.bestY(), 3, 32, 1, 2, null, true, rules,
                 label);
         PaletteItem first = row("mine", t("ai.spot.mine", "Mine {0}", label),
-                t("ai.spot.branch_at", "{0} at Y {1}", AiWords.pattern(JobSpec.Pattern.BRANCH), AiWords.num(ore.bestY())), UxIcons.PLAY,
+                t("ai.spot.branch_at", "{0} at Y {1}", AiWords.pattern(JobSpec.Pattern.BRANCH), AiWords.coord(ore.bestY())), UxIcons.PLAY,
                 t("ai.spot.enter_tab", "Enter · Tab to set up"), () -> AiActions.run(branch, false));
         first.tab = () -> AiScreens.mineBlock(ore.blocks().getFirst());
         out.add(first);
