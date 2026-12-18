@@ -67,8 +67,8 @@ public class JelloMainMenu extends CustomGuiScreen {
                         new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
                 )
         );
-        // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
-        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(VersionText.range()).toString();
+        // The versions this install joins, as Jello 5 showed ViaMCP's: "1.8 to 26.4" with ViaFabric, "26.3" without.
+        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(VersionText.joinable()).toString();
         this.addToList(
                 this.multiplayerButton = new MainMenuButton(
                         this,

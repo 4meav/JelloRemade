@@ -125,10 +125,12 @@ public class SwitchScreen extends Screen {
                 JelloText.t("switch.card.legit", "Legit"), 2, this::rangeLabel);
         this.cards[2] = new ModeCard(this, "pb3", x + smallWidth + 9, bigHeight + y + 9, smallWidth, smallHeight, Resources.jelloArtPNG,
                 ClientMode.JELLO, JelloText.t("switch.card.jello", "Jello"), 3, this::rangeLabel);
+        ClientMode lastUsed = ModeStart.lastUsed();
         for (int i = 0; i < this.cards.length; i++) {
             int index = i;
             this.addToList(this.cards[i]);
             this.cards[i].onClick((parent, button) -> this.pick(index));
+            this.cards[i].setLastUsed(MODES[i] == lastUsed, lastUsed != null);
         }
 
         // "Remember my choice" starts ticked only while a mode is remembered (off by default).

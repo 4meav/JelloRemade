@@ -37,6 +37,8 @@ public final class UxStore {
     private static String changelogSeen;
     /** The mode "Remember my choice" kept ({@code ClientMode} name), started without asking; null asks every start. */
     private static String rememberedMode;
+    /** The mode picked last time on the mode-select screen ({@code ClientMode} name), remembered or not; null before any. */
+    private static String lastMode;
     private static boolean pillTotems = true;
     private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
@@ -74,6 +76,7 @@ public final class UxStore {
                 welcomeInstall = json.has("welcomeInstall") ? json.get("welcomeInstall").getAsString() : null;
                 changelogSeen = json.has("changelogSeen") ? json.get("changelogSeen").getAsString() : null;
                 rememberedMode = json.has("rememberedMode") ? json.get("rememberedMode").getAsString() : null;
+                lastMode = json.has("lastMode") ? json.get("lastMode").getAsString() : null;
                 pillTotems = !json.has("pillTotems") || json.get("pillTotems").getAsBoolean();
                 pillToggles = !json.has("pillToggles") || json.get("pillToggles").getAsBoolean();
                 if (json.has("pins") && json.get("pins").isJsonArray()) {
@@ -110,6 +113,9 @@ public final class UxStore {
         }
         if (rememberedMode != null) {
             json.addProperty("rememberedMode", rememberedMode);
+        }
+        if (lastMode != null) {
+            json.addProperty("lastMode", lastMode);
         }
         json.addProperty("pillTotems", pillTotems);
         json.addProperty("pillToggles", pillToggles);
@@ -179,6 +185,21 @@ public final class UxStore {
             return;
         }
         rememberedMode = mode;
+        save();
+    }
+
+    /** The mode picked last time (a {@code ClientMode} name), or null before the first pick. */
+    public static String lastMode() {
+        load();
+        return lastMode;
+    }
+
+    public static void setLastMode(String mode) {
+        load();
+        if (java.util.Objects.equals(lastMode, mode)) {
+            return;
+        }
+        lastMode = mode;
         save();
     }
 

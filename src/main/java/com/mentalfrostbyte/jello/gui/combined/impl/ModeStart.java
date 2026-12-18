@@ -89,9 +89,15 @@ public final class ModeStart {
         return parse(UxStore.rememberedMode());
     }
 
-    /** Keeps {@code mode} for the next starts, or forgets the kept one. */
+    /** Keeps {@code mode} for the next starts, or forgets the kept one; either way it is the last used. */
     public static void remember(ClientMode mode, boolean remember) {
         UxStore.setRememberedMode(remember ? mode.name() : null);
+        UxStore.setLastMode(mode.name());
+    }
+
+    /** The mode picked last time on the screen (its card shows "Last used"), or null before the first pick. */
+    public static @Nullable ClientMode lastUsed() {
+        return parse(UxStore.lastMode());
     }
 
     /** The launcher's {@code -Djello.mode}, or null when it set none (or one this client does not know). */
