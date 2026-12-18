@@ -1,0 +1,548 @@
+package com.mentalfrostbyte.jello.module.impl.movement.elytra;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
+import com.mentalfrostbyte.jello.gui.impl.others.ChatUtil;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.managers.CommandManager;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.item.ElytraReplace;
+import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
+import com.mentalfrostbyte.jello.module.impl.movement.ElytraFly;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ButtonSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import team.sdhq.eventBus.annotations.EventTarget;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Elytra Autopilot (Jello only): flies you with your elytra to coordinates or a waypoint and lands you there without
+ * fall damage. It uses only what a player has: where you look, jump to open the wings, and plain rockets from the
+ * offhand or hotbar. {@link FlightPilot} decides, from the chunks your client has loaded ({@link WorldTerrain}); this
+ * module feeds it the game each tick and does what it says.
+ *
+ * <p>Start it by turning it on (the Target setting) or with {@code .fly}. Sneak to take over. ElytraFly is paused for
+ * the trip and comes back on after; ElytraReplace is left to do its job.
+ */
+public class ElytraAutopilot extends Module {
+    public static final String NAME = "Elytra Autopilot";
+    /** Swap a spare in this many uses before the landing threshold. */
+    private static final int SWAP_MARGIN = 10;
+    /** Closer than this the trip isn't worth a flight. */
+    private static final int ALREADY_THERE = 16;
+    /** The Nether roof's top, where flying "above the roof" starts. */
+    private static final int NETHER_ROOF = 128;
+
+    private final InputSetting target;
+    private final NumberSetting<Float> cruiseHeight;
+    private final BooleanSetting fireworks;
+    private final NumberSetting<Float> keepSpare;
+    private final BooleanSetting swapSpare;
+    private final NumberSetting<Float> landBelow;
+    private final ModeSetting nether;
+
+    /** Where {@link #start} asked to go; used by the next {@link #onEnable()} instead of the Target setting. */
+    private @Nullable Destination pending;
+    private @Nullable Flight flight;
+
+    /** Where to fly: the column {@code (x, z)}, named {@code label} for messages. */
+    public record Destination(double x, double z, String label) {
+    }
+
+    /** One trip. */
+    private static final class Flight {
+        final FlightPilot pilot;
+        final WorldTerrain terrain;
+        final Destination to;
+        final ResourceKey<Level> dimension;
+        final boolean pausedElytraFly;
+        /** The look the pilot asked for this tick and the last, for the per-frame turn in between. */
+        float yaw;
+        float pitch;
+        float lastYaw;
+        float lastPitch;
+        boolean jump;
+        FlightPilot.Note shownNote = FlightPilot.Note.NONE;
+        boolean toldOutOfRockets;
+        boolean toldWaiting;
+
+        Flight(FlightPilot pilot, WorldTerrain terrain, Destination to, ResourceKey<Level> dimension, boolean pausedElytraFly,
+               float yaw, float pitch) {
+            this.pilot = pilot;
+            this.terrain = terrain;
+            this.to = to;
+            this.dimension = dimension;
+            this.pausedElytraFly = pausedElytraFly;
+            this.yaw = this.lastYaw = yaw;
+            this.pitch = this.lastPitch = pitch;
+        }
+    }
+
+    public ElytraAutopilot() {
+        super(ModuleCategory.MOVEMENT, NAME, JelloText.t("elytra.desc", "Flies you to a place with your elytra and lands you safely"));
+        this.registerSetting(this.target = new InputSetting("Target",
+                JelloText.t("elytra.setting.target", "Where to fly: x z, x y z or a waypoint name"), ""));
+        this.registerSetting(new ButtonSetting("Pick waypoint",
+                JelloText.t("elytra.setting.pick", "Puts the next waypoint of this dimension in Target"),
+                JelloText.t("elytra.setting.pick.button", "Next waypoint"), this::pickWaypoint));
+        this.registerSetting(this.cruiseHeight = new NumberSetting<>("Cruise height",
+                JelloText.t("elytra.setting.cruise", "Blocks above the highest ground ahead"), 40.0F, 20.0F, 120.0F, 5.0F));
+        this.registerSetting(this.fireworks = new BooleanSetting("Allow fireworks",
+                JelloText.t("elytra.setting.fireworks", "Climb and keep speed with plain rockets from your offhand or hotbar"), true));
+        this.registerSetting(this.keepSpare = new NumberSetting<>("Keep spare",
+                JelloText.t("elytra.setting.spare", "Rockets kept back for pulling up and emergencies"), 4.0F, 0.0F, 16.0F, 1.0F));
+        this.registerSetting(this.swapSpare = new BooleanSetting("Swap spare elytra",
+                JelloText.t("elytra.setting.swap", "Puts on a fresher elytra from your inventory before landing for wear"), true));
+        this.registerSetting(this.landBelow = new NumberSetting<>("Land below",
+                JelloText.t("elytra.setting.land", "Lands when the elytra has this many seconds of gliding left"), 20.0F, 5.0F, 100.0F, 1.0F));
+        this.registerSetting(this.nether = new ModeSetting("Nether",
+                JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), 1, "Refuse", "Above roof only"));
+        registerCommand();
+    }
+
+    /** {@code .fly} lives with this module, registered once per session from here (CommandManager stays untouched). */
+    private static void registerCommand() {
+        CommandManager commands = Client.getInstance().commandManager;
+        if (commands != null && commands.commands.stream().noneMatch(command -> command instanceof FlyCommand)) {
+            commands.register(new FlyCommand());
+        }
+    }
+
+    // ---- starting and stopping ------------------------------------------------------------------------------------
+
+    /**
+     * Flies to {@code to}: turns the module on (or changes course mid-flight). Returns the reason when it can't go;
+     * that reason has been shown already.
+     */
+    public @Nullable String start(Destination to) {
+        Flight current = this.flight;
+        LocalPlayer player = mc.player;
+        if (current != null && player != null) {
+            // a new course mid-flight
+            String why = this.preflight(player, to);
+            if (why != null) {
+                this.tell(why);
+                return why;
+            }
+            this.begin(player, to, current.pausedElytraFly);
+            return null;
+        }
+        this.pending = to;
+        this.setEnabled(true);
+        String why = this.lastRefusal;
+        return this.isEnabled() ? null : why;
+    }
+
+    private @Nullable String lastRefusal;
+
+    @Override
+    public void onEnable() {
+        Destination to = this.pending;
+        this.pending = null;
+        this.lastRefusal = null;
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) {
+            // switched on with no world (a saved config): nothing to fly
+            this.setState(false);
+            return;
+        }
+        if (to == null) {
+            try {
+                to = parse(this.target.getCurrentValue(), player.level().dimension());
+            } catch (IllegalArgumentException e) {
+                this.refuse(e.getMessage());
+                return;
+            }
+        }
+        String why = this.preflight(player, to);
+        if (why != null) {
+            this.refuse(why);
+            return;
+        }
+        this.begin(player, to, false);
+    }
+
+    @Override
+    public void onDisable() {
+        this.stopFlight(true);
+    }
+
+    private void refuse(String why) {
+        this.lastRefusal = why;
+        this.tell(why);
+        this.setState(false);
+    }
+
+    /** Why the trip can't start, or null. */
+    private @Nullable String preflight(LocalPlayer player, Destination to) {
+        if (player.isPassenger()) {
+            return JelloText.t("elytra.refuse.riding", "Get off what you're riding first");
+        }
+        if (!ItemModuleUtil.isUsableElytra(player.getItemBySlot(EquipmentSlot.CHEST))) {
+            return JelloText.t("elytra.refuse.noElytra", "Wear an elytra first");
+        }
+        if (player.isInWater() || player.isInLava()) {
+            return JelloText.t("elytra.refuse.fluid", "Get out of the water or lava first");
+        }
+        if (player.level().dimension() == Level.NETHER) {
+            if ("Refuse".equals(this.nether.getCurrentValue())) {
+                return JelloText.t("elytra.refuse.nether", "Nether flights are off (setting Nether)");
+            }
+            if (player.getY() < NETHER_ROOF) {
+                return JelloText.t("elytra.refuse.netherRoof", "No safe cruise height under the Nether roof");
+            }
+        }
+        double distance = Math.hypot(to.x() - player.getX(), to.z() - player.getZ());
+        if (distance < ALREADY_THERE) {
+            return JelloText.t("elytra.refuse.there", "You're already there");
+        }
+        if (!player.isFallFlying()) {
+            WorldTerrain terrain = new WorldTerrain(mc.level);
+            int above = terrain.ground((int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
+            if (TerrainView.known(above) && above > player.getY() + 0.5) {
+                return JelloText.t("elytra.refuse.roof", "Need open sky to take off");
+            }
+            int spare = this.keepSpare.getCurrentValue().intValue();
+            if (player.onGround() && (!this.fireworks.getCurrentValue() || ElytraGear.handyRockets(player) <= spare)) {
+                return spare > 0 && this.fireworks.getCurrentValue()
+                        ? JelloText.t("elytra.refuse.rocketsSpare", "Need more than {0} rockets in your hotbar to take off (Keep spare)", spare)
+                        : JelloText.t("elytra.refuse.rockets", "Need rockets in your hotbar to take off from the ground");
+            }
+        }
+        return null;
+    }
+
+    private void begin(LocalPlayer player, Destination to, boolean alreadyPaused) {
+        boolean paused = alreadyPaused;
+        ElytraFly elytraFly = module(ElytraFly.class);
+        if (elytraFly != null && elytraFly.isEnabled()) {
+            elytraFly.setState(false);
+            paused = true;
+        }
+        FlightPilot.Config config = new FlightPilot.Config(this.cruiseHeight.getCurrentValue().intValue(), this.fireworks.getCurrentValue(),
+                this.keepSpare.getCurrentValue().intValue(), this.landBelow.getCurrentValue().intValue());
+        WorldTerrain terrain = new WorldTerrain(mc.level);
+        this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), terrain, to, player.level().dimension(), paused,
+                player.getYRot(), player.getXRot());
+
+        int distance = (int) Math.round(Math.hypot(to.x() - player.getX(), to.z() - player.getZ()));
+        this.tell(JelloText.t("elytra.start", "Flying to {0}, {1} blocks", to.label(), distance));
+        // warnings, not refusals: the pilot lands in time either way
+        int ground = terrain.ground((int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
+        double cruiseY = Math.max(player.getY(), (TerrainView.known(ground) ? ground : player.getY()) + config.cruiseHeight());
+        TripEstimate trip = TripEstimate.of(distance, player.getY(), cruiseY, TerrainView.UNKNOWN);
+        int uses = ElytraGear.elytraUses(player) + (this.swapSpare.getCurrentValue() ? ElytraGear.spareUses(player) : 0);
+        if (uses < trip.usesNeeded()) {
+            ChatUtil.printMessage(CommandManager.CHAT_PREFIX + " " + JelloText.t("elytra.warn.wear",
+                    "Your elytra has about {0} s of gliding left and the trip takes about {1} s: it will land when it runs low", uses, trip.seconds()));
+        }
+        int rockets = config.rockets() ? ElytraGear.allRockets(player) - config.keepSpare() : 0;
+        if (!player.onGround() && rockets < trip.rockets()) {
+            ChatUtil.printMessage(CommandManager.CHAT_PREFIX + " " + JelloText.t("elytra.warn.rockets",
+                    "Might run short of rockets: it glides as far as it can and lands short if it must"));
+        }
+    }
+
+    /** Ends the trip: ElytraFly back on if it was paused, and the module off. {@code fromDisable}: already turning off. */
+    private void stopFlight(boolean fromDisable) {
+        Flight flight = this.flight;
+        this.flight = null;
+        if (flight != null && flight.pausedElytraFly) {
+            ElytraFly elytraFly = module(ElytraFly.class);
+            if (elytraFly != null && !elytraFly.isEnabled()) {
+                elytraFly.setState(true);
+            }
+        }
+        if (!fromDisable && flight != null && this.isEnabled() && this.pending == null) {
+            this.setState(false);
+        }
+    }
+
+    /** Stops without a word: death, a world or dimension change, a disconnect. */
+    private void stopQuietly() {
+        this.stopFlight(false);
+        if (this.isEnabled()) {
+            this.setState(false);
+        }
+    }
+
+    // ---- each tick ------------------------------------------------------------------------------------------------
+
+    @EventTarget
+    public void onUpdate(EventUpdate event) {
+        Flight flight = this.flight;
+        LocalPlayer player = mc.player;
+        if (flight == null) {
+            return;
+        }
+        if (player == null || mc.level == null || !player.isAlive() || player.isPassenger()
+                || player.level().dimension() != flight.dimension) {
+            this.stopQuietly();
+            return;
+        }
+        if (mc.options.keyShift.isDown()) {
+            // the player takes over
+            this.tell(player.isFallFlying()
+                    ? JelloText.t("elytra.stop.flying", "Autopilot off: you're flying")
+                    : JelloText.t("elytra.stop.off", "Autopilot off"));
+            this.stopQuietly();
+            return;
+        }
+        ElytraFly elytraFly = module(ElytraFly.class);
+        if (elytraFly != null && elytraFly.isEnabled()) {
+            elytraFly.setState(false);
+            this.tell(JelloText.t("elytra.elytraFly", "ElytraFly stays off while the autopilot flies"));
+        }
+
+        FlightPilot.Input in = this.input(player, flight);
+        FlightPilot.Output out = flight.pilot.tick(in, flight.terrain);
+        flight.lastYaw = flight.yaw;
+        flight.lastPitch = flight.pitch;
+        flight.yaw = out.yaw();
+        flight.pitch = out.pitch();
+        flight.jump = out.jump();
+        if (flight.pilot.phase() != FlightPilot.Phase.DONE) {
+            player.setYRot(out.yaw());
+            player.setXRot(out.pitch());
+            player.setYHeadRot(out.yaw());
+        }
+        if (out.fireRocket()) {
+            ElytraGear.fireRocket(mc);
+        }
+        this.showNote(flight);
+        if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
+            this.finish(player, flight);
+        }
+    }
+
+    private FlightPilot.Input input(LocalPlayer player, Flight flight) {
+        int uses = ElytraGear.elytraUses(player);
+        int threshold = this.landBelow.getCurrentValue().intValue() + SWAP_MARGIN;
+        ElytraReplace replace = module(ElytraReplace.class);
+        if (replace != null && replace.isEnabled()) {
+            // ElytraReplace swaps in time when it can click now: count its spare as worn
+            if (ItemModuleUtil.canUseInventory(replace.getStringSettingValueByName("Inv Mode"))) {
+                uses = Math.max(uses, ElytraGear.spareUses(player));
+            }
+        } else if (this.swapSpare.getCurrentValue() && uses <= threshold && ElytraGear.spareUses(player) > uses
+                && ElytraGear.swapSpare(player)) {
+            this.tell(JelloText.t("elytra.swapped", "Put on a fresher elytra"));
+            uses = ElytraGear.elytraUses(player);
+        }
+        Vec3 motion = player.getDeltaMovement();
+        return new FlightPilot.Input(player.getX(), player.getY(), player.getZ(), motion.x, motion.y, motion.z,
+                flight.yaw, flight.pitch, player.onGround(), player.isFallFlying(), player.isInWater() || player.isInLava(),
+                ElytraGear.rocketAttached(player), ElytraGear.handyRockets(player), uses);
+    }
+
+    @EventTarget
+    public void onMoveInput(EventMoveInput event) {
+        Flight flight = this.flight;
+        if (flight == null) {
+            return;
+        }
+        event.forward = 0.0F;
+        event.strafe = 0.0F;
+        event.jumping = flight.jump;
+    }
+
+    /**
+     * Turns the view smoothly between ticks: the look changes once a tick, so each frame carries on at the turn rate the
+     * pilot is using; the next tick sets the exact look again before the game moves you.
+     */
+    @EventTarget
+    public void onFrame(EventRender3D event) {
+        Flight flight = this.flight;
+        LocalPlayer player = mc.player;
+        if (flight == null || player == null || flight.pilot.phase() == FlightPilot.Phase.DONE) {
+            return;
+        }
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        float yawStep = GlideModel.angleDiff(flight.lastYaw, flight.yaw);
+        player.setYRot(flight.yaw + yawStep * partial);
+        player.setXRot(Math.max(-90.0F, Math.min(90.0F, flight.pitch + (flight.pitch - flight.lastPitch) * partial)));
+    }
+
+    private void showNote(Flight flight) {
+        FlightPilot.Note note = flight.pilot.note();
+        if (note == flight.shownNote) {
+            return;
+        }
+        flight.shownNote = note;
+        switch (note) {
+            case ELYTRA_LOW -> this.tell(JelloText.t("elytra.note.low", "Elytra low: landing now"));
+            case NO_PROGRESS -> this.tell(JelloText.t("elytra.note.stuck", "Couldn't make progress: landing"));
+            case LANDING_SHORT -> this.tell(JelloText.t("elytra.note.short", "Can't reach the target: landing short"));
+            case NO_GOOD_SPOT -> this.tell(JelloText.t("elytra.note.wide", "No flat spot near the target: looking wider"));
+            case OUT_OF_ROCKETS -> {
+                if (!flight.toldOutOfRockets) {
+                    flight.toldOutOfRockets = true;
+                    this.tell(JelloText.t("elytra.note.rockets", "Out of rockets: gliding"));
+                }
+            }
+            case WAITING_FOR_CHUNKS -> {
+                if (!flight.toldWaiting) {
+                    flight.toldWaiting = true;
+                    this.tell(JelloText.t("elytra.note.chunks", "Circling while the chunks ahead load"));
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void finish(LocalPlayer player, Flight flight) {
+        switch (flight.pilot.result()) {
+            case LANDED -> {
+                int off = (int) Math.round(Math.hypot(flight.to.x() - player.getX(), flight.to.z() - player.getZ()));
+                this.tell(off <= 2
+                        ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
+                        : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label()));
+            }
+            case CANT_OPEN_WINGS -> this.tell(JelloText.t("elytra.done.wings", "Couldn't open the elytra"));
+            case NO_LANDING -> this.tell(JelloText.t("elytra.done.noSpot", "No safe place to land nearby: you're flying"));
+            default -> {
+            }
+        }
+        this.stopFlight(false);
+    }
+
+    // ---- what the card and .fly show ------------------------------------------------------------------------------
+
+    public boolean flying() {
+        return this.flight != null;
+    }
+
+    /** One line about the trip, for {@code .fly}. */
+    public String status() {
+        Flight flight = this.flight;
+        LocalPlayer player = mc.player;
+        if (flight == null || player == null) {
+            return JelloText.t("elytra.status.off", "Elytra Autopilot is off. Start it with .fly <x> <z> or .fly <waypoint>");
+        }
+        int distance = (int) Math.round(flight.pilot.distance(player.getX(), player.getZ()));
+        int landY = flight.pilot.landY(flight.terrain);
+        TripEstimate trip = TripEstimate.of(distance, player.getY(), player.getY(), landY);
+        return JelloText.t("elytra.status.on", "Flying to {0}: {1} blocks, {2} rockets, about {3} s ({4})", flight.to.label(),
+                distance, ElytraGear.allRockets(player), trip.seconds(), flight.pilot.phase().name().toLowerCase(Locale.ROOT));
+    }
+
+    // ---- targets --------------------------------------------------------------------------------------------------
+
+    /**
+     * Reads a target: {@code x z}, {@code x y z} (y is only a hint, the landing finds the ground) or a waypoint name in
+     * {@code dimension}.
+     *
+     * @throws IllegalArgumentException with the reason to show
+     */
+    public static Destination parse(String raw, ResourceKey<Level> dimension) {
+        String text = raw == null ? "" : raw.trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(JelloText.t("elytra.target.empty", "Set a target: x z, x y z or a waypoint name"));
+        }
+        String[] parts = text.replace(',', ' ').trim().split("\\s+");
+        if ((parts.length == 2 || parts.length == 3) && allNumbers(parts)) {
+            double x = Double.parseDouble(parts[0]);
+            double z = Double.parseDouble(parts[parts.length - 1]);
+            String label = (long) Math.floor(x) + " " + (long) Math.floor(z);
+            return new Destination(Math.floor(x) + 0.5, Math.floor(z) + 0.5, label);
+        }
+        Waypoint other = null;
+        for (Waypoint waypoint : WaypointStore.current().all()) {
+            if (waypoint.name().equalsIgnoreCase(text)) {
+                if (waypoint.dim().equals(dimension)) {
+                    return new Destination(waypoint.pos().getX() + 0.5, waypoint.pos().getZ() + 0.5, waypoint.name());
+                }
+                other = waypoint;
+            }
+        }
+        if (other != null) {
+            throw new IllegalArgumentException(JelloText.t("elytra.target.otherDim", "{0} is in {1}", other.name(), dimensionName(other.dim())));
+        }
+        throw new IllegalArgumentException(JelloText.t("elytra.target.unknown", "No waypoint called {0}; or give x z", text));
+    }
+
+    private static boolean allNumbers(String[] parts) {
+        for (String part : parts) {
+            try {
+                double value = Double.parseDouble(part);
+                if (!Double.isFinite(value) || Math.abs(value) > 30_000_000) {
+                    return false;
+                }
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String dimensionName(ResourceKey<Level> dimension) {
+        if (dimension == Level.NETHER) {
+            return JelloText.t("elytra.dim.nether", "the Nether");
+        }
+        if (dimension == Level.END) {
+            return JelloText.t("elytra.dim.end", "the End");
+        }
+        if (dimension == Level.OVERWORLD) {
+            return JelloText.t("elytra.dim.overworld", "the Overworld");
+        }
+        return dimension.identifier().getPath();
+    }
+
+    /** The Pick waypoint button: the next waypoint of this dimension, by name, into Target. */
+    private void pickWaypoint() {
+        if (mc.player == null) {
+            return;
+        }
+        List<Waypoint> here = WaypointStore.current().inDimension(mc.player.level().dimension()).stream()
+                .sorted(Comparator.comparing(waypoint -> waypoint.name().toLowerCase(Locale.ROOT))).toList();
+        if (here.isEmpty()) {
+            this.tell(JelloText.t("elytra.pick.none", "No waypoints in this dimension"));
+            return;
+        }
+        String current = this.target.getCurrentValue().trim();
+        int next = 0;
+        for (int i = 0; i < here.size(); i++) {
+            if (here.get(i).name().equalsIgnoreCase(current)) {
+                next = (i + 1) % here.size();
+                break;
+            }
+        }
+        this.target.setCurrentValue(here.get(next).name());
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------------------------
+
+    private void tell(String message) {
+        Client client = Client.getInstance();
+        if (client.notificationManager != null) {
+            client.notificationManager.send(NAME, message);
+        }
+        if (mc.player != null) {
+            ChatUtil.printMessage(CommandManager.CHAT_PREFIX + " " + message);
+        }
+    }
+
+    private static <T extends Module> @Nullable T module(Class<T> type) {
+        ModuleManager manager = Client.getInstance().moduleManager;
+        return manager == null ? null : manager.getModuleByClass(type);
+    }
+}
