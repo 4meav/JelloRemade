@@ -53,8 +53,17 @@ final class ScriptValues {
         return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
     }
 
-    /** "golden_apple" or "minecraft:golden_apple" → "golden apple". */
+    /**
+     * An item as the player reads it: Minecraft's name in Jello's language ("golden apple", "Goldener Apfel"), or the id
+     * as words when Minecraft has none. For the words shown only: the script and what it runs keep the id.
+     */
     static String itemName(String id) {
+        String name = ScriptItemNames.name(id);
+        return name != null ? name : plainItemName(id);
+    }
+
+    /** The id as words, for an item Minecraft doesn't name: "modded_gem" as "modded gem". */
+    static String plainItemName(String id) {
         String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
         return path.replace('_', ' ').strip();
     }

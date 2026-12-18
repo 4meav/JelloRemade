@@ -194,7 +194,9 @@ class ScriptEngineTest {
         try {
             language.invoke(null, "de");
             List<ScriptModules.Block> german = this.engine.check(source).blocks();
-            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", "ender pearl"),
+            // The item as Minecraft names it (no German file in tests: the game's words), with no English article.
+            String pearl = ScriptValues.itemName("ender_pearl");
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", pearl),
                     german.get(3).text());
             assertFalse(rows(german).contains("0.5"), rows(german));
             assertTrue(rows(german).contains("0,5"), rows(german));
@@ -202,9 +204,77 @@ class ScriptEngineTest {
                     SETTING 0,5 = high
                     WHEN P
                     IF 0,5 = high
-                    DO ender pearl
-                    """, chips(german));
+                    DO %s
+                    """.formatted(pearl), chips(german));
         } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
+    /** Items read as Minecraft names them in Jello's language; the script keeps the id, and an item Minecraft doesn't name keeps its words. */
+    @Test
+    void itemsUseMinecraftsNameInJellosLanguage() throws Exception {
+        com.mentalfrostbyte.jello.testutil.MinecraftBootstrap.init();
+        String source = """
+                module "Snacks" in Player
+                on key.pressed("g") {
+                  if player.held_item == "golden_apple": stop
+                  inventory.eat("golden_apple")
+                  inventory.use("modded_gem")
+                }
+                """;
+        // English: Minecraft's English name, in the card's lower case, as before.
+        List<ScriptModules.Block> english = this.engine.check(source).blocks();
+        assertEquals("Eat a golden apple from your hotbar or inventory", english.get(2).text());
+        assertEquals("Use a modded gem from your hotbar or inventory", english.get(3).text());
+
+        net.minecraft.locale.Language before = net.minecraft.locale.Language.getInstance();
+        Map<String, String> german = Map.of("item.minecraft.golden_apple", "Goldener Apfel");
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            // Minecraft's words for German (in the game, its de_de file; here, a stand-in).
+            net.minecraft.locale.Language.inject(new net.minecraft.locale.Language() {
+                @Override
+                public String getOrDefault(String key, String fallback) {
+                    return german.getOrDefault(key, fallback);
+                }
+
+                @Override
+                public boolean has(String key) {
+                    return german.containsKey(key);
+                }
+
+                @Override
+                public boolean isDefaultRightToLeft() {
+                    return false;
+                }
+
+                @Override
+                public net.minecraft.util.FormattedCharSequence getVisualOrder(net.minecraft.network.chat.FormattedText text) {
+                    return before.getVisualOrder(text);
+                }
+            });
+            language.invoke(null, "de");
+            List<ScriptModules.Block> rows = this.engine.check(source).blocks();
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.eat", "Eat a {0} from your hotbar or inventory", "Goldener Apfel"),
+                    rows.get(2).text());
+            assertEquals("Goldener Apfel", rows.get(2).values().get(0).text());
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", "modded gem"),
+                    rows.get(3).text());
+
+            ScriptModules.TestRun run = this.engine.test(AUTO_APPLE, this.engine.defaultScenarios(AUTO_APPLE));
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.test.ateHealth", "Ate a {0} · health {1} → {2}", "Goldener Apfel", "5", "9"),
+                    run.results().get(0).outcome());
+            List<String> scenarios = this.engine.defaultScenarios(source).stream().map(ScriptModules.Scenario::text).toList();
+            String holding = com.mentalfrostbyte.jello.i18n.JelloText.t("script.scn.holding", "holding a {0}", "Goldener Apfel");
+            assertTrue(scenarios.stream().anyMatch(t -> t.toLowerCase(java.util.Locale.ROOT).contains(holding.toLowerCase(java.util.Locale.ROOT))), scenarios.toString());
+
+            // The script itself stays as written: the item is its id.
+            assertTrue(this.engine.check(source).ok());
+            assertEquals(List.of("inventory.eat", "inventory.use"), this.engine.check(source).actions());
+        } finally {
+            net.minecraft.locale.Language.inject(before);
             language.invoke(null, (Object) null);
         }
     }
