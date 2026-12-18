@@ -57,17 +57,16 @@ public final class AiDevHarness {
             case "elytra" -> {
                 if (a.length > 1 && a[1].equals("flying")) { // the Trip strip's flight (r2-t1): Home 1,240 m, cruising
                     flying(mc);
-                } else if (a.length > 1 && a[1].equals("previewable")) { // Fly there's Preview in world, before the autopilot has one
-                    previewable();
                 } else if (a.length > 2 && a[1].equals("ended")) { // a flight from Jello AI ended: landed | stopped | failed
                     var outcome = com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.valueOf(a[2].toUpperCase(java.util.Locale.ROOT));
                     String line = switch (outcome) {
                         case LANDED -> "Landed 7 blocks from Village";
                         case STOPPED -> "Autopilot off: you're flying";
-                        case FAILED -> "No safe place to land near Village";
+                        case FAILED -> "No safe place to land nearby: you're flying";
                     };
-                    com.mentalfrostbyte.jello.ai.render.AiToasts.flightEnded(new com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending(outcome, line),
-                            "Village");
+                    double left = outcome == com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED ? 7 : 186;
+                    com.mentalfrostbyte.jello.ai.render.AiToasts.flightEnded(
+                            new com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending(1, outcome, line, left), "Village");
                 } else {
                     elytra(a.length > 1 && a[1].equals("off") ? arg.trim().split("\\s+", 3).length > 2
                             ? arg.trim().split("\\s+", 3)[2] : "Not ready" : null);
@@ -318,87 +317,6 @@ public final class AiDevHarness {
             @Override
             public com.mentalfrostbyte.jello.ai.api.FlightView view() {
                 return view;
-            }
-        });
-    }
-
-    /**
-     * The autopilot as it is, with a preview that only remembers it shows (no ribbon): for capturing Fly there's Preview
-     * in world and its bar before the autopilot draws one. {@code ai elytra on} puts the real one back.
-     */
-    private static void previewable() {
-        if (realFlight == null) {
-            realFlight = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
-        }
-
-        com.mentalfrostbyte.jello.ai.api.ElytraFlight real = realFlight;
-        com.mentalfrostbyte.jello.ai.api.ElytraFlight.install(new com.mentalfrostbyte.jello.ai.api.ElytraFlight() {
-            private boolean showing;
-
-            @Override
-            public boolean ready() {
-                return real.ready();
-            }
-
-            @Override
-            public String unavailableReason() {
-                return real.unavailableReason();
-            }
-
-            @Override
-            public com.mentalfrostbyte.jello.ai.api.StartResult flyTo(BlockPos pos, boolean yKnown,
-                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, String label) {
-                this.showing = false;
-                return real.flyTo(pos, yKnown, dim, label);
-            }
-
-            @Override
-            public boolean flying() {
-                return real.flying();
-            }
-
-            @Override
-            public void stop() {
-                real.stop();
-            }
-
-            @Override
-            public com.mentalfrostbyte.jello.ai.api.FlightView view() {
-                return real.view();
-            }
-
-            @Override
-            public com.mentalfrostbyte.jello.ai.api.FlightEstimate estimate(BlockPos pos, boolean yKnown,
-                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) {
-                return real.estimate(pos, yKnown, dim);
-            }
-
-            @Override
-            public com.mentalfrostbyte.jello.ai.api.FlightEstimate estimate(BlockPos pos, boolean yKnown,
-                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, TakeOff takeOff) {
-                return real.estimate(pos, yKnown, dim, takeOff);
-            }
-
-            @Override
-            public com.mentalfrostbyte.jello.ai.api.ElytraSettings settings() {
-                return real.settings();
-            }
-
-            @Override
-            public boolean preview(BlockPos pos, boolean yKnown, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,
-                    String label, TakeOff takeOff) {
-                this.showing = true;
-                return true;
-            }
-
-            @Override
-            public boolean previewing() {
-                return this.showing;
-            }
-
-            @Override
-            public void cancelPreview() {
-                this.showing = false;
             }
         });
     }

@@ -501,48 +501,44 @@ public final class AiToasts implements SigmaHudElement {
     // ---- flights started from Jello AI (Go to's Fly there, Spotlight, the preview bar) ---------------------------------
 
     private static @Nullable String flightLabel;
-    private static boolean flightSeen;
+    private static long flightNumber;
 
-    /** A Jello AI screen started a flight to {@code label}: its ending shows as a toast when it lands or stops. */
+    /** A Jello AI screen started a flight to {@code label}: its ending shows as a toast once it lands or stops. */
     public static void flightStarted(String label) {
         flightLabel = label;
-        flightSeen = false;
+        flightNumber = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().flightNumber();
     }
 
-    /** Each tick: once the flight we started has flown and stopped, its ending (ElytraFlight.lastEnding) as a toast. */
+    /** Each tick: once the flight we started has an ending (ElytraFlight.lastEnding), that ending as a toast. */
     static void flightTick() {
         if (flightLabel == null) {
             return;
         }
 
-        com.mentalfrostbyte.jello.ai.api.ElytraFlight flight = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
-        if (flight.flying()) {
-            flightSeen = true;
-            return;
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get().lastEnding();
+        if (end == null || end.flight() != flightNumber) {
+            return; // still flying (or an older flight's ending)
         }
 
-        if (!flightSeen) {
-            return;
-        }
-
-        com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end = flight.lastEnding();
         String label = flightLabel;
         flightLabel = null;
-        if (end != null) {
-            flightEnded(end, label);
-        }
+        flightEnded(end, label);
     }
 
-    /** How a flight ended: landed (green, the elytra), stopped by the player, or didn't get there (red). */
+    /**
+     * How a flight ended: landed (the autopilot's own words, the elytra), stopped by the player, or didn't get there
+     * (red, with how far was left).
+     */
     public static void flightEnded(com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end, String label) {
-        String id = "flight:" + System.nanoTime();
+        String id = "flight:" + end.flight() + ":" + System.nanoTime();
+        String left = end.distanceLeft() > 2 ? t("ai.toast.flight_left", "{0} to go", AiWords.distance(end.distanceLeft())) : "";
         switch (end.outcome()) {
-            case LANDED -> show(new Toast(id, t("ai.toast.landed", "Landed at {0}", label), end.message(), List.of(), AiHudCard.GREEN,
+            case LANDED -> show(new Toast(id, end.message(), t("ai.toast.flight_by", "Elytra Autopilot"), List.of(), AiHudCard.GREEN,
                     Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
-            case STOPPED -> show(new Toast(id, t("ai.toast.flight_stopped", "Flight to {0} stopped", label), end.message(), List.of(), 0,
-                    Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
-            default -> show(new Toast(id, t("ai.toast.flight_failed", "Didn't get to {0}", label), end.message(), List.of(), AiHudCard.RED,
-                    Art.ICON, null, AiIcon.WARN, false, 0, null, false));
+            case STOPPED -> show(new Toast(id, t("ai.toast.flight_stopped", "Flight to {0} stopped", label),
+                    AiHudWords.join(end.message(), left), List.of(), 0, Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
+            default -> show(new Toast(id, t("ai.toast.flight_failed", "Didn't get to {0}", label), AiHudWords.join(end.message(), left),
+                    List.of(), AiHudCard.RED, Art.ICON, null, AiIcon.WARN, false, 0, null, false));
         }
     }
 
