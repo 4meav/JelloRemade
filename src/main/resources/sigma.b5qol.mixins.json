@@ -8,7 +8,8 @@
 		"GuiGraphicsGuiScaleMixin",
 		"HudGuiScaleMixin",
 		"MouseHandlerGuiScaleMixin",
-		"ScreenGuiScaleMixin"
+		"ScreenGuiScaleMixin",
+		"SlotWidgetQuickMoveMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -28,7 +28,7 @@ public abstract class ScreenGuiScaleMixin {
     private float jello$scale = 1.0F;
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
-    private void jello$guiScaleIn(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void jello$guiScaleIn(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         float scale = GuiScale.inventory((Screen) (Object) this);
         this.jello$scale = scale;
         if (scale != 1.0F) {
@@ -38,7 +38,7 @@ public abstract class ScreenGuiScaleMixin {
     }
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
-    private void jello$guiScaleOut(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void jello$guiScaleOut(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (this.jello$scale != 1.0F) {
             graphics.pose().popMatrix();
             GuiScale.setDrawing(1.0F);

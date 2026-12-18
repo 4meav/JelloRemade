@@ -3,8 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.render.b5;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -23,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * One voxel mesh per skin (and arm width), built once from the skin's pixels and kept while it is in use: six model
@@ -49,6 +48,13 @@ public final class SkinLayerMesh {
         }
     };
     private static final Map<Key, Long> FAILED = new LinkedHashMap<>();
+
+    private record Pixels(int width, int height, int[] argb) {
+    }
+
+    /** Downloaded skins' pixels, copied as each one is registered (26.4.1 frees them after the upload). */
+    private static final Map<Identifier, Pixels> DOWNLOADED = new ConcurrentHashMap<>();
+    private static final int MAX_DOWNLOADED = 256;
 
     private SkinLayerMesh() {
     }
@@ -85,14 +91,13 @@ public final class SkinLayerMesh {
         int height;
         Minecraft mc = Minecraft.getInstance();
         if (body instanceof ClientAsset.DownloadedTexture) {
-            AbstractTexture texture = mc.getTextureManager().getTexture(body.texturePath());
-            if (!(texture instanceof DynamicTexture dynamic) || dynamic.getPixels() == null) {
+            Pixels pixels = DOWNLOADED.get(body.texturePath());
+            if (pixels == null) {
                 return null;
             }
-            NativeImage image = dynamic.getPixels();
-            width = image.getWidth();
-            height = image.getHeight();
-            argb = pixels(image);
+            width = pixels.width();
+            height = pixels.height();
+            argb = pixels.argb();
         } else {
             Optional<Resource> resource = mc.getResourceManager().getResource(body.texturePath());
             if (resource.isEmpty()) {
@@ -114,6 +119,19 @@ public final class SkinLayerMesh {
                 part(argb, width, height, slim ? SkinVoxels.LEFT_SLEEVE_SLIM : SkinVoxels.LEFT_SLEEVE),
                 part(argb, width, height, SkinVoxels.RIGHT_PANTS),
                 part(argb, width, height, SkinVoxels.LEFT_PANTS));
+    }
+
+    /** Keeps a copy of a downloaded skin's pixels; any thread. Only 64 x 64 and 64 x 32 skins are kept. */
+    public static void offer(Identifier texture, NativeImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width != 64 || (height != 64 && height != 32)) {
+            return;
+        }
+        if (DOWNLOADED.size() >= MAX_DOWNLOADED) {
+            DOWNLOADED.clear();
+        }
+        DOWNLOADED.put(texture, new Pixels(width, height, pixels(image)));
     }
 
     private static int[] pixels(NativeImage image) {

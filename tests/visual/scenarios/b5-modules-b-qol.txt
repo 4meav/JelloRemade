@@ -51,5 +51,18 @@ setting ServerProfiles|Per server|true
 run 1500
 frames 4
 capture b5-qol/per-server-legit
+# Quick Move (Legit has it too): the survival inventory with it on and the mouse over the stone in hotbar slot 0, so
+# the hover and tooltip go through the screen's slot widgets (26.4.1). Window px for GUI scale 2.
+cmd /gamemode survival
+cmd /give @s minecraft:stone 40
+cmd /give @s minecraft:arrow 20
+enable QuickMove
+run 500
+open inventory
+mouse 816 674
+run 1000
+frames 4
+capture b5-qol/quickmove-inventory
+open none
 log b5-qol: done
 quit

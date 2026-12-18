@@ -116,7 +116,7 @@ public class AutoAccept extends Module {
     /** Every run-command click action in the line. */
     static List<String> clickCommands(Component content) {
         List<String> commands = new ArrayList<>();
-        content.visit((Style style, String text) -> {
+        content.visitUnbounded((Style style, String text) -> {
             if (style.getClickEvent() instanceof ClickEvent.RunCommand(String command) && !commands.contains(command)) {
                 commands.add(command);
             }

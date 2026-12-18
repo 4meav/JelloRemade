@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AvatarRendererSkinLayersMixin",
-		"AvatarRenderStateSkinLayersMixin"
+		"AvatarRenderStateSkinLayersMixin",
+		"SkinTextureDownloaderSkinLayersMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
