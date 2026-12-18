@@ -7,8 +7,8 @@ import java.util.Map;
 
 /**
  * What Build a module needs from the script engine: its catalogue for the prompt, the check, the sandbox test, and
- * installing. In the game this is {@link ScriptModuleEngine} over {@code ScriptModules}; captures and tests use
- * {@link StubModuleEngine}. Every method may be called off the client thread except {@link #install}, {@link #remove}
+ * installing. In the game this is {@link ScriptModuleEngine} over {@code ScriptModules}; tests use a stand-in.
+ * Every method may be called off the client thread except {@link #install}, {@link #remove}
  * and {@link #setOn}.
  */
 public interface ModuleEngine {

@@ -7,14 +7,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Where other lanes plug into the Jello AI screens without editing them: Tell Jello's box in the Hub's title row
- * (board t01) and its page in Settings (board t05). Each is set once, when that feature installs; null leaves the
- * screens as they are without it.
+ * (board t01), its page in Settings (board t05), and Build a module's row in the Hub's list (board f01). Each is set
+ * once, when that feature installs; null leaves the screens as they are without it.
  * <p>Both draw in the screens' 1920×1080 board units, inside the screen's own {@link Ui6Context}: clicks, hovers and
  * typing into a focused field reach them through {@code ui.input} like every other widget on the screen.
  */
 public final class AiHooks {
     private static @Nullable HubBox hubBox;
     private static @Nullable SettingsPage settingsPage;
+    private static @Nullable Runnable buildModule;
 
     private AiHooks() {
     }
@@ -69,5 +70,14 @@ public final class AiHooks {
 
     public static @Nullable SettingsPage settingsPage() {
         return settingsPage;
+    }
+
+    /** Opens Build a module over the screen that is up (the Hub); the Hub shows its "Build a module" row while set. */
+    public static void setBuildModule(@Nullable Runnable open) {
+        buildModule = open;
+    }
+
+    public static @Nullable Runnable buildModule() {
+        return buildModule;
     }
 }

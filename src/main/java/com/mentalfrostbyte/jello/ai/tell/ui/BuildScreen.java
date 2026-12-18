@@ -14,6 +14,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -24,6 +25,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
@@ -124,6 +126,12 @@ public final class BuildScreen extends AiScreen {
     }
 
     // ---- Drawing -----------------------------------------------------------------------------------------------
+
+    /** Build a module has no Jello 5 version, so it keeps the Jello 6 look in both styles. */
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        JelloUi.jello6(() -> super.extractRenderState(graphics));
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {
@@ -498,7 +506,7 @@ public final class BuildScreen extends AiScreen {
         return t;
     }
 
-    /** "2 requests · 0.6 ¢" (free on Ollama, "cost unknown" without prices). */
+    /** "2 requests · about 0.6 ¢", in Tell Jello's money format (free on Ollama, "cost unknown" without prices). */
     private String cost(BuildView v) {
         String requests = v.requests == 1 ? JelloText.t("ai.build.cost.one", "1 request")
                 : JelloText.t("ai.build.cost.many", "{0} requests", v.requests);
@@ -508,7 +516,7 @@ public final class BuildScreen extends AiScreen {
         } else if (!v.spentKnown) {
             money = JelloText.t("ai.tell.cost.unknown", "cost unknown");
         } else {
-            money = TellLines.money(v.spent);
+            money = JelloText.t("ai.tell.cost.about", "about {0}", TellLines.money(v.spent));
         }
         return requests + " · " + money;
     }
