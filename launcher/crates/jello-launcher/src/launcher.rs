@@ -764,6 +764,8 @@ impl Launcher {
             Err(jello_core::Error::Stopped) => return,
             Err(e) => crate::version_words::switch_failed(&e.to_string()),
         };
+        // a copy or a backup takes space, and a backup is listed in Storage: measure again there
+        self.storage.usage = None;
         self.show_toast(words);
     }
 
@@ -954,6 +956,9 @@ impl Launcher {
 
     fn sidebar_data(&self) -> SidebarData {
         let sel = &self.profiles.selected().id;
+        // the profile list names versions once they differ (board V8)
+        let list = self.profiles.list();
+        let mixed = list.iter().any(|p| p.version != list[0].version);
         let (account, account_sub) = self.account_card();
         SidebarData {
             profiles: self
@@ -962,11 +967,7 @@ impl Launcher {
                 .iter()
                 .map(|p| SidebarProfile {
                     name: p.name.clone(),
-                    mode: match p.client {
-                        Client::Jello => "Jello",
-                        Client::JelloLegit => "Legit",
-                        Client::NoAddons => "No Addons",
-                    },
+                    mode: crate::version_words::sidebar_label(p.client, &p.version, mixed),
                     dot: u32::from_str_radix(p.colour.trim_start_matches('#'), 16).unwrap_or(0x5aa9ff),
                     selected: &p.id == sel,
                 })

@@ -1,5 +1,6 @@
 //! The English text of the Minecraft version work (beta 5): kept in one place until the launcher's translations
 //! (`t!`) are in, then each line moves there.
+use jello_core::{Client, Graphics};
 
 /// The party plays a Minecraft version this player has no profile of (under "PROFILE" on the Party screen, board V7).
 pub fn party_no_profile(version: &str) -> String {
@@ -151,6 +152,98 @@ pub fn switch_failed(e: &str) -> String {
 pub const SWITCH_BUSY: &str = "Wait for the copy to finish first.";
 pub const SWITCH_CLOSE_GAME: &str = "Close the game first, then change the version.";
 
+// ---- the profile list, Edit profile and Storage (boards V8 to V11) ----
+
+/// A profile's word on the right of the sidebar (V8): its client, or once profiles are on different Minecraft
+/// versions, its version ("Legit 26.4.1" for the other clients, so neither is lost).
+pub fn sidebar_label(client: Client, version: &str, mixed: bool) -> String {
+    let short = match client {
+        Client::Jello => "Jello",
+        Client::JelloLegit => "Legit",
+        Client::NoAddons => "No Addons",
+    };
+    match (mixed, client) {
+        (false, _) => short.to_string(),
+        (true, Client::Jello) => version.to_string(),
+        (true, _) => format!("{short} {version}"),
+    }
+}
+
+/// The hint under Edit profile's Client row (V11); the choices are `Client::label`.
+pub fn client_hint(client: Client) -> &'static str {
+    match client {
+        Client::Jello => "Every Jello module",
+        Client::JelloLegit => "Only what servers like Hypixel allow",
+        Client::NoAddons => "Minecraft's own screens, without Jello's modules",
+    }
+}
+
+/// Edit profile's Graphics row (V11), its choices in `graphics_choice` order and the hint for each.
+pub const GRAPHICS: &str = "Graphics";
+pub const GRAPHICS_CHOICES: [&str; 3] = ["Same as Jello Settings", "Vulkan", "OpenGL"];
+pub fn graphics_hint(g: Option<Graphics>) -> &'static str {
+    match g {
+        None => "The game's choice in Jello Settings",
+        Some(Graphics::Vulkan) => "This profile always starts on Vulkan",
+        Some(Graphics::OpenGl) => "This profile always starts on OpenGL",
+    }
+}
+
+/// Storage's row for the backups "Switch and keep a backup" left (V9), and its button ("Review · 5.8 GB").
+pub const BACKUPS_TITLE: &str = "Old world backups";
+pub fn backups_row(n: usize) -> String {
+    format!("{}, kept when a profile switched to another Minecraft version.", count(n, "backup", "backups"))
+}
+pub const REVIEW: &str = "Review";
+/// Storage's Trash row, which now names world backups too.
+pub const TRASH_ROW: &str = "Deleted profiles, skins, screenshots and world backups wait here.";
+
+/// The backup list (V10).
+pub const BACKUPS_INTRO: &str = "Jello kept these when a profile switched to another Minecraft version. The worlds in your profiles aren't touched.";
+/// After the profile's name: "26.3 worlds".
+pub fn backup_of(version: &str) -> String {
+    format!("{version} worlds")
+}
+/// "3 worlds · Dec 17, 2026".
+pub fn backup_sub(worlds: usize, date: &str) -> String {
+    format!("{} · {}", count(worlds, "world", "worlds"), day(date))
+}
+pub fn delete_backup(size: &str) -> String {
+    format!("Delete · {size}")
+}
+/// Delete asks on the backup's own row first.
+pub fn trash_backup_ask(name: &str) -> String {
+    format!("Move the {name} backup to the Trash?")
+}
+pub fn trash_frees(size: &str) -> String {
+    format!("Empty the Trash to free {size}.")
+}
+pub const MOVE_TO_TRASH: &str = "Move to Trash";
+/// The list's foot: "2 backups · 5.8 GB".
+pub fn backups_total(n: usize, size: &str) -> String {
+    format!("{} · {size}", count(n, "backup", "backups"))
+}
+pub const NO_BACKUPS_LEFT: &str = "No world backups left.";
+pub fn trash_failed(e: &str) -> String {
+    format!("Couldn't move it to the Trash: {e}")
+}
+pub const CLOSE: &str = "Close";
+
+/// "1 world", "3 worlds".
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// `2026-12-17` as "Dec 17, 2026"; anything else as it is.
+pub fn day(date: &str) -> String {
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let mut it = date.split('-').map(|p| p.parse::<usize>().ok());
+    match (it.next().flatten(), it.next().flatten(), it.next().flatten(), it.next()) {
+        (Some(y), Some(m @ 1..=12), Some(d @ 1..=31), None) => format!("{} {d}, {y}", MONTHS[m - 1]),
+        _ => date.to_string(),
+    }
+}
+
 /// A version the network sent, only shown when it looks like one.
 fn shown(version: &str) -> &str {
     if crate::network::safe_version(version) { version } else { "another version" }
@@ -181,5 +274,27 @@ mod tests {
         // a version from the network is shown only when it looks like one
         assert_eq!(party_make_profile("26.4.1"), "Make a 26.4.1 profile for this party");
         assert!(!party_no_profile("26.4.1\n<b>").contains('<'));
+    }
+
+    #[test]
+    fn the_profile_list_editor_and_backups_read_as_drawn() {
+        // V8: the client alone while every profile is on one version, the version once they differ
+        assert_eq!(sidebar_label(Client::JelloLegit, "26.3", false), "Legit");
+        assert_eq!(sidebar_label(Client::Jello, "26.4.1", true), "26.4.1");
+        assert_eq!(sidebar_label(Client::JelloLegit, "26.3", true), "Legit 26.3");
+        assert_eq!(sidebar_label(Client::NoAddons, "26.4.1", true), "No Addons 26.4.1");
+        // V11
+        assert_eq!(graphics_hint(None), "The game's choice in Jello Settings");
+        assert_eq!(client_hint(Client::NoAddons), "Minecraft's own screens, without Jello's modules");
+        // V9 and V10
+        assert_eq!(backups_row(2), "2 backups, kept when a profile switched to another Minecraft version.");
+        assert_eq!(backups_row(1), "1 backup, kept when a profile switched to another Minecraft version.");
+        assert_eq!(backup_sub(3, "2026-12-17"), "3 worlds · Dec 17, 2026");
+        assert_eq!(backup_sub(1, "2027-01-02"), "1 world · Jan 2, 2027");
+        assert_eq!(backups_total(2, "5.8 GB"), "2 backups · 5.8 GB");
+        // a date that isn't one is shown as it is
+        assert_eq!(day("2026-13-01"), "2026-13-01");
+        assert_eq!(day("2026-12-17-2"), "2026-12-17-2");
+        assert_eq!(day("soon"), "soon");
     }
 }

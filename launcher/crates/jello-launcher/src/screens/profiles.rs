@@ -3,8 +3,9 @@
 //! The profile list itself is the sidebar (click to select, pencil to edit, "+ New profile").
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
+use crate::version_words as words;
 use jello_core::profile::snap_memory;
-use jello_core::{Client, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing};
+use jello_core::{Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui, Xf, vec2};
@@ -37,6 +38,8 @@ struct Form {
     java: String,
     width: String,
     height: String,
+    /// `None` follows Jello Settings in the game.
+    graphics: Option<Graphics>,
     /// Edit: the profile's, and picking another goes through `Launcher::pick_version` (the move sheet asks first when
     /// the profile has worlds), never through saving this form. New: the version the profile is created on.
     version: String,
@@ -44,7 +47,7 @@ struct Form {
 
 impl Form {
     fn blank(colour: usize) -> Form {
-        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), version: jello_core::DEFAULT_VERSION.to_string() }
+        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), graphics: None, version: jello_core::DEFAULT_VERSION.to_string() }
     }
 
     fn from_profile(p: &Profile) -> Form {
@@ -59,6 +62,7 @@ impl Form {
             java: p.java_args.clone().unwrap_or_default(),
             width: w,
             height: h,
+            graphics: p.graphics,
             version: p.version.clone(),
         }
     }
@@ -71,6 +75,7 @@ impl Form {
         p.mods = self.mods;
         p.packs = self.packs;
         p.memory_mb = self.memory;
+        p.graphics = self.graphics;
         p.java_args = Some(self.java.clone());
         p.window_size = match (self.width.parse::<u32>(), self.height.parse::<u32>()) {
             (Ok(w), Ok(h)) => Some([w, h]),
@@ -214,7 +219,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     // card geometry: the mock's 640 px card at (380, 96); the form scrolls when the window is short
     let adv_t = ui.tween(Id::new("pf-adv"), if st.advanced { 1.0 } else { 0.0 }, 0.2, Ease::EASE);
-    let content_h = [30.0, 62.0, 22.0, 33.0, 33.0, 33.0, 34.0, 53.0, 18.0].iter().sum::<f32>() + GAP * 8.0 + ADV_EXTRA * adv_t;
+    let content_h = [30.0, 62.0, 22.0, 33.0, 33.0, 33.0, 34.0, 33.0, 53.0, 18.0].iter().sum::<f32>() + GAP * 9.0 + ADV_EXTRA * adv_t;
     let foot_gap = GAP + 6.0;
     let want = 28.0 + content_h + foot_gap + 40.0 + 28.0;
     let avail = (sz.y - 96.0 - 20.0).max(300.0);
@@ -271,19 +276,22 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
             }
 
+            // the game's mode: Jello, Jello Legit or No Addons (board V11)
+            let clients = Client::ALL.map(Client::label);
             let rows: [(&str, &str, &[&str], usize); 3] = [
-                ("Client", "Jello Legit keeps only what servers like Hypixel allow", &["Jello", "Jello Legit"], f.client as usize),
+                ("Client", words::client_hint(f.client), &clients, Client::ALL.iter().position(|c| *c == f.client).unwrap_or(0)),
                 ("Mods and settings", "Share with Default, or keep them apart", &["Shared", "Own"], f.mods as usize),
                 ("Resource packs", "Which packs folder this profile uses", &["Shared", "Own"], f.packs as usize),
             ];
             for (k, (name, hint, opts, sel)) in rows.iter().enumerate() {
                 let y = take(33.0);
                 ui.text(Rect::new(ix, y, iw - 220.0, 18.0), name, &TextStyle::new(15.0, WHITE));
-                ui.text(Rect::new(ix, y + 20.0, iw - 200.0, 14.0), hint, &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
+                let hint_w = (iw - 200.0).min(iw - seg_width(ui, opts) - 16.0);
+                ui.text(Rect::new(ix, y + 20.0, hint_w, 14.0), hint, &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
                 let mut s = *sel;
                 if widgets::segmented(ui, Id::new("pf-seg").with(k), ix + iw, y + 17.0, opts, &mut s) {
                     match k {
-                        0 => f.client = [Client::Jello, Client::JelloLegit][s],
+                        0 => f.client = Client::ALL[s],
                         1 => f.mods = [Sharing::Shared, Sharing::Own][s],
                         _ => f.packs = [Sharing::Shared, Sharing::Own][s],
                     }
@@ -308,6 +316,19 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 st.versions_open = !st.versions_open;
             }
             version_pill = Some(pr);
+
+            // graphics backend: the game decides unless the profile sets one, which Play passes as
+            // `-Djello.graphics` (board V11)
+            let y = take(33.0);
+            let opts = &words::GRAPHICS_CHOICES;
+            ui.text(Rect::new(ix, y, iw - 220.0, 18.0), words::GRAPHICS, &TextStyle::new(15.0, WHITE));
+            let hint_w = iw - seg_width(ui, opts) - 16.0;
+            ui.text(Rect::new(ix, y + 20.0, hint_w, 14.0), words::graphics_hint(f.graphics), &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
+            let mut s = GRAPHICS_ORDER.iter().position(|g| *g == f.graphics).unwrap_or(0);
+            if widgets::segmented(ui, Id::new("pf-gfx"), ix + iw, y + 17.0, opts, &mut s) {
+                f.graphics = GRAPHICS_ORDER[s];
+                changed = true;
+            }
 
             // memory
             let y = take(53.0);
@@ -585,6 +606,8 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
         match l.profiles.delete(&id) {
             Ok(()) => {
                 l.profiles_ui.confirm_delete = false;
+                // its folder, world backups and all, is in the Trash now: Storage measures again
+                l.storage.usage = None;
                 return true;
             }
             Err(e) => {
@@ -596,4 +619,13 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
         l.profiles_ui.confirm_delete = false;
     }
     false
+}
+
+/// Edit profile's Graphics choices, in `words::GRAPHICS_CHOICES` order.
+const GRAPHICS_ORDER: [Option<Graphics>; 3] = [None, Some(Graphics::Vulkan), Some(Graphics::OpenGl)];
+
+/// The width `widgets::segmented` draws `opts` at.
+fn seg_width(ui: &mut Ui, opts: &[&str]) -> f32 {
+    let ts = TextStyle::new(13.0, WHITE).align(Align::Center);
+    opts.iter().map(|o| ui.measure(o, &ts).ceil() + 24.0).sum::<f32>() + 6.0
 }
