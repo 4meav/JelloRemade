@@ -257,6 +257,7 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.HoleGuard());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AutoShield());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AntiFireball());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.kits.Kits());
 			// B5-COMBAT end
 		}
 
