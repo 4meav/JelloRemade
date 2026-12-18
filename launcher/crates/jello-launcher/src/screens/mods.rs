@@ -210,7 +210,11 @@ fn version_part(v: &Option<String>) -> String {
 
 /// "Made for Jello 6.2.0, you have 6.0.0." → "made for Jello 6.2.0, you have 6.0.0" for the end of a row.
 fn inline(reason: &str) -> String {
-    let r = reason.trim_end_matches('.');
+    let r = reason.trim_end_matches(['.', '。']);
+    // German capitalises nouns, so a reason may start with one: leave its first letter as it is
+    if jello_core::i18n::language().tag == "de" {
+        return r.to_string();
+    }
     let mut c = r.chars();
     c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default()
 }
