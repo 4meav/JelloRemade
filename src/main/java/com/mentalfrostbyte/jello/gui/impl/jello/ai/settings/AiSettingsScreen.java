@@ -408,7 +408,7 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         v = toggleRow(ui, "swim", x, ry += 58.0F, w, AiWords.t("ai.set.swim", "Swim"),
-                AiWords.t("ai.set.swim_sub", "Only when there is no dry way"), s.swim());
+                AiWords.t("ai.set.swim_sub2", "When it’s quicker than going round"), s.swim());
         if (v != s.swim()) {
             s.setSwim(v);
         }
