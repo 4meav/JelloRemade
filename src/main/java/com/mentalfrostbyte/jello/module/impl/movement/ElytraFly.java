@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -97,7 +98,7 @@ public class ElytraFly extends Module {
     public void onEnable() {
         if (mc.player != null && !MovementVersions.hasElytra(ViaCompat.targetVersion())) {
             if (Client.getInstance().notificationManager != null) {
-                Client.getInstance().notificationManager.send("ElytraFly", "Elytras need a 1.9+ server");
+                Client.getInstance().notificationManager.send("ElytraFly", JelloText.t("modtext.elytrafly.needsVersion", "Elytras need a 1.9+ server"));
             }
             this.setEnabled(false);
             return;
@@ -148,7 +149,7 @@ public class ElytraFly extends Module {
         // Durability guard: hand control back to vanilla gliding (never close the wings mid-air) and say why.
         if ((mc.player.isFallFlying() || this.packetGliding) && this.isWornOut(chest)) {
             if (Client.getInstance().notificationManager != null) {
-                Client.getInstance().notificationManager.send("ElytraFly", "Elytra durability low, disabled");
+                Client.getInstance().notificationManager.send("ElytraFly", JelloText.t("modtext.elytrafly.durabilityLow", "Elytra durability low, disabled"));
             }
             this.setEnabled(false);
             return;

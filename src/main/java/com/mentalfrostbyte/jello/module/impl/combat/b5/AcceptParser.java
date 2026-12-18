@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.b5;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
@@ -14,14 +15,16 @@ import java.util.regex.Pattern;
  */
 public final class AcceptParser {
     public enum Kind {
-        PARTY("party invite"),
-        TELEPORT("teleport request"),
-        DUEL("duel request");
+        PARTY,
+        TELEPORT,
+        DUEL;
 
-        public final String label;
-
-        Kind(String label) {
-            this.label = label;
+        public String label() {
+            return switch (this) {
+                case PARTY -> JelloText.t("autoaccept.kind.party", "party invite");
+                case TELEPORT -> JelloText.t("autoaccept.kind.teleport", "teleport request");
+                case DUEL -> JelloText.t("autoaccept.kind.duel", "duel request");
+            };
         }
     }
 

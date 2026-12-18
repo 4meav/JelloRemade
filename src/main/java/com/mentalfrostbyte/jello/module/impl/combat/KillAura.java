@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -195,7 +196,7 @@ public class KillAura extends Module {
     @EventTarget
     public void onWorldLoad(EventLoadWorld event) {
         if (this.isEnabled() && this.getBooleanValueFromSettingName("Disable on death")) {
-            Client.getInstance().notificationManager.send("Aura", "Aura disabled due to respawn");
+            Client.getInstance().notificationManager.send("Aura", JelloText.t("modtext.killaura.disabledRespawn", "Aura disabled due to respawn"));
             this.toggle();
         }
     }
@@ -210,7 +211,7 @@ public class KillAura extends Module {
 
         if (this.getBooleanValueFromSettingName("Disable on death") && !player.isAlive()) {
             this.toggle();
-            Client.getInstance().notificationManager.send("Aura", "Aura disabled due to death");
+            Client.getInstance().notificationManager.send("Aura", JelloText.t("modtext.killaura.disabledDeath", "Aura disabled due to death"));
             return;
         }
 

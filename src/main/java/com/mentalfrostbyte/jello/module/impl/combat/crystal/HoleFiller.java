@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -91,13 +92,13 @@ public class HoleFiller extends BlockPlaceModule {
 
     @Override
     protected @Nullable String label(int wanted, int pending) {
-        return pending == 0 ? null : pending == 1 ? "HoleFiller" : "HoleFiller · " + pending + " holes";
+        return pending == 0 ? null : pending == 1 ? JelloText.t("modtext.holefiller.label.one", "HoleFiller") : JelloText.t("modtext.holefiller.label.many", "HoleFiller · {0} holes", pending);
     }
 
     /** "n holes" for the crystal HUD. */
     public String status() {
         int holes = this.lastPending.size();
-        return holes == 1 ? "1 hole" : holes + " holes";
+        return holes == 1 ? JelloText.t("modtext.holefiller.status.one", "1 hole") : JelloText.t("modtext.holefiller.status.many", "{0} holes", holes);
     }
 
     @EventTarget

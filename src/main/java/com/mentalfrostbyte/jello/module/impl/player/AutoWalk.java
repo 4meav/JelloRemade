@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -74,7 +75,7 @@ public class AutoWalk extends Module {
             this.fallBack(status.message());
         } else if (this.handle != null && ours && status.state() == PathStatus.State.GUIDING) {
             // Guide mode only points the way; it does not walk.
-            this.fallBack("Pathing is not available, walking straight");
+            this.fallBack(JelloText.t("modtext.autowalk.noPathing", "Pathing is not available, walking straight"));
         } else if (!status.isActive()) {
             // Arrived, cancelled from the Hub, or never started: plan the next stretch.
             this.startSmart();
@@ -95,7 +96,7 @@ public class AutoWalk extends Module {
     private void startSmart() {
         PathingService pathing = PathingService.get();
         if (!pathing.isAvailable()) {
-            this.fallBack("Pathing is not available, walking straight");
+            this.fallBack(JelloText.t("modtext.autowalk.noPathing", "Pathing is not available, walking straight"));
             return;
         }
 
@@ -129,7 +130,7 @@ public class AutoWalk extends Module {
         this.smartFallback = true;
         this.handle = null;
         if (Client.getInstance().notificationManager != null) {
-            Client.getInstance().notificationManager.send("AutoWalk", reason != null ? reason : "Smart walk failed, walking straight");
+            Client.getInstance().notificationManager.send("AutoWalk", reason != null ? reason : JelloText.t("modtext.autowalk.smartFailed", "Smart walk failed, walking straight"));
         }
     }
 }

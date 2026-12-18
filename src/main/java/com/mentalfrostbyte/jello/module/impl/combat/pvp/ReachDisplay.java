@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 
@@ -11,7 +12,7 @@ public class ReachDisplay extends Module {
     public ReachDisplay() {
         super(ModuleCategory.GUI, "Reach Display", "Shows the distance of your last landed hit");
         PvpTracker.ensureRegistered();
-        PvpHudElement.register(this, "pvp.reach", "Reach Display", () -> List.of(new PvpHudElement.Row("Reach", reach())));
+        PvpHudElement.register(this, "pvp.reach", "Reach Display", () -> List.of(new PvpHudElement.Row(JelloText.t("modtext.reachdisplay.reach", "Reach"), reach())));
     }
 
     static String reach() {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -63,10 +64,10 @@ public final class BlockInfoElement implements SigmaHudElement {
 
     @Override
     public void renderPreview(float partialTicks) {
-        draw(new BlockInfo.Info("Stone", new ItemStack(Items.STONE), List.of(
+        draw(new BlockInfo.Info(JelloText.t("modtext.blockinfo.stone", "Stone"), new ItemStack(Items.STONE), List.of(
                 new BlockInfo.Line("minecraft:stone", BlockInfo.GRAY),
-                new BlockInfo.Line("Pickaxe  |  Hardness 1.5", BlockInfo.GRAY),
-                new BlockInfo.Line("Your held item harvests this", BlockInfo.GREEN))));
+                new BlockInfo.Line(JelloText.t("modtext.blockinfo.hardness", "{0}  |  Hardness {1}", JelloText.t("modtext.blockinfo.pickaxe", "Pickaxe"), "1.5"), BlockInfo.GRAY),
+                new BlockInfo.Line(JelloText.t("modtext.blockinfo.harvests", "Your held item harvests this"), BlockInfo.GREEN))));
     }
 
     private static boolean hasIcon(BlockInfo.Info info) {

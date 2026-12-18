@@ -100,7 +100,7 @@ public class AutoAccept extends Module {
             player.connection.sendCommand(request.command());
             if (this.getBooleanValueFromSettingName("Notify") && Client.getInstance().notificationManager != null) {
                 Client.getInstance().notificationManager.send("AutoAccept",
-                        JelloText.t("autoaccept.accepted", "Accepted {0}'s {1}", request.friend(), request.kind().label));
+                        JelloText.t("autoaccept.accepted", "Accepted {0}'s {1}", request.friend(), request.kind().label()));
             }
         }
     }

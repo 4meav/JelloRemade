@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -72,7 +73,7 @@ public class Speed extends ModuleWithModuleSettings {
 
             tickCounter = 0;
             if (this.isEnabled() && this.getBooleanValueFromSettingName("Lag back checker") && mc.player.tickCount > 2) {
-                Client.getInstance().notificationManager.send("Speed", "Disabled speed due to lagback.");
+                Client.getInstance().notificationManager.send("Speed", JelloText.t("modtext.speed.lagback", "Disabled speed due to lagback."));
                 this.toggle();
             }
         });

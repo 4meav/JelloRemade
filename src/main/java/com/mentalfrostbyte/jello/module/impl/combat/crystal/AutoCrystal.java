@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -72,7 +73,7 @@ public class AutoCrystal extends Module {
         this.breakCrystal = null;
         this.placeNow = false;
         this.labels.clear();
-        this.status = "off";
+        this.status = JelloText.t("modtext.autocrystal.off", "off");
         super.onDisable();
     }
 
@@ -103,14 +104,14 @@ public class AutoCrystal extends Module {
         this.target = AutoTrap.pick(Math.max(placeRange, breakRange) + 6.0, this.getStringSettingValueByName("Target"));
         if (this.target == null) {
             this.placeBase = null;
-            this.status = "no target";
+            this.status = JelloText.t("modtext.autocrystal.noTarget", "no target");
             return;
         }
         this.findBreak(player, level, breakRange);
         this.findPlace(player, level, placeRange);
         if (this.cooldown > 0) {
             this.cooldown--;
-            this.status = "waiting";
+            this.status = JelloText.t("modtext.autocrystal.waiting", "waiting");
             return;
         }
         boolean rotate = this.getBooleanValueFromSettingName("Rotate");
@@ -118,22 +119,22 @@ public class AutoCrystal extends Module {
             if (rotate) {
                 CombatHelper.rotate(event, CombatHelper.aim(this.breakCrystal.getBoundingBox().getCenter()));
             }
-            this.status = "breaking";
+            this.status = JelloText.t("modtext.autocrystal.breaking", "breaking");
             return;
         }
         if (this.placeBase == null) {
-            this.status = "waiting";
+            this.status = JelloText.t("modtext.autocrystal.waiting", "waiting");
             return;
         }
         if (crystalHand(player) == null) {
-            this.status = "no crystals";
+            this.status = JelloText.t("modtext.autocrystal.noCrystals", "no crystals");
             return;
         }
         if (rotate) {
             CombatHelper.rotate(event, CombatHelper.aim(Vec3.atCenterOf(this.placeBase).add(0.0, 0.5, 0.0)));
         }
         this.placeNow = true;
-        this.status = "placing";
+        this.status = JelloText.t("modtext.autocrystal.placing", "placing");
     }
 
     private void act(LocalPlayer player) {
@@ -247,7 +248,7 @@ public class AutoCrystal extends Module {
                     new CombatRender.Part(t.getName().getString(), CombatRender.WHITE),
                     new CombatRender.Part("  |  ", 0xFF8E949C),
                     new CombatRender.Part(String.format(Locale.ROOT, "-%.1f ", this.placeSelf), CombatRender.ORANGE),
-                    new CombatRender.Part("you", CombatRender.WHITE));
+                    new CombatRender.Part(JelloText.t("modtext.autocrystal.you", "you"), CombatRender.WHITE));
         }
     }
 
