@@ -1839,7 +1839,8 @@ public class JelloMultiplayerScreen extends Screen {
         cy += 32;
         ProxyChoices.Field proxy = ProxyChoices.field(e.data.ip, e.data.isLan());
         this.proxyX = inner;
-        this.proxyY = cy;
+        // clickable only when the panel shows all of it (a short window clips this part of the panel)
+        this.proxyY = cy + PROXY_FIELD_H <= contentBottom ? cy : -1;
         this.proxyW = innerW;
         ProxyPicker.field(inner, cy, innerW, PROXY_FIELD_H, proxy.label(), proxy.hint(), this.proxyPicker.isOpen() && !this.proxyFromChip,
                 proxy.proxy(), 1.0F);
