@@ -63,6 +63,38 @@ public final class ChatRules {
         return last;
     }
 
+    /**
+     * Where the speaker part of a line ends: just after "&lt;name&gt;", or at the ": " after the speaker. -1 for a line that
+     * does not look like someone talking ("RiverKite joined the game").
+     */
+    public static int speakerEnd(String text) {
+        Matcher angle = ANGLE.matcher(text);
+        if (angle.find()) {
+            return angle.end();
+        }
+        return sender(text) == null ? -1 : text.indexOf(": ");
+    }
+
+    /**
+     * The one name in {@code names} that is {@code name}, case ignored; null when none is, or when more than one is (an
+     * offline server can have both "kite" and "Kite"): no answer rather than a guess.
+     */
+    public static @Nullable String uniqueName(@Nullable String name, Iterable<String> names) {
+        if (name == null) {
+            return null;
+        }
+        String found = null;
+        for (String candidate : names) {
+            if (candidate.equalsIgnoreCase(name)) {
+                if (found != null) {
+                    return null;
+                }
+                found = candidate;
+            }
+        }
+        return found;
+    }
+
     public static boolean party(String text) {
         return PARTY.matcher(text).find();
     }

@@ -259,7 +259,8 @@ pub struct LaunchProfile {
     /// The leader's profile name, e.g. "Default".
     pub name: String,
     pub version: String,
-    /// "jello" or "jello_legit".
+    /// "jello", "jello_legit" or "no_addons" ([`jello_core::Client::key`]). A launcher before beta 5 reads "no_addons" as
+    /// "jello".
     pub client: String,
 }
 

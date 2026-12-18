@@ -2,18 +2,24 @@ package com.mentalfrostbyte.jello.module.impl.render;
 
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.FloatVector4;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.ProjectileItems;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldShapes;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +35,8 @@ import java.util.List;
  * The look is ported verbatim on lane B's world mode (R1): a 10 px black α .05 line under a 2 px white α .75 line,
  * both fading in from the hand, then a box on a hit entity or a flat square on the hit block face. The simulation
  * itself is fixed and extended in {@link ProjectileItems} (per-type gravity, crossbow, wind charge).
+ * <p>Beta 5: "Others" (off by default) also draws the rest of the flight of other players' ender pearls and arrows
+ * (tridents too) while they are in the air, in the same look, from the projectile itself.
  */
 public class Projectiles extends Module {
     public FloatVector4 rotationX = new FloatVector4(0.0F, 0.0F, 0.0F);
@@ -38,6 +46,8 @@ public class Projectiles extends Module {
         super(ModuleCategory.RENDER, "Projectiles", "Predict the path of a projectile");
         this.addLegacyName("Trajectories");
         this.setAvailableOnClassic(false);
+        this.registerSetting(new BooleanSetting("Others", JelloText.t("module.projectiles.others",
+                "Also show where other players' ender pearls and arrows will land"), false));
     }
 
     @EventTarget
@@ -45,6 +55,30 @@ public class Projectiles extends Module {
         if (mc.player == null || mc.level == null) {
             return;
         }
+        this.drawHeld();
+        if (this.getBooleanValueFromSettingName("Others")) {
+            this.drawOthers();
+        }
+    }
+
+    /** Other players' pearls and arrows in flight, each from where it is now. */
+    private void drawOthers() {
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            ProjectileItems type = entity instanceof ThrownEnderpearl ? ProjectileItems.ENDER_PEARL
+                    : entity instanceof AbstractArrow ? ProjectileItems.BOW : null;
+            if (type == null || !(((Projectile) entity).getOwner() instanceof Player owner) || owner == mc.player
+                    || entity.getDeltaMovement().lengthSqr() < 0.01) {
+                continue; // not one of these, not a player's, or stuck in the ground
+            }
+            List<Vec3> path = type.trace((Projectile) entity);
+            if (path.size() > 1) {
+                this.drawFlight(type, path, 0.0, 0.0, 0.0, new FloatVector4(0.0F, 0.0F, 0.0F, 1.0F),
+                        new FloatVector4(0.0F, 0.0F, 0.0F, 1.0F));
+            }
+        }
+    }
+
+    private void drawHeld() {
         ItemStack stack = mc.player.getMainHandItem();
         ProjectileItems projectile = ProjectileItems.getProjectileThingyForItem(stack.getItem());
         if (projectile == null) {
@@ -61,6 +95,15 @@ public class Projectiles extends Module {
         double halfSize = mc.player.getBoundingBox().getSize() / 2.0;
         double handX = (double) Mth.cos(handYaw) * halfSize;
         double handZ = (double) Mth.sin(handYaw) * halfSize;
+        this.drawFlight(projectile, path, handX, handY, handZ, this.rotationX, this.rotationY);
+    }
+
+    /**
+     * The path, faded in from the hand offset, then a box on the hit entity or a square on the hit face (its tilt eased
+     * through {@code rotationX}/{@code rotationY}).
+     */
+    private void drawFlight(ProjectileItems projectile, List<Vec3> path, double handX, double handY, double handZ,
+            FloatVector4 rotationX, FloatVector4 rotationY) {
         Vec3 cam = WorldRender.cameraPos();
 
         try (Ui6World world = Ui6World.begin()) {
@@ -79,13 +122,13 @@ public class Projectiles extends Module {
                         (float) (projectile.traceY - cam.y), (float) (projectile.traceZ - cam.z));
                 BlockPos face = BlockPos.ZERO.relative(projectile.rayTraceResult.getDirection());
                 WorldShapes.rotate(side, 45.0F,
-                        this.rotationX.interpolateX((float) face.getX()),
-                        this.rotationX.interpolateY((float) (-face.getY())),
-                        this.rotationX.interpolateZ((float) face.getZ()));
+                        rotationX.interpolateX((float) face.getX()),
+                        rotationX.interpolateY((float) (-face.getY())),
+                        rotationX.interpolateZ((float) face.getZ()));
                 WorldShapes.rotate(side, 90.0F,
-                        this.rotationY.interpolateX((float) face.getZ()),
-                        this.rotationY.interpolateY((float) face.getY()),
-                        this.rotationY.interpolateZ((float) (-face.getX())));
+                        rotationY.interpolateX((float) face.getZ()),
+                        rotationY.interpolateY((float) face.getY()),
+                        rotationY.interpolateZ((float) (-face.getX())));
                 side.translate(-0.5F, 0.0F, -0.5F);
                 AABB square = new AABB(0.0, 0.0, 0.0, 1.0, 0.0, 1.0);
                 WorldShapes.box(world, side, square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Trade Finder (board 06): moves vanilla's trade screen left so that it and the panel beside it sit in the middle together.
  * Since 26.4.1 the screen places its slots, trade list and scroll bar from {@code leftPos} and its background from the
  * screen's width, both worked out from the width in {@code repositionElements}: both see a narrower screen, by an amount
- * decided once per layout.
+ * decided once per layout ({@link #init} runs that layout the first time as well).
  */
 @Mixin(MerchantScreen.class)
 public abstract class MerchantScreenMixin extends AbstractContainerScreen<MerchantMenu> implements MerchantView {
@@ -33,6 +33,17 @@ public abstract class MerchantScreenMixin extends AbstractContainerScreen<Mercha
 
     private MerchantScreenMixin(MerchantMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 276, 166);
+    }
+
+    /**
+     * 26.4.1 lays a screen out with {@code repositionElements} only from its second layout on (a resize): the first is
+     * {@code init} alone, which the trade screen inherits and which centres it. Lay it out the trade screen's way, narrowed,
+     * the first time too. (Adds the override; the trade screen has none.)
+     */
+    @Override
+    protected void init() {
+        super.init();
+        this.repositionElements();
     }
 
     @Inject(method = "repositionElements", at = @At("HEAD"))

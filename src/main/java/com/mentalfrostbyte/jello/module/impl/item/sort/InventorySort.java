@@ -59,7 +59,8 @@ public class InventorySort extends Module {
     private int wait;
 
     public InventorySort() {
-        super(ModuleCategory.ITEM, "Inventory Sort", "Sort and move buttons in chests and your inventory");
+        super(ModuleCategory.ITEM, "InventorySort", "Sort and move buttons in chests and your inventory");
+        this.addLegacyName("Inventory Sort"); // its name before beta 5 put non-HUD modules in CamelCase
         this.setAvailableOnClassic(false);
         this.registerSetting(new BooleanSetting("Sort", "The button that sorts", true));
         this.registerSetting(new BooleanSetting("Quick move", "The button that moves what the container already has", true));

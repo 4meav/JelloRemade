@@ -58,6 +58,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -111,12 +112,17 @@ import net.minecraft.world.item.component.SwingAnimation;
  * enables the module, waits for the expected inventory state and logs {@code [M3TEST] PASS/FAIL <step>}. With
  * {@code SIGMA_M3_TEST_OUT} set to a directory it saves a screenshot per reported step there and writes
  * {@code m3-test-results.txt}. The game closes when all steps ran. Inert in a normal launch.
+ * <p>{@code SIGMA_M3_TEST_MODE} ({@code legit}, default {@code jello}) picks the mode; {@code SIGMA_M3_TEST_ONLY}
+ * (comma-separated step-name prefixes, as M2's) runs only those scenarios, and the no-world check only if named.
  * <p>Modules marked {@code @InDevelopment} cannot be enabled, so their steps fail until the annotation is lifted.
  */
 public final class M3DevCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_M3_TEST") != null;
     private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M3_TEST_OUT");
+    private static final ClientMode MODE = "legit".equalsIgnoreCase(System.getenv("SIGMA_M3_TEST_MODE")) ? ClientMode.LEGIT : ClientMode.JELLO;
+    private static final @Nullable List<String> ONLY = System.getenv("SIGMA_M3_TEST_ONLY") == null ? null
+            : Arrays.asList(System.getenv("SIGMA_M3_TEST_ONLY").split(","));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
     private enum Phase { START, NO_WORLD, LOADING, SETTLE, RUN, DONE }
@@ -162,6 +168,8 @@ public final class M3DevCheck {
     private static int statBefore;
     private static boolean sawFlag;
     private static final List<String> results = new ArrayList<>();
+    /** The mode line for the results file (not a step, so not counted). */
+    private static @Nullable String runMode;
     private static @Nullable LocalPlayer deathWitness;
 
     private M3DevCheck() {
@@ -229,7 +237,11 @@ public final class M3DevCheck {
 
         mc.options.pauseOnLostFocus = false;
         if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
-            Client.getInstance().setupClient(ClientMode.JELLO);
+            Client.getInstance().setupClient(MODE);
+        }
+        if (ONLY != null && ONLY.stream().noneMatch("No world"::startsWith)) {
+            createWorld(mc);
+            return;
         }
 
         noWorldToggles(mc);
@@ -314,6 +326,10 @@ public final class M3DevCheck {
 
     private static void plan() {
         Minecraft mc = Minecraft.getInstance();
+        // The mode the run is in; AutoArmor is Jello-only, so it is missing in a Legit run.
+        runMode = "Mode " + Client.getInstance().clientMode + " (AutoArmor registered: "
+                + (Client.getInstance().getModule(AutoArmor.class) != null) + ")";
+        LOGGER.info("[M3TEST] {}", runMode);
         add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s"), null, 20, false);
 
         // AutoRespawn: dies, and a new player entity is alive without the death screen.
@@ -1001,6 +1017,9 @@ public final class M3DevCheck {
     }
 
     private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
+        if (ONLY != null && !name.equals("setup") && ONLY.stream().noneMatch(name::startsWith)) {
+            return;
+        }
         steps.add(new Step(name, action, until, ticks, report));
     }
 
@@ -1386,6 +1405,9 @@ public final class M3DevCheck {
         if (OUT_DIR != null) {
             try {
                 List<String> lines = new ArrayList<>(results);
+                if (runMode != null) {
+                    lines.add(0, runMode);
+                }
                 lines.add(summary);
                 Files.createDirectories(new File(OUT_DIR).toPath());
                 Files.write(new File(OUT_DIR, "m3-test-results.txt").toPath(), lines);

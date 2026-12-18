@@ -151,7 +151,10 @@ impl Installer {
 
         // What the game needs.
         let mut game_items = game_items(spec, &paths, &version, &meta.vanilla.id, &index)?;
+        // the one Fabric API jar this folder keeps
+        let mut fabric_api_keep = None;
         if let Some(item) = fabric_api_item(spec, &paths, &dl).await? {
+            fabric_api_keep = item.dest.file_name().map(|n| n.to_string_lossy().into_owned());
             game_items.push(item);
         }
         fill_missing_meta(&dl, &mut game_items).await;
@@ -212,7 +215,9 @@ impl Installer {
         }
         sink.emit(Step::GameFiles, game_total, game_total, true);
 
-        remove_stale_fabric_api(spec);
+        if let Some(keep) = &fabric_api_keep {
+            remove_stale_fabric_api(&spec.mods_folder(), keep);
+        }
         install_jello(spec).await?;
 
         let prepared = assemble(spec, &paths, &meta.vanilla, &meta.fabric, java.exe)?;
@@ -635,14 +640,7 @@ async fn fabric_api_item(spec: &InstallSpec, paths: &GamePaths, dl: &Downloader)
                 }
                 Err(e) => std::fs::read_to_string(&cache).map_err(|_| e)?,
             };
-            let suffix = format!("+{}", spec.mc_version);
-            xml.split("<version>")
-                .skip(1)
-                .filter_map(|c| c.split_once("</version>").map(|(v, _)| v))
-                .filter(|v| v.ends_with(&suffix))
-                .last()
-                .ok_or_else(|| Error::NotFound(format!("Fabric API for {}", spec.mc_version)))?
-                .to_string()
+            newest_fabric_api(&xml, &spec.mc_version).ok_or_else(|| Error::NotFound(format!("Fabric API for {}", spec.mc_version)))?
         }
     };
     let url_version = version.replace('+', "%2B");
@@ -655,28 +653,29 @@ async fn fabric_api_item(spec: &InstallSpec, paths: &GamePaths, dl: &Downloader)
     }))
 }
 
-/// A different Fabric API jar left from an earlier build would clash with the new one.
-fn remove_stale_fabric_api(spec: &InstallSpec) {
-    let keep = match &spec.fabric_api {
-        FabricApi::Skip => return,
-        FabricApi::Version(v) => fabric_api_file(v),
-        FabricApi::Latest => {
-            // Keep only the newest by name when several are present (the one just fetched sorts last).
-            let mut names: Vec<String> = std::fs::read_dir(spec.mods_folder())
-                .into_iter()
-                .flatten()
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.starts_with("fabric-api-") && n.ends_with(".jar"))
-                .collect();
-            names.sort();
-            match names.pop() {
-                Some(n) => n,
-                None => return,
-            }
-        }
-    };
-    if let Ok(rd) = std::fs::read_dir(spec.mods_folder()) {
+/// The newest Fabric API build for `mc_version` in Fabric Maven's `maven-metadata.xml`, compared as numbers
+/// (0.169.10 is newer than 0.169.9), not by where it is in the list.
+fn newest_fabric_api(xml: &str, mc_version: &str) -> Option<String> {
+    let suffix = format!("+{mc_version}");
+    xml.split("<version>")
+        .skip(1)
+        .filter_map(|c| c.split_once("</version>").map(|(v, _)| v.trim()))
+        .filter(|v| v.ends_with(&suffix))
+        .max_by(|a, b| numeric_cmp(a, b))
+        .map(str::to_string)
+}
+
+/// `0.169.10+26.3` against `0.169.9+26.3`: dot by dot as numbers, the build part after `+` left out.
+fn numeric_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let parts = |v: &str| -> Vec<u64> { v.split_once('+').map_or(v, |(c, _)| c).split('.').map(|p| p.parse().unwrap_or(0)).collect() };
+    let (x, y) = (parts(a), parts(b));
+    (0..x.len().max(y.len())).map(|i| x.get(i).unwrap_or(&0).cmp(y.get(i).unwrap_or(&0))).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+}
+
+/// A different Fabric API jar left from an earlier build would clash with the new one: in `mods` (the folder of one
+/// Minecraft version), every `fabric-api-*.jar` but `keep` goes.
+fn remove_stale_fabric_api(mods: &Path, keep: &str) {
+    if let Ok(rd) = std::fs::read_dir(mods) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
             if n.starts_with("fabric-api-") && n.ends_with(".jar") && n != keep {
@@ -970,6 +969,23 @@ mod tests {
         s.profile_dir = dir.path().join("profiles/p2");
         Installer::prepare(&s, |_| {}).await.unwrap();
         assert!(!s.profile_dir.join("mods").exists() || std::fs::read_dir(s.profile_dir.join("mods")).unwrap().count() == 0);
+    }
+
+    #[test]
+    fn the_newest_fabric_api_is_found_by_number_and_only_it_stays() {
+        let xml = "<versions><version>0.169.9+26.3</version><version>0.169.10+26.3</version><version>0.169.2+26.3</version><version>0.169.11+26.4.1</version><version>0.170.0+26.3-pre1</version></versions>";
+        assert_eq!(newest_fabric_api(xml, "26.3").as_deref(), Some("0.169.10+26.3"));
+        assert_eq!(newest_fabric_api(xml, "26.4.1").as_deref(), Some("0.169.11+26.4.1"));
+        assert_eq!(newest_fabric_api(xml, "26.5"), None);
+        let d = tempfile::tempdir().unwrap();
+        for n in ["fabric-api-0.169.9+26.3.jar", "fabric-api-0.169.10+26.3.jar", "fabric-api-notes.txt", "other.jar"] {
+            std::fs::write(d.path().join(n), b"x").unwrap();
+        }
+        // a string sort would have kept 0.169.9 and thrown away the one just fetched
+        remove_stale_fabric_api(d.path(), "fabric-api-0.169.10+26.3.jar");
+        let mut left: Vec<String> = std::fs::read_dir(d.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["fabric-api-0.169.10+26.3.jar", "fabric-api-notes.txt", "other.jar"]);
     }
 
     #[tokio::test]

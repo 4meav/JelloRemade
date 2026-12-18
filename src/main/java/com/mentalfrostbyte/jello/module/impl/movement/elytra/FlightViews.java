@@ -1,0 +1,126 @@
+package com.mentalfrostbyte.jello.module.impl.movement.elytra;
+
+import com.mentalfrostbyte.jello.ai.api.FlightView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Builds the {@link FlightView} snapshot from the pilot, once a tick (the module keeps it for every frame to read). */
+final class FlightViews {
+    /** The ground profile's spacing and reach: the cruise planner's own look-ahead. */
+    static final int PROFILE_STEP = CruisePlanner.STEP;
+    static final int PROFILE_REACH = CruisePlanner.LOOK_AHEAD;
+
+    private FlightViews() {
+    }
+
+    /**
+     * The flight as it stands after this tick's {@link FlightPilot#tick}; {@link FlightView#NONE} once it is done.
+     *
+     * @param rockets       safe rockets on the player
+     * @param rocketsKept   the Keep spare setting
+     * @param elytraSeconds gliding seconds the worn elytra has left (the pilot's own count)
+     */
+    static FlightView of(FlightPilot pilot, TerrainView terrain, double x, double y, double z, String label, int rockets,
+                         int rocketsKept, int elytraSeconds) {
+        FlightView.Phase phase = phase(pilot.phase());
+        if (phase == FlightView.Phase.IDLE) {
+            return FlightView.NONE;
+        }
+        double toX = pilot.destX();
+        double toZ = pilot.destZ();
+        double left = Math.hypot(toX - x, toZ - z);
+
+        LandingFinder.Spot spot = pilot.spot();
+        FlightView.Landing landing = spot == null ? null : new FlightView.Landing(spot.x(), spot.y(), spot.z(),
+                spot.surface() == TerrainView.Surface.WATER, pilot.spotProvisional(terrain));
+        FlightPilot.Course c = pilot.course();
+        FlightView.Course course = new FlightView.Course(shape(c.shape()), toX, toZ, c.centreX(), c.centreZ(), c.radius());
+
+        CruisePlanner.Plan plan = pilot.plan();
+        int cruiseY = plan == null ? FlightView.UNKNOWN : plan.targetY();
+        int highest = plan == null ? FlightView.UNKNOWN : height(plan.highest());
+        int loaded = plan == null ? 0 : plan.loadedAhead();
+
+        int landY = pilot.landY(terrain);
+        int eta;
+        int rocketsNeeded;
+        int elytraNeeded;
+        if (phase == FlightView.Phase.LAND) {
+            eta = TripEstimate.secondsToLand(TerrainView.known(landY) ? y - landY : y - 64.0);
+            rocketsNeeded = 0;
+            elytraNeeded = eta;
+        } else {
+            boolean rising = phase != FlightView.Phase.DESCEND && plan != null;
+            TripEstimate trip = TripEstimate.of(left, y, rising ? Math.max(y, cruiseY) : y, landY);
+            eta = trip.seconds();
+            rocketsNeeded = trip.rockets();
+            elytraNeeded = trip.usesNeeded();
+        }
+        return new FlightView(phase, note(pilot.note()), pilot.targetX(), pilot.targetZ(), label, landing, course, cruiseY,
+                highest, loaded, profile(terrain, x, z, toX, toZ), left, eta, rockets, rocketsKept, rocketsNeeded,
+                elytraSeconds, elytraNeeded);
+    }
+
+    /** The ground every {@link #PROFILE_STEP} blocks from {@code (x, z)} towards {@code (toX, toZ)}, up to the look-ahead. */
+    static FlightView.Profile profile(TerrainView terrain, double x, double z, double toX, double toZ) {
+        double dx = toX - x;
+        double dz = toZ - z;
+        double distance = Math.hypot(dx, dz);
+        if (distance < 1.0E-6) {
+            return new FlightView.Profile(x, z, 0.0, 0.0, PROFILE_STEP, List.of(ground(terrain, x, z)));
+        }
+        double ux = dx / distance;
+        double uz = dz / distance;
+        int samples = (int) (Math.min(distance, PROFILE_REACH) / PROFILE_STEP);
+        List<Integer> ground = new ArrayList<>(samples + 1);
+        for (int i = 0; i <= samples; i++) {
+            ground.add(ground(terrain, x + ux * PROFILE_STEP * i, z + uz * PROFILE_STEP * i));
+        }
+        return new FlightView.Profile(x, z, ux, uz, PROFILE_STEP, ground);
+    }
+
+    private static int ground(TerrainView terrain, double x, double z) {
+        return height(terrain.ground((int) Math.floor(x), (int) Math.floor(z)));
+    }
+
+    private static int height(int y) {
+        return y == TerrainView.UNKNOWN ? FlightView.UNKNOWN : y == TerrainView.VOID ? FlightView.VOID : y;
+    }
+
+    static FlightView.Phase phase(FlightPilot.Phase phase) {
+        return switch (phase) {
+            case TAKE_OFF -> FlightView.Phase.TAKE_OFF;
+            case CLIMB -> FlightView.Phase.CLIMB;
+            case CRUISE -> FlightView.Phase.CRUISE;
+            case HOLD -> FlightView.Phase.HOLD;
+            case DESCEND -> FlightView.Phase.DESCEND;
+            case LAND -> FlightView.Phase.LAND;
+            case DONE -> FlightView.Phase.IDLE;
+        };
+    }
+
+    static FlightView.Note note(FlightPilot.Note note) {
+        return switch (note) {
+            case NONE -> FlightView.Note.NONE;
+            case CHUNKS_NOT_LOADED -> FlightView.Note.CHUNKS_NOT_LOADED;
+            case WAITING_FOR_CHUNKS -> FlightView.Note.WAITING_FOR_CHUNKS;
+            case PULLING_UP -> FlightView.Note.PULLING_UP;
+            case CLIMBING -> FlightView.Note.CLIMBING;
+            case OUT_OF_ROCKETS -> FlightView.Note.OUT_OF_ROCKETS;
+            case FINDING_SPOT -> FlightView.Note.FINDING_SPOT;
+            case NO_GOOD_SPOT -> FlightView.Note.NO_GOOD_SPOT;
+            case ELYTRA_LOW -> FlightView.Note.ELYTRA_LOW;
+            case NO_PROGRESS -> FlightView.Note.NO_PROGRESS;
+            case LANDING_SHORT -> FlightView.Note.LANDING_SHORT;
+        };
+    }
+
+    private static FlightView.Course.Shape shape(FlightPilot.Course.Shape shape) {
+        return switch (shape) {
+            case STRAIGHT -> FlightView.Course.Shape.STRAIGHT;
+            case SPIRAL -> FlightView.Course.Shape.SPIRAL;
+            case CIRCLE -> FlightView.Course.Shape.CIRCLE;
+        };
+    }
+}

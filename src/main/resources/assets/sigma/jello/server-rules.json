@@ -25,7 +25,10 @@
     "Speedometer",
     "DayCounter",
     "FlightHud",
-    "PortalLinker"
+    "PortalLinker",
+    "BiomeHud",
+    "TextHud",
+    "GraphsHud"
    ]
   },
   "G3": {
@@ -33,7 +36,8 @@
    "modules": [
     "Beacons",
     "Breadcrumbs",
-    "Timeline"
+    "Timeline",
+    "Marker"
    ]
   },
   "G4": {
@@ -50,7 +54,9 @@
    "name": "Zoom and FOV",
    "modules": [
     "Zoom",
-    "CustomFOV"
+    "CustomFOV",
+    "SmoothCamera",
+    "AspectRatio"
    ]
   },
   "G7": {
@@ -86,7 +92,8 @@
     "DamageDirection",
     "JumpReset",
     "ChargeMeter",
-    "DeathRecap"
+    "DeathRecap",
+    "TotemPopNotify"
    ]
   },
   "G10": {
@@ -96,7 +103,8 @@
     "ChunkBorders",
     "SpawnProofing",
     "BlockSelection",
-    "HeightLimit"
+    "HeightLimit",
+    "RedstoneLens"
    ]
   },
   "G11": {
@@ -130,7 +138,8 @@
     "TimeChanger",
     "MinimalBobbing",
     "Ambience",
-    "EntityToggles"
+    "EntityToggles",
+    "EntityCulling"
    ]
   },
   "G13": {
@@ -157,7 +166,8 @@
     "HeldItemInfo",
     "HorseStats",
     "PickupTracker",
-    "TradeFinder"
+    "TradeFinder",
+    "PortalGui"
    ]
   },
   "G14": {
@@ -193,8 +203,6 @@
     "MusicParticles",
     "ServerInfoHUD",
     "TabGUI",
-    "ScoreboardRestyle",
-    "TitlesRestyle",
     "HitSounds",
     "Cape",
     "Streaming",
@@ -202,7 +210,6 @@
     "DVDSimulator",
     "Blur",
     "BetterTab",
-    "BossBarStack",
     "DiscordPresence",
     "Fps",
     "Ping",
@@ -233,7 +240,8 @@
     "ChatTabs",
     "CoordGuard",
     "ServerProfiles",
-    "GuiScale"
+    "GuiScale",
+    "KeybindsHud"
    ]
   },
   "G18": {
@@ -497,6 +505,14 @@
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
+    "GraphsHud": {
+     "v": "banned",
+     "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
     "ReachDisplay": {
      "v": "banned",
      "why": "Player distance and range is named as not allowed"
@@ -665,6 +681,14 @@
     "Speedometer": {
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "GraphsHud": {
+     "v": "banned",
+     "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
     "ToggleSprint": {
      "v": "banned",
