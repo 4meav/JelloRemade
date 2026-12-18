@@ -175,6 +175,40 @@ class ScriptEngineTest {
         }
     }
 
+    /** Words and numbers follow Jello's language: English picks a or an; others get the item alone, and their decimals. */
+    @Test
+    void wordsAndNumbersFollowTheLanguage() throws Exception {
+        String source = """
+                module "Pearls" in Item
+                setting high = slider(0.5, 0, 2)
+                on key.pressed("p") {
+                  if player.y > high: stop
+                  inventory.use("ender_pearl")
+                }
+                """;
+        List<ScriptModules.Block> english = this.engine.check(source).blocks();
+        assertEquals("Use an ender pearl from your hotbar or inventory", english.get(3).text());
+        assertTrue(rows(english).contains("0.5"), rows(english));
+        java.lang.reflect.Method language = com.mentalfrostbyte.jello.i18n.JelloText.class.getDeclaredMethod("reset", String.class);
+        language.setAccessible(true);
+        try {
+            language.invoke(null, "de");
+            List<ScriptModules.Block> german = this.engine.check(source).blocks();
+            assertEquals(com.mentalfrostbyte.jello.i18n.JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", "ender pearl"),
+                    german.get(3).text());
+            assertFalse(rows(german).contains("0.5"), rows(german));
+            assertTrue(rows(german).contains("0,5"), rows(german));
+            assertEquals("""
+                    SETTING 0,5 = high
+                    WHEN P
+                    IF 0,5 = high
+                    DO ender pearl
+                    """, chips(german));
+        } finally {
+            language.invoke(null, (Object) null);
+        }
+    }
+
     @Test
     void autoAppleTestsAsTheMockupShowsIt() {
         List<ScriptModules.Scenario> scenarios = this.engine.defaultScenarios(AUTO_APPLE);

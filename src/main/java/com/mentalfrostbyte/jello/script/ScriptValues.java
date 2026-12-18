@@ -1,7 +1,11 @@
 package com.mentalfrostbyte.jello.script;
 
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.util.Locale;
 
 /** Script values are Double, Boolean or String; this is how they read as text. */
@@ -18,6 +22,23 @@ final class ScriptValues {
             return Long.toString((long) d);
         }
         return BigDecimal.valueOf(d).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /** A number as the player reads it, in Jello's language: 0.5 is "0,5" in German. Whole numbers have no decimals. */
+    static String display(double d) {
+        if (Double.isNaN(d) || Double.isInfinite(d)) {
+            return "0";
+        }
+        NumberFormat format = NumberFormat.getNumberInstance(Locale.forLanguageTag(JelloText.language().tag()));
+        format.setGroupingUsed(false);
+        format.setMaximumFractionDigits(2);
+        format.setRoundingMode(RoundingMode.HALF_UP);
+        return format.format(d);
+    }
+
+    /** A value as the player reads it: numbers in Jello's language ({@link #display(double)}), the rest as {@link #text}. */
+    static String display(Object value) {
+        return value instanceof Double d ? display(d.doubleValue()) : text(value);
     }
 
     static String text(Object value) {
@@ -38,13 +59,13 @@ final class ScriptValues {
         return path.replace('_', ' ').strip();
     }
 
-    /** "golden apple" → "a golden apple", "ender pearl" → "an ender pearl". */
-    static String withArticle(String name) {
-        if (name.isEmpty()) {
-            return name;
-        }
-        char c = Character.toLowerCase(name.charAt(0));
-        return ("aeiou".indexOf(c) >= 0 ? "an " : "a ") + name;
+    /**
+     * Whether English says "an" before this item ("an ender pearl"). The article is English's: each language's sentence
+     * has its own, so only English picks its "an" sentence.
+     */
+    static boolean an(String name) {
+        return JelloText.language() == JelloLanguage.ENGLISH && !name.isEmpty()
+                && "aeiou".indexOf(Character.toLowerCase(name.charAt(0))) >= 0;
     }
 
     /** Ids compare without "minecraft:" and case. */

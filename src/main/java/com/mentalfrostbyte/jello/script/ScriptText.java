@@ -183,6 +183,39 @@ final class ScriptText {
         return JelloText.t("script.problem.argCount", "{0} takes {1} value(s)", name, count);
     }
 
+    // ---- words inside problems ---------------------------------------------------------------------------------------
+
+    static String tokenEndOfLine() {
+        return JelloText.t("script.token.endOfLine", "the end of the line");
+    }
+
+    static String tokenEndOfScript() {
+        return JelloText.t("script.token.endOfScript", "the end of the script");
+    }
+
+    static String tokenText(String text) {
+        return JelloText.t("script.token.text", "\"{0}\"", text);
+    }
+
+    static String tokenSymbol(String symbol) {
+        return JelloText.t("script.token.symbol", "'{0}'", symbol);
+    }
+
+    /** What a value is, in a problem ("inventory.eat: item should be text"); the catalogue keeps its English for Jello AI. */
+    static String type(ScriptCatalogue.Type type) {
+        return switch (type) {
+            case NUMBER -> JelloText.t("script.type.number", "number");
+            case BOOL -> JelloText.t("script.type.bool", "true/false");
+            case TEXT -> JelloText.t("script.type.text", "text");
+            case NONE -> JelloText.t("script.type.none", "nothing");
+        };
+    }
+
+    /** Text the script wrote, in the language's quotes: “hello”. */
+    static String quoted(String text) {
+        return JelloText.t("script.words.quoted", "“{0}”", text);
+    }
+
     static String argType(String name, String arg, String type) {
         return JelloText.t("script.problem.argType", "{0}: {1} should be {2}", name, arg, type);
     }

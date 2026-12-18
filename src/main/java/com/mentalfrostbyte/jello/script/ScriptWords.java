@@ -41,7 +41,7 @@ final class ScriptWords {
         for (ScriptChecker.SettingInfo s : settings.values()) {
             // "Health below 6 · 3 hearts": the chip is the value, the hearts stay words.
             String shown = s.view().shown();
-            String value = ScriptValues.text(s.initial());
+            String value = ScriptValues.display(s.initial());
             String chip = shown.startsWith(value) ? words.mark(value, s.view().id()) + shown.substring(value.length())
                     : words.mark(shown, s.view().id());
             words.rows.add(row(Block.Kind.SETTING, s.view().label() + " " + chip, s.view().line(), 0));
@@ -192,7 +192,7 @@ final class ScriptWords {
     private static String plainArg(Expr e) {
         return switch (e) {
             case ScriptAst.Text t -> lit(t);
-            case ScriptAst.Num n -> ScriptValues.show(n.value());
+            case ScriptAst.Num n -> ScriptValues.display(n.value());
             default -> "";
         };
     }
@@ -370,10 +370,10 @@ final class ScriptWords {
     /** What a reading is compared against: numbers as they are, a setting as its value now. */
     private String value(Expr e) {
         return switch (e) {
-            case ScriptAst.Num n -> this.mark(ScriptValues.show(n.value()), null);
-            case ScriptAst.Text t -> "“" + this.mark(lit(t), null) + "”";
+            case ScriptAst.Num n -> this.mark(ScriptValues.display(n.value()), null);
+            case ScriptAst.Text t -> ScriptText.quoted(this.mark(lit(t), null));
             case ScriptAst.Bool b -> this.mark(b.value() ? "true" : "false", null);
-            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> this.mark(ScriptValues.text(this.settings.get(n.name()).initial()), n.name());
+            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> this.mark(ScriptValues.display(this.settings.get(n.name()).initial()), n.name());
             default -> this.noun(e);
         };
     }
@@ -432,8 +432,12 @@ final class ScriptWords {
             return this.source(c);
         }
         return switch (c.name()) {
-            case "inventory.eat" -> JelloText.t("script.do.eat", "Eat {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
-            case "inventory.use" -> JelloText.t("script.do.use", "Use {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
+            case "inventory.eat" -> ScriptValues.an(this.item(a.get(0)))
+                    ? JelloText.t("script.do.eatAn", "Eat an {0} from your hotbar or inventory", this.itemChip(a.get(0)))
+                    : JelloText.t("script.do.eat", "Eat a {0} from your hotbar or inventory", this.itemChip(a.get(0)));
+            case "inventory.use" -> ScriptValues.an(this.item(a.get(0)))
+                    ? JelloText.t("script.do.useAn", "Use an {0} from your hotbar or inventory", this.itemChip(a.get(0)))
+                    : JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", this.itemChip(a.get(0)));
             case "hotbar.select" -> JelloText.t("script.do.select", "Select hotbar slot {0}", this.value(a.get(0)));
             case "chat.local" -> JelloText.t("script.do.chatLocal", "Show “{0}” in your chat, just for you", this.text(a.get(0)));
             case "toast" -> JelloText.t("script.do.toast", "Show a notification: “{0}”", this.text(a.get(0)));
@@ -448,11 +452,9 @@ final class ScriptWords {
         };
     }
 
-    /** "a golden apple", the name a value when the script names the item. */
-    private String itemWithArticle(Expr e) {
-        String name = this.item(e);
-        String full = ScriptValues.withArticle(name);
-        return e instanceof ScriptAst.Text ? full.substring(0, full.length() - name.length()) + this.mark(name, null) : full;
+    /** The item's name ("golden apple"), a value when the script names the item. */
+    private String itemChip(Expr e) {
+        return e instanceof ScriptAst.Text ? this.mark(this.item(e), null) : this.item(e);
     }
 
     /** A text argument that is a value (a module's name, what a message must contain): marked when written in the script. */
@@ -482,7 +484,7 @@ final class ScriptWords {
     private String source(Expr e) {
         return switch (e) {
             case ScriptAst.Num n -> ScriptValues.show(n.value());
-            case ScriptAst.Text t -> "“" + lit(t) + "”";
+            case ScriptAst.Text t -> ScriptText.quoted(lit(t));
             case ScriptAst.Bool b -> b.value() ? "true" : "false";
             case ScriptAst.Name n -> n.name();
             case ScriptAst.Call c -> {
@@ -614,11 +616,11 @@ final class ScriptWords {
 
     /** "6 · 3 hearts" for a health setting, else the value as it is. */
     static String shown(Object value, @Nullable Use use) {
-        String shown = ScriptValues.text(value);
+        String shown = ScriptValues.display(value);
         if (use != null && value instanceof Double d && (use.read().equals("player.health") || use.read().equals("player.max_health"))) {
             double hearts = d / 2.0;
             String h = hearts == 1.0 ? JelloText.t("script.words.heart", "1 heart")
-                    : JelloText.t("script.words.hearts", "{0} hearts", ScriptValues.show(hearts));
+                    : JelloText.t("script.words.hearts", "{0} hearts", ScriptValues.display(hearts));
             return shown + " · " + h;
         }
         return shown;

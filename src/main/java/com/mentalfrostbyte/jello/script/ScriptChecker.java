@@ -440,7 +440,7 @@ final class ScriptChecker {
             Type got = this.type(arg, scope);
             // Text arguments take numbers too ("Ping " + 5 is text already; toast(server.ping) shows the number).
             if (got != null && got != want && !(want == Type.TEXT && got == Type.NUMBER)) {
-                this.problem(arg.pos(), ScriptText.argType(spec.name(), spec.args().get(i).name(), want.word()));
+                this.problem(arg.pos(), ScriptText.argType(spec.name(), spec.args().get(i).name(), ScriptText.type(want)));
             }
             if (arg instanceof ScriptAst.Text t && t.value().length() > ScriptCatalogue.MAX_TEXT) {
                 this.problem(arg.pos(), ScriptText.textTooLong(ScriptCatalogue.MAX_TEXT));
