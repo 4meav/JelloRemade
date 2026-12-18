@@ -398,6 +398,7 @@
   "ai.trip.plannerFailed": "Planning failed",
   "ai.trip.recalculating": "Recalculating",
   "ai.trip.retry": "{0}: trying again",
+  "ai.trip.stopped": "you stopped the flight",
   "ai.trip.tooFar": "No way found in time",
   "ai.verdict.creeper": "creeper about to explode",
   "ai.verdict.damage": "took damage",
