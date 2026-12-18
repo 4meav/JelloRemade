@@ -390,6 +390,10 @@ public class ElytraAutopilot extends Module {
         if (settle == null) {
             return;
         }
+        if (settle.levelling && Util.getMillis() - settle.start > 2 * LEVEL_MS) {
+            // levelling runs in frames; with none drawn (a minimized window) it ends here
+            settle.levelling = false;
+        }
         if (player == null || mc.level != settle.level || !player.isAlive() || player.isPassenger()) {
             settle.afloat = false;
             settle.levelling = false;
