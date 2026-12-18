@@ -273,10 +273,14 @@ public final class ProtectDevCheck {
                         Optional.of(ParticleTypes.EXPLOSION_EMITTER), Optional.empty(), WeightedList.of())),
                 () -> antiCrash.count("huge explosion") >= 1, 40, true);
 
-        // 26.4: the player's explosion knockback comes in its own packet, aimed at the player's id.
-        add("anticrash explosion: NaN knockback dropped", () ->
-                send(new ClientboundAddEntityMotionPacket(mc.player.getId(), new Vec3(Double.NaN, 0, 0))),
-                () -> antiCrash.count("invalid explosion") >= 1 && finite(mc.player.getDeltaMovement()), 40, false);
+        // 26.4: the player's explosion knockback comes in its own packet, aimed at the player's id. Its codec (LpVec3)
+        // writes NaN as 0, even in singleplayer, so a NaN knockback never reaches the client: only the size is left to
+        // check. Straight down, so the floor stops the player and the later steps keep their positions.
+        int[] hugeBefore = new int[1];
+        add("anticrash explosion: 1e6 knockback clamped", () -> {
+            hugeBefore[0] = antiCrash.count("huge explosion");
+            send(new ClientboundAddEntityMotionPacket(mc.player.getId(), new Vec3(0, -1.0E6, 0)));
+        }, () -> antiCrash.count("huge explosion") > hugeBefore[0] && finite(mc.player.getDeltaMovement()), 40, false);
 
         add("anticrash entity velocity: 1e6 blocks/tick clamped to 100", () ->
                 send(new ClientboundSetEntityMotionPacket(armorStandId, new Vec3(0, 1.0E6, 0))),
