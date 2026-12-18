@@ -81,17 +81,13 @@ public final class NetworkCapture {
             }
             case "wardrobe-notjoined" -> {
                 NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
-                UxScreens.open(WardrobeScreen::new);
+                WardrobeScreen.open();
             }
             case "hub" -> mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, mc.gui.screen()));
             case "profile" -> mc.gui.setScreen(new ProfileScreen(NetworkMock.profileFriend(), new FriendsScreen()));
             case "wardrobe" -> {
                 wearOutfit();
-                UxScreens.open(() -> {
-                    WardrobeScreen wardrobe = new WardrobeScreen();
-                    wardrobe.showCategory(CosmeticCategory.WINGS);
-                    return wardrobe;
-                });
+                WardrobeScreen.open().showCategory(CosmeticCategory.WINGS);
             }
             default -> mc.gui.setScreen(null);
         }

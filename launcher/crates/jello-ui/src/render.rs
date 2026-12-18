@@ -94,6 +94,8 @@ pub struct Gfx {
     free_slots: Vec<Tex>,
     targets: Option<Targets>,
     model_pipe: wgpu::RenderPipeline,
+    /// Mesh parts (`model3d::MeshPart`): cut-out, see-through and glow.
+    mesh_pipes: [wgpu::RenderPipeline; 3],
     model_layout: wgpu::BindGroupLayout,
     model_sampler: wgpu::Sampler,
     model_targets: HashMap<u64, ModelTarget>,
@@ -249,6 +251,34 @@ impl Gfx {
             multiview_mask: None,
             cache: None,
         });
+        let mesh_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("mesh"), source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!("mesh.wgsl"))) });
+        let add = wgpu::BlendState {
+            color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
+            alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::Zero, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add },
+        };
+        let mesh_pipe = |entry: &str, blend: Option<wgpu::BlendState>, depth_write: bool| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("mesh"),
+                layout: Some(&model_pl),
+                vertex: wgpu::VertexState {
+                    module: &mesh_mod,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2, 2 => Float32x4, 3 => Float32],
+                    })],
+                },
+                fragment: Some(wgpu::FragmentState { module: &mesh_mod, entry_point: Some(entry), compilation_options: Default::default(), targets: &[Some(wgpu::ColorTargetState { format: FORMAT, blend, write_mask: wgpu::ColorWrites::ALL })] }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(depth_write), depth_compare: Some(wgpu::CompareFunction::Less), stencil: Default::default(), bias: Default::default() }),
+                multisample: wgpu::MultisampleState { count: MSAA, mask: !0, alpha_to_coverage_enabled: false },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let mesh_pipes = [mesh_pipe("fs_cutout", None, true), mesh_pipe("fs_translucent", Some(premul), false), mesh_pipe("fs_additive", Some(add), false)];
         let model_sampler = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Nearest, min_filter: wgpu::FilterMode::Nearest, ..Default::default() });
         let globals = device.create_buffer(&wgpu::BufferDescriptor { label: Some("globals"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let insts_cap = 1024;
@@ -276,6 +306,7 @@ impl Gfx {
             free_slots: Vec::new(),
             targets: None,
             model_pipe,
+            mesh_pipes,
             model_layout,
             model_sampler,
             model_targets: HashMap::new(),
@@ -438,7 +469,7 @@ impl Gfx {
         self.frame_models = models.iter().map(|m| m.key).collect();
         for job in models {
             // skin (and cape) textures, shared by every model that uses the same pixels
-            for tex in std::iter::once(&job.model.skin).chain(job.model.cape.as_ref()) {
+            for tex in std::iter::once(&job.model.skin).chain(job.model.cape.as_ref()).chain(job.model.meshes.iter().map(|m| &m.texture)) {
                 let skin = self.skins.entry(tex.key).or_insert_with(|| {
                     let gpu = self.device.create_texture(&wgpu::TextureDescriptor {
                         label: Some("skin"),
@@ -489,6 +520,14 @@ impl Gfx {
             let built = model3d::build(&job.model, job.w as f32 / job.h as f32);
             let vbuf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.body), usage: wgpu::BufferUsages::VERTEX });
             let cbuf = (!built.cape.is_empty()).then(|| self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.cape), usage: wgpu::BufferUsages::VERTEX }));
+            // mesh parts: (index in `meshes`, buffer, vertex count)
+            let mbufs: Vec<(usize, wgpu::Buffer, u32)> = built
+                .meshes
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| !v.is_empty())
+                .map(|(i, v)| (i, self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(v), usage: wgpu::BufferUsages::VERTEX }), v.len() as u32))
+                .collect();
             let target = &self.model_targets[&job.key];
             let skin = &self.skins[&job.model.skin.key];
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -507,6 +546,23 @@ impl Gfx {
                 pass.set_bind_group(0, &self.skins[&cape.key].bind, &[]);
                 pass.set_vertex_buffer(0, cbuf.slice(..));
                 pass.draw(0..built.cape.len() as u32, 0..1);
+            }
+            // opaque meshes, then see-through ones, then glows
+            for (pipe, blend) in self.mesh_pipes.iter().zip([model3d::MeshBlend::Cutout, model3d::MeshBlend::Translucent, model3d::MeshBlend::Additive]) {
+                let mut set = false;
+                for (i, buf, n) in &mbufs {
+                    let part = &job.model.meshes[*i];
+                    if part.blend != blend {
+                        continue;
+                    }
+                    if !set {
+                        pass.set_pipeline(pipe);
+                        set = true;
+                    }
+                    pass.set_bind_group(0, &self.skins[&part.texture.key].bind, &[]);
+                    pass.set_vertex_buffer(0, buf.slice(..));
+                    pass.draw(0..*n, 0..1);
+                }
             }
         }
         self.model_targets.retain(|_, t| now - t.last_used < MODEL_KEEP);
