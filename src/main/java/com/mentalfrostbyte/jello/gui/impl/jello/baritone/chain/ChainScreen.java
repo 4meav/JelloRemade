@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -54,7 +55,18 @@ public class ChainScreen extends Screen {
     private static final List<Slot> DRAFT = new ArrayList<>();
     private static @Nullable String draftName;
     private static ChainTrigger draftTrigger = ChainTrigger.MANUAL;
-    private static final String EXAMPLE = "when your inventory is full, go to Home, then deposit, then go back";
+    /** An example routine, read when drawn so it follows the language. */
+    private static String example() {
+        return JelloText.t("pathing.screen.chain.example", "when your inventory is full, go to Home, then deposit, then go back");
+    }
+
+    private static String whenWord() {
+        return JelloText.t("pathing.screen.chain.when", "WHEN");
+    }
+
+    private static String nowWord() {
+        return JelloText.t("pathing.screen.chain.now", "NOW");
+    }
 
     private enum Mode { NEW, ATTACH, LIVE }
 
@@ -174,17 +186,18 @@ public class ChainScreen extends Screen {
     // fields
     private @Nullable Field focus;
     private boolean naming;
-    private final Field coordsField = new Field("x y z, like 120 64 -300", 48, text -> this.edit(s -> s.withTarget(text.trim(), "")));
-    private final Field commandField = new Field(".command, like .friend add Notch", 96, text -> this.edit(s -> s.withTarget(text, "")));
-    private final Field notifyField = new Field("Message", 80, text -> this.edit(s -> s.withTarget(text, "")));
-    private final Field moduleField = new Field("Search modules", 32, text -> this.scrollTo("list", 0));
-    private final Field nameField = new Field("Routine name", 32, text -> {
+    private final Field coordsField = new Field(JelloText.t("pathing.screen.chain.field.coords", "x y z, like 120 64 -300"), 48, text -> this.edit(s -> s.withTarget(text.trim(), "")));
+    private final Field commandField = new Field(JelloText.t("pathing.screen.chain.field.command", ".command, like .friend add Notch"), 96, text -> this.edit(s -> s.withTarget(text, "")));
+    private final Field notifyField = new Field(JelloText.t("pathing.screen.chain.field.message", "Message"), 80, text -> this.edit(s -> s.withTarget(text, "")));
+    private final Field moduleField = new Field(JelloText.t("pathing.screen.chain.field.searchModules", "Search modules"), 32, text -> this.scrollTo("list", 0));
+    private final Field nameField = new Field(JelloText.t("pathing.screen.chain.field.routineName", "Routine name"), 32, text -> {
     });
     private final Map<String, Spring> scrolls = new HashMap<>();
     private float[] listRect;
     private @Nullable String listId;
     private int listRows;
     private @Nullable String message;
+    private boolean messageSaved;
     private long messageAt;
 
     public ChainScreen(boolean fromHub) {
@@ -232,8 +245,9 @@ public class ChainScreen extends Screen {
             this.mode = Mode.LIVE;
         } else if (status.isActive()) {
             this.mode = Mode.ATTACH;
-            this.adoptedLabel = (W2Services.isJob(status) ? "" : status.state() == PathStatus.State.GUIDING ? "Guiding to " : "Going to ")
-                    + (status.goal() == null ? "destination" : status.goal());
+            String destination = status.goal() == null ? JelloText.t("pathing.screen.chain.destination", "destination") : status.goal();
+            this.adoptedLabel = W2Services.isJob(status) ? destination : status.state() == PathStatus.State.GUIDING
+                    ? JelloText.t("pathing.screen.chain.guidingTo", "Guiding to {0}", destination) : JelloText.t("pathing.screen.chain.goingTo", "Going to {0}", destination);
         } else {
             this.mode = Mode.NEW;
         }
@@ -338,13 +352,14 @@ public class ChainScreen extends Screen {
 
     private void toggleArmed(Routines.Routine routine) {
         if (Chains.setArmed(routine, !routine.armed())) {
-            this.say(routine.armed() ? routine.name() + " is off" : "Armed " + routine.name());
+            this.say(routine.armed() ? JelloText.t("pathing.screen.chain.isOff", "{0} is off", routine.name()) : JelloText.t("pathing.screen.chain.armed", "Armed {0}", routine.name()));
             UxRender.sound(routine.armed() ? "click" : "activate");
         }
     }
 
     private void say(String text) {
         this.message = text;
+        this.messageSaved = false;
         this.messageAt = System.currentTimeMillis();
     }
 
@@ -352,7 +367,7 @@ public class ChainScreen extends Screen {
         ChainRunner runner = ChainRunner.get();
         if (this.mode == Mode.LIVE) {
             if (runner.isRunning()) {
-                runner.cancel("Stopped", true);
+                runner.cancel(JelloText.t("pathing.screen.chain.stopped", "Stopped"), true);
             } else {
                 this.startDraftFromRun();
                 this.primary();
@@ -375,7 +390,7 @@ public class ChainScreen extends Screen {
     private void saveRoutine() {
         String name = this.nameField.get().trim();
         if (name.isEmpty()) {
-            this.say("Give the routine a name");
+            this.say(JelloText.t("pathing.screen.chain.giveName", "Give the routine a name"));
             return;
         }
         List<ChainStep> steps = new ArrayList<>();
@@ -385,7 +400,7 @@ public class ChainScreen extends Screen {
             }
         }
         if (steps.isEmpty()) {
-            this.say("Add a step first");
+            this.say(JelloText.t("pathing.screen.chain.addStepFirst", "Add a step first"));
             return;
         }
         ChainTrigger trigger = draftTrigger;
@@ -397,7 +412,8 @@ public class ChainScreen extends Screen {
         draftName = name;
         this.naming = false;
         this.focus = null;
-        this.say("Saved " + name);
+        this.say(JelloText.t("pathing.screen.chain.saved", "Saved {0}", name));
+        this.messageSaved = true;
         UxRender.sound("pop");
     }
 
@@ -706,16 +722,17 @@ public class ChainScreen extends Screen {
 
     private void drawHeader(float x, float y, float a) {
         String title = switch (this.mode) {
-            case LIVE -> ChainRunner.get().name() != null ? ChainRunner.get().name() : "Chain";
-            case ATTACH -> "After this job";
-            case NEW -> draftName != null ? draftName : "New chain";
+            case LIVE -> ChainRunner.get().name() != null ? ChainRunner.get().name() : JelloText.t("pathing.screen.chain.chain", "Chain");
+            case ATTACH -> JelloText.t("pathing.screen.chain.afterThisJob", "After this job");
+            case NEW -> draftName != null ? draftName : JelloText.t("pathing.screen.chain.newChain", "New chain");
         };
         String subtitle = switch (this.mode) {
             case LIVE -> ChainRunner.get().isRunning()
-                    ? (ChainRunner.get().triggerReason() != null ? ChainRunner.get().triggerReason() + "  ·  " : "Running  ·  ") + ChainRunner.get().progressLabel()
-                    : "Finished. Add a step to run it again.";
-            case ATTACH -> "Steps you add here run when it ends.";
-            case NEW -> draftTrigger.manual() ? "Steps run in order, like a sentence." : "Runs on its own once you arm it.";
+                    ? (ChainRunner.get().triggerReason() != null ? JelloText.t("pathing.screen.chain.triggerSubtitle", "{0}  ·  {1}", ChainRunner.get().triggerReason(), ChainRunner.get().progressLabel())
+                    : JelloText.t("pathing.screen.chain.runningSubtitle", "Running  ·  {0}", ChainRunner.get().progressLabel()))
+                    : JelloText.t("pathing.screen.chain.finishedSubtitle", "Finished. Add a step to run it again.");
+            case ATTACH -> JelloText.t("pathing.screen.chain.attachSubtitle", "Steps you add here run when it ends.");
+            case NEW -> draftTrigger.manual() ? JelloText.t("pathing.screen.chain.newSubtitle", "Steps run in order, like a sentence.") : JelloText.t("pathing.screen.chain.newSubtitleTrigger", "Runs on its own once you arm it.");
         };
         UxRender.text(UxRender.MEDIUM25, x + 28, y + 24, title, alpha(UxRender.TEXT, 0.85F * a));
         UxRender.text(UxRender.LIGHT14, x + 28, y + 26 + UxRender.height(UxRender.MEDIUM25) + 2, subtitle, alpha(UxRender.TEXT, 0.45F * a));
@@ -786,7 +803,7 @@ public class ChainScreen extends Screen {
         // the add chip
         boolean live = this.mode == Mode.LIVE;
         if (!live || ChainRunner.get().isRunning()) {
-            String label = items.isEmpty() && !showAdopted ? "Add a step" : "Add";
+            String label = items.isEmpty() && !showAdopted ? JelloText.t("pathing.screen.chain.addAStep", "Add a step") : JelloText.t("pathing.screen.chain.add", "Add");
             float aw = UxRender.width(UxRender.LIGHT18, label) + 46;
             if (cx + aw > right && cx > x + pad) {
                 cx = x + pad;
@@ -820,14 +837,14 @@ public class ChainScreen extends Screen {
         float cy = y + h / 2.0F;
         UxRender.circle(x + 70, cy, 30, alpha(UxRender.ACCENT, 0.12F * a));
         UxIcons.GO.draw(x + 70, cy, 24, alpha(UxRender.ACCENT, 0.9F * a));
-        UxRender.text(UxRender.LIGHT20, x + 118, cy - 26, "Start with a Baritone job", alpha(UxRender.TEXT, 0.8F * a));
-        UxRender.text(UxRender.LIGHT14, x + 118, cy - 2, "Go somewhere, mine or build, then add what", alpha(UxRender.TEXT, 0.5F * a));
-        UxRender.text(UxRender.LIGHT14, x + 118, cy + 15, "happens after it: deposit, disconnect, wait...", alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT20, x + 118, cy - 26, JelloText.t("pathing.screen.chain.empty.title", "Start with a Baritone job"), alpha(UxRender.TEXT, 0.8F * a));
+        UxRender.text(UxRender.LIGHT14, x + 118, cy - 2, JelloText.t("pathing.screen.chain.empty.line1", "Go somewhere, mine or build, then add what"), alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT14, x + 118, cy + 15, JelloText.t("pathing.screen.chain.empty.line2", "happens after it: deposit, disconnect, wait..."), alpha(UxRender.TEXT, 0.5F * a));
         this.addChip = new float[]{x + 40, y + 20, 60, h - 40};
     }
 
     private float whenWidth(String label, boolean item) {
-        return UxRender.width(UxRender.LIGHT12, "WHEN") + 10 + UxRender.width(UxRender.LIGHT18, label) + (item ? 22 : 0) + 34;
+        return UxRender.width(UxRender.LIGHT12, whenWord()) + 10 + UxRender.width(UxRender.LIGHT18, label) + (item ? 22 : 0) + 34;
     }
 
     /**
@@ -843,9 +860,9 @@ public class ChainScreen extends Screen {
         if (sel) {
             UxRender.roundStroke(x + 0.5F, y + 0.5F, w - 1, CHIP_H - 1, CHIP_H / 2, 2, alpha(UxRender.ACCENT, sa));
         }
-        float bw = UxRender.width(UxRender.LIGHT12, "WHEN") + 10;
+        float bw = UxRender.width(UxRender.LIGHT12, whenWord()) + 10;
         UxRender.round(x + 10, y + 9, bw, 16, 8, alpha(UxRender.ACCENT, 0.12F * sa));
-        UxRender.text(UxRender.LIGHT12, x + 15, y + 9 + (16 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "WHEN", alpha(UxRender.ACCENT, sa));
+        UxRender.text(UxRender.LIGHT12, x + 15, y + 9 + (16 - UxRender.height(UxRender.LIGHT12)) / 2.0F, whenWord(), alpha(UxRender.ACCENT, sa));
         float tx = x + 10 + bw + 8;
         if (item != null && sa > 0.5F) {
             UxRender.item(item, tx, y + CHIP_H / 2 - 8, 16);
@@ -860,7 +877,7 @@ public class ChainScreen extends Screen {
     }
 
     private float chipWidth(String phrase, boolean adopted) {
-        return Math.min(330, UxRender.width(UxRender.LIGHT18, phrase) + 48 + (adopted ? UxRender.width(UxRender.LIGHT12, "NOW") + 14 : 0));
+        return Math.min(330, UxRender.width(UxRender.LIGHT18, phrase) + 48 + (adopted ? UxRender.width(UxRender.LIGHT12, nowWord()) + 14 : 0));
     }
 
     private float stateAlpha(Slot slot) {
@@ -871,9 +888,9 @@ public class ChainScreen extends Screen {
         UxRender.round(x, y, w, CHIP_H, CHIP_H / 2, alpha(UxRender.ACCENT, a));
         float pulse = 0.5F + 0.5F * (float) Math.sin(SigmaClock.millis() / 320.0);
         UxRender.circle(x + 18, y + CHIP_H / 2, 4 + pulse, alpha(UxRender.WHITE, a));
-        float nw = UxRender.width(UxRender.LIGHT12, "NOW") + 10;
+        float nw = UxRender.width(UxRender.LIGHT12, nowWord()) + 10;
         UxRender.round(x + 30, y + 9, nw, 16, 8, alpha(UxRender.WHITE, 0.25F * a));
-        UxRender.text(UxRender.LIGHT12, x + 35, y + 9 + (16 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "NOW", alpha(UxRender.WHITE, a));
+        UxRender.text(UxRender.LIGHT12, x + 35, y + 9 + (16 - UxRender.height(UxRender.LIGHT12)) / 2.0F, nowWord(), alpha(UxRender.WHITE, a));
         UxRender.textFit(UxRender.LIGHT18, x + 34 + nw, y + (CHIP_H - UxRender.height(UxRender.LIGHT18)) / 2.0F, label, (int) (w - 48 - nw), alpha(UxRender.WHITE, a));
     }
 
@@ -941,7 +958,7 @@ public class ChainScreen extends Screen {
     private void drawAddTiles(float x, float y, float w, float h, float a) {
         boolean baritone = PathingService.get().isAvailable();
         boolean finished = this.mode == Mode.LIVE && !ChainRunner.get().isRunning();
-        String head = this.items().isEmpty() && this.mode != Mode.ATTACH ? "Start with" : finished ? "Run it again with one more step" : "Then";
+        String head = this.items().isEmpty() && this.mode != Mode.ATTACH ? JelloText.t("pathing.screen.chain.startWith", "Start with") : finished ? JelloText.t("pathing.screen.chain.runAgainMore", "Run it again with one more step") : JelloText.t("pathing.screen.chain.thenHead", "Then");
         UxRender.text(UxRender.LIGHT14, x, y - 2, head, alpha(UxRender.TEXT, 0.45F * a));
         ChainStep.Kind[] kinds = ChainStep.Kind.values();
         float gap = 10;
@@ -954,7 +971,7 @@ public class ChainScreen extends Screen {
                 clientRow = true;
                 col = 0;
                 ty += th + 22;
-                UxRender.text(UxRender.LIGHT14, x, ty - 18, "On the client", alpha(UxRender.TEXT, 0.45F * a));
+                UxRender.text(UxRender.LIGHT14, x, ty - 18, JelloText.t("pathing.screen.chain.onClient", "On the client"), alpha(UxRender.TEXT, 0.45F * a));
             }
             float tx = x + col * (tw + gap);
             boolean enabled = baritone || !kind.needsBaritone();
@@ -966,7 +983,7 @@ public class ChainScreen extends Screen {
             float ia = enabled ? a : 0.35F * a;
             this.drawKindIcon(kind, tx + tw / 2, ty - lift + 22, UxRender.ACCENT, ia);
             boolean showWhy = !enabled && this.over(tx, ty, tw, th);
-            String label = showWhy ? "Needs Baritone" : kind.tile;
+            String label = showWhy ? JelloText.t("pathing.screen.chain.needsBaritone", "Needs Baritone") : kind.tileText();
             UxRender.textCentered(UxRender.LIGHT14, tx + tw / 2, ty - lift + 38, label, alpha(UxRender.TEXT, (enabled ? 0.7F : 0.4F) * a));
             if (enabled) {
                 this.hit(tx, ty, tw, th, () -> this.add(kind));
@@ -983,20 +1000,20 @@ public class ChainScreen extends Screen {
         ChainStep step = slot.step;
         boolean editable = slot.editable();
         this.drawKindIcon(step.kind(), x + 8, y + 7, UxRender.ACCENT, a);
-        String head = "Step " + (index + 1 + (this.mode == Mode.ATTACH ? 1 : 0)) + "  ·  " + step.kind().tile
-                + (editable ? "" : slot.state == State.RUNNING ? "  ·  running" : slot.note != null ? "  ·  " + slot.note : "");
+        String head = JelloText.t("pathing.screen.chain.headStep", "Step {0}  ·  {1}", index + 1 + (this.mode == Mode.ATTACH ? 1 : 0), step.kind().tileText())
+                + (editable ? "" : slot.state == State.RUNNING ? "  ·  " + JelloText.t("pathing.screen.chain.stepRunning", "running") : slot.note != null ? "  ·  " + slot.note : "");
         UxRender.textFit(UxRender.LIGHT14, x + 22, y, head, (int) (w - 160), alpha(UxRender.TEXT, 0.5F * a));
-        float doneW = UxRender.width(UxRender.LIGHT14, "Done") + 24;
+        float doneW = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.done", "Done")) + 24;
         float bx = x + w - doneW;
         float hd = this.hover("done", bx, y - 6, doneW, 26);
         UxRender.round(bx, y - 6, doneW, 26, 13, alpha(UxRender.ACCENT, (0.1F + 0.08F * hd) * a));
-        UxRender.textCentered(UxRender.LIGHT14, bx + doneW / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Done", alpha(UxRender.ACCENT, a));
+        UxRender.textCentered(UxRender.LIGHT14, bx + doneW / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.done", "Done"), alpha(UxRender.ACCENT, a));
         this.hit(bx, y - 6, doneW, 26, () -> this.select(null));
         if (editable) {
-            float rw = UxRender.width(UxRender.LIGHT14, "Remove") + 16;
+            float rw = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.remove", "Remove")) + 16;
             float rx = bx - rw - 6;
             float hr = this.hover("remove", rx, y - 6, rw, 26);
-            UxRender.textCentered(UxRender.LIGHT14, rx + rw / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Remove",
+            UxRender.textCentered(UxRender.LIGHT14, rx + rw / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.remove", "Remove"),
                     alpha(UxRender.RED, (0.6F + 0.4F * hr) * a));
             this.hit(rx, y - 6, rw, 26, () -> this.remove(slot));
         }
@@ -1005,8 +1022,8 @@ public class ChainScreen extends Screen {
         if (hasPrevious) {
             ChainStep.Kind before = index > 0 ? items.get(index - 1).step.kind() : null;
             boolean arrive = before == null ? !W2Services.isJob(PathingService.get().status()) : before.isGoto();
-            UxRender.text(UxRender.LIGHT14, x, top + (30 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Runs", alpha(UxRender.TEXT, 0.5F * a));
-            String[] labels = {arrive ? "When you arrive" : "When it's done", "If it fails", "Either way"};
+            UxRender.text(UxRender.LIGHT14, x, top + (30 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.runs", "Runs"), alpha(UxRender.TEXT, 0.5F * a));
+            String[] labels = {arrive ? JelloText.t("pathing.screen.chain.whenArrive", "When you arrive") : JelloText.t("pathing.screen.chain.whenDone", "When it's done"), JelloText.t("pathing.screen.chain.whenFails", "If it fails"), JelloText.t("pathing.screen.chain.whenEither", "Either way")};
             this.segmented("when", x + 44, top, labels, step.when().ordinal(), a, editable,
                     picked -> this.edit(s -> s.withWhen(ChainStep.When.values()[picked])));
             top += 44;
@@ -1020,57 +1037,55 @@ public class ChainScreen extends Screen {
             case GOTO_WAYPOINT -> this.waypointList(x, top, w, bodyH, step, a);
             case GOTO_COORDS -> {
                 this.coordsField.draw("coords", x, top, w - 150, a);
-                this.textButton("here", x + w - 140, top, 140, "Use my position", a, () -> {
+                this.textButton("here", x + w - 140, top, 140, JelloText.t("pathing.screen.chain.usePosition", "Use my position"), a, () -> {
                     String here = W2Services.formatCoords(W2Services.playerPos(), true).replace(",", "");
                     this.coordsField.set(here);
                     this.edit(s -> s.withTarget(here, ""));
                 });
                 int[] coords = W2Services.parseCoords(step.target());
-                String note = step.target().isEmpty() ? "Use ~ for where you stand, like ~ ~ ~200"
-                        : coords == null ? "Those are not coordinates yet"
-                        : "Goes to " + (coords[1] == Integer.MIN_VALUE ? coords[0] + ", " + coords[2] + " (any height)" : coords[0] + ", " + coords[1] + ", " + coords[2])
-                        + " in the " + W2Services.dimensionName(W2Services.playerDimension());
+                String note = step.target().isEmpty() ? JelloText.t("pathing.screen.chain.coordsHint", "Use ~ for where you stand, like ~ ~ ~200")
+                        : coords == null ? JelloText.t("pathing.screen.chain.coordsNot", "Those are not coordinates yet")
+                        : JelloText.t("pathing.screen.chain.goesTo", "Goes to {0} in the {1}", coords[1] == Integer.MIN_VALUE ? JelloText.t("pathing.screen.chain.anyHeight", "{0}, {1} (any height)", coords[0], coords[2]) : coords[0] + ", " + coords[1] + ", " + coords[2], W2Services.dimensionName(W2Services.playerDimension()));
                 UxRender.text(UxRender.LIGHT14, x + 2, top + 42, note, alpha(coords == null && !step.target().isEmpty() ? UxRender.RED : UxRender.TEXT, 0.5F * a));
             }
             case GO_BACK -> {
-                this.segmented("goback", x, top, new String[]{"Where the chain started", "Your last death"}, step.amount(), a, true,
+                this.segmented("goback", x, top, new String[]{JelloText.t("pathing.screen.chain.goBack.start", "Where the chain started"), JelloText.t("pathing.screen.chain.goBack.death", "Your last death")}, step.amount(), a, true,
                         picked -> this.edit(s -> s.withAmount(picked)));
                 Waypoint death = AutoWaypoints.latestDeath();
-                String note = step.amount() == 0 ? "Where you stand when the chain starts."
-                        : death == null ? "No death recorded yet. The step fails if there is none."
-                        : "Last death at " + W2Services.formatCoords(death.pos(), death.yKnown()) + " in the " + W2Services.dimensionName(death.dim());
+                String note = step.amount() == 0 ? JelloText.t("pathing.screen.chain.goBack.startNote", "Where you stand when the chain starts.")
+                        : death == null ? JelloText.t("pathing.screen.chain.goBack.noDeath", "No death recorded yet. The step fails if there is none.")
+                        : JelloText.t("pathing.screen.chain.goBack.lastDeath", "Last death at {0} in the {1}", W2Services.formatCoords(death.pos(), death.yKnown()), W2Services.dimensionName(death.dim()));
                 UxRender.text(UxRender.LIGHT14, x + 2, top + 44, note, alpha(UxRender.TEXT, 0.5F * a));
             }
             case MINE -> this.mineEditor(x, top, w, step, a);
             case FOLLOW -> this.followEditor(x, top, w, bodyH, step, a);
             case BUILD -> this.buildList(x, top, w, bodyH, step, a);
-            case DEPOSIT -> this.infoCard(x, top, w, UxIcons.HUD, "Fills the nearest chest",
-                    "Opens the nearest chest, barrel or shulker box within " + ChainRunner.DEPOSIT_RANGE + " blocks and shift-clicks everything above your"
-                            + " hotbar into it. Tools, weapons, armour, food and totems stay with you. Fails if nothing is in reach.", a);
+            case DEPOSIT -> this.infoCard(x, top, w, UxIcons.HUD, JelloText.t("pathing.screen.chain.deposit.title", "Fills the nearest chest"),
+                    JelloText.t("pathing.screen.chain.deposit.body", "Opens the nearest chest, barrel or shulker box within {0} blocks and shift-clicks everything above your"
+                            + " hotbar into it. Tools, weapons, armour, food and totems stay with you. Fails if nothing is in reach.", ChainRunner.DEPOSIT_RANGE), a);
             case DISCONNECT -> {
                 boolean countdown = step.amount() == 0;
-                this.infoCard(x, top, w, UxIcons.POWER, "Leaves the server", countdown
-                        ? "A " + ChainStep.COUNTDOWN_SECONDS + " second countdown comes first. Move or press Cancel to stay."
-                        : "Leaves at once, with no countdown to cancel.", a);
+                this.infoCard(x, top, w, UxIcons.POWER, JelloText.t("pathing.screen.chain.disconnect.title", "Leaves the server"), countdown
+                        ? JelloText.t("pathing.screen.chain.disconnect.countdown", "A {0} second countdown comes first. Move or press Cancel to stay.", ChainStep.COUNTDOWN_SECONDS)
+                        : JelloText.t("pathing.screen.chain.disconnect.now", "Leaves at once, with no countdown to cancel."), a);
                 float sy = top + 62;
                 this.toggle("countdown", x + 56, sy, countdown, a, () -> this.edit(s -> s.withAmount(countdown ? 1 : 0)));
-                UxRender.text(UxRender.LIGHT14, x + 56 + 42, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Countdown", alpha(UxRender.TEXT, 0.7F * a));
+                UxRender.text(UxRender.LIGHT14, x + 56 + 42, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.countdown", "Countdown"), alpha(UxRender.TEXT, 0.7F * a));
                 if (countdown && this.mode == Mode.NEW && draftTrigger.kind() == ChainTrigger.Kind.HEALTH_BELOW) {
-                    UxRender.textFit(UxRender.LIGHT14, x + 56 + 42 + UxRender.width(UxRender.LIGHT14, "Countdown") + 18, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F,
-                            "With low health, every second counts: you may want it off.", (int) (w - 260), alpha(UxRender.ORANGE, 0.9F * a));
+                    UxRender.textFit(UxRender.LIGHT14, x + 56 + 42 + UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.countdown", "Countdown")) + 18, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F,
+                            JelloText.t("pathing.screen.chain.countdown.lowHealth", "With low health, every second counts: you may want it off."), (int) (w - 260), alpha(UxRender.ORANGE, 0.9F * a));
                 }
             }
             case TOGGLE -> this.moduleEditor(x, top, w, bodyH, step, a);
             case COMMAND -> {
                 this.commandField.draw("command", x, top, w, a);
-                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, "A Jello command. A " + ChainStep.COUNTDOWN_SECONDS
-                        + " second countdown comes first, so you can cancel it.", alpha(UxRender.TEXT, 0.5F * a));
+                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, JelloText.t("pathing.screen.chain.command.note", "A Jello command. A {0} second countdown comes first, so you can cancel it.", ChainStep.COUNTDOWN_SECONDS), alpha(UxRender.TEXT, 0.5F * a));
             }
             case WAIT -> this.amountChips("wait", x, top, ChainStep.WAIT_SECONDS, step.amount(), ChainStep::duration, a,
                     value -> this.edit(s -> s.withAmount(value)));
             case NOTIFY -> {
                 this.notifyField.draw("notify", x, top, w, a);
-                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, "Shows a notification and plays a sound, even when you are tabbed out of the menu.",
+                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, JelloText.t("pathing.screen.chain.notify.note", "Shows a notification and plays a sound, even when you are tabbed out of the menu."),
                         alpha(UxRender.TEXT, 0.5F * a));
             }
         }
@@ -1094,13 +1109,13 @@ public class ChainScreen extends Screen {
     private void drawWhenEditor(float x, float y, float w, float h, float a) {
         ChainTrigger trigger = draftTrigger;
         UxIcons.REPEAT.draw(x + 8, y + 7, 13, alpha(UxRender.ACCENT, a));
-        UxRender.text(UxRender.LIGHT14, x + 22, y, "Starts  ·  " + (trigger.manual() ? "when you run it" : trigger.label().toLowerCase(Locale.ROOT)),
+        UxRender.text(UxRender.LIGHT14, x + 22, y, JelloText.t("pathing.screen.chain.starts", "Starts  ·  {0}", trigger.manual() ? JelloText.t("pathing.screen.chain.whenYouRun", "when you run it") : trigger.label().toLowerCase(Locale.ROOT)),
                 alpha(UxRender.TEXT, 0.5F * a));
-        float doneW = UxRender.width(UxRender.LIGHT14, "Done") + 24;
+        float doneW = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.done", "Done")) + 24;
         float bx = x + w - doneW;
         float hd = this.hover("whendone", bx, y - 6, doneW, 26);
         UxRender.round(bx, y - 6, doneW, 26, 13, alpha(UxRender.ACCENT, (0.1F + 0.08F * hd) * a));
-        UxRender.textCentered(UxRender.LIGHT14, bx + doneW / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Done", alpha(UxRender.ACCENT, a));
+        UxRender.textCentered(UxRender.LIGHT14, bx + doneW / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.done", "Done"), alpha(UxRender.ACCENT, a));
         this.hit(bx, y - 6, doneW, 26, () -> this.whenSelected = false);
         // the five choices
         ChainTrigger.Kind[] kinds = ChainTrigger.Kind.values();
@@ -1125,7 +1140,7 @@ public class ChainScreen extends Screen {
             } else {
                 UxIcons.PLAY.draw(tx + tw / 2, top - lift + 20, 13, alpha(UxRender.ACCENT, a));
             }
-            UxRender.textCentered(UxRender.LIGHT14, tx + tw / 2, top - lift + 35, kind.tile, alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : 0.7F) * a));
+            UxRender.textCentered(UxRender.LIGHT14, tx + tw / 2, top - lift + 35, kind.tileText(), alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : 0.7F) * a));
             this.hit(tx, top, tw, th, () -> {
                 if (draftTrigger.kind() != kind) {
                     draftTrigger = ChainTrigger.create(kind);
@@ -1137,38 +1152,38 @@ public class ChainScreen extends Screen {
         float py = top + th + 14;
         float labelY = py + (28 - UxRender.height(UxRender.LIGHT14)) / 2.0F;
         switch (trigger.kind()) {
-            case MANUAL -> UxRender.text(UxRender.LIGHT14, x, labelY, "Runs when you press Run, from the Spotlight, or with .routine run.", alpha(UxRender.TEXT, 0.5F * a));
-            case INVENTORY_FULL -> UxRender.text(UxRender.LIGHT14, x, labelY, "When all 27 slots above your hotbar are taken. It fires again once there is room.",
+            case MANUAL -> UxRender.text(UxRender.LIGHT14, x, labelY, JelloText.t("pathing.screen.chain.trigger.manualNote", "Runs when you press Run, from the Spotlight, or with .routine run."), alpha(UxRender.TEXT, 0.5F * a));
+            case INVENTORY_FULL -> UxRender.text(UxRender.LIGHT14, x, labelY, JelloText.t("pathing.screen.chain.trigger.fullNote", "When all 27 slots above your hotbar are taken. It fires again once there is room."),
                     alpha(UxRender.TEXT, 0.5F * a));
             case HEALTH_BELOW -> {
-                UxRender.text(UxRender.LIGHT14, x, labelY, "Below", alpha(UxRender.TEXT, 0.5F * a));
-                float sx = x + UxRender.width(UxRender.LIGHT14, "Below") + 12;
+                UxRender.text(UxRender.LIGHT14, x, labelY, JelloText.t("pathing.screen.chain.below", "Below"), alpha(UxRender.TEXT, 0.5F * a));
+                float sx = x + UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.below", "Below")) + 12;
                 float sw = this.stepper("health", sx, py, trigger.amount(), ChainTrigger.MIN_HEALTH, ChainTrigger.MAX_HEALTH, a,
                         value -> draftTrigger = draftTrigger.withAmount(value));
-                UxRender.text(UxRender.LIGHT14, sx + sw + 12, labelY, ChainTrigger.hearts(trigger.amount()) + ". It stops another chain to run.",
+                UxRender.text(UxRender.LIGHT14, sx + sw + 12, labelY, JelloText.t("pathing.screen.chain.healthNote", "{0}. It stops another chain to run.", ChainTrigger.hearts(trigger.amount())),
                         alpha(UxRender.TEXT, 0.5F * a));
             }
             case PLAYER_NEARBY -> {
-                UxRender.text(UxRender.LIGHT14, x, labelY, "Within", alpha(UxRender.TEXT, 0.5F * a));
-                float cx = x + UxRender.width(UxRender.LIGHT14, "Within") + 12;
+                UxRender.text(UxRender.LIGHT14, x, labelY, JelloText.t("pathing.screen.chain.within", "Within"), alpha(UxRender.TEXT, 0.5F * a));
+                float cx = x + UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.within", "Within")) + 12;
                 this.amountChips("range", cx, py, ChainTrigger.PLAYER_RANGES, trigger.amount(), String::valueOf, a,
                         value -> draftTrigger = draftTrigger.withAmount(value));
                 float chipsW = this.chipsWidth(ChainTrigger.PLAYER_RANGES, String::valueOf);
-                UxRender.text(UxRender.LIGHT14, cx + chipsW + 4, labelY, "blocks. Friends don't count.", alpha(UxRender.TEXT, 0.5F * a));
+                UxRender.text(UxRender.LIGHT14, cx + chipsW + 4, labelY, JelloText.t("pathing.screen.chain.blocksFriends", "blocks. Friends don't count."), alpha(UxRender.TEXT, 0.5F * a));
             }
             case EVERY -> {
-                UxRender.text(UxRender.LIGHT14, x, labelY, "Every", alpha(UxRender.TEXT, 0.5F * a));
-                this.amountChips("every", x + UxRender.width(UxRender.LIGHT14, "Every") + 12, py, ChainTrigger.EVERY_MINUTES, trigger.amount(),
-                        m -> m + " min", a, value -> draftTrigger = draftTrigger.withAmount(value));
+                UxRender.text(UxRender.LIGHT14, x, labelY, JelloText.t("pathing.screen.chain.every", "Every"), alpha(UxRender.TEXT, 0.5F * a));
+                this.amountChips("every", x + UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.every", "Every")) + 12, py, ChainTrigger.EVERY_MINUTES, trigger.amount(),
+                        m -> JelloText.t("pathing.screen.chain.duration.min", "{0} min", m), a, value -> draftTrigger = draftTrigger.withAmount(value));
             }
         }
         // how arming works
         if (!trigger.manual()) {
             Routines.Routine saved = draftName != null ? Routines.find(draftName) : null;
-            String note = saved == null ? "Save it as a routine, then switch it on in Routines to arm it."
-                    : !saved.trigger().equals(trigger) ? "Save the routine to keep this, then switch it on in Routines."
-                    : saved.armed() ? "Armed: it runs on its own. Only one chain runs at a time."
-                    : "Switch it on in Routines to arm it.";
+            String note = saved == null ? JelloText.t("pathing.screen.chain.arm.saveFirst", "Save it as a routine, then switch it on in Routines to arm it.")
+                    : !saved.trigger().equals(trigger) ? JelloText.t("pathing.screen.chain.arm.saveKeep", "Save the routine to keep this, then switch it on in Routines.")
+                    : saved.armed() ? JelloText.t("pathing.screen.chain.arm.armed", "Armed: it runs on its own. Only one chain runs at a time.")
+                    : JelloText.t("pathing.screen.chain.arm.switchOn", "Switch it on in Routines to arm it.");
             boolean armed = saved != null && saved.trigger().equals(trigger) && saved.armed();
             if (armed) {
                 UxRender.circle(x + 4, y + h - 9, 3.5F, alpha(UxRender.GREEN, a));
@@ -1210,8 +1225,8 @@ public class ChainScreen extends Screen {
     private void waypointList(float x, float y, float w, float h, ChainStep step, float a) {
         List<Waypoint> waypoints = W2Services.inWorld() ? W2Services.waypoints().all() : List.of();
         if (waypoints.isEmpty()) {
-            this.infoCard(x, y, w, UxIcons.WAYPOINT, "No waypoints yet", "Save a spot to go back to it from a chain.", a);
-            this.textButton("addwp", x + 56, y + 52, UxRender.width(UxRender.LIGHT14, "Add current position") + 28, "Add current position", a, () -> {
+            this.infoCard(x, y, w, UxIcons.WAYPOINT, JelloText.t("pathing.screen.chain.noWaypoints", "No waypoints yet"), JelloText.t("pathing.screen.chain.noWaypointsBody", "Save a spot to go back to it from a chain."), a);
+            this.textButton("addwp", x + 56, y + 52, UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.addCurrent", "Add current position")) + 28, JelloText.t("pathing.screen.chain.addCurrent", "Add current position"), a, () -> {
                 PaletteIndex.addWaypointHere();
                 List<Waypoint> now = W2Services.waypoints().all();
                 if (!now.isEmpty()) {
@@ -1234,13 +1249,13 @@ public class ChainScreen extends Screen {
     private void buildList(float x, float y, float w, float h, ChainStep step, float a) {
         List<SchematicManager.SchematicFile> files = SchematicManager.get().files();
         if (files.isEmpty()) {
-            this.infoCard(x, y, w, UxIcons.LIST, "No schematics yet", "Put .schem or .litematic files in sigma5/schematics, then place one from the Schematics screen.", a);
+            this.infoCard(x, y, w, UxIcons.LIST, JelloText.t("pathing.screen.chain.noSchematics", "No schematics yet"), JelloText.t("pathing.screen.chain.noSchematicsBody", "Put .schem or .litematic files in sigma5/schematics, then place one from the Schematics screen."), a);
             return;
         }
         String active = SchematicManager.get().active() != null ? SchematicManager.get().active().file() : null;
         List<Row> rows = new ArrayList<>();
         for (SchematicManager.SchematicFile file : files) {
-            String detail = file.relative().equals(active) ? "placed here" : file.folder().isEmpty() ? "builds where you stand" : file.folder();
+            String detail = file.relative().equals(active) ? JelloText.t("pathing.screen.chain.placedHere", "placed here") : file.folder().isEmpty() ? JelloText.t("pathing.screen.chain.buildsHere", "builds where you stand") : file.folder();
             rows.add(new Row(file.displayName(), detail, 0, file.relative().equals(step.target()),
                     () -> this.edit(s -> s.withTarget(file.relative(), file.displayName()))));
         }
@@ -1248,7 +1263,7 @@ public class ChainScreen extends Screen {
     }
 
     private void moduleEditor(float x, float y, float w, float h, ChainStep step, float a) {
-        float segW = this.segmented("toggle", x + w - 190, y, new String[]{"Turn on", "Turn off"}, step.amount() == 1 ? 0 : 1, a, true,
+        float segW = this.segmented("toggle", x + w - 190, y, new String[]{JelloText.t("pathing.screen.chain.turnOn", "Turn on"), JelloText.t("pathing.screen.chain.turnOff", "Turn off")}, step.amount() == 1 ? 0 : 1, a, true,
                 picked -> this.edit(s -> s.withAmount(picked == 0 ? 1 : 0)));
         this.moduleField.draw("modules", x, y, w - segW - 12, a);
         String query = this.moduleField.get().replace(" ", "").toLowerCase(Locale.ROOT);
@@ -1259,7 +1274,7 @@ public class ChainScreen extends Screen {
                 if (!query.isEmpty() && !name.replace(" ", "").toLowerCase(Locale.ROOT).contains(query)) {
                     continue;
                 }
-                rows.add(new Row(name, module.isEnabled() ? "on now" : "off now", 0, name.equalsIgnoreCase(step.target()),
+                rows.add(new Row(name, module.isEnabled() ? JelloText.t("pathing.screen.chain.onNow", "on now") : JelloText.t("pathing.screen.chain.offNow", "off now"), 0, name.equalsIgnoreCase(step.target()),
                         () -> this.edit(s -> s.withTarget(name, ""))));
             }
         }
@@ -1283,22 +1298,22 @@ public class ChainScreen extends Screen {
         }
         ChainStep.MinePreset preset = ChainStep.MinePreset.byId(step.target());
         float gridW = 6 * cell + 5 * gap;
-        UxRender.text(UxRender.LIGHT14, x, y + 2 * cell + gap + 8, preset != null ? capital(preset.label) + ", deepslate too" : "", alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT14, x, y + 2 * cell + gap + 8, preset != null ? JelloText.t("pathing.screen.chain.deepslate", "{0}, deepslate too", capital(preset.text())) : "", alpha(UxRender.TEXT, 0.5F * a));
         float rx = x + gridW + 28;
-        UxRender.text(UxRender.LIGHT14, rx, y, "How many", alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT14, rx, y, JelloText.t("pathing.screen.chain.howMany", "How many"), alpha(UxRender.TEXT, 0.5F * a));
         this.amountChips("mine", rx, y + 20, ChainStep.MINE_AMOUNTS, step.amount(), String::valueOf, a, value -> this.edit(s -> s.withAmount(value)), 3);
     }
 
     private void followEditor(float x, float y, float w, float h, ChainStep step, float a) {
         float listW = w - 200;
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row("Nearest player", "whoever is closest when it starts", 0, step.target().isEmpty(), () -> this.edit(s -> s.withTarget("", ""))));
+        rows.add(new Row(JelloText.t("pathing.screen.chain.nearestPlayer", "Nearest player"), JelloText.t("pathing.screen.chain.nearestPlayerBody", "whoever is closest when it starts"), 0, step.target().isEmpty(), () -> this.edit(s -> s.withTarget("", ""))));
         for (String player : ChainRunner.players()) {
-            rows.add(new Row(player, "in this world", 0, player.equalsIgnoreCase(step.target()), () -> this.edit(s -> s.withTarget(player, ""))));
+            rows.add(new Row(player, JelloText.t("pathing.screen.chain.inThisWorld", "in this world"), 0, player.equalsIgnoreCase(step.target()), () -> this.edit(s -> s.withTarget(player, ""))));
         }
         this.rows("players", x, y, listW, h, rows, a);
-        UxRender.text(UxRender.LIGHT14, x + listW + 24, y, "For", alpha(UxRender.TEXT, 0.5F * a));
-        this.amountChips("follow", x + listW + 24, y + 20, ChainStep.FOLLOW_MINUTES, step.amount(), m -> m + " min", a,
+        UxRender.text(UxRender.LIGHT14, x + listW + 24, y, JelloText.t("pathing.screen.chain.for", "For"), alpha(UxRender.TEXT, 0.5F * a));
+        this.amountChips("follow", x + listW + 24, y + 20, ChainStep.FOLLOW_MINUTES, step.amount(), m -> JelloText.t("pathing.screen.chain.duration.min", "{0} min", m), a,
                 value -> this.edit(s -> s.withAmount(value)), 2);
     }
 
@@ -1434,17 +1449,17 @@ public class ChainScreen extends Screen {
         ChainRunner runner = ChainRunner.get();
         boolean live = this.mode == Mode.LIVE;
         boolean runningNow = live && runner.isRunning();
-        String label = runningNow ? "Stop chain" : live ? "Run again" : this.mode == Mode.ATTACH ? "Start after this job"
-                : draftTrigger.manual() ? "Run" : "Run now";
+        String label = runningNow ? JelloText.t("pathing.screen.chain.stop", "Stop chain") : live ? JelloText.t("pathing.screen.chain.runAgain", "Run again") : this.mode == Mode.ATTACH ? JelloText.t("pathing.screen.chain.startAfter", "Start after this job")
+                : draftTrigger.manual() ? JelloText.t("pathing.screen.chain.run", "Run") : JelloText.t("pathing.screen.chain.runNow", "Run now");
         List<Slot> items = this.items();
         String problem = null;
         if (!live) {
             if (items.isEmpty()) {
-                problem = this.mode == Mode.ATTACH ? "Add what happens when it ends" : null;
+                problem = this.mode == Mode.ATTACH ? JelloText.t("pathing.screen.chain.addWhatHappens", "Add what happens when it ends") : null;
             } else {
                 for (int i = 0; i < items.size(); i++) {
                     if (!items.get(i).step.complete()) {
-                        problem = items.get(i).step.missing() + " for step " + (i + 1 + (this.mode == Mode.ATTACH ? 1 : 0));
+                        problem = JelloText.t("pathing.screen.chain.missingForStep", "{0} for step {1}", items.get(i).step.missing(), i + 1 + (this.mode == Mode.ATTACH ? 1 : 0));
                         break;
                     }
                 }
@@ -1469,13 +1484,13 @@ public class ChainScreen extends Screen {
         boolean hasSteps = items.stream().anyMatch(slot -> slot.adopted == null);
         if (this.naming) {
             this.nameField.draw("name", x, y + 2, 200, a);
-            float sw = UxRender.width(UxRender.LIGHT14, "Save") + 30;
+            float sw = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.save", "Save")) + 30;
             float hs = this.hover("savename", x + 208, y + 2, sw, 32);
             UxRender.round(x + 208, y + 2, sw, 32, 16, alpha(UxRender.mix(UxRender.ACCENT, 0xFF000000, 0.1F * hs), a));
-            UxRender.textCentered(UxRender.LIGHT14, x + 208 + sw / 2, y + 2 + (32 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Save", alpha(UxRender.WHITE, a));
+            UxRender.textCentered(UxRender.LIGHT14, x + 208 + sw / 2, y + 2 + (32 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.save", "Save"), alpha(UxRender.WHITE, a));
             this.hit(x + 208, y + 2, sw, 32, this::saveRoutine);
         } else if (hasSteps) {
-            String save = draftName != null && !live ? "Save routine" : "Save as routine";
+            String save = draftName != null && !live ? JelloText.t("pathing.screen.chain.saveRoutine", "Save routine") : JelloText.t("pathing.screen.chain.saveAsRoutine", "Save as routine");
             float sw = UxRender.width(UxRender.LIGHT14, save) + 32;
             this.textButton("save", x, y + 2, sw, save, a, () -> {
                 this.naming = true;
@@ -1483,9 +1498,9 @@ public class ChainScreen extends Screen {
                 this.focus = this.nameField;
             });
             if (!live && !items.isEmpty()) {
-                float cw = UxRender.width(UxRender.LIGHT14, "Clear") + 24;
+                float cw = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.clear", "Clear")) + 24;
                 float hc = this.hover("clear", x + sw + 6, y + 2, cw, 32);
-                UxRender.textCentered(UxRender.LIGHT14, x + sw + 6 + cw / 2, y + 2 + (32 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Clear",
+                UxRender.textCentered(UxRender.LIGHT14, x + sw + 6 + cw / 2, y + 2 + (32 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.clear", "Clear"),
                         alpha(UxRender.TEXT, (0.4F + 0.3F * hc) * a));
                 this.hit(x + sw + 6, y + 2, cw, 32, () -> {
                     clearDraft();
@@ -1499,7 +1514,7 @@ public class ChainScreen extends Screen {
         if (hint != null && !this.naming) {
             float hw = UxRender.width(UxRender.LIGHT14, hint);
             UxRender.text(UxRender.LIGHT14, px - 14 - hw, y + (36 - UxRender.height(UxRender.LIGHT14)) / 2.0F, hint,
-                    alpha(hint.equals(this.message) && hint.startsWith("Saved") ? UxRender.GREEN : UxRender.TEXT, 0.5F * a));
+                    alpha(hint.equals(this.message) && this.messageSaved ? UxRender.GREEN : UxRender.TEXT, 0.5F * a));
         }
     }
 
@@ -1510,7 +1525,7 @@ public class ChainScreen extends Screen {
         UxRender.round(x, y, W, H, 18, alpha(UxRender.mix(UxRender.WHITE, UxRender.TEXT, 0.035F), a));
         UxRender.unclip();
         UxRender.rect(x + SIDE - 1, y + 18, 1, H - 36, alpha(UxRender.TEXT, 0.06F * a));
-        UxRender.text(UxRender.LIGHT20, x + 22, y + 28, "Routines", alpha(UxRender.TEXT, 0.8F * a));
+        UxRender.text(UxRender.LIGHT20, x + 22, y + 28, JelloText.t("pathing.screen.chain.routines", "Routines"), alpha(UxRender.TEXT, 0.8F * a));
         float nx = x + SIDE - 38, ny = y + 26;
         float hn = this.hover("new", nx, ny, 24, 24);
         UxRender.circle(nx + 12, ny + 12, 12, alpha(UxRender.ACCENT, (0.1F + 0.08F * hn) * a));
@@ -1527,8 +1542,7 @@ public class ChainScreen extends Screen {
         });
         List<Routines.Routine> routines = Routines.all();
         if (routines.isEmpty()) {
-            EmptyState.draw(x, y + 70, SIDE, H - 150, UxIcons.LIST, "No routines yet", "Save a chain to run it in one click, or on its own. Like: "
-                    + EXAMPLE + ".", null, 0, a);
+            EmptyState.draw(x, y + 70, SIDE, H - 150, UxIcons.LIST, JelloText.t("pathing.screen.chain.noRoutines", "No routines yet"), JelloText.t("pathing.screen.chain.noRoutinesBody", "Save a chain to run it in one click, or on its own. Like: {0}.", example()), null, 0, a);
             return;
         }
         float ry = y + 68;
@@ -1582,9 +1596,9 @@ public class ChainScreen extends Screen {
         float c = Math.max(0, Math.min(1.1F, this.coachIn.target(1).get()));
         float[] t = this.coachTarget();
         boolean first = !Routines.coachSeen();
-        String title = first ? "Chain what happens next" : "Start it on its own";
-        String body = first ? "Add steps that run after a Baritone job, like a sentence. With When, a routine can start by itself: " + EXAMPLE + "."
-                : "Pick When to run a routine by itself, like: " + EXAMPLE + ". Then arm it in Routines.";
+        String title = first ? JelloText.t("pathing.screen.chain.coach.firstTitle", "Chain what happens next") : JelloText.t("pathing.screen.chain.coach.secondTitle", "Start it on its own");
+        String body = first ? JelloText.t("pathing.screen.chain.coach.firstBody", "Add steps that run after a Baritone job, like a sentence. With When, a routine can start by itself: {0}.", example())
+                : JelloText.t("pathing.screen.chain.coach.secondBody", "Pick When to run a routine by itself, like: {0}. Then arm it in Routines.", example());
         float pulse = (SigmaClock.millis() % 1600L) / 1600.0F;
         UxRender.roundStroke(t[0] - 4 - 6 * pulse, t[1] - 4 - 6 * pulse, t[2] + 8 + 12 * pulse, t[3] + 8 + 12 * pulse, (t[3] + 8) / 2 + 6 * pulse, 2,
                 alpha(UxRender.ACCENT, (1 - pulse) * 0.6F * a));
@@ -1611,11 +1625,11 @@ public class ChainScreen extends Screen {
             UxRender.text(UxRender.LIGHT14, bx + 20, ty, line, alpha(UxRender.TEXT, 0.55F * ca));
             ty += UxRender.height(UxRender.LIGHT14) + 2;
         }
-        float gw = UxRender.width(UxRender.LIGHT14, "Got it") + 32;
+        float gw = UxRender.width(UxRender.LIGHT14, JelloText.t("pathing.screen.chain.gotIt", "Got it")) + 32;
         float gx = bx + bw - gw - 16, gy = by + bh - 42;
         float hg = this.hover("gotit", gx, gy, gw, 30);
         UxRender.round(gx, gy, gw, 30, 15, alpha(UxRender.mix(UxRender.ACCENT, 0xFF000000, 0.1F * hg), ca));
-        UxRender.textCentered(UxRender.LIGHT14, gx + gw / 2, gy + (30 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Got it", alpha(UxRender.WHITE, ca));
+        UxRender.textCentered(UxRender.LIGHT14, gx + gw / 2, gy + (30 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("pathing.screen.chain.gotIt", "Got it"), alpha(UxRender.WHITE, ca));
         GL11.glPopMatrix();
         this.hit(bx, by, bw, bh, this::dismissCoach);
     }

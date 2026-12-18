@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -52,21 +53,19 @@ public final class WaypointRouter {
     public static Plan plan(ResourceKey<Level> currentDim, BlockPos playerFeet, Destination destination, GotoOptions options,
                             WaypointStore store, PathingBackend backend) {
         if (destination.dimension().equals(Level.NETHER) && destination.yKnown() && destination.pos().getY() > NETHER_ROOF_Y) {
-            return Plan.fail(destination.label() + " is on the Nether roof; walking can't reach it");
+            return Plan.fail(JelloText.t("pathing.goto.netherRoof", "{0} is on the Nether roof; walking can't reach it", destination.label()));
         }
         GoalSpec finalGoal = finalGoal(destination.pos(), destination.yKnown(), options);
         if (currentDim.equals(destination.dimension())) {
             return new Plan(List.of(new Leg(LegKind.FINAL, currentDim, finalGoal, destination.label())), null);
         }
         if (!DimensionMath.isPortalLinked(currentDim, destination.dimension())) {
-            return Plan.fail(destination.label() + " is in the " + DimensionMath.displayName(destination.dimension())
-                    + ". Travel there manually, then press Goto again.");
+            return Plan.fail(JelloText.t("pathing.goto.otherDimension", "{0} is in the {1}. Travel there manually, then press Goto again.", destination.label(), DimensionMath.displayName(destination.dimension())));
         }
         Optional<BlockPos> portal = choosePortal(currentDim, playerFeet, destination, store, backend);
         if (portal.isEmpty()) {
             BlockPos converted = DimensionMath.convert(destination.pos(), destination.dimension(), currentDim).orElseThrow();
-            return Plan.fail("No known portal to the " + DimensionMath.displayName(destination.dimension())
-                    + ". Use one once (Jello remembers it), or build one near " + converted.getX() + " " + converted.getZ() + ".");
+            return Plan.fail(JelloText.t("pathing.goto.noPortal", "No known portal to the {0}. Use one once (Jello remembers it), or build one near {1} {2}.", DimensionMath.displayName(destination.dimension()), converted.getX(), converted.getZ()));
         }
         List<Leg> legs = new ArrayList<>(2);
         legs.add(new Leg(LegKind.PORTAL, currentDim, new GoalSpec(portal.get(), GoalSpec.Kind.PORTAL, 0), "portal"));

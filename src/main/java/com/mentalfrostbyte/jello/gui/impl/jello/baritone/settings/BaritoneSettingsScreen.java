@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
@@ -49,31 +50,31 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
     private static long dirtyAt;
 
     public BaritoneSettingsScreen() {
-        super("BaritoneSettings", "Baritone settings", WIDTH, HEIGHT, SIDEBAR);
+        super("BaritoneSettings", JelloText.t("pathing.screen.settings.title", "Baritone settings"), WIDTH, HEIGHT, SIDEBAR);
         this.settings = W2Services.pathing().settings();
-        this.card.sidebarLabel = "Settings";
-        this.card.subtitle = this.settings != null ? this.settings.all().size() + " settings" : null;
+        this.card.sidebarLabel = JelloText.t("pathing.screen.settings.sidebar", "Settings");
+        this.card.subtitle = this.settings != null ? JelloText.t("pathing.screen.settings.count", "{0} settings", this.settings.all().size()) : null;
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
 
         this.card.addToList(new Labels(this.card));
-        this.card.addToList(this.search = new TextField(this.card, "search", 20, 62, SIDEBAR - 40, 28, TextField.field20741, "", "Search",
+        this.card.addToList(this.search = new TextField(this.card, "search", 20, 62, SIDEBAR - 40, 28, TextField.field20741, "", JelloText.t("pathing.screen.settings.search", "Search"),
                 ResourceRegistry.JelloLightFont18));
         this.search.setRoundedThingy(false);
         this.card.addToList(this.changedOnly = new Checkbox(this.card, "changedOnly", 20, 102, 24, 24));
         List<String> titles = new ArrayList<>();
         for (PathingSettings.Group group : PathingSettings.Group.values()) {
-            titles.add(group.title);
+            titles.add(groupTitle(group));
         }
         // Nine groups share what is left of the sidebar: 40 px rows on a full card, down to 26 on a short window.
         int rowHeight = Math.max(26, Math.min(40, (h - 136 - 12) / titles.size()));
         this.card.addToList(this.groups = new NavList(this.card, "groups", 0, 136, SIDEBAR, rowHeight, titles, 0, index -> this.search.setText("")));
 
-        String back = "« Hub";
+        String back = "« " + JelloText.t("pathing.screen.common.hub", "Hub");
         add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - GuiUx.width(ResourceRegistry.JelloLightFont14, back), 30,
                 GuiUx.width(ResourceRegistry.JelloLightFont14, back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> { this.onClose(); AiScreens.openHub(); }); // B5-AI
-        String reset = "Reset to Jello defaults";
+        String reset = JelloText.t("pathing.screen.settings.resetDefaults", "Reset to Jello defaults");
         this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - GuiUx.width(ResourceRegistry.JelloLightFont18, reset) - 40, h - 44,
                 GuiUx.width(ResourceRegistry.JelloLightFont18, reset) + 40, 24, new ColorHelper(JelloDraw.RED), reset, ResourceRegistry.JelloLightFont18));
         this.resetAll.onClick((screen, button) -> this.onResetAll());
@@ -128,7 +129,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        this.resetAll.setText(System.currentTimeMillis() - this.resetArmedAt < CONFIRM_MS ? "Click again to reset all" : "Reset to Jello defaults");
+        this.resetAll.setText(System.currentTimeMillis() - this.resetArmedAt < CONFIRM_MS ? JelloText.t("pathing.screen.settings.resetConfirm", "Click again to reset all") : JelloText.t("pathing.screen.settings.resetDefaults", "Reset to Jello defaults"));
         if (this.settings == null) {
             return;
         }
@@ -171,6 +172,21 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         this.card.addToList(this.rows);
     }
 
+    /** A setting group's sidebar title, translated. */
+    private static String groupTitle(PathingSettings.Group group) {
+        return switch (group) {
+            case MOVEMENT -> JelloText.t("pathing.screen.settings.group.movement", "Movement");
+            case PATHFINDING -> JelloText.t("pathing.screen.settings.group.pathfinding", "Pathfinding");
+            case RENDER -> JelloText.t("pathing.screen.settings.group.render", "Render & colours");
+            case BUILDER -> JelloText.t("pathing.screen.settings.group.builder", "Builder");
+            case ELYTRA -> JelloText.t("pathing.screen.settings.group.elytra", "Elytra");
+            case CHAT -> JelloText.t("pathing.screen.settings.group.chat", "Chat & notifications");
+            case MINING -> JelloText.t("pathing.screen.settings.group.mining", "Mining");
+            case AUTOMATION -> JelloText.t("pathing.screen.settings.group.automation", "Explore, farm & follow");
+            case CACHE -> JelloText.t("pathing.screen.settings.group.cache", "Cache & waypoints");
+        };
+    }
+
     /** "allowBreak" → "Allow break". */
     static String pretty(String name) {
         StringBuilder out = new StringBuilder();
@@ -195,15 +211,15 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
-            GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 52, this.yA + 114, "Changed only",
+            GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 52, this.yA + 114, JelloText.t("pathing.screen.settings.changedOnly", "Changed only"),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int x = this.xA + SIDEBAR + 30;
             if (BaritoneSettingsScreen.this.settings == null) {
-                JelloDraw.heading(x, this.yA + 25, "Not available", partialTicks);
+                JelloDraw.heading(x, this.yA + 25, JelloText.t("pathing.screen.settings.notAvailable", "Not available"), partialTicks);
                 String reason = W2Services.pathing().unavailableReason();
-                JelloDraw.note(x, this.yA + 62, reason != null ? reason : "The pathing backend has no settings", partialTicks);
+                JelloDraw.note(x, this.yA + 62, reason != null ? reason : JelloText.t("pathing.screen.settings.noBackend", "The pathing backend has no settings"), partialTicks);
             } else if (BaritoneSettingsScreen.this.shown.isEmpty()) {
-                JelloDraw.note(x, this.yA + 30, BaritoneSettingsScreen.this.changedOnly.method13703() ? "Nothing changed here" : "No setting matches", partialTicks);
+                JelloDraw.note(x, this.yA + 30, BaritoneSettingsScreen.this.changedOnly.method13703() ? JelloText.t("pathing.screen.settings.nothingChanged", "Nothing changed here") : JelloText.t("pathing.screen.settings.noMatch", "No setting matches"), partialTicks);
             }
             super.draw(partialTicks);
         }
@@ -233,7 +249,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
             } else {
                 controlW = FIELD_W;
                 this.addToList(this.field = new TextField(this, "value", width - 30 - FIELD_W, (height - 30) / 2, FIELD_W, 30, TextField.field20741,
-                        entry.valueAsString(), "none", ResourceRegistry.JelloLightFont14));
+                        entry.valueAsString(), JelloText.t("pathing.screen.settings.none", "none"), ResourceRegistry.JelloLightFont14));
                 this.field.setRoundedThingy(false);
                 this.field.addChangeListener(field -> {
                     this.invalid = !entry.setFromString(field.getText().trim());
@@ -242,8 +258,8 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
                     }
                 });
             }
-            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 14 - GuiUx.width(ResourceRegistry.JelloLightFont14, "Reset"), (height - 20) / 2,
-                    GuiUx.width(ResourceRegistry.JelloLightFont14, "Reset"), 20, ColorHelper.field27961, "Reset", ResourceRegistry.JelloLightFont14));
+            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 14 - GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("pathing.screen.settings.reset", "Reset")), (height - 20) / 2,
+                    GuiUx.width(ResourceRegistry.JelloLightFont14, JelloText.t("pathing.screen.settings.reset", "Reset")), 20, ColorHelper.field27961, JelloText.t("pathing.screen.settings.reset", "Reset"), ResourceRegistry.JelloLightFont14));
             this.reset.onClick((screen, button) -> {
                 entry.reset();
                 changed();
@@ -271,7 +287,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
             }
             GuiUx.text(ResourceRegistry.JelloLightFont20, this.xA + 30, this.yA + 14,
                     JelloDraw.fit(ResourceRegistry.JelloLightFont20, pretty(this.entry.name()), textW), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
-            String detail = this.invalid ? "Not a valid " + kindName(this.entry.kind()) : this.entry.description();
+            String detail = this.invalid ? JelloText.t("pathing.screen.settings.invalid", "Not a valid {0}", kindName(this.entry.kind())) : this.entry.description();
             if (detail != null) {
                 GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + 30, this.yA + 38,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, detail, textW),
@@ -286,12 +302,12 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
 
         private static String kindName(PathingSettings.Kind kind) {
             return switch (kind) {
-                case INT, LONG -> "whole number";
-                case FLOAT, DOUBLE -> "number";
-                case COLOR -> "colour (#rrggbb)";
-                case BLOCK_LIST -> "block list";
-                case ITEM_LIST -> "item list";
-                case TEXT, BOOLEAN -> "value";
+                case INT, LONG -> JelloText.t("pathing.screen.settings.kind.whole", "whole number");
+                case FLOAT, DOUBLE -> JelloText.t("pathing.screen.settings.kind.number", "number");
+                case COLOR -> JelloText.t("pathing.screen.settings.kind.colour", "colour (#rrggbb)");
+                case BLOCK_LIST -> JelloText.t("pathing.screen.settings.kind.blocks", "block list");
+                case ITEM_LIST -> JelloText.t("pathing.screen.settings.kind.items", "item list");
+                case TEXT, BOOLEAN -> JelloText.t("pathing.screen.settings.kind.value", "value");
             };
         }
     }

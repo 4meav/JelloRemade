@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.containersearch;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -106,7 +107,7 @@ public final class ChestCard {
                 EnderChestCache.Entry ender = EnderChestCache.current();
                 if (ender != null) {
                     List<ItemStack> items = ender.slots().stream().filter(stack -> !stack.isEmpty()).toList();
-                    card = makeCard("Ender Chest", ender.savedAt(), items, EnderChestCache.SLOTS, new AABB(pos), camera);
+                    card = makeCard(JelloText.t("containersearch.card.ender", "Ender Chest"), ender.savedAt(), items, EnderChestCache.SLOTS, new AABB(pos), camera);
                 }
             } else {
                 lookedEntry = ContainerCache.at(pos);
@@ -372,9 +373,9 @@ public final class ChestCard {
         }
 
         float footY = g.y() + g.h() - pad - g.smallH() + 1.0F;
-        UxRender.text(small, g.x() + pad, footY, card.used() + " of " + card.size() + " slots used", RenderUtil2.applyAlpha(UxRender.TEXT, 0.5F * alpha));
+        UxRender.text(small, g.x() + pad, footY, JelloText.t("containersearch.card.slotsUsed", "{0} of {1} slots used", card.used(), card.size()), RenderUtil2.applyAlpha(UxRender.TEXT, 0.5F * alpha));
         if (card.moreKinds() > 0) {
-            String more = "+ " + card.moreKinds() + " more kind" + (card.moreKinds() == 1 ? "" : "s");
+            String more = card.moreKinds() == 1 ? JelloText.t("containersearch.card.moreKind.one", "+ {0} more kind", card.moreKinds()) : JelloText.t("containersearch.card.moreKind.many", "+ {0} more kinds", card.moreKinds());
             UxRender.text(small, g.x() + g.w() - pad - UxRender.width(small, more), footY, more, RenderUtil2.applyAlpha(UxRender.TEXT, 0.5F * alpha));
         }
     }
@@ -426,15 +427,15 @@ public final class ChestCard {
     public static String ago(long atMillis) {
         long minutes = Math.max(0L, (System.currentTimeMillis() - atMillis) / 60_000L);
         if (atMillis <= 0L) {
-            return "a while ago";
+            return JelloText.t("containersearch.ago.while", "a while ago");
         } else if (minutes < 1L) {
-            return "just now";
+            return JelloText.t("containersearch.ago.now", "just now");
         } else if (minutes < 60L) {
-            return minutes + " min ago";
+            return JelloText.t("containersearch.ago.min", "{0} min ago", minutes);
         } else if (minutes < 60L * 24L) {
-            return minutes / 60L + " h ago";
+            return JelloText.t("containersearch.ago.hours", "{0} h ago", minutes / 60L);
         }
         long days = minutes / (60L * 24L);
-        return days + (days == 1L ? " day ago" : " days ago");
+        return days == 1L ? JelloText.t("containersearch.ago.day", "{0} day ago", days) : JelloText.t("containersearch.ago.days", "{0} days ago", days);
     }
 }

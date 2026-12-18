@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -84,7 +85,7 @@ public final class PathingHud {
         if (blocks < 0) {
             return "";
         }
-        return blocks >= 10000 ? String.format(Locale.ROOT, "%.1fk m", blocks / 1000.0) : String.format(Locale.ROOT, "%,d m", Math.round(blocks));
+        return blocks >= 10000 ? JelloText.t("pathing.hud.km", "{0}k m", String.format(Locale.ROOT, "%.1f", blocks / 1000.0)) : JelloText.t("pathing.hud.m", "{0} m", String.format(Locale.ROOT, "%,d", Math.round(blocks)));
     }
 
     static String duration(double ticks) {
@@ -93,8 +94,8 @@ public final class PathingHud {
         }
         long seconds = Math.round(ticks / 20.0);
         if (seconds >= 3600) {
-            return seconds / 3600 + "h " + seconds % 3600 / 60 + "m";
+            return JelloText.t("pathing.hud.hm", "{0}h {1}m", seconds / 3600, seconds % 3600 / 60);
         }
-        return seconds >= 60 ? seconds / 60 + "m " + seconds % 60 + "s" : seconds + "s";
+        return seconds >= 60 ? JelloText.t("pathing.hud.ms", "{0}m {1}s", seconds / 60, seconds % 60) : JelloText.t("pathing.hud.s", "{0}s", seconds);
     }
 }

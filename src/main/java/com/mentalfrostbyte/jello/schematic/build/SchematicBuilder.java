@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic.build;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
@@ -51,7 +52,7 @@ public final class SchematicBuilder {
 
     public String backendName() {
         PathingService pathing = pathing();
-        return pathing.isAvailable() ? pathing.backendName() : "None";
+        return pathing.isAvailable() ? pathing.backendName() : JelloText.t("schematic.build.noBackend", "None");
     }
 
     public State state() {

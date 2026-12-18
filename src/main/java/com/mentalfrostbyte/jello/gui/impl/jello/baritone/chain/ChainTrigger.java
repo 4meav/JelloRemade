@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +30,17 @@ public record ChainTrigger(Kind kind, int amount) {
 
         Kind(String tile) {
             this.tile = tile;
+        }
+
+        /** The When menu's tile label, translated. */
+        public String tileText() {
+            return switch (this) {
+                case MANUAL -> JelloText.t("pathing.screen.chain.trigger.manual", "Manually");
+                case INVENTORY_FULL -> JelloText.t("pathing.screen.chain.trigger.inventoryFull", "Inventory full");
+                case HEALTH_BELOW -> JelloText.t("pathing.screen.chain.trigger.healthBelow", "Health below");
+                case PLAYER_NEARBY -> JelloText.t("pathing.screen.chain.trigger.playerNearby", "Player nearby");
+                case EVERY -> JelloText.t("pathing.screen.chain.trigger.everyFew", "Every few min");
+            };
         }
 
         public @Nullable ItemStack item() {
@@ -81,11 +93,11 @@ public record ChainTrigger(Kind kind, int amount) {
     /** The chip: "Manually", "Inventory full", "Health below 6", "Player within 32", "Every 10 min". */
     public String label() {
         return switch (this.kind) {
-            case MANUAL -> "Manually";
-            case INVENTORY_FULL -> "Inventory full";
-            case HEALTH_BELOW -> "Health below " + this.amount;
-            case PLAYER_NEARBY -> "Player within " + this.amount;
-            case EVERY -> "Every " + ChainStep.duration(this.amount * 60);
+            case MANUAL -> JelloText.t("pathing.screen.chain.trigger.manual", "Manually");
+            case INVENTORY_FULL -> JelloText.t("pathing.screen.chain.trigger.inventoryFull", "Inventory full");
+            case HEALTH_BELOW -> JelloText.t("pathing.screen.chain.trigger.healthBelowN", "Health below {0}", this.amount);
+            case PLAYER_NEARBY -> JelloText.t("pathing.screen.chain.trigger.playerWithin", "Player within {0}", this.amount);
+            case EVERY -> JelloText.t("pathing.screen.chain.trigger.every", "Every {0}", ChainStep.duration(this.amount * 60));
         };
     }
 
@@ -93,16 +105,18 @@ public record ChainTrigger(Kind kind, int amount) {
     public String phrase() {
         return switch (this.kind) {
             case MANUAL -> "";
-            case INVENTORY_FULL -> "When your inventory is full";
-            case HEALTH_BELOW -> "When your health drops below " + this.amount;
-            case PLAYER_NEARBY -> "When a player comes within " + this.amount + " blocks";
-            case EVERY -> "Every " + ChainStep.duration(this.amount * 60);
+            case INVENTORY_FULL -> JelloText.t("pathing.screen.chain.trigger.phraseInventory", "When your inventory is full");
+            case HEALTH_BELOW -> JelloText.t("pathing.screen.chain.trigger.phraseHealth", "When your health drops below {0}", this.amount);
+            case PLAYER_NEARBY -> JelloText.t("pathing.screen.chain.trigger.phrasePlayer", "When a player comes within {0} blocks", this.amount);
+            case EVERY -> JelloText.t("pathing.screen.chain.trigger.every", "Every {0}", ChainStep.duration(this.amount * 60));
         };
     }
 
     /** "6 is 3 hearts". */
     public static String hearts(int health) {
-        return health % 2 == 0 ? health / 2 + (health == 2 ? " heart" : " hearts") : health / 2 + ".5 hearts";
+        return health % 2 == 0 ? (health == 2 ? JelloText.t("pathing.screen.chain.trigger.heart", "{0} heart", health / 2)
+                : JelloText.t("pathing.screen.chain.trigger.hearts", "{0} hearts", health / 2))
+                : JelloText.t("pathing.screen.chain.trigger.heartsHalf", "{0}.5 hearts", health / 2);
     }
 
     // ---- JSON ----

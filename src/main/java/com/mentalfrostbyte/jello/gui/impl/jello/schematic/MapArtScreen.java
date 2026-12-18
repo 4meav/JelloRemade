@@ -189,7 +189,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
             case WHOLE -> JelloText.t("screens.mapart.crop.whole", "Crop: Whole picture ›");
             case STRETCHED -> JelloText.t("screens.mapart.crop.stretched", "Crop: Stretched ›");
         }, ActionButton.GREY);
-        this.paletteButton.restyle(chosenPalette().label + " ›", ActionButton.GREY);
+        this.paletteButton.restyle(chosenPalette().labelText() + " ›", ActionButton.GREY);
         this.mapsButton.restyle(mapsWide() + " × " + mapsHigh() + " ›", ActionButton.GREY);
         this.ditherButton.restyle(dither ? JelloText.t("screens.mapart.dither.on", "On ›") : JelloText.t("screens.mapart.dither.off", "Off ›"), ActionButton.GREY);
         this.release();

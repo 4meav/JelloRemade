@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.waypoint.timeline;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -242,7 +243,7 @@ public final class TimelineRecorder {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             LocalPlayer player = client.player;
             if (recording() && player != null) {
-                event(TimelineEvent.Kind.LEAVE, player.getX(), player.getY(), player.getZ(), "Left the game", null);
+                event(TimelineEvent.Kind.LEAVE, player.getX(), player.getY(), player.getZ(), JelloText.t("waypoints.timeline.left", "Left the game"), null);
             }
             flush();
             unload();
@@ -280,7 +281,7 @@ public final class TimelineRecorder {
             load(key, mc.level.dimension());
             if (sameWorld && from != null && recording()) {
                 event(TimelineEvent.Kind.DIMENSION, player.getX(), player.getY(), player.getZ(),
-                        "Entered " + dimensionName(mc.level.dimension()), "From " + dimensionName(from));
+                        JelloText.t("waypoints.timeline.entered", "Entered {0}", dimensionName(mc.level.dimension())), JelloText.t("waypoints.timeline.from", "From {0}", dimensionName(from)));
             }
         }
         if (!recording()) {
@@ -289,7 +290,7 @@ public final class TimelineRecorder {
         long now = System.currentTimeMillis();
         if (joinPending) {
             joinPending = false;
-            event(TimelineEvent.Kind.JOIN, player.getX(), player.getY(), player.getZ(), "Joined the game", null);
+            event(TimelineEvent.Kind.JOIN, player.getX(), player.getY(), player.getZ(), JelloText.t("waypoints.timeline.joined", "Joined the game"), null);
         }
         if (now - lastPointAt >= POINT_EVERY_MS && player.isAlive()) {
             recordPoint(player, now);
@@ -343,7 +344,7 @@ public final class TimelineRecorder {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && packet.playerId() == player.getId()) {
             diedAt = System.currentTimeMillis();
-            event(TimelineEvent.Kind.DEATH, player.getX(), player.getY(), player.getZ(), "Died", packet.message().getString());
+            event(TimelineEvent.Kind.DEATH, player.getX(), player.getY(), player.getZ(), JelloText.t("waypoints.timeline.died", "Died"), packet.message().getString());
         }
     }
 
@@ -366,7 +367,7 @@ public final class TimelineRecorder {
         }
         boolean coords = COORDS.matcher(text).find();
         if (mentions || coords) {
-            event(TimelineEvent.Kind.CHAT, player.getX(), player.getY(), player.getZ(), mentions ? "Mentioned in chat" : "Coordinates in chat", text);
+            event(TimelineEvent.Kind.CHAT, player.getX(), player.getY(), player.getZ(), mentions ? JelloText.t("waypoints.timeline.mentioned", "Mentioned in chat") : JelloText.t("waypoints.timeline.coordsChat", "Coordinates in chat"), text);
         }
     }
 
@@ -387,7 +388,7 @@ public final class TimelineRecorder {
         String title = screen.getTitle().getString();
         ScreenEvents.remove(screen).register(removed -> {
             containerPos = null;
-            event(TimelineEvent.Kind.CONTAINER, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, "Opened " + title, contents(container));
+            event(TimelineEvent.Kind.CONTAINER, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, JelloText.t("waypoints.timeline.opened", "Opened {0}", title), contents(container));
         });
     }
 
@@ -405,7 +406,7 @@ public final class TimelineRecorder {
             }
         }
         if (counts.isEmpty()) {
-            return "Empty";
+            return JelloText.t("waypoints.timeline.empty", "Empty");
         }
         List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
         sorted.sort((a, b) -> b.getValue() - a.getValue());
@@ -417,7 +418,7 @@ public final class TimelineRecorder {
             text.append(sorted.get(i).getValue()).append(' ').append(sorted.get(i).getKey());
         }
         if (sorted.size() > 6) {
-            text.append(", +").append(sorted.size() - 6).append(" more");
+            text.append(", ").append(JelloText.t("waypoints.timeline.more", "+{0} more", sorted.size() - 6));
         }
         return text.toString();
     }
@@ -432,7 +433,7 @@ public final class TimelineRecorder {
             for (Waypoint waypoint : all) {
                 if (!knownWaypoints.contains(waypoint.id()) && waypoint.type() != Waypoint.Type.DEATH && waypoint.dim().equals(dimension)) {
                     BlockPos pos = waypoint.pos();
-                    event(TimelineEvent.Kind.WAYPOINT, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, "Added " + waypoint.name(), null);
+                    event(TimelineEvent.Kind.WAYPOINT, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, JelloText.t("waypoints.timeline.added", "Added {0}", waypoint.name()), null);
                 }
             }
         }
@@ -444,8 +445,8 @@ public final class TimelineRecorder {
         boolean running = runner.isRunning();
         if (running != chainWasRunning) {
             String name = running ? runner.name() : chainName;
-            String label = name == null || name.isBlank() ? "chain" : name;
-            event(TimelineEvent.Kind.CHAIN, player.getX(), player.getY(), player.getZ(), (running ? "Started " : "Finished ") + label, null);
+            String label = name == null || name.isBlank() ? JelloText.t("waypoints.timeline.chainWord", "chain") : name;
+            event(TimelineEvent.Kind.CHAIN, player.getX(), player.getY(), player.getZ(), running ? JelloText.t("waypoints.timeline.chainStarted", "Started {0}", label) : JelloText.t("waypoints.timeline.chainFinished", "Finished {0}", label), null);
             chainName = runner.name();
         }
         chainWasRunning = running;
@@ -459,7 +460,7 @@ public final class TimelineRecorder {
             String name = other.getGameProfile().name();
             Long seen = MET.put(name, now);
             if (seen == null || now - seen > MET_AGAIN_MS) {
-                event(TimelineEvent.Kind.MET, player.getX(), player.getY(), player.getZ(), "Met " + name, null);
+                event(TimelineEvent.Kind.MET, player.getX(), player.getY(), player.getZ(), JelloText.t("waypoints.timeline.metName", "Met {0}", name), null);
             }
         }
     }
@@ -479,13 +480,13 @@ public final class TimelineRecorder {
         }
         String goal = current.goal() != null ? current.goal() : previous.goal() != null ? previous.goal() : current.process();
         if (!previous.isActive() && current.isActive()) {
-            event(TimelineEvent.Kind.JOB, player.getX(), player.getY(), player.getZ(), "Started " + label(goal), null);
+            event(TimelineEvent.Kind.JOB, player.getX(), player.getY(), player.getZ(), JelloText.t("waypoints.timeline.jobStarted", "Started {0}", label(goal)), null);
             return;
         }
         String end = switch (current.state()) {
-            case ARRIVED -> "Arrived at " + label(goal);
-            case FAILED -> "Failed: " + label(goal);
-            case CANCELLED -> "Stopped " + label(goal);
+            case ARRIVED -> JelloText.t("waypoints.timeline.arrivedAt", "Arrived at {0}", label(goal));
+            case FAILED -> JelloText.t("waypoints.timeline.failed", "Failed: {0}", label(goal));
+            case CANCELLED -> JelloText.t("waypoints.timeline.stopped", "Stopped {0}", label(goal));
             default -> null;
         };
         if (end != null && previous.state() != current.state()) {
@@ -494,7 +495,7 @@ public final class TimelineRecorder {
     }
 
     private static String label(@Nullable String goal) {
-        return goal == null || goal.isBlank() ? "a Baritone job" : goal;
+        return goal == null || goal.isBlank() ? JelloText.t("waypoints.timeline.job", "a Baritone job") : goal;
     }
 
     // ---- loading and saving ----
@@ -586,9 +587,9 @@ public final class TimelineRecorder {
     public static String dimensionName(ResourceKey<Level> dim) {
         String path = dim.identifier().getPath();
         return switch (path) {
-            case "overworld" -> "the Overworld";
-            case "the_nether" -> "the Nether";
-            case "the_end" -> "the End";
+            case "overworld" -> JelloText.t("waypoints.timeline.theOverworld", "the Overworld");
+            case "the_nether" -> JelloText.t("waypoints.timeline.theNether", "the Nether");
+            case "the_end" -> JelloText.t("waypoints.timeline.theEnd", "the End");
             default -> path;
         };
     }

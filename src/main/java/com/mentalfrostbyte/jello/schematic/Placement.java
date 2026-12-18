@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -181,9 +182,9 @@ public final class Placement {
 
     public static String mirrorLabel(Mirror mirror) {
         return switch (mirror) {
-            case NONE -> "None";
-            case LEFT_RIGHT -> "Left-right";
-            case FRONT_BACK -> "Front-back";
+            case NONE -> JelloText.t("schematic.mirror.none", "None");
+            case LEFT_RIGHT -> JelloText.t("schematic.mirror.leftRight", "Left-right");
+            case FRONT_BACK -> JelloText.t("schematic.mirror.frontBack", "Front-back");
         };
     }
 

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -62,14 +63,14 @@ public class BaritoneHubScreen extends JelloCardScreen {
     public BaritoneHubScreen() {
         super("BaritoneHub", "Baritone", WIDTH, HEIGHT, SPLIT);
         PathingService service = W2Services.pathing();
-        this.card.subtitle = service.isAvailable() ? service.backendName() : "Guide mode";
+        this.card.subtitle = service.isAvailable() ? service.backendName() : JelloText.t("pathing.screen.hub.guideMode", "Guide mode");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
 
         this.card.addToList(new StatusView(this.card, "status", 0, 0, SPLIT, h - 84));
         // top right of the status column: chains ("Then..." while a job runs)
         this.card.addToList(new ChainButton(this.card, "chain", SPLIT - 30 - 150, 20, 150, 30));
-        this.card.addToList(this.pauseButton = new ActionButton(this.card, "pause", 30, h - 74, 130, 44, ActionButton.ORANGE, "Pause"));
+        this.card.addToList(this.pauseButton = new ActionButton(this.card, "pause", 30, h - 74, 130, 44, ActionButton.ORANGE, JelloText.t("pathing.screen.hub.pause", "Pause")));
         this.pauseButton.onClick((screen, button) -> {
             PathingService pathing = W2Services.pathing();
             if (pathing.isPaused()) {
@@ -78,12 +79,12 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 pathing.pause();
             }
         });
-        this.card.addToList(this.stopButton = new ActionButton(this.card, "stop", 170, h - 74, 130, 44, ActionButton.RED, "Stop"));
+        this.card.addToList(this.stopButton = new ActionButton(this.card, "stop", 170, h - 74, 130, 44, ActionButton.RED, JelloText.t("pathing.screen.hub.stop", "Stop")));
         this.stopButton.onClick((screen, button) -> {
             W2Services.stopPathing();
             this.stopClickedAt = System.currentTimeMillis();
         });
-        String force = "Force stop";
+        String force = JelloText.t("pathing.screen.hub.forceStop", "Force stop");
         this.card.addToList(this.forceStopButton = new TextButton(this.card, "forceStop",
                 170, h - 26, GuiUx.width(ResourceRegistry.JelloLightFont14, force), 20,
                 new ColorHelper(ClientColors.PALE_YELLOW.getColor()), force, ResourceRegistry.JelloLightFont14));
@@ -97,19 +98,19 @@ public class BaritoneHubScreen extends JelloCardScreen {
         int tileH = 96;
         int top = 62;
         this.card.addToList(new Tile(this.card, "gotoTile", left, top, tileW, tileH, new ItemStack(Items.COMPASS),
-                W2Services.gotoLabel(), service.isAvailable() ? "Any target" : "Arrow guide",
+                W2Services.gotoLabel(), service.isAvailable() ? JelloText.t("pathing.screen.hub.anyTarget", "Any target") : JelloText.t("pathing.screen.hub.arrowGuide", "Arrow guide"),
                 () -> this.navigate(new GotoScreen())));
         this.card.addToList(this.mineTile = new Tile(this.card, "mineTile", left + tileW + gap, top, tileW, tileH, new ItemStack(Items.DIAMOND_PICKAXE),
-                "Mine", "Ores and blocks", () -> this.navigate(new MineScreen())));
+                JelloText.t("pathing.screen.hub.mine", "Mine"), JelloText.t("pathing.screen.hub.oresAndBlocks", "Ores and blocks"), () -> this.navigate(new MineScreen())));
         this.card.addToList(new Tile(this.card, "mapsTile", left, top + tileH + gap, tileW, tileH, new ItemStack(Items.FILLED_MAP),
-                "Maps", "Waypoints", com.mentalfrostbyte.jello.atlas.AtlasEntry::open));
+                JelloText.t("pathing.screen.hub.maps", "Maps"), JelloText.t("pathing.screen.hub.waypoints", "Waypoints"), com.mentalfrostbyte.jello.atlas.AtlasEntry::open));
         this.card.addToList(this.settingsTile = new Tile(this.card, "settingsTile", left + tileW + gap, top + tileH + gap, tileW, tileH,
-                new ItemStack(Items.COMPARATOR), "Settings", "All options", () -> this.navigate(new BaritoneSettingsScreen())));
+                new ItemStack(Items.COMPARATOR), JelloText.t("pathing.screen.hub.settings", "Settings"), JelloText.t("pathing.screen.hub.allOptions", "All options"), () -> this.navigate(new BaritoneSettingsScreen())));
         if (!service.isAvailable()) {
-            this.mineTile.setEnabled(false, "Needs Baritone");
-            this.settingsTile.setEnabled(false, "Needs Baritone");
+            this.mineTile.setEnabled(false, JelloText.t("pathing.screen.hub.needsBaritone", "Needs Baritone"));
+            this.settingsTile.setEnabled(false, JelloText.t("pathing.screen.hub.needsBaritone", "Needs Baritone"));
         } else if (service.settings() == null) {
-            this.settingsTile.setEnabled(false, "Not available");
+            this.settingsTile.setEnabled(false, JelloText.t("pathing.screen.hub.notAvailable", "Not available"));
         }
 
         int recentTop = top + 2 * tileH + gap + 22;
@@ -123,9 +124,9 @@ public class BaritoneHubScreen extends JelloCardScreen {
         boolean baritoneRun = status.state() == PathStatus.State.PLANNING || status.state() == PathStatus.State.PATHING
                 || status.state() == PathStatus.State.PAUSED || status.state() == PathStatus.State.PORTAL_TRANSIT;
         if (status.state() == PathStatus.State.PAUSED) {
-            this.pauseButton.restyle("Resume", ActionButton.BLUE);
+            this.pauseButton.restyle(JelloText.t("pathing.screen.hub.resume", "Resume"), ActionButton.BLUE);
         } else {
-            this.pauseButton.restyle("Pause", ActionButton.ORANGE);
+            this.pauseButton.restyle(JelloText.t("pathing.screen.hub.pause", "Pause"), ActionButton.ORANGE);
         }
         this.pauseButton.setEnabled(baritoneRun);
         boolean chain = ChainRunner.get().isRunning();
@@ -149,11 +150,11 @@ public class BaritoneHubScreen extends JelloCardScreen {
             int x = this.xA + 30;
             int y = this.yA + 25;
             boolean countdown = chain.inCountdown();
-            JelloDraw.pill(x, y, countdown ? "Countdown" : "Chain", countdown ? JelloDraw.RED : JelloDraw.BLUE, partialTicks);
+            JelloDraw.pill(x, y, countdown ? JelloText.t("pathing.screen.chain.countdown", "Countdown") : JelloText.t("pathing.screen.chain.chain", "Chain"), countdown ? JelloDraw.RED : JelloDraw.BLUE, partialTicks);
             String title = countdown ? chain.countdownTitle() : chain.stepTitle();
             GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 36, JelloDraw.fit(ResourceRegistry.JelloLightFont25, title, this.widthA - 60),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
-            JelloDraw.note(x, y + 66, chain.name() != null ? chain.name() : "Chain", partialTicks);
+            JelloDraw.note(x, y + 66, chain.name() != null ? chain.name() : JelloText.t("pathing.screen.chain.chain", "Chain"), partialTicks);
             float progress = countdown ? chain.countdownFraction() : chain.stepFraction();
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + 186);
@@ -164,14 +165,14 @@ public class BaritoneHubScreen extends JelloCardScreen {
             String centre = countdown ? String.valueOf(chain.countdownLeft()) : waitLeft > 0 ? ChainStep.duration(waitLeft) : done + "/" + chain.slots().size();
             GuiUx.text(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : waitLeft > 0 ? "left" : "steps done",
+            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? JelloText.t("pathing.screen.hub.seconds", "seconds") : waitLeft > 0 ? JelloText.t("pathing.screen.hub.left", "left") : JelloText.t("pathing.screen.hub.stepsDone", "steps done"),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
-            JelloDraw.stat(x, statsY, "Step", chain.progressLabel().substring("Step ".length()), partialTicks);
+            JelloDraw.stat(x, statsY, JelloText.t("pathing.screen.hub.step", "Step"), chain.progressCount(), partialTicks);
             ChainRunner.Slot next = chain.next();
-            JelloDraw.stat(x + column, statsY, "Next", next == null ? "-" : JelloDraw.fit(ResourceRegistry.JelloLightFont18, next.phrase(), column * 2 - 10), partialTicks);
-            String line = countdown ? "Move, or press Cancel in the pill, to stay" : null;
+            JelloDraw.stat(x + column, statsY, JelloText.t("pathing.screen.hub.next", "Next"), next == null ? "-" : JelloDraw.fit(ResourceRegistry.JelloLightFont18, next.phrase(), column * 2 - 10), partialTicks);
+            String line = countdown ? JelloText.t("pathing.screen.hub.countdownStay", "Move, or press Cancel in the pill, to stay") : null;
             if (line != null) {
                 GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22, line,
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
@@ -191,14 +192,14 @@ public class BaritoneHubScreen extends JelloCardScreen {
             // Baritone mining and building report PATHING; say what it is doing.
             BuildProgress build = W2Services.isJob(status) ? W2Services.buildProgress() : null;
             String pill = status.state() != PathStatus.State.PATHING ? JelloDraw.stateLabel(status.state())
-                    : build != null ? "Building"
-                    : "mining".equals(JelloDraw.processLabel(status.process())) ? "Mining" : JelloDraw.stateLabel(status.state());
+                    : build != null ? JelloText.t("pathing.screen.hub.building", "Building")
+                    : JelloDraw.isMining(status.process()) ? JelloText.t("pathing.screen.hub.mining", "Mining") : JelloDraw.stateLabel(status.state());
             int pillWidth = JelloDraw.pill(x, y, pill, JelloDraw.stateColor(status.state()), partialTicks);
             if (status.legs() > 1) {
-                JelloDraw.note(x + pillWidth + 10, y + 4, "Leg " + status.leg() + " of " + status.legs(), partialTicks);
+                JelloDraw.note(x + pillWidth + 10, y + 4, JelloText.t("pathing.screen.hub.leg", "Leg {0} of {1}", status.leg(), status.legs()), partialTicks);
             }
 
-            String goal = status.goal() != null ? status.goal() : "No goal";
+            String goal = status.goal() != null ? status.goal() : JelloText.t("pathing.screen.hub.noGoal", "No goal");
             GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 36,
                     JelloDraw.fit(ResourceRegistry.JelloLightFont25, goal, this.widthA - 60),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, (status.goal() != null ? 0.8F : 0.4F) * partialTicks));
@@ -219,38 +220,38 @@ public class BaritoneHubScreen extends JelloCardScreen {
             String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "-";
             GuiUx.text(ResourceRegistry.JelloLightFont25, cx, status.state() == PathStatus.State.IDLE ? cy : cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : build != null ? "built" : JelloDraw.processLabel(status.process()),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : build != null ? JelloText.t("pathing.screen.hub.built", "built") : JelloDraw.processLabel(status.process()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
-            JelloDraw.stat(x, statsY, "ETA", W2Services.formatEta(status.etaTicks()), partialTicks);
+            JelloDraw.stat(x, statsY, JelloText.t("pathing.screen.hub.eta", "ETA"), W2Services.formatEta(status.etaTicks()), partialTicks);
             if (build != null) {
                 // a build has no distance or segment; its block count gets the room of both
-                JelloDraw.stat(x + column, statsY, "Blocks", build.correct() + " of " + build.total(), partialTicks);
+                JelloDraw.stat(x + column, statsY, JelloText.t("pathing.screen.hub.blocks", "Blocks"), JelloText.t("pathing.screen.hub.blocksOf", "{0} of {1}", build.correct(), build.total()), partialTicks);
             } else {
-                JelloDraw.stat(x + column, statsY, "Distance", status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "-", partialTicks);
-                JelloDraw.stat(x + column * 2, statsY, "Segment", W2Services.formatEta(status.segmentTicks()), partialTicks);
+                JelloDraw.stat(x + column, statsY, JelloText.t("pathing.screen.hub.distance", "Distance"), status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "-", partialTicks);
+                JelloDraw.stat(x + column * 2, statsY, JelloText.t("pathing.screen.hub.segment", "Segment"), W2Services.formatEta(status.segmentTicks()), partialTicks);
             }
 
             String line;
             int color = JelloDraw.TEXT;
             if (!W2Services.hasBaritone()) {
                 String reason = W2Services.pathing().unavailableReason();
-                line = (reason != null ? reason : "Baritone isn't installed") + ". Goto shows an arrow instead.";
+                line = JelloText.t("pathing.screen.hub.notInstalled", "{0}. Goto shows an arrow instead.", reason != null ? reason : JelloText.t("pathing.screen.hub.baritoneMissing", "Baritone isn't installed"));
             } else if (status.state() == PathStatus.State.FAILED) {
-                line = status.message() != null ? status.message() : "No path to the goal";
+                line = status.message() != null ? status.message() : JelloText.t("pathing.screen.hub.noPath", "No path to the goal");
                 color = JelloDraw.RED;
             } else if (status.state() == PathStatus.State.ARRIVED) {
-                line = status.goal() != null ? "Arrived at " + status.goal() : "Arrived";
+                line = status.goal() != null ? JelloText.t("pathing.screen.hub.arrivedAt", "Arrived at {0}", status.goal()) : JelloText.t("pathing.screen.hub.arrived", "Arrived");
             } else if (status.state() == PathStatus.State.CANCELLED) {
-                line = status.message() != null ? status.message() : "Stopped";
+                line = status.message() != null ? status.message() : JelloText.t("pathing.screen.hub.stopped", "Stopped");
             } else {
                 line = status.message();
             }
             ChainRunner.Slot next = chain.isRunning() ? chain.next() : null;
             if (line == null && next != null) {
-                line = "Then " + Character.toLowerCase(next.phrase().charAt(0)) + next.phrase().substring(1);
+                line = JelloText.t("pathing.screen.hub.then", "Then {0}", Character.toLowerCase(next.phrase().charAt(0)) + next.phrase().substring(1));
             }
             if (line != null) {
                 GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22,
@@ -278,7 +279,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             if (chain.isRunning()) {
                 return chain.progressLabel();
             }
-            return W2Services.displayStatus().isActive() ? "Then..." : "Chains";
+            return W2Services.displayStatus().isActive() ? JelloText.t("pathing.screen.chain.then", "Then...") : JelloText.t("pathing.screen.hub.chains", "Chains");
         }
 
         private float pillWidth() {
@@ -335,7 +336,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             super(parent, name, x, y, width, height, false);
             this.onClick((screen, button) -> {
                 if (this.mouseY - this.method13272() < HEAD) {
-                    float tab = this.mouseX - this.method13271() - 10 - GuiUx.width(ResourceRegistry.JelloLightFont25, "Recent") - 8;
+                    float tab = this.mouseX - this.method13271() - 10 - GuiUx.width(ResourceRegistry.JelloLightFont25, JelloText.t("pathing.screen.hub.recent", "Recent")) - 8;
                     this.routines = tab >= 0 && Chains.enabled();
                     return;
                 }
@@ -359,7 +360,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             if (this.routines) {
                 for (Routines.Routine routine : Routines.all()) {
                     int steps = routine.steps().size();
-                    String note = routine.trigger().manual() ? steps + " step" + (steps == 1 ? "" : "s") : routine.trigger().label();
+                    String note = routine.trigger().manual() ? steps == 1 ? JelloText.t("pathing.screen.hub.steps.one", "{0} step", steps) : JelloText.t("pathing.screen.hub.steps.many", "{0} steps", steps) : routine.trigger().label();
                     rows.add(new Row(routine.name(), "", note, false, () -> Chains.run(routine), routine));
                 }
                 return rows.size() > capacity ? rows.subList(0, capacity) : rows;
@@ -370,10 +371,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 if (!death.dim().equals(W2Services.playerDimension())) {
                     coords = W2Services.dimensionName(death.dim()) + "  " + coords;
                 }
-                rows.add(new Row("Go back", coords, "last death", true, () -> {
+                rows.add(new Row(JelloText.t("pathing.screen.hub.goBack", "Go back"), coords, JelloText.t("pathing.screen.hub.lastDeath", "last death"), true, () -> {
                     String failure = W2Services.gotoOrStop(death);
                     if (failure != null) {
-                        StatusPill.post(UxIcons.ALERT, "Can't go back", failure, UxRender.RED, 3200L);
+                        StatusPill.post(UxIcons.ALERT, JelloText.t("pathing.screen.hub.cantGoBack", "Can't go back"), failure, UxRender.RED, 3200L);
                     }
                 }));
             }
@@ -404,18 +405,18 @@ public class BaritoneHubScreen extends JelloCardScreen {
         @Override
         public void draw(float partialTicks) {
             if (Chains.enabled()) {
-                int recentW = GuiUx.width(ResourceRegistry.JelloLightFont25, "Recent");
-                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, "Recent",
+                int recentW = GuiUx.width(ResourceRegistry.JelloLightFont25, JelloText.t("pathing.screen.hub.recent", "Recent"));
+                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, JelloText.t("pathing.screen.hub.recent", "Recent"),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.25F : 0.6F) * partialTicks));
-                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, "Routines",
+                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, JelloText.t("pathing.screen.chain.routines", "Routines"),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.6F : 0.25F) * partialTicks));
             } else {
                 // Jello Legit: no chains, so the heading is the plain "Recent" it always was
-                JelloDraw.heading(this.xA + 10, this.yA, "Recent", partialTicks);
+                JelloDraw.heading(this.xA + 10, this.yA, JelloText.t("pathing.screen.hub.recent", "Recent"), partialTicks);
             }
             List<Row> rows = this.rows();
             if (rows.isEmpty()) {
-                JelloDraw.note(this.xA + 10, this.yA + HEAD + 6, this.routines ? "Save a chain from Chains to run it here" : "Goals you go to show up here", partialTicks);
+                JelloDraw.note(this.xA + 10, this.yA + HEAD + 6, this.routines ? JelloText.t("pathing.screen.hub.emptyRoutines", "Save a chain from Chains to run it here") : JelloText.t("pathing.screen.hub.emptyGoals", "Goals you go to show up here"), partialTicks);
                 return;
             }
 

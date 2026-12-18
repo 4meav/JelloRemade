@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -154,7 +155,7 @@ public final class SigmaPathingService implements PathingService {
 
         this.backendLegit = legit;
         if (this.session != null) {
-            this.cancelSession(this.session, "Client mode changed");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.modeChanged", "Client mode changed"));
         }
         if (this.backend != null) {
             this.backend.forceCancel();
@@ -197,7 +198,7 @@ public final class SigmaPathingService implements PathingService {
 
     private GotoHandle startSession(GotoSession.Request request, @Nullable BlockPos pos, @Nullable ResourceKey<Level> dim, boolean yKnown) {
         if (Minecraft.getInstance().player == null) {
-            return GotoHandle.refused("Not in a world");
+            return GotoHandle.refused(JelloText.t("pathing.goto.notInWorld", "Not in a world"));
         }
         this.syncFlavour();
         EngineRouter.Pick pick = this.router.pick(EngineRouter.Work.WALK, this.backendLegit);
@@ -206,17 +207,16 @@ public final class SigmaPathingService implements PathingService {
             backend = this.router.baritone(); // elytra: Baritone, else walk (plan 5)
         }
         if (backend == null) {
-            return GotoHandle.refused(Objects.requireNonNullElse(pick.refusal(), "No engine can go there"));
+            return GotoHandle.refused(Objects.requireNonNullElse(pick.refusal(), JelloText.t("pathing.goto.noEngine", "No engine can go there")));
         }
         if (request.block() != null && backend instanceof FallbackPathing) {
-            return GotoHandle.refused("Going to the nearest block needs Jello AI or Baritone. "
-                    + Objects.requireNonNullElse(backend.unavailableReason(), ""));
+            return GotoHandle.refused(JelloText.t("pathing.nearestBlockNeeds", "Going to the nearest block needs Jello AI or Baritone. {0}", Objects.requireNonNullElse(backend.unavailableReason(), "")));
         }
         if (pick.notice() != null) {
             PathingNotifier.send("Jello AI", pick.notice());
         }
         if (this.session != null) {
-            this.cancelSession(this.session, "Replaced by a new goto");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.replacedByGoto", "Replaced by a new goto"));
         }
         if (this.backend != null && this.backend != backend) {
             this.backend.cancel();
@@ -229,7 +229,7 @@ public final class SigmaPathingService implements PathingService {
         this.session = created;
         if (!created.start()) {
             this.session = null;
-            PathingNotifier.send("Goto", created.failureReason());
+            PathingNotifier.send(JelloText.t("pathing.notice.goto", "Goto"), created.failureReason());
             this.publishEnd(created.status());
             return created;
         }
@@ -237,7 +237,7 @@ public final class SigmaPathingService implements PathingService {
             this.remember(new PathStatus.RecentGoal(request.label(), pos, dim, yKnown, System.currentTimeMillis()));
         }
         if (!backend.isAvailable()) {
-            PathingNotifier.send("Guide mode", "Follow the arrow to " + request.label() + ". " + backend.unavailableReason());
+            PathingNotifier.send(JelloText.t("pathing.notice.guideMode", "Guide mode"), JelloText.t("pathing.notice.followArrow", "Follow the arrow to {0}. {1}", request.label(), backend.unavailableReason()));
         }
         this.publish(false);
         return created;
@@ -253,35 +253,35 @@ public final class SigmaPathingService implements PathingService {
 
     @Override
     public boolean mine(List<Block> blocks, int quantity) {
-        return this.startProcess("Mining " + blocks.size() + " block type" + (blocks.size() == 1 ? "" : "s"), EngineRouter.Work.DIG,
+        return this.startProcess(blocks.size() == 1 ? JelloText.t("pathing.process.mining.one", "Mining {0} block type", blocks.size()) : JelloText.t("pathing.process.mining.many", "Mining {0} block types", blocks.size()), EngineRouter.Work.DIG,
                 b -> b.mine(blocks, quantity));
     }
 
     @Override
     public boolean follow(Predicate<Entity> target) {
-        return this.startProcess("Following", EngineRouter.Work.WALK, b -> b.follow(target));
+        return this.startProcess(JelloText.t("pathing.process.following", "Following"), EngineRouter.Work.WALK, b -> b.follow(target));
     }
 
     @Override
     public boolean explore() {
-        return this.startProcess("Exploring", EngineRouter.Work.WALK, PathingBackend::explore);
+        return this.startProcess(JelloText.t("pathing.process.exploring", "Exploring"), EngineRouter.Work.WALK, PathingBackend::explore);
     }
 
     @Override
     public boolean farm(int range) {
-        return this.startProcess("Farming (" + range + " blocks)", EngineRouter.Work.BARITONE_ONLY, b -> b.farm(range));
+        return this.startProcess(JelloText.t("pathing.process.farming", "Farming ({0} blocks)", range), EngineRouter.Work.BARITONE_ONLY, b -> b.farm(range));
     }
 
     /** CR-W1-3. */
     @Override
     public boolean clearArea(BlockPos a, BlockPos b) {
-        return this.startProcess("Clearing area", EngineRouter.Work.DIG, backend -> backend.clearArea(a, b));
+        return this.startProcess(JelloText.t("pathing.process.clearing", "Clearing area"), EngineRouter.Work.DIG, backend -> backend.clearArea(a, b));
     }
 
     /** CR-SCHEM-1: lane SCHEM's "Build with Baritone". */
     @Override
     public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
-        return this.startProcess("Building " + name, EngineRouter.Work.BARITONE_ONLY, backend -> backend.buildSchematic(name, spec, clearAir));
+        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), EngineRouter.Work.BARITONE_ONLY, backend -> backend.buildSchematic(name, spec, clearAir));
     }
 
     @Override
@@ -300,7 +300,7 @@ public final class SigmaPathingService implements PathingService {
             return false;
         }
         if (this.session != null) {
-            this.cancelSession(this.session, "Replaced by " + label.toLowerCase());
+            this.cancelSession(this.session, JelloText.t("pathing.goto.replacedBy", "Replaced by {0}", label.toLowerCase()));
         }
         if (this.backend != null && this.backend != chosen) {
             this.backend.cancel();
@@ -328,7 +328,7 @@ public final class SigmaPathingService implements PathingService {
             return false;
         }
         if (this.session != null && chosen == this.session.backend() && chosen instanceof JelloAiBackend) {
-            this.cancelSession(this.session, "Replaced by a command");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.replacedByCommand", "Replaced by a command"));
         }
         boolean ran = chosen.executeCommand(command);
         if (ran && this.session == null && this.processLabel == null) {
@@ -400,7 +400,7 @@ public final class SigmaPathingService implements PathingService {
     @Override
     public void stop() {
         if (this.session != null) {
-            this.cancelSession(this.session, "Stopped");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.stopped", "Stopped"));
         } else if (this.backend != null) {
             this.backend.cancel();
         }
@@ -509,12 +509,12 @@ public final class SigmaPathingService implements PathingService {
         this.session = null;
         this.pauseOwners.clear();
         if (finished.state() == PathStatus.State.ARRIVED) {
-            PathingNotifier.send("Arrived", "Arrived at " + finished.request().label() + " (" + finished.elapsed() + ")");
+            PathingNotifier.send(PathingNotifier.arrivedTitle(), JelloText.t("pathing.notice.arrivedAt", "Arrived at {0} ({1})", finished.request().label(), finished.elapsed()));
             if (this.config.arrivalSound()) {
                 Minecraft.getInstance().getSoundManager().play(SoundCompat.ui(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
             }
         } else if (finished.state() == PathStatus.State.FAILED) {
-            PathingNotifier.send("Goto failed", Objects.requireNonNullElse(finished.failureReason(), "Unknown reason"));
+            PathingNotifier.send(PathingNotifier.gotoFailedTitle(), Objects.requireNonNullElse(finished.failureReason(), JelloText.t("pathing.notice.unknownReason", "Unknown reason")));
         }
         this.publishEnd(last);
     }
@@ -572,7 +572,7 @@ public final class SigmaPathingService implements PathingService {
     public void onLoadWorld(EventLoadWorld event) {
         String key = Client.getInstance().waypointsManager == null ? null : Client.getInstance().waypointsManager.getWorldKey();
         if (this.session != null && key != null && this.lastWorldKey != null && !key.equals(this.lastWorldKey)) {
-            this.cancelSession(this.session, "World changed");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.worldChanged", "World changed"));
         }
         this.lastWorldKey = key;
         this.lastHealth = -1;
@@ -589,7 +589,7 @@ public final class SigmaPathingService implements PathingService {
         for (KeyMapping movement : new KeyMapping[]{options.keyUp, options.keyDown, options.keyLeft, options.keyRight, options.keyJump, options.keyShift}) {
             if (movement.matches(key)) {
                 this.pause(INPUT);
-                PathingNotifier.send("Goto paused", "You moved. Resume from the Baritone Hub.");
+                PathingNotifier.send(JelloText.t("pathing.notice.gotoPaused", "Goto paused"), JelloText.t("pathing.notice.pausedMoved", "You moved. Resume from the Baritone Hub."));
                 return;
             }
         }
@@ -609,14 +609,14 @@ public final class SigmaPathingService implements PathingService {
         }
         if (!this.pauseOwners.contains(DAMAGE)) {
             this.pause(DAMAGE);
-            PathingNotifier.send("Goto paused", "You took damage. Resume from the Baritone Hub.");
+            PathingNotifier.send(JelloText.t("pathing.notice.gotoPaused", "Goto paused"), JelloText.t("pathing.notice.pausedDamage", "You took damage. Resume from the Baritone Hub."));
         }
     }
 
     /** Called by AutoWaypoints when the player dies: a death ends the goto. */
     public void onPlayerDeath() {
         if (this.session != null) {
-            this.cancelSession(this.session, "You died");
+            this.cancelSession(this.session, JelloText.t("pathing.goto.died", "You died"));
         }
     }
 

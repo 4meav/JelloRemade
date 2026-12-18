@@ -475,7 +475,7 @@ public final class TimelineScrubber {
             return;
         }
         String title = event.label();
-        String when = HM.format(Instant.ofEpochMilli(event.t())) + "  ·  " + event.kind().title;
+        String when = HM.format(Instant.ofEpochMilli(event.t())) + "  ·  " + event.kind().titleText();
         String detail = this.detail(event);
         String coords = (int) Math.floor(event.x()) + ", " + (int) Math.floor(event.y()) + ", " + (int) Math.floor(event.z());
         float w = 230;
