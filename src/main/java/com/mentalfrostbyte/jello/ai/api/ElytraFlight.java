@@ -50,6 +50,14 @@ public interface ElytraFlight {
     /** Ends the flight and gives the controls back; nothing when not flying. */
     void stop();
 
+    /**
+     * The flight for drawing (flight card, path ribbon), {@link FlightView#NONE} when nothing flies. Built once a tick,
+     * so it is cheap to read every frame; never null.
+     */
+    default FlightView view() {
+        return FlightView.NONE;
+    }
+
     /** {@link #IDLE}, and where {@link #install} keeps the autopilot. */
     final class Idle implements ElytraFlight {
         static volatile @Nullable ElytraFlight installed;
