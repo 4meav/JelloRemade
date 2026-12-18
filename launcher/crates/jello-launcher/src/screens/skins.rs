@@ -9,7 +9,7 @@ use crate::launcher::{Launcher, Screen};
 use crate::mojang;
 use crate::shell::{self, Wall};
 use crate::skin_view::{SkinPixels, Turn};
-use jello_core::{Paths, Skin, SkinLibrary, SkinModel};
+use jello_core::{t, Paths, Skin, SkinLibrary, SkinModel};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Key, PlayerModel, Rect, TextStyle, Ui, Xf};
@@ -107,7 +107,7 @@ impl SkinsState {
             None => match lib.import_bytes(&w.png, &p.name, model) {
                 Ok(s) => s.id.clone(),
                 Err(e) => {
-                    self.say(format!("Your Minecraft skin could not be added to the library: {e}"), true);
+                    self.say(t!("skins.msg.account_not_added", error = e.to_string()), true);
                     return;
                 }
             },
@@ -144,7 +144,7 @@ impl SkinsState {
                 self.sel = l.selected().or(l.list().first()).map(|s| s.id.clone());
                 self.lib = Some(l);
             }
-            Err(e) => self.say(format!("Could not open the skin library: {e}"), true),
+            Err(e) => self.say(t!("skins.msg.open_failed", error = e.to_string()), true),
         }
     }
 
@@ -191,7 +191,7 @@ impl SkinsState {
             Ok(s) => {
                 let (id, name) = (s.id.clone(), s.name.clone());
                 self.sel = Some(id);
-                self.say(format!("Added {name}."), false);
+                self.say(t!("skins.msg.added", name = name), false);
             }
             Err(e) => self.say(e.to_string(), true),
         }
@@ -205,7 +205,7 @@ impl SkinsState {
                 let (id, name) = (s.id.clone(), s.name.clone());
                 self.sel = Some(id);
                 self.copy = None;
-                self.say(format!("Copied {name}'s skin."), false);
+                self.say(t!("skins.msg.copied", name = name), false);
             }
             Err(e) => {
                 if let Some(c) = self.copy.as_mut() {
@@ -220,7 +220,7 @@ impl SkinsState {
             Some(CopyState::Loading(rx)) => match rx.try_recv() {
                 Ok(r) => Some(r),
                 Err(mpsc::TryRecvError::Empty) => None,
-                Err(_) => Some(Err("The lookup stopped unexpectedly.".to_string())),
+                Err(_) => Some(Err(t!("skins.copy.stopped").to_string())),
             },
             _ => None,
         };
@@ -293,9 +293,9 @@ pub fn sync(l: &mut Launcher, ui: &mut Ui) {
                 match r {
                     Ok(p) => {
                         st.take_profile(p);
-                        st.say(format!("{name} is now your skin in Minecraft."), false);
+                        st.say(t!("skins.msg.on_account", name = name), false);
                     }
-                    Err(e) => st.say(format!("{name} was not put on. {e}"), true),
+                    Err(e) => st.say(t!("skins.msg.not_put_on", name = name, error = e), true),
                 }
             }
             Err(mpsc::TryRecvError::Disconnected) => st.link.wearing = None,
@@ -316,7 +316,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let mut go = l.sidebar(ui, Some(2), false, true);
     let (tb, to) = l.toolbar(ui, false);
     go = to.or(go);
-    shell::page_title(ui, "Skins", "Keep a library and switch with one click.");
+    shell::page_title(ui, t!("skins.title"), t!("skins.subtitle"));
 
     let skins = l.skins.list();
     let st = &mut l.skins;
@@ -345,7 +345,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     // ---- top buttons
     let xf = ui.rise(28.0, 0.1, 0.6, Ease::SPRING);
     ui.with_xf(xf, |ui| {
-        let (a, b) = ("Add from file", "Copy a player's skin");
+        let (a, b) = (t!("skins.add_file"), t!("skins.copy.title"));
         let wa = widgets::button_width(ui, a, 16.0);
         let wb = widgets::button_width(ui, b, 16.0);
         if widgets::button(ui, Id::new("sk-add"), Rect::new(598.0, 96.0, wa, 34.0), a, ButtonKind::Glass).clicked && live {
@@ -364,7 +364,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     ui.with_xf(xf, |ui| {
         ui.rect(card, &style::glass(24.0));
         // Classic / Slim
-        let opts = ["Classic arms", "Slim arms"];
+        let opts = [t!("skins.arms.classic"), t!("skins.arms.slim")];
         let ts = TextStyle::new(13.0, WHITE).align(Align::Center);
         let ws: Vec<f32> = opts.iter().map(|o| ui.measure(o, &ts).ceil() + 28.0).collect();
         let total = ws.iter().sum::<f32>() + 6.0;
@@ -409,17 +409,17 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             if ui.focus != Some(fid) && !st.confirm_delete {
                 ui.focus = Some(fid);
             }
-            widgets::text_field(ui, fid, field.pad(12.0, 0.0, 12.0, 0.0), text, "Name", &TextStyle::new(15.0, WHITE));
+            widgets::text_field(ui, fid, field.pad(12.0, 0.0, 12.0, 0.0), text, t!("skins.name"), &TextStyle::new(15.0, WHITE));
             if live && enter {
                 acts.push(Act::CommitRename);
             } else if live && esc {
                 acts.push(Act::CancelRename);
             }
         } else {
-            let name = sel.as_ref().map_or("No skin yet", |s| s.name.as_str());
+            let name = sel.as_ref().map_or(t!("skins.none"), |s| s.name.as_str());
             ui.text(name_r, name, &TextStyle::new(17.0, WHITE).weight(500).align(Align::Center).ellipsis());
         }
-        let hint = if sel.is_some() { "Drag to turn" } else { "Add one to see it here" };
+        let hint = if sel.is_some() { t!("wardrobe.drag") } else { t!("skins.add_hint") };
         ui.text(Rect::new(card.x, top + 370.0, card.w, 18.0), hint, &TextStyle::new(13.0, Color::white(0.75)).align(Align::Center));
 
         // Rename / Delete
@@ -427,11 +427,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let by = card.bottom() - 22.0 - 34.0;
             let renaming = st.rename.is_some();
             let (l1, l2) = if renaming {
-                ("Save", "Cancel")
+                (t!("common.save"), t!("common.cancel"))
             } else if st.confirm_delete {
-                ("Keep it", "Delete it")
+                (t!("skins.delete.keep"), t!("skins.delete.confirm"))
             } else {
-                ("Rename", "Delete")
+                (t!("skins.rename"), t!("profiles.delete"))
             };
             let (w1, w2) = (widgets::button_width(ui, l1, 18.0).max(86.0), widgets::button_width(ui, l2, 18.0).max(86.0));
             let x0 = cx - (w1 + w2 + 8.0) * 0.5;
@@ -455,8 +455,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 });
             }
             if st.confirm_delete {
-                let m = format!("Delete {}? It moves to the bin folder.", sel.as_ref().map_or("", |s| s.name.as_str()));
-                ui.text(Rect::new(card.x + 20.0, by - 26.0, card.w - 40.0, 18.0), &m, &TextStyle::new(12.0, Color::white(0.8)).align(Align::Center).ellipsis());
+                let m = t!("skins.delete.ask", name = sel.as_ref().map_or("", |s| s.name.as_str()));
+                let ms = TextStyle::new(12.0, Color::white(0.8)).align(Align::Center);
+                // a longer sentence takes a second line above the buttons
+                if ui.measure(&m, &ms) > card.w - 40.0 {
+                    ui.text(Rect::new(card.x + 20.0, by - 44.0, card.w - 40.0, 36.0), &m, &ms.line(17.0).lines(2).top());
+                } else {
+                    ui.text(Rect::new(card.x + 20.0, by - 26.0, card.w - 40.0, 18.0), &m, &ms);
+                }
             }
         }
     });
@@ -475,10 +481,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         if skins.is_empty() {
             let r = Rect::new(gx, 146.0, gw, 150.0);
             ui.rect(r, &style::glass(20.0));
-            ui.text(Rect::new(r.x, r.y + 38.0, r.w, 24.0), "No skins in your library yet", &TextStyle::new(17.0, WHITE).weight(500).align(Align::Center));
+            ui.text(Rect::new(r.x, r.y + 38.0, r.w, 24.0), t!("skins.empty.title"), &TextStyle::new(17.0, WHITE).weight(500).align(Align::Center));
             ui.text(
                 Rect::new(r.x + 40.0, r.y + 72.0, r.w - 80.0, 40.0),
-                "Drop a skin PNG onto this window, or copy a player's skin. Skins are 64 x 64 (or 64 x 32) pixels.",
+                t!("skins.empty.text"),
                 &TextStyle::new(13.0, Color::white(0.8)).align(Align::Center).wrap().line(19.0),
             );
             return;
@@ -506,10 +512,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     ui.text(Rect::new(r.x + 8.0, r.y + 100.0, r.w - 16.0, 19.0), &s.name, &TextStyle::new(14.0, WHITE).weight(500).align(Align::Center).ellipsis());
                     if worn_id.as_deref() == Some(s.id.as_str()) {
                         let ts = TextStyle::new(10.0, WHITE).weight(600).align(Align::Center);
-                        let bw = ui.measure("Worn", &ts).ceil() + 14.0;
+                        let bw = ui.measure(t!("skins.worn"), &ts).ceil() + 14.0;
                         let b = Rect::new(r.right() - 9.0 - bw, r.y + 9.0, bw, 16.0);
                         ui.rect(b, &BoxStyle::solid(Color::hex(0x3D99F6)).radius(8.0));
-                        ui.text(b, "Worn", &ts);
+                        ui.text(b, t!("skins.worn"), &ts);
                     }
                 });
             }
@@ -522,9 +528,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     ui.with_xf(xf, |ui| {
         ui.rect(bc, &style::glass(22.0));
         let (label, is_worn) = match &sel {
-            Some(_) if wearing.is_some() => ("Wearing…".to_string(), true),
-            Some(s) => (if worn_id.as_deref() == Some(s.id.as_str()) { "Worn".to_string() } else { format!("Wear {}", s.name) }, worn_id.as_deref() == Some(s.id.as_str())),
-            None => ("Wear".to_string(), false),
+            Some(_) if wearing.is_some() => (t!("skins.wearing").to_string(), true),
+            Some(s) => (if worn_id.as_deref() == Some(s.id.as_str()) { t!("skins.worn").to_string() } else { t!("skins.wear_name", name = s.name) }, worn_id.as_deref() == Some(s.id.as_str())),
+            None => (t!("skins.wear").to_string(), false),
         };
         let bs = TextStyle::new(16.0, WHITE).weight(600);
         let bw = (ui.measure(&label, &bs).ceil() + 52.0).clamp(110.0, 240.0);
@@ -535,14 +541,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             ui.text(tr, &m.text, &TextStyle::new(14.0, c).wrap().line(19.0));
         } else {
             let text = if st.link.uuid.is_none() {
-                "Sign in with Microsoft to wear a skin in Minecraft. Until then, Wear marks it in this library only."
+                t!("skins.note.signed_out")
             } else if wearing.is_some() {
-                "Putting it on your Minecraft account…"
+                t!("skins.note.putting_on")
             } else {
                 match &st.link.worn {
-                    None if st.link.reading.is_some() => "Checking which skin your Minecraft account wears…",
-                    Some(None) => "Your Minecraft account wears a default skin. Wear one of yours to change it.",
-                    _ => "Wear puts a skin on your Minecraft account. A skin you set on minecraft.net shows here too.",
+                    None if st.link.reading.is_some() => t!("skins.note.checking"),
+                    Some(None) => t!("skins.note.default"),
+                    _ => t!("skins.note.how"),
                 }
             };
             ui.text(tr, text, &TextStyle::new(13.0, Color::white(0.88)).wrap().line(18.0));
@@ -575,20 +581,29 @@ fn copy_dialog(ui: &mut Ui, st: &mut SkinsState, acts: &mut Vec<Act>) {
     let sz = ui.size();
     ui.layer();
     ui.rect(Rect::new(0.0, 0.0, sz.x, sz.y), &BoxStyle::solid(Color::black(0.38)));
-    let card = Rect::new(0.0, 0.0, sz.x, sz.y).centered(470.0, 300.0);
+    let Some(dlg) = st.copy.as_mut() else { return };
+    let loading = matches!(dlg.state, CopyState::Loading(_));
+    // the card grows when a language needs more lines than English (two for the text, two under the field)
+    let text_st = TextStyle::new(13.0, Color::white(0.85)).wrap().line(19.0);
+    let tw = 470.0 - 52.0;
+    let extra_text = (ui.text_height(t!("skins.copy.text"), &text_st, tw).1 - 38.0).max(0.0);
+    let info_st = match &dlg.state {
+        CopyState::Failed(_) => TextStyle::new(13.0, Color::rgba(255, 205, 195, 1.0)).wrap().line(18.0),
+        _ => TextStyle::new(11.0, Color::white(0.6)).wrap().line(15.0),
+    };
+    let info_text = match &dlg.state {
+        CopyState::Failed(m) => m.clone(),
+        _ => t!("skins.copy.privacy").to_string(),
+    };
+    let extra_info = (ui.text_height(&info_text, &info_st, tw).1 - 40.0).max(0.0);
+    let card = Rect::new(0.0, 0.0, sz.x, sz.y).centered(470.0, 300.0 + extra_text + extra_info);
     ui.rect(card, &style::glass(24.0).backdrop(1.7));
     if ui.input.pressed && !card.contains(ui.input.mouse) {
         acts.push(Act::CloseCopy);
     }
-    let Some(dlg) = st.copy.as_mut() else { return };
-    let loading = matches!(dlg.state, CopyState::Loading(_));
-    ui.text(Rect::new(card.x + 26.0, card.y + 22.0, card.w - 52.0, 26.0), "Copy a player's skin", &TextStyle::new(19.0, WHITE).weight(600));
-    ui.text(
-        Rect::new(card.x + 26.0, card.y + 56.0, card.w - 52.0, 56.0),
-        "Type a Minecraft name. Jello asks Mojang's public profile service for that player's skin and keeps a copy in your library.",
-        &TextStyle::new(13.0, Color::white(0.85)).wrap().line(19.0),
-    );
-    let field = Rect::new(card.x + 26.0, card.y + 122.0, card.w - 52.0, 42.0);
+    ui.text(Rect::new(card.x + 26.0, card.y + 22.0, card.w - 52.0, 26.0), t!("skins.copy.title"), &TextStyle::new(19.0, WHITE).weight(600));
+    ui.text(Rect::new(card.x + 26.0, card.y + 56.0, tw, 56.0 + extra_text), t!("skins.copy.text"), &text_st);
+    let field = Rect::new(card.x + 26.0, card.y + 122.0 + extra_text, card.w - 52.0, 42.0);
     ui.rect(field, &BoxStyle::solid(Color::black(0.25)).radius(14.0).border(1.0, Color::white(0.3)));
     let fid = Id::new("sk-copy-name");
     let enter = ui.input.keys.contains(&Key::Enter);
@@ -598,7 +613,7 @@ fn copy_dialog(ui: &mut Ui, st: &mut SkinsState, acts: &mut Vec<Act>) {
     }
     if !loading {
         let before = dlg.name.clone();
-        widgets::text_field(ui, fid, field.pad(14.0, 0.0, 14.0, 0.0), &mut dlg.name, "Minecraft name", &TextStyle::new(15.0, WHITE));
+        widgets::text_field(ui, fid, field.pad(14.0, 0.0, 14.0, 0.0), &mut dlg.name, t!("skins.copy.placeholder"), &TextStyle::new(15.0, WHITE));
         if dlg.name != before {
             dlg.name.retain(|c| c.is_ascii_alphanumeric() || c == '_');
             dlg.name.truncate(16);
@@ -609,37 +624,35 @@ fn copy_dialog(ui: &mut Ui, st: &mut SkinsState, acts: &mut Vec<Act>) {
     } else {
         ui.text(field.pad(14.0, 0.0, 14.0, 0.0), &dlg.name, &TextStyle::new(15.0, Color::white(0.7)));
     }
-    let info = Rect::new(card.x + 26.0, card.y + 172.0, card.w - 52.0, 40.0);
+    let info = Rect::new(card.x + 26.0, field.bottom() + 8.0, tw, 40.0 + extra_info);
     match &dlg.state {
         CopyState::Loading(_) => {
             let dots = ".".repeat(1 + ((ui.time() * 3.0) as usize % 3));
-            ui.text(info, &format!("Looking up {}{dots}", dlg.name), &TextStyle::new(13.0, Color::white(0.9)));
+            ui.text(info, &format!("{}{dots}", t!("skins.copy.looking_up", name = dlg.name)), &TextStyle::new(13.0, Color::white(0.9)));
         }
-        CopyState::Failed(m) => {
-            ui.text(info, m, &TextStyle::new(13.0, Color::rgba(255, 205, 195, 1.0)).wrap().line(18.0));
-        }
-        CopyState::Idle => {
-            ui.text(
-                info,
-                "Only the name you type is sent, to Mojang (api.minecraftservices.com, sessionserver.mojang.com, textures.minecraft.net).",
-                &TextStyle::new(11.0, Color::white(0.6)).wrap().line(15.0),
-            );
+        _ => {
+            ui.text(info, &info_text, &info_st);
         }
     }
+    // the buttons size to their words
     let by = card.bottom() - 24.0 - 40.0;
-    let cancel_w = 96.0;
-    if widgets::button(ui, Id::new("sk-copy-cancel"), Rect::new(card.right() - 26.0 - 150.0 - 10.0 - cancel_w, by + 3.0, cancel_w, 34.0), "Cancel", ButtonKind::Glass).clicked {
+    let cancel = t!("common.cancel");
+    let cancel_w = widgets::button_width(ui, cancel, 16.0).max(96.0);
+    let go_label = if loading { t!("skins.copy.busy") } else { t!("skins.copy.go") };
+    let go_st = TextStyle::new(15.0, Color::white(0.5)).weight(600).align(Align::Center);
+    let go_w = [t!("skins.copy.go"), t!("skins.copy.busy")].map(|w| ui.measure(w, &go_st).ceil() + 40.0).into_iter().fold(150.0, f32::max);
+    if widgets::button(ui, Id::new("sk-copy-cancel"), Rect::new(card.right() - 26.0 - go_w - 10.0 - cancel_w, by + 3.0, cancel_w, 34.0), cancel, ButtonKind::Glass).clicked {
         acts.push(Act::CloseCopy);
     }
     let ok = !loading && mojang::valid_name(&dlg.name);
-    let go = Rect::new(card.right() - 26.0 - 150.0, by, 150.0, 40.0);
+    let go = Rect::new(card.right() - 26.0 - go_w, by, go_w, 40.0);
     if ok {
-        if widgets::primary_button(ui, Id::new("sk-copy-go"), go, None, "Copy skin").clicked || enter {
+        if widgets::primary_button(ui, Id::new("sk-copy-go"), go, None, t!("skins.copy.go")).clicked || enter {
             acts.push(Act::StartLookup);
         }
     } else {
         ui.rect(go, &style::glass(20.0).border(1.0, Color::white(0.2)));
-        ui.text(go, if loading { "Looking up…" } else { "Copy skin" }, &TextStyle::new(15.0, Color::white(0.5)).weight(600).align(Align::Center));
+        ui.text(go, go_label, &go_st);
     }
     if esc && !loading {
         acts.push(Act::CloseCopy);
@@ -668,7 +681,7 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
                 Some(a) if st.link.wearing.is_none() && (!l.snapshot || account_skin::local_api().is_some()) => {
                     let png = match st.lib.as_ref().map(|lib| std::fs::read(lib.png_path(&id))) {
                         Some(Ok(png)) => png,
-                        _ => return st.say(format!("{} could not be read from the library.", skin.name), true),
+                        _ => return st.say(t!("skins.msg.unreadable", name = skin.name), true),
                     };
                     let (secrets, snapshot, slim) = (l.secrets.clone(), l.snapshot, skin.model == SkinModel::Slim);
                     st.msg = None;
@@ -682,7 +695,7 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
                 None => {
                     if let Some(lib) = st.lib.as_mut() {
                         let r = lib.select(&id);
-                        result(st, r, format!("{} is now your worn skin here.", skin.name));
+                        result(st, r, t!("skins.msg.worn_here", name = skin.name));
                     }
                 }
             }
@@ -725,10 +738,10 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
                 let r = lib.delete(&id);
                 st.pixels.remove(&id);
                 st.sel = None;
-                result(st, r, format!("Deleted {name}. The file is in the bin folder."));
+                result(st, r, t!("skins.msg.deleted", name = name));
             }
         }
-        Act::AddHelp => st.say("Drop a skin PNG file onto this window to add it.", false),
+        Act::AddHelp => st.say(t!("skins.msg.drop_help"), false),
         Act::OpenCopy => {
             st.copy = Some(CopyDialog { name: String::new(), state: CopyState::Idle });
             ui.focus = None;
