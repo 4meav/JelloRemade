@@ -1,5 +1,7 @@
 # Build a module (beta 5, board mb01) on Tell Jello's canned model (TellDevModel: no network, no real key) and the
-# stand-in engine: Jello AI builds Auto Apple from the board's sentence, then it is switched on. Jello 6, then Jello 5.
+# script engine (ScriptModules, lane b5-script): Jello AI builds Auto Apple from the board's sentence, the engine checks,
+# tests and saves it, it is switched on and found in Click GUI › Player. The Jello 5 style keeps the Jello 6 look.
+# Needs b5-script's engine merged; on the facade alone the screen says "Script modules aren't ready".
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
@@ -35,12 +37,13 @@ capture build_08_on_j6
 tell build script
 run 300
 capture build_09_script_j6
-tell build done
 ui6 style 5
-tell build new
-tell build When my health drops below 6, eat a golden apple. Not while a menu is open.
-run 4500
-capture build_02_blocks_j5
-run 15500
-capture build_07_card_j5
+run 300
+capture build_09_script_j5
+tell build done
+run 300
+capture build_08_on_j5
+open clickgui
+run 1500
+capture build_10_clickgui_j5
 quit
