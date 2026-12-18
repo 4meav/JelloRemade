@@ -6,9 +6,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallbac
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -264,9 +264,9 @@ public final class TooltipPreviews {
             int icons = this.icons();
             for (int i = 0; i < icons; i++) {
                 int iconX = x + i * 8;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FOOD_EMPTY, iconX, y, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_EMPTY, iconX, y, 9, 9);
                 boolean half = i * 2 + 1 == this.preview.nutrition();
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half ? FOOD_HALF : FOOD_FULL, iconX, y, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, half ? FOOD_HALF : FOOD_FULL, iconX, y, 9, 9);
             }
 
             if (VanillaUi.six()) {

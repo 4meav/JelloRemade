@@ -104,8 +104,8 @@ abstract class AbstractContainerScreenMixin extends Screen {
             // Follows the screen (the recipe book moves it after init) and the module's state.
             box.setX(this.leftPos + this.imageWidth - 100);
             box.setY(this.topPos - 16);
-            box.visible = InventorySearch.active() != null;
-            if (!box.visible) {
+            box.setVisible(InventorySearch.active() != null);
+            if (!box.isVisible()) {
                 box = null;
             }
         }

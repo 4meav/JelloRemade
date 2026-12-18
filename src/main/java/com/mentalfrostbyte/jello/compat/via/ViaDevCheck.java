@@ -104,7 +104,7 @@ public final class ViaDevCheck {
         check("absent reports native", () -> !ViaCompat.isPresent() && ViaCompat.targetVersion().isNative()
                 && ViaCompat.availableVersions().equals(List.of(TargetVersion.NATIVE)) && !ViaCompat.setTargetVersion(TargetVersion.V1_8));
         add("absent hides portal", () -> openMultiplayer(mc), () -> portal(mc) == null && mc.gui.screen() instanceof JoinMultiplayerScreen
-                && titleWidget(mc) != null && titleWidget(mc).visible, 40, "absent-no-portal");
+                && titleWidget(mc) != null && titleWidget(mc).isVisible(), 40, "absent-no-portal");
 
         // 2. Simulated ViaFabricPlus, Jello mode.
         add("simulated install", () -> {
@@ -117,8 +117,8 @@ public final class ViaDevCheck {
         add("portal shown", () -> openMultiplayer(mc), () -> {
             JelloPortal portal = portal(mc);
             StringWidget title = titleWidget(mc);
-            return portal != null && portal.slider().visible && portal.label().visible
-                    && portal.slider().selected().isNative() && title != null && title.visible
+            return portal != null && portal.slider().isVisible() && portal.label().isVisible()
+                    && portal.slider().selected().isNative() && title != null && title.isVisible()
                     && title.getX() + mc.font.width(title.getMessage()) <= portal.label().getX();
         }, 40, "portal-native");
         add("slider picks 1.8", () -> {
@@ -141,8 +141,8 @@ public final class ViaDevCheck {
             portal(mc).addDevWidget(fakeVfpButton);
         }, () -> {
             JelloPortalSlider slider = portal(mc).slider();
-            return slider.visible && slider.getX() + slider.getWidth() <= fakeVfpButton.getX() - 2
-                    && (!portal(mc).label().visible || portal(mc).label().getX() + portal(mc).label().getWidth() <= slider.getX());
+            return slider.isVisible() && slider.getX() + slider.getWidth() <= fakeVfpButton.getX() - 2
+                    && (!portal(mc).label().isVisible() || portal(mc).label().getX() + portal(mc).label().getWidth() <= slider.getX());
         }, 40, "portal-vfp-button");
         add("pinned server", () -> {
             ServerData server = new ServerData("Pinned", "pinned.example", ServerData.Type.OTHER);

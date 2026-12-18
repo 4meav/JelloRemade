@@ -271,7 +271,7 @@ public class ChatTweaks extends Module {
 
 		MutableComponent root = Component.empty();
 		int[] offset = {0};
-		message.visit((style, text) -> {
+		message.visitUnbounded((style, text) -> {
 			int start = 0;
 			while (start < text.length()) {
 				int position = offset[0] + start;

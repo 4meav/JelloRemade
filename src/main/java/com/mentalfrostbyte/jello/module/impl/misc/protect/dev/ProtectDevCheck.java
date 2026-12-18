@@ -34,6 +34,7 @@ import net.minecraft.network.protocol.PacketType;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
@@ -268,13 +269,13 @@ public final class ProtectDevCheck {
                 () -> antiCrash.count("invalid particles") >= 1, 40, false);
 
         add("anticrash explosion: radius 1e9 and Integer.MAX_VALUE blocks clamped", () ->
-                send(new ClientboundExplodePacket(mc.player.position().add(4, 0, 4), 1.0E9F, Integer.MAX_VALUE, Optional.empty(),
-                        ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), false)),
+                send(new ClientboundExplodePacket(mc.player.position().add(4, 0, 4), 1.0E9F, Integer.MAX_VALUE,
+                        Optional.of(ParticleTypes.EXPLOSION_EMITTER), Optional.empty(), WeightedList.of())),
                 () -> antiCrash.count("huge explosion") >= 1, 40, true);
 
+        // 26.4: the player's explosion knockback comes in its own packet, aimed at the player's id.
         add("anticrash explosion: NaN knockback dropped", () ->
-                send(new ClientboundExplodePacket(mc.player.position(), 2.0F, 0, Optional.of(new Vec3(Double.NaN, 0, 0)),
-                        ParticleTypes.EXPLOSION, SoundEvents.GENERIC_EXPLODE, WeightedList.of(), false)),
+                send(new ClientboundAddEntityMotionPacket(mc.player.getId(), new Vec3(Double.NaN, 0, 0))),
                 () -> antiCrash.count("invalid explosion") >= 1 && finite(mc.player.getDeltaMovement()), 40, false);
 
         add("anticrash entity velocity: 1e6 blocks/tick clamped to 100", () ->

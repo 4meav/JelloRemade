@@ -100,7 +100,7 @@ public final class JelloPortal {
                 titleWidget = text;
                 continue;
             }
-            if (widget.visible && widget.getY() < headerHeight && widget.getY() + widget.getHeight() > 0) {
+            if (widget.isVisible() && widget.getY() < headerHeight && widget.getY() + widget.getHeight() > 0) {
                 obstacles.add(new PortalLayout.Box(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
             }
         }
@@ -108,11 +108,11 @@ public final class JelloPortal {
         PortalLayout.Placement placement = PortalLayout.compute(width, this.font.width(title), this.font.width(LABEL), obstacles);
         this.slider.setPosition(placement.sliderX(), PortalLayout.SLIDER_Y);
         this.slider.setWidth(placement.sliderWidth());
-        this.slider.visible = placement.showSlider();
+        this.slider.setVisible(placement.showSlider());
         this.label.setPosition(placement.labelX(), PortalLayout.TEXT_Y);
-        this.label.visible = placement.showLabel();
+        this.label.setVisible(placement.showLabel());
         if (titleWidget != null) {
-            titleWidget.visible = placement.showTitle();
+            titleWidget.setVisible(placement.showTitle());
             titleWidget.setPosition(placement.titleX(), placement.showSlider() ? PortalLayout.TEXT_Y : titleWidget.getY());
         }
     }
