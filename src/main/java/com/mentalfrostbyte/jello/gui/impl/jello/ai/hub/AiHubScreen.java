@@ -25,6 +25,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -262,7 +263,7 @@ public final class AiHubScreen extends AiScreen {
             message = AiWords.t("ai.hub.guiding", "Jello plans the way and draws it; you walk it. The route avoids water and drops, like on any server.");
         } else if (message == null && route.state() == RouteView.State.READY && route.distance() > 0) {
             message = AiWords.t("ai.hub.planned", "Planned {0} in {1} s.", AiWords.distance(route.distance()),
-                    String.format(java.util.Locale.ROOT, "%.2f", route.planMillis() / 1000.0));
+                    JelloNumbers.decimal(route.planMillis() / 1000.0, 2));
         }
 
         if (message != null) {

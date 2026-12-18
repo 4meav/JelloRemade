@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiTerrainMap;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -597,7 +598,7 @@ public final class AiGoToScreen extends AiScreen {
             float spin = (System.currentTimeMillis() % 1000L) / 1000.0F * 360.0F;
             ui.canvas().arc(ix + 7.0F, at + 8.0F, 6.0F, 1.6F, spin, 100.0F, AiLook.accent());
             AiKit.textFit(ui, AiLook.ui(), AiWords.t("ai.goto.planning_now", "Planning · {0} s. Go now starts as soon as the route is ready.",
-                    String.format(java.util.Locale.ROOT, "%.1f", (System.currentTimeMillis() - this.wantedAt) / 1000.0)), ix + 20.0F, at, 13.0F, AiLook.muted(), iw - 20.0F);
+                    JelloNumbers.decimal((System.currentTimeMillis() - this.wantedAt) / 1000.0, 1)), ix + 20.0F, at, 13.0F, AiLook.muted(), iw - 20.0F);
             at += 30.0F;
         } else if (far) {
             double planned = plannedLength(route);

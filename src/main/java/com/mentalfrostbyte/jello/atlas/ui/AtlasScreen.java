@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.Atlas;
@@ -232,7 +233,7 @@ public final class AtlasScreen extends Screen {
     }
 
     static String meters(double distance) {
-        return distance >= 1000 ? String.format(java.util.Locale.ROOT, "%.1f km", distance / 1000) : Math.round(distance) + " m";
+        return distance >= 1000 ? JelloNumbers.decimal(distance / 1000, 1) + " km" : Math.round(distance) + " m";
     }
 
     static String clock(double seconds) {

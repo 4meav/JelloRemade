@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
@@ -19,7 +20,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 
 /**
  * The "MiniMap 2" options card of the Hud board: shape, rotate, zoom and the five switches in one glass card on the
@@ -165,11 +165,11 @@ public final class AtlasHudPanelScreen extends Ui6Screen {
     }
 
     private static String format(float zoom) {
-        String text = String.format(Locale.ROOT, "%.2f", zoom);
+        String text = JelloNumbers.decimal(zoom, 2);
         while (text.endsWith("0")) {
             text = text.substring(0, text.length() - 1);
         }
-        return (text.endsWith(".") ? text + "0" : text) + "×";
+        return (Character.isDigit(text.charAt(text.length() - 1)) ? text : text + "0") + "×";
     }
 
     @Override

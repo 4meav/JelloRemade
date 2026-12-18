@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -54,7 +55,7 @@ public final class AiWords {
         }
 
         if (blocks >= 1000.0) {
-            return String.format(Locale.ROOT, "%.1f km", blocks / 1000.0);
+            return JelloNumbers.decimal(blocks / 1000.0, 1) + " km";
         }
 
         return Math.round(blocks) + " m";

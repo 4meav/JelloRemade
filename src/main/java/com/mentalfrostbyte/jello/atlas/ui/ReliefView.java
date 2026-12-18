@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
@@ -178,7 +179,7 @@ final class ReliefView extends View {
         p.gradientAcross(x + 29, boxY + 118, w - 59, 6, 0xFF000000, 0xFFFFFFFF);
 
         p.mid(JelloText.t("atlas.relief.exaggeration", "Height exaggeration"), x + 20, y + 221, 13, Style.ink(), Paint.Weight.LIGHT);
-        p.mid("×" + String.format(java.util.Locale.ROOT, "%.1f", settings.exaggeration), x + w - 21, y + 221, 13, Style.ink(),
+        p.mid("×" + JelloNumbers.decimal(settings.exaggeration, 1), x + w - 21, y + 221, 13, Style.ink(),
                 Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
         this.screen.widgets.slider(p, "exaggeration", x + 20, y + 238, w - 41, (settings.exaggeration - 0.5F) / 2.5F,
                 v -> settings.exaggeration = Math.round((0.5F + (float) v * 2.5F) * 10) / 10.0F);

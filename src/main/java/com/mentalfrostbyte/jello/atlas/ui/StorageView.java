@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.data.store.IoScheduler;
 import com.mentalfrostbyte.jello.atlas.data.store.StoreStats;
 import com.mentalfrostbyte.jello.atlas.data.store.WorldMaps;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -117,9 +118,9 @@ final class StorageView extends View {
     static String size(long bytes) {
         double mb = bytes / 1.0E6;
         if (mb >= 1000) {
-            return String.format(Locale.ROOT, "%.1f GB", mb / 1000);
+            return JelloNumbers.decimal(mb / 1000, 1) + " GB";
         }
-        return mb < 10 ? String.format(Locale.ROOT, "%.1f MB", mb) : Math.round(mb) + " MB";
+        return mb < 10 ? JelloNumbers.decimal(mb, 1) + " MB" : Math.round(mb) + " MB";
     }
 
     private static String dimensionName(String id) {
