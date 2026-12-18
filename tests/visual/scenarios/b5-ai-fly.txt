@@ -1,0 +1,65 @@
+# Jello AI flights in the queue (b5-ai-engine with b5-elytra's autopilot): Go to's "Fly there" as a Jello AI job.
+# 1 a short walk, then a flight queued behind it that takes off from where the walk ends (pause is refused mid-air);
+# 2 a flight that walks to a high take-off spot first; 3 .ai stop mid-flight ends the flight too.
+# Same world as b5-elytra.txt (seed 20261217): elytra worn, 64 rockets, resistance so a stopped flight can't kill.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-fly.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 0 ready
+ai engine status
+# 1. A walk, then a queued flight 400 blocks east
+log step 1 walk then queued flight
+ai engine exec goto ~6 ~ ~0
+ai engine fly ~400 ~ ~0 queue
+ai engine exec queue list
+sleep-real 2000
+ai engine status
+frames 2
+capture fly_01_walk
+sleep-real 7000
+ai engine status
+frames 2
+capture fly_02_flying
+ai engine exec pause
+sleep-real 500
+ai engine status
+sleep-real 25000
+ai engine status
+frames 2
+capture fly_03_landed
+# 2. High spot first, 300 blocks back west
+log step 2 high spot first
+ai engine fly ~-300 ~ ~0 high
+sleep-real 2000
+ai engine status
+frames 2
+capture fly_04_to_spot
+sleep-real 10000
+ai engine status
+frames 2
+capture fly_05_flying
+# 3. Stop mid-flight
+log step 3 stop mid-flight
+ai engine exec stop
+sleep-real 3000
+ai engine status
+frames 2
+capture fly_06_stopped
+sleep-real 12000
+ai engine status
+log step end
+quit

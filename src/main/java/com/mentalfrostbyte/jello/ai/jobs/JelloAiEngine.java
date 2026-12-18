@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.EngineCard;
 import com.mentalfrostbyte.jello.ai.api.Estimate;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
@@ -276,7 +277,8 @@ public final class JelloAiEngine implements JelloAi {
                 this.settings.neverBreakTool() ? this.settings.toolFloor() : 0, this.settings.hostileRange());
         Verdict verdict = this.monitor.tick(senses, this.settings);
         // A guide line only ends on death or a dimension change: the player walks it.
-        if (!verdict.none() && (!this.guide || verdict.kind() == Verdict.Kind.CANCEL) && this.onVerdict(verdict, player)) {
+        boolean onlyCancel = this.guide || job.ownSafety();
+        if (!verdict.none() && (!onlyCancel || verdict.kind() == Verdict.Kind.CANCEL) && this.onVerdict(verdict, player)) {
             return;
         }
         Job.Tick tick = job.tick();
@@ -291,6 +293,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             case DONE -> this.finish(JobRecord.Outcome.DONE, tick.reason(), true);
             case FAILED -> this.finish(JobRecord.Outcome.FAILED, tick.reason(), true);
+            case STOPPED -> this.finish(JobRecord.Outcome.STOPPED, tick.reason(), false);
             case STUCK -> {
                 job.pause();
                 Trip trip = job.trip();
@@ -489,6 +492,7 @@ public final class JelloAiEngine implements JelloAi {
             case ALLOWED, AGAINST_RULES -> new StartResult(StartResult.Outcome.STARTED, 0, null, null);
             case ASK, WARN -> StartResult.needsAnswer(permission.value());
             case GUIDE_ONLY -> spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
+                    && !(spec instanceof JobSpec.Fly)
                     ? new StartResult(StartResult.Outcome.GUIDING, 0, null, null)
                     : StartResult.refused(permission.why() != null ? permission.why() : offHere());
             case OFF -> StartResult.refused(permission.why() != null ? permission.why() : offHere());
@@ -531,6 +535,15 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Stash s -> {
                 if (!s.place().dimension().equals(here)) {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+            }
+            case JobSpec.Fly f -> {
+                if (!f.dimension().equals(here)) {
+                    return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+                if (!ElytraFlight.get().ready()) {
+                    return Objects.requireNonNullElse(ElytraFlight.get().unavailableReason(),
+                            JelloText.t("ai.fly.notReady", "Can't fly there now"));
                 }
             }
             default -> {
@@ -581,6 +594,7 @@ public final class JelloAiEngine implements JelloAi {
                     m.branchLength(), m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules(), m.label()) : m);
             case JobSpec.Area a -> new DigJob(this, a);
             case JobSpec.Stash s -> new StashJob(this, s);
+            case JobSpec.Fly f -> new FlyJob(this, f);
         };
     }
 
@@ -679,6 +693,11 @@ public final class JelloAiEngine implements JelloAi {
         Job job = this.job;
         if (job == null || this.phase != AiStatus.Phase.RUNNING && this.phase != AiStatus.Phase.PLANNING
                 && this.phase != AiStatus.Phase.GUIDING) {
+            return;
+        }
+        if (!job.canPause()) {
+            this.message(JelloText.t("ai.fly.noPause", "Can't pause a flight: Stop ends it"));
+            this.refresh(true);
             return;
         }
         job.pause();
@@ -837,8 +856,9 @@ public final class JelloAiEngine implements JelloAi {
             if (message == null && this.phase == AiStatus.Phase.STUCK && this.stuck != null) {
                 message = this.stuck.reason();
             }
+            int eta = job.etaTicks();
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
-                    this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
+                    eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
                     this.stuck, null, this.againstRules, this.choices);
         }
@@ -893,6 +913,9 @@ public final class JelloAiEngine implements JelloAi {
     @Override
     public void preview(JobSpec spec) {
         this.cancelPreviewJob();
+        if (this.previewSpec instanceof JobSpec.Fly && !(spec instanceof JobSpec.Fly)) {
+            ElytraFlight.get().cancelPreview();
+        }
         this.previewSpec = spec;
         this.previewRoute = RouteView.NONE;
         if (this.available() && this.invalid(spec) == null) {
@@ -907,6 +930,21 @@ public final class JelloAiEngine implements JelloAi {
                 AreaPattern pattern = new AreaPattern(c1, c2, this.feet(), a.staircase(), a.order() == JobSpec.AreaOrder.COLUMNS);
                 this.previewRoute = RouteBuild.view(RouteView.State.READY, this.dimension(), this.feet(), List.of(), 0, null,
                         null, null, List.of(), pattern, List.of(), List.of(), null, 0, null, null);
+            } else if (spec instanceof JobSpec.Fly f) {
+                // The autopilot draws the flight; Jello AI the walk to a high take-off spot, when there is one.
+                ElytraFlight flight = ElytraFlight.get();
+                flight.preview(f.pos(), f.yKnown(), f.dimension(), f.label(), f.takeOff());
+                BlockPos spot = f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST ? flight.takeOffSpot(f.pos(), f.dimension()) : null;
+                if (spot != null) {
+                    boolean wasGuide = this.guide;
+                    this.guide = true;
+                    this.previewJob = this.create(new JobSpec.GoTo(spot, f.dimension(), true, f.label(),
+                            JobSpec.Precision.EXACT, 0, false, false));
+                    this.guide = wasGuide;
+                } else {
+                    this.previewRoute = RouteBuild.view(RouteView.State.READY, this.dimension(), this.feet(), List.of(), 0,
+                            null, null, null, List.of(), null, List.of(), List.of(), null, 0, null, null);
+                }
             }
         }
         RouteView view = this.previewRoute;
@@ -987,6 +1025,9 @@ public final class JelloAiEngine implements JelloAi {
     @Override
     public void cancelPreview() {
         this.cancelPreviewJob();
+        if (this.previewSpec instanceof JobSpec.Fly) {
+            ElytraFlight.get().cancelPreview();
+        }
         boolean had = this.previewSpec != null || this.previewRoute != RouteView.NONE;
         this.previewSpec = null;
         this.previewRoute = RouteView.NONE;
@@ -997,6 +1038,10 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public Estimate estimate(JobSpec spec) {
+        if (spec instanceof JobSpec.Fly) {
+            // ElytraFlight.estimate has the flight's numbers.
+            return Estimate.UNKNOWN;
+        }
         if (spec.equals(this.previewSpec) && this.previewRoute.state() == RouteView.State.READY) {
             RouteView r = this.previewRoute;
             int lava = 0;
