@@ -1,0 +1,55 @@
+# Jello AI's route on MiniMap 2 (b5-ai-ux), in Jello AI's look, for every Jello AI job: a walk and a mine at the face
+# (fake engine), Jello 6 then Jello 5; then on the real engine a mine walking to iron ore it knows, and a goto through
+# the pathing service, where the pathing line steps aside so the route is drawn once.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-minimap.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable MiniMap
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 6000
+run 4000
+ai fake idle
+frames 10
+ai fake goto
+run 2000
+frames 4
+capture minimap_walk_j6
+ai fake idle
+frames 10
+ai fake mining
+run 2000
+frames 4
+capture minimap_mine_j6
+ui6 style 5
+run 1000
+frames 4
+capture minimap_mine_j5
+ui6 style 6
+ai fake idle
+frames 10
+ai real
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_pickaxe
+cmd /item replace entity @s hotbar.4 with minecraft:cooked_beef 32
+cmd /fill ~14 ~-2 ~8 ~15 ~-1 ~9 minecraft:iron_ore
+cmd /fill ~-12 ~-2 ~12 ~-11 ~-1 ~13 minecraft:iron_ore
+sleep-real 1500
+ai engine exec mine iron 4 nearest
+sleep-real 6000
+ai engine status
+frames 4
+capture minimap_mine_real_j6
+ai engine exec stop
+sleep-real 1000
+ai engine goto ~60 ~ ~-40
+sleep-real 3000
+frames 4
+capture minimap_service_j6
+quit

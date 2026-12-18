@@ -270,6 +270,7 @@ public final class AiWords {
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
                     : status.job() instanceof JobSpec.Fly && ElytraFlight.get().flying() ? t("ai.phase.flying", "Flying")
+                    : swimming() ? t("ai.phase.swimming", "Swimming")
                     : t("ai.phase.walking", "Walking");
             case PAUSED -> t("ai.phase.paused", "Paused");
             case SAFETY_STOP -> t("ai.phase.safety", "Safety stop");
@@ -277,6 +278,12 @@ public final class AiWords {
             case GUIDING -> t("ai.phase.guiding", "Guiding");
             case DONE -> t("ai.phase.done", "Done");
         };
+    }
+
+    /** In the water on the way: the HUD card says "Swimming across" then, so the Hub and the Atlas say so too. */
+    private static boolean swimming() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc != null && mc.player != null && mc.player.isInWater();
     }
 
     public static AiKit.Chip phaseChip(AiStatus.Phase phase) {
@@ -294,7 +301,7 @@ public final class AiWords {
     public static String safetyTitle(AiStatus.SafetyStop.Reason reason) {
         return switch (reason) {
             case LAVA -> t("ai.safety.lava", "Lava ahead");
-            case WATER -> t("ai.safety.water", "Water ahead");
+            case WATER -> t("ai.safety.air", "Out of air"); // a WATER stop only ever means the air ran out
             case LOW_HEALTH -> t("ai.safety.health", "Low health");
             case HOSTILE -> t("ai.safety.hostile", "A hostile mob is close");
             case CREEPER -> t("ai.safety.creeper", "A creeper is close");
@@ -316,6 +323,9 @@ public final class AiWords {
         };
         String at = stop.at() != null ? " " + t("ai.safety.at", "at {0}", "*" + coords(stop.at()) + "*") : "";
         String safe = t("ai.safety.safe", "You and your items are safe.");
+        if (stop.reason() == AiStatus.SafetyStop.Reason.WATER) { // out of air, so not "stopped before" anything
+            return t("ai.safety.air_body", "Jello stopped to swim up for air{0}.", at) + " " + safe;
+        }
         if (what != null) {
             return t("ai.safety.before", "Jello stopped before {0}{1}.", what, at) + " " + safe;
         }

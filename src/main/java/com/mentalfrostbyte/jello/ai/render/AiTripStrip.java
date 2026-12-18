@@ -507,6 +507,8 @@ public final class AiTripStrip {
         String tail;
         if (v.note() != FlightView.Note.NONE && !landingNow(v)) {
             tail = " · " + noteWords(v);
+        } else if (v.note() == FlightView.Note.STOPPED) { // stopped mid-air: down on dry land first, then it lets go
+            tail = " · " + t("ai.trip.stopped", "you stopped the flight");
         } else if (v.phase() == FlightView.Phase.CRUISE && FlightView.known(v.cruiseY())) {
             tail = FlightView.known(v.highestAhead())
                     ? " · " + t("ai.trip.cruise", "Y {0}, {1} over the highest ground", v.cruiseY(), v.cruiseY() - v.highestAhead())
@@ -569,7 +571,7 @@ public final class AiTripStrip {
 
     private static boolean landingNow(FlightView v) {
         return v.note() == FlightView.Note.ELYTRA_LOW || v.note() == FlightView.Note.NO_PROGRESS
-                || v.note() == FlightView.Note.LANDING_SHORT;
+                || v.note() == FlightView.Note.LANDING_SHORT || v.note() == FlightView.Note.STOPPED;
     }
 
     /** To where it lands; while landing now, to the target (the trip cut short), as the flight card shows it. */

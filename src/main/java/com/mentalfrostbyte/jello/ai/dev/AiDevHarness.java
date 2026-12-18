@@ -56,7 +56,7 @@ public final class AiDevHarness {
             case "preview" -> engine0(mc).previewMode = a.length > 1 ? a[1] : "";
             case "elytra" -> {
                 if (a.length > 1 && a[1].equals("flying")) { // the Trip strip's flight (r2-t1): Home 1,240 m, cruising
-                    flying(mc);
+                    flying(mc, a.length > 2 && a[2].equals("stopped")); // "stopped": stopped mid-air, landing first
                 } else if (a.length > 2 && a[1].equals("ended")) { // a flight from Jello AI ended: landed | stopped | failed
                     var outcome = com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.valueOf(a[2].toUpperCase(java.util.Locale.ROOT));
                     String line = switch (outcome) {
@@ -266,7 +266,7 @@ public final class AiDevHarness {
      * A stand-in autopilot that is flying (for the Trip strip, r2-t1): Home 1,240 m ahead on the player's heading, 0:41
      * left, cruising at Y 186 over ground at most 134, two rough rocket points ahead. {@code ai elytra on} puts the real one back.
      */
-    private static void flying(Minecraft mc) {
+    private static void flying(Minecraft mc, boolean stopped) {
         if (realFlight == null) {
             realFlight = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
         }
@@ -283,8 +283,9 @@ public final class AiDevHarness {
             ground.add(80 + (int) Math.round(22.0 * Math.sin(i / 6.0) + 14.0 * Math.sin(i / 2.3) + (i > 40 && i < 52 ? 30.0 : 0.0)));
         }
 
-        var view = new com.mentalfrostbyte.jello.ai.api.FlightView(com.mentalfrostbyte.jello.ai.api.FlightView.Phase.CRUISE,
-                com.mentalfrostbyte.jello.ai.api.FlightView.Note.NONE, tx, tz, "Home", null,
+        var view = new com.mentalfrostbyte.jello.ai.api.FlightView(stopped ? com.mentalfrostbyte.jello.ai.api.FlightView.Phase.LAND
+                : com.mentalfrostbyte.jello.ai.api.FlightView.Phase.CRUISE, stopped ? com.mentalfrostbyte.jello.ai.api.FlightView.Note.STOPPED
+                : com.mentalfrostbyte.jello.ai.api.FlightView.Note.NONE, tx, tz, "Home", null,
                 new com.mentalfrostbyte.jello.ai.api.FlightView.Course(com.mentalfrostbyte.jello.ai.api.FlightView.Course.Shape.STRAIGHT, tx, tz,
                         0.0, 0.0, 0.0), 186, 134, 300,
                 new com.mentalfrostbyte.jello.ai.api.FlightView.Profile(x, z, dx, dz, 8, ground), 1240.0, 41, 23, 4, 2, 312, 41,

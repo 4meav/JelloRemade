@@ -52,6 +52,9 @@ cmd /tp @s ~ ~ ~ -120 -8
 ai elytra flying
 frames 30
 capture trip_fly
+ai elytra flying stopped
+frames 20
+capture trip_fly_stopped
 ai elytra on
 ai trip off
 cmd /bossbar add jello:raid "Raid"
