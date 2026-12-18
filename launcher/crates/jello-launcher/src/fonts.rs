@@ -87,6 +87,11 @@ pub fn page(p: &Pack) -> String {
     format!("https://github.com/google/fonts/tree/{COMMIT}/ofl/{}", p.dir)
 }
 
+/// What the credits show for [`page`]: the full pinned URL does not fit the row.
+pub fn page_label(p: &Pack) -> String {
+    format!("google/fonts · ofl/{}", p.dir)
+}
+
 /// Where the file comes from: `base` (`JELLO_FONT_BASE_URL`) or google/fonts at [`COMMIT`], then `<dir>/<file>` with
 /// the brackets escaped.
 fn url(p: &Pack, base: Option<&str>) -> String {
@@ -376,6 +381,7 @@ mod tests {
         assert_eq!(url(&PACKS[2], Some("http://127.0.0.1:8123/")), "http://127.0.0.1:8123/notosansjp/NotoSansJP%5Bwght%5D.ttf");
         assert_eq!(url(&PACKS[2], Some("http://127.0.0.1:8123/fonts")), "http://127.0.0.1:8123/fonts/notosansjp/NotoSansJP%5Bwght%5D.ttf");
         assert_eq!(page(&PACKS[1]), "https://github.com/google/fonts/tree/f8656d9819bfc7754f09a597410c58825a5efcfc/ofl/notosanssc");
+        assert_eq!(page_label(&PACKS[0]), "google/fonts · ofl/inter");
     }
 
     #[test]

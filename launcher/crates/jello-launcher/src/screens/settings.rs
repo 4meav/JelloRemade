@@ -620,10 +620,12 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
     dim(ui, 0.4);
     let sz = ui.size();
     let mods = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| a.mods.clone()).unwrap_or_default();
-    // (name, licence, page)
-    let mut rows: Vec<(String, String, Option<String>)> =
-        mods.iter().map(|m| (format!("{} {}", m.title, m.version), m.license.clone().unwrap_or_default().replace("LicenseRef-", ""), m.page.clone())).collect();
-    rows.extend(crate::fonts::PACKS.iter().map(|p| (p.name.to_string(), "OFL-1.1".to_string(), Some(crate::fonts::page(p)))));
+    // (name, licence, page and what the row shows for it)
+    let mut rows: Vec<(String, String, Option<(String, String)>)> = mods
+        .iter()
+        .map(|m| (format!("{} {}", m.title, m.version), m.license.clone().unwrap_or_default().replace("LicenseRef-", ""), m.page.clone().map(|p| (p.clone(), p))))
+        .collect();
+    rows.extend(crate::fonts::PACKS.iter().map(|p| (p.name.to_string(), "OFL-1.1".to_string(), Some((crate::fonts::page(p), crate::fonts::page_label(p))))));
     let w = 560.0;
     let row_h = 46.0;
     let empty = t!("settings.addons.empty");
@@ -670,10 +672,10 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
                 }
                 ui.text(Rect::new(rr.x, rr.y + 5.0, iw * 0.6, 20.0), name, &TextStyle::new(14.5, Color::WHITE).weight(600).ellipsis());
                 ui.text(Rect::new(rr.x + iw * 0.6, rr.y + 5.0, iw * 0.4, 20.0), lic, &TextStyle::new(12.5, Color::white(0.8)).align(Align::Right).ellipsis());
-                if let Some(p) = page {
+                if let Some((p, label)) = page {
                     let lr = Rect::new(rr.x, rr.y + 25.0, iw, 17.0);
                     let resp = ui.interact(Id::new("addons.page").with(i), lr);
-                    ui.text(lr, p, &TextStyle::new(12.5, Color::hex(if resp.hovered { 0xd4e8ff } else { 0xa9d2ff })).ellipsis());
+                    ui.text(lr, label, &TextStyle::new(12.5, Color::hex(if resp.hovered { 0xd4e8ff } else { 0xa9d2ff })).ellipsis());
                     if resp.clicked {
                         open = Some(p.clone());
                     }
