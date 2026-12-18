@@ -15,10 +15,6 @@ import java.net.Proxy;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
-import java.nio.charset.StandardCharsets;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 
 /**
  * The Test button: connects to the proxy and runs its handshake, then reads the exit IP through it. It contacts the proxy
@@ -39,8 +35,6 @@ public final class ProxyTester {
     static final int READ_TIMEOUT_MS = (int) ProxyTunnelHandler.HANDSHAKE_TIMEOUT_MS;
     /** Where SOCKS4 and HTTP probes ask to go: the proxy's own machine. */
     static final InetSocketAddress PROBE_TARGET = new InetSocketAddress(InetAddress.getLoopbackAddress(), 443);
-    /** The longest answer the exit-IP service may give. */
-    static final int MAX_EXIT_IP_REPLY = 8 * 1024;
 
     /** Where Test reads the exit IP, through the proxy. */
     record ExitIpService(String host, int port, boolean tls) {
@@ -67,10 +61,9 @@ public final class ProxyTester {
         }
         InetSocketAddress proxy;
         try {
-            proxy = new InetSocketAddress(InetAddress.getByName(entry.host()), entry.port());
-        } catch (UnknownHostException e) {
-            return failed(at, new ProxyException(ProxyFailure.PROXY_UNKNOWN_HOST, entry.label(), entry.type(),
-                    JelloText.t("proxy.detail.unknownProxyHost", "{0} isn't a known address", entry.host()), e));
+            proxy = proxyAddress(entry);
+        } catch (ProxyException e) {
+            return failed(at, e);
         }
         boolean probeOnly = entry.type() == ProxyType.SOCKS5;
         ProxyHandshake handshake = ProxyHandshake.of(entry, password, ProxyHandshake.Target.of(PROBE_TARGET), probeOnly);
@@ -115,52 +108,31 @@ public final class ProxyTester {
      * @throws IOException    the service didn't answer with an address
      */
     static String exitIp(ProxyEntry entry, @Nullable String password, InetSocketAddress proxy, ExitIpService service) throws IOException {
-        ProxyHandshake handshake = ProxyHandshake.of(entry, password,
-                ProxyHandshake.Target.of(InetSocketAddress.createUnresolved(service.host(), service.port())), false);
-        try (Socket tunnel = new Socket(Proxy.NO_PROXY)) {
-            tunnel.connect(proxy, CONNECT_TIMEOUT_MS);
-            tunnel.setSoTimeout(READ_TIMEOUT_MS);
-            run(entry, handshake, tunnel);
-            Socket socket = tunnel;
-            if (service.tls()) {
-                SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(tunnel, service.host(), service.port(), true);
-                SSLParameters params = tls.getSSLParameters();
-                params.setEndpointIdentificationAlgorithm("HTTPS");
-                tls.setSSLParameters(params);
-                tls.startHandshake();
-                socket = tls;
-            }
-            OutputStream out = socket.getOutputStream();
-            out.write(("GET / HTTP/1.0\r\nHost: " + service.host() + "\r\nUser-Agent: Jello\r\nAccept: text/plain\r\n\r\n")
-                    .getBytes(StandardCharsets.US_ASCII));
-            out.flush();
-            return parseExitIp(readAll(socket.getInputStream()));
-        }
+        ProxyHttp.Response reply = ProxyHttp.exchange(entry, password, proxy, service.host(), service.port(), service.tls(),
+                "GET", "/", java.util.List.of("User-Agent: Jello", "Accept: text/plain"), null);
+        return parseExitIp(reply);
     }
 
     /** The address in an exit-IP service's answer: status 200 and a body that is only an IP address. */
-    static String parseExitIp(byte[] reply) throws IOException {
-        String text = new String(reply, StandardCharsets.ISO_8859_1);
-        int head = text.indexOf("\r\n\r\n");
-        if (head < 0 || !text.startsWith("HTTP/1.") || text.length() < 12 || !text.startsWith(" 200", 8)) {
-            throw new IOException("not a 200 answer");
+    static String parseExitIp(ProxyHttp.Response reply) throws IOException {
+        if (reply.status() != 200) {
+            throw new IOException("status " + reply.status());
         }
-        String body = text.substring(head + 4).trim();
-        InetAddress address = ProxyHandshake.Target.literal(body);
-        if (address == null) {
+        String body = reply.text().trim();
+        if (ProxyHandshake.Target.literal(body) == null) {
             throw new IOException("the answer isn't an address");
         }
         return body;
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
-        byte[] buf = new byte[MAX_EXIT_IP_REPLY];
-        int len = 0;
-        int n;
-        while (len < buf.length && (n = in.read(buf, len, buf.length - len)) >= 0) {
-            len += n;
+    /** The proxy's own address; its name is looked up here, since this PC has to reach it. */
+    static InetSocketAddress proxyAddress(ProxyEntry entry) throws ProxyException {
+        try {
+            return new InetSocketAddress(InetAddress.getByName(entry.host()), entry.port());
+        } catch (UnknownHostException e) {
+            throw new ProxyException(ProxyFailure.PROXY_UNKNOWN_HOST, entry.label(), entry.type(),
+                    JelloText.t("proxy.detail.unknownProxyHost", "{0} isn't a known address", entry.host()), e);
         }
-        return java.util.Arrays.copyOf(buf, len);
     }
 
     /** Runs the handshake on a connected socket until it's done; throws the proxy's reason when it fails. */

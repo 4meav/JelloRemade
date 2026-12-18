@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.proxy",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ClientHandshakeProxyMixin",
 		"ConnectScreenThreadProxyMixin",
 		"ConnectionProxyMixin",
 		"ServerNameResolverAccessor",

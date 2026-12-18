@@ -5,12 +5,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -116,7 +113,7 @@ class ProxyTesterTest {
     @Test
     void socks5ReadsTheExitIpThroughTheProxyByName() throws Exception {
         try (FakeProxy proxy = new FakeProxy(FakeProxy.Mode.SOCKS5).login("player", "s3cret");
-             FakeIpService service = new FakeIpService("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n203.0.113.24")) {
+             FakeHttpServer service = new FakeHttpServer("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n203.0.113.24")) {
             ProxyTester.exitIpService = new ProxyTester.ExitIpService("localhost", service.port(), false);
             ProxyEntry.TestResult r = ProxyTester.test(proxy.entry(ProxyType.SOCKS5, "player", true), "s3cret");
             assertTrue(r.ok(), String.valueOf(r.detail()));
@@ -125,15 +122,15 @@ class ProxyTesterTest {
             assertEquals("localhost", proxy.requestedHost, "the proxy gets the service's name, not an address looked up here");
             assertEquals(3, proxy.requestedType);
             assertEquals(1, proxy.requests.get(), "one connect: the lookup's, never a game server");
-            assertTrue(service.request.startsWith("GET / HTTP/1.0\r\n"), service.request);
-            assertTrue(service.request.contains("\r\nHost: localhost\r\n"), service.request);
+            assertTrue(service.head.startsWith("GET / HTTP/1.1\r\n"), service.head);
+            assertTrue(service.head.contains("\r\nHost: localhost:" + service.port() + "\r\n"), service.head);
         }
     }
 
     @Test
     void httpReadsTheExitIp() throws Exception {
         try (FakeProxy proxy = new FakeProxy(FakeProxy.Mode.HTTP).login("player", "s3cret");
-             FakeIpService service = new FakeIpService("HTTP/1.0 200 OK\r\n\r\n2001:db8::24\n")) {
+             FakeHttpServer service = new FakeHttpServer("HTTP/1.0 200 OK\r\n\r\n2001:db8::24\n")) {
             ProxyTester.exitIpService = new ProxyTester.ExitIpService("localhost", service.port(), false);
             ProxyEntry.TestResult r = ProxyTester.test(proxy.entry(ProxyType.HTTP, "player", true), "s3cret");
             assertTrue(r.ok());
@@ -157,7 +154,7 @@ class ProxyTesterTest {
     @Test
     void aStrangeAnswerLeavesTheExitIpUnknown() throws Exception {
         try (FakeProxy proxy = new FakeProxy(FakeProxy.Mode.SOCKS5);
-             FakeIpService service = new FakeIpService("HTTP/1.1 200 OK\r\n\r\n<html>hello</html>")) {
+             FakeHttpServer service = new FakeHttpServer("HTTP/1.1 200 OK\r\n\r\n<html>hello</html>")) {
             ProxyTester.exitIpService = new ProxyTester.ExitIpService("localhost", service.port(), false);
             ProxyEntry.TestResult r = ProxyTester.test(proxy.entry(ProxyType.SOCKS5, "", true), null);
             assertTrue(r.ok());
@@ -168,53 +165,16 @@ class ProxyTesterTest {
 
     @Test
     void parseExitIp() throws Exception {
-        assertEquals("203.0.113.24", ProxyTester.parseExitIp(bytes("HTTP/1.1 200 OK\r\nA: b\r\n\r\n 203.0.113.24 \r\n")));
-        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(bytes("HTTP/1.1 404 Not Found\r\n\r\n203.0.113.24")));
-        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(bytes("HTTP/1.1 200 OK\r\n\r\nexample.com")));
-        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(bytes("203.0.113.24")));
-        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(bytes("")));
+        assertEquals("203.0.113.24", ProxyTester.parseExitIp(http("HTTP/1.1 200 OK\r\nA: b\r\n\r\n 203.0.113.24 \r\n")));
+        assertEquals("203.0.113.24", ProxyTester.parseExitIp(http("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\n203.0.\r\n7\r\n113.24\n\r\n0\r\n\r\n")));
+        assertEquals("203.0.113.24", ProxyTester.parseExitIp(http("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\n203.0.113.24garbage")));
+        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(http("HTTP/1.1 404 Not Found\r\n\r\n203.0.113.24")));
+        assertThrows(IOException.class, () -> ProxyTester.parseExitIp(http("HTTP/1.1 200 OK\r\n\r\nexample.com")));
+        assertThrows(IOException.class, () -> http("203.0.113.24"));
+        assertThrows(IOException.class, () -> http(""));
     }
 
-    private static byte[] bytes(String s) {
-        return s.getBytes(StandardCharsets.ISO_8859_1);
-    }
-
-    /** One-shot plain-HTTP stand-in for the exit-IP service, on 127.0.0.1. */
-    private static final class FakeIpService implements AutoCloseable {
-        private final ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
-        final AtomicInteger served = new AtomicInteger();
-        volatile String request = "";
-
-        FakeIpService(String reply) throws IOException {
-            Thread t = new Thread(() -> {
-                try (Socket client = this.server.accept()) {
-                    InputStream in = client.getInputStream();
-                    StringBuilder head = new StringBuilder();
-                    int c;
-                    while ((c = in.read()) >= 0) {
-                        head.append((char) c);
-                        if (head.toString().endsWith("\r\n\r\n")) {
-                            break;
-                        }
-                    }
-                    this.request = head.toString();
-                    client.getOutputStream().write(reply.getBytes(StandardCharsets.ISO_8859_1));
-                    this.served.incrementAndGet();
-                } catch (IOException ignored) {
-                    // closed by the test
-                }
-            }, "fake-ip-service");
-            t.setDaemon(true);
-            t.start();
-        }
-
-        int port() {
-            return this.server.getLocalPort();
-        }
-
-        @Override
-        public void close() throws IOException {
-            this.server.close();
-        }
+    private static ProxyHttp.Response http(String reply) throws IOException {
+        return ProxyHttp.parse(reply.getBytes(StandardCharsets.ISO_8859_1));
     }
 }

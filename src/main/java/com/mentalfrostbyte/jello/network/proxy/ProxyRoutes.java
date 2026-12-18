@@ -9,14 +9,18 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.AddressCheck;
 import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.Connection;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -41,6 +45,8 @@ public final class ProxyRoutes {
     private static volatile @Nullable ProxyRoute current;
     /** The last join that failed because of its proxy, for the failure screen. */
     private static volatile @Nullable ProxyException lastFailure;
+    /** The route each game connection went through, for the Mojang session join during its login. */
+    private static final Map<Connection, ProxyRoute> BY_CONNECTION = Collections.synchronizedMap(new WeakHashMap<>());
 
     private ProxyRoutes() {
     }
@@ -262,6 +268,16 @@ public final class ProxyRoutes {
     /** The last join that failed because of its proxy, or null. Cleared when the next join starts. */
     public static @Nullable ProxyException lastFailure() {
         return lastFailure;
+    }
+
+    /** {@code connection} goes through {@code route}; its login's session join goes the same way. */
+    public static void bind(Connection connection, ProxyRoute route) {
+        BY_CONNECTION.put(connection, route);
+    }
+
+    /** The route {@code connection} went through, or null when it is direct. */
+    public static @Nullable ProxyRoute of(Connection connection) {
+        return BY_CONNECTION.get(connection);
     }
 
     /** A join failed (or a new one started, with null). */

@@ -37,6 +37,7 @@ public abstract class ConnectionProxyMixin {
         if (route == null) {
             return original.call(address, group, connection);
         }
+        ProxyRoutes.bind(connection, route);
         return ProxyConnector.connect(route, address, proxy -> original.call(proxy, group, connection));
     }
 
