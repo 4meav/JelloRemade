@@ -328,7 +328,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let (x, mut y) = (card.x + 36.0, card.y + 36.0);
         ui.image_fit(logo, Rect::new(card.x + (cw - logo_w) * 0.5, y, logo_w, logo_h));
         y += logo_h + 4.0 + 14.0;
-        ui.text(Rect::new(x, y, inner, 32.0), title, &TextStyle::new(26.0, WHITE).weight(600).align(Align::Center));
+        // centred, so the title may use the card's padding too when a language needs it
+        ui.text(Rect::new(card.x + 20.0, y, cw - 40.0, 32.0), title, &TextStyle::new(26.0, WHITE).weight(600).align(Align::Center));
         y += 32.0 + 14.0;
         if matches!(stage, Stage::Failed(_)) {
             let r = Rect::new(x, y, inner, body_h);
