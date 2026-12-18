@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod version_menu;
 pub mod orbit_server;
 pub mod home;
+pub mod language;
 pub mod launching;
 pub mod logs;
 pub mod settings;

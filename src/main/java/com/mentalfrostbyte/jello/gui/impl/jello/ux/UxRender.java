@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
 import org.slf4j.Logger;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Lane UX's only seam to the render lane's services (blur, item drawing, UI sounds, fonts) plus the shapes every UX
@@ -194,7 +195,7 @@ public final class UxRender {
             if (mc.getSoundManager().getSoundEvent(id) == null) {
                 return;
             }
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id), 1.0F, 0.6F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvent.createVariableRangeEvent(id), 1.0F, 0.6F));
         } catch (RuntimeException e) {
             LOGGER.debug("UX: sound {} failed", name, e);
         }

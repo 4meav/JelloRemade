@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.module.impl.player.qol.InventorySearch;
 import com.mentalfrostbyte.jello.module.impl.player.qol.LockSlots;
 import com.mentalfrostbyte.jello.module.impl.player.qol.ScrollableTooltips;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -29,7 +30,8 @@ import java.util.Locale;
 
 /**
  * InventorySearch (box, dimming), LockSlots (lock key, padlocks) and ScrollableTooltips (reset on a new item) in
- * every container screen. The search box is skipped in the creative inventory, which has its own.
+ * every container screen. The search box is skipped in the creative inventory, which has its own. In 26.4.1 the slots
+ * are widgets drawn at screen positions, outside the panel's translation, so the slot marks add the panel's corner.
  */
 @Mixin(AbstractContainerScreen.class)
 abstract class AbstractContainerScreenMixin extends Screen {
@@ -40,7 +42,7 @@ abstract class AbstractContainerScreenMixin extends Screen {
     @Shadow
     protected int imageWidth;
     @Shadow
-    protected @Nullable Slot hoveredSlot;
+    protected abstract @Nullable SlotWidget getHoveredSlot();
     @Shadow
     @Final
     protected AbstractContainerMenu menu;
@@ -84,7 +86,7 @@ abstract class AbstractContainerScreenMixin extends Screen {
         }
 
         LockSlots locks = LockSlots.active();
-        if (locks != null && locks.onScreenKey(event, this.hoveredSlot)) {
+        if (locks != null && locks.onScreenKey(event, this.sigmaPvpQol$hovered())) {
             cir.setReturnValue(true);
         }
     }
@@ -98,14 +100,21 @@ abstract class AbstractContainerScreenMixin extends Screen {
     }
 
     @Inject(method = "extractSlots", at = @At("TAIL"))
-    private void sigmaPvpQol$dimAndLock(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void sigmaPvpQol$dimAndLock(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        ScrollableTooltips tooltips = ScrollableTooltips.active();
+        if (tooltips != null) {
+            // Resets the scroll on a new item (26.3 did this where the tooltip was drawn; slot widgets draw it now).
+            Slot hovered = this.sigmaPvpQol$hovered();
+            tooltips.hover(hovered != null && hovered.hasItem() ? hovered : null);
+        }
+
         EditBox box = this.sigmaPvpQol$search;
         if (box != null) {
             // Follows the screen (the recipe book moves it after init) and the module's state.
             box.setX(this.leftPos + this.imageWidth - 100);
             box.setY(this.topPos - 16);
-            box.visible = InventorySearch.active() != null;
-            if (!box.visible) {
+            box.setVisible(InventorySearch.active() != null);
+            if (!box.isVisible()) {
                 box = null;
             }
         }
@@ -116,6 +125,8 @@ abstract class AbstractContainerScreenMixin extends Screen {
         }
 
         graphics.nextStratum();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.leftPos, this.topPos);
         for (Slot slot : this.menu.slots) {
             if (!slot.isActive()) {
                 continue;
@@ -128,13 +139,12 @@ abstract class AbstractContainerScreenMixin extends Screen {
                 LockSlots.drawLock(graphics, slot.x, slot.y);
             }
         }
+        graphics.pose().popMatrix();
     }
 
-    @Inject(method = "extractTooltip", at = @At("HEAD"))
-    private void sigmaPvpQol$tooltipHover(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        ScrollableTooltips module = ScrollableTooltips.active();
-        if (module != null) {
-            module.hover(this.hoveredSlot != null && this.hoveredSlot.hasItem() ? this.hoveredSlot : null);
-        }
+    @Unique
+    private @Nullable Slot sigmaPvpQol$hovered() {
+        SlotWidget widget = this.getHoveredSlot();
+        return widget == null ? null : widget.slot();
     }
 }

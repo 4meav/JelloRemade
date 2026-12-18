@@ -29,6 +29,7 @@ import com.mentalfrostbyte.jello.gui.host.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * The Spotlight, the client's one search (` by default; old "Spotlight" and "Command Palette" binds open it too).
@@ -280,7 +281,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     private static void installCrosshairHook() {
         if (!crosshairHook) {
             crosshairHook = true;
-            HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, crosshair -> (graphics, deltaTracker) -> {
+            HudCompat.replaceElement(VanillaHudElements.CROSSHAIR, crosshair -> (graphics, deltaTracker) -> {
                 if (!hidesCrosshair()) {
                     crosshair.extractRenderState(graphics, deltaTracker);
                 }

@@ -52,7 +52,7 @@ abstract class InventorySortScreenMixin extends Screen {
     }
 
     @Inject(method = "extractSlots", at = @At("TAIL"))
-    private void sigmaSort$follow(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void sigmaSort$follow(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         // the recipe book moves the panel after init
         if (this.sigmaSort$bar != null) {
             this.sigmaSort$bar.place(this.leftPos + this.imageWidth, this.topPos - sigmaSort$ABOVE);

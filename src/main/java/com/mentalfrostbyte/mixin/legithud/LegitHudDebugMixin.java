@@ -39,27 +39,38 @@ public abstract class LegitHudDebugMixin {
         original.call(entry, displayer, level, clientChunk, serverChunk);
     }
 
-    @Inject(method = "extractLines", at = @At("HEAD"), cancellable = true)
-    private void sigmaLegitHud$lines(GuiGraphicsExtractor graphics, List<String> lines, boolean left, int screenWidth, CallbackInfo ci) {
+    /** Draws the module's two columns where vanilla's groups would have been, before the charts. */
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;nextStratum()V", ordinal = 1))
+    private void sigmaLegitHud$columns(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         F3Customizer module = F3Customizer.active();
         if (module == null) {
+            F3Customizer.clearGathered();
             return;
         }
-        List<Component> column = module.column(!left, lines);
-        if (!left) {
-            DebugOverlayLines.setRightLineCount(column.size());
-        }
-        for (int i = 0; i < column.size(); i++) {
-            Component line = column.get(i);
-            if (line.getString().isEmpty()) {
-                continue;
+        int screenWidth = F3Customizer.gatheredWidth(graphics.guiWidth());
+        boolean drew = false;
+        for (boolean right : new boolean[] {false, true}) {
+            List<Component> column = module.column(right, F3Customizer.gathered(right));
+            if (right) {
+                DebugOverlayLines.setRightLineCount(column.size());
             }
-            int width = this.font.width(line);
-            int x = left ? 2 : screenWidth - 2 - width;
-            int y = 2 + 9 * i;
-            graphics.fill(x - 1, y - 1, x + width + 1, y + 9 - 1, 0x90505050);
-            graphics.text(this.font, line, x, y, 0xFFE0E0E0, false);
+            for (int i = 0; i < column.size(); i++) {
+                Component line = column.get(i);
+                if (line.getString().isEmpty()) {
+                    continue;
+                }
+                int width = this.font.width(line);
+                int x = right ? screenWidth - 2 - width : 2;
+                int y = 2 + 9 * i;
+                graphics.fill(x - 1, y - 1, x + width + 1, y + 9 - 1, 0x90505050);
+                graphics.text(this.font, line, x, y, 0xFFE0E0E0, false);
+                drew = true;
+            }
         }
-        ci.cancel();
+        if (drew) {
+            DebugOverlayLines.noteLines();
+        }
+        F3Customizer.clearGathered();
     }
 }
