@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * The party list (boards "Party list HUD": MainJ6, MainJ5, Rows, Sizes, Empty, LegitAsk): who is in the party, the leader's
@@ -81,7 +82,23 @@ public final class PartyHud implements HudColumn.Member {
         PartyHud element = new PartyHud();
         instance = element;
         HudRegistry.register(element);
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sigma", "party_hud"), element::extract);
+        HudCompat.addLast(Identifier.fromNamespaceAndPath("sigma", "party_hud"), element::extract);
+    }
+
+    /**
+     * Jello Orbit turned on or off ({@code BuiltInFeature.ORBIT}): the party list joins or leaves the HUD editor. Its
+     * place and size stay saved under its id.
+     */
+    public static void setAvailable(boolean available) {
+        PartyHud element = instance;
+        if (element == null) {
+            return;
+        }
+        if (available) {
+            HudRegistry.register(element);
+        } else {
+            HudRegistry.unregister(ID);
+        }
     }
 
     /** True while the list is on screen, so the compass strip can leave the party's heads out. */

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.studio;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder;
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
@@ -33,11 +34,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.mentalfrostbyte.compat.HudCompat;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * Where Jello Studio is entered: the save and open keys, the pause menu button, the instant replay's HUD, the Replays
  * screen (which Studio replaces) and the launcher's "Open in Studio" request. Either style; Jello Studio is part of the
  * client, so with no Jello mode running (No Addons) it stays out of the way.
+ * <p>
+ * The player can turn Studio off in Jello Settings ({@link BuiltInFeature#STUDIO}): then {@link #active()} is false, so the
+ * keys do nothing (they stay bound), the pause button, the buffer pill, the Spotlight entries and the welcome step go,
+ * the instant replay buffer is dropped, and the Replays screen is the old list again. Replays, projects and settings in
+ * {@code jello/studio} stay.
  */
 public final class StudioEntry {
 	private static @Nullable KeyMapping save;
@@ -47,9 +55,9 @@ public final class StudioEntry {
 	private StudioEntry() {
 	}
 
-	/** True in a Jello mode (Jello or Jello Legit). */
+	/** True in a Jello mode (Jello or Jello Legit) with Studio on. */
 	public static boolean active() {
-		return Client.getInstance().clientMode.isJello();
+		return Client.getInstance().clientMode.isJello() && BuiltInFeature.STUDIO.isEnabled();
 	}
 
 	public static void init() {
@@ -58,14 +66,21 @@ public final class StudioEntry {
 		open = new KeyMapping("key.sigma.studio_open", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category);
 		KeyMappingHelper.registerKeyMapping(save);
 		KeyMappingHelper.registerKeyMapping(open);
+		BuiltInFeature.STUDIO.addListener(on -> {
+			if (!on) {
+				// What is buffered is dropped; what was saved stays in jello/studio.
+				InstantReplay.clear();
+				BufferHud.dismiss();
+			}
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(StudioEntry::tick);
-		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "studio_buffer"),
+		HudCompat.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "studio_buffer"),
 				(graphics, deltaTracker) -> BufferHud.hud(graphics));
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
 			if (!active() || screen instanceof StudioScreen) {
 				return;
 			}
-			ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
+			ScreenCompat.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !BufferHud.click());
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
 				// under the Screenshots button
@@ -193,9 +208,9 @@ public final class StudioEntry {
 		}
 	}
 
-	/** The Studio library shows where the Replays screen used to. */
+	/** The Studio library shows where the Replays screen used to (the old list while Studio is off). */
 	public static Screen swap(Screen screen) {
-		if (screen instanceof ReplaysHolder) {
+		if (screen instanceof ReplaysHolder && BuiltInFeature.STUDIO.isEnabled()) {
 			return new LibraryScreen(Minecraft.getInstance().gui.screen());
 		}
 		return screen;

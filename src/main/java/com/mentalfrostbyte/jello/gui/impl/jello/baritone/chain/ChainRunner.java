@@ -66,6 +66,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Runs a chain: a Baritone job and the steps that follow it, in order. Gotos end on the pathing service's
@@ -592,7 +593,7 @@ public final class ChainRunner implements PathListener {
             case NOTIFY -> {
                 String message = step.target().isBlank() ? "Your chain is done" : step.target();
                 notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, this.name != null ? this.name : "Chain", message).pill(UxIcons.INFO, UxRender.ACCENT, 3200L));
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.2F));
+                mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING.value(), 1.2F));
                 this.complete(true, "Notified");
                 return null;
             }

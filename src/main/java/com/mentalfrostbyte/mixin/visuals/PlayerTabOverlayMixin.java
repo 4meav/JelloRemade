@@ -33,14 +33,14 @@ public abstract class PlayerTabOverlayMixin {
         return tab == null ? max : (long) tab.getNumberValueBySettingName("Tab size");
     }
 
-    @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 20))
+    @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 20))
     private int sigma$columnHeight(int rows) {
         BetterTab tab = BetterTab.active;
         return tab == null ? rows : Math.max(1, (int) tab.getNumberValueBySettingName("Column height"));
     }
 
     /** The ping column's width: room for "999" instead of the 13-pixel bars. */
-    @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 13))
+    @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 13))
     private int sigma$pingWidth(int width) {
         BetterTab tab = BetterTab.active;
         if (tab == null || !tab.getBooleanValueFromSettingName("Accurate latency")) {

@@ -236,19 +236,41 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoAnvil());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AnchorAura());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.BedAura());
+			// B5-ELYTRA begin (beta 5 elytra lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.elytra.ElytraAutopilot());
+			// B5-ELYTRA end
 			// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.ChargeMeter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.Captions());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.FlightHud());
 			// B5-HUD end
 			// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.DeathRecap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.TradeFinder());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.PlayerMenu());
 			// B5-SCREENS end
 			// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.b5chat.ChatTabs());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.b5chat.CoordGuard());
 			// B5-CHAT end
 			// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.b5.SkinLayers3D());
 			// B5-RENDER end
 			// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.QuickMove());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.GuiScale());
 			// B5-QOL end
 			// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.AutoLight());
 			// B5-WORLD end
 			// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AutoAccept());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.HoleGuard());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AutoShield());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.b5.AntiFireball());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.kits.Kits());
 			// B5-COMBAT end
 			// B5-EXTRA begin (beta 5 extra modules; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.EntityCulling());
@@ -604,16 +626,29 @@ public final class ModuleRegistry {
 		// (LegitAllowance). The other crystal modules are not in Jello Legit at all.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());
 		// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.ChargeMeter());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.Captions());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.FlightHud());
 		// B5-HUD end
 		// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.DeathRecap());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.TradeFinder());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.PlayerMenu());
 		// B5-SCREENS end
 		// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.b5chat.ChatTabs());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.b5chat.CoordGuard());
 		// B5-CHAT end
 		// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.b5.SkinLayers3D());
 		// B5-RENDER end
 		// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.QuickMove());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.GuiScale());
 		// B5-QOL end
 		// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());
 		// B5-WORLD end
 		// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-COMBAT end

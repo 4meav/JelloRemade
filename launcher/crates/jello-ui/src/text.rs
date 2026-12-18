@@ -33,7 +33,8 @@ pub struct TextStyle {
     pub wrap: bool,
     /// Clip with an ellipsis instead of overflowing (single line).
     pub ellipsis: bool,
-    /// Line height in logical px; defaults to `size * 1.33`.
+    /// Line height in logical px; defaults to `size * 1.33` (`size * 1.5` when the UI language is Chinese,
+    /// Japanese or Korean, whose glyphs fill the em box).
     pub line: Option<f32>,
 }
 
@@ -77,8 +78,8 @@ impl TextStyle {
         self.color = c;
         self
     }
-    pub(crate) fn line_height(&self) -> f32 {
-        self.line.unwrap_or((self.size * 1.33).round())
+    pub(crate) fn line_height(&self, cjk: bool) -> f32 {
+        self.line.unwrap_or((self.size * if cjk { 1.5 } else { 1.33 }).round())
     }
 }
 
@@ -97,6 +98,35 @@ pub struct TextSys {
     /// Name of the UI font actually loaded, for diagnostics.
     pub sans_name: String,
     pub mono_name: String,
+    /// The UI language's locale as the font system knows it ("en-US", "ja", "zh-CN", "ko").
+    locale: String,
+    /// Chinese, Japanese or Korean UI: taller default lines.
+    cjk: bool,
+    /// Which [`Cjk`] font sets were looked for (each is loaded once, the first time its script is drawn).
+    cjk_tried: [bool; 3],
+}
+
+/// The CJK font sets, loaded lazily (board L4): no CJK font is loaded until a CJK character is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cjk {
+    Japanese,
+    Chinese,
+    Korean,
+}
+
+impl Cjk {
+    fn index(self) -> usize {
+        self as usize
+    }
+    /// The set a UI locale wants for Han characters.
+    pub fn for_locale(locale: &str) -> Option<Cjk> {
+        match locale.split('-').next().unwrap_or("") {
+            "ja" => Some(Cjk::Japanese),
+            "zh" => Some(Cjk::Chinese),
+            "ko" => Some(Cjk::Korean),
+            _ => None,
+        }
+    }
 }
 
 impl TextSys {
@@ -116,9 +146,11 @@ impl TextSys {
                 .find(|f| f.families.iter().any(|(n, _)| n.contains(needle)) && (!mono || f.monospaced))
                 .map(|f| f.families[0].0.clone())
         };
-        let sans = ["Segoe UI Variable", "Segoe UI", "SF Pro", ".SF NS", "Helvetica Neue", "Inter", "Arial"]
-            .iter()
-            .find_map(|n| family_of(n, false))
+        let exact = |name: &str| db.faces().find(|f| f.families.iter().any(|(n, _)| n == name)).map(|f| f.families[0].0.clone());
+        // Linux: the usual desktop UI fonts, by exact name ("Noto Sans" must not pick "Noto Sans Mono")
+        let linux = if cfg!(any(windows, target_os = "macos")) { None } else { ["Noto Sans", "Inter", "Cantarell", "Ubuntu", "DejaVu Sans"].iter().find_map(|n| exact(n)) };
+        let sans = linux
+            .or_else(|| ["Segoe UI Variable", "Segoe UI", "SF Pro", ".SF NS", "Helvetica Neue", "Inter", "Arial"].iter().find_map(|n| family_of(n, false)))
             .unwrap_or_else(|| "Arial".into());
         let mono = ["Cascadia Mono", "Consolas", "SF Mono", "Menlo", "Courier New"]
             .iter()
@@ -127,7 +159,80 @@ impl TextSys {
         db.set_sans_serif_family(sans.clone());
         db.set_monospace_family(mono.clone());
         let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), db);
-        TextSys { font_system, swash: SwashCache::new(), cache: HashMap::new(), frame: 0, sans_name: sans, mono_name: mono }
+        TextSys { font_system, swash: SwashCache::new(), cache: HashMap::new(), frame: 0, sans_name: sans, mono_name: mono, locale: "en-US".into(), cjk: false, cjk_tried: [false; 3] }
+    }
+
+    /// Use the UI language's locale ("en-US", "ja", "zh-CN", "ko"): it decides which shapes shared Han
+    /// characters get, and Chinese, Japanese and Korean get taller lines. Cheap when nothing changes.
+    pub fn set_locale(&mut self, locale: &str) {
+        if self.locale == locale {
+            return;
+        }
+        let wants = Cjk::for_locale(locale);
+        if let Some(c) = wants {
+            self.load_cjk(c);
+        }
+        let empty = FontSystem::new_with_locale_and_db(String::new(), fontdb::Database::new());
+        let (_, db) = std::mem::replace(&mut self.font_system, empty).into_locale_and_db();
+        self.font_system = FontSystem::new_with_locale_and_db(locale.to_string(), db);
+        self.locale = locale.to_string();
+        self.cjk = wants.is_some();
+        self.cache.clear();
+    }
+
+    /// True when a font for `c` is loaded (Linux without Noto Sans CJK has none: the picker says which package).
+    pub fn has_cjk(&mut self, c: Cjk) -> bool {
+        self.load_cjk(c);
+        let names: &[&str] = match c {
+            Cjk::Japanese => &["Yu Gothic", "Meiryo", "MS Gothic", "Hiragino", "ヒラギノ", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans", "IPAGothic", "IPAexGothic", "TakaoGothic", "VL Gothic", "Droid Sans Fallback"],
+            Cjk::Chinese => &["Microsoft YaHei", "SimSun", "PingFang", "Hiragino Sans GB", "Heiti", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans", "WenQuanYi", "Droid Sans Fallback"],
+            Cjk::Korean => &["Malgun Gothic", "Gulim", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans", "NanumGothic", "UnDotum"],
+        };
+        self.font_system.db().faces().any(|f| f.families.iter().any(|(n, _)| names.iter().any(|w| n.contains(w))))
+    }
+
+    /// Load the font files for `c`, once. Linux has every system font loaded already.
+    fn load_cjk(&mut self, c: Cjk) {
+        if std::mem::replace(&mut self.cjk_tried[c.index()], true) {
+            return;
+        }
+        let db = self.font_system.db_mut();
+        for group in cjk_font_files(c) {
+            let mut any = false;
+            for path in group {
+                if std::path::Path::new(&path).exists() && db.load_font_file(&path).is_ok() {
+                    any = true;
+                }
+            }
+            // the first group found is enough; later groups are for systems without it
+            if any {
+                break;
+            }
+        }
+    }
+
+    /// The CJK sets `text` needs: kana is Japanese, Hangul Korean, and Han the UI language's set, with the
+    /// Chinese one too, which covers the most Han characters (a Japanese UI still names 简体中文 in the picker).
+    fn need_cjk(&self, text: &str) -> [bool; 3] {
+        let mut need = [false; 3];
+        for ch in text.chars() {
+            let u = ch as u32;
+            if u < 0x1100 {
+                continue;
+            }
+            match u {
+                0x3040..=0x30ff | 0x31f0..=0x31ff | 0xff66..=0xff9f => need[Cjk::Japanese.index()] = true,
+                0x1100..=0x11ff | 0x3130..=0x318f | 0xac00..=0xd7af => need[Cjk::Korean.index()] = true,
+                0x3000..=0x303f | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0xff00..=0xff65 | 0x20000..=0x3134f => {
+                    if let Some(c) = Cjk::for_locale(&self.locale) {
+                        need[c.index()] = true;
+                    }
+                    need[Cjk::Chinese.index()] = true;
+                }
+                _ => {}
+            }
+        }
+        need
     }
 
     pub(crate) fn begin_frame(&mut self) {
@@ -151,9 +256,16 @@ impl TextSys {
             e.used = self.frame;
             return (key, e.w, e.h);
         }
+        let need = self.need_cjk(text);
+        for c in [Cjk::Japanese, Cjk::Chinese, Cjk::Korean] {
+            if need[c.index()] && !self.cjk_tried[c.index()] {
+                self.load_cjk(c);
+            }
+        }
+        let line_h = st.line_height(self.cjk);
         let fs = &mut self.font_system;
         let px = st.size * scale;
-        let mut buffer = Buffer::new(fs, Metrics::new(px, st.line_height() * scale));
+        let mut buffer = Buffer::new(fs, Metrics::new(px, line_h * scale));
         let mut attrs = Attrs::new().family(if st.mono { Family::Monospace } else { Family::SansSerif }).weight(Weight(st.weight));
         if st.spacing != 0.0 {
             attrs = attrs.letter_spacing(st.spacing / st.size);
@@ -171,7 +283,7 @@ impl TextSys {
             hh = hh.max(run.line_top + run.line_height);
         }
         if hh == 0.0 {
-            hh = st.line_height() * scale;
+            hh = line_h * scale;
         }
         self.cache.insert(key, Entry { buffer, w, h: hh, used: self.frame });
         (key, w, hh)
@@ -227,4 +339,54 @@ fn platform_font_files() -> Vec<String> {
     {
         Vec::new()
     }
+}
+
+/// CJK font files by system, in groups: the first group that exists is loaded (Windows: Yu Gothic, else Meiryo
+/// and MS Gothic). macOS 12+ keeps PingFang in the asset store, so Hiragino Sans GB and Heiti follow it.
+fn cjk_font_files(c: Cjk) -> Vec<Vec<String>> {
+    #[cfg(windows)]
+    {
+        let dir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into()) + "\\Fonts\\";
+        let g = |names: &[&str]| names.iter().map(|f| format!("{dir}{f}")).collect::<Vec<_>>();
+        match c {
+            Cjk::Japanese => vec![g(&["YuGothR.ttc", "YuGothM.ttc", "YuGothB.ttc"]), g(&["meiryo.ttc", "meiryob.ttc", "msgothic.ttc"])],
+            Cjk::Chinese => vec![g(&["msyh.ttc", "msyhbd.ttc"]), g(&["simsun.ttc"])],
+            Cjk::Korean => vec![g(&["malgun.ttf", "malgunbd.ttf"]), g(&["gulim.ttc"])],
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let g = |names: &[&str]| names.iter().map(|f| format!("/System/Library/Fonts/{f}")).collect::<Vec<_>>();
+        match c {
+            Cjk::Japanese => vec![g(&["ヒラギノ角ゴシック W3.ttc", "ヒラギノ角ゴシック W6.ttc"])],
+            Cjk::Chinese => {
+                let mut first = g(&["PingFang.ttc"]);
+                first.extend(find_files("/System/Library/AssetsV2", "PingFang.ttc", 4));
+                first.extend(g(&["Hiragino Sans GB.ttc", "STHeiti Light.ttc", "STHeiti Medium.ttc"]));
+                vec![first]
+            }
+            Cjk::Korean => vec![g(&["AppleSDGothicNeo.ttc"])],
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = c;
+        Vec::new()
+    }
+}
+
+/// Files named `name` under `dir`, at most `depth` folders down.
+#[cfg(target_os = "macos")]
+fn find_files(dir: &str, name: &str, depth: u32) -> Vec<String> {
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir(dir) else { return out };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() && depth > 0 {
+            out.extend(find_files(&p.to_string_lossy(), name, depth - 1));
+        } else if p.file_name().is_some_and(|f| f == name) {
+            out.push(p.to_string_lossy().into_owned());
+        }
+    }
+    out
 }

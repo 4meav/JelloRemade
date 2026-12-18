@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.ui6.gfx;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param colors one ARGB colour per vertex
  */
 public record Ui6Element(
-        RenderPipeline pipeline,
+        GuiPipeline pipeline,
         TextureSetup textureSetup,
         float[] data,
         int[] colors,

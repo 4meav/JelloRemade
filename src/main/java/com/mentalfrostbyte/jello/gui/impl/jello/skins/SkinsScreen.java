@@ -19,7 +19,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -47,6 +46,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.compat.DynamicTextures;
 
 /**
  * Skins (lane C2): a library of skins and a one-click switch, in the Jello Settings style. Over the blurred panorama (in
@@ -756,7 +756,7 @@ public class SkinsScreen extends Screen {
             }
         }
         Identifier id = Identifier.fromNamespaceAndPath("sigma", "skins/" + name);
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Jello skin " + name, pixels));
+        DynamicTextures.register(id, () -> "Jello skin " + name, pixels);
         return id;
     }
 
@@ -765,7 +765,7 @@ public class SkinsScreen extends Screen {
         Identifier id = register("worn_" + textureSerial++, image);
         wornTexture = id;
         if (previous != null) {
-            Minecraft.getInstance().getTextureManager().release(previous);
+            DynamicTextures.release(previous);
         }
         return new ClientAsset.ResourceTexture(id, id);
     }
@@ -778,7 +778,7 @@ public class SkinsScreen extends Screen {
         }
         Identifier body = this.bodies.remove(skin.id);
         if (body != null) {
-            this.mc.getTextureManager().release(body);
+            DynamicTextures.release(body);
         }
     }
 
@@ -802,7 +802,7 @@ public class SkinsScreen extends Screen {
         }
         this.faces.clear();
         for (Identifier body : this.bodies.values()) {
-            this.mc.getTextureManager().release(body);
+            DynamicTextures.release(body);
         }
         this.bodies.clear();
         this.images.clear();

@@ -14,14 +14,33 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.opengl.Texture;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
+/**
+ * A mode-select card: the blurred portal under it, lifted and tinted while the pointer is on it, then its art. Lane
+ * b5-splash added the keyboard focus ring and {@link #drawOver} for the labels the screen draws live.
+ */
 public class FadedImage extends Button {
     private final Texture texture;
     private final Animation hoverAnim = new Animation(150, 190, Animation.Direction.BACKWARDS);
     private boolean hover;
+    private boolean focusRing;
 
     public FadedImage(CustomGuiScreen var1, String name, int x, int y, int width, int height, Texture texture) {
         super(var1, name, x, y, width, height);
         this.texture = texture;
+    }
+
+    /** The pointer is on the card. */
+    public boolean isPointerOver() {
+        return this.hover;
+    }
+
+    /** Shows the keyboard focus ring (the style's accent, square in Jello 5). */
+    public void setFocusRing(boolean focusRing) {
+        this.focusRing = focusRing;
+    }
+
+    /** Draws over the art, before the children; {@code top} is the card's top with the hover lift. */
+    protected void drawOver(float left, float top, float partialTicks) {
     }
 
     @Override
@@ -68,6 +87,20 @@ public class FadedImage extends Button {
                 this.texture,
                 ClientColors.LIGHT_GREYISH_BLUE.getColor()
         );
+        float top = (float) this.getYA() - var4 * 3.0F;
+        this.drawOver((float) this.getXA(), top, partialTicks);
+        if (this.focusRing) {
+            float x = (float) this.getXA() - 4.0F;
+            float y = top - 4.0F;
+            float w = (float) this.getWidthA() + 8.0F;
+            float h = (float) this.getHeightA() + 8.0F;
+            float r = GuiUx.six() ? 3.0F : 0.0F;
+            int accent = GuiUx.accent();
+            GuiUx.draw(c -> {
+                c.roundRect(x - 1.0F, y - 1.0F, w + 2.0F, h + 2.0F, r + 1.0F, 0, 1.0F, 0x40000000);
+                c.roundRect(x, y, w, h, r, 0, 2.0F, accent);
+            });
+        }
         GL11.glPushMatrix();
         super.drawChildren(partialTicks);
         GL11.glPopMatrix();

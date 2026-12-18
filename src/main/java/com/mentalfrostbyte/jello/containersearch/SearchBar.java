@@ -73,7 +73,8 @@ public final class SearchBar extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         float s = GuiItems.sigmaPerGui();
         float x = this.getX() * s;
         float y = this.getY() * s;
@@ -96,7 +97,7 @@ public final class SearchBar extends EditBox {
             if (value.isEmpty()) {
                 if (!this.isFocused()) {
                     GuiUx.text(font, textX, textY, "Search", RenderUtil2.applyAlpha(TEAL, 0.35F));
-                    String hint = "Ctrl+F";
+                    String hint = com.mentalfrostbyte.jello.util.client.Shortcuts.label("F"); // ⌘F on a Mac
                     GuiUx.text(font, menuX - GuiUx.width(font, hint) - 2, textY, hint, RenderUtil2.applyAlpha(TEAL, 0.2F));
                 }
             } else {

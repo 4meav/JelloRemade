@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5hud",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"SubtitleOverlayMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

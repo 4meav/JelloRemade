@@ -19,7 +19,8 @@ final class CaptureLoadingOverlay extends Overlay {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float delta = graphics.partialTicks();
         SigmaFrame.begin(graphics, false);
         try {
             GL11.glPushMatrix();

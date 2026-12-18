@@ -1,0 +1,47 @@
+# Beta 5 Player Menu (lane b5-modules-a), board 10: the ring around a player you look at, the pointer toward the top
+# action, in Jello 6 and Jello 5. 1920x1080, GUI 2. The comma press (the default key) comes from gamekey (the client's own key
+# event); the harness never lets go, so the ring stays open. PlayerMenu is in Jello Legit too.
+mode legit
+enable PlayerMenu
+disable PlayerMenu
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+cmd /gamerule doMobSpawning false
+sleep-real 7000
+frames 30
+disable Replay
+cmd /tp @s 8.5 100 -1.5 90 0
+sleep-real 3000
+cmd /fill 0 99 -8 14 99 5 minecraft:grass_block
+cmd /fill 0 100 -8 14 106 5 minecraft:air
+cmd /tp @s 8.5 100 -1.5 90 0
+sleep-real 500
+fakeplayer RiverKite 5.5 100 -1.5 -90
+enable PlayerMenu
+run 300
+frames 2
+gamekey 44
+sleep-real 600
+clear-chat
+mouse 960 300
+frames 3
+capture player-menu-jello6
+ui6 style 5
+frames 3
+capture player-menu-jello5
+# "Follow this player" through Jello AI: with no engine installed, Jello AI's refusal shows as a toast. "ui6 down" is a
+# press only (the ring closes before any release) and hands the window position to the screen as GUI units: this is
+# the pill's centre in GUI units. Toasts move on the harness clock, hence "run".
+ui6 style 6
+mouse 335 214
+frames 1
+ui6 down
+run 800
+frames 2
+capture player-menu-follow-toast
+quit

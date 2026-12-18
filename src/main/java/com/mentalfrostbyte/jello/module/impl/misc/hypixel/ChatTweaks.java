@@ -40,6 +40,7 @@ import java.util.Locale;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Chat: spam stacking ("(x2)"), player heads before messages, timestamps, a longer history, a sound and a highlight when your name is mentioned,
@@ -191,7 +192,7 @@ public class ChatTweaks extends Module {
 		}
 
 		if (mention.sound && count == 1 && this.getBooleanValueFromSettingName("Mention sound") && mc.player != null) {
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.2F));
+			mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING, 1.2F));
 		}
 
 		lastRaw = raw;
@@ -309,7 +310,7 @@ public class ChatTweaks extends Module {
 
 		MutableComponent root = Component.empty();
 		int[] offset = {0};
-		message.visit((style, text) -> {
+		message.visitUnbounded((style, text) -> {
 			int start = 0;
 			while (start < text.length()) {
 				int position = offset[0] + start;

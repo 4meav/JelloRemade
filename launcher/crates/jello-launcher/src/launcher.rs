@@ -212,22 +212,26 @@ fn env_nonempty(k: &str) -> Option<String> {
     std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
-/// The Credential Manager name. `JELLO_SECRETS_SERVICE` gives tests their own.
-#[cfg(any(windows, target_os = "macos"))]
+/// The Credential Manager / Keychain / Secret Service name. `JELLO_SECRETS_SERVICE` gives tests their own.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn keyring() -> jello_auth::KeyringSecretStore {
     jello_auth::KeyringSecretStore::with_service(env_nonempty("JELLO_SECRETS_SERVICE").unwrap_or_else(|| "Jello Launcher".into()))
 }
 
-#[cfg(any(windows, target_os = "macos"))]
-fn real_secrets() -> Arc<dyn SecretStore> {
+/// Sign-ins outside the one folder. Windows: Credential Manager, as before the folder existed.
+#[cfg(windows)]
+fn real_secrets(_: &Paths) -> Arc<dyn SecretStore> {
     Arc::new(keyring())
 }
-#[cfg(not(any(windows, target_os = "macos")))]
-fn real_secrets() -> Arc<dyn SecretStore> {
-    Arc::new(MemorySecretStore::new())
+/// Mac and Linux: the encrypted secrets.dat in the data folder, as inside the one folder (its key is in the Keychain
+/// or the Secret Service). Linux used to keep sign-ins in memory only.
+#[cfg(not(windows))]
+fn real_secrets(paths: &Paths) -> Arc<dyn SecretStore> {
+    Arc::new(jello_auth::FileSecretStore::in_folder(paths.root()))
 }
 
-/// Sign-ins still in Credential Manager move into the folder's secrets.dat (each start: a few lookups).
+/// Sign-ins still in Credential Manager (Windows) or kept one Keychain item per account by an older Mac launcher
+/// move into the folder's secrets.dat (each start: a few lookups). Linux never kept them anywhere but memory.
 #[cfg(any(windows, target_os = "macos"))]
 fn move_sign_ins(paths: &Paths, accounts: Option<&AccountStore>, to: &dyn SecretStore) {
     let Some(accounts) = accounts else { return };
@@ -265,6 +269,7 @@ impl Launcher {
         };
         let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
         let mut settings = Settings::load(&base);
+        jello_core::i18n::set_language(&settings.general.language);
         // a beta build starts on Beta until the user picks a channel
         settings.updates.follow_build(crate::updater::VERSION);
         // in the one folder, profiles always live in <folder>\profiles (a move brought the others in)
@@ -277,17 +282,17 @@ impl Launcher {
             ProfileStore::open(&tmp).expect("profile store in the temp folder")
         });
         let mock_auth = if cfg!(feature = "mock") { env_nonempty("JELLO_DEV_MOCK_AUTH") } else { None };
-        // snapshots and the mock never touch the Windows Credential Manager
-        // in the one folder, sign-ins are in its secrets.dat (moved there from Credential Manager)
+        // snapshots and the mock never touch Credential Manager, the Keychain or the Secret Service
+        // in the one folder (and always on Mac and Linux), sign-ins are in its secrets.dat
         let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() {
             Arc::new(MemorySecretStore::new())
         } else if one_folder {
             Arc::new(jello_auth::FileSecretStore::in_folder(paths.root()))
         } else {
-            real_secrets()
+            real_secrets(&paths)
         };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
-        if one_folder && mock_auth.is_none() {
+        if (one_folder || cfg!(target_os = "macos")) && !snapshot && mock_auth.is_none() {
             move_sign_ins(&paths, accounts.as_ref(), secrets.as_ref());
         }
         let media = media::MediaState::new(&paths, snapshot);
@@ -898,6 +903,11 @@ impl Launcher {
         if crate::screens::storage::demo(self, name) {
             return true;
         }
+        // the launcher can't replace itself (boards P4, P5; with --platform mac|linux)
+        if name == "blocked" {
+            crate::selfbuild::show_blocked();
+            return self.demo_update("update-available");
+        }
         // the game running for the selected profile, as a normal run or in safe mode
         if name == "play-running" || name == "play-safe" {
             let profile = self.profiles.selected().clone();
@@ -1043,6 +1053,7 @@ impl App for Launcher {
     }
 
     fn frame(&mut self, ui: &mut Ui) {
+        crate::screens::language::sync(ui);
         if !self.motion_applied {
             self.motion_applied = true;
             ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);
@@ -1063,12 +1074,12 @@ impl App for Launcher {
             use crate::updater::Phase;
             match self.updates.phase.clone() {
                 Phase::Idle => self.check_updates_now(),
-                Phase::Available(r) => self.updates.download(r),
+                Phase::Available(r) if self.updates.can_replace_itself() => self.updates.download(r),
                 Phase::Ready { .. } => {
                     self.autoupdate = false;
                     self.updates.begin_install();
                 }
-                Phase::Failed(_) | Phase::UpToDate => self.autoupdate = false,
+                Phase::Failed(_) | Phase::UpToDate | Phase::Available(_) => self.autoupdate = false,
                 Phase::Checking { .. } | Phase::Downloading { .. } | Phase::Installing { .. } => {}
             }
         }

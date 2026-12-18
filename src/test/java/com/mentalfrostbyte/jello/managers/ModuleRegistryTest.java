@@ -39,7 +39,7 @@ class ModuleRegistryTest {
 	@Test
 	void modeSpecificModules() {
 		int shared = ModuleRegistry.create(ClientMode.NOADDONS).size();
-		assertEquals(shared + 175, ModuleRegistry.create(ClientMode.JELLO).size()); // beta 5 merged the restyles and BossBar into their tweaks; + EntityCulling, RedstoneLens
+		assertEquals(shared + 195, ModuleRegistry.create(ClientMode.JELLO).size()); // beta 5: +1 elytra, +8 modules-a, +11 modules-b; module fixes merged the restyles and BossBar into their tweaks; + EntityCulling, RedstoneLens
 		assertEquals(shared + 5, ModuleRegistry.create(ClientMode.CLASSIC).size()); // + ChatCleaner and LightOverlay (beta 5)
 	}
 

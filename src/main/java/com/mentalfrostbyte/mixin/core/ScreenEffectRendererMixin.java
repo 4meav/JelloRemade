@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import team.sdhq.eventBus.EventBus;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * E20 {@link EventRenderFire}, both old sites, on the render thread:
@@ -79,7 +80,7 @@ public abstract class ScreenEffectRendererMixin {
             return color;
         }
 
-        int alpha = Math.round(Mth.clamp(sigma$fireAlpha, 0.0F, 1.0F) * 255.0F);
+        int alpha = Math.round(MthCompat.clamp(sigma$fireAlpha, 0.0F, 1.0F) * 255.0F);
         return alpha << 24 | color & 0xFFFFFF;
     }
 }

@@ -18,6 +18,13 @@ pub const SIGNED_URL_SECS: u64 = 15 * 60;
 pub const DEVICES_MAX: i64 = 20;
 
 pub const EMOTES_MAX: usize = 16;
+
+/// Live pings per party member; a fourth replaces the oldest.
+pub const PINGS_PER_MEMBER: usize = 3;
+/// A ping target's registry id (`minecraft:zombie`).
+pub const PING_KEY_MAX_CHARS: usize = 96;
+/// A pinged item stack's size, 1 to this.
+pub const PING_COUNT_MAX: u32 = 999;
 pub const COSMETICS_BATCH_MAX: usize = 64;
 
 pub const FOLDERS_MAX: i64 = 20;

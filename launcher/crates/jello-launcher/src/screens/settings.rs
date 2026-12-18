@@ -6,6 +6,7 @@ use crate::shell::{self, Wall};
 use jello_core::{Glass, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, Motion, UpdateChannel, WhilePlaying, WindowMode};
 use jello_ui::style;
 use jello_ui::widgets::{self, ButtonKind, Tab, TabsLook};
+use jello_core::t;
 use jello_ui::{Align, BoxStyle, Color, Ease, Id, Rect, TextStyle, Ui, vec2};
 
 pub struct SettingsState {
@@ -16,11 +17,13 @@ pub struct SettingsState {
     addons_open: bool,
     /// The Orbit server sheet (Orbit > Server > Change).
     pub server: Option<crate::screens::orbit_server::Sheet>,
+    /// The Language sheet (General > Language).
+    pub language: bool,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
-        SettingsState { tab: 0, confirm_delete: false, addons_open: false, server: None }
+        SettingsState { tab: 0, confirm_delete: false, addons_open: false, server: None, language: false }
     }
 }
 
@@ -37,6 +40,8 @@ enum Kind {
     Two([(&'static str, &'static str); 2]),
     /// A value, and a button with its own change key left of it when there is something to do.
     Value(String, Option<(&'static str, &'static str)>),
+    /// A value with a chevron: the row opens a sheet.
+    Open(String),
 }
 
 struct Row {
@@ -63,6 +68,21 @@ fn server_row(l: &Launcher) -> Row {
             ..row("n-srv", "Server", "Not encrypted on your network · Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change"))))
         },
         Some(s) => row("n-srv", "Server", "Where Jello Orbit runs. Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change")))),
+    }
+}
+
+/// The launcher's version and build (boards P4, P5); a copy that can't replace itself says why instead.
+fn launcher_row(l: &Launcher, button: Option<(&'static str, &'static str)>) -> Row {
+    use crate::selfbuild::{self, Blocked};
+    let build = selfbuild::shown();
+    let ver = crate::updater::short(&l.updates.current);
+    match selfbuild::shown_blocked() {
+        None => row("ver", "Jello Launcher", format!("{} · updates itself after a restart", build.platform_line()), Kind::Value(ver, button)),
+        Some(Blocked::Flatpak) => row("ver", "Jello Launcher", build.platform_line(), Kind::Value(ver, None)),
+        Some(b) => {
+            let (title, mv) = if build.os == "macos" { ("Jello can't update itself here", "Move to Applications") } else { ("Jello can't replace itself here", "Move into the Jello folder") };
+            Row { warn: true, ..row("ver", title, selfbuild::blocked_sentence(b, build.os), Kind::Value(ver, Some(("l-move", mv)))) }
+        }
     }
 }
 
@@ -117,7 +137,12 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
             row("glass", "Glass", "How see-through panels are", Kind::Seg(&["Clear", "Tinted"], s.general.glass as usize)),
             row("motion", "Motion", "Animations in the launcher", Kind::Seg(&["Full", "Reduced"], s.general.motion as usize)),
             row("autostart", "Open Jello when your computer starts", "Starts hidden in the tray", Kind::Toggle(s.general.start_with_computer)),
-            row("lang", "Language", "Follows your system", Kind::Text(if s.general.language.is_empty() { "English".into() } else { s.general.language.clone() })),
+            row(
+                "lang",
+                t!("settings.general.language.title"),
+                if s.general.language.is_empty() { t!("settings.general.language.sub.system") } else { t!("settings.general.language.sub.set") },
+                Kind::Open(jello_core::i18n::language().native.into()),
+            ),
         ],
         1 => vec![
             row("memory", "Memory", "Used by profiles that do not set their own", Kind::Stepper(gb(s.game.memory_mb))),
@@ -171,7 +196,7 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
                 row("auto", "Update automatically", "Checks once a day and downloads quietly, for the launcher and the client. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
                 row("channel", "Channel", "Beta gets new versions earlier, for both the launcher and the client.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
                 row("checknow", "Check now", check_hint(l), Kind::Button("Check now")),
-                row("ver", "Jello Launcher", "Windows · updates itself after a restart", Kind::Value(short(&l.updates.current), lbtn)),
+                launcher_row(l, lbtn),
                 row("cver", "Jello client", client_hint, Kind::Value(client_value, None)),
                 row("addons", "Compatible add-ons", addons, Kind::Button("See list")),
                 row("whatsnew", "What's new", "Opens the notes of the newest client and launcher.", Kind::Button("Show what's new")),
@@ -287,6 +312,17 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
             }
             return;
         }
+        ("l-move", Change::Click) => {
+            if l.snapshot {
+                return;
+            }
+            let r = crate::relocate::move_home(l.paths.root(), &crate::relocate::ShortcutDirs::from_env()).and_then(|next| crate::relocate::start_launcher(&next, None));
+            match r {
+                Ok(()) => l.storage.close_for_handover(),
+                Err(e) => l.show_toast(format!("Jello could not move ({e}).")),
+            }
+            return;
+        }
         ("addons" | "credits", Change::Click) => {
             l.settings_ui.addons_open = true;
             return;
@@ -301,6 +337,10 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         }
         ("add", Change::Click) => {
             l.enter_sign_in(Screen::Settings);
+            return;
+        }
+        ("lang", Change::Click) => {
+            l.settings_ui.language = true;
             return;
         }
         _ => return,
@@ -335,6 +375,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let h = 2.0 + 16.0 + n as f32 * 61.0 - 1.0;
     let card = Rect::new(262.0, 152.0, 740.0, h);
     let mut changes: Vec<(String, Change)> = Vec::new();
+    let chevron = l.icons.chevron_right.clone();
     let xf = ui.rise(12.0, 0.0, 0.5, Ease::SPRING);
     ui.with_xf(xf, |ui| {
         ui.rect(card, &style::glass(24.0));
@@ -424,6 +465,16 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     let w = (r.w * 0.3).max(120.0);
                     ui.text(Rect::new(x - w, r.y, w, r.h), v, &TextStyle::new(15.0, Color::WHITE).weight(700).align(Align::Right).ellipsis());
                 }
+                Kind::Open(v) => {
+                    let resp = ui.interact(id, r);
+                    let hv = ui.hover_t(id, resp.hovered);
+                    let w = (r.w * 0.38).max(120.0);
+                    ui.text(Rect::new(right - 18.0 - w, r.y, w, r.h), v, &TextStyle::new(14.0, Color::white(0.85 + 0.15 * hv)).align(Align::Right).ellipsis());
+                    ui.icon(&chevron, Rect::new(right - 12.0, r.y, 12.0, r.h), 11.0, Color::white(0.7 + 0.3 * hv));
+                    if resp.clicked {
+                        changes.push((row.key.clone(), Change::Click));
+                    }
+                }
             }
         }
     });
@@ -444,6 +495,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
     if l.settings_ui.server.is_some() {
         crate::screens::orbit_server::draw(l, ui);
+    }
+    if l.settings_ui.language {
+        crate::screens::language::sheet(l, ui);
     }
     shell::window_chrome(ui, tb);
     go

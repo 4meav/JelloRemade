@@ -15,6 +15,7 @@ import net.minecraft.client.gui.render.TextureSetup;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
+import com.mentalfrostbyte.compat.GuiPipelines;
 
 /**
  * Draws what {@link Ui6Canvas} cannot yet: filled and stroked polygons with anti-aliased edges, per-vertex gradients,
@@ -414,7 +415,7 @@ public final class HudPainter implements AutoCloseable {
                 : TextureSetup.singleTexture(HudTextures.white(), HudTextures.nearest());
         ScreenRectangle bounds = new ScreenRectangle(this.bx0, this.by0,
                 Math.max(1, this.bx1 - this.bx0), Math.max(1, this.by1 - this.by0));
-        this.graphics.guiRenderState.addGuiElement(new Ui6Element(HudPipelines.MASK, setup,
+        this.graphics.guiRenderState.addGuiElement(new Ui6Element(GuiPipelines.of(HudPipelines.MASK), setup,
                 Arrays.copyOf(this.data, this.count * STRIDE), Arrays.copyOf(this.colors, this.count),
                 this.count, bounds, null));
         this.count = 0;
