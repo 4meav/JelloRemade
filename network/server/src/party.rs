@@ -10,6 +10,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
+use crate::db;
 use crate::error::Result;
 use crate::state::Shared;
 use crate::util;
@@ -100,11 +101,12 @@ pub async fn load(state: &Shared, id: Uuid) -> Result<Option<Party>> {
     }))
 }
 
-/// Loads the party and tells the hub who is in it.
+/// Loads the party and tells the hub who is in it, and which members are in a block (nothing passes between them).
 pub async fn refresh(state: &Shared, id: Uuid) -> Result<Option<Party>> {
     let party = load(state, id).await?;
     let members: Vec<Uuid> = party.iter().flat_map(|p| p.members.iter().map(|m| m.uuid)).collect();
-    state.hub.set_party(id, &members, util::now_ms());
+    let blocks = db::blocks_among(&state.db, &members).await?;
+    state.hub.set_party(id, &members, &blocks, util::now_ms());
     Ok(party)
 }
 

@@ -483,6 +483,12 @@ pub async fn unblock(
         .bind(other)
         .execute(&state.db)
         .await?;
+    // In one party, pings and positions pass between the two again (unless the other one blocks too).
+    if let Some(id) = party::id_of(&state.db, me).await?
+        && party::id_of(&state.db, other).await? == Some(id)
+    {
+        party::refresh(&state, id).await?;
+    }
     wardrobe::refresh(&state, me).await?;
     wardrobe::refresh(&state, other).await?;
     Ok(StatusCode::NO_CONTENT)

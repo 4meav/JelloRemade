@@ -58,6 +58,9 @@ struct Inner {
     positions: HashMap<Uuid, MemberPosition>,
     /// Live pings per party, oldest first. Never written down.
     pings: HashMap<Uuid, Vec<PartyPing>>,
+    /// Per party, the pairs of members in a block (either way round, smaller uuid first). Nothing passes between
+    /// them: no pings, positions or emotes, and neither is told.
+    blocks: HashMap<Uuid, Blocks>,
     watchers: HashMap<Uuid, HashSet<ConnId>>,
     /// Party members with no connection, since when.
     idle: HashMap<Uuid, Instant>,
@@ -86,6 +89,36 @@ pub enum PingRefused {
     BadTarget,
     /// On my way: one per member per ping.
     AlreadyOnWay,
+}
+
+type Blocks = HashSet<(Uuid, Uuid)>;
+
+fn pair(a: Uuid, b: Uuid) -> (Uuid, Uuid) {
+    if a < b { (a, b) } else { (b, a) }
+}
+
+/// Whether `viewer` may be sent a ping from `from`: never past a block, and an On my way only to those who see the
+/// ping it joins (`joined`, that ping's sender).
+fn sees(blocks: Option<&Blocks>, viewer: Uuid, from: Uuid, joined: Option<Uuid>) -> bool {
+    let Some(blocks) = blocks else { return true };
+    !blocks.contains(&pair(viewer, from)) && joined.is_none_or(|j| !blocks.contains(&pair(viewer, j)))
+}
+
+/// The sender of the ping an On my way joins, while that ping is live.
+fn joined_from(list: &[PartyPing], ping: &PartyPing) -> Option<Uuid> {
+    if ping.kind != PingKind::Omw {
+        return None;
+    }
+    let target = joins(ping)?;
+    list.iter().find(|p| p.id == target).map(|p| p.from)
+}
+
+/// A ping that ended.
+struct Gone {
+    from: Uuid,
+    id: Uuid,
+    /// For an On my way, the sender of the ping it joined.
+    joined: Option<Uuid>,
 }
 
 /// A presence change friends have not been told yet.
@@ -170,9 +203,19 @@ impl Inner {
         if self.positions.remove(&user).is_some() {
             let text = encode(&ServerMessage::PartyPosClear { from: user });
             for other in self.party_others(user) {
-                self.send_user(other, &text, Some(App::Mod));
+                if !self.blocked(user, other) {
+                    self.send_user(other, &text, Some(App::Mod));
+                }
             }
         }
+    }
+
+    /// Whether the two are in one party and one of them blocked the other.
+    fn blocked(&self, a: Uuid, b: Uuid) -> bool {
+        self.party_of
+            .get(&a)
+            .and_then(|p| self.blocks.get(p))
+            .is_some_and(|blocks| blocks.contains(&pair(a, b)))
     }
 
     fn has_conn(&self, user: Uuid) -> bool {
@@ -193,30 +236,36 @@ impl Inner {
         }
     }
 
-    /// Removes the party's pings that match, and the On my way pings that joined them. Returns (from, id) of each.
-    fn remove_pings(&mut self, party: Uuid, matches: impl Fn(&PartyPing) -> bool) -> Vec<(Uuid, Uuid)> {
+    /// Removes the party's pings that match, and the On my way pings that joined them.
+    fn remove_pings(&mut self, party: Uuid, matches: impl Fn(&PartyPing) -> bool) -> Vec<Gone> {
         let Some(list) = self.pings.get_mut(&party) else { return Vec::new() };
-        let mut gone: Vec<(Uuid, Uuid)> = list.iter().filter(|p| matches(p)).map(|p| (p.from, p.id)).collect();
-        let ids: HashSet<Uuid> = gone.iter().map(|(_, id)| *id).collect();
-        list.retain(|p| {
-            let joined = p.kind == PingKind::Omw && joins(p).is_some_and(|t| ids.contains(&t));
-            if joined && !ids.contains(&p.id) {
-                gone.push((p.from, p.id));
-            }
-            !ids.contains(&p.id) && !joined
-        });
+        let ids: HashSet<Uuid> = list.iter().filter(|p| matches(p)).map(|p| p.id).collect();
+        let joined = |p: &PartyPing| p.kind == PingKind::Omw && joins(p).is_some_and(|t| ids.contains(&t));
+        let gone: Vec<Gone> = list
+            .iter()
+            .filter(|p| ids.contains(&p.id))
+            .chain(list.iter().filter(|p| !ids.contains(&p.id) && joined(p)))
+            .map(|p| Gone {
+                from: p.from,
+                id: p.id,
+                joined: joined_from(list, p),
+            })
+            .collect();
+        list.retain(|p| !ids.contains(&p.id) && !joined(p));
         if list.is_empty() {
             self.pings.remove(&party);
         }
         gone
     }
 
-    /// Tells the members' game clients that pings ended.
-    fn send_clears(&mut self, to: &[Uuid], gone: &[(Uuid, Uuid)]) {
-        for (from, id) in gone {
-            let text = encode(&ServerMessage::PingClear { from: *from, id: *id });
+    /// Tells the members' game clients that pings ended, but not past a block.
+    fn send_clears(&mut self, party: Uuid, to: &[Uuid], gone: &[Gone]) {
+        for g in gone {
+            let text = encode(&ServerMessage::PingClear { from: g.from, id: g.id });
             for member in to {
-                self.send_user(*member, &text, Some(App::Mod));
+                if sees(self.blocks.get(&party), *member, g.from, g.joined) {
+                    self.send_user(*member, &text, Some(App::Mod));
+                }
             }
         }
     }
@@ -444,9 +493,10 @@ impl Hub {
         }
     }
 
-    /// Records who is in a party now. An empty list ends it. A member who left takes their pings along; a member who
-    /// joined gets the party's live pings.
-    pub fn set_party(&self, party: Uuid, members: &[Uuid], now: Millis) {
+    /// Records who is in a party now, and which pairs of them are in a block (as blocker and blocked). An empty list
+    /// ends it. A member who left takes their pings along. A member who joined, or is no longer in a block with a
+    /// sender, gets the live pings they may now see.
+    pub fn set_party(&self, party: Uuid, members: &[Uuid], blocks: &[(Uuid, Uuid)], now: Millis) {
         let mut inner = self.lock();
         let old = inner.parties.get(&party).cloned().unwrap_or_default();
         for user in old.iter().filter(|u| !members.contains(u)) {
@@ -457,15 +507,29 @@ impl Hub {
             inner.pings.remove(&party);
         } else if !left.is_empty() {
             let gone = inner.remove_pings(party, |p| left.contains(&p.from));
-            inner.send_clears(members, &gone);
+            let stay: Vec<Uuid> = members.iter().filter(|u| old.contains(u)).copied().collect();
+            inner.send_clears(party, &stay, &gone);
         }
+        let before = inner.blocks.remove(&party);
+        let after: Blocks = blocks
+            .iter()
+            .filter(|(a, b)| a != b && members.contains(a) && members.contains(b))
+            .map(|(a, b)| pair(*a, *b))
+            .collect();
         inner.prune_pings(party, now);
         let live = inner.pings.get(&party).cloned().unwrap_or_default();
-        for user in members.iter().filter(|u| !old.contains(u)) {
+        for user in members {
             for ping in live.iter().filter(|p| p.from != *user) {
-                let text = encode(&ServerMessage::Ping(Box::new(ping.clone())));
-                inner.send_user(*user, &text, Some(App::Mod));
+                let joined = joined_from(&live, ping);
+                let had = old.contains(user) && sees(before.as_ref(), *user, ping.from, joined);
+                if !had && sees(Some(&after), *user, ping.from, joined) {
+                    let text = encode(&ServerMessage::Ping(Box::new(ping.clone())));
+                    inner.send_user(*user, &text, Some(App::Mod));
+                }
             }
+        }
+        if !after.is_empty() {
+            inner.blocks.insert(party, after);
         }
         for user in old.iter().filter(|u| !members.contains(u)) {
             if inner.party_of.get(user) == Some(&party) {
@@ -507,7 +571,9 @@ impl Hub {
         let text = encode(&ServerMessage::PartyPos(position.clone()));
         inner.positions.insert(from, position);
         for other in inner.party_others(from) {
-            inner.send_user(other, &text, Some(App::Mod));
+            if !inner.blocked(from, other) {
+                inner.send_user(other, &text, Some(App::Mod));
+            }
         }
     }
 
@@ -525,6 +591,7 @@ impl Hub {
         inner
             .party_others(user)
             .iter()
+            .filter(|m| !inner.blocked(user, **m))
             .filter_map(|m| inner.positions.get(m).cloned())
             .collect()
     }
@@ -566,9 +633,15 @@ impl Hub {
 
         let mut expires_at = now + kind.lifetime_ms();
         let mut target = ping.target;
+        // For On my way, the sender of the ping it joins.
+        let mut joined_by = None;
         if kind == PingKind::Omw {
             if let Some(joined) = target.as_ref().and_then(|t| t.ping) {
-                let goal = list.iter().find(|p| p.id == joined).ok_or(PingRefused::TargetGone)?;
+                // A ping from past a block was never sent to this member, so it is as good as gone.
+                let goal = list
+                    .iter()
+                    .find(|p| p.id == joined && !inner.blocked(from, p.from))
+                    .ok_or(PingRefused::TargetGone)?;
                 if goal.from == from || goal.kind == PingKind::Omw {
                     return Err(PingRefused::BadTarget);
                 }
@@ -579,6 +652,7 @@ impl Hub {
                     return Err(PingRefused::AlreadyOnWay);
                 }
                 expires_at = goal.expires_at;
+                joined_by = Some(goal.from);
             }
         } else if let Some(t) = target.as_mut() {
             // Only On my way joins another ping.
@@ -619,10 +693,14 @@ impl Hub {
         }
 
         let members = inner.members(party);
-        inner.send_clears(&members, &gone);
+        inner.send_clears(party, &members, &gone);
         let text = encode(&ServerMessage::Ping(Box::new(sent.clone())));
-        for other in members.iter().filter(|m| **m != from) {
-            inner.send_user(*other, &text, Some(App::Mod));
+        let to: Vec<Uuid> = members
+            .into_iter()
+            .filter(|m| *m != from && sees(inner.blocks.get(&party), *m, from, joined_by))
+            .collect();
+        for other in to {
+            inner.send_user(other, &text, Some(App::Mod));
         }
         Ok(sent)
     }
@@ -635,16 +713,21 @@ impl Hub {
         inner.prune_pings(party, now);
         let gone = inner.remove_pings(party, |p| p.from == from && id.is_none_or(|id| p.id == id));
         let members = inner.members(party);
-        inner.send_clears(&members, &gone);
+        inner.send_clears(party, &members, &gone);
         gone.len()
     }
 
-    /// The live pings of the user's party, the user's own included, for `ready`.
+    /// The live pings of the user's party, the user's own included, for `ready`. None from past a block.
     pub fn pings_for(&self, user: Uuid, now: Millis) -> Vec<PartyPing> {
         let mut inner = self.lock();
         let Some(party) = inner.party_of.get(&user).copied() else { return Vec::new() };
         inner.prune_pings(party, now);
-        inner.pings.get(&party).cloned().unwrap_or_default()
+        let list = inner.pings.get(&party).map(Vec::as_slice).unwrap_or_default();
+        let blocks = inner.blocks.get(&party);
+        list.iter()
+            .filter(|p| sees(blocks, user, p.from, joined_from(list, p)))
+            .cloned()
+            .collect()
     }
 
     /// Ends every live ping, for the kill switch.
@@ -654,7 +737,7 @@ impl Hub {
         for party in parties {
             let gone = inner.remove_pings(party, |_| true);
             let members = inner.members(party);
-            inner.send_clears(&members, &gone);
+            inner.send_clears(party, &members, &gone);
         }
     }
 
@@ -697,11 +780,18 @@ impl Hub {
         }
     }
 
-    /// An emote goes to the clients watching the player that may see them.
+    /// An emote goes to the clients watching the player that may see them, and never past a block in a party.
     pub fn emote(&self, from: Uuid, message: &ServerMessage) {
         let text = encode(message);
         let mut inner = self.lock();
-        let ids: Vec<ConnId> = inner.watchers.get(&from).into_iter().flatten().copied().collect();
+        let ids: Vec<ConnId> = inner
+            .watchers
+            .get(&from)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|id| inner.conns.get(id).is_some_and(|c| !inner.blocked(from, c.user)))
+            .collect();
         for id in ids {
             if let Some(conn) = inner.conns.get_mut(&id)
                 && conn.user != from
@@ -731,6 +821,7 @@ mod tests {
 
     struct Member {
         uuid: Uuid,
+        conn: ConnId,
         rx: mpsc::Receiver<Out>,
     }
 
@@ -769,8 +860,12 @@ mod tests {
 
     fn join(hub: &Hub, privacy: Privacy) -> Member {
         let uuid = Uuid::new_v4();
-        let (_, rx) = hub.register(uuid, Uuid::new_v4(), App::Mod, privacy).expect("registers");
-        Member { uuid, rx }
+        let (conn, rx) = hub.register(uuid, Uuid::new_v4(), App::Mod, privacy).expect("registers");
+        Member { uuid, conn, rx }
+    }
+
+    fn uuids(m: &[Member]) -> Vec<Uuid> {
+        m.iter().map(|m| m.uuid).collect()
     }
 
     /// A hub with one party of `n` members.
@@ -778,8 +873,16 @@ mod tests {
         let hub = Hub::default();
         let members: Vec<Member> = (0..n).map(|_| join(&hub, Privacy::default())).collect();
         let party = Uuid::new_v4();
-        hub.set_party(party, &members.iter().map(|m| m.uuid).collect::<Vec<_>>(), T0);
+        hub.set_party(party, &uuids(&members), &[], T0);
         (hub, party, members)
+    }
+
+    /// A hub with one party of `n` members, with blocks as (blocker, blocked) by index.
+    fn party_with_blocks(n: usize, blocks: &[(usize, usize)]) -> (Hub, Uuid, Vec<Member>) {
+        let (hub, party, m) = party(n);
+        let pairs: Vec<(Uuid, Uuid)> = blocks.iter().map(|(a, b)| (m[*a].uuid, m[*b].uuid)).collect();
+        hub.set_party(party, &uuids(&m), &pairs, T0);
+        (hub, party, m)
     }
 
     fn at(x: f64) -> Position {
@@ -868,7 +971,7 @@ mod tests {
         let (hub, party, m) = party(1);
         let other = Uuid::new_v4();
         let (_, mut launcher) = hub.register(other, Uuid::new_v4(), App::Launcher, Privacy::default()).unwrap();
-        hub.set_party(party, &[m[0].uuid, other], T0);
+        hub.set_party(party, &[m[0].uuid, other], &[], T0);
         hub.ping(m[0].uuid, send(Uuid::new_v4(), PingKind::Go), T0).unwrap();
         assert!(launcher.try_recv().is_err());
     }
@@ -888,7 +991,7 @@ mod tests {
                 ..Privacy::default()
             },
         );
-        hub.set_party(Uuid::new_v4(), &[alone.uuid, hidden.uuid], T0);
+        hub.set_party(Uuid::new_v4(), &[alone.uuid, hidden.uuid], &[], T0);
         assert_eq!(
             hub.ping(hidden.uuid, send(Uuid::new_v4(), PingKind::Go), T0).unwrap_err(),
             PingRefused::Hidden
@@ -1059,7 +1162,7 @@ mod tests {
         for member in &mut m {
             member.got();
         }
-        hub.set_party(party, &[m[1].uuid, m[2].uuid], T0 + 10);
+        hub.set_party(party, &[m[1].uuid, m[2].uuid], &[], T0 + 10);
         let mut cleared = m[2].clears();
         cleared.sort();
         let mut want = vec![(m[0].uuid, goal), (m[1].uuid, mine)];
@@ -1072,7 +1175,7 @@ mod tests {
             PingRefused::NoParty
         );
 
-        hub.set_party(party, &[], T0 + 20);
+        hub.set_party(party, &[], &[], T0 + 20);
         assert!(hub.pings_for(m[1].uuid, T0 + 20).is_empty(), "the party ended");
     }
 
@@ -1082,7 +1185,7 @@ mod tests {
         let a = Uuid::new_v4();
         hub.ping(m[0].uuid, send(a, PingKind::Help), T0).unwrap();
         let mut late = join(&hub, Privacy::default());
-        hub.set_party(party, &[m[0].uuid, m[1].uuid, late.uuid], T0 + 5_000);
+        hub.set_party(party, &[m[0].uuid, m[1].uuid, late.uuid], &[], T0 + 5_000);
         let got = late.pings();
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].id, a);
@@ -1115,5 +1218,143 @@ mod tests {
         ping.far = Some(false);
         hub.ping(m[0].uuid, ping, T0).unwrap();
         assert_eq!(m[1].pings()[0].far, None);
+    }
+
+    fn sorted<T: Ord>(mut v: Vec<T>) -> Vec<T> {
+        v.sort();
+        v
+    }
+
+    fn ids(pings: &[PartyPing]) -> Vec<Uuid> {
+        sorted(pings.iter().map(|p| p.id).collect())
+    }
+
+    #[test]
+    fn pings_and_their_clears_do_not_pass_a_block_either_way() {
+        // 0 blocked 1. 2 is in a block with nobody.
+        let (hub, _, mut m) = party_with_blocks(3, &[(0, 1)]);
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        assert!(hub.ping(m[0].uuid, send(a, PingKind::Danger), T0).is_ok(), "the sender is not told");
+        assert!(hub.ping(m[1].uuid, send(b, PingKind::Go), T0).is_ok(), "nor is the other one");
+        assert!(m[0].got().is_empty());
+        assert!(m[1].got().is_empty());
+        assert_eq!(ids(&m[2].pings()), sorted(vec![a, b]));
+
+        // A fourth ping replaces 0's oldest, then 0 takes the rest back: 1 hears none of it.
+        for i in 0..3 {
+            hub.ping(m[0].uuid, send(Uuid::new_v4(), PingKind::Go), T0 + 1 + i).unwrap();
+        }
+        hub.ping_clear(m[0].uuid, None, T0 + 10);
+        assert!(m[1].got().is_empty());
+        assert_eq!(m[2].clears().len(), 4);
+    }
+
+    #[test]
+    fn positions_do_not_pass_a_block_either_way() {
+        // 1 blocked 0.
+        let (hub, party, mut m) = party_with_blocks(3, &[(1, 0)]);
+        for member in [0, 1] {
+            hub.position(MemberPosition {
+                from: m[member].uuid,
+                position: at(member as f64),
+                at: T0,
+            });
+        }
+        assert!(m[0].got().is_empty());
+        assert!(m[1].got().is_empty());
+        assert_eq!(m[2].got().len(), 2);
+        assert!(hub.positions_for(m[0].uuid).is_empty(), "nor in the ready snapshot");
+        assert!(hub.positions_for(m[1].uuid).is_empty());
+        assert_eq!(hub.positions_for(m[2].uuid).len(), 2);
+
+        // 0 leaves: only 2 is told to drop the position.
+        hub.set_party(party, &[m[1].uuid, m[2].uuid], &[], T0 + 10);
+        assert!(m[1].got().is_empty());
+        let cleared: Vec<ServerMessage> = m[2].got();
+        assert!(matches!(cleared.as_slice(), [ServerMessage::PartyPosClear { from }] if *from == m[0].uuid));
+    }
+
+    #[test]
+    fn emotes_do_not_pass_a_block_either_way() {
+        let (hub, _, mut m) = party_with_blocks(3, &[(0, 1)]);
+        let everyone = |hub: &Hub, viewer: &Member, others: &[&Member]| {
+            hub.watch(viewer.conn, others.iter().map(|o| (o.uuid, true)).collect());
+        };
+        everyone(&hub, &m[0], &[&m[1], &m[2]]);
+        everyone(&hub, &m[1], &[&m[0], &m[2]]);
+        everyone(&hub, &m[2], &[&m[0], &m[1]]);
+        for member in [0, 1] {
+            let from = m[member].uuid;
+            hub.emote(
+                from,
+                &ServerMessage::EmotePlay {
+                    from,
+                    emote: Some("wave".into()),
+                    at: T0,
+                },
+            );
+        }
+        assert!(m[0].got().is_empty());
+        assert!(m[1].got().is_empty());
+        assert_eq!(m[2].got().len(), 2);
+    }
+
+    #[test]
+    fn joining_and_ready_skip_pings_from_past_a_block() {
+        let (hub, party, mut m) = party(2);
+        let goal = Uuid::new_v4();
+        let on_way = Uuid::new_v4();
+        let look = Uuid::new_v4();
+        hub.ping(m[0].uuid, send(goal, PingKind::Loot), T0).unwrap();
+        hub.ping(m[1].uuid, omw(on_way, goal), T0).unwrap();
+        hub.ping(m[1].uuid, send(look, PingKind::Look), T0).unwrap();
+        m[0].got();
+        m[1].got();
+
+        // The newcomer blocked 0: not 0's ping, nor the On my way that joins it.
+        let mut late = join(&hub, Privacy::default());
+        hub.set_party(party, &[m[0].uuid, m[1].uuid, late.uuid], &[(late.uuid, m[0].uuid)], T0 + 100);
+        assert_eq!(ids(&late.pings()), vec![look]);
+        assert_eq!(ids(&hub.pings_for(late.uuid, T0 + 100)), vec![look]);
+        assert_eq!(ids(&hub.pings_for(m[1].uuid, T0 + 100)), sorted(vec![goal, on_way, look]));
+        assert!(m[0].got().is_empty() && m[1].got().is_empty(), "the others are not sent them again");
+    }
+
+    #[test]
+    fn on_my_way_does_not_pass_a_block() {
+        // 1 blocked 0.
+        let (hub, _, mut m) = party_with_blocks(3, &[(1, 0)]);
+        let goal = Uuid::new_v4();
+        hub.ping(m[0].uuid, send(goal, PingKind::Go), T0).unwrap();
+        assert_eq!(
+            hub.ping(m[1].uuid, omw(Uuid::new_v4(), goal), T0).unwrap_err(),
+            PingRefused::TargetGone,
+            "as if the ping were gone"
+        );
+        let mine = Uuid::new_v4();
+        hub.ping(m[2].uuid, omw(mine, goal), T0).unwrap();
+        assert!(m[1].got().is_empty(), "2 is on the way to a ping 1 never saw");
+        assert_eq!(ids(&m[0].pings()), vec![mine]);
+
+        hub.ping_clear(m[0].uuid, Some(goal), T0 + 10);
+        assert!(m[1].got().is_empty());
+        assert_eq!(sorted(m[2].clears()), sorted(vec![(m[0].uuid, goal), (m[2].uuid, mine)]));
+    }
+
+    #[test]
+    fn unblocking_sends_the_live_pings_once() {
+        let (hub, party, mut m) = party_with_blocks(2, &[(0, 1)]);
+        let a = Uuid::new_v4();
+        hub.ping(m[0].uuid, send(a, PingKind::Help), T0).unwrap();
+        assert!(m[1].got().is_empty());
+        let members = uuids(&m);
+        hub.set_party(party, &members, &[], T0 + 100);
+        assert_eq!(ids(&m[1].pings()), vec![a]);
+        hub.set_party(party, &members, &[], T0 + 200);
+        assert!(m[1].got().is_empty(), "not again");
+        assert!(m[0].got().is_empty());
+        hub.ping(m[0].uuid, send(Uuid::new_v4(), PingKind::Go), T0 + 300).unwrap();
+        assert_eq!(m[1].pings().len(), 1, "new pings pass again");
     }
 }

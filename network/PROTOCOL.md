@@ -376,10 +376,10 @@ closes after 60 s of silence (a WebSocket ping frame counts as a sign of life to
 | `message.new` | `message` | To both players' clients |
 | `message.read` | `uuid` (who read), `up_to` | |
 | `party.event` | `event`: `invite` (`invite`), `invite_cancelled` (`party_id`, `uuid`), `join`, `leave`, `ready`, `updated`, `launch` (all with `party`, and `uuid` of who), `removed` (`party_id`: you are no longer in it) | |
-| `party.pos` | `from`, `dim`, `x`, `y`, `z`, `yaw`?, `server`?, `at` | Party members only, `mod` connections only. A member who stops sharing gets `party.pos_clear` `{ "from" }`. |
-| `ping` | `from`, `id`, `kind`, `dim`, `x`, `y`, `z`, `server`?, `target`?, `far`?, `at`, `expires_at` | The other party members, `mod` connections only. Also each live ping to a member who just joined. |
-| `ping.clear` | `from`, `id` | A ping ended early. The whole party, `mod` connections, the sender included. |
-| `emote.play` | `from`, `emote` (`null`: stop), `at` | To clients watching `from` |
+| `party.pos` | `from`, `dim`, `x`, `y`, `z`, `yaw`?, `server`?, `at` | Party members only, `mod` connections only. A member who stops sharing gets `party.pos_clear` `{ "from" }`. Never between members in a block. |
+| `ping` | `from`, `id`, `kind`, `dim`, `x`, `y`, `z`, `server`?, `target`?, `far`?, `at`, `expires_at` | The other party members, `mod` connections only. Also each live ping to a member who just joined. Never between members in a block. |
+| `ping.clear` | `from`, `id` | A ping ended early. The whole party, `mod` connections, the sender included, except members in a block with the sender. |
+| `emote.play` | `from`, `emote` (`null`: stop), `at` | To clients watching `from`, never past a block |
 | `cosmetics.update` | `players`: `{ "<uuid>": PublicLoadout or null }` | After `watch.cosmetics`, and when a watched player changes |
 | `waypoint.event` | `event`: `added` (`waypoint`), `removed` (`folder_id`, `waypoint_id`), `folder` (`folder`), `folder_removed` (`folder_id`) | |
 | `me.updated` | `user` | Settings changed on another client |
@@ -425,6 +425,10 @@ arrives, so clock skew does not matter, and drop an On my way when the ping it j
   Ending a ping ends the On my way pings that joined it.
 - Refused while you appear offline (`forbidden`); allowed with `share_position` off, since a ping is a
   deliberate act. Without a party: `not_found`.
+- **Blocks:** two members of one party where either blocked the other get nothing from each other: no `ping`,
+  `ping.clear`, `party.pos`, `party.pos_clear` or `emote.play`, in `ready` or live, and neither is told. An On my
+  way that joins a ping from past a block is not sent either, and joining such a ping answers `not_found` as if it
+  had ended. After an unblock, the live pings they may now see are sent once.
 - Needs the `positions` and `pings` switches (`feature_disabled`). Turning either off ends every live ping.
 - New pings are 3 per 3 s and 20 per minute. Updates, On my way and `ping.clear` share 10 per 10 s.
 
