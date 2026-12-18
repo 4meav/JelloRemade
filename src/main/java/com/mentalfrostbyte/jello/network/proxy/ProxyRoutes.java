@@ -273,6 +273,11 @@ public final class ProxyRoutes {
     // What happened (read-only, for the connect screen, splash and failure screen)
     // =====================================================================================================
 
+    /** A join is starting: until its route is decided there is no "via …" to show (a transfer keeps its last route). */
+    public static void joinStarting() {
+        current = null;
+    }
+
     /** The proxy's name for the join in progress or the current server, or null when direct. */
     public static @Nullable String viaLabel() {
         ProxyRoute route = current;
