@@ -103,7 +103,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let area = Rect::new(r.x + 24.0, r.y + 8.0, r.w - 48.0, r.h - 16.0);
         let w = area.w - 14.0;
         let table_h = 74.0 + 37.0 + 6.0 * ROW_H + 14.0 + STORAGE_H;
-        let side_h = side_height(ui, &s, w) + activity_height(&s) + 10.0;
+        let side_h = side_height(ui, &s, w, l.sync_ui.confirm_delete) + activity_height(&s) + 10.0;
         widgets::scroll_view(ui, Id::new("sync.page"), area, 20.0 + table_h + 20.0 + side_h + 12.0, |ui, off| {
             let top = area.y - off + 20.0;
             table(l, ui, Rect::new(area.x, top, w, table_h), &s, now, &mut cmds);
@@ -166,7 +166,8 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     let state = if prefs.enabled { t!("sync.state.on") } else { t!("sync.state.off") };
     let sw = ui.measure(state, &TextStyle::new(14.0, paper::muted())).ceil();
     ui.text(Rect::new(sx - 12.0 - sw, a.y + 16.0, sw + 2.0, 28.0), state, &TextStyle::new(14.0, paper::muted()));
-    ui.text(Rect::new(lx, a.y + 40.0, (sx - 22.0 - sw - lx).max(60.0), 20.0), &line, &TextStyle::new(14.0, color).ellipsis());
+    // the line sits below the switch, so it may run under the "Sync is on" label up to the button
+    ui.text(Rect::new(lx, a.y + 40.0, (button.x - 12.0 - lx).max(60.0), 20.0), &line, &TextStyle::new(14.0, color).ellipsis());
 
     // the table; rows close up on short windows and scroll when even that does not fit
     let ty = a.y + 74.0;
@@ -256,10 +257,17 @@ fn activity_height(s: &NetState) -> f32 {
 }
 
 /// Height of the right column above the activity list.
-fn side_height(ui: &mut Ui, s: &NetState, w: f32) -> f32 {
+fn side_height(ui: &mut Ui, s: &NetState, w: f32, confirm: bool) -> f32 {
     let devices = 46.0 + s.sync.devices.len().max(1) as f32 * 58.0;
     let conflict = s.sync.conflict.as_ref().map_or(0.0, |c| conflict_height(ui, c, w) + 14.0);
-    devices + 14.0 + conflict + 24.0
+    devices + 14.0 + conflict + if links_wrap(ui, w, confirm) { 48.0 } else { 24.0 }
+}
+
+/// The Download and Delete links share a line when both fit, else Delete goes under Download.
+fn links_wrap(ui: &mut Ui, w: f32, confirm: bool) -> bool {
+    let st = TextStyle::new(13.0, paper::red()).weight(500);
+    let del = if confirm { t!("sync.delete.confirm") } else { t!("sync.delete") };
+    23.0 + ui.measure(t!("sync.download"), &st).ceil() + 18.0 + 19.0 + ui.measure(del, &st).ceil() + 2.0 > w
 }
 
 /// The right column: devices, the conflict card, the data links and recent activity.
@@ -269,7 +277,7 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
     let (x, w) = (a.x, a.w);
     // the activity list is pinned to the bottom when there is room for it
     let activity_h = activity_height(s);
-    let content = side_height(ui, s, w);
+    let content = side_height(ui, s, w, l.sync_ui.confirm_delete);
     let show_activity = activity_h > 0.0 && (a.h >= 640.0 || a.h >= content + activity_h + 10.0);
     let scroll_h = a.h - if show_activity { activity_h + 10.0 } else { 0.0 };
 
@@ -302,7 +310,11 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
         if paper::link(ui, Id::new("sync.export"), x + 23.0, y, dl, 13.0, paper::link_blue()) {
             *export = true;
         }
-        let dx = x + 23.0 + ui.measure(dl, &TextStyle::new(13.0, paper::link_blue()).weight(500)).ceil() + 18.0;
+        let (dx, y) = if links_wrap(ui, w, l.sync_ui.confirm_delete) {
+            (x + 4.0, y + 24.0)
+        } else {
+            (x + 23.0 + ui.measure(dl, &TextStyle::new(13.0, paper::link_blue()).weight(500)).ceil() + 18.0, y)
+        };
         ui.icon(&l.sync_ui.icons.trash, Rect::new(dx, y, 14.0, 19.0), 14.0, paper::red());
         if paper::link(ui, Id::new("sync.delete"), dx + 19.0, y, del, 13.0, paper::red()) {
             if std::mem::replace(&mut l.sync_ui.confirm_delete, true) {
@@ -400,7 +412,48 @@ fn conflict_text(c: &Conflict) -> String {
 
 fn conflict_height(ui: &mut Ui, c: &Conflict, w: f32) -> f32 {
     let body = ui.text_height(&conflict_text(c), &TextStyle::new(13.0, paper::ink2()).line(18.0).wrap(), w - 32.0).1;
-    16.0 + 22.0 + 8.0 + body + 8.0 + c.rows.len().min(3) as f32 * 22.0 + 8.0 + 8.0 + 40.0 + 16.0
+    let title = conflict_title_h(ui, c, w - 32.0);
+    let buttons = conflict_buttons(ui, w - 32.0).last().map_or(40.0, |b| b.1 + 40.0);
+    16.0 + title + 8.0 + body + 8.0 + c.rows.len().min(3) as f32 * 22.0 + 8.0 + 8.0 + buttons + 16.0
+}
+
+fn conflict_title_style() -> TextStyle {
+    TextStyle::new(16.0, Color::hex(0x5c2e00)).weight(500).wrap().top()
+}
+
+/// The title's height: one line, or two when a language needs them.
+fn conflict_title_h(ui: &mut Ui, c: &Conflict, w: f32) -> f32 {
+    let title = t!("sync.conflict.title", kind = c.kind.title());
+    ui.text_height(&title, &conflict_title_style(), w).1.clamp(22.0, 44.0)
+}
+
+/// The three choices as (x, y, width) inside the card's inner width: thirds when every label fits its third, else
+/// widths that follow the words, else the two Keeps side by side over Merge, else one under the other.
+fn conflict_buttons(ui: &mut Ui, w: f32) -> Vec<(f32, f32, f32)> {
+    let st = TextStyle::new(14.0, paper::ink()).weight(500);
+    let need: Vec<f32> = [t!("sync.conflict.keep_here"), t!("sync.conflict.keep_cloud"), t!("sync.conflict.merge")].iter().map(|l| ui.measure(l, &st).ceil() + 20.0).collect();
+    let third = (w - 16.0) / 3.0;
+    if need.iter().all(|n| *n <= third) {
+        return (0..3).map(|i| (i as f32 * (third + 8.0), 0.0, third)).collect();
+    }
+    let sum: f32 = need.iter().sum();
+    if sum + 16.0 <= w {
+        let extra = (w - 16.0 - sum) / 3.0;
+        let mut x = 0.0;
+        return need
+            .iter()
+            .map(|n| {
+                let b = (x, 0.0, n + extra);
+                x += n + extra + 8.0;
+                b
+            })
+            .collect();
+    }
+    let half = (w - 8.0) / 2.0;
+    if need[0] <= half && need[1] <= half {
+        return vec![(0.0, 0.0, half), (half + 8.0, 0.0, half), (0.0, 48.0, w)];
+    }
+    (0..3).map(|i| (0.0, i as f32 * 48.0, w)).collect()
 }
 
 fn conflict_card(ui: &mut Ui, c: &Conflict, r: Rect, busy: bool, cmds: &mut Vec<Cmd>) {
@@ -409,8 +462,10 @@ fn conflict_card(ui: &mut Ui, c: &Conflict, r: Rect, busy: bool, cmds: &mut Vec<
     let dark = Color::hex(0x4a2a00);
     let mut y = r.y + 16.0;
     let title = t!("sync.conflict.title", kind = c.kind.title());
-    ui.text(Rect::new(x, y, w, 22.0), &title, &TextStyle::new(16.0, Color::hex(0x5c2e00)).weight(500).ellipsis());
-    y += 30.0;
+    let th = conflict_title_h(ui, c, w);
+    let st = if th > 22.0 { conflict_title_style() } else { TextStyle::new(16.0, Color::hex(0x5c2e00)).weight(500).ellipsis() };
+    ui.text(Rect::new(x, y, w, th), &title, &st);
+    y += th + 8.0;
     let text = conflict_text(c);
     let st = TextStyle::new(13.0, dark).line(18.0).wrap().top();
     let h = ui.text_height(&text, &st, w).1;
@@ -434,10 +489,11 @@ fn conflict_card(ui: &mut Ui, c: &Conflict, r: Rect, busy: bool, cmds: &mut Vec<
         y += 22.0;
     }
     y += 12.0;
-    let bw = (w - 16.0) / 3.0;
+    let at = conflict_buttons(ui, w);
     for (i, (label, choice)) in [(t!("sync.conflict.keep_here"), Choice::ThisPc), (t!("sync.conflict.keep_cloud"), Choice::Cloud), (t!("sync.conflict.merge"), Choice::Merge)].into_iter().enumerate() {
         let kind = if choice == Choice::Merge { Pill::Primary } else { Pill::Outline };
-        if paper::pill(ui, Id::new("sync.choice").with(i), Rect::new(x + i as f32 * (bw + 8.0), y, bw, 40.0), label, 14.0, kind, !busy) {
+        let (bx, by, bw) = at[i];
+        if paper::pill(ui, Id::new("sync.choice").with(i), Rect::new(x + bx, y + by, bw, 40.0), label, 14.0, kind, !busy) {
             cmds.push(Cmd::Resolve(c.kind, choice));
         }
     }
