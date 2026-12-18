@@ -97,7 +97,7 @@ public final class SearchBar extends EditBox {
             if (value.isEmpty()) {
                 if (!this.isFocused()) {
                     GuiUx.text(font, textX, textY, "Search", RenderUtil2.applyAlpha(TEAL, 0.35F));
-                    String hint = "Ctrl+F";
+                    String hint = com.mentalfrostbyte.jello.util.client.Shortcuts.label("F"); // ⌘F on a Mac
                     GuiUx.text(font, menuX - GuiUx.width(font, hint) - 2, textY, hint, RenderUtil2.applyAlpha(TEAL, 0.2F));
                 }
             } else {

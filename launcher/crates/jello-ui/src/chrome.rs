@@ -1,4 +1,4 @@
-//! Window chrome: caption buttons (Windows), traffic lights (Mac) and drag regions.
+//! Window chrome: caption buttons (Windows), traffic lights (Mac), round buttons (Linux) and drag regions.
 use crate::geom::{Color, Rect};
 use crate::icons::{Icon, rounded_rect};
 use crate::style::BoxStyle;
@@ -51,6 +51,41 @@ pub fn traffic_lights(ui: &mut Ui, x: f32, y: f32) {
             ui.window_cmd([WindowCmd::Close, WindowCmd::Minimize, WindowCmd::ToggleMaximize][i]);
         }
     }
+}
+
+/// Linux: minimise / maximise / close as three 26 px round buttons at the top right, as GNOME (Adwaita) and KDE
+/// draw them; 36 px apart, the last one 28 px from the right edge.
+pub fn linux_buttons(ui: &mut Ui) {
+    thread_local! {
+        static ICONS: [Icon; 4] = [
+            Icon::stroke(12.0, 1.6, &["M2.5 8.5h7"]),
+            Icon::stroke(12.0, 1.5, &[&rounded_rect(2.5, 2.5, 7.0, 7.0, 1.0)]),
+            Icon::stroke(12.0, 1.6, &["M3 3l6 6M9 3l-6 6"]),
+            // restore: two overlapping squares
+            Icon::stroke(12.0, 1.4, &["M4.5 2.5h4a1 1 0 0 1 1 1v4", &rounded_rect(2.5, 4.5, 5.0, 5.0, 1.0)]),
+        ];
+    }
+    let w = ui.size().x;
+    let maxi = ui.maximized;
+    ICONS.with(|icons| {
+        for i in 0..3 {
+            let r = Rect::new(w - 126.0 + i as f32 * 36.0, 9.0, 26.0, 26.0);
+            let id = Id::new("caption").with(i);
+            let resp = ui.interact(id, r);
+            ui.set_cursor(crate::ui::Cursor::Default);
+            let h = ui.tween(id.with("h"), if resp.hovered { 1.0 } else { 0.0 }, 0.1, crate::anim::Ease::EASE);
+            ui.rect(r, &BoxStyle::solid(Color::white(0.14 + 0.1 * h)).radius(13.0).border(1.0, Color::white(0.12)));
+            let icon = if i == 1 && maxi { &icons[3] } else { &icons[i] };
+            ui.icon(icon, r, 12.0, Color::WHITE);
+            if resp.clicked {
+                ui.window_cmd(match i {
+                    0 => WindowCmd::Minimize,
+                    1 => WindowCmd::ToggleMaximize,
+                    _ => WindowCmd::Close,
+                });
+            }
+        }
+    });
 }
 
 /// Mark `r` as a title-bar area: press to drag the window, double-click to maximise.

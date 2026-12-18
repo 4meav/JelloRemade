@@ -225,7 +225,11 @@ pub enum ToolbarClick {
 pub fn toolbar_rect(ui: &mut Ui, label: &str) -> Rect {
     let sz = ui.size();
     let tw = ui.measure(label, &TextStyle::new(14.0, WHITE).weight(500)).ceil();
-    let (top, right) = if ui.platform == Platform::Mac { (18.0, 20.0) } else { (10.0, 152.0) };
+    let (top, right) = match ui.platform {
+        Platform::Mac => (18.0, 20.0),
+        Platform::Linux => (10.0, 138.0),
+        Platform::Windows => (10.0, 152.0),
+    };
     let w = 2.0 + 16.0 + tw + 4.0 + 12.0 + 4.0 + 17.0 + 4.0 + 30.0 + 4.0 + 30.0 + 6.0;
     Rect::new(sz.x - right - w, top, w, 40.0)
 }
@@ -281,6 +285,7 @@ pub fn window_chrome(ui: &mut Ui, toolbar: Rect) {
     match ui.platform {
         Platform::Windows => chrome::caption_buttons(ui),
         Platform::Mac => chrome::traffic_lights(ui, 30.0, 28.0),
+        Platform::Linux => chrome::linux_buttons(ui),
     }
     chrome::drag_region(ui, Rect::new(0.0, 0.0, sz.x - 138.0, 10.0));
     chrome::drag_region(ui, Rect::new(10.0, 10.0, 232.0, 52.0));

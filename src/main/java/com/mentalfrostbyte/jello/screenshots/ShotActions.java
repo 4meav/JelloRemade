@@ -43,6 +43,13 @@ public final class ShotActions {
         Minecraft.getInstance().keyboardHandler.setClipboard(text);
     }
 
+    /** Why an image could not be copied: on Linux it takes wl-copy (Wayland) or xclip (X11), and neither ships with every system. */
+    public static String copyImageFailure() {
+        return Util.getPlatform() == Util.OS.LINUX
+                ? com.mentalfrostbyte.jello.i18n.JelloText.t("screenshots.copy.no_tool_linux", "Couldn't copy the image: install wl-clipboard (Wayland) or xclip (X11)")
+                : com.mentalfrostbyte.jello.i18n.JelloText.t("screenshots.copy.failed", "Couldn't copy the image (no image clipboard tool)");
+    }
+
     public static void copyImage(Path file, Consumer<Boolean> done) {
         run(done, () -> switch (Util.getPlatform()) {
             case WINDOWS -> exec(file, "powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command",

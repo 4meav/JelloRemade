@@ -550,8 +550,9 @@ impl JavaPlan {
 
 fn custom_java(p: &Path) -> Result<PathBuf> {
     let exe = if p.is_dir() {
-        let win = p.join("bin").join("java.exe");
-        if win.exists() { win } else { p.join("bin").join("java") }
+        // a Java home (bin/java.exe, bin/java) or a Mac JDK bundle (Foo.jdk/Contents/Home/bin/java)
+        let candidates = [p.join("bin").join("java.exe"), p.join("bin").join("java"), p.join("Contents").join("Home").join("bin").join("java")];
+        candidates.iter().find(|c| c.exists()).cloned().unwrap_or_else(|| p.join("bin").join("java"))
     } else {
         p.to_path_buf()
     };
