@@ -248,6 +248,7 @@ public final class ModuleRegistry {
 			// B5-RENDER end
 			// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.QuickMove());
 			// B5-QOL end
 			// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());
@@ -620,6 +621,7 @@ public final class ModuleRegistry {
 		// B5-RENDER end
 		// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.QuickMove());
 		// B5-QOL end
 		// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());

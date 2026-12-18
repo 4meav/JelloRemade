@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5qol",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenQuickMoveMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
