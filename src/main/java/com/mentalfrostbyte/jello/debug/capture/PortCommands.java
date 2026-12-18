@@ -163,6 +163,7 @@ final class PortCommands {
                     new com.mentalfrostbyte.jello.network.ui.ServerRulesScreen(arg.isBlank() ? null : arg,
                             net.minecraft.client.Minecraft.getInstance().gui.screen()));
             case "fixture" -> fixture(arg);
+            case "proxy" -> com.mentalfrostbyte.jello.network.proxy.ProxyCapture.run(arg);
             case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
