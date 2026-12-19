@@ -19,8 +19,9 @@ import org.newdawn.slick.opengl.Texture;
 /**
  * The bottom-left "now playing" corner when the player is Spotify (boards 13 and 14, always the Jello 5 look): the
  * cover art, still and with 4 px corners, the artist and title beside it, a "Paused" / other-device line when needed,
- * and the Spotify logo under the text. No spectrum bars, no pulse and nothing over the art (Spotify's design rules,
- * and Jello never gets Spotify's audio).
+ * and the Spotify logo under the text. It has no bars of its own, no pulse and nothing over the art (Spotify's design
+ * rules, and Jello never gets Spotify's audio). The music bars may stand on the same screen when the player lets them
+ * follow the computer's sound; the corner is then drawn over them, and no bar shows through the art.
  */
 public final class SpotifyCorner {
     private static final float ART = 100.0F;
@@ -37,8 +38,12 @@ public final class SpotifyCorner {
         return r != null && r.playback().hasTrack();
     }
 
-    /** Called from the HUD render each frame while Spotify is the player: keeps the poll going and draws the corner. */
-    public static void render() {
+    /**
+     * Called from the HUD render each frame while Spotify is the player: keeps the poll going and draws the corner.
+     *
+     * @param overBars music bars were drawn under it this frame
+     */
+    public static void render(boolean overBars) {
         SpotifyRemote r = SpotifyHub.showInHud() && !SpotifyHub.offCamera() ? SpotifyHub.active() : null;
         if (r == null) {
             return;
@@ -48,16 +53,19 @@ public final class SpotifyCorner {
         if (!p.hasTrack()) {
             return;
         }
-        HudUx.frame(() -> paint(HudUx.canvas(), p, r.stale()));
+        HudUx.frame(() -> paint(HudUx.canvas(), p, r.stale(), overBars));
     }
 
-    private static void paint(Ui6Canvas c, Playback p, boolean stale) {
+    private static void paint(Ui6Canvas c, Playback p, boolean stale, boolean overBars) {
         int h = Minecraft.getInstance().getWindow().getHeight();
         float a = stale ? 0.5F : 1.0F;
 
         float artY = h - 10 - ART;
         Texture art = SpotifyArt.texture(p.track().artUrl(300));
         if (art != null) {
+            if (overBars && stale) {
+                c.roundRect(10, artY, ART, ART, 4.0F, 0xFF191414); // the art is see-through while stale: no bars behind it
+            }
             HudLook.image(c, art, 10, artY, ART, ART, 4.0F, HudLook.alpha(0xFFFFFFFF, a));
         } else {
             c.roundRect(10, artY, ART, ART, 4.0F, HudLook.alpha(0xFF2A2A30, 0.6F * a));

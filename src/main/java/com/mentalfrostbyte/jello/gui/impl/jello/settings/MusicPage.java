@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -7,6 +8,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.SpotifySource;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.managers.MusicManager;
+import com.mentalfrostbyte.jello.music.bars.ComputerSound;
 import com.mentalfrostbyte.jello.music.spotify.ClientIds;
 import com.mentalfrostbyte.jello.music.spotify.PollPolicy;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyEndpoints;
@@ -24,12 +27,12 @@ import java.util.List;
 
 /**
  * Jello Settings › Music (board 15): where the music player gets its songs. Two sources, Jello Music (the YouTube player
- * inside Jello) and Spotify, with Spotify's state and its Connect / Disconnect; then Spotify's own settings: the HUD,
- * how often Jello asks Spotify, the player's own Spotify app (its Client ID and redirect URI), and where the sign-in is
- * kept. The page shows only while Spotify may run (its switch is on, and the client is in Jello or Jello Legit).
+ * inside Jello) and Spotify, with Spotify's state and its Connect / Disconnect; the music bars ("Computer sound"); then
+ * Spotify's own settings: the HUD, Minecraft's music, how often Jello asks Spotify, the player's own Spotify app (its
+ * Client ID and redirect URI), and where the sign-in is kept.
  *
- * <p>Spotify is Experimental: its section says so. "Quiet Minecraft's music while Spotify plays" (on the board) is an
- * idea waiting for approval, so the page leaves that row out.
+ * <p>Spotify is Experimental: its section says so. While it may not run (its switch is off) the page has no trace of it,
+ * and Jello Music and the bars' setting stay.
  */
 public final class MusicPage implements SettingsPage {
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.86F);
@@ -53,6 +56,12 @@ public final class MusicPage implements SettingsPage {
 
     public static String categoryDescription() {
         return JelloText.t("settings.music.detail", "Where the Jello music player gets its songs, and what it shows.");
+    }
+
+    /** Whether Jello Settings lists the page: in Jello and Jello Legit, which have the music player. */
+    static boolean available() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode != null && client.clientMode.isJello();
     }
 
     /** Opens Jello Settings at Music (the Now Playing screen's "Music settings…"). */
@@ -81,7 +90,8 @@ public final class MusicPage implements SettingsPage {
     private int segH;
     private int togD;
     private int height;
-    private float knob = -1;
+    /** How far each row's check is on its way to on (0 to 1), -1 before the first draw: bars, HUD, Minecraft's music. */
+    private final float[] knobs = {-1, -1, -1};
     /** Click areas from the last draw (window pixels): x, y, w, h and what they do. */
     private final List<Hit> hits = new ArrayList<>();
 
@@ -122,15 +132,18 @@ public final class MusicPage implements SettingsPage {
         this.gap = this.m(10, 20);
         this.segH = this.m(20, 34);
         this.togD = this.m(18, 34);
-        int lines = 2;
-        this.height = this.headerH + 2 * this.sourceH + this.gap + this.headerH + 4 * this.rowH + this.gap
-                + lines * (this.noteFont.getHeight() + this.m(2, 4));
+        boolean spotify = SpotifyHub.allowed();
+        this.height = this.headerH + (spotify ? 2 : 1) * this.sourceH + this.gap + this.headerH + this.rowH;
+        if (spotify) {
+            int lines = 2;
+            this.height += this.gap + this.headerH + 4 * this.rowH + this.gap + lines * (this.noteFont.getHeight() + this.m(2, 4));
+        }
         return this.height;
     }
 
     @Override
     public int dot() {
-        return ACCENT; // the Experimental page (board 15)
+        return SpotifyHub.allowed() ? ACCENT : 0; // Experimental: Spotify (board 15)
     }
 
     // =====================================================================================================
@@ -140,7 +153,7 @@ public final class MusicPage implements SettingsPage {
     @Override
     public void draw(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
         this.hits.clear();
-        SpotifyRemote r = SpotifyHub.get();
+        SpotifyRemote r = SpotifyHub.active();
         int right = x + this.width;
         int y = top;
         this.header(x, y, JelloText.t("settings.music.sources", "SOURCES"), alpha);
@@ -160,6 +173,11 @@ public final class MusicPage implements SettingsPage {
         y += this.sourceH;
         UxRender.hairline(x, y - 1, this.width, UxRender.alpha(HAIRLINE, alpha));
 
+        if (r == null) {
+            this.barsSection(x, y + this.gap, right, alpha);
+            return;
+        }
+
         // Spotify
         float sy = y + (this.sourceH - this.icon) / 2.0F;
         UxRender.round(x, sy, this.icon, this.icon, this.icon * 0.2F, UxRender.alpha(0xFFF1F2F4, alpha));
@@ -173,6 +191,7 @@ public final class MusicPage implements SettingsPage {
         y += this.sourceH;
         UxRender.hairline(x, y - 1, this.width, UxRender.alpha(HAIRLINE, alpha));
         y += this.gap;
+        y = this.barsSection(x, y, right, alpha) + this.gap;
 
         // Spotify's own settings
         this.header(x, y, JelloText.t("settings.music.spotify.caps", "SPOTIFY · EXPERIMENTAL"), alpha);
@@ -180,7 +199,7 @@ public final class MusicPage implements SettingsPage {
         boolean hud = r.config().showInHud();
         this.rowText(x, y, right - this.togD - this.gap, JelloText.t("settings.music.hud", "Show Spotify in the HUD"),
                 JelloText.t("settings.music.hud.detail", "Album art, song and artist in the corner, the status pill and the Now Playing toast"), alpha);
-        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, hud, alpha);
+        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, 1, hud, alpha);
         int rowTop = y;
         this.hits.add(new Hit(x, rowTop, this.width, this.rowH, () -> {
             r.config().setShowInHud(!r.config().showInHud());
@@ -192,7 +211,7 @@ public final class MusicPage implements SettingsPage {
         this.rowText(x, y, right - this.togD - this.gap, JelloText.t("settings.music.gameMusic", "Stop Minecraft's music while Spotify plays"),
                 JelloText.t("settings.music.gameMusic.detail", "The menu and game soundtrack return when Spotify stops; jukeboxes still play"),
                 alpha);
-        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, quiet, alpha);
+        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, 2, quiet, alpha);
         this.hits.add(new Hit(x, y, this.width, this.rowH, () -> {
             r.config().setStopGameMusic(!r.config().stopGameMusic());
             changed();
@@ -240,6 +259,36 @@ public final class MusicPage implements SettingsPage {
             }
             ny += this.noteFont.getHeight() + this.m(2, 4);
         }
+    }
+
+    /** The music bars' own setting, for any player; returns the bottom. */
+    private int barsSection(int x, int y, int right, float alpha) {
+        this.header(x, y, JelloText.t("settings.music.bars.caps", "MUSIC BARS"), alpha);
+        y += this.headerH;
+        ComputerSound sound = ComputerSound.get();
+        float rowAlpha = sound.supported() ? alpha : alpha * 0.45F;
+        this.rowText(x, y, right - this.togD - this.gap, JelloText.t("settings.music.computerSound", "Computer sound"), computerSoundLine(sound), rowAlpha);
+        this.check(right - this.togD, y + (this.rowH - this.togD) / 2.0F, 0, sound.active(), rowAlpha);
+        if (sound.supported()) {
+            this.hits.add(new Hit(x, y, this.width, this.rowH, () -> {
+                Client.getInstance().musicManager.setComputerSound(!sound.isOn());
+                changed();
+            }));
+        }
+        return y + this.rowH;
+    }
+
+    private static String computerSoundLine(ComputerSound sound) {
+        if (!sound.supported()) {
+            return JelloText.t("settings.music.computerSound.windowsOnly", "Windows only for now");
+        }
+        MusicManager music = Client.getInstance().musicManager;
+        if (sound.isOn() && music != null && !music.isSpectrum()) {
+            return JelloText.t("settings.music.computerSound.barsOff", "The bars are off: turn them on in the Click GUI's music panel");
+        }
+        return sound.leavesOutMinecraft()
+                ? JelloText.t("settings.music.computerSound.detail", "The bars follow what this computer plays, not Minecraft. Nothing is saved")
+                : JelloText.t("settings.music.computerSound.whole", "On this Windows the bars follow all sound, Minecraft's too. Nothing is saved");
     }
 
     private void header(int x, int y, String text, float alpha) {
@@ -368,13 +417,14 @@ public final class MusicPage implements SettingsPage {
     }
 
     /** The round check of board 15: filled with a tick when on. */
-    private void check(float x, float y, boolean on, float alpha) {
+    private void check(float x, float y, int row, boolean on, float alpha) {
         float target = on ? 1 : 0;
-        this.knob = this.knob < 0 ? target : this.knob + (target - this.knob) * 0.3F;
+        float knob = this.knobs[row] < 0 ? target : this.knobs[row] + (target - this.knobs[row]) * 0.3F;
+        this.knobs[row] = knob;
         float d = this.togD;
-        UxRender.circle(x + d / 2, y + d / 2, d / 2, UxRender.alpha(UxRender.mix(TOGGLE_OFF, ACCENT, this.knob), alpha));
-        if (this.knob > 0.02F) {
-            UxIcons.CHECK.draw(x + d / 2, y + d / 2, d * 0.42F, UxRender.alpha(0xFFFFFFFF, alpha * this.knob));
+        UxRender.circle(x + d / 2, y + d / 2, d / 2, UxRender.alpha(UxRender.mix(TOGGLE_OFF, ACCENT, knob), alpha));
+        if (knob > 0.02F) {
+            UxIcons.CHECK.draw(x + d / 2, y + d / 2, d * 0.42F, UxRender.alpha(0xFFFFFFFF, alpha * knob));
         } else {
             UxRender.circle(x + d / 2, y + d / 2, d / 2 - 2, UxRender.alpha(0xFFFFFFFF, alpha));
         }
