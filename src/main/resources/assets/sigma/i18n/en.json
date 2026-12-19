@@ -9463,6 +9463,8 @@
   "settings.about.whatsNew.sub": "The Jello {0} changelog",
   "settings.change": "Change",
   "settings.developer.header": "Developer",
+  "settings.developer.keys": "Show keys",
+  "settings.developer.keys.sub": "Every text shows its translation key; off at the next start",
   "settings.developer.unfinished": "Show unfinished",
   "settings.developer.unfinished.sub": "List modes that are not finished yet, marked WIP",
   "settings.escToClose": "Esc to close",
