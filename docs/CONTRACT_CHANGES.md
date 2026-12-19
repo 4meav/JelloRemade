@@ -1157,4 +1157,10 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - The first span starts at 0, including any "Otherwise, if" or "Then only if" before it. The last ends at the end of `text`. A row with one condition has one span. Other kinds of row have none.
   - Example: Auto Apple's IF row "Health is below 6 and no menu is open" has the spans (0, 17) and (22, 37).
   - The 4- and 5-argument constructors stay, and give no spans.
+- **Addition (2026-12-19, for board mb02's "Not allowed on MCC Island"):** `Check` gains a tenth component, `@Nullable Blocked blocked`. It is null when the module can run here, or when the player is on no server.
+  - `Blocked(String server, String ban, String reason, String elsewhere, List<Integer> rows)`, all in the player's language.
+  - `server` is for the title ("MCC Island"). `ban` is one line with no full stop ("MCC Island's rules ban automatic chat"). `reason` is the card's text. `elsewhere` is "It can run where automatic chat is allowed."
+  - `rows` are indexes into `blocks()`: the DO rows that do what the rules ban, for the lock on their pills.
+  - A blocked script can still be installed; `setEnabled(id, true)` answers false on that server. The "server" `Safety` check still fails with one line, as before.
+  - The 9-argument constructor stays, and gives null.
 
