@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * PacketDumper (beta 5: CamelCase like the other modules). Configs saved under its 1.16 name "Packet dumper" or as
  * "PacketLogger" load through those legacy names (CR-1). Dev tool: writes every packet
- * with its fields to {@code sigma5/latest_packets.txt}.
+ * with its fields to {@code jello/latest_packets.txt}.
  * <p>Fixes vs upstream: the file was truncated and kept open from the constructor on every launch, even when the
  * module was never used, and never closed; now it is opened on enable (truncated, as before) and closed on disable.
  * Records (most 26.x packets) are dumped by component; bundles are expanded.

@@ -1,5 +1,5 @@
 //! Wardrobe (board 03 of b5-wardrobe): capes, wings, hats, halos, pets and emotes. Reads and writes the same
-//! `sigma5/cosmetics.json` the game does, for the selected profile (see `cosmetics.rs`), so what you pick here is what
+//! `jello/cosmetics.json` the game does, for the selected profile (see `cosmetics.rs`), so what you pick here is what
 //! the game shows the next time it starts.
 //!
 //! The preview is the 3D player wearing the skin from the Skins library and the game's own models: wings, halos, hats

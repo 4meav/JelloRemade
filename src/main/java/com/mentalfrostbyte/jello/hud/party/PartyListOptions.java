@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 
 /**
- * The party list's options card, kept in {@code sigma5/config.json} as {@code "partyList"}: Size, Order, Direction arrows,
+ * The party list's options card, kept in {@code jello/config.json} as {@code "partyList"}: Size, Order, Direction arrows,
  * Distances, Away and offline members, and Party on the compass.
  */
 public final class PartyListOptions {

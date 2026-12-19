@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /**
  * Jello AI's own settings (Settings › Jello AI pages, boards 12 to 14). Every setter saves (the engine installs the
- * saver; {@code sigma5/ai/settings.json}). Jello Legit overrides some at run time whatever is saved here: human turning,
+ * saver; {@code jello/ai/settings.json}). Jello Legit overrides some at run time whatever is saved here: human turning,
  * hotbar tools, no parkour (plan 4.2); {@link #effectiveTurning(boolean)} and friends say what really applies.
  * Client thread only.
  */

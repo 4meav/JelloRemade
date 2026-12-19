@@ -305,7 +305,7 @@ The UI 6 engine draws everything it is asked to draw, whatever the style. A **st
 | `JELLO5` | `tokens-jello5.json` | Jello 5.1: Helvetica Neue Light/Medium only, `#3B99FD`, square HUD panels, stronger blur, dark flat glass |
 
 The player picks it with **Jello UI style: Jello 5 / Jello 6** on the Jello options screen; it is saved as
-`jello6.style` in `sigma5/config.json` and applies on the next frame.
+`jello6.style` in `jello/config.json` and applies on the next frame.
 
 ### 8.1 Style API (`JelloUi`)
 

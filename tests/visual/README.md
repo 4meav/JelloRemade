@@ -70,9 +70,9 @@ In the old client's capture mode:
 - **Network.** The network is off: dead proxies, no Discord RPC, and the bundled head texture
   instead of crafatar avatars.
 - **Run directory.** Each run starts from a fresh copy of the fixture run dir. It contains
-  `options.txt` (guiScale from the run), `sigma5/` (default config with HQ blur on, 4 module
-  keybinds + Click GUI on Right Shift, 3 offline alts, Default profile) and
-  `jello/maps/local/capture/waypoints.json`. No personal data. `optionsof.txt` turns OptiFine's
+  `options.txt` (guiScale from the run), `jello/` (default config with HQ blur on, 4 module
+  keybinds + Click GUI on Right Shift, 3 offline alts, Default profile,
+  `maps/local/capture/waypoints.json`). No personal data. `optionsof.txt` turns OptiFine's
   vignette off: the vanilla vignette eases 1% per rendered frame, so it depended on how many frames
   the world took to load.
 - **Frame capture.** A capture reads Minecraft's main framebuffer right before it is blitted

@@ -3,7 +3,7 @@
 //! [`Waker`] makes the window loop look at it. In snapshot mode there are no threads: jobs run inline
 //! when they are requested, so a snapshot is deterministic.
 use image::imageops::{self, FilterType};
-use jello_core::{Paths, Profile, Screenshot, ScreenshotIndex};
+use jello_core::{OLD_JELLO_DIR, Paths, Profile, Screenshot, ScreenshotIndex, jello_dir};
 use jello_ui::Waker;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ pub const THUMB_SIDE: u32 = 320;
 /// Longest side of the image decoded for the viewer.
 pub const FULL_SIDE: u32 = 2048;
 
-/// What the in-game screenshot manager remembers about one shot (`<profile>/sigma5/screenshots.json`).
+/// What the in-game screenshot manager remembers about one shot (`<profile>/jello/screenshots.json`).
 #[derive(Clone, Debug, Default)]
 pub struct ClientInfo {
     pub favourite: bool,
@@ -347,7 +347,8 @@ pub fn read_studio_index(game_dir: &Path, profile_id: &str, profile_name: &str) 
 }
 
 /// A path from the index. Relative ones stay inside `root`, except the recordings of the old Replay
-/// module, which Studio lists from the game's `sigma5/replays`. Rebuilt from its parts, so it has the
+/// module, which Studio lists from the game's `jello/replays` (an index from before beta 5 has that folder's
+/// old name). Rebuilt from its parts, so it has the
 /// separators Explorer expects.
 fn studio_path(root: &Path, id: &str) -> Option<PathBuf> {
     if id.is_empty() {
@@ -358,10 +359,11 @@ fn studio_path(root: &Path, id: &str) -> Option<PathBuf> {
         return Some(p.components().collect());
     }
     let plain = |p: &Path| p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
-    if let Some(name) = id.strip_prefix("../../sigma5/replays/") {
+    let before = format!("../../{OLD_JELLO_DIR}/replays/");
+    if let Some(name) = id.strip_prefix("../replays/").or_else(|| id.strip_prefix(before.as_str())) {
         let old = !name.contains(['/', '\\']) && name.ends_with(".sreplay") && plain(Path::new(name));
         let game = root.parent()?.parent()?;
-        return old.then(|| game.join("sigma5").join("replays").join(name));
+        return old.then(|| jello_dir(game).join("replays").join(name));
     }
     plain(p).then(|| root.join(p.components().collect::<PathBuf>()))
 }
@@ -372,12 +374,12 @@ pub fn studio_file(p: &Path) -> bool {
     [".sreplay", ".json", ".mp4", ".mov", ".webm", ".mkv", "-frames"].iter().any(|e| name.ends_with(e))
 }
 
-/// Read `<game dir>/sigma5/screenshots.json` as written by the client's `ShotLibrary`:
+/// Read `<game dir>/jello/screenshots.json` as written by the client's `ShotLibrary`:
 /// `{"favourites": [file names], "uploads": {file name: {host, url, deleteToken, at}}, "worlds": {...}}`.
 /// Read-only, tolerant: anything missing or oddly typed is skipped.
 pub fn read_client_state(game_dir: &Path) -> HashMap<String, ClientInfo> {
     let mut out: HashMap<String, ClientInfo> = HashMap::new();
-    let Ok(text) = std::fs::read_to_string(game_dir.join("sigma5").join("screenshots.json")) else { return out };
+    let Ok(text) = std::fs::read_to_string(jello_dir(game_dir).join("screenshots.json")) else { return out };
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return out };
     if let Some(list) = v.get("favourites").and_then(|f| f.as_array()) {
         for n in list.iter().filter_map(|n| n.as_str()) {
@@ -402,9 +404,10 @@ mod tests {
     fn index_paths_stay_where_studio_keeps_things() {
         let root = Path::new("game").join("jello").join("studio");
         assert_eq!(studio_path(&root, "exports/a.mp4"), Some(root.join("exports").join("a.mp4")));
-        let old = Path::new("game").join("sigma5").join("replays").join("a.sreplay");
-        assert_eq!(studio_path(&root, "../../sigma5/replays/a.sreplay"), Some(old));
-        for bad in ["", "../a.mp4", "exports/../../a.mp4", "../../sigma5/config.json", "../../sigma5/replays/../config.json", "../../sigma5/replays/sub/a.sreplay"] {
+        let old = Path::new("game").join("jello").join("replays").join("a.sreplay");
+        assert_eq!(studio_path(&root, "../replays/a.sreplay").as_ref(), Some(&old));
+        assert_eq!(studio_path(&root, &format!("../../{OLD_JELLO_DIR}/replays/a.sreplay")), Some(old));
+        for bad in ["", "../a.mp4", "exports/../../a.mp4", "../config.json", "../../jello/config.json", "../replays/../config.json", "../replays/sub/a.sreplay"] {
             assert_eq!(studio_path(&root, bad), None, "{bad}");
         }
     }

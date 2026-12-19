@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the player wears and which emotes sit on the wheel, saved in {@code sigma5/cosmetics.json} as it changes.
+ * What the player wears and which emotes sit on the wheel, saved in {@code jello/cosmetics.json} as it changes.
  * A fresh install has nothing equipped and an empty wheel, so nothing differs from before until the player picks
  * something in the Wardrobe (the emote key then does nothing and passes through to any other bind on it).
  * Read and written on the client main thread.

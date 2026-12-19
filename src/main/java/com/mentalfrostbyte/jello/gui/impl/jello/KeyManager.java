@@ -32,7 +32,7 @@ import java.util.function.Function;
  * {@code InputConstants.getKey(name)}, and an input event to a name with {@code InputConstants.getKey(event).getName()}
  * (or {@code InputConstants.Type.MOUSE.getOrCreate(button).getName()}).
  * <p>
- * Config format, in {@code sigma5/config.json}: {@code "keybinds": [{"type": "mod"|"screen"|"profile", "target":
+ * Config format, in {@code jello/config.json}: {@code "keybinds": [{"type": "mod"|"screen"|"profile", "target":
  * <module, screen or profile name>, "keyName": "key.keyboard.r", "key": 82}]}. {@code keyName} is authoritative; {@code key} is the old
  * GLFW code, still written so older clients can read the file, and read (then migrated) when {@code keyName} is
  * missing. Screen targets are the old screen names: "Click GUI", "Keybind Manager", "Jello Maps", "Snake", "Bird",
@@ -195,7 +195,7 @@ public class KeyManager {
                 }
             }
         }
-        // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in sigma5/macros.json).
+        // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in jello/macros.json).
         MacroManager.onKeyPress(keyName);
     }
 

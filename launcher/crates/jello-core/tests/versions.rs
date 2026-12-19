@@ -53,8 +53,8 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     world(&paths, "default", "Survival", b"survival");
     world(&paths, "default", "Creative", b"creative!");
     std::fs::write(game.join("options.txt"), "key_key.jump:key.keyboard.space").unwrap();
-    std::fs::create_dir_all(game.join("sigma5")).unwrap();
-    std::fs::write(game.join("sigma5").join("config.json"), "{}").unwrap();
+    std::fs::create_dir_all(game.join(jello_core::JELLO_DIR)).unwrap();
+    std::fs::write(game.join(jello_core::JELLO_DIR).join("config.json"), "{}").unwrap();
     common::write_jar(&game.join("mods").join("mine.jar"), None);
     std::fs::create_dir_all(game.join("logs")).unwrap();
     std::fs::write(game.join("logs").join("latest.log"), "old run").unwrap();
@@ -86,7 +86,7 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     assert_eq!(std::fs::read(to.join("saves/Survival/level.dat")).unwrap(), before);
     assert!(to.join("saves/Creative/region/r.0.0.mca").is_file());
     assert_eq!(std::fs::read_to_string(to.join("options.txt")).unwrap(), "key_key.jump:key.keyboard.space");
-    assert!(to.join("sigma5/config.json").is_file());
+    assert!(to.join("jello/config.json").is_file());
     for left in ["mods", "logs", ".fabric", "screenshots/a.png"] {
         assert!(!to.join(left).exists(), "{left} stays behind");
     }

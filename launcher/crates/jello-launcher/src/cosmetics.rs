@@ -1,8 +1,8 @@
 //! The in-game Wardrobe's catalogue and its save file, so the launcher and the game share one choice.
 //!
-//! The game keeps what you wear in `<game dir>/sigma5/cosmetics.json` (`CosmeticStore` in the client:
+//! The game keeps what you wear in `<game dir>/jello/cosmetics.json` (`CosmeticStore` in the client:
 //! `{"version":1,"equipped":{"capes":"sunset",..},"wheel":["wave",..]}`). The launcher starts the game with
-//! `--gameDir <profile folder>`, so the file for a profile is `<profile folder>/sigma5/cosmetics.json`.
+//! `--gameDir <profile folder>`, so the file for a profile is `<profile folder>/jello/cosmetics.json`.
 //! The game reads it once when it starts: a change made here shows the next time the game is started.
 //!
 //! The catalogue itself is Java code (`Cosmetic.java`, `Emote.java`), not a data file, so the table below
@@ -148,7 +148,7 @@ pub fn emote(key: &str) -> Option<&'static EmoteInfo> {
 /// `CosmeticStore.WHEEL_SIZE`.
 pub const WHEEL_SIZE: usize = 16;
 
-/// A profile's `sigma5/cosmetics.json`, kept as JSON so fields this launcher does not know survive a save.
+/// A profile's `jello/cosmetics.json`, kept as JSON so fields this launcher does not know survive a save.
 pub struct Wardrobe {
     path: PathBuf,
     root: Map<String, Value>,
@@ -157,7 +157,7 @@ pub struct Wardrobe {
 impl Wardrobe {
     /// `profile_dir` is the folder the game runs in (`Paths::profile_dir(id)`).
     pub fn open(profile_dir: &Path) -> Wardrobe {
-        let path = profile_dir.join("sigma5").join("cosmetics.json");
+        let path = jello_core::jello_dir(profile_dir).join("cosmetics.json");
         let root = match std::fs::read_to_string(&path) {
             Ok(text) => match serde_json::from_str::<Value>(&text) {
                 Ok(Value::Object(m)) => m,

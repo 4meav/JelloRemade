@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.proxy;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.common.net.HostAndPort;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -8,7 +9,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.jello.util.vault.TokenVault;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,7 +86,7 @@ public final class ProxyStore {
                     TokenVault vault = com.mentalfrostbyte.jello.debug.capture.CaptureRunner.ENABLED
                             ? new com.mentalfrostbyte.jello.util.vault.MemoryVault()
                             : TokenVault.open("Jello Proxies", "Jello: proxy password");
-                    store = new ProxyStore(FabricLoader.getInstance().getGameDir().resolve("jello").resolve("proxies.json"), vault);
+                    store = new ProxyStore(JelloFolder.home().resolve("proxies.json"), vault);
                     instance = store;
                 }
             }

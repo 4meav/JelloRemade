@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A saved module configuration ({@code sigma5/profiles/<name>.profile}): {@code {"modConfig": {...}, "name": "..."}}.
+ * A saved module configuration ({@code jello/profiles/<name>.profile}): {@code {"modConfig": {...}, "name": "..."}}.
  * <p>Quick-switch extras, written only when set so an untouched profile file stays as 1.16 wrote it (1.16 ignores
  * them): {@code "servers"}, the server addresses that switch to this profile on join ({@link ProfileRules}), and
  * {@code "modulesOnly"}, which makes loading it turn modules on and off without changing their settings.

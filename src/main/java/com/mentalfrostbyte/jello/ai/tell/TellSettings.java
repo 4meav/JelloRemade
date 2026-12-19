@@ -12,7 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tell Jello's settings, saved in {@code sigma5/ai/tell.json}: on or off, the provider and each provider's model and
+ * Tell Jello's settings, saved in {@code jello/ai/tell.json}: on or off, the provider and each provider's model and
  * address, OpenAI-compatible prices, the inventory switch, the refusal fallback, the spending cap and whether the
  * first-use sheet was seen. Keys are never in here (see {@link TellKey}).
  */

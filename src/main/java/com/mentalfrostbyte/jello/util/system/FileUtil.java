@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * JSON file IO for {@code sigma5/} (config.json, alts.json, waypoints.json, profiles).
+ * JSON file IO for {@code jello/} (config.json, alts.json, waypoints.json, profiles).
  * <p>Changes vs upstream:
  * <ul>
  *   <li>{@link #save} writes atomically (temp file in the same folder, then {@code ATOMIC_MOVE}), so a crash

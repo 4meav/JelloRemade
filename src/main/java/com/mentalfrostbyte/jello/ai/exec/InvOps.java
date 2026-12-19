@@ -2,17 +2,20 @@ package com.mentalfrostbyte.jello.ai.exec;
 
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Random;
 
 /**
- * Inventory moves (plan 3.5): only with the inventory screen really open, one click at a time, at a human pace in
- * Jello Legit. Opens the screen when nothing else is open, and closes it when the clicks are done. The runner stands
- * still meanwhile (an open screen lets go of the keys). Client thread only.
+ * Inventory moves (plan 3.5): one click at a time, at a human pace in Jello Legit. Opens the inventory screen when
+ * nothing else is open, and closes it when the clicks are done; with a screen of the player's up it clicks behind that
+ * one. The runner stands still meanwhile. Client thread only.
  */
 public final class InvOps {
     private record Click(int menuSlot, int button, ContainerInput input) {
@@ -21,7 +24,8 @@ public final class InvOps {
     private final ArrayDeque<Click> clicks = new ArrayDeque<>();
     private final Random random;
     private boolean legit;
-    private boolean opened;
+    /** The inventory screen this opened; null when it opened none. */
+    private @Nullable Screen opened;
     private int wait;
 
     public InvOps(Random random) {
@@ -29,7 +33,7 @@ public final class InvOps {
     }
 
     public boolean busy() {
-        return !this.clicks.isEmpty() || this.opened;
+        return !this.clicks.isEmpty() || this.opened != null;
     }
 
     /** Swaps main inventory index {@code index} (9-35, which is also its menu slot) into hotbar slot {@code hotbar}. */
@@ -48,48 +52,47 @@ public final class InvOps {
         LocalPlayer player = mc.player;
         if (player == null) {
             this.clicks.clear();
-            this.opened = false;
+            this.opened = null;
             return;
         }
         if (this.wait > 0) {
             this.wait--;
             return;
         }
-        boolean open = mc.gui.screen() instanceof InventoryScreen;
-        if (!this.clicks.isEmpty()) {
-            if (!open) {
-                if (mc.gui.screen() != null) {
-                    return;
-                }
+        Click click = this.clicks.peek();
+        if (click != null) {
+            if (mc.gui.screen() == null) {
                 mc.gui.setScreen(new InventoryScreen(player));
-                this.opened = true;
+                this.opened = mc.gui.screen();
                 this.wait = this.pace();
                 return;
             }
-            Click click = this.clicks.poll();
-            ItemModuleUtil.clickInventory(click.menuSlot(), click.button(), click.input());
+            AbstractContainerMenu menu = player.containerMenu;
+            int slot = AiMenu.slotIn(menu, player, click.menuSlot());
+            if (slot < 0) {
+                return; // the open container doesn't show that slot: wait until it is closed
+            }
+            this.clicks.poll();
+            ItemModuleUtil.click(menu.containerId, slot, click.button(), click.input());
             this.wait = this.pace();
             return;
         }
-        if (this.opened) {
-            if (open) {
-                player.closeContainer();
-            }
-            this.opened = false;
-        }
+        this.close(player);
     }
 
     /** Drops what is queued and closes the screen it opened. */
     public void cancel() {
         this.clicks.clear();
         this.wait = 0;
-        if (this.opened) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.gui.screen() instanceof InventoryScreen) {
-                mc.player.closeContainer();
-            }
-            this.opened = false;
+        this.close(Minecraft.getInstance().player);
+    }
+
+    /** Closes the inventory screen this opened, when it is still the one up. */
+    private void close(@Nullable LocalPlayer player) {
+        if (this.opened != null && player != null && Minecraft.getInstance().gui.screen() == this.opened) {
+            player.closeContainer();
         }
+        this.opened = null;
     }
 
     private int pace() {

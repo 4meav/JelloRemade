@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -15,7 +16,7 @@ public final class StudioPaths {
 	}
 
 	public static Path root() {
-		return FabricLoader.getInstance().getGameDir().resolve("jello").resolve("studio");
+		return JelloFolder.home().resolve("studio");
 	}
 
 	public static Path replays() {

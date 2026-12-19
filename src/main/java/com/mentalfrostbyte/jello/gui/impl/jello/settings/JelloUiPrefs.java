@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 
 /**
- * Jello Settings' own client UI preferences, kept in {@code sigma5/config.json} under {@code "jelloUi"} (lane C2).
+ * Jello Settings' own client UI preferences, kept in {@code jello/config.json} under {@code "jelloUi"} (lane C2).
  * Only preferences no other class stores: the main-menu switch lives in {@code GuiManager} (vanillaTitleScreen), the
  * blur switches in {@code GuiManager}, the status pill switches in {@code UxStore}; the settings screen links those.
  * <p>Written into the client config as they change; the file is written by {@link Client#saveClientData()} (the

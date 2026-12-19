@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
+ * Lane UX's own small state file, {@code jello/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
  * version whose changelog was last seen, the
  * mode kept by "Remember my choice" on the mode-select screen, the Spotlight pins and recent results, the last status of the servers that were pinged, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
  */
@@ -56,7 +56,7 @@ public final class UxStore {
     }
 
     public static Path file() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("ux.json");
+        return JelloFolder.dir().resolve("ux.json");
     }
 
     private static void load() {
