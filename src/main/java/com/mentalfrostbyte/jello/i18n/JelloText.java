@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>English: the text written in the code. A key missing from a language shows in English.</li>
  * </ol>
  * The English file {@code assets/sigma/i18n/en.json} lists every key with its English text for translators; it is
- * written from the code by {@code JelloTextKeysTest} ({@code JELLO_I18N_WRITE=1 gradlew test --tests *JelloTextKeysTest}).
+ * written from the code by {@code JelloTextKeysTest} ({@code JELLO_I18N_WRITE=1 gradlew test --rerun --tests *JelloTextKeysTest}).
  * Beta 5 ships the other eight languages as drafts: {@code assets/sigma/i18n/status/<tag>.json} lists the keys a native
  * speaker has checked, each with a hash of the English it was checked against ({@link #englishHash}), so a review goes
  * stale when the English changes. Jello Settings shows "Draft · N% reviewed" until a language is checked.

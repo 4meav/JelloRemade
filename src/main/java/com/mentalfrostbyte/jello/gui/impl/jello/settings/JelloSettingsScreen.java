@@ -118,10 +118,10 @@ public class JelloSettingsScreen extends Screen {
     private static final int LOCKED_OPTION = 0xFFB4B8BF;
     private static final PreferredGraphicsApi[] GRAPHICS = {PreferredGraphicsApi.DEFAULT, PreferredGraphicsApi.VULKAN, PreferredGraphicsApi.OPENGL};
 
-    private enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE }
+    enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE }
 
     /** One row of a category; positions are relative to the card's top. */
-    private static final class Row {
+    static final class Row {
         final Kind kind;
         final String label;
         final String sub;
@@ -129,6 +129,8 @@ public class JelloSettingsScreen extends Screen {
         @Nullable BooleanSupplier get;
         @Nullable Consumer<Boolean> set;
         boolean byDefault;
+        /** A Jello screen's switch: off, Minecraft's own screen opens instead, and the sub line says so. */
+        boolean minecraftWhenOff;
         String value = "";
         String link = "";
         @Nullable Runnable action;
@@ -158,6 +160,14 @@ public class JelloSettingsScreen extends Screen {
             this.kind = kind;
             this.label = label;
             this.sub = sub;
+        }
+
+        /** The line under the label while the row's check is {@code on}. */
+        String subline(boolean on) {
+            if (this.subNow != null) {
+                return this.subNow.get();
+            }
+            return this.minecraftWhenOff && !on ? JelloText.t("settings.screens.offSub", "Off  ·  using Minecraft's screen") : this.sub;
         }
     }
 
@@ -790,9 +800,11 @@ public class JelloSettingsScreen extends Screen {
         return row;
     }
 
+    /** The switch of a Jello screen that replaces one of Minecraft's, with a picture of the one in use. */
     private Row thumbToggle(Category category, int thumb, String label, String sub, BooleanSupplier get, Consumer<Boolean> set) {
         Row row = this.toggle(category, label, sub, true, get, set);
         row.thumb = thumb;
+        row.minecraftWhenOff = true;
         return row;
     }
 
@@ -1408,8 +1420,7 @@ public class JelloSettingsScreen extends Screen {
                                 fit(this.sublineFont, version, right - versionX), UxRender.alpha(SUB, alpha));
                     }
                 }
-                String sub = row.subNow != null ? row.subNow.get()
-                        : on || row.kind == Kind.MOD ? row.sub : JelloText.t("settings.screens.offSub", "Off  ·  using Minecraft's screen");
+                String sub = row.subline(on);
                 boolean waiting = row.waiting != null && row.waiting.getAsBoolean();
                 GuiUx.text(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(waiting ? WAITING : SUB, alpha));
                 if (row.box != null) {
