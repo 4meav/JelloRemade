@@ -33,7 +33,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -400,51 +399,15 @@ final class ScriptGame implements ScriptInterpreter.Host {
 
     /** The safety checks' view of the game now: the mode and the server's rules on file. */
     static ScriptSafety.Context safetyContext() {
+        // The server the locks are for: the one the player is on, or a dev shot's ("rules mccisland.net").
+        ServerRules.Server joined = ServerLocks.joined();
+        if (joined != null) {
+            return ScriptSafety.on(joined.name(), joined, legit(), LocalDate.now());
+        }
         ServerData data = mc.getCurrentServer();
         boolean onServer = data != null && !mc.isLocalServer();
         ServerRules.Server server = onServer ? ServerRules.server(data.ip) : null;
-        String name = onServer ? (data.name == null || data.name.isBlank() ? data.ip : data.name) : "";
-        boolean legit = legit();
-        return new ScriptSafety.Context() {
-            @Override
-            public boolean legit() {
-                return legit;
-            }
-
-            @Override
-            public boolean onServer() {
-                return onServer;
-            }
-
-            @Override
-            public String server() {
-                return name;
-            }
-
-            @Override
-            public boolean rulesOnFile() {
-                return server != null && !server.unchecked();
-            }
-
-            @Override
-            public ScriptSafety.@Nullable Rule rule(String group) {
-                if (server == null) {
-                    return null;
-                }
-                if (server.unchecked()) {
-                    return new ScriptSafety.Rule(false, true, JelloText.t("script.safety.unchecked", "its rules on client mods weren't checked"));
-                }
-                ServerRules.Verdict v = server.rules().get(group);
-                if (v == null) {
-                    if (server.fallback() == ServerRules.Kind.ALLOWED) {
-                        return null;
-                    }
-                    v = new ServerRules.Verdict(server.fallback(), JelloText.t("script.safety.notListed", "its rules don't list this"), false);
-                }
-                boolean stale = v.kind() == ServerRules.Kind.BANNED && ServerRules.book().stale(server, LocalDate.now());
-                ServerRules.Verdict w = stale ? new ServerRules.Verdict(v.kind(), v.why(), true) : v;
-                return w.locks() || w.warns() ? new ScriptSafety.Rule(w.locks(), w.warns(), w.why()) : null;
-            }
-        };
+        String name = server != null ? server.name() : !onServer ? "" : data.name == null || data.name.isBlank() ? data.ip : data.name;
+        return onServer ? ScriptSafety.on(name, server, legit(), LocalDate.now()) : ScriptSafety.off(legit());
     }
 }
