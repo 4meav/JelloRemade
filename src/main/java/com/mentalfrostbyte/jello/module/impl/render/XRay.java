@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
@@ -18,14 +19,15 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * <p>
  * Changes from 1.16: the kept blocks are a "Blocks" list (default: every ore, ancient debris and netherite block;
  * the old {@code instanceof OreBlock} test no longer exists and missed ancient debris). {@code loadRenderers()} is
- * {@code levelExtractor.allChanged()} on 26.3. Occlusion culling ({@code Minecraft.smartCull}) is switched off while
- * enabled, otherwise underground sections behind solid ones are never drawn. Fullbright is still forced on, as before.
+ * {@code levelExtractor.allChanged()} on 26.3. While it is on, {@code CameraMixin} has the game draw the chunk sections
+ * behind solid ones too. Fullbright is still forced on, as before.
  */
 public class XRay extends Module {
     public static XRay instance;
+    /** The module while it is on, for the render mixins and the chunk-build worker threads. */
+    public static volatile @Nullable XRay active;
 
     private final BlockListSetting blocks;
-    private boolean smartCullBefore = true;
 
     public XRay() {
         super(ModuleCategory.RENDER, "XRay", "Shows ores");
@@ -49,8 +51,7 @@ public class XRay extends Module {
 
     @Override
     public void onEnable() {
-        this.smartCullBefore = mc.smartCull;
-        mc.smartCull = false;
+        active = this;
         this.reloadChunks();
         Module fullbright = Client.getInstance().moduleManager.getModuleByName("Fullbright");
         if (fullbright != null && !fullbright.isEnabled()) {
@@ -60,8 +61,15 @@ public class XRay extends Module {
 
     @Override
     public void onDisable() {
-        mc.smartCull = this.smartCullBefore;
+        active = null;
         this.reloadChunks();
+    }
+
+    /** After a config load, which sets the enabled flag without onEnable/onDisable. */
+    @Override
+    public void initialize() {
+        super.initialize();
+        active = this.isEnabled() ? this : null;
     }
 
     private void reloadChunks() {
