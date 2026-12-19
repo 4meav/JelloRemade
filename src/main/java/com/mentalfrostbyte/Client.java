@@ -1,5 +1,6 @@
 package com.mentalfrostbyte;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.config.ConfigIO;
 import com.mentalfrostbyte.jello.managers.AccountManager;
@@ -18,7 +19,6 @@ import com.mentalfrostbyte.jello.util.game.player.tracker.MinerTracker;
 import com.mentalfrostbyte.jello.util.game.player.tracker.PlayerStateTracker;
 import com.mentalfrostbyte.jello.util.game.player.tracker.SlotChangeTracker;
 import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
-import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.newdawn.slick.opengl.Texture;
@@ -31,7 +31,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * The client singleton: managers, the client mode and {@code sigma5/config.json}.
+ * The client singleton: managers, the client mode and {@code jello/config.json}.
  * <p>
  * Lifecycle: {@link #start()} runs from {@link SigmaMod#onInitializeClient()} (inside {@code Minecraft.<init>}, before
  * the window exists), {@link #setupClient(ClientMode)} runs when the mode is picked on the mode-select screen, and
@@ -55,8 +55,8 @@ public class Client {
      */
     private static final Queue<Texture> textureList = new ConcurrentLinkedQueue<>();
 
-    /** The {@code sigma5} directory in the game directory. */
-    public File file = new File("sigma5");
+    /** Jello's folder in the game directory ({@link JelloFolder#dir()}, set in {@link #start()}). */
+    public File file = new File(JelloFolder.NAME);
     public ClientMode clientMode = ClientMode.INDETERMINATE;
     public JsonObject config = new JsonObject();
     /** True when there was no readable {@code config.json} at startup. */
@@ -97,13 +97,13 @@ public class Client {
     }
 
     /**
-     * Reads {@code sigma5/config.json} and creates the managers, in the old client's order. Window-dependent work
+     * Reads {@code jello/config.json} and creates the managers, in the old client's order. Window-dependent work
      * (cursors, title, blur) belongs to the managers' own post-window hooks.
      */
     public void start() {
         logger.info("Initializing...");
 
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("sigma5");
+        Path dir = JelloFolder.dir();
         this.file = dir.toFile();
         try {
             Files.createDirectories(dir);

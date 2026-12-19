@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.stats;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -16,7 +17,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
@@ -63,7 +63,7 @@ import java.util.concurrent.Executors;
  * is sent and nothing runs per frame. Works the same in Jello and Jello Legit.
  * <p>
  * Three spans: this session (memory only, from joining), today and all time (per server or singleplayer world, saved
- * to {@code sigma5/stats/<key>.json} every minute and on leaving). The dashboard sums Today and All time over every
+ * to {@code jello/stats/<key>.json} every minute and on leaving). The dashboard sums Today and All time over every
  * server. On the main thread only; packet hooks queue their work for the next tick.
  */
 public final class StatsTracker {
@@ -142,7 +142,7 @@ public final class StatsTracker {
         }
         tracker.initialized = true;
         try {
-            tracker.dir = FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("stats");
+            tracker.dir = JelloFolder.dir().resolve("stats");
             ClientTickEvents.END_CLIENT_TICK.register(tracker::onTick);
             ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> tracker.onJoin(mc));
             ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> mc.execute(tracker::onLeave));

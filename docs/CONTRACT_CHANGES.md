@@ -1126,6 +1126,23 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
       - the toast's "Jello AI paused the farm: no seeds left to plant back.".
     - The asking toast offers Leave bare on B (AiToasts takes B) next to the suggested answer on R and Stop on X.
   - The walks to the chest, to store or to take seeds, now also never drop onto farmland, like the farm's other walks.
+- **The farm picks (2026-12-19; the user: "5 farm ideas go with your picks"), additive:**
+  - `PathingService.farm(range)` runs Jello AI's farm when Baritone isn't installed: keep farming every crop `range` blocks around the player (16 when 0 or less, at most 64). `EngineRouter.Work` gets `FARM`. The signature is unchanged. It follows the server's rules for farming.
+  - Keep farming with a chosen chest (`Farm.chest` set and `store` on) stores the harvest at the end of every round, not only when the bag is full. With no chosen chest, only a full bag stores, as before. One stack of each seed stays in the bag.
+    - A round's end store that fails or moves nothing doesn't end the job. The stage reads STORING, as for a full bag.
+  - In Jello Legit, seeds count from the whole bag, not just the hotbar. It stands still, opens the inventory and swaps them into the hotbar. NO_SEEDS now means none anywhere in the bag. Bone meal stays hotbar only.
+  - Keep farming chooses Skip them by itself after 30 s stuck. The stuck toast and its choices still show until then.
+    - `AiListener.autoAnswered(jobId, choice, why)` is new, with an empty default. AiToasts shows a short toast for it: "Skipped crops it can't reach".
+## CR-B5-AI-SCREENS: Jello AI never stops for a screen or a lost focus (lane b5-ai-engine, 2026-12-19; the user: "whether its unfocusing the game or escaping menu, it shouldnt pause")
+- **No facade change.** `ai/api` is as it was; everything here is in the engine and in four mixins (`sigma.b5ai.mixins.json`).
+- **Singleplayer keeps ticking** while a job is planning or running, with any screen up (the game menu, the map, Jello AI's screens, chat, the inventory) and with the window out of focus. Pause on Lost Focus doesn't open the game menu then either.
+  - Vanilla pausing stays as it is with no job, a job the player paused, a safety stop, a question, and a guide line (the player walks it). Loading overlays still pause.
+  - Stuck counts as running only when the job answers by itself soon (keep farming).
+- **The work goes on behind the screen:** walking, digging, placing, eating, inventory swaps and chest trips. The player's screen stays up: a job's chest opens, is used and closes without showing its own. With no screen up, the chest shows as before.
+  - A container the player has open (a chest, a server's menu) comes first: a chest trip waits until it is closed. Jello Legit waits with everything until then, as a person would.
+  - Closing the chest a job is using opens it again, up to 3 times.
+- **"You moved: paused" needs a key meant for the player.** Keys typed in a screen, keys that fly the Freecam camera, and keys still held when the screen closes don't count.
+- **Two older faults went with it:** the game's own code dropped a block break of Jello AI's after one tick (the block still broke, but the server saw start, abort, stop), and food in the main inventory was never swapped to the hand.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**
@@ -1157,4 +1174,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - The first span starts at 0, including any "Otherwise, if" or "Then only if" before it. The last ends at the end of `text`. A row with one condition has one span. Other kinds of row have none.
   - Example: Auto Apple's IF row "Health is below 6 and no menu is open" has the spans (0, 17) and (22, 37).
   - The 4- and 5-argument constructors stay, and give no spans.
+- **Addition (2026-12-19, for board mb02's "Not allowed on MCC Island"):** `Check` gains a tenth component, `@Nullable Blocked blocked`. It is null when the module can run here, or when the player is on no server.
+  - `Blocked(String server, String ban, String reason, String elsewhere, List<Integer> rows)`, all in the player's language.
+  - `server` is for the title ("MCC Island"). `ban` is one line with no full stop ("MCC Island's rules ban automatic chat"). `reason` is the card's text. `elsewhere` is "It can run where automatic chat is allowed."
+  - `rows` are indexes into `blocks()`: the DO rows that do what the rules ban, for the lock on their pills.
+  - A blocked script can still be installed; `setEnabled(id, true)` answers false on that server. The "server" `Safety` check still fails with one line, as before.
+  - The 9-argument constructor stays, and gives null.
 
+## CR-B5-FOLDER: Jello's data folder is `jello/` (lane b5-modules-a, 2026-12-19; the user's "Change folder name to jello")
+- Doc only: the comment in `ai/api/AiSettings.java` names `jello/ai/settings.json`. Nothing in `ai/api` changes. `sigma5/` in the entries above is `jello/` now; code finds the folder with `JelloFolder.dir()`.

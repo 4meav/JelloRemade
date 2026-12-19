@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.debug.capture;
 
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.UnfinishedModes;
 import com.mentalfrostbyte.jello.i18n.CutText;
 import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.i18n.JelloText;
@@ -15,6 +16,8 @@ import org.slf4j.LoggerFactory;
  *   Minecraft);</li>
  *   <li>{@code language settings <Category>}: Jello Settings on that category (its English id: Interface, About…);</li>
  *   <li>{@code language list}: Jello Settings with the language choice open;</li>
+ *   <li>{@code language keys on|off}: the developer switch "Show keys" (every text shows its key);</li>
+ *   <li>{@code language unfinished on|off}: the developer switch "Show unfinished", saved as a click on it does;</li>
  *   <li>{@code language cuts <shot>}: logs every text drawn cut short with "…" since the last {@code cuts}, as
  *   {@code [capture] cut <shot>: <text>} (the first {@code cuts} starts watching).</li>
  * </ul>
@@ -48,6 +51,8 @@ final class LanguageCapture {
                 CutText.watching = true;
                 CutText.take();
             }
+            case "keys" -> JelloText.setShowKeys(a.length > 1 && a[1].trim().equals("on"));
+            case "unfinished" -> UnfinishedModes.setShow(a.length > 1 && a[1].trim().equals("on"));
             case "same" -> JelloText.choose(null);
             default -> {
                 JelloLanguage language = JelloLanguage.byTag(a[0]);

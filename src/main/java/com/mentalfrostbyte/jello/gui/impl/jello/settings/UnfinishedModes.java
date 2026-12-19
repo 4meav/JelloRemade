@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.host.DevKeys;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
@@ -14,8 +15,9 @@ import java.util.List;
 /**
  * Beta 5: a module's modes that are still {@code @InDevelopment} are left out of its mode list (the ClickGUI's mode
  * dropdown, the classic TabGUI) unless "Show unfinished" (Jello Settings, About, Developer) is on; then they are listed
- * as "Name (WIP)". The mode a module has now is always listed. The switch is kept in {@code sigma5/config.json} under
- * {@code "jelloDev"}, written as it changes (the file is written as for {@link JelloUiPrefs}).
+ * as "Name (WIP)". The mode a module has now is always listed. The switch is kept in {@code jello/config.json} under
+ * {@code "jelloDev"}, written as it changes (the file is written as for {@link JelloUiPrefs}). It is a developer's: in a
+ * player's launch ({@link DevKeys#enabled()}) it counts as off, and what is saved stays as it is.
  */
 public final class UnfinishedModes {
     public static final String KEY = "jelloDev";
@@ -26,10 +28,14 @@ public final class UnfinishedModes {
     private UnfinishedModes() {
     }
 
-    /** "Show unfinished": list unfinished modes too. Default off. */
+    /** "Show unfinished": list unfinished modes too. Default off; always off in a player's launch. */
     public static boolean show() {
+        return show(DevKeys.enabled());
+    }
+
+    static boolean show(boolean developer) {
         load();
-        return show;
+        return developer && show;
     }
 
     public static void setShow(boolean on) {
@@ -92,10 +98,13 @@ public final class UnfinishedModes {
             return;
         }
         loaded = true;
-        JsonElement element = client.config.get(KEY);
-        if (element != null && element.isJsonObject()) {
-            JsonElement value = element.getAsJsonObject().get("showUnfinished");
-            show = value != null && value.isJsonPrimitive() && value.getAsBoolean();
-        }
+        show = saved(client.config);
+    }
+
+    /** What {@code config} has saved for the switch. */
+    static boolean saved(JsonObject config) {
+        JsonElement element = config.get(KEY);
+        JsonElement value = element != null && element.isJsonObject() ? element.getAsJsonObject().get("showUnfinished") : null;
+        return value != null && value.isJsonPrimitive() && value.getAsBoolean();
     }
 }

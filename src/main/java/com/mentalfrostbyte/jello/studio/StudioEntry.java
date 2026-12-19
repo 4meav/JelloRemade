@@ -191,7 +191,7 @@ public final class StudioEntry {
 		try {
 			JsonObject json = JsonParser.parseString(Files.readString(request, StandardCharsets.UTF_8)).getAsJsonObject();
 			Files.delete(request);
-			String id = json.get("id").getAsString();
+			String id = Library.current(json.get("id").getAsString());
 			for (Library.Item item : Library.scan()) {
 				if (item.id.equals(id)) {
 					openItem(item);

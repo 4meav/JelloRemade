@@ -1,0 +1,60 @@
+# Translations (lane b5-l-i18n): the developer switch "Show keys" (Jello Settings, About, Developer), clicked on and off
+# as a person would. While it is on, every t() text draws its key; off brings the words back at once, on the same screen
+# at the same place. Run at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 9000
+# ---- the Developer section, off
+language settings About
+run 1200
+mouse 800 420
+frames 2
+scroll -40
+run 1200
+frames 2
+capture keys-developer-off
+# ---- clicked on: this screen shows keys at once
+mouse 1095 626
+frames 2
+click
+run 1200
+frames 2
+capture keys-developer-on
+# ---- the Click GUI shows keys
+open none
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture keys-clickgui-on
+open none
+# ---- clicked off: the words are back at once
+language settings About
+run 1200
+mouse 800 420
+frames 2
+scroll -40
+run 1200
+mouse 1095 626
+frames 2
+click
+run 1200
+frames 2
+capture keys-developer-off-again
+open none
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture keys-clickgui-off
+open none
+quit

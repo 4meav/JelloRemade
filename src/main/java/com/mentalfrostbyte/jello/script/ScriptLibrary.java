@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -26,7 +27,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * The installed scripts: the files in Jello's config folder ({@code sigma5/modules/*.jello}) and their modules. Watches
+ * The installed scripts: the files in Jello's config folder ({@code jello/modules/*.jello}) and their modules. Watches
  * the folder once a second: a change to a script's blocks reloads it in place; a new script, a removed one, or a changed
  * name, category or setting rebuilds Jello's module list as a plugin change does. Client thread only.
  */
@@ -362,6 +363,9 @@ public final class ScriptLibrary implements ScriptEngine.Store {
             if (module == null && problem == null) {
                 problem = Client.getInstance().clientMode == ClientMode.NOADDONS ? noAddons() : null;
             }
+            if (module != null && problem == null && ServerLocks.locked(module)) {
+                problem = module.offHere();
+            }
             out.add(new ScriptModules.Installed(e.id, e.name, e.category, module != null && module.isEnabled(), e.source, problem));
         }
         out.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
@@ -378,9 +382,8 @@ public final class ScriptLibrary implements ScriptEngine.Store {
             return false;
         }
         if (on) {
-            ScriptModules.Safety failing = ScriptSafety.failing(ScriptSafety.check(module.program.actions(), ScriptGame.safetyContext()));
-            if (failing != null) {
-                this.problem(id, failing.reason());
+            // installed() says why, while the player is on that server.
+            if (module.offHere() != null) {
                 return false;
             }
             this.problem(id, null);

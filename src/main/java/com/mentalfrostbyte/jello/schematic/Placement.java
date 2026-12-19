@@ -13,7 +13,7 @@ import java.util.UUID;
 /**
  * Where a schematic goes in one world: origin (local 0,0,0), rotation, mirror and the visible layer range. Layers
  * count up from the schematic's lowest cell (0) and are inclusive; rotation and mirror are about the vertical axis,
- * so a layer is the same for every orientation. Saved in {@code sigma5/schematics/placements.json}.
+ * so a layer is the same for every orientation. Saved in {@code jello/schematics/placements.json}.
  * <p>Client thread only. Every change bumps {@link #revision()} so views and progress recompute.
  */
 public final class Placement {

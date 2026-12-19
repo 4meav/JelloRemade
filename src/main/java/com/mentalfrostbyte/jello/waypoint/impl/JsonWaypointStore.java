@@ -33,7 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * W1's persistent {@link WaypointStore}: one file per server or world, {@code sigma5/waypoints/<key>.json}.
+ * W1's persistent {@link WaypointStore}: one file per server or world, {@code jello/waypoints/<key>.json}.
  * <p>On first load for a world it imports the old Sigma file {@code jello/maps/<key>/waypoints.json} once (Overworld,
  * Y unknown), skipping waypoints already present at the same X/Z with the same name. Beyond the C6 record each entry
  * keeps {@code createdAt} and {@code linkedId} (the other side of a portal pair). Saves atomically on every change.

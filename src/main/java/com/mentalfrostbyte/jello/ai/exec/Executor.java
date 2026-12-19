@@ -41,7 +41,7 @@ public final class Executor {
     public enum State {
         IDLE,
         RUNNING,
-        /** Standing still while an inventory move happens or a screen is open. */
+        /** Standing still while an inventory move happens, or (Jello Legit) the player has a container open. */
         WAITING,
         DONE,
         /** Can't go on: {@link #problem()} at {@link #blockedAt()}. Replan around it. */
@@ -133,7 +133,8 @@ public final class Executor {
             this.inv.tick();
             return State.WAITING;
         }
-        if (mc.gui.screen() != null) {
+        // Screens don't stop a job: the map, chat, the game menu. A person can't walk off with a chest open, so Legit waits.
+        if (this.options.legit() && AiMenu.playersOwn(player)) {
             this.stopBreaking();
             this.input.release();
             return State.WAITING;
@@ -207,7 +208,8 @@ public final class Executor {
                     this.toolChosen = true;
                 }
                 if (onTarget) {
-                    if (this.breaking) {
+                    // Opening a screen aborts the break (vanilla): then it starts again.
+                    if (this.breaking && mc.gameMode.isDestroying()) {
                         mc.gameMode.continueDestroyBlock(at, hit.getDirection());
                     } else {
                         mc.gameMode.startDestroyBlock(at, hit.getDirection());

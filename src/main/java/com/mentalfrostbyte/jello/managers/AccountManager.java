@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -14,7 +15,6 @@ import com.mentalfrostbyte.jello.managers.util.account.microsoft.AccountLoginExc
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.BanListener;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
-import net.fabricmc.loader.api.FabricLoader;
 import team.sdhq.eventBus.EventBus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -28,7 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 
 /**
- * The alt list ({@code sigma5/alts.json}).
+ * The alt list ({@code jello/alts.json}).
  * <p>Login: {@link Account#login()} builds a 26.3 {@link User} (offline name or a refreshed Microsoft session) and
  * {@code SessionAccess.swap} (contract C11, lane A) installs it on the render thread. 26.3's {@code Minecraft.user} is
  * final and {@code User} is immutable, so upstream's field writes into {@code Session} are gone.
@@ -46,7 +46,7 @@ public class AccountManager extends Manager {
 	private volatile String lastError;
 
 	public AccountManager() {
-		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("alts.json"));
+		this(JelloFolder.dir().resolve("alts.json"));
 	}
 
 	public AccountManager(Path altsFile) {

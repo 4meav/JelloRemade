@@ -20,6 +20,10 @@ class WorldKeysTest {
 
     private final Map<String, String> names = new HashMap<>();
 
+    private Path jello() {
+        return this.game.resolve("jello");
+    }
+
     private Path save(String folder, String name) throws IOException {
         Path dir = this.game.resolve("saves").resolve(folder);
         Files.createDirectories(dir);
@@ -29,13 +33,13 @@ class WorldKeysTest {
     }
 
     private String key(Path save) {
-        return WorldKeys.local(this.game, save, this.names.get(save.getFileName().toString()),
+        return WorldKeys.local(this.jello(), save, this.names.get(save.getFileName().toString()),
                 dir -> this.names.get(dir.getFileName().toString()));
     }
 
     /** Maps, waypoints and the timeline kept under {@code key}. */
     private void data(String key, String marker) throws IOException {
-        for (Path[] place : WorldKeys.places(this.game, key, key)) {
+        for (Path[] place : WorldKeys.places(this.jello(), key, key)) {
             if (place[0].getFileName().toString().endsWith(".json")) {
                 Files.createDirectories(place[0].getParent());
                 Files.writeString(place[0], marker);
@@ -48,7 +52,7 @@ class WorldKeysTest {
 
     private String marker(String key) throws IOException {
         String out = null;
-        for (Path[] place : WorldKeys.places(this.game, key, key)) {
+        for (Path[] place : WorldKeys.places(this.jello(), key, key)) {
             Path file = place[0].getFileName().toString().endsWith(".json") ? place[0] : place[0].resolve("marker");
             if (!Files.exists(file)) {
                 return null;
@@ -111,6 +115,6 @@ class WorldKeysTest {
         this.data("local/Camp", "camp");
         assertEquals("local/World A", this.key(save));
         assertEquals("camp", this.marker("local/World A"));
-        assertFalse(Files.exists(this.game.resolve("sigma5").resolve("atlas").resolve("local_Camp")));
+        assertFalse(Files.exists(this.jello().resolve("atlas").resolve("local_Camp")));
     }
 }

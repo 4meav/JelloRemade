@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -58,6 +59,8 @@ final class ReliefView extends View {
     private float dragY;
     private boolean dragStarted;
     private long[] order = new long[0];
+    /** The camera drawn last, for what a right-click is on. */
+    private @Nullable Camera camera;
 
     ReliefView(AtlasScreen screen) {
         super(screen);
@@ -246,7 +249,7 @@ final class ReliefView extends View {
     // ------------------------------------------------------------------------------------------------ the view
 
     /** Perspective projection into the pane. */
-    private final class Camera {
+    static final class Camera {
         final float cx;
         final float cy;
         final float centreX;
@@ -260,24 +263,24 @@ final class ReliefView extends View {
         final float distance;
         final float focal;
 
-        Camera(ReliefField field, float x, float y, float w, float h, float pitch) {
+        Camera(float x0, float z0, float span, float deep, float minY, float meanY, float maxY, float exaggeration, float turned,
+               float x, float y, float w, float h, float pitch) {
             this.cx = x + w / 2;
-            this.centreX = field.x0 + field.width * field.cell / 2.0F;
-            this.centreZ = field.z0 + field.depth * field.cell / 2.0F;
-            this.base = field.minY;
-            this.exaggeration = ReliefView.this.screen.atlas.settings().exaggeration;
-            double yaw = Math.toRadians(ReliefView.this.yaw);
+            this.centreX = x0 + span / 2.0F;
+            this.centreZ = z0 + deep / 2.0F;
+            this.base = minY;
+            this.exaggeration = exaggeration;
+            double yaw = Math.toRadians(turned);
             double tilt = Math.toRadians(pitch);
             this.cosYaw = (float) Math.cos(yaw);
             this.sinYaw = (float) Math.sin(yaw);
             this.cosPitch = (float) Math.cos(tilt);
             this.sinPitch = (float) Math.sin(tilt);
-            float span = field.width * field.cell;
             this.distance = span * 1.7F;
             // fit the whole block into the pane, measured looking straight north so the size holds while orbiting
             float halfWide = span / 2;
-            float halfDeep = field.depth * field.cell / 2.0F;
-            float top = (field.meanY + (field.maxY - field.meanY) * 0.5F - this.base) * this.exaggeration;
+            float halfDeep = deep / 2.0F;
+            float top = (meanY + (maxY - meanY) * 0.5F - this.base) * this.exaggeration;
             float right = 0;
             float high = -Float.MAX_VALUE;
             float low = Float.MAX_VALUE;
@@ -307,6 +310,47 @@ final class ReliefView extends View {
             out[at + 1] = this.cy - this.focal * up / depth;
             out[at + 2] = depth;
         }
+
+        /**
+         * The world (x, z) at height {@code wy} that {@link #project} puts at {@code (sx, sy)}, into {@code out}; false
+         * when the line of sight there never comes down to that height (over the horizon).
+         */
+        boolean unproject(float sx, float sy, double wy, double[] out) {
+            double u = (sx - this.cx) / this.focal;
+            double v = (this.cy - sy) / this.focal;
+            double y = (wy - this.base) * this.exaggeration;
+            double slope = v * this.cosPitch - this.sinPitch;
+            if (slope >= -1.0E-4) {
+                return false;
+            }
+            double z1 = (v * this.distance - y * (v * this.sinPitch + this.cosPitch)) / slope;
+            double depth = this.distance - (y * this.sinPitch + z1 * this.cosPitch);
+            if (depth < 1) {
+                return false;
+            }
+            double x1 = u * depth;
+            out[0] = this.centreX + x1 * this.cosYaw + z1 * this.sinYaw;
+            out[1] = this.centreZ - x1 * this.sinYaw + z1 * this.cosYaw;
+            return true;
+        }
+    }
+
+    /** The block of the terrain under {@code (sx, sy)}: the first ground the line of sight comes down to, or null. */
+    private @Nullable BlockPos pick(float sx, float sy) {
+        ReliefField field = this.field;
+        Camera camera = this.camera;
+        if (field == null || camera == null) {
+            return null;
+        }
+        double[] at = new double[2];
+        for (float y = field.maxY + 1; y >= field.minY; y -= 0.5F) {
+            if (camera.unproject(sx, sy, y, at) && field.contains(at[0], at[1]) && field.heightAt(at[0], at[1]) + 1 >= y) {
+                int bx = (int) Math.floor(at[0]);
+                int bz = (int) Math.floor(at[1]);
+                return new BlockPos(bx, this.screen.surfaceY(bx, bz, this.screen.dim), bz);
+            }
+        }
+        return null;
     }
 
     @Override
@@ -339,7 +383,9 @@ final class ReliefView extends View {
             p.push();
             p.alpha(Math.min(1, Math.max(0, (t - 0.12F) / 0.5F)));
             p.scaleAbout(1.06F - 0.06F * eased, x + w / 2, y + h / 2);
-            Camera camera = new Camera(field, x, y, w, h, pitchNow);
+            Camera camera = new Camera(field.x0, field.z0, field.width * field.cell, field.depth * field.cell, field.minY, field.meanY,
+                    field.maxY, this.screen.atlas.settings().exaggeration, this.yaw, x, y, w, h, pitchNow);
+            this.camera = camera;
             this.terrain(p, field, camera);
             this.pins(p, field, camera);
             p.pop();
@@ -378,7 +424,15 @@ final class ReliefView extends View {
                 view.dragX = mx;
                 view.dragY = my;
             }
-        }).scroll(amount -> this.zoom(amount > 0 ? 1 / 1.2F : 1.2F));
+        }).rightClick(this::menuAt).scroll(amount -> this.zoom(amount > 0 ? 1 / 1.2F : 1.2F));
+    }
+
+    /** The Atlas's menu for the ground under a right-click; the relief stays. */
+    private void menuAt(float px, float py) {
+        BlockPos pos = this.pick(px, py);
+        if (pos != null) {
+            this.screen.map.spotMenu(pos, px, py, MapPane.SpotMenu.GO);
+        }
     }
 
     private void zoom(float factor) {

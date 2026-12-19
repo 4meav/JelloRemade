@@ -7,8 +7,8 @@ import java.util.List;
 
 /**
  * The Waymarks path look in the world (round 2 boards {@code r2-w-waymarks-1} to {@code -5}), the default: flat chevron
- * decals on the block tops every 2 blocks with a light sweeping toward the goal, the next turn painted on the ground
- * when it is close, a ground ring under the goal pin. The signs and the pin are labels ({@link AiWorld.Labels}).
+ * decals on the block tops every 2 blocks with a light sweeping toward the goal, a ground ring under the goal pin. The
+ * job signs and the pin are labels ({@link AiWorld.Labels}).
  *
  * <p>Jello Legit's guide is the same in white with a dark edge and no sweep; a preview has the marks the whole way,
  * still; mining puts them down the tunnel floor every 1.4 blocks, picks on the face still to dig and brackets on the
@@ -18,8 +18,6 @@ final class AiWaymarks {
     /** Chevrons ahead while walking, and how far. */
     private static final int AHEAD_MARKS = 6;
     private static final double AHEAD = 12.0;
-    /** Inside this, the next turn is painted on the ground; past it, it is a sign. */
-    static final double PAINT = 12.0;
     private static final int EDGE = AiRoute.ACCENT;
     private static final int DARK_EDGE = 0xE01A1A1A;
     /** The chevron's outline in its own frame: u forward along the path, v to the left (blocks). */
@@ -58,15 +56,6 @@ final class AiWaymarks {
                 beads(p, p.view.rough(), 4, legit);
             }
 
-            AiRoute.Move turn = nextTurn(r, p.index);
-            if (turn != null) {
-                double to = r.along(turn.node()) - p.me;
-                if (to <= PAINT && to > 1.0) {
-                    // in as its sign goes (12 blocks), out before you stand on it
-                    paintArrow(p, turn, legit, (float) Math.min(clamp((PAINT - to) / 2.0), clamp((to - 1.0) / 2.5)));
-                }
-            }
-
             p.w.depth(false);
         }
 
@@ -82,17 +71,6 @@ final class AiWaymarks {
         if (p.mining) {
             mining(p);
         }
-    }
-
-    /** The first turn still ahead of node {@code index}. */
-    static AiRoute.Move nextTurn(AiRoute r, int index) {
-        for (AiRoute.Move m : r.moves) {
-            if (!m.kind().job() && m.node() >= index) {
-                return m;
-            }
-        }
-
-        return null;
     }
 
     /** 0 at {@code from} blocks ahead, 1 from {@code to} on. */
@@ -192,88 +170,6 @@ final class AiWaymarks {
             p.w.disc(x, y, z, 0.16, color);
             p.w.lineWidth(1.6F).circle(x, y + 0.003, z, 0.16, ring);
         }
-    }
-
-    /**
-     * The next turn painted on the ground like road paint: an arrow 2 blocks wide, stretched 2.6 times along the path so
-     * it reads at a low angle, bending over the block tops it covers.
-     */
-    private static void paintArrow(AiWorld.Pass p, AiRoute.Move turn, boolean legit, float alpha) {
-        AiRoute r = p.route;
-        double at = r.along(turn.node());
-        double[] q = p.pt;
-        r.pointAt(at - 3.0, q);
-        double fx = q[3];
-        double fz = q[4];
-        r.pointAt(at, q);
-        double ox = q[0] - fx * 0.6;
-        double oz = q[2] - fz * 0.6;
-        double theta = Math.toRadians(turn.angle());
-        // the head in the glyph's own square: forward is +u, left is +v; a right turn goes to -v
-        double hu = Math.cos(theta);
-        double hv = -Math.sin(theta);
-        int casing = legit ? AiWorld.argb(DARK_EDGE, alpha * 0.85F) : AiWorld.argb(EDGE, alpha);
-        int paint = AiWorld.argb(0xFFFFFF, alpha * 0.95F);
-        for (int layer = 0; layer < 2; layer++) {
-            double grow = layer == 0 ? 0.09 : 0.0;
-            double lift = layer == 0 ? 0.02 : 0.028;
-            int k = layer == 0 ? casing : paint;
-            stroke(p, at, ox, oz, fx, fz, -1.0, 0.0, 0.0, 0.0, 0.11 + grow, lift, k);
-            stroke(p, at, ox, oz, fx, fz, 0.0, 0.0, hu * 0.5, hv * 0.5, 0.11 + grow, lift, k);
-            // the arrowhead: tip, then the two corners of its base
-            double tu = hu * 0.95;
-            double tv = hv * 0.95;
-            double bu = hu * 0.45;
-            double bv = hv * 0.45;
-            double nu = -hv * (0.34 + grow);
-            double nv = hu * (0.34 + grow);
-            tu += hu * grow * 1.6;
-            tv += hv * grow * 1.6;
-            bu -= hu * grow * 0.6;
-            bv -= hv * grow * 0.6;
-            p.w.start(Ui6World.Mode.TRIANGLES);
-            vertex(p, at, ox, oz, fx, fz, tu, tv, lift, k);
-            vertex(p, at, ox, oz, fx, fz, bu + nu, bv + nv, lift, k);
-            vertex(p, at, ox, oz, fx, fz, bu - nu, bv - nv, lift, k);
-            p.w.end();
-        }
-    }
-
-    /** Glyph units to the world: u stretched 2.6 times along the path, both scaled by 1.4 blocks. */
-    private static final double SCALE = 1.4;
-    private static final double STRETCH = 2.6;
-
-    private static void stroke(AiWorld.Pass p, double at, double ox, double oz, double fx, double fz, double u0, double v0, double u1,
-                               double v1, double half, double lift, int color) {
-        double du = u1 - u0;
-        double dv = v1 - v0;
-        double len = Math.sqrt(du * du + dv * dv);
-        if (len < 1.0E-6) {
-            return;
-        }
-
-        double nu = -dv / len * half;
-        double nv = du / len * half;
-        double eu = du / len * half;
-        double ev = dv / len * half;
-        p.w.start(Ui6World.Mode.QUADS);
-        vertex(p, at, ox, oz, fx, fz, u0 - eu + nu, v0 - ev + nv, lift, color);
-        vertex(p, at, ox, oz, fx, fz, u0 - eu - nu, v0 - ev - nv, lift, color);
-        vertex(p, at, ox, oz, fx, fz, u1 + eu - nu, v1 + ev - nv, lift, color);
-        vertex(p, at, ox, oz, fx, fz, u1 + eu + nu, v1 + ev + nv, lift, color);
-        p.w.end();
-    }
-
-    private static void vertex(AiWorld.Pass p, double at, double ox, double oz, double fx, double fz, double u, double v, double lift,
-                               int color) {
-        double along = u * SCALE * STRETCH;
-        double side = v * SCALE;
-        double x = ox + fx * along + fz * side;
-        double z = oz + fz * along - fx * side;
-        // on the block top under this corner of the arrow
-        double[] q = p.pt2;
-        p.route.pointAt(at - 0.6 + along, q);
-        p.w.vertex(x - p.cam.x, q[1] + lift - p.cam.y, z - p.cam.z, color);
     }
 
     // ------------------------------------------------------------------------------------------------ mining

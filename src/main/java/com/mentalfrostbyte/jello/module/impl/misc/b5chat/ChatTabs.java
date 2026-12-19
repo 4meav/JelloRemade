@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.misc.b5chat;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -13,7 +14,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.KeybindSetting;
 import com.mentalfrostbyte.jello.preview.ContainerMemory;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
@@ -35,7 +35,7 @@ import java.util.function.BiPredicate;
 
 /**
  * Chat Tabs (beta 5, board 05): tabs over the chat (All, Party, Private, Server and your own word tabs, from
- * {@code sigma5/chat-tabs.json}, which the + tab and a tab's right-click menu edit: board 05b), unread counts, a search, a peek key that shows recent chat without opening it, and
+ * {@code jello/chat-tabs.json}, which the + tab and a tab's right-click menu edit: board 05b), unread counts, a search, a peek key that shows recent chat without opening it, and
  * coordinates in chat as links (Add waypoint, Show on Atlas, Copy, Go there in Jello). Only this client's chat window
  * changes: what reaches the chat history is untouched, and a tab shows the lines that match it.
  * <p>Muted players ({@link ChatMutes}) are left out of every tab whether or not this module is on.
@@ -352,7 +352,7 @@ public class ChatTabs extends Module {
     // ------------------------------------------------------------------------------------------------ tabs file
 
     static Path file() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("chat-tabs.json");
+        return JelloFolder.dir().resolve("chat-tabs.json");
     }
 
     /**

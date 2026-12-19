@@ -3,8 +3,8 @@
 //! - **Metadata** comes from the jar's top-level `fabric.mod.json` only (read in [`crate::mods`]): a jar with an
 //!   `entrypoints.jello` entry is a plugin, and `custom."jello:plugin"` holds `api`, `legitSafe`, `needsRestart` and
 //!   `minJello`. Jello's own jar says which plugin API it runs in `custom."jello:pluginApi"`.
-//! - **What happened last run** comes from `<game dir>/sigma5/plugins-state.json`, which Jello writes.
-//! - **On/off** lives in `<game dir>/sigma5/config.json` → `plugins.<id>` → `enabled` / `legit`, the keys Jello's
+//! - **What happened last run** comes from `<game dir>/jello/plugins-state.json`, which Jello writes.
+//! - **On/off** lives in `<game dir>/jello/config.json` → `plugins.<id>` → `enabled` / `legit`, the keys Jello's
 //!   `PluginManager` reads. The launcher writes it only while that profile's game is closed (Jello keeps the file in
 //!   memory and rewrites all of it when it closes), changes only those keys, writes a temp file and renames it over,
 //!   and gives up if the file changed after it was read. It never creates `config.json`: a missing one tells Jello it
@@ -20,13 +20,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
+use crate::folder::jello_dir;
 use crate::fsutil::{load_tolerant, write_atomic, write_json_atomic};
 use crate::mods::ModList;
 use crate::paths::Paths;
 use crate::profile::Profile;
-
-/// Jello's folder inside the game dir.
-pub const JELLO_DIR: &str = "sigma5";
 
 /// The `jello:plugin` block of a plugin's `fabric.mod.json`. Missing values read as Jello reads them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -152,7 +150,7 @@ pub struct StateFile {
 }
 
 pub fn state_file(profile_dir: &Path) -> PathBuf {
-    profile_dir.join(JELLO_DIR).join("plugins-state.json")
+    jello_dir(profile_dir).join("plugins-state.json")
 }
 
 /// `None` when Jello has not written one (an older Jello, or no run yet) or it cannot be read.
@@ -217,7 +215,7 @@ pub enum ConfigRead {
 }
 
 pub fn config_file(profile_dir: &Path) -> PathBuf {
-    profile_dir.join(JELLO_DIR).join("config.json")
+    jello_dir(profile_dir).join("config.json")
 }
 
 fn choices_of(root: &Map<String, Value>) -> BTreeMap<String, Choice> {
@@ -491,6 +489,7 @@ pub fn jello_of(list: &ModList) -> (Option<String>, Option<PluginApi>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::folder::JELLO_DIR;
     use serde_json::json;
 
     fn meta(api: i64, min: Option<&str>) -> PluginMeta {

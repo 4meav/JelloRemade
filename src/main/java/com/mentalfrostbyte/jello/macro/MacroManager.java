@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.macro;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -7,7 +8,6 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.config.ConfigIO;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 /**
  * Macros (new in the port): a key and a list of lines (chat, {@code .} Sigma commands, {@code /} server commands,
- * {@code wait <ms>}) run in order. Saved in {@code sigma5/macros.json}:
+ * {@code wait <ms>}) run in order. Saved in {@code jello/macros.json}:
  * {@code {"macros": [{"name": "home", "key": "key.keyboard.h", "lines": ["/home", "wait 500", ".t fly"]}]}}.
  * <p>Keys are dispatched by {@code KeyManager.press}, which calls {@link #onKeyPress} (so macros fire under the same
  * rules as module binds: no screen open, first press only, not in "No addons" mode). Runs advance on the client tick.
@@ -44,10 +44,10 @@ public final class MacroManager {
         this.executor = executor;
     }
 
-    /** The game's manager, loaded from {@code sigma5/macros.json} on first use; its runs advance every client tick. */
+    /** The game's manager, loaded from {@code jello/macros.json} on first use; its runs advance every client tick. */
     public static synchronized MacroManager get() {
         if (instance == null) {
-            MacroManager manager = new MacroManager(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("macros.json"),
+            MacroManager manager = new MacroManager(JelloFolder.dir().resolve("macros.json"),
                     new GameMacroExecutor());
             manager.load();
             ClientTickEvents.END_CLIENT_TICK.register(client -> manager.tick(System.currentTimeMillis()));

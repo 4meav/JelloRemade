@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -13,7 +14,6 @@ import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.managers.util.profile.ProfileRules;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Module-configuration profiles in {@code sigma5/profiles/*.profile}.
+ * Module-configuration profiles in {@code jello/profiles/*.profile}.
  * <p>Differences from upstream: every write is atomic, and {@link #saveAndReplaceConfigs()} no longer deletes every
  * profile file before rewriting them (a crash in between lost all profiles); it rewrites each profile and then deletes
  * only the files of removed profiles. Profile names that are not valid file names are rejected.
@@ -50,7 +50,7 @@ public class ProfileManager {
 	private Profile currentConfigs;
 
 	public ProfileManager() {
-		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("profiles"));
+		this(JelloFolder.dir().resolve("profiles"));
 		ProfileAutoSwitch.install();
 		// Jello Legit: modules a server's rules ban are off while there (same join and leave events).
 		com.mentalfrostbyte.jello.network.ServerLocks.install();

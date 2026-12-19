@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -9,7 +10,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -29,8 +29,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The skin library behind the Skins screen (lane C2): PNG files in {@code sigma5/skins}, listed in
- * {@code sigma5/skins/library.json} with a name, the arm model and, once known, the skin's texture hash on Minecraft's
+ * The skin library behind the Skins screen (lane C2): PNG files in {@code jello/skins}, listed in
+ * {@code jello/skins/library.json} with a name, the arm model and, once known, the skin's texture hash on Minecraft's
  * servers (how the screen tells which skin the account wears).
  * <p>
  * Render thread only, except {@link #decode} and {@link #looksSlim}; files are written on the IO pool.
@@ -195,7 +195,7 @@ public final class SkinLibrary {
     }
 
     public static Path dir() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("skins");
+        return JelloFolder.dir().resolve("skins");
     }
 
     // =====================================================================================================

@@ -269,7 +269,7 @@ public final class SigmaPathingService implements PathingService {
 
     @Override
     public boolean farm(int range) {
-        return this.startProcess(JelloText.t("pathing.process.farming", "Farming ({0} blocks)", range), EngineRouter.Work.BARITONE_ONLY, b -> b.farm(range));
+        return this.startProcess(JelloText.t("pathing.process.farming", "Farming ({0} blocks)", range), EngineRouter.Work.FARM, b -> b.farm(range));
     }
 
     /** CR-W1-3. */

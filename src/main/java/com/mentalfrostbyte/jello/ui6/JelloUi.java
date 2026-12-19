@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 /**
  * The client's <b>style</b> and the glass it draws with. The UI 6 engine draws the client's UI whatever the style is; the
  * style only picks the look: {@link Style#JELLO5} is the classic Jello 5.1 look, {@link Style#JELLO6} (the default) the look
- * of the Jello 6 mockups. It is read live from {@code sigma5/config.json} (under {@code "jello6"}), and with it the
+ * of the Jello 6 mockups. It is read live from {@code jello/config.json} (under {@code "jello6"}), and with it the
  * {@link Ui6Tokens} set, so switching takes effect on the next frame.
  */
 public final class JelloUi {

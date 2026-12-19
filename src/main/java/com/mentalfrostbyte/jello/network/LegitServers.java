@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Jello Legit's one switch per server, "Party positions here": live positions both ways, shared pins and pings, and the
  * party list's distances. Off until the player allows a server; a server in {@link ServerRules}' list stays off with no
- * way around it. Kept in {@code sigma5/config.json} as {@code "legitPartyServers"} (host to a small record), apart from
+ * way around it. Kept in {@code jello/config.json} as {@code "legitPartyServers"} (host to a small record), apart from
  * Jello's {@code "networkPositionServers"}, so a choice made in Jello does not carry into Legit.
  */
 public final class LegitServers {

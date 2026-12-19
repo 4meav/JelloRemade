@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl.dev;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.impl.EquipmentScreen;
 import com.mentalfrostbyte.jello.command.impl.Spectate;
@@ -472,14 +473,14 @@ public final class CmdDevHarness {
 
     private static boolean savedFileHas(String text) {
         try {
-            return Files.readString(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("macros.json")).contains(text);
+            return Files.readString(JelloFolder.dir().resolve("macros.json")).contains(text);
         } catch (IOException exception) {
             return false;
         }
     }
 
     private static Set<Path> maps() {
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("maps");
+        Path dir = JelloFolder.dir().resolve("maps");
         if (!Files.isDirectory(dir)) {
             return Set.of();
         }
@@ -490,7 +491,7 @@ public final class CmdDevHarness {
         }
     }
 
-    /** A new PNG appeared in sigma5/maps with the expected size and both opaque and (frame map) drawn pixels. */
+    /** A new PNG appeared in jello/maps with the expected size and both opaque and (frame map) drawn pixels. */
     private static boolean checkNewMap(int size, String copyName) {
         for (Path file : maps()) {
             if (mapsBefore.contains(file) || !file.getFileName().toString().matches("map_\\d+_\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d(_x\\d)?\\.png")) {

@@ -1249,7 +1249,7 @@ public class ChainScreen extends Screen {
     private void buildList(float x, float y, float w, float h, ChainStep step, float a) {
         List<SchematicManager.SchematicFile> files = SchematicManager.get().files();
         if (files.isEmpty()) {
-            this.infoCard(x, y, w, UxIcons.LIST, JelloText.t("pathing.screen.chain.noSchematics", "No schematics yet"), JelloText.t("pathing.screen.chain.noSchematicsBody", "Put .schem or .litematic files in sigma5/schematics, then place one from the Schematics screen."), a);
+            this.infoCard(x, y, w, UxIcons.LIST, JelloText.t("pathing.screen.chain.noSchematics", "No schematics yet"), JelloText.t("pathing.screen.chain.noSchematicsBody", "Put .schem or .litematic files in schematics/, then place one from the Schematics screen."), a);
             return;
         }
         String active = SchematicManager.get().active() != null ? SchematicManager.get().active().file() : null;

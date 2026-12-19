@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -25,7 +26,7 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * {@code .save-map [scale]}: saves the held map (main hand, then off hand) or the map in the item frame under the
- * crosshair as a PNG in {@code sigma5/maps/}, named {@code map_<id>_<date>_<time>[_x<scale>].png}. {@code scale}
+ * crosshair as a PNG in {@code jello/maps/}, named {@code map_<id>_<date>_<time>[_x<scale>].png}. {@code scale}
  * (1-8, default 1) enlarges each map pixel to a square, so 4 gives 512x512. Unexplored pixels are transparent. New
  * in the port (lane CMD).
  */
@@ -89,7 +90,7 @@ public class SaveMap extends SuggestingCommand {
 	}
 
 	static Path directory() {
-		return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("maps");
+		return JelloFolder.dir().resolve("maps");
 	}
 
 	/** {@code map_12_2026-12-11_14-05-09.png}, with {@code _x4} before the extension for scale 4. */

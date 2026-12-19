@@ -30,7 +30,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.Person;
-import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +46,7 @@ import org.slf4j.LoggerFactory;
  *   <li>ImmediatelyFast: every regular feature off in {@code config/immediatelyfast.json}.</li>
  *   <li>Sodium has no such switch, so it is always on.</li>
  * </ul>
- * Turning a mod back on puts back the values those keys had before ({@code sigma5/performance-mods.json} keeps them).
+ * Turning a mod back on puts back the values those keys had before ({@code jello/performance-mods.json} keeps them).
  * Also a client entrypoint: it notes which mods Jello had turned off at launch, and how long the launch took.
  */
 public final class PerformanceMods implements ClientModInitializer {

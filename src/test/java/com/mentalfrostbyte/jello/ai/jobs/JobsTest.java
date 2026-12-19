@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.AiStatus.Stuck.Attempt;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
@@ -88,6 +89,16 @@ class JobsTest {
         assertEquals(FlyJob.After.DONE, FlyJob.after(ElytraFlight.Ending.Outcome.LANDED, 2.5), "within the arrival radius");
         assertEquals(FlyJob.After.DONE, FlyJob.after(ElytraFlight.Ending.Outcome.LANDED, FlyJob.ARRIVE));
         assertEquals(FlyJob.After.STOPPED, FlyJob.after(ElytraFlight.Ending.Outcome.STOPPED, 40), "the player stopped it");
+    }
+
+    @Test
+    void onlyAWorkingJobKeepsTheWorldRunningBehindScreens() {
+        for (AiStatus.Phase phase : AiStatus.Phase.values()) {
+            boolean works = phase == AiStatus.Phase.PLANNING || phase == AiStatus.Phase.RUNNING;
+            assertEquals(works, JelloAiEngine.keepsWorldRunning(phase, false), phase.name());
+        }
+        assertTrue(JelloAiEngine.keepsWorldRunning(AiStatus.Phase.STUCK, true), "it answers by itself soon");
+        assertFalse(JelloAiEngine.keepsWorldRunning(AiStatus.Phase.PAUSED, true), "the player paused it: vanilla pausing");
     }
 
     @Test

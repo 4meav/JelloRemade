@@ -24,7 +24,7 @@ import java.util.UUID;
  * a server id derived from the service's nonce, and the service asks Mojang whether that happened.
  *
  * <p>The game keeps its own Jello session (the launcher keeps a separate one): the rotating refresh token is stored in
- * {@code <game dir>/sigma5/network-session.json}, keyed by service and account so it is only ever sent back to where it
+ * {@code <game dir>/jello/network-session.json}, keyed by service and account so it is only ever sent back to where it
  * came from. It is never logged.
  */
 final class NetworkIdentity {
