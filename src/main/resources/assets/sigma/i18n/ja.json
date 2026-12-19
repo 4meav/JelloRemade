@@ -9457,6 +9457,8 @@
   "settings.about.whatsNew.sub": "Jello {0} の変更履歴",
   "settings.change": "変更",
   "settings.developer.header": "開発者",
+  "settings.developer.keys": "キーを表示",
+  "settings.developer.keys.sub": "すべてのテキストを翻訳キーで表示。次回起動時にオフ",
   "settings.developer.unfinished": "未完成のものを表示",
   "settings.developer.unfinished.sub": "未完成のモードを WIP 付きで一覧に表示",
   "settings.escToClose": "Esc で閉じる",

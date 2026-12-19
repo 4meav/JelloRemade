@@ -9457,6 +9457,8 @@
   "settings.about.whatsNew.sub": "Lista zmian Jello {0}",
   "settings.change": "Zmień",
   "settings.developer.header": "Deweloper",
+  "settings.developer.keys": "Pokaż klucze",
+  "settings.developer.keys.sub": "Każdy tekst pokazuje swój klucz tłumaczenia; wyłącza się przy następnym starcie",
   "settings.developer.unfinished": "Pokaż niedokończone",
   "settings.developer.unfinished.sub": "Pokazuje niedokończone tryby, oznaczone „w budowie”",
   "settings.escToClose": "Esc, by zamknąć",

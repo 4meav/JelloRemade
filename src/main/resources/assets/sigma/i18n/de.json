@@ -9457,6 +9457,8 @@
   "settings.about.whatsNew.sub": "Die Änderungen in Jello {0}",
   "settings.change": "Ändern",
   "settings.developer.header": "Entwickler",
+  "settings.developer.keys": "Schlüssel zeigen",
+  "settings.developer.keys.sub": "Jeder Text zeigt seinen Übersetzungsschlüssel; beim nächsten Start wieder aus",
   "settings.developer.unfinished": "Unfertiges zeigen",
   "settings.developer.unfinished.sub": "Modi auflisten, die noch nicht fertig sind, markiert mit „in Arbeit“",
   "settings.escToClose": "Esc: schließen",

@@ -9457,6 +9457,8 @@
   "settings.about.whatsNew.sub": "As notas de versão do Jello {0}",
   "settings.change": "Trocar",
   "settings.developer.header": "Desenvolvedor",
+  "settings.developer.keys": "Mostrar chaves",
+  "settings.developer.keys.sub": "Cada texto mostra sua chave de tradução; desliga ao reiniciar",
   "settings.developer.unfinished": "Mostrar incompletos",
   "settings.developer.unfinished.sub": "Lista modos que ainda não estão prontos, marcados como incompletos",
   "settings.escToClose": "Esc para fechar",

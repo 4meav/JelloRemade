@@ -92,6 +92,22 @@ class JelloTextTest {
     }
 
     @Test
+    void showKeysDrawsEveryKeyAndOffRestoresTheWords() {
+        JelloText.reset("de");
+        JelloText.useTable(JelloLanguage.GERMAN, Map.of("party.count", "{0} von {1}", "settings.title", "Einstellungen"));
+        int[] told = {0};
+        JelloText.addListener(() -> told[0]++);
+        JelloText.setShowKeys(true);
+        assertEquals("settings.title", JelloText.t("settings.title", "Settings"));
+        assertEquals("party.count", JelloText.t("party.count", "{0} of {1}", 3, 8));
+        assertEquals("settings.other", JelloText.t("settings.other", "Not translated"));
+        JelloText.setShowKeys(false);
+        assertEquals("Einstellungen", JelloText.t("settings.title", "Settings"));
+        assertEquals("3 von 8", JelloText.t("party.count", "{0} of {1}", 3, 8));
+        assertEquals(2, told[0]);
+    }
+
+    @Test
     void tagsAreTheLaunchers() {
         assertSame(JelloLanguage.CHINESE_SIMPLIFIED, JelloLanguage.byTag("zh-Hans"));
         assertSame(JelloLanguage.PORTUGUESE_BRAZIL, JelloLanguage.byTag("pt-br"));
