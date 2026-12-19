@@ -393,12 +393,14 @@ public final class JelloAiEngine implements JelloAi {
                 return true;
             }
             case EAT -> {
+                // Pause first: it drops the inventory clicks under way, and the eater may queue one.
+                job.pause();
                 if (this.eater.start(player, this.legit(), this.executor.inventory(), this.legit())) {
-                    job.pause();
                     this.eating = true;
                     this.message(JelloText.t("ai.safety.eating", "Eating"));
                     return true;
                 }
+                job.resume();
                 return false;
             }
             case SWAP_TOOL -> {
@@ -801,6 +803,29 @@ public final class JelloAiEngine implements JelloAi {
         }
         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.skipped", "Skipped"), false);
         this.after(Objects.requireNonNull(this.finished).spec(), JobRecord.Outcome.STOPPED);
+    }
+
+    /**
+     * The world must not stop for a screen or a window in the background (CR-B5-AI-SCREENS): a job plans or works, or it
+     * is stuck and answers by itself soon. A paused job, a question to the player and a guide line pause as vanilla does.
+     */
+    public boolean keepsWorldRunning() {
+        Job job = this.job;
+        return job != null && keepsWorldRunning(this.phase, job.autoAnswer() != null);
+    }
+
+    static boolean keepsWorldRunning(AiStatus.Phase phase, boolean answersItself) {
+        return switch (phase) {
+            case PLANNING, RUNNING -> true;
+            case STUCK -> answersItself;
+            default -> false;
+        };
+    }
+
+    /** A block is being broken: vanilla must not abort it because the attack key is up ({@code BreakHold}). */
+    public boolean breaking() {
+        Job job = this.job;
+        return job != null && (this.executor.breaking() || job.breaking());
     }
 
     /** Stuck long enough with nobody answering: the job's own answer, and a toast that says so. */

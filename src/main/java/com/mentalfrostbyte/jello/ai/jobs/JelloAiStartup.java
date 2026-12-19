@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.hooks.BreakHold;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.jspecify.annotations.Nullable;
@@ -32,12 +33,19 @@ public final class JelloAiStartup {
         engine = created;
         JelloAi.installBuiltIn(created);
         EventBus.register(new Ticker(created));
+        BreakHold.add(created::breaking);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
                 created.tickWithoutPlayer();
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> created.shutdown());
+    }
+
+    /** A job plans or works: no screen and no lost focus pauses the world ({@link JelloAiEngine#keepsWorldRunning}). */
+    public static boolean keepsWorldRunning() {
+        JelloAiEngine running = engine;
+        return running != null && running.keepsWorldRunning();
     }
 
     /** The running engine; null before {@link #start}. */

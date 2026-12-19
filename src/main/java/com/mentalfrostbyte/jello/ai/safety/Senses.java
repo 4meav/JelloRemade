@@ -12,7 +12,7 @@ package com.mentalfrostbyte.jello.ai.safety;
  * @param unplannedFall    falling further than the path drops
  * @param hostile          distance to the nearest hostile mob, {@link #NONE} when none is near
  * @param creeper          distance to the nearest creeper about to blow up, {@link #NONE} when none
- * @param input            the player holds a movement, jump or sneak key
+ * @param input            the player holds a movement, jump or sneak key to move (not typing, not flying Freecam)
  * @param toolLeft         uses left on the tool in hand, {@link Integer#MAX_VALUE} when it does not wear
  * @param spareTool        another tool of the same kind above the floor is carried (where the job may take it from)
  * @param inventoryFull    no free slot
