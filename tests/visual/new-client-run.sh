@@ -8,15 +8,20 @@ SC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; W="$2"; H="$3"; GS="$4"; O
 rm -rf "$OUT"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 # the capture world is created fresh each run (same as the old fork, which copies a clean run dir)
 rm -rf "$ROOT/run/saves/capture"
-# Sigma state comes from the fixtures every run (configs, alts, waypoints), as the old fork copies its fixture run dir.
+# Jello's state comes from the fixtures every run (configs, alts, waypoints), as the old fork copies its fixture run dir.
 # baritone/settings.txt exists so Baritone doesn't print "settings file not found, resetting." into the chat.
 rm -rf "$ROOT/run/sigma5" "$ROOT/run/jello" "$ROOT/run/baritone"
 mkdir -p "$ROOT/run"
-cp -r "$ROOT/tests/visual/fixtures/run/sigma5" "$ROOT/tests/visual/fixtures/run/jello"   "$ROOT/tests/visual/fixtures/run/baritone" "$ROOT/run/"
-# CAPTURE_FRESH_PROFILE=1: no sigma5/config.json, as in a launcher profile that has never run.
-if [ "${CAPTURE_FRESH_PROFILE:-}" = "1" ]; then rm -f "$ROOT/run/sigma5/config.json"; fi
-# CAPTURE_UX='{...}': this run's sigma5/ux.json in place of the fixture's (for example a remembered mode).
-if [ -n "${CAPTURE_UX:-}" ]; then printf '%s' "$CAPTURE_UX" > "$ROOT/run/sigma5/ux.json"; fi
+cp -r "$ROOT/tests/visual/fixtures/run/jello" "$ROOT/tests/visual/fixtures/run/baritone" "$ROOT/run/"
+# CAPTURE_FRESH_PROFILE=1: no jello/config.json, as in a launcher profile that has never run.
+if [ "${CAPTURE_FRESH_PROFILE:-}" = "1" ]; then rm -f "$ROOT/run/jello/config.json"; fi
+# CAPTURE_UX='{...}': this run's jello/ux.json in place of the fixture's (for example a remembered mode).
+if [ -n "${CAPTURE_UX:-}" ]; then printf '%s' "$CAPTURE_UX" > "$ROOT/run/jello/ux.json"; fi
+# CAPTURE_OLD_FOLDER=1: the folders as before beta 5 (all but the maps in sigma5/), which the client moves when it starts.
+if [ "${CAPTURE_OLD_FOLDER:-}" = "1" ]; then
+  mkdir "$ROOT/run/sigma5"
+  find "$ROOT/run/jello" -mindepth 1 -maxdepth 1 ! -name maps -exec mv {} "$ROOT/run/sigma5/" \;
+fi
 # Fixed options: GUI scale, no first-launch onboarding, English, silent, no "Saving world" indicator
 # (26.x draws it even with the HUD hidden when a pausing screen saves the world; 1.16 has none). The vignette is
 # switched off by CaptureRunner, and so are clouds (26.3 re-applies the graphics preset at startup, which would turn

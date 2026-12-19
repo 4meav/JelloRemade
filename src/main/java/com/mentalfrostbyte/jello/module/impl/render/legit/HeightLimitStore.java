@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The build limits {@link HeightLimit} has learned, one per server address and dimension, saved in
- * {@code sigma5/height-limits.json}. In singleplayer they are kept for the session only (the world top is the limit
+ * {@code jello/height-limits.json}. In singleplayer they are kept for the session only (the world top is the limit
  * there anyway).
  */
 final class HeightLimitStore {

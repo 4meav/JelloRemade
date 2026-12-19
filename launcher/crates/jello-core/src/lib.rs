@@ -6,6 +6,7 @@
 //! never stops the launcher from starting.
 
 mod error;
+pub mod folder;
 mod fsutil;
 pub mod i18n;
 pub mod install;
@@ -21,6 +22,7 @@ pub mod version_move;
 pub mod versions;
 
 pub use error::{Error, Result};
+pub use folder::{JELLO_DIR, OLD_JELLO_DIR, jello_dir};
 pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, EXCLUSIVE_MODS, ModList, UserMod, excluded_by, jar_icon, minecraft_dependency};
 pub use paths::Paths;
 pub use plugins::{Choice, ConfigRead, Hold, Incompatible, PendingChanges, PluginApi, PluginMeta, PluginRun, RunState, StateFile};

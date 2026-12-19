@@ -1,11 +1,11 @@
 package com.mentalfrostbyte.jello.ai.tell;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.util.vault.TokenVault;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -102,8 +102,7 @@ public final class TellJello {
     /** The game's Tell Jello. Client thread. */
     public static TellJello get() {
         if (instance == null) {
-            TellSettings settings = TellSettings.load(FabricLoader.getInstance().getGameDir()
-                    .resolve("sigma5").resolve("ai").resolve("tell.json"));
+            TellSettings settings = TellSettings.load(JelloFolder.dir().resolve("ai").resolve("tell.json"));
             ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "Jello Tell");
                 thread.setDaemon(true);

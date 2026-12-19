@@ -144,7 +144,7 @@ public final class VisualsHooks {
 
     /**
      * Lane M7: the Wardrobe's cape (a generated texture), or null. Used when {@link #capeTexture} is null, so the Cape
-     * module wins while it is on. Not cleared with the module state: it follows {@code sigma5/cosmetics.json}.
+     * module wins while it is on. Not cleared with the module state: it follows {@code jello/cosmetics.json}.
      */
     public static @Nullable Identifier wardrobeCapeTexture;
 

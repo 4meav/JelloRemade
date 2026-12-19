@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.world.seed;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
@@ -144,7 +145,7 @@ public final class SeedWorld {
         if (ownTemplates == null) {
             Loaded data = loaded().join();
             try {
-                Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("sigma5").resolve("seedgen");
+                Path dir = JelloFolder.dir().resolve("seedgen");
                 LevelStorageSource.LevelStorageAccess access = LevelStorageSource.createDefault(dir)
                         .createAccess("templates-" + ProcessHandle.current().pid());
                 ownTemplates = new StructureTemplateManager(data.resources(), access, Minecraft.getInstance().getFixerUpper(), BuiltInRegistries.BLOCK);

@@ -9,7 +9,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 
 /**
- * The Visuals page's options (lane M3), kept in {@code sigma5/config.json} under {@code "visuals"}. Every option starts
+ * The Visuals page's options (lane M3), kept in {@code jello/config.json} under {@code "visuals"}. Every option starts
  * as vanilla has it: the OptiFine-style extras off, every animation on.
  * <p>The values the chunk builder reads (Natural textures, Better grass, Clear water, Dynamic lights) are volatile,
  * since meshes are built on worker threads. Changing one of those rebuilds the loaded chunks.

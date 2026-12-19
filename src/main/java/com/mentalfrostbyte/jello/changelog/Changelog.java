@@ -17,7 +17,7 @@ import java.util.Arrays;
 
 /**
  * When the changelog opens by itself: once, over the main menu, on the first start of a version newer than the last one
- * whose changelog was seen ({@code changelogSeen} in {@code sigma5/ux.json}). The welcome tour goes first when it is due;
+ * whose changelog was seen ({@code changelogSeen} in {@code jello/ux.json}). The welcome tour goes first when it is due;
  * the changelog waits until the tour has closed and the main menu is back. A new install shows the tour only: it counts
  * the running version's changelog as seen. It also opens again from the main menu's Changelog button, from Jello settings,
  * About, and on a start with {@link #FLAG} (the launcher's "See what's new").

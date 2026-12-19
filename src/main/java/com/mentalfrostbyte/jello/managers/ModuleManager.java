@@ -29,8 +29,8 @@ import java.util.function.Supplier;
  * the config ({@code "mods"}) and keybinds.
  * <p>
  * Module state lives in {@code "mods"}: {@code [{"name", "enabled", "allowed", "options": [...], "sub-options": {...}}]},
- * matched by exact display name. The same shape is used by {@code sigma5/config.json} and by profile files
- * ({@code sigma5/profiles/*.profile}, {@link ProfileManager}); the current profile wins, as in the old client.
+ * matched by exact display name. The same shape is used by {@code jello/config.json} and by profile files
+ * ({@code jello/profiles/*.profile}, {@link ProfileManager}); the current profile wins, as in the old client.
  */
 public class ModuleManager {
     public static final String DEFAULT_PROFILE = "Default";
@@ -49,7 +49,7 @@ public class ModuleManager {
         this(ProfileManager::new);
     }
 
-    /** For tests: profiles come from {@code profileFactory} instead of {@code sigma5/profiles}. */
+    /** For tests: profiles come from {@code profileFactory} instead of {@code jello/profiles}. */
     ModuleManager(Supplier<ProfileManager> profileFactory) {
         this.profileFactory = profileFactory;
     }

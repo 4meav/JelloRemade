@@ -42,7 +42,7 @@ import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Plays a Note Block Studio song on the noteblocks around you: it tunes them by right-clicking, then hits them in time.
- * Songs are the {@code .nbs} files in {@code sigma5/nbs} (read when the client starts, as upstream); with none, the
+ * Songs are the {@code .nbs} files in {@code jello/nbs} (read when the client starts, as upstream); with none, the
  * bundled demo song plays. Survival only (in creative a hit breaks the noteblock).
  * <p>Fixes vs upstream:
  * <ul>
@@ -58,7 +58,7 @@ import com.mentalfrostbyte.compat.MthCompat;
  * followed by an abort. Noteblocks with a block on top (silent) are skipped. Keys outside the noteblock range are
  * moved by octaves instead of being dropped.</li>
  * <li>It NPE'd when enabled without a world; it now starts when you are in one. Non-NBS files and dotfiles in
- * {@code sigma5/nbs} are no longer listed. NBS version 4+ files load (see {@link NbsSong}).</li>
+ * {@code jello/nbs} are no longer listed. NBS version 4+ files load (see {@link NbsSong}).</li>
  * </ul>
  */
 public class NoteblockPlayer extends Module {
@@ -104,7 +104,7 @@ public class NoteblockPlayer extends Module {
 	private final List<BlockPos> highlighted = new ArrayList<>();
 
 	public NoteblockPlayer() {
-		super(ModuleCategory.MISC, "NoteblockPlayer", "Plays noteblocks! Needs NBS files in sigma5/nbs");
+		super(ModuleCategory.MISC, "NoteblockPlayer", "Plays noteblocks! Needs NBS files in jello/nbs");
 		this.songs = listSongs();
 		// As upstream: the setting only exists when there are songs.
 		if (!this.songs.isEmpty()) {
@@ -182,7 +182,7 @@ public class NoteblockPlayer extends Module {
 	private boolean start() {
 		NbsSong song;
 		if (this.songs.isEmpty()) {
-			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.noSong", "No Song available! Place NBS formated files in sigma5/nbs and restart the client to try again!"));
+			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.noSong", "No Song available! Place NBS formated files in jello/nbs and restart the client to try again!"));
 			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.demo", "Playing the only integrated demo song!"));
 			try (InputStream input = NoteblockPlayer.class.getResourceAsStream(DEMO_SONG)) {
 				song = input != null ? NbsSong.read(input, "Remember This") : null;

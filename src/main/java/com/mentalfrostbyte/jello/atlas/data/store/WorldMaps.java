@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Every world's Atlas map on this computer (the folders under {@code sigma5/atlas/}), for Storage's "All worlds" and the
+ * Every world's Atlas map on this computer (the folders under {@code jello/atlas/}), for Storage's "All worlds" and the
  * 1 GB notice. Reads each folder's {@code store.json} summary and sizes; never opens a map. Worker threads only.
  */
 public final class WorldMaps {

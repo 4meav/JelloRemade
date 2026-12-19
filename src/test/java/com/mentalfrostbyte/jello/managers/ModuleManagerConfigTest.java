@@ -495,7 +495,7 @@ class ModuleManagerConfigTest {
 
     @Test
     void configWritesAreAtomicAndCorruptFilesAreKept(@TempDir Path dir) throws IOException {
-        Path file = dir.resolve("sigma5").resolve("config.json");
+        Path file = dir.resolve("jello").resolve("config.json");
         assertNull(ConfigIO.read(file));
 
         JsonObject config = json("{\"profile\": \"Default\"}");
