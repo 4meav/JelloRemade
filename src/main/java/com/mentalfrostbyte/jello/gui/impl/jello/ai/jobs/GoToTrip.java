@@ -71,7 +71,7 @@ final class GoToTrip {
         AiRoute route = AiRoute.of(r);
         double at = 0.0;
         for (AiRoute.Move m : route.moves) {
-            if (!m.kind().job() || m.kind() == AiRoute.Kind.HILL) {
+            if (m.kind() == AiRoute.Kind.HILL) {
                 continue;
             }
 

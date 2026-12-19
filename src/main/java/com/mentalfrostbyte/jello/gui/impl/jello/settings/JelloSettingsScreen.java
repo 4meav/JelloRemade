@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.host.DevKeys;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.CreditsHolder;
@@ -117,10 +118,10 @@ public class JelloSettingsScreen extends Screen {
     private static final int LOCKED_OPTION = 0xFFB4B8BF;
     private static final PreferredGraphicsApi[] GRAPHICS = {PreferredGraphicsApi.DEFAULT, PreferredGraphicsApi.VULKAN, PreferredGraphicsApi.OPENGL};
 
-    private enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE }
+    enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE }
 
     /** One row of a category; positions are relative to the card's top. */
-    private static final class Row {
+    static final class Row {
         final Kind kind;
         final String label;
         final String sub;
@@ -128,6 +129,8 @@ public class JelloSettingsScreen extends Screen {
         @Nullable BooleanSupplier get;
         @Nullable Consumer<Boolean> set;
         boolean byDefault;
+        /** A Jello screen's switch: off, Minecraft's own screen opens instead, and the sub line says so. */
+        boolean minecraftWhenOff;
         String value = "";
         String link = "";
         @Nullable Runnable action;
@@ -157,6 +160,14 @@ public class JelloSettingsScreen extends Screen {
             this.kind = kind;
             this.label = label;
             this.sub = sub;
+        }
+
+        /** The line under the label while the row's check is {@code on}. */
+        String subline(boolean on) {
+            if (this.subNow != null) {
+                return this.subNow.get();
+            }
+            return this.minecraftWhenOff && !on ? JelloText.t("settings.screens.offSub", "Off  ·  using Minecraft's screen") : this.sub;
         }
     }
 
@@ -453,11 +464,18 @@ public class JelloSettingsScreen extends Screen {
         credits.link = JelloText.t("settings.open", "Open");
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
         about.rows.add(credits);
-        // Beta 5 (module fixes): unfinished modes stay out of the mode lists unless this is on.
-        this.header(about, JelloText.t("settings.developer.header", "Developer"));
-        this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
-                JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
-                UnfinishedModes::show, UnfinishedModes::setShow);
+        // Beta 5: only in a developer's launch, players see none of it.
+        if (DevKeys.enabled()) {
+            this.header(about, JelloText.t("settings.developer.header", "Developer"));
+            // Unfinished modes stay out of the mode lists unless this is on.
+            this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
+                    JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
+                    UnfinishedModes::show, UnfinishedModes::setShow);
+            // Every text shows its translation key. Never saved, so off again at the next start.
+            this.toggle(about, JelloText.t("settings.developer.keys", "Show keys"),
+                    JelloText.t("settings.developer.keys.sub", "Every text shows its translation key; off at the next start"), false,
+                    JelloText::showKeys, this::showKeys);
+        }
 
         for (Category category : this.categories) {
             this.layout(category);
@@ -720,6 +738,16 @@ public class JelloSettingsScreen extends Screen {
         SigmaScreenHost.open(next);
     }
 
+    /** "Show keys": switched, then this screen again at the same place, so its own text follows at once (as after a language pick). */
+    private void showKeys(boolean on) {
+        JelloText.setShowKeys(on);
+        JelloSettingsScreen next = new JelloSettingsScreen();
+        next.showCategory(next.categoryIndex("About"));
+        next.scroll = this.scroll;
+        next.scrollTarget = this.scrollTarget;
+        SigmaScreenHost.open(next);
+    }
+
     /** The page a category shows: its sub page while one is open, else its own page, or null for rows. */
     private static @Nullable SettingsPage shown(Category category) {
         return category.sub != null ? category.sub : category.page;
@@ -772,9 +800,11 @@ public class JelloSettingsScreen extends Screen {
         return row;
     }
 
+    /** The switch of a Jello screen that replaces one of Minecraft's, with a picture of the one in use. */
     private Row thumbToggle(Category category, int thumb, String label, String sub, BooleanSupplier get, Consumer<Boolean> set) {
         Row row = this.toggle(category, label, sub, true, get, set);
         row.thumb = thumb;
+        row.minecraftWhenOff = true;
         return row;
     }
 
@@ -1390,8 +1420,7 @@ public class JelloSettingsScreen extends Screen {
                                 fit(this.sublineFont, version, right - versionX), UxRender.alpha(SUB, alpha));
                     }
                 }
-                String sub = row.subNow != null ? row.subNow.get()
-                        : on || row.kind == Kind.MOD ? row.sub : JelloText.t("settings.screens.offSub", "Off  ·  using Minecraft's screen");
+                String sub = row.subline(on);
                 boolean waiting = row.waiting != null && row.waiting.getAsBoolean();
                 GuiUx.text(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(waiting ? WAITING : SUB, alpha));
                 if (row.box != null) {

@@ -60,7 +60,19 @@ class EngineRouterTest {
         assertNull(router.whyNot(false));
         assertSame(router.jello(), router.forCommand("tunnel", false));
         assertSame(router.jello(), router.forCommand("farm 10", false), "Jello AI farms too (CR-B5-AI-FARM)");
+        assertInstanceOf(JelloAiBackend.class, router.pick(EngineRouter.Work.FARM, false).backend(),
+                "PathingService.farm runs Jello AI's farm without Baritone");
         assertNull(router.forCommand("build house", false), "no Baritone: its own commands go nowhere");
+    }
+
+    @Test
+    void farmingFollowsTheServersRulesForFarming(@TempDir Path dir) {
+        JelloAi.install(this.ai(true, Permission.Value.OFF, Permission.Value.ALLOWED));
+        EngineRouter.Pick off = this.router(dir).pick(EngineRouter.Work.FARM, false);
+        assertNull(off.backend());
+        assertEquals("Farming is off on this server: its rules ban bots", off.refusal());
+        JelloAi.install(this.ai(false, Permission.Value.ALLOWED, Permission.Value.ALLOWED));
+        assertEquals("Jello AI is not running", this.router(dir).pick(EngineRouter.Work.FARM, false).refusal());
     }
 
     @Test

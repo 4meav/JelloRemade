@@ -418,7 +418,7 @@ unoffset shadows, `#242424` 93% notifications.
 
 ## 11. Running it (also for 1080p / 4K screenshots)
 
-Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true`:
+Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true` (`=false` turns them off in a dev launch):
 
 | Key | Action |
 |---|---|

@@ -1126,6 +1126,13 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
       - the toast's "Jello AI paused the farm: no seeds left to plant back.".
     - The asking toast offers Leave bare on B (AiToasts takes B) next to the suggested answer on R and Stop on X.
   - The walks to the chest, to store or to take seeds, now also never drop onto farmland, like the farm's other walks.
+- **The farm picks (2026-12-19; the user: "5 farm ideas go with your picks"), additive:**
+  - `PathingService.farm(range)` runs Jello AI's farm when Baritone isn't installed: keep farming every crop `range` blocks around the player (16 when 0 or less, at most 64). `EngineRouter.Work` gets `FARM`. The signature is unchanged. It follows the server's rules for farming.
+  - Keep farming with a chosen chest (`Farm.chest` set and `store` on) stores the harvest at the end of every round, not only when the bag is full. With no chosen chest, only a full bag stores, as before. One stack of each seed stays in the bag.
+    - A round's end store that fails or moves nothing doesn't end the job. The stage reads STORING, as for a full bag.
+  - In Jello Legit, seeds count from the whole bag, not just the hotbar. It stands still, opens the inventory and swaps them into the hotbar. NO_SEEDS now means none anywhere in the bag. Bone meal stays hotbar only.
+  - Keep farming chooses Skip them by itself after 30 s stuck. The stuck toast and its choices still show until then.
+    - `AiListener.autoAnswered(jobId, choice, why)` is new, with an empty default. AiToasts shows a short toast for it: "Skipped crops it can't reach".
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**

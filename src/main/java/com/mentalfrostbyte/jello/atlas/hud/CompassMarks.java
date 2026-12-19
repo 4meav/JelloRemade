@@ -41,20 +41,9 @@ public final class CompassMarks {
 
     /** Jello 5's blue: the fill of a trip goal that isn't a waypoint. */
     private static final int J5 = 0xFF3B99FD;
-    /** How far the next turn steps aside from the goal when they would overlap. */
-    private static final float TURN_ASIDE = 48.0F;
 
-    /** A glyph drawn centred: the next turn's arrow (Jello AI's path card glyph). */
-    public interface Glyph {
-        void draw(Ui6Canvas c, float cx, float cy, float size, int color);
-    }
-
-    /**
-     * B5-AI (r2-t1): the Trip strip's marks, placed first in the row: the goal (a waypoint goal draws as that waypoint,
-     * once), then the next turn, which steps aside from the goal when it would sit on it. {@code turn} null: no turn.
-     */
-    public record TripMarks(double goalX, double goalZ, String goalDistance, @Nullable Glyph turn, double turnX, double turnZ,
-                            String turnDistance) {
+    /** B5-AI (r2-t1): the Trip strip's goal, placed first in the row; a waypoint goal draws as that waypoint, once. */
+    public record TripMarks(double goalX, double goalZ, String goalDistance) {
     }
 
     /** One thing marked: {@code off} is its distance from the strip's middle. */
@@ -66,7 +55,7 @@ public final class CompassMarks {
         draw(c, centre, top, yaw, null);
     }
 
-    /** As above, the Trip strip's goal and next turn first when {@code trip} isn't null. */
+    /** As above, the Trip strip's goal first when {@code trip} isn't null. */
     public static void draw(Ui6Canvas c, float centre, float top, float yaw, @Nullable TripMarks trip) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -76,10 +65,9 @@ public final class CompassMarks {
         }
         Vec3 at = player.position();
         List<Mark> marks = new ArrayList<>();
-        // the trip's own marks: the goal (as its waypoint when it is one), then the turn, kept apart from the goal
+        // the trip's own mark: the goal, as its waypoint when it is one
         Waypoint goalWaypoint = null;
         float goalOff = Float.NaN;
-        float turnOff = Float.NaN;
         if (trip != null) {
             for (Waypoint waypoint : HudWaypoints.visible(level)) {
                 if (Math.abs(waypoint.pos().getX() + 0.5 - trip.goalX()) <= 1.5 && Math.abs(waypoint.pos().getZ() + 0.5 - trip.goalZ()) <= 1.5) {
@@ -88,15 +76,6 @@ public final class CompassMarks {
                 }
             }
             goalOff = offset(at, trip.goalX(), trip.goalZ(), yaw);
-            if (trip.turn() != null) {
-                turnOff = offset(at, trip.turnX(), trip.turnZ(), yaw);
-                if (!Float.isNaN(turnOff) && !Float.isNaN(goalOff) && Math.abs(turnOff - goalOff) < TURN_ASIDE) {
-                    turnOff = goalOff + (turnOff >= goalOff ? TURN_ASIDE : -TURN_ASIDE);
-                    if (Math.abs(turnOff) >= HALF - SIZE / 2.0F) {
-                        turnOff = Float.NaN;
-                    }
-                }
-            }
         }
         for (Waypoint waypoint : HudWaypoints.visible(level)) {
             if (waypoint != goalWaypoint) {
@@ -116,35 +95,24 @@ public final class CompassMarks {
                 add(marks, at, ping.pos().x, ping.pos().z, yaw, null, null, ping);
             }
         }
-        if (marks.isEmpty() && Float.isNaN(goalOff) && Float.isNaN(turnOff)) {
+        if (marks.isEmpty() && Float.isNaN(goalOff)) {
             return;
         }
         float tripGoal = goalOff;
-        float tripTurn = turnOff;
         // nearest first claims its place; anything too close to one already there is left out; then draw far to near
         marks.sort(Comparator.comparingDouble(Mark::distance));
         List<Mark> placed = new ArrayList<>();
         for (Mark mark : marks) {
             if (placed.size() < MOST && placed.stream().noneMatch(other -> Math.abs(other.off() - mark.off()) < GAP)
-                    && !(Math.abs(mark.off() - tripGoal) < GAP) && !(Math.abs(mark.off() - tripTurn) < GAP)) {
+                    && !(Math.abs(mark.off() - tripGoal) < GAP)) {
                 placed.add(mark);
             }
         }
-        // a distance that would run into a nearer one's is left out; the trip's own come first
+        // a distance that would run into a nearer one's is left out; the trip's goal comes first
         boolean[] says = new boolean[placed.size()];
         List<float[]> spans = new ArrayList<>();
-        boolean turnSays = false;
-        if (trip != null) {
-            if (!Float.isNaN(goalOff)) {
-                spans.add(span(goalOff, trip.goalDistance()));
-            }
-            if (!Float.isNaN(turnOff)) {
-                float[] turnSpan = span(turnOff, trip.turnDistance());
-                turnSays = spans.stream().noneMatch(other -> turnSpan[0] < other[1] && turnSpan[1] > other[0]);
-                if (turnSays) {
-                    spans.add(turnSpan);
-                }
-            }
+        if (trip != null && !Float.isNaN(goalOff)) {
+            spans.add(span(goalOff, trip.goalDistance()));
         }
         for (int i = 0; i < placed.size(); i++) {
             Mark mark = placed.get(i);
@@ -159,13 +127,8 @@ public final class CompassMarks {
         for (int i = placed.size() - 1; i >= 0; i--) {
             mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW, says[i]);
         }
-        if (trip != null) {
-            if (!Float.isNaN(turnOff) && trip.turn() != null) {
-                turn(c, trip.turn(), turnOff, centre + turnOff, top + ROW, trip.turnDistance(), turnSays);
-            }
-            if (!Float.isNaN(goalOff)) {
-                goal(c, goalWaypoint, goalOff, centre + goalOff, top + ROW, trip.goalDistance());
-            }
+        if (trip != null && !Float.isNaN(goalOff)) {
+            goal(c, goalWaypoint, goalOff, centre + goalOff, top + ROW, trip.goalDistance());
         }
     }
 
@@ -199,22 +162,6 @@ public final class CompassMarks {
         c.circle(x, y, r - 1.5F, waypoint != null ? waypoint.color() | 0xFF000000 : J5);
         AtlasIcons.draw(c, c.unit(), waypoint != null ? AtlasIcons.of(waypoint) : "flag", x, y, SIZE * 0.55F, 0xFFFFFFFF);
         distance(c, x, y + r, distance);
-        c.pop();
-    }
-
-    /** The next turn: its arrow, 19 units, white with the distances' shadow, its distance under it. */
-    private static void turn(Ui6Canvas c, Glyph glyph, float off, float x, float y, String distance, boolean says) {
-        float fade = fade(off);
-        if (fade <= 0.05F) {
-            return;
-        }
-        c.push();
-        c.opacity(fade);
-        glyph.draw(c, x, y + 1.0F, 19.0F, 0x66000000);
-        glyph.draw(c, x, y, 19.0F, 0xFFFFFFFF);
-        if (says) {
-            distance(c, x, y + SIZE / 2.0F, distance);
-        }
         c.pop();
     }
 

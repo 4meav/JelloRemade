@@ -536,6 +536,12 @@ public final class AiToasts implements SigmaHudElement {
         }
     }
 
+    /** Jello AI answered by itself (keep farming's Skip them after 30 s stuck): what it chose, and why. */
+    static void autoAnswered(long jobId, AiChoice choice, String why) {
+        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), why, List.of(), AiHudCard.ORANGE,
+                Art.ICON, null, AiIcon.TURN_RIGHT, false, jobId, null, false));
+    }
+
     /** A stash trip (board 24). */
     static void stashed(int items, JobSpec.Place place) {
         show(new Toast("stash:" + System.nanoTime(), AiHudWords.stashTitle(items), AiHudWords.stashBody(place), List.of(), 0, Art.ICON,

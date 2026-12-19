@@ -1,0 +1,50 @@
+# Jello Settings (lane b5-l-i18n): the line under a toggle that is off. Only a Jello screen's switch (Multiplayer, Main
+# menu) says "Off · using Minecraft's screen"; every other toggle keeps its own line. Totem pops and Module toggles are
+# off in the fixture, Show unfinished is off by default. Run at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+sleep-real 4000
+language settings Screens
+run 1200
+mouse 1095 273
+frames 2
+click
+run 600
+mouse 1095 476
+frames 2
+click
+run 900
+mouse 0 0
+frames 2
+capture toggles-off-screens
+language settings Interface
+run 1200
+mouse 1095 417
+frames 2
+click
+run 600
+mouse 1095 482
+frames 2
+click
+run 900
+mouse 0 0
+frames 2
+capture toggles-off-interface
+language settings Notifications
+run 1200
+frames 2
+capture toggles-off-notifications
+language settings About
+run 1200
+mouse 800 420
+frames 2
+scroll -40
+run 1200
+frames 2
+capture toggles-off-about
+open none
+quit
