@@ -12,6 +12,9 @@ import net.minecraft.client.player.LocalPlayer;
  * current look. Toggle sneak, sprint and use are respected (setting such a key down flips it). Client thread only.
  */
 public final class InputDriver {
+    /** A driver holds the movement keys now: the key mappings are Jello AI's, not the player's (Freecam asks). */
+    private static boolean moves;
+
     private boolean driving;
     private boolean shiftBefore;
     private boolean sprintBefore;
@@ -26,6 +29,7 @@ public final class InputDriver {
             this.sprintBefore = o.keySprint.isDown();
             this.useBefore = o.keyUse.isDown();
         }
+        moves = true;
         player.setYRot(yaw);
         player.setXRot(pitch);
         boolean forward = false;
@@ -66,6 +70,7 @@ public final class InputDriver {
             return;
         }
         this.driving = false;
+        moves = false;
         Options o = Minecraft.getInstance().options;
         for (KeyMapping key : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump}) {
             key.setDown(MoveKeys.held(key));
@@ -73,6 +78,11 @@ public final class InputDriver {
         set(o.keyShift, o.toggleCrouch().get() ? this.shiftBefore : MoveKeys.held(o.keyShift), o.toggleCrouch());
         set(o.keySprint, o.toggleSprint().get() ? this.sprintBefore : MoveKeys.held(o.keySprint), o.toggleSprint());
         set(o.keyUse, o.toggleUse().get() ? this.useBefore : MoveKeys.held(o.keyUse), o.toggleUse());
+    }
+
+    /** Jello AI holds the movement keys: what the key mappings say is its walk, not what the player presses. */
+    public static boolean moves() {
+        return moves;
     }
 
     public boolean driving() {

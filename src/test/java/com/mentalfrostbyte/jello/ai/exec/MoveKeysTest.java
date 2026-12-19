@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ai.exec;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,6 +21,14 @@ class MoveKeysTest {
         assertFalse(keys.moved(true, true));
         assertFalse(keys.moved(false, true));
         assertFalse(keys.moved(true, true));
+    }
+
+    @Test
+    void freecamSharesTheKeysOnlyWhileJelloAiWalks() {
+        assertEquals(MoveKeys.Share.PLAYER, MoveKeys.share(false, false));
+        assertEquals(MoveKeys.Share.PLAYER, MoveKeys.share(false, true), "no camera: Jello AI's walk as always");
+        assertEquals(MoveKeys.Share.CAMERA, MoveKeys.share(true, false), "Freecam alone: the player stands still");
+        assertEquals(MoveKeys.Share.BOTH, MoveKeys.share(true, true));
     }
 
     @Test

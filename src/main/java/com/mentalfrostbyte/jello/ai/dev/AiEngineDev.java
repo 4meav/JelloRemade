@@ -26,6 +26,7 @@ import java.util.List;
  *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
  *   <li>{@code farm x y z x y z cx cy cz}: keep farming with a chosen chest; {@code pathfarm r}: the pathing service's farm</li>
  *   <li>{@code window lost|back}: the window loses or gets back the focus, with Pause on Lost Focus on</li>
+ *   <li>{@code hold forward|back|left|right|jump|sneak ...}, {@code hold none}: the keyboard says the player holds those</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
  *   <li>{@code blocks x y z x y z}: each block state in a box (but air) counted, the player's items and what the
  *   containers in the box hold</li>
@@ -93,6 +94,15 @@ public final class AiEngineDev {
                             : org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED)
                             .windowID(org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(mc.getWindow().handle()));
                     LOGGER.info("window {} -> {}", rest.trim(), org.lwjgl.sdl.SDLEvents.SDL_PushEvent(event));
+                }
+            }
+            // hold wasd|jump|sneak ..., or hold none: the keyboard's own state, as if the player held those keys.
+            case "hold" -> {
+                var state = org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState();
+                var o = mc.options;
+                for (var key : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift)) {
+                    state.put(((com.mentalfrostbyte.mixin.combat.KeyMappingAccessor) key).sigmaCombat$getKey().getValue(),
+                            (byte) (List.of(rest.split("\\s+")).contains(key.getName().replace("key.", "")) ? 1 : 0));
                 }
             }
             case "status" -> status(mc);
@@ -163,6 +173,10 @@ public final class AiEngineDev {
             LOGGER.info("world: paused={} focused={} screen={} menu={} pos={} food={} held={}", mc.isPaused(), mc.getWindow().isFocused(),
                     mc.gui.screen() == null ? null : mc.gui.screen().getClass().getSimpleName(), mc.player.containerMenu.containerId,
                     mc.player.blockPosition().toShortString(), mc.player.getFoodData().getFoodLevel(), mc.player.getMainHandItem());
+        }
+        if (com.mentalfrostbyte.jello.visuals.VisualsHooks.camera != null) {
+            LOGGER.info("camera: {} captures={}", com.mentalfrostbyte.jello.visuals.VisualsHooks.camera.position(1),
+                    com.mentalfrostbyte.jello.visuals.VisualsHooks.camera.capturesMovement());
         }
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
