@@ -24,6 +24,11 @@ public final class DevKeys {
     private DevKeys() {
     }
 
+    /** Whether this is a developer's launch (see the class comment); what only developers see asks this. */
+    public static boolean enabled() {
+        return ENABLED;
+    }
+
     /** @return true when the key was used here and vanilla should not see it */
     public static boolean onKey(long handle, int action, KeyEvent event) {
         // Jello UI 6 dev keys (F9 HUD proof, F10 sample screen).

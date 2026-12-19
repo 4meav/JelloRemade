@@ -55,12 +55,17 @@ public final class JelloText {
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
     /** The player's choice; null until read from {@code config.json}. */
     private static volatile @Nullable String choice;
+    /** Developer only: every text is its key. Never saved, so it is off at each start and never in a config code. */
+    private static volatile boolean showKeys;
 
     private JelloText() {
     }
 
     /** The text for {@code key} in the player's language, or {@code english} when there is no translation. */
     public static String t(String key, String english) {
+        if (showKeys) {
+            return key;
+        }
         JelloLanguage language = language();
         if (language == JelloLanguage.ENGLISH) {
             return english;
@@ -138,6 +143,22 @@ public final class JelloText {
         } catch (RuntimeException exception) {
             Client.logger.warn("Could not save the language choice", exception);
         }
+        for (Runnable listener : LISTENERS) {
+            listener.run();
+        }
+    }
+
+    /** "Show keys" (Jello Settings, About, Developer): whether every text shows its key instead of its words. */
+    public static boolean showKeys() {
+        return showKeys;
+    }
+
+    /** Turns "Show keys" on or off for this session and tells the listeners, as a language change does. */
+    public static void setShowKeys(boolean on) {
+        if (showKeys == on) {
+            return;
+        }
+        showKeys = on;
         for (Runnable listener : LISTENERS) {
             listener.run();
         }
@@ -321,6 +342,7 @@ public final class JelloText {
         REVIEWS.clear();
         WHOLE.clear();
         choice = newChoice;
+        showKeys = false;
     }
 
     /** For tests: {@code language}'s words without a file. */
