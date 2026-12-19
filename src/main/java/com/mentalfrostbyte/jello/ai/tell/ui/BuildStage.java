@@ -1325,8 +1325,8 @@ final class BuildStage {
         ui.textMiddle(AiLook.light(), JelloText.t("ai.build.script.sub", "{0} · {1} lines · written by Jello AI · read only",
                 fileName(name), lines.length), px + 36.0F, py + 81.0F, 14.0F, AiLook.muted());
         c.rect(px + 36.0F, py + 112.0F, w - 72.0F, 1.0F, AiLook.divider());
-        float areaTop = py + 122.0F;
-        float areaH = 270.0F;
+        float areaTop = py + 130.0F;
+        float areaH = 262.0F;
         int fits = (int) (areaH / 25.0F);
         float wheel = ui.input.scroll(AiKit.part(this.id, "code"), px, areaTop, w, areaH);
         this.scriptTop = Math.max(0, Math.min(Math.max(0, lines.length - fits), this.scriptTop - Math.round(wheel * 3.0F)));

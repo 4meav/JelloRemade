@@ -223,9 +223,7 @@ public final class BuildScreen extends AiScreen {
                 String script = this.session.script();
                 if (script != null) {
                     Minecraft.getInstance().keyboardHandler.setClipboard(script);
-                    Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.copied", "Script copied"))
-                            .body(JelloText.t("ai.build.toast.copiedLines", "{0} lines on your clipboard", script.split("\n", -1).length))
-                            .atBottom());
+                    copiedToast(script);
                 }
             }
             case CHANGE -> {
@@ -255,6 +253,24 @@ public final class BuildScreen extends AiScreen {
             case SEE_RULES -> Minecraft.getInstance().gui.setScreen(ServerRulesScreen.here(this));
             case NONE -> {
             }
+        }
+    }
+
+    private static void copiedToast(String script) {
+        Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.copied", "Script copied"))
+                .body(JelloText.t("ai.build.toast.copiedLines", "{0} lines on your clipboard", script.split("\n", -1).length))
+                .art((ui, r) -> {
+                    ui.canvas().roundRect(r.x(), r.y(), r.w(), r.h(), r.w() * 0.25F, AiLook.successSoft());
+                    BuildKit.tick(ui.canvas(), r.x() + r.w() * 0.5F, r.y() + r.h() * 0.5F, r.w() * 0.275F);
+                })
+                .atBottom());
+    }
+
+    /** The capture harness's Copy: only the toast, so a run never replaces what's on the computer's clipboard. */
+    void devCopied() {
+        String script = this.session.script();
+        if (script != null) {
+            copiedToast(script);
         }
     }
 

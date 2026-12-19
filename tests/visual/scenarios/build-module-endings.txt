@@ -86,4 +86,8 @@ capture end_6_script_j6
 ui6 style 5
 run 300
 capture end_6_script_j5
+ui6 style 6
+tell build copy
+run 900
+capture end_6_copied_j6
 quit

@@ -110,7 +110,11 @@ public final class TellDev {
             }
             case "on" -> press(screen, BuildStage.Action.SWITCH_ON);
             case "script" -> press(screen, BuildStage.Action.SHOW_SCRIPT);
-            case "copy" -> press(screen, BuildStage.Action.COPY);
+            case "copy" -> {
+                if (screen != null) {
+                    screen.devCopied();
+                }
+            }
             case "done" -> press(screen, BuildStage.Action.DONE);
             case "change" -> press(screen, BuildStage.Action.CHANGE);
             case "notnow" -> press(screen, BuildStage.Action.NOT_NOW);
