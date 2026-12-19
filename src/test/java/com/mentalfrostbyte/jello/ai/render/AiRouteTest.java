@@ -30,60 +30,12 @@ class AiRouteTest {
     }
 
     @Test
-    void aStraightLineHasNoTurns() {
-        List<BlockPos> path = start();
-        walk(path, 0, -1, 40);
-        assertTrue(AiRoute.of(path).moves.isEmpty());
-    }
-
-    @Test
-    void aStaircaseOfStepsIsStraight() {
-        List<BlockPos> path = start();
-        for (int i = 0; i < 30; i++) {
-            walk(path, 1, 0, 1);
-            walk(path, 0, -1, 1);
-        }
-
-        assertTrue(AiRoute.of(path).moves.isEmpty(), () -> AiRoute.of(path).moves.toString());
-    }
-
-    @Test
-    void aCornerIsATurnToTheRightSide() {
+    void cornersAreNotMoves() {
         List<BlockPos> path = start();
         walk(path, 0, -1, 20); // north
-        walk(path, 1, 0, 20);  // then east: a right turn
-        AiRoute route = AiRoute.of(path);
-        assertEquals(1, route.moves.size(), route.moves::toString);
-        AiRoute.Move turn = route.moves.getFirst();
-        assertEquals(AiRoute.Kind.TURN, turn.kind());
-        assertTrue(turn.right());
-        assertEquals(1, turn.number());
-        assertEquals(20, turn.node(), 2);
-
-        List<BlockPos> left = start();
-        walk(left, 0, -1, 20);
-        walk(left, -1, 0, 20); // west: left
-        assertTrue(!AiRoute.of(left).moves.getFirst().right());
-    }
-
-    @Test
-    void aHalfCornerIsABearAndABackTrackIsAUTurn() {
-        List<BlockPos> bear = start();
-        walk(bear, 0, -1, 20);
-        for (int i = 0; i < 15; i++) { // then north-east
-            walk(bear, 1, 0, 1);
-            walk(bear, 0, -1, 1);
-        }
-
-        assertEquals(AiRoute.Kind.BEAR, AiRoute.of(bear).moves.getFirst().kind());
-
-        List<BlockPos> back = start();
-        walk(back, 0, -1, 20);
-        walk(back, 1, 0, 2);
-        walk(back, 0, 1, 20);
-        AiRoute route = AiRoute.of(back);
-        assertEquals(1, route.moves.size(), route.moves::toString);
-        assertEquals(AiRoute.Kind.U_TURN, route.moves.getFirst().kind());
+        walk(path, 1, 0, 20);  // east: a right turn
+        walk(path, 0, 1, 20);  // and back south
+        assertTrue(AiRoute.of(path).moves.isEmpty(), () -> AiRoute.of(path).moves.toString());
     }
 
     @Test

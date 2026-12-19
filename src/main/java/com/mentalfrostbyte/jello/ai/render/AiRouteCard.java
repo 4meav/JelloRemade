@@ -139,7 +139,7 @@ public final class AiRouteCard {
         List<String[]> chooseKeys = List.<String[]>of(new String[]{AiKeysText.hub(), t("ai.card.choose", "Choose in the Hub")});
         int jobNode = -1;
         for (AiRoute.Move m : route != null ? route.moves : List.<AiRoute.Move>of()) {
-            if (m.kind().job() && m.end() > index) {
+            if (m.end() > index) {
                 jobNode = m.node();
                 break;
             }
@@ -168,10 +168,12 @@ public final class AiRouteCard {
                 boolean paused = s.phase() == AiStatus.Phase.PAUSED;
                 boolean guide = s.phase() == AiStatus.Phase.GUIDING;
                 String going = guide ? t("ai.card.guiding", "Guiding to {0}", label) : t("ai.card.going", "Going to {0}", label);
-                String head = join(t("ai.card.then", "Then"), going, left.isEmpty() ? "" : t("ai.card.left", "{0} left", left));
+                // with no job to name, or guiding, the band itself says how far the goal is
+                boolean far = !paused && (guide || doing == null && next == null);
+                String head = far ? going : join(t("ai.card.then", "Then"), going, left.isEmpty() ? "" : t("ai.card.left", "{0} left", left));
                 List<Row> rows = new ArrayList<>();
                 AiRoute.Move from = doing != null && !guide ? doing : next;
-                for (int k = paused ? 0 : 1; route != null && from != null && rows.size() < 2; k++) {
+                for (int k = paused || guide ? 0 : 1; route != null && from != null && rows.size() < 2; k++) {
                     AiRoute.Move m = route.after(from, k);
                     if (m == null) {
                         break;
@@ -180,7 +182,7 @@ public final class AiRouteCard {
                     rows.add(new Row(m.icon(), m.words(), AiWords.distance(route.distanceTo(index, m))));
                 }
 
-                if (rows.size() < 2 && !label.isEmpty() && view.goal() != null) {
+                if (!far && rows.size() < 2 && !label.isEmpty() && view.goal() != null) {
                     rows.add(new Row(AiIcon.FLAG, label, distLeft));
                 }
 
@@ -218,8 +220,8 @@ public final class AiRouteCard {
                         case SWIM -> t("ai.card.swimming", "Swimming");
                         default -> t("ai.card.climbing", "Climbing");
                     };
-                } else if (next != null && route != null) {
-                    band = guide ? dim(0xFFFFFFFF, 0.12F) : AiHudCard.ACCENT;
+                } else if (!far && route != null) {
+                    band = AiHudCard.ACCENT;
                     glyph = next.icon();
                     big = AiWords.distance(route.distanceTo(index, next));
                     AiRoute.Move then = route.after(next, 1);
@@ -228,12 +230,13 @@ public final class AiRouteCard {
                         words = t("ai.card.then_move", "{0}, then {1}", words, AiWords.lowerFirst(then.words()));
                     }
 
-                    sub = guide ? join(words, t("ai.card.you_walk", "you walk")) : words;
+                    sub = words;
                 } else {
                     band = guide ? dim(0xFFFFFFFF, 0.12F) : AiHudCard.ACCENT;
-                    glyph = AiIcon.STRAIGHT;
+                    glyph = AiIcon.FLAG; // guiding draws the arrow to walk by here instead
                     big = distLeft;
-                    sub = t("ai.card.straight", "Straight on to {0}", label);
+                    sub = guide ? join(left.isEmpty() ? "" : t("ai.card.on_foot", "{0} on foot", left), t("ai.card.you_walk", "you walk"))
+                            : left.isEmpty() ? "" : t("ai.card.left", "{0} left", left);
                 }
 
                 String line;
@@ -248,7 +251,7 @@ public final class AiRouteCard {
                 } else {
                     AiRoute.Move nextJob = null;
                     for (AiRoute.Move m : route != null ? route.moves : List.<AiRoute.Move>of()) {
-                        if (m.kind().job() && m.node() > index) {
+                        if (m.node() > index) {
                             nextJob = m;
                             break;
                         }
@@ -256,7 +259,7 @@ public final class AiRouteCard {
 
                     AiRoute.Move say = nextJob != null ? nextJob : next;
                     line = say != null && route != null ? t("ai.card.next", "Next: {0} in {1}", AiWords.lowerFirst(say.words()),
-                            AiWords.distance(route.distanceTo(index, say))) : t("ai.card.straight", "Straight on to {0}", label);
+                            AiWords.distance(route.distanceTo(index, say))) : "";
                 }
 
                 String rightSub = guide ? left.isEmpty() ? "" : t("ai.card.on_foot", "{0} on foot", left)
@@ -440,6 +443,8 @@ public final class AiRouteCard {
             float turn = (System.currentTimeMillis() % 1200L) / 1200.0F * 360.0F;
             c.ring(gx, gy, 17.0F, 3.0F, HudLook.alpha(0xFFFFFF, 0.2F));
             c.arc(gx, gy, 17.0F, 3.0F, turn, 260.0F, HudLook.alpha(0xFFFFFF, 0.8F));
+        } else if (m.phase() == AiStatus.Phase.GUIDING && !Float.isNaN(AiHudBars.Guide.way())) {
+            AiHudBars.Guide.arrow(c, gx, gy, 44.0F, AiHudBars.Guide.way());
         } else {
             m.glyph().drawCentered(c, gx, gy, 44.0F, WHITE);
         }

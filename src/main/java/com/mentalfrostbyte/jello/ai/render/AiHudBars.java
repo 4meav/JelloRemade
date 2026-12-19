@@ -32,7 +32,7 @@ public final class AiHudBars {
 
     /**
      * {@code ai.guide}: while Jello AI only guides (Jello Legit where the rules ban bots, or "Guide me" after it got stuck),
-     * which way to walk and how far, at the top centre; under it the server the guide is for.
+     * an arrow the way to walk, where to and how far, at the top centre; under it the server the guide is for.
      */
     public static final class Guide implements SigmaHudElement {
         private static final int W = 300;
@@ -60,7 +60,7 @@ public final class AiHudBars {
 
         @Override
         public boolean isVisible() {
-            // the Trip strip says the same under the compass (the next turn, guide only), where this box would sit on it
+            // the Trip strip has the same under the compass (the arrow, the place, the distance), where this box would sit on it
             return target() != null && !AiTripStrip.shows();
         }
 
@@ -81,34 +81,28 @@ public final class AiHudBars {
             return route.goal();
         }
 
-        @Override
-        public void render(float partialTicks) {
+        /** Degrees to turn clockwise from the view to walk the guide line, or NaN while nothing guides. */
+        static float way() {
             BlockPos aim = target();
             Minecraft mc = Minecraft.getInstance();
-            if (aim == null || mc.player == null) {
+            return aim == null || mc.player == null ? Float.NaN
+                    : relativeYaw(mc.gameRenderer.mainCamera().position(), aim, mc.gameRenderer.mainCamera().yRot());
+        }
+
+        @Override
+        public void render(float partialTicks) {
+            float way = way();
+            Minecraft mc = Minecraft.getInstance();
+            if (Float.isNaN(way) || mc.player == null) {
                 return;
             }
 
             JelloAi ai = JelloAi.get();
             AiStatus s = ai.status();
-            Vec3 eye = mc.gameRenderer.mainCamera().position();
-            float relative = relativeYaw(eye, aim, mc.gameRenderer.mainCamera().yRot());
             BlockPos goal = ai.route().goal();
             double left = s.distanceLeft() >= 0 ? s.distanceLeft() : goal != null ? Math.sqrt(mc.player.blockPosition().distSqr(goal)) : -1;
-            String said = left >= 0 ? AiHudWords.turn(relative) + " · " + AiWords.distance(left) : AiHudWords.turn(relative);
-            RouteView view = ai.route();
-            if (view.path().size() > 1) {
-                // round 2: the next turn worked out from the path, "Bear left in 19 m"
-                AiRoute route = AiRoute.of(view);
-                int index = Math.max(0, Math.min(view.index(), view.path().size() - 1));
-                AiRoute.Move turn = AiWaymarks.nextTurn(route, index);
-                double to = turn != null ? route.along(turn.node()) - AiWorld.progress(route, index, mc.player.position(), false) : -1;
-                if (turn != null && to >= 0 && to < 300) {
-                    said = t("ai.guide.in", "{0} in {1}", turn.words(), AiWords.distance(to));
-                }
-            }
-
-            String words = said;
+            String place = s.job() != null ? s.job().label() : "";
+            String far = left >= 0 ? AiWords.distance(left) : "";
             Permission walk = ai.permission(Permission.Activity.WALK);
             String server = walk.value() == Permission.Value.GUIDE_ONLY
                     ? (walk.server() != null ? walk.server() + " · " : "") + t("ai.guide.only", "guide only") : "";
@@ -117,10 +111,15 @@ public final class AiHudBars {
                 HudLook.softShadow(c, 0.0F, 0.0F, W, BOX, 10.0F, 0.6F);
                 c.rect(0.0F, 0.0F, W, BOX, 0xD1242424);
                 HudUx.Font font = HudUx.LIGHT20;
-                float tw = HudUx.advance(font, words);
-                float gx = (W - (28.0F + 12.0F + tw)) / 2.0F;
-                arrow(c, gx + 14.0F, BOX / 2.0F, relative);
-                HudUx.text(font, gx + 40.0F, (BOX - HudUx.height(font)) / 2.0F, words, 0xFFFFFFFF);
+                // a long name gives way to the distance, which always shows
+                String tail = place.isEmpty() || far.isEmpty() ? far : " · " + far;
+                float room = W - 2 * 16.0F - 28.0F - 12.0F - HudUx.advance(font, tail);
+                float nw = Math.min(HudUx.advance(font, place), room);
+                float gx = (W - (28.0F + 12.0F + nw + HudUx.advance(font, tail))) / 2.0F;
+                float ty = (BOX - HudUx.height(font)) / 2.0F;
+                arrow(c, gx + 14.0F, BOX / 2.0F, 28.0F, way);
+                HudUx.textFit(font, gx + 40.0F, ty, place, (int) Math.ceil(nw), 0xFFFFFFFF);
+                HudUx.text(font, gx + 40.0F + nw, ty, tail, 0xFFFFFFFF);
                 if (!server.isEmpty()) {
                     HudUx.Font small = HudUx.LIGHT14;
                     float sw = 14.0F + 8.0F + HudUx.advance(small, server);
@@ -132,9 +131,9 @@ public final class AiHudBars {
             });
         }
 
-        /** The navigation arrow, 28 across, turned {@code degrees} clockwise from straight up. */
-        private static void arrow(Ui6Canvas c, float cx, float cy, float degrees) {
-            float k = 28.0F / 24.0F;
+        /** The navigation arrow, {@code size} across, turned {@code degrees} clockwise from straight up. */
+        static void arrow(Ui6Canvas c, float cx, float cy, float size, float degrees) {
+            float k = size / 24.0F;
             float[] shape = {0.0F, -9.0F, 7.0F, 8.0F, 0.0F, 4.0F, -7.0F, 8.0F};
             float cos = (float) Math.cos(Math.toRadians(degrees));
             float sin = (float) Math.sin(Math.toRadians(degrees));

@@ -187,9 +187,5 @@ class AiHudWordsTest {
     void helpers() {
         assertEquals("Crosses the river at the ford", AiHudWords.firstClause("Crosses the river at the ford; no drops over 3."));
         assertEquals("a · c", AiHudWords.join("a", "", "c"));
-        assertEquals("Straight on", AiHudWords.turn(5.0F));
-        assertEquals("Bear right", AiHudWords.turn(35.0F));
-        assertEquals("Turn left", AiHudWords.turn(-90.0F));
-        assertEquals("Turn around", AiHudWords.turn(170.0F));
     }
 }

@@ -131,7 +131,7 @@ final class AiAtlasMap {
             } else {
                 int number = 0;
                 for (AiRoute.Move m : route.moves) {
-                    if (m.node() >= index || m.kind().job() && m.end() > index) {
+                    if (m.node() >= index || m.end() > index) {
                         badge(p, map.sx(route.x(m.node())), map.sy(route.z(m.node())), m, ++number);
                     }
                 }

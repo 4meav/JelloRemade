@@ -42,8 +42,11 @@ frames 10
 ui6 click right
 frames 20
 capture wp_nether_j6
-ui6 key 41
-frames 6
+# opened again: the Atlas is back in the player's dimension, with its terrain under the next menus
+atlas close
+frames 10
+atlas open
+sleep-real 3000
 atlas board relief
 atlas wait
 sleep-real 1500
@@ -71,13 +74,12 @@ frames 4
 ui6 click right
 frames 24
 capture wp_area_j6
-ui6 key 41
-frames 6
-ui6 key 41
-frames 6
-ai fake goto
+atlas close
 frames 10
-mouse cx+60 cy-40
+ai fake goto
+atlas open
+sleep-real 3000
+mouse cx+40 cy+150
 frames 4
 ui6 click right
 frames 24
