@@ -32,13 +32,14 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
  * Trip strip): the trip under Jello's Compass. HUD only; the world keeps drawing the Path look.
  *
  * <ul>
- *   <li><b>Marks row</b> (the Compass's own, {@link CompassMarks}): the goal and, walking, the next turn, placed first.</li>
+ *   <li><b>Marks row</b> (the Compass's own, {@link CompassMarks}): the goal, placed first.</li>
  *   <li><b>Timeline</b> (106 below the compass's label top, 600 wide, the compass's fade): a window on the trip around
  *   you, as the compass is a window on the bearings around your heading. You at the centre, behind on the left, ahead on
  *   the right, 4 units a second (75 s each way), a tick every 15 s. Walking: the parts (walk white; bridge, break, swim,
  *   climb in light tints), a glyph under each job, the ground's height above. Flying: flown and ahead, the landing
  *   ring, rough rocket marks, the ground. The goal's flag once it is within 75 s.</li>
- *   <li><b>Line</b> (147 below): place, distance, arrival, state and the next move; flying, the flight's.</li>
+ *   <li><b>Line</b> (147 below): place, distance, arrival and state, with the arrow to walk by first while guiding; flying,
+ *   the flight's.</li>
  * </ul>
  * Units are the Compass's (Sigma units). With the Compass module off, the strip draws the compass itself while a trip
  * runs ({@link Compass#paint()}), so there is never a second one. Jello Legit: the timeline all white. Jobs without a
@@ -144,7 +145,7 @@ public final class AiTripStrip {
 
     // ------------------------------------------------------------------------------------------------ marks
 
-    /** The trip's goal and next turn for the compass's marks row, or null. */
+    /** The trip's goal for the compass's marks row, or null. */
     public static CompassMarks.@Nullable TripMarks marks() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -154,7 +155,7 @@ public final class AiTripStrip {
 
         FlightView v = ElytraFlight.get().view();
         if (v.flying()) {
-            return new CompassMarks.TripMarks(v.targetX(), v.targetZ(), metres(shownDistance(v, player)), null, 0.0, 0.0, "");
+            return new CompassMarks.TripMarks(v.targetX(), v.targetZ(), metres(shownDistance(v, player)));
         }
 
         JelloAi ai = JelloAi.get();
@@ -165,21 +166,7 @@ public final class AiTripStrip {
         }
 
         String left = metres(walkLeft(ai.status(), view, player));
-        if (view.path().size() < 2) {
-            return new CompassMarks.TripMarks(goal.getX() + 0.5, goal.getZ() + 0.5, left, null, 0.0, 0.0, "");
-        }
-
-        AiRoute route = AiRoute.of(view);
-        int index = index(view);
-        AiRoute.Move turn = AiWaymarks.nextTurn(route, index);
-        double to = turn == null ? -1 : route.along(turn.node()) - AiWorld.progress(route, index, player.position(), false);
-        if (turn == null || to < 0) {
-            return new CompassMarks.TripMarks(goal.getX() + 0.5, goal.getZ() + 0.5, left, null, 0.0, 0.0, "");
-        }
-
-        AiIcon glyph = turn.icon();
-        return new CompassMarks.TripMarks(goal.getX() + 0.5, goal.getZ() + 0.5, left, glyph::drawCentered, route.x(turn.node()),
-                route.z(turn.node()), metres(to));
+        return new CompassMarks.TripMarks(goal.getX() + 0.5, goal.getZ() + 0.5, left);
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
@@ -426,7 +413,13 @@ public final class AiTripStrip {
             total += font(i).width(line[i], size);
         }
 
+        float way = AiHudBars.Guide.way();
         float x = centre - total / 2.0F;
+        if (!Float.isNaN(way)) { // guiding: the arrow to walk by, before the place
+            x += 13.0F;
+            AiHudBars.Guide.arrow(c, x - 16.0F, y + size / 2.0F + 1.0F, size, way);
+        }
+
         for (int i = 0; i < line.length; i++) {
             Ui6Font f = font(i);
             c.text(f, line[i], x, y + 1.0F, size, SHADOW);
@@ -439,24 +432,13 @@ public final class AiTripStrip {
         return lineStrong[i] ? HudLook.strong() : HudLook.text();
     }
 
-    /** "Village 412 m · arrive in 2:05 · Walking · Bear left in 19 m"; rebuilt only when a figure in it changes. */
+    /** "Village 412 m · arrive in 2:05 · Walking"; rebuilt only when a figure in it changes. */
     private static void walkLine(AiStatus s, RouteView view, LocalPlayer player) {
         double left = walkLeft(s, view, player);
         double eta = s.etaTicks() >= 0 ? s.etaTicks() : view.etaTicks();
-        AiRoute.Move turn = null;
-        double to = -1;
-        if (view.path().size() >= 2) {
-            AiRoute route = AiRoute.of(view);
-            int index = index(view);
-            turn = AiWaymarks.nextTurn(route, index);
-            to = turn == null ? -1 : route.along(turn.node()) - AiWorld.progress(route, index, player.position(), false);
-        }
-
         long key = s.jobId() * 31L + s.phase().ordinal();
         key = key * 31L + Math.round(left);
         key = key * 31L + Math.round(eta / 20.0);
-        key = key * 31L + (turn == null ? -1 : turn.number());
-        key = key * 31L + Math.round(to);
         if (key == lineKey) {
             return;
         }
@@ -481,12 +463,7 @@ public final class AiTripStrip {
         }
 
         mid.append(phase);
-        if (turn != null && to >= 0) {
-            set(new String[]{place, mid + " · ", turn.words(), " " + t("ai.trip.in", "in {0}", metres(to))},
-                    new boolean[]{true, false, true, false});
-        } else {
-            set(new String[]{place, mid.toString()}, new boolean[]{true, false});
-        }
+        set(new String[]{place, mid.toString()}, new boolean[]{true, false});
     }
 
     /** "Home 1,240 m · 0:41 · Cruising · Y 186, 52 over the highest ground"; the note instead when there is one. */

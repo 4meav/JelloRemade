@@ -166,7 +166,7 @@ final class AiAtlas {
 
         List<AiRoute.Move> moves = routeMoves();
         boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
-        float extra = moves == null ? 0 : ribbon ? 20 : Math.min(4, moves.size()) * 22 + 4;
+        float extra = moves == null ? 0 : ribbon ? 20 : moves.isEmpty() ? 0 : Math.min(4, moves.size()) * 22 + 4;
         float top = bottom - (STRIP + extra) * st.shown;
         float cx = x + 13;
         float cw = w - 26;
@@ -258,7 +258,7 @@ final class AiAtlas {
 
         List<AiRoute.Move> out = new java.util.ArrayList<>();
         for (AiRoute.Move m : AiRoute.of(view).moves) {
-            if (m.node() >= index || m.kind().job() && m.end() > index) {
+            if (m.node() >= index || m.end() > index) {
                 out.add(m);
             }
         }

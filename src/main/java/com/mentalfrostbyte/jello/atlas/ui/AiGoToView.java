@@ -309,6 +309,8 @@ final class AiGoToView extends View {
         ResourceDim dim = new ResourceDim(this.screen);
         List<Item> items = new ArrayList<>();
         items.add(new Item("arrow", t("ai.atlas.go_here", "Go here"), t("ai.atlas.enter", "Enter"), true, false, this::go));
+        items.add(new Item("pinline", t("atlas.menu.addWaypoint", "Add waypoint"), null, false, false,
+                this.leaving(() -> this.screen.addWaypoint(pos, dim.dim()))));
         items.add(new Item("eye", t("ai.atlas.preview_path", "Preview path"), t("ai.atlas.shift_enter", "Shift Enter"), false, false,
                 this::inWorld));
         items.add(new Item("plus", t("ai.atlas.add_queue", "Add to queue"), null, false, false, this::queue));
@@ -316,8 +318,6 @@ final class AiGoToView extends View {
             AiAtlas.leave(this.screen);
             AiAtlas.open(this.screen, new AiAreaView(this.screen, pos));
         }));
-        items.add(new Item("pinline", t("ai.atlas.add_place", "Add a place here"), null, false, false,
-                this.leaving(() -> this.screen.addWaypoint(pos, dim.dim()))));
         // the Atlas's own entries stay, after Jello AI's
         RouteSession route = this.screen.atlas.route();
         items.add(new Item("route", route.isEmpty() ? t("atlas.menu.routeHere", "Route here") : t("atlas.menu.addStopHere", "Add stop here"), null, false, false, this.leaving(() ->

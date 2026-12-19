@@ -1,0 +1,88 @@
+# "Add waypoint" on every map a right-click opens a menu on (user, 2026-12-19): Jello AI's Go to menu (idle and with a
+# job running), the Route board, the Area panel, the Nether board and the 3D relief. Real right-clicks; on the relief it
+# is then picked, to see the new pin where the click was.
+# Run at 1280x720, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-add-waypoint.txt 1280 720 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 3000
+ai places
+ai fake idle
+atlas open
+sleep-real 3000
+mouse cx+60 cy-40
+frames 4
+ui6 click right
+frames 24
+capture wp_goto_j6
+ui6 style 5
+frames 16
+capture wp_goto_j5
+ui6 style 6
+ui6 key 41
+frames 10
+ui6 key 41
+frames 10
+atlas board route
+frames 10
+ui6 click right
+frames 20
+capture wp_route_j6
+ui6 key 41
+frames 6
+atlas board nether
+frames 10
+ui6 click right
+frames 20
+capture wp_nether_j6
+# opened again: the Atlas is back in the player's dimension, with its terrain under the next menus
+atlas close
+frames 10
+atlas open
+sleep-real 3000
+atlas board relief
+atlas wait
+sleep-real 1500
+ui6 click right
+frames 20
+capture wp_relief_j6
+ui6 style 5
+frames 12
+capture wp_relief_j5
+ui6 style 6
+mouse cx+110 cy+10
+frames 4
+ui6 click
+frames 20
+capture wp_relief_added_j6
+ui6 key 40
+frames 10
+atlas board home
+ai fake mining
+ai atlas area -100 40 -10 110
+atlas center -30 40
+frames 10
+mouse cx+200 cy+120
+frames 4
+ui6 click right
+frames 24
+capture wp_area_j6
+atlas close
+frames 10
+ai fake goto
+atlas open
+sleep-real 3000
+mouse cx+40 cy+150
+frames 4
+ui6 click right
+frames 24
+capture wp_job_running_j6
+atlas close
+quit

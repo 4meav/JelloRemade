@@ -338,8 +338,7 @@ final class RouteView extends View {
         options.pins = false;
         options.buttons = true;
         options.coords = false;
-        options.rightClick = pos -> this.screen.addStop(new RouteSession.Stop("Stop " + Math.max(1, route.stops().size()),
-                this.screen.dim, pos, Style.accent()));
+        options.menu = MapPane.SpotMenu.ROUTE;
         map.draw(p, x, y, w, h, options);
         this.legPills(p, route);
         this.deathMarker(p);

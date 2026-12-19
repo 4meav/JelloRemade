@@ -422,27 +422,6 @@ public final class AiHudWords {
         return t("ai.toast.stash_body", "{0} chest · kept tools, food and torches", place.name());
     }
 
-    // ------------------------------------------------------------------------------------------------ guide
-
-    /** Words for the guide box's turn (board 26), {@code relative} degrees clockwise from where the camera faces. */
-    public static String turn(float relative) {
-        float a = Math.abs(relative);
-        if (a < 20.0F) {
-            return t("ai.guide.ahead", "Straight on");
-        }
-
-        boolean right = relative > 0;
-        if (a < 60.0F) {
-            return right ? t("ai.guide.bear_right", "Bear right") : t("ai.guide.bear_left", "Bear left");
-        }
-
-        if (a < 140.0F) {
-            return right ? t("ai.guide.turn_right", "Turn right") : t("ai.guide.turn_left", "Turn left");
-        }
-
-        return t("ai.guide.around", "Turn around");
-    }
-
     // ------------------------------------------------------------------------------------------------ helpers
 
     static String hour(long atMs) {
