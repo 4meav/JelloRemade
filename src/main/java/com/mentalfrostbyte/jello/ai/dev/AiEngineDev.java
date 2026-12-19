@@ -25,6 +25,7 @@ import java.util.List;
  *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
  *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
  *   <li>{@code farm x y z x y z cx cy cz}: keep farming with a chosen chest; {@code pathfarm r}: the pathing service's farm</li>
+ *   <li>{@code window lost|back}: the window loses or gets back the focus, with Pause on Lost Focus on</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
  *   <li>{@code blocks x y z x y z}: each block state in a box (but air) counted, the player's items and what the
  *   containers in the box hold</li>
@@ -84,6 +85,16 @@ public final class AiEngineDev {
             // pathfarm r: the pathing service's farm (Auto Farm's path), Jello AI's when Baritone isn't there.
             case "pathfarm" -> LOGGER.info("pathfarm {} -> {} active={}", rest, PathingService.get().farm(Integer.parseInt(rest.trim())),
                     JelloAi.get().status().job());
+            // window lost|back: the focus event the system sends the game's window, with Pause on Lost Focus on.
+            case "window" -> {
+                mc.options.pauseOnLostFocus = true;
+                try (org.lwjgl.sdl.SDL_Event event = org.lwjgl.sdl.SDL_Event.calloc()) {
+                    event.window().type(rest.trim().equals("lost") ? org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_LOST
+                            : org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED)
+                            .windowID(org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(mc.getWindow().handle()));
+                    LOGGER.info("window {} -> {}", rest.trim(), org.lwjgl.sdl.SDLEvents.SDL_PushEvent(event));
+                }
+            }
             case "status" -> status(mc);
             case "choose" -> {
                 // choose <choice>: answers a safety stop or a stuck job (skip_them, take_from_chest, leave_bare, retry, stop…).
@@ -148,6 +159,11 @@ public final class AiEngineDev {
         LOGGER.info("jello: phase={} job={} msg={} step={}/{} eta={} left={} safety={} stuck={} engine={}", s.phase(),
                 s.job() == null ? null : s.job().label(), s.message(), s.step(), s.steps(), Math.round(s.etaTicks()),
                 Math.round(s.distanceLeft()), s.safetyStop(), s.stuck() == null ? null : s.stuck().reason(), s.engine());
+        if (mc.player != null) {
+            LOGGER.info("world: paused={} focused={} screen={} menu={} pos={} food={} held={}", mc.isPaused(), mc.getWindow().isFocused(),
+                    mc.gui.screen() == null ? null : mc.gui.screen().getClass().getSimpleName(), mc.player.containerMenu.containerId,
+                    mc.player.blockPosition().toShortString(), mc.player.getFoodData().getFoodLevel(), mc.player.getMainHandItem());
+        }
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
         }

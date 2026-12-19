@@ -1,12 +1,9 @@
 package com.mentalfrostbyte.jello.ai.safety;
 
+import com.mentalfrostbyte.jello.ai.exec.MoveKeys;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.impl.combat.util.PhysicalKeys;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.DamageTypeTags;
@@ -31,6 +28,7 @@ import java.util.Objects;
 public final class McSenses {
     private static final int SCAN_EVERY = 5;
 
+    private final MoveKeys keys = new MoveKeys();
     private float lastHealth = -1;
     private int scanTick;
     private double hostile = Senses.NONE;
@@ -68,11 +66,7 @@ public final class McSenses {
             this.scan(player, hostileRange);
         }
 
-        Options o = Minecraft.getInstance().options;
-        boolean input = false;
-        for (KeyMapping key : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift}) {
-            input |= PhysicalKeys.isDown(key);
-        }
+        boolean input = this.keys.moved();
 
         Inventory inventory = player.getInventory();
         ItemStack held = player.getMainHandItem();

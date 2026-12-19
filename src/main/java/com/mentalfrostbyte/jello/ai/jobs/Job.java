@@ -159,6 +159,11 @@ abstract class Job {
         return true;
     }
 
+    /** The job breaks a block with its own hands (not the executor's). */
+    boolean breaking() {
+        return false;
+    }
+
     /** The answer the engine gives by itself once stuck for {@link JelloAiEngine#AUTO_ANSWER_TICKS}, or null to wait. */
     @Nullable AiChoice autoAnswer() {
         return null;

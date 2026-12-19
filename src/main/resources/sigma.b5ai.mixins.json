@@ -3,7 +3,11 @@
 	"package": "com.mentalfrostbyte.mixin.b5ai",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"MinecraftAiKeysMixin"
+		"GuiAiRunMixin",
+		"LocalPlayerAiMenuMixin",
+		"MinecraftAiFocusMixin",
+		"MinecraftAiKeysMixin",
+		"PacketListenerAiMenuMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
