@@ -239,12 +239,13 @@ final class AiAreaView extends View {
                 view.x2 = maxX;
                 view.z2 = maxZ;
             }
-        }).scroll(amount -> this.screen.camera.zoomAt(Math.pow(1.2, amount), this.screen.hits.mouseX() - x - w / 2,
-                this.screen.hits.mouseY() - y - h / 2));
+        }).rightClick(map::contextMenu).scroll(amount -> this.screen.camera.zoomAt(Math.pow(1.2, amount),
+                this.screen.hits.mouseX() - x - w / 2, this.screen.hits.mouseY() - y - h / 2));
 
         MapPane.Options options = new MapPane.Options();
         options.buttons = true;
         options.interactive = false;
+        options.menu = MapPane.SpotMenu.KEEP;
         options.callout = false;
         options.coordsTail = t("ai.atlas.shift_drag", "Shift-drag to add to the box");
         map.draw(p, x, y, w, h, options);

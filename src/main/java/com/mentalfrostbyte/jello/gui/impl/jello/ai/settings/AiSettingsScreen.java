@@ -828,7 +828,7 @@ public final class AiSettingsScreen extends AiScreen {
         return List.of(
                 new Switch("path", AiWords.t("ai.look.path", "Show the path"), ribbon
                         ? AiWords.t("ai.look.path_sub_ribbon", "A ribbon of light at knee height while a job runs")
-                        : AiWords.t("ai.look.path_sub_waymarks", "Chevrons on the ground, turn arrows and signs while a job runs"),
+                        : AiWords.t("ai.look.path_sub_marks", "Chevrons on the ground and job signs while a job runs"),
                         s::showPath, s::setShowPath),
                 new Switch("break_place", AiWords.t("ai.look.break_place", "Blocks to break and place"),
                         AiWords.t("ai.look.break_place_sub2", "Coral to break, mint to place, on the way"), s::showBreakPlace,
@@ -879,7 +879,7 @@ public final class AiSettingsScreen extends AiScreen {
                 x, y, w, h);
         String caption = ribbon
                 ? AiWords.t("ai.look.ribbon_says", "Ribbon: a ribbon of light to the goal, ghost blocks for the bridge, a ring and beam on the goal.")
-                : AiWords.t("ai.look.waymarks_says", "Waymarks: chevrons on the ground, a sign for the next turn and the bridge, a pin on the goal.");
+                : AiWords.t("ai.look.marks_says", "Waymarks: chevrons on the ground, a sign for each job like the bridge, a pin on the goal.");
         float cy = y + h + 18.0F;
         for (String line : ui.canvas().wrap(AiLook.ui(), caption, 13.0F, w, 2)) {
             ui.textMiddle(AiLook.ui(), line, x, cy, 13.0F, AiLook.muted());

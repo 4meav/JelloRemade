@@ -23,7 +23,8 @@ cmd /fill ~-24 ~-1 ~-24 ~24 ~-1 ~24 minecraft:grass_block
 cmd /fill ~-24 ~ ~-24 ~24 ~11 ~24 minecraft:air
 cmd /fillbiome ~-24 ~-3 ~-24 ~24 ~9 ~24 minecraft:plains
 frames 20
-sleep-real 2000
+# the chunks around the field are drawn again: a busy computer needs a while for it
+sleep-real 8000
 cmd /tp @s ~ ~ ~ -120 24
 ai fake goto
 ai look waymarks
@@ -66,6 +67,11 @@ ai fake guiding
 ai look waymarks
 frames 30
 capture path_wm_legit
+ai trip on
+frames 20
+capture path_wm_legit_trip
+ai trip off
+frames 10
 ai look ribbon
 frames 20
 capture path_rb_legit
