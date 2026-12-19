@@ -1,0 +1,89 @@
+# Build a module when it can't finish (beta 5, board mb02), on Tell Jello's canned model (TellDevModel: no network, no
+# real key) and the script engine: a part Jello can't do yet (frame 1) and its "Build the rest", no model set up
+# (frame 3), a model that stops half way (frame 4), a script that fails its check three times and one that fails a test
+# (frame 5), and Show script (frame 6). Each in the Jello 6 and the Jello 5 style, which look the same here.
+# Frame 2 (a server's rules ban it) is build-module-blocked.txt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-endings.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture end_1_part_j6
+ui6 style 5
+run 300
+capture end_1_part_j5
+ui6 style 6
+tell build rest
+run 26000
+capture end_1_rest_j6
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple.
+run 900
+capture end_3_model_j6
+ui6 style 5
+run 300
+capture end_3_model_j5
+ui6 style 6
+tell build setup
+run 900
+capture end_3_setup_j6
+tell fake
+tell build
+run 900
+capture end_3_ready_j6
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture end_4_slow_j6
+ui6 style 5
+run 300
+capture end_4_slow_j5
+ui6 style 6
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture end_5_check_j6
+ui6 style 5
+run 300
+capture end_5_check_j5
+ui6 style 6
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture end_5_tests_j6
+tell build new
+tell build fault none
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 24000
+tell build script
+run 400
+capture end_6_script_j6
+ui6 style 5
+run 300
+capture end_6_script_j5
+quit

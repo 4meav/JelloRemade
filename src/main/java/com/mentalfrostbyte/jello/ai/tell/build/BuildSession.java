@@ -8,7 +8,8 @@ import java.util.function.LongSupplier;
 
 /**
  * One Build a module conversation: what the player asked, the run building it, and the module it left. A request
- * after a module is ready changes that module (the same name, its script sent along); any other starts a new one.
+ * after a module is ready changes that module (the same name, its script sent along), and so does one after a change
+ * that didn't work out; any other starts a new one. A request typed before a model is set up waits ({@link #hold}).
  * The screen reads it every frame; the writer runs on {@code worker}.
  */
 public final class BuildSession {
@@ -19,6 +20,7 @@ public final class BuildSession {
     private final LongSupplier clock;
 
     private String request = "";
+    private @Nullable String waiting;
     private boolean change;
     private long sentAt = BuildView.NEVER;
     private @Nullable BuildRun run;
@@ -50,15 +52,91 @@ public final class BuildSession {
         if (words.isEmpty() || this.building() || this.engine.unavailable() != null) {
             return false;
         }
+        this.start(words, this.base());
+        return true;
+    }
+
+    /** The module the next request changes: the ready one, or the one a change that failed was for; else null. */
+    private ModuleWriter.@Nullable Previous base() {
         ModuleWriter.Result last = this.result;
-        BuildRun lastRun = this.run;
-        boolean changing = lastRun != null && lastRun.outcome() == BuildRun.Outcome.READY && last != null
-                && last.script() != null && last.plan() != null;
-        this.previous = changing ? new ModuleWriter.Previous(last.script(), last.plan()) : null;
-        if (!changing) {
+        if (this.run == null) {
+            return null;
+        }
+        if (this.run.outcome() != BuildRun.Outcome.READY) {
+            return this.previous;
+        }
+        return last != null && last.script() != null && last.plan() != null
+                ? new ModuleWriter.Previous(last.script(), last.plan()) : null;
+    }
+
+    /** "Try again": the same request once more. False unless the last build failed. */
+    public synchronized boolean retry() {
+        if (!this.failed() || this.engine.unavailable() != null) {
+            return false;
+        }
+        this.start(this.request, this.previous);
+        return true;
+    }
+
+    /** What "Build the rest" would send, or null when the last build didn't stop at a part Jello can't do. */
+    public synchronized @Nullable String rest() {
+        ModuleWriter.Result last = this.result;
+        return this.run != null && this.run.outcome() == BuildRun.Outcome.CANT_BUILD && last != null && last.plan() != null
+                ? last.plan().rest(this.request) : null;
+    }
+
+    /** "Build the rest": the request without the part Jello can't do. */
+    public synchronized boolean buildRest() {
+        String rest = this.rest();
+        if (rest == null || this.engine.unavailable() != null) {
+            return false;
+        }
+        this.start(rest, this.previous);
+        return true;
+    }
+
+    /**
+     * "Keep it, off": saves the module this server's rules keep off; the engine doesn't let it come on here. Client
+     * thread. Null unless the last build stopped at a server rule.
+     */
+    public synchronized ModuleEngine.@Nullable Installed keepOff() throws ModuleEngine.EngineException {
+        ModuleWriter.Result last = this.result;
+        if (this.run == null || this.run.outcome() != BuildRun.Outcome.NOT_ALLOWED || last == null || last.script() == null) {
+            return null;
+        }
+        ModuleEngine.Installed kept = this.engine.install(last.script());
+        if (this.moduleName != null && !this.moduleName.equals(kept.name())) {
+            this.engine.remove(this.moduleName); // a change that renamed it
+        }
+        this.moduleName = kept.name();
+        this.dismissed = true;
+        return kept;
+    }
+
+    private boolean failed() {
+        return this.run != null && this.run.outcome() != null && this.run.outcome() != BuildRun.Outcome.READY;
+    }
+
+    /** Keeps {@code text} as a request that can't go out yet (no model set up). */
+    public synchronized void hold(String text) {
+        String words = text.strip();
+        if (!words.isEmpty() && !this.building()) {
+            this.waiting = words;
+        }
+    }
+
+    /** The request waiting for a model, or null. */
+    public synchronized @Nullable String waiting() {
+        return this.waiting;
+    }
+
+    private void start(String words, ModuleWriter.@Nullable Previous base) {
+        this.previous = base;
+        if (base == null) {
             this.moduleName = null;
         }
-        this.change = changing;
+        this.change = base != null;
+        this.waiting = null;
         this.request = words;
         this.sentAt = this.clock.getAsLong();
         this.on = false;
@@ -88,7 +166,6 @@ public final class BuildSession {
                 }
             }
         });
-        return true;
     }
 
     private static ModuleEngine.@Nullable Installed installed(BuildRun run) {
@@ -148,6 +225,9 @@ public final class BuildSession {
 
     /** Whether the screen should show this conversation again, or start a new one. */
     public synchronized boolean worthReopening() {
+        if (this.waiting != null) {
+            return true;
+        }
         if (this.run == null) {
             return false;
         }

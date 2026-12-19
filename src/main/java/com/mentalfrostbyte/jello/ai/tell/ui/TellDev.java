@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -48,7 +49,8 @@ import java.util.Map;
  *   <li>{@code tell capmenu}: Raise cap…'s menu; {@code tell clear}: the cards or the line closed (board t05e).</li>
  *   <li>{@code tell build [words]}: Build a module, sending the words if given (board mb01); {@code tell build
  *       say <words>} sends to the one showing; {@code tell build on|script|copy|done|change|notnow} presses that card
- *       button; {@code tell build new} forgets the last build.</li>
+ *       button, {@code rest|again|keep|rules|setup} one of board mb02's; {@code tell build new} forgets the last build;
+ *       {@code tell build fault slow|check|tests|none} makes the scripts after it go wrong.</li>
  * </ul>
  */
 public final class TellDev {
@@ -112,6 +114,16 @@ public final class TellDev {
             case "done" -> press(screen, BuildStage.Action.DONE);
             case "change" -> press(screen, BuildStage.Action.CHANGE);
             case "notnow" -> press(screen, BuildStage.Action.NOT_NOW);
+            case "rest" -> press(screen, BuildStage.Action.BUILD_REST);
+            case "again" -> press(screen, BuildStage.Action.TRY_AGAIN);
+            case "keep" -> press(screen, BuildStage.Action.KEEP_OFF);
+            case "rules" -> press(screen, BuildStage.Action.SEE_RULES);
+            case "setup" -> {
+                if (screen != null) {
+                    screen.devSetUp();
+                }
+            }
+            case "fault" -> TellDevModel.fault(TellDevModel.Fault.valueOf(rest.trim().toUpperCase(Locale.ROOT)));
             case "new" -> BuildScreen.forget();
             default -> BuildScreen.open(arg.isBlank() ? null : arg.trim());
         }

@@ -137,7 +137,7 @@ class ModuleWriterTest {
         assertTrue(details.contains("health · below 6 · golden apple · Not while a menu is open"), details.toString());
         assertTrue(details.contains("Health changes · Screen open · Eat item"));
         assertTrue(details.contains("Health below 6 · No menu open"));
-        assertTrue(details.contains("Jello script · 9 lines"));
+        assertTrue(details.contains("Jello script · 9 lines · 1 setting"));
         assertTrue(details.contains("3 of 3 passed"));
         assertTrue(details.contains("In Player · off until you switch it on"));
     }
@@ -191,10 +191,7 @@ class ModuleWriterTest {
 
     @Test
     void aPartJelloHasNoHookForStopsAtHooksAndSaysWhichPart() {
-        JsonObject missing = new JsonObject();
-        missing.addProperty("part", "Turn to face them");
-        missing.addProperty("reason", "Jello can't aim yet");
-        FakeModel model = new FakeModel().then(plan("Face Nearby Players", "Combat", missing));
+        FakeModel model = new FakeModel().then(plan("Face Nearby Players", "Combat", missing("nothing turns your view")));
         BuildRun run = run();
         ModuleWriter.Result result = writer(model, new StubModuleEngine()).build(run, "When a player comes near, turn to face them.", null);
 
@@ -202,7 +199,24 @@ class ModuleWriterTest {
         assertEquals(BuildRun.Status.SHORT, run.status(BuildRun.Step.HOOKS));
         assertEquals(1, model.calls.size(), "nothing written");
         assertEquals("Jello can't aim yet", result.plan().missing().reason());
-        assertTrue(details(run).get(details(run).size() - 1).endsWith("Jello can't aim yet"));
+        assertTrue(details(run).get(details(run).size() - 1).endsWith(" · nothing turns your view"));
+
+        // A model that left the few words out: the reason stands in.
+        BuildRun without = run();
+        writer(new FakeModel().then(plan("Face Nearby Players", "Combat", missing(""))), new StubModuleEngine())
+                .build(without, "When a player comes near, turn to face them.", null);
+        assertTrue(details(without).get(details(without).size() - 1).endsWith(" · Jello can't aim yet"));
+    }
+
+    static JsonObject missing(String gap) {
+        JsonObject missing = new JsonObject();
+        missing.addProperty("part", "Turn to face them");
+        missing.addProperty("kind", "do");
+        missing.addProperty("reason", "Jello can't aim yet");
+        missing.addProperty("gap", gap);
+        missing.addProperty("rest", gap.isEmpty() ? "" : "Tell me when a player comes near");
+        missing.addProperty("answer", "Jello can't aim yet. I can tell you when a player comes near.");
+        return missing;
     }
 
     @Test
@@ -216,6 +230,8 @@ class ModuleWriterTest {
         assertEquals(BuildRun.Outcome.NOT_ALLOWED, run.outcome());
         assertEquals(BuildRun.Status.LOCKED, run.status(BuildRun.Step.CHECK));
         assertEquals(2, model.calls.size(), "a rule isn't a problem to fix");
+        assertTrue(details(run).contains("MCC Island's rules ban flying"));
+        assertNull(engine.installed("Auto Apple"), "kept only when the player asks");
     }
 
     @Test

@@ -37,8 +37,8 @@ public final class ModulePrompt {
 
                 You work in steps, and each message says which one.
                 - Plan: call plan_module once. Pick only hooks, conditions and actions from the catalogue. If a part of \
-                the request needs something the catalogue doesn't have, plan the rest and put that part in "missing" \
-                with a short reason that starts "Jello can't", for example "Jello can't aim yet".
+                the request needs something the catalogue doesn't have, put only that part in "missing" and leave it out \
+                of the hooks and blocks; the rest of the plan is what Jello can do.
                 - Write: answer with the whole script in one ```jello block and nothing else. Use only what the \
                 catalogue lists. Numbers the player may want to change become settings.
                 - Fix: you get the check's problems or failed tests by line. Fix them and send the whole script again \
@@ -69,9 +69,18 @@ public final class ModulePrompt {
         missing.addProperty("description", "Only when a part needs something the catalogue doesn't have.");
         JsonObject missingProps = new JsonObject();
         missingProps.add("part", str("That part, as a block label (\"Turn to face them\")."));
+        JsonObject kind = str("The kind of block it would be.");
+        kind.add("enum", strings("when", "if", "do"));
+        missingProps.add("kind", kind);
         missingProps.add("reason", str("Why, starting \"Jello can't\" (\"Jello can't aim yet\")."));
+        missingProps.add("gap", str("What no hook does, starting \"nothing\" (\"nothing turns your view\")."));
+        missingProps.add("rest", str("The request without that part, as the player would type it and useful on its own "
+                + "(\"Tell me when a player comes near\"); empty when nothing useful is left."));
+        missingProps.add("answer", str("One or two short sentences to the player: what you can't do, and what you can build "
+                + "(\"Jello can't aim yet, so I can't make it turn you. I can build the part that tells you when a player "
+                + "comes near.\")."));
         missing.add("properties", missingProps);
-        missing.add("required", strings("part", "reason"));
+        missing.add("required", strings("part", "kind", "reason", "gap", "rest", "answer"));
         props.add("missing", missing);
         JsonObject test = new JsonObject();
         test.addProperty("type", "object");

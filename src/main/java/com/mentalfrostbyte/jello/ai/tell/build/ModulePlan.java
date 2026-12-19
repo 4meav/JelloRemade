@@ -30,6 +30,8 @@ public record ModulePlan(String name, String category, List<String> words, List<
     static final int MAX_NAME = 28;
     static final int MAX_ITEMS = 6;
     static final int MAX_LABEL = 48;
+    static final int MAX_REST = 200;
+    static final int MAX_ANSWER = 180;
 
     public ModulePlan {
         words = List.copyOf(words);
@@ -53,8 +55,35 @@ public record ModulePlan(String name, String category, List<String> words, List<
         };
     }
 
-    /** The part that can't be built ("Turn to face them") and why ("Jello can't aim yet"). */
-    public record Missing(String part, String reason) {
+    /**
+     * The part that can't be built. {@code gap}, {@code rest} and {@code answer} are "" when the model left them out.
+     *
+     * @param kind   the kind of block it would be
+     * @param part   its label ("Turn to face them")
+     * @param reason why ("Jello can't aim yet")
+     * @param gap    the same in the step's few words ("nothing turns your view")
+     * @param rest   the request without that part, as the player would type it ("Tell me when a player comes near")
+     * @param answer what Jello AI tells the player: what it can't do, and what it can build
+     */
+    public record Missing(ModuleEngine.Kind kind, String part, String reason, String gap, String rest, String answer) {
+        public Missing(String part, String reason) {
+            this(ModuleEngine.Kind.DO, part, reason, "", "", "");
+        }
+    }
+
+    /**
+     * What "Build the rest" sends for {@code request}: the request without the missing part; null when nothing is
+     * missing or nothing that does something would be left.
+     */
+    public @Nullable String rest(String request) {
+        if (this.missing == null) {
+            return null;
+        }
+        if (!this.missing.rest().isEmpty()) {
+            return this.missing.rest();
+        }
+        return this.does.isEmpty() ? null
+                : JelloText.t("ai.build.rest.without", "{0} Leave this part out: {1}.", request, this.missing.part());
     }
 
     /** Reads the tool call's arguments; null when the name or a block list is missing. */
@@ -79,7 +108,14 @@ public record ModulePlan(String name, String category, List<String> words, List<
             String part = TellText.oneLine(string(m.getAsJsonObject(), "part"), MAX_LABEL);
             String reason = TellText.oneLine(string(m.getAsJsonObject(), "reason"), 80);
             if (!part.isEmpty() && !reason.isEmpty()) {
-                missing = new Missing(part, reason);
+                ModuleEngine.Kind kind = switch (string(m.getAsJsonObject(), "kind").toLowerCase(Locale.ROOT)) {
+                    case "when" -> ModuleEngine.Kind.WHEN;
+                    case "if" -> ModuleEngine.Kind.IF;
+                    default -> ModuleEngine.Kind.DO;
+                };
+                missing = new Missing(kind, part, reason, TellText.oneLine(string(m.getAsJsonObject(), "gap"), 60),
+                        TellText.cut(string(m.getAsJsonObject(), "rest"), MAX_REST),
+                        TellText.oneLine(string(m.getAsJsonObject(), "answer"), MAX_ANSWER));
             }
         }
         List<ModuleEngine.Scenario> tests = new ArrayList<>();
@@ -101,8 +137,9 @@ public record ModulePlan(String name, String category, List<String> words, List<
                 }
             }
         }
-        return new ModulePlan(name, picked, labels(input, "words"), labels(input, "hooks"), labels(input, "when"),
-                labels(input, "if"), labels(input, "do"), missing, tests);
+        return new ModulePlan(name, picked, labels(input, "words"), labels(input, "hooks"),
+                without(labels(input, "when"), missing), without(labels(input, "if"), missing),
+                without(labels(input, "do"), missing), missing, tests);
     }
 
     /** The plan as the writer's next turn sees it: the blocks in order, without the tests. */
@@ -114,6 +151,11 @@ public record ModulePlan(String name, String category, List<String> words, List<
         this.rules.forEach(r -> out.append("IF ").append(r).append('\n'));
         this.does.forEach(d -> out.append("DO ").append(d).append('\n'));
         return out.toString().strip();
+    }
+
+    /** The blocks Jello can do: the missing part isn't one, even when the model lists it as one. */
+    private static List<String> without(List<String> labels, @Nullable Missing missing) {
+        return missing == null ? labels : labels.stream().filter(l -> !l.equalsIgnoreCase(missing.part())).toList();
     }
 
     private static List<String> labels(JsonObject input, String field) {

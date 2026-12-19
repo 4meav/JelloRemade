@@ -24,7 +24,7 @@ class ModulePromptTest {
         String system = ModulePrompt.system(this.catalogue);
         assertTrue(system.contains("<catalogue>\n" + this.catalogue.strip() + "\n</catalogue>"));
         assertTrue(system.endsWith("</catalogue>"), "the catalogue last, so the whole prompt caches");
-        assertTrue(system.contains("Jello can't aim yet"));
+        assertTrue(system.contains("put only that part in \"missing\""));
         assertTrue(this.catalogue.contains("health.changed"));
         assertTrue(this.catalogue.contains("inventory.eat"));
     }
@@ -41,6 +41,11 @@ class ModulePromptTest {
             assertTrue(required.contains(new com.google.gson.JsonPrimitive(field)), field);
         }
         assertFalse(required.contains(new com.google.gson.JsonPrimitive("missing")));
+        JsonObject missing = schema.getAsJsonObject("properties").getAsJsonObject("missing");
+        for (String field : List.of("part", "kind", "reason", "gap", "rest", "answer")) {
+            assertTrue(missing.getAsJsonArray("required").contains(new com.google.gson.JsonPrimitive(field)), field);
+        }
+        assertTrue(missing.toString().contains("Jello can't aim yet"));
         assertEquals(ModulePlan.CATEGORIES.size(), schema.getAsJsonObject("properties").getAsJsonObject("category").getAsJsonArray("enum").size());
     }
 

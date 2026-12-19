@@ -2,23 +2,24 @@ package com.mentalfrostbyte.jello.ai.tell.ui;
 
 import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.tell.TellLines;
-import com.mentalfrostbyte.jello.ai.tell.TellProvider;
 import com.mentalfrostbyte.jello.ai.tell.build.BuildRun;
 import com.mentalfrostbyte.jello.ai.tell.build.BuildSession;
 import com.mentalfrostbyte.jello.ai.tell.build.BuildView;
+import com.mentalfrostbyte.jello.ai.tell.build.ModuleEngine;
 import com.mentalfrostbyte.jello.ai.tell.build.ModuleEngines;
 import com.mentalfrostbyte.jello.ai.tell.build.ModulePlan;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.ui.ServerRulesScreen;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
@@ -33,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 
 import static com.mentalfrostbyte.jello.ai.tell.ui.BuildAnim.OUT;
 import static com.mentalfrostbyte.jello.ai.tell.ui.BuildAnim.OUT5;
@@ -46,7 +48,8 @@ import static com.mentalfrostbyte.jello.ai.tell.ui.BuildAnim.tween;
  * Jello AI's Build a module (board mb01): the player describes a module, Jello AI writes it through Tell Jello's
  * provider, checks it, tests it and saves it off; the player reads the card and switches it on. The left column is the
  * chat with the steps as they really happen; the right is {@link BuildStage}. Closing the screen leaves a running build
- * going; opening it again shows it.
+ * going; opening it again shows it. A build that stops says why and what to do next, and a request typed before a model
+ * is set up waits in the chat (board mb02).
  */
 public final class BuildScreen extends AiScreen {
     private static final float CARD_W = 1400.0F;
@@ -55,6 +58,9 @@ public final class BuildScreen extends AiScreen {
     /** A step's height with a one-line detail, and what a detail's second line adds. */
     private static final float STEP_H = 48.0F;
     private static final float DETAIL_LINE = 18.0F;
+    /** Where the chat's lines start and how wide they are. */
+    private static final float TEXT_X = 32.0F;
+    private static final float TEXT_W = 480.0F;
     /** How far the conversation may move up, the request's bubble still clear of the heading. */
     private static final float MAX_LIFT = 24.0F;
     /** One thread a build: the model's answers take seconds. */
@@ -71,6 +77,9 @@ public final class BuildScreen extends AiScreen {
     private final Object scriptEsc = new Object();
     private final Ui6TextModel composer = new Ui6TextModel().maxLength(400);
     private final long openedAt = SigmaClock.millis();
+    /** The chat's lines this frame, {@code top, bottom, right edge}: the stage's labels keep off them. */
+    private final List<float[]> lines = new ArrayList<>();
+    private long waitingAt = this.openedAt;
     private boolean focusNext = true;
     private boolean showScript;
     private boolean changing;
@@ -121,8 +130,24 @@ public final class BuildScreen extends AiScreen {
         this.act(action, this.session.view(SigmaClock.millis()));
     }
 
+    /** The capture harness pressing "Set up". */
+    void devSetUp() {
+        this.need(TellLines.Action.SET_UP);
+    }
+
+    /** Sends the player's words, or keeps them waiting in the chat while no model can take them. */
     private boolean send(String text) {
-        if (TellLines.state(TellJello.get()) != null || !this.session.send(text)) {
+        return this.start(text, () -> this.session.send(text));
+    }
+
+    private boolean start(@Nullable String text, BooleanSupplier build) {
+        if (text == null || text.isBlank() || this.session.building()) {
+            return false;
+        }
+        if (TellLines.state(TellJello.get()) != null) {
+            this.session.hold(text);
+            this.waitingAt = SigmaClock.millis();
+        } else if (!build.getAsBoolean()) {
             return false;
         }
         this.composer.setText("");
@@ -158,8 +183,9 @@ public final class BuildScreen extends AiScreen {
         c.pop();
 
         this.chat(ui, x, y, v, now);
-        BuildStage.Action action = this.stage.draw(ui, x + CHAT_W, y, v, now, this.session.sentAt(), this.session.on(),
-                this.session.onAt(), this.showScript, this.session.script());
+        // A request waiting for a model has an empty stage, whatever was built before it.
+        BuildView staged = this.session.waiting() == null ? v : BuildView.at(List.of(), new long[0], now);
+        BuildStage.Action action = this.stage.draw(ui, x + CHAT_W, y, staged, now, this.session, this.showScript, this.lines);
         this.act(action, v);
         if (this.showScript) {
             ui.input.escapable(this.scriptEsc);
@@ -171,9 +197,20 @@ public final class BuildScreen extends AiScreen {
                 JelloText.t("ai.build.key.close", "Close"));
     }
 
+    /** No model to write with yet: no key, no model picked, or Tell Jello off with neither. */
+    private static boolean noModel() {
+        TellJello tell = TellJello.get();
+        return switch (tell.state()) {
+            case NO_KEY, NOT_SET_UP -> true;
+            case OFF -> tell.provider().needsKey() && !tell.hasKey() || tell.settings().modelId().isBlank();
+            default -> false;
+        };
+    }
+
     /** "✦ Jello AI · Opus 5.5" on the world, right-aligned. */
     private void engineLabel(Ui6Context ui, float right, float cy) {
-        String text = JelloText.t("ai.build.engine", "Jello AI · {0}", TellJello.get().modelName());
+        String text = JelloText.t("ai.build.engine", "Jello AI · {0}",
+                noModel() ? JelloText.t("ai.build.engine.noModel", "No model yet") : TellJello.get().modelName());
         float w = ui.textMiddle(AiLook.light(), text, right, cy, 20.0F, AiLook.onWorld(0.82F), Ui6Canvas.Align.RIGHT);
         TellIcons.spark(ui.canvas(), right - w - 18.0F, cy, 9.0F, 0xFFFFFFFF);
     }
@@ -212,8 +249,39 @@ public final class BuildScreen extends AiScreen {
                             .atBottom());
                 }
             }
+            case TRY_AGAIN -> this.start(this.session.request(), this.session::retry);
+            case BUILD_REST -> this.start(this.session.rest(), this.session::buildRest);
+            case KEEP_OFF -> this.keepOff(v);
+            case SEE_RULES -> Minecraft.getInstance().gui.setScreen(ServerRulesScreen.here(this));
             case NONE -> {
             }
+        }
+    }
+
+    /** Saves the module this server's rules keep off, says where it can run, and closes. */
+    private void keepOff(BuildView v) {
+        try {
+            ModuleEngine.Installed kept = this.session.keepOff();
+            if (kept != null) {
+                Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.kept", "{0} is saved, off", kept.name()))
+                        .body(v.check != null && v.check.blocked() != null ? v.check.blocked().elsewhere() : "")
+                        .art((ui, r) -> BuildStage.tileIcon(ui.canvas(), r.x(), r.y(), r.w(), false))
+                        .atBottom());
+                this.onClose();
+            }
+        } catch (ModuleEngine.EngineException e) {
+            Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.stop.notSaved", "Jello couldn't save the module")).body(e.getMessage())
+                    .atBottom());
+        }
+    }
+
+    /** What a line's button does; the setup sheet opens over the Hub, so closing it comes back here. */
+    private void need(TellLines.Action action) {
+        if (action == TellLines.Action.SET_UP || action == TellLines.Action.TURN_ON) {
+            Screen back = this.parent;
+            TellFirstUse.open(() -> open(back, null));
+        } else {
+            TellUi.act(action);
         }
     }
 
@@ -231,12 +299,20 @@ public final class BuildScreen extends AiScreen {
             blocked = new TellLines.Line(TellLines.Icon.BOX, TellLines.Tone.WARN,
                     JelloText.t("ai.build.chat.noEngine", "Script modules aren't ready"), engine, TellLines.Action.NONE);
         }
-        if (!this.session.started()) {
+        this.lines.clear();
+        String waiting = this.session.waiting();
+        if (waiting != null) {
+            this.waitingState(ui, x, y, now, waiting, blocked);
+        } else if (!this.session.started()) {
             this.emptyState(ui, x, y, now, blocked);
         } else {
             this.conversation(ui, x, y, v, now);
         }
-        this.composer(ui, x, y, blocked);
+        boolean can = !this.session.building() && engine == null
+                && (!this.composer.text().isBlank() || waiting != null && blocked == null);
+        if (this.composer(ui, x, y, can)) {
+            this.send(this.composer.text().isBlank() && waiting != null ? waiting : this.composer.text());
+        }
     }
 
     /** Before the first request: what to ask for, or what Tell Jello needs first. */
@@ -259,7 +335,7 @@ public final class BuildScreen extends AiScreen {
                 float bw = AiKit.buttonWidth(ui, AiKit.Btn.SEC, label, null, true);
                 if (AiKit.button(ui, AiKit.part(this, "blocked"), cx - bw * 0.5F, top + 118.0F + h, AiKit.Btn.SEC, label, null, true,
                         true)) {
-                    TellUi.act(blocked.action());
+                    this.need(blocked.action());
                 }
             }
             ui.textMiddle(AiLook.light(), JelloText.t("ai.build.chat.waits", "What you typed waits here."), cx,
@@ -293,18 +369,99 @@ public final class BuildScreen extends AiScreen {
         c.pop();
     }
 
+    /**
+     * A request that can't go out yet: the bubble, what Jello AI needs, and a card that sets it up (board mb02, frame 3).
+     * Once nothing is in the way, Enter sends it.
+     */
+    private void waitingState(Ui6Context ui, float x, float y, long now, String request, TellLines.@Nullable Line blocked) {
+        Ui6Canvas c = ui.canvas();
+        float a = progress(now, this.waitingAt, 0.4F);
+        c.push();
+        c.opacity(a);
+        c.translate(0.0F, 10.0F * (1.0F - OUT.at(a)));
+        List<String> words = c.wrap(AiLook.ui(), request, 16.0F, 438.0F, 3);
+        float bh = words.size() * 23.0F + 24.0F;
+        float bw = bubbleWidth(ui, words);
+        float bx = x + CHAT_W - 28.0F - bw;
+        bubble(c, bx, y + 136.0F, bw, bh);
+        for (int i = 0; i < words.size(); i++) {
+            ui.textMiddle(AiLook.ui(), words.get(i), bx + 16.0F, y + 148.0F + i * 23.0F + 11.5F, 16.0F, 0xFFFFFFFF);
+        }
+        float head = Math.max(y + 136.0F + bh + 18.0F, y + 224.0F);
+        TellIcons.spark(c, x + 42.0F, head + 10.0F, 9.2F, AiLook.accent());
+        ui.textMiddle(AiLook.medium(), JelloText.t("ai.build.chat.jello", "Jello AI"), x + 60.0F, head + 10.0F, 15.0F, AiLook.ink());
+        boolean none = noModel();
+        String says = blocked == null ? JelloText.t("ai.build.need.ready", "Jello AI is ready. Press Enter to build it.")
+                : none ? JelloText.t("ai.build.need.model",
+                        "Jello AI needs a model to write modules. It uses the one you set up for Tell Jello: Anthropic or OpenAI with your key, or Ollama on this computer.")
+                : JelloText.t("ai.build.need.other", "Jello AI can't write modules right now.");
+        float textH = AiKit.para(ui, says, x + TEXT_X, head + 26.0F, TEXT_W, 15.0F, 22.0F, AiLook.ink(), Ui6Canvas.Align.LEFT, 4);
+        if (blocked != null) {
+            float top = Math.max(y + 340.0F, head + 26.0F + textH + 30.0F);
+            float w = 476.0F;
+            String title = none ? JelloText.t("ai.build.need.setUp", "Set up a model") : blocked.title();
+            String tip = none ? JelloText.t("ai.build.need.key",
+                    "Your key stays on this computer and is sent only to the service you pick. Nothing was sent.") : blocked.detail();
+            List<String> titles = c.wrap(AiLook.medium(), title, 16.0F, w - 84.0F, 2);
+            float tipTop = 40.0F + 20.0F * (titles.size() - 1);
+            float tipH = tip.isEmpty() ? 0.0F : AiKit.paraHeight(ui, tip, w - 84.0F, 13.0F, 19.0F, 4, AiLook.light());
+            float buttonTop = tipTop + tipH + 20.0F;
+            float h = buttonTop + BuildKit.BUTTON_H + 22.0F;
+            c.shadow(x + TEXT_X, top, w, h, 16.0F, new ShadowStyle(0.0F, 2.0F, 8.0F, 0.0F, 0x0F001630));
+            c.roundRect(x + TEXT_X, top, w, h, 16.0F, 0xFFFFFFFF, 1.0F, 0x14000000);
+            c.roundRect(x + 50.0F, top + 18.0F, 36.0F, 36.0F, 10.0F, AiLook.accentSoft());
+            if (none) {
+                BuildKit.keyIcon(c, x + 60.0F, top + 28.0F, AiLook.accent());
+            } else {
+                TellIcons.draw(c, blocked.icon(), x + 59.0F, top + 27.0F, 18.0F, AiLook.accent());
+            }
+            for (int i = 0; i < titles.size(); i++) {
+                ui.textMiddle(AiLook.medium(), titles.get(i), x + 98.0F, top + 28.0F + i * 20.0F, 16.0F, AiLook.ink());
+            }
+            if (!tip.isEmpty()) {
+                AiKit.para(ui, tip, x + 98.0F, top + tipTop, w - 84.0F, 13.0F, 19.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
+            }
+            TellLines.Action action = none ? TellLines.Action.SET_UP : blocked.action();
+            BuildKit.Row buttons = new BuildKit.Row(ui, x + 98.0F, top + buttonTop, a > 0.6F);
+            if (action != TellLines.Action.NONE && buttons.button(AiKit.part(this, "need"), AiKit.Btn.PRI,
+                    none ? JelloText.t("ai.build.need.setUpButton", "Set up") : action.label())) {
+                this.need(action);
+            }
+            if (buttons.button(AiKit.part(this, "needNotNow"), AiKit.Btn.GHOST, JelloText.t("ai.build.card.notNow", "Not now"))) {
+                this.onClose();
+            }
+            AiKit.para(ui, none ? JelloText.t("ai.build.need.waits",
+                            "What you typed waits here. Once a model is set up, press Enter to build it.")
+                            : JelloText.t("ai.build.need.waitsOther", "What you typed waits here. After that, press Enter to build it."),
+                    x + TEXT_X, top + h + 20.0F, TEXT_W, 13.0F, 19.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2);
+        }
+        c.pop();
+    }
+
+    private static float bubbleWidth(Ui6Context ui, List<String> words) {
+        float widest = 0.0F;
+        for (String line : words) {
+            widest = Math.max(widest, ui.textWidth(AiLook.ui(), line, 16.0F));
+        }
+        return widest + 32.0F;
+    }
+
+    /** The player's bubble: blue, its lower right corner tighter. */
+    private static void bubble(Ui6Canvas c, float x, float y, float w, float h) {
+        c.shadow(x, y, w, h, 20.0F, new ShadowStyle(0.0F, 6.0F, 16.0F, 0.0F, AiLook.accent(0.25F)));
+        c.roundRect(x, y, w, h, 20.0F, AiLook.accent());
+        c.roundRect(x + w - 20.0F, y + h - 20.0F, 20.0F, 20.0F, 6.0F, AiLook.accent());
+    }
+
     /** The request bubble, Jello AI's answer, the seven steps, and how it ended. */
     private void conversation(Ui6Context ui, float x, float y, BuildView v, long now) {
         Ui6Canvas c = ui.canvas();
         long sentAt = this.session.sentAt();
         // The bubble: the player's words, with the words Jello AI picked out lit up while it understands.
         List<String> lines = c.wrap(AiLook.ui(), this.session.request(), 16.0F, 438.0F, 3);
-        float widest = 0.0F;
-        for (String line : lines) {
-            widest = Math.max(widest, ui.textWidth(AiLook.ui(), line, 16.0F));
-        }
-        float bw = widest + 32.0F;
+        float bw = bubbleWidth(ui, lines);
         float bh = lines.size() * 23.0F + 24.0F;
+        float headTop = Math.max(136.0F + bh + 18.0F, 224.0F);
 
         // The steps' heights: a detail may wrap to a second line, which opens as the detail comes in. When the steps
         // would run into the ending, the whole conversation moves up, as far as the bubble can under the heading; past
@@ -321,7 +478,7 @@ public final class BuildScreen extends AiScreen {
             heights[i] = STEP_H + DETAIL_LINE * open;
             rows += heights[i];
         }
-        float over = y + 136.0F + bh + 18.0F + 66.0F + rows + 10.0F - (y + 636.0F);
+        float over = headTop + 66.0F + rows + 10.0F - 636.0F;
         float raise = Math.min(Math.max(0.0F, over), MAX_LIFT);
         float squeeze = Math.min(8.0F, Math.max(0.0F, over - raise) / steps.length);
 
@@ -332,9 +489,8 @@ public final class BuildScreen extends AiScreen {
         c.opacity(progress(now, bubbleAt, 0.3F));
         c.translate(0.0F, tween(now, bubbleAt, 0.6F, 22.0F, 0.0F, SPRING));
         c.scaleAbout(tween(now, bubbleAt, 0.6F, 0.94F, 1.0F, SPRING), bx + bw, by + bh);
-        c.shadow(bx, by, bw, bh, 20.0F, new ShadowStyle(0.0F, 6.0F, 16.0F, 0.0F, AiLook.accent(0.25F)));
-        c.roundRect(bx, by, bw, bh, 20.0F, AiLook.accent());
-        c.roundRect(bx + bw - 20.0F, by + bh - 20.0F, 20.0F, 20.0F, 6.0F, AiLook.accent());
+        bubble(c, bx, by, bw, bh);
+        this.lines.add(new float[]{by, by + bh, bx + bw});
         ModulePlan plan = v.plan;
         if (plan != null) {
             long fade = plus(v.activeAt(BuildRun.Step.HOOKS), 0.2F);
@@ -364,7 +520,7 @@ public final class BuildScreen extends AiScreen {
         c.pop();
 
         // "✦ Jello AI" and its one-line answer, typed.
-        float head = by + bh + 18.0F;
+        float head = y + headTop - raise;
         long headAt = plus(sentAt, 0.65F);
         float ha = progress(now, headAt, 0.4F);
         c.push();
@@ -377,6 +533,7 @@ public final class BuildScreen extends AiScreen {
                 ? JelloText.t("ai.build.chat.introChange", "On it. I'll change it, check it and test it again.")
                 : JelloText.t("ai.build.chat.intro", "On it. I'll build it, check it and test it first.");
         typed(ui, intro, x + 32.0F, head + 37.0F, 15.0F, AiLook.ink(), now, plus(sentAt, 0.85F), 55.0F);
+        this.lines.add(new float[]{head, head + 47.0F, x + TEXT_X + ui.textWidth(AiLook.light(), intro, 15.0F)});
 
         float rowTop = head + 66.0F;
         for (int i = 0; i < steps.length; i++) {
@@ -386,20 +543,60 @@ public final class BuildScreen extends AiScreen {
             rowTop += h;
         }
 
-        // How it ended, and what it cost.
-        float endTop = Math.max(rowTop + 10.0F, Math.min(rowTop + 14.0F, y + 636.0F));
+        // How it ended, and what it cost; a build that stopped says what to do next instead.
         String ending = this.ending(v);
+        boolean stopped = v.failed();
+        float lineH = stopped ? 22.0F : 21.0F;
+        float endTop = Math.max(rowTop + 10.0F, Math.min(rowTop + 14.0F, y + 636.0F));
+        if (stopped && ending != null && details.get(steps.length - 1).isEmpty()) {
+            // The last step has no second line: the words go where it would be, and up to three of them still fit.
+            float endH = AiKit.paraHeight(ui, ending, TEXT_W, 15.0F, lineH, 3, AiLook.light());
+            endTop = Math.min(rowTop - 6.0F, y + 688.0F - endH);
+        }
         long endAt = v.outcome == BuildRun.Outcome.READY ? plus(v.endAt(BuildRun.Step.READY), 0.6F) : plus(v.endedAt, 0.3F);
         if (ending != null && after(now, endAt)) {
             int shown = (int) Math.min(ending.length(), Math.floor((now - endAt) / 1000.0 * 60.0));
-            float h = AiKit.para(ui, ending.substring(0, shown), x + 32.0F, endTop, 480.0F, 15.0F, 21.0F, AiLook.ink(),
-                    Ui6Canvas.Align.LEFT, 2, AiLook.light());
+            float h = AiKit.para(ui, ending.substring(0, shown), x + TEXT_X, endTop, TEXT_W, 15.0F, lineH, AiLook.ink(),
+                    Ui6Canvas.Align.LEFT, stopped ? 3 : 2, AiLook.light());
             float costA = progress(now, plus(endAt, ending.length() / 60.0F), 0.4F);
-            if (v.requests > 0 && costA > 0.0F) {
+            if (v.outcome == BuildRun.Outcome.MODEL_FAILED && costA > 0.0F) {
+                this.again(ui, x + TEXT_X, endTop + lineH * 0.5F, ui.textWidth(AiLook.light(), ending + " ", 15.0F), v, costA);
+            }
+            if (!stopped && v.requests > 0 && costA > 0.0F) {
                 float costTop = Math.min(endTop + Math.max(h, 21.0F) + 8.0F, y + 670.0F);
                 ui.textMiddle(AiLook.light(), this.cost(v), x + 32.0F, costTop + 7.8F, 13.0F, Ui6Color.mulAlpha(AiLook.muted(), costA));
             }
         }
+    }
+
+    /** After "Nothing was installed.": what a failed model needs first ("Settings…"), and "Try again". */
+    private void again(Ui6Context ui, float x, float cy, float from, BuildView v, float alpha) {
+        Ui6Canvas c = ui.canvas();
+        TellLines.Action first = v.failure == null ? TellLines.Action.NONE : TellLines.failure(v.failure).action();
+        boolean two = first != TellLines.Action.NONE && first != TellLines.Action.TRY_AGAIN;
+        String again = JelloText.t("ai.build.fail.again", "Try again");
+        float w = ui.textWidth(AiLook.ui(), again, 15.0F);
+        float dotW = ui.textWidth(AiLook.light(), " · ", 15.0F);
+        float firstW = two ? ui.textWidth(AiLook.ui(), first.label(), 15.0F) + dotW : 0.0F;
+        float at = x + from;
+        float top = cy - 9.0F;
+        if (from + firstW + w > TEXT_W) {
+            at = x;
+            top += 22.0F;
+        }
+        c.push();
+        c.opacity(alpha);
+        if (two) {
+            if (TellUi.link(ui, AiKit.part(this, "failedFirst"), first.label(), at, top, 15.0F)) {
+                this.need(first);
+            }
+            AiKit.text(ui, AiLook.light(), " · ", at + firstW - dotW, top, 15.0F, AiLook.ink());
+            at += firstW;
+        }
+        if (TellUi.link(ui, AiKit.part(this, "failedAgain"), again, at, top, 15.0F)) {
+            this.act(BuildStage.Action.TRY_AGAIN, v);
+        }
+        c.pop();
     }
 
     /** Lines typed out one after another at {@code cps} from {@code from}, {@code lineH} apart, with a caret while it types. */
@@ -476,29 +673,28 @@ public final class BuildScreen extends AiScreen {
                         c.circle(icx, icy, 11.0F, AiLook.success());
                         BuildStage.checkMark(c, icx, icy, 9.0F, 0xFFFFFFFF);
                     }
-                    case SHORT -> {
-                        c.circle(icx, icy, 11.0F, AiLook.warning());
-                        c.roundRect(icx - 1.0F, icy - 6.0F, 2.0F, 8.0F, 1.0F, 0xFFFFFFFF);
-                        c.circle(icx, icy + 5.0F, 1.3F, 0xFFFFFFFF);
-                    }
-                    case LOCKED -> {
-                        c.circle(icx, icy, 11.0F, AiLook.danger());
-                        AiIcon.LOCK.drawCentered(c, icx, icy, 13.0F, 0xFFFFFFFF);
-                    }
-                    default -> {
-                        c.circle(icx, icy, 11.0F, AiLook.danger());
-                        c.line(icx - 3.5F, icy - 3.5F, icx + 3.5F, icy + 3.5F, 1.8F, 0xFFFFFFFF);
-                        c.line(icx + 3.5F, icy - 3.5F, icx - 3.5F, icy + 3.5F, 1.8F, 0xFFFFFFFF);
-                    }
+                    case SHORT -> BuildKit.bang(c, icx, icy, 11.0F);
+                    case LOCKED -> BuildKit.lock(c, icx, icy, 11.0F);
+                    default -> BuildKit.cross(c, icx, icy, 11.0F);
                 }
                 c.pop();
             }
         }
-        ui.textMiddle(AiLook.medium(), stepName(step), x + 68.0F, ty + 11.0F, 16.0F, AiLook.ink());
+        float nameW = ui.textMiddle(AiLook.medium(), stepName(step), x + 68.0F, ty + 11.0F, 16.0F, AiLook.ink());
+        this.lines.add(new float[]{top + 2.0F, top + 20.0F, x + 68.0F + nameW});
+        // What went wrong stands out: a little heavier, in its own colour.
+        Ui6Font font = switch (status) {
+            case FAILED, LOCKED, SHORT -> AiLook.ui();
+            default -> AiLook.light();
+        };
+        for (int i = 0; i < detail.size(); i++) {
+            float mid = top + 32.0F + i * DETAIL_LINE;
+            this.lines.add(new float[]{mid - 8.0F, mid + 8.0F, x + 68.0F + ui.textWidth(font, detail.get(i), 13.5F)});
+        }
         if (!detail.isEmpty()) {
             long at = plus(v.detailAt(step), 0.12F);
             int ink = switch (status) {
-                case FAILED, LOCKED -> AiLook.danger();
+                case FAILED, LOCKED -> BuildKit.DANGER_INK;
                 case SHORT -> AiLook.warnInk();
                 default -> AiLook.muted();
             };
@@ -507,7 +703,7 @@ public final class BuildScreen extends AiScreen {
             } else {
                 float da = progress(now, at, 0.4F);
                 for (int i = 0; i < detail.size(); i++) {
-                    ui.textMiddle(AiLook.light(), detail.get(i), x + 68.0F, ty + 32.0F + i * DETAIL_LINE + 4.0F * (1.0F - OUT.at(da)),
+                    ui.textMiddle(font, detail.get(i), x + 68.0F, ty + 32.0F + i * DETAIL_LINE + 4.0F * (1.0F - OUT.at(da)),
                             13.5F, Ui6Color.mulAlpha(ink, da));
                 }
             }
@@ -537,43 +733,38 @@ public final class BuildScreen extends AiScreen {
             case READY -> this.session.on()
                     ? JelloText.t("ai.build.final.on", "{0} is on. Tell me if you want to change anything.", name)
                     : JelloText.t("ai.build.final.ready", "{0} is ready. Switch it on, or tell me what to change.", name);
-            case CANT_BUILD -> JelloText.t("ai.build.final.cantBuild", "One part isn't possible yet: {0}. Nothing was installed.",
-                    v.plan != null && v.plan.missing() != null ? trimStop(v.plan.missing().reason()) : "");
-            case NOT_ALLOWED -> JelloText.t("ai.build.final.notAllowed", "This server's rules don't allow it: {0}. Nothing was installed.",
-                    v.check != null && v.check.notAllowed() != null ? trimStop(v.check.notAllowed()) : "");
-            case MODEL_FAILED -> JelloText.t("ai.build.final.modelFailed", "{0}. Nothing was installed; send it again to retry.",
-                    v.failure != null ? trimStop(v.failure.title()) : "");
-            case CHECK_FAILED -> JelloText.t("ai.build.final.checkFailed",
-                    "The script still had problems after {0} tries. Nothing was installed.", Math.max(1, v.attempt));
+            case CANT_BUILD -> {
+                ModulePlan.Missing missing = v.plan == null ? null : v.plan.missing();
+                yield missing != null && !missing.answer().isEmpty() ? missing.answer()
+                        : JelloText.t("ai.build.final.cantBuild", "One part isn't possible yet: {0}. Nothing was installed.",
+                                missing == null ? "" : BuildKit.trimStop(missing.reason()));
+            }
+            case NOT_ALLOWED -> {
+                String rule = v.check != null && v.check.blocked() != null ? BuildKit.trimStop(v.check.blocked().rule()) : "";
+                yield v.status(BuildRun.Step.CHECK) == BuildRun.Status.LOCKED
+                        ? JelloText.t("ai.build.final.blocked", "{0}, so I stopped before testing. Nothing was switched on.", rule)
+                        : JelloText.t("ai.build.final.blockedLater", "{0}, so I stopped. Nothing was switched on.", rule);
+            }
+            case MODEL_FAILED -> this.session.change() ? JelloText.t("ai.build.final.unchanged", "Nothing was changed.")
+                    : JelloText.t("ai.build.final.stopped", "Nothing was installed.");
+            case CHECK_FAILED -> BuildEndings.testsFailed(v)
+                    ? JelloText.t("ai.build.final.testsLeft",
+                            "I couldn't get the script past its tests. Nothing was installed. Try again, or describe it another way.")
+                    : JelloText.t("ai.build.final.checkLeft",
+                            "I couldn't get the script past the check. Nothing was installed. Try again, or describe it another way.");
             case NOT_SAVED -> JelloText.t("ai.build.final.notSaved", "Jello couldn't save the module. Nothing was switched on.");
         };
-    }
-
-    private static String trimStop(String text) {
-        String t = text.strip();
-        while (t.endsWith(".")) {
-            t = t.substring(0, t.length() - 1);
-        }
-        return t;
     }
 
     /** "2 requests · about 0.6 ¢", in Tell Jello's money format (free on Ollama, "cost unknown" without prices). */
     private String cost(BuildView v) {
         String requests = v.requests == 1 ? JelloText.t("ai.build.cost.one", "1 request")
                 : JelloText.t("ai.build.cost.many", "{0} requests", v.requests);
-        String money;
-        if (TellJello.get().provider() == TellProvider.OLLAMA) {
-            money = JelloText.t("ai.tell.cost.free", "free");
-        } else if (!v.spentKnown) {
-            money = JelloText.t("ai.tell.cost.unknown", "cost unknown");
-        } else {
-            money = JelloText.t("ai.tell.cost.about", "about {0}", TellLines.money(v.spent));
-        }
-        return requests + " · " + money;
+        return requests + " · " + BuildKit.money(v);
     }
 
-    /** The grey box at the bottom of the chat, and its send button. */
-    private void composer(Ui6Context ui, float x, float y, TellLines.@Nullable Line blocked) {
+    /** The grey box at the bottom of the chat, and its send button; true when Enter or the button sends. */
+    private boolean composer(Ui6Context ui, float x, float y, boolean can) {
         Ui6Canvas c = ui.canvas();
         float bx = x + 24.0F;
         float by = y + 694.0F;
@@ -598,7 +789,6 @@ public final class BuildScreen extends AiScreen {
                 : JelloText.t("ai.build.composer.placeholder", "Describe a module, or a change…");
         Ui6TextField.bareDraw(ui, this.composerId, this.composer, tx, by, tw, bh, placeholder, look);
 
-        boolean can = blocked == null && !this.session.building() && !this.composer.text().isBlank();
         float sx = bx + bw - 14.0F - 38.0F;
         float sy = by + 16.0F;
         Ui6Input.State st = can ? ui.input.widget(AiKit.part(this, "send"), sx, sy, 38.0F, 38.0F, false) : null;
@@ -612,9 +802,7 @@ public final class BuildScreen extends AiScreen {
         c.circle(sx + 19.0F, sy + 19.0F, 19.0F, fill);
         c.line(sx + 19.0F, sy + 24.0F, sx + 19.0F, sy + 14.0F, 2.0F, 0xFFFFFFFF);
         c.polyline(new float[]{sx + 14.5F, sy + 18.5F, sx + 19.0F, sy + 14.0F, sx + 23.5F, sy + 18.5F}, 2.0F, 0.0F, 0.0F, 0xFFFFFFFF);
-        if (can && (this.composer.submitted() || st != null && st.clicked())) {
-            this.send(this.composer.text());
-        }
+        return can && (this.composer.submitted() || st != null && st.clicked());
     }
 
     @Override

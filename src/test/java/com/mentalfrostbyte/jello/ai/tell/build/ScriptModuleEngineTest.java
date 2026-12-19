@@ -216,7 +216,7 @@ class ScriptModuleEngineTest {
                 ScriptModules.Safety.Status.FAIL, "play.example.net's rules ban automatic chat, so it stays off there."));
         ModuleEngine.Check check = this.engine.check(ScriptModuleEngine.PROBE);
         assertFalse(check.passed());
-        assertEquals("play.example.net's rules ban automatic chat, so it stays off there.", check.notAllowed());
+        assertEquals("play.example.net's rules ban automatic chat, so it stays off there.", check.blocked().rule());
     }
 
     @Test

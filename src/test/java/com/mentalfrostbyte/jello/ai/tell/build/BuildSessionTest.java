@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.build;
 
+import com.mentalfrostbyte.jello.ai.tell.TellFailure;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -91,6 +92,90 @@ class BuildSessionTest {
         queued.get(0).run();
         assertNull(this.engine.installed("Auto Apple"));
         assertFalse(session.worthReopening());
+    }
+
+    @Test
+    void tryAgainSendsTheSameRequest() {
+        ModuleWriterTest.FakeModel model = new ModuleWriterTest.FakeModel().then(autoApplePlan())
+                .then(TellFailure.timeout("Anthropic")).then(autoApplePlan()).then(AUTO_APPLE);
+        BuildSession session = this.session(model, Runnable::run);
+        assertFalse(session.retry(), "nothing to try again yet");
+        session.send("eat a golden apple when my health is low");
+        assertEquals(BuildRun.Outcome.MODEL_FAILED, session.view(Long.MAX_VALUE - 1).outcome);
+        assertTrue(session.retry());
+        assertEquals("eat a golden apple when my health is low", session.request());
+        assertEquals(BuildRun.Outcome.READY, session.view(Long.MAX_VALUE - 1).outcome);
+        assertFalse(session.retry(), "it worked");
+    }
+
+    @Test
+    void aChangeThatFailedIsTriedAgainOnTheReadyModule() {
+        ModuleWriterTest.FakeModel model = new ModuleWriterTest.FakeModel().then(autoApplePlan()).then(AUTO_APPLE)
+                .then(TellFailure.timeout("Anthropic")).then(autoApplePlan()).then(AUTO_APPLE.replace("slider(6, 1, 19)", "slider(8, 1, 19)"));
+        BuildSession session = this.session(model, Runnable::run);
+        session.send("eat a golden apple when my health is low");
+        session.send("Make it 4 hearts");
+        assertTrue(session.send("Make it 4 hearts, please"), "the same module, asked another way");
+        assertTrue(session.change());
+        assertTrue(model.calls.get(4).turns().get(0).text().contains("Change this script"));
+        assertTrue(session.script().contains("slider(8, 1, 19)"));
+    }
+
+    @Test
+    void buildTheRestLeavesOutWhatJelloCantDo() {
+        ModuleWriterTest.FakeModel model = new ModuleWriterTest.FakeModel()
+                .then(ModuleWriterTest.plan("Face Nearby Players", "Combat", ModuleWriterTest.missing("nothing turns your view")))
+                .then(autoApplePlan()).then(AUTO_APPLE);
+        BuildSession session = this.session(model, Runnable::run);
+        session.send("When a player comes near, turn to face them.");
+        assertEquals("Tell me when a player comes near", session.rest());
+        assertTrue(session.buildRest());
+        assertEquals("Tell me when a player comes near", session.request());
+        assertFalse(session.change());
+        assertNull(session.rest());
+    }
+
+    @Test
+    void withoutTheModelsWordsTheRestIsTheRequestWithoutThatPart() {
+        ModuleWriterTest.FakeModel model = new ModuleWriterTest.FakeModel()
+                .then(ModuleWriterTest.plan("Face Nearby Players", "Combat", ModuleWriterTest.missing("")));
+        BuildSession session = this.session(model, Runnable::run);
+        session.send("When a player comes near, eat and turn to face them.");
+        assertEquals("When a player comes near, eat and turn to face them. Leave this part out: Turn to face them.", session.rest());
+    }
+
+    @Test
+    void keepingABlockedModuleSavesItOff() throws ModuleEngine.EngineException {
+        this.engine.block("player.fly");
+        String script = AUTO_APPLE.replace("inventory.eat(\"golden_apple\")", "player.fly()");
+        BuildSession session = this.session(new ModuleWriterTest.FakeModel().then(autoApplePlan()).then(script), Runnable::run);
+        session.send("fly when my health is low");
+        assertNull(this.engine.installed("Auto Apple"));
+        ModuleEngine.Installed kept = session.keepOff();
+        assertNotNull(kept);
+        assertEquals("Auto Apple", kept.name());
+        assertNotNull(this.engine.installed("Auto Apple"));
+        assertFalse(this.engine.isOn("Auto Apple"));
+        assertFalse(session.worthReopening());
+    }
+
+    @Test
+    void onlyABlockedModuleCanBeKept() throws ModuleEngine.EngineException {
+        BuildSession session = this.session(new ModuleWriterTest.FakeModel().then(autoApplePlan()).then(AUTO_APPLE), Runnable::run);
+        assertNull(session.keepOff());
+        session.send("eat a golden apple when my health is low");
+        assertNull(session.keepOff());
+    }
+
+    @Test
+    void aRequestWaitsUntilItIsSent() {
+        BuildSession session = this.session(new ModuleWriterTest.FakeModel().then(autoApplePlan()).then(AUTO_APPLE), Runnable::run);
+        session.hold("  eat a golden apple when my health is low ");
+        assertEquals("eat a golden apple when my health is low", session.waiting());
+        assertTrue(session.worthReopening());
+        assertFalse(session.started());
+        assertTrue(session.send(session.waiting()));
+        assertNull(session.waiting());
     }
 
     @Test

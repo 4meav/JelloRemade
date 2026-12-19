@@ -90,8 +90,8 @@ public final class ModuleWriter {
         a.step(BuildRun.Step.HOOKS, "");
         if (plan.missing() != null) {
             String found = join(plan.hooks());
-            run.fail(BuildRun.Step.HOOKS, BuildRun.Status.SHORT,
-                    found.isEmpty() ? plan.missing().reason() : found + " · " + plan.missing().reason(),
+            String gap = plan.missing().gap().isEmpty() ? plan.missing().reason() : plan.missing().gap();
+            run.fail(BuildRun.Step.HOOKS, BuildRun.Status.SHORT, found.isEmpty() ? gap : found + " · " + gap,
                     BuildRun.Outcome.CANT_BUILD, null);
             return;
         }
@@ -107,7 +107,7 @@ public final class ModuleWriter {
         List<ModelCall.Turn> turns = new ArrayList<>();
         turns.add(ModelCall.Turn.user(ModulePrompt.writeTurn(request, plan, previous == null ? null : previous.script())));
         String script = this.write(a, system, turns, 1);
-        run.done(BuildRun.Step.WRITE, JelloText.t("ai.build.step.lines", "Jello script · {0} lines", lines(script)));
+        run.done(BuildRun.Step.WRITE, written(script));
 
         // 5 · Checking safety: problems go back to the model.
         a.step(BuildRun.Step.CHECK, JelloText.t("ai.build.step.checking", "Jello hooks only…"));
@@ -117,8 +117,9 @@ public final class ModuleWriter {
             check = this.engine.check(script);
             run.checked(check, attempt);
             a.summary = check.summary();
-            if (check.notAllowed() != null) {
-                run.fail(BuildRun.Step.CHECK, BuildRun.Status.LOCKED, check.notAllowed(), BuildRun.Outcome.NOT_ALLOWED, null);
+            // A script with problems is fixed first: "Keep it, off" saves the script, so it must check.
+            if (check.blocked() != null && check.problems().isEmpty()) {
+                run.fail(BuildRun.Step.CHECK, BuildRun.Status.LOCKED, check.blocked().rule(), BuildRun.Outcome.NOT_ALLOWED, null);
                 return;
             }
             if (check.passed()) {
@@ -167,8 +168,8 @@ public final class ModuleWriter {
             check = this.engine.check(script);
             run.checked(check, attempt);
             a.summary = check.summary();
-            if (check.notAllowed() != null) {
-                run.fail(BuildRun.Step.TEST, BuildRun.Status.LOCKED, check.notAllowed(), BuildRun.Outcome.NOT_ALLOWED, null);
+            if (check.blocked() != null && check.problems().isEmpty()) {
+                run.fail(BuildRun.Step.TEST, BuildRun.Status.LOCKED, check.blocked().rule(), BuildRun.Outcome.NOT_ALLOWED, null);
                 return;
             }
             if (!check.passed()) {
@@ -243,6 +244,17 @@ public final class ModuleWriter {
 
     static int lines(String script) {
         return (int) script.lines().count();
+    }
+
+    /** "Jello script · 9 lines · 1 setting". */
+    private static String written(String script) {
+        String text = JelloText.t("ai.build.step.lines", "Jello script · {0} lines", lines(script));
+        long settings = script.lines().filter(l -> l.startsWith("setting ")).count();
+        if (settings == 0) {
+            return text;
+        }
+        return text + " · " + (settings == 1 ? JelloText.t("ai.build.step.oneSetting", "1 setting")
+                : JelloText.t("ai.build.step.settings", "{0} settings", settings));
     }
 
     private static String join(List<String> parts) {
