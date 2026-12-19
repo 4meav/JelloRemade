@@ -174,7 +174,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
-            case JobSpec.Farm f -> t("ai.job.farm", "Farming {0}", f.label());
+            case JobSpec.Farm f -> jobName(f);
         };
     }
 
@@ -213,7 +213,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
-            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", f.label());
+            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
         };
     }
 
@@ -232,8 +232,7 @@ public final class AiWords {
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
-            case JobSpec.Farm f -> t("ai.detail.farm", "{0} × {1} · {2}", f.sizeX(), f.sizeZ(),
-                    f.keep() ? t("ai.detail.farm_keep", "keeps farming") : t("ai.detail.farm_once", "once round"));
+            case JobSpec.Farm f -> AiFarmWords.where(f) + " · " + AiFarmWords.how(f);
         };
     }
 
@@ -302,6 +301,7 @@ public final class AiWords {
             case IDLE -> t("ai.phase.idle", "Idle");
             case PLANNING -> t("ai.phase.planning", "Planning");
             case RUNNING -> isMining(status.job()) ? t("ai.phase.mining", "Mining")
+                    : status.farming() != null ? AiFarmWords.stage(status.farming().stage())
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
                     : status.job() instanceof JobSpec.Fly && ElytraFlight.get().flying() ? t("ai.phase.flying", "Flying")
@@ -367,6 +367,12 @@ public final class AiWords {
         }
 
         return t("ai.safety.stopped", "Jello stopped{0}.", at) + " " + safe;
+    }
+
+    /** {@link #safetyBody(AiStatus.SafetyStop)}, with the farm's own words when it is out of seeds. */
+    public static String safetyBody(AiStatus.SafetyStop stop, AiStatus status) {
+        AiStatus.Farming farming = status.farming();
+        return stop.reason() == AiStatus.SafetyStop.Reason.NO_SEEDS && farming != null ? AiFarmWords.noSeeds(farming) : safetyBody(stop);
     }
 
     /** A choice's row title. */
@@ -460,7 +466,7 @@ public final class AiWords {
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
-                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", f.label());
+                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
             };
         }
 

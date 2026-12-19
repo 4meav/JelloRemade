@@ -28,7 +28,7 @@ public final class AiGrammar {
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
     /** "Around me" when no size is given. */
-    public static final int FARM_RADIUS = 16;
+    public static final int FARM_RADIUS = 20;
     static final List<String> PATTERNS = List.of("branch", "strip", "nearest", "tunnel");
     static final List<String> DIRECTIONS = List.of("north", "south", "east", "west");
 

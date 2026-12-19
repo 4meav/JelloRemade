@@ -52,6 +52,7 @@ public final class AiFakeEngine implements JelloAi {
     final List<JobRecord> history = new ArrayList<>();
     Permission walk = Permission.ALLOWED;
     Permission mine = Permission.ALLOWED;
+    Permission farm = Permission.ALLOWED;
     boolean legit;
     /** What the next start answers with, for the rules dialogs. */
     Permission.@Nullable Value askNext;
@@ -171,6 +172,7 @@ public final class AiFakeEngine implements JelloAi {
         this.queue.clear();
         this.walk = Permission.ALLOWED;
         this.mine = Permission.ALLOWED;
+        this.farm = Permission.ALLOWED;
         this.legit = false;
         this.askNext = null;
         this.previewMode = "";
@@ -272,7 +274,7 @@ public final class AiFakeEngine implements JelloAi {
         AiStatus s = this.status;
         return new AiStatus(phase, s.jobId(), s.job(), s.engine(), s.stepKind(), s.step(), s.steps(), s.etaTicks(), s.distanceLeft(),
                 s.toBreak(), s.toPlace(), s.startedAtMs(), s.message(), s.mining(), s.supplies(), null, null, s.finished(),
-                s.againstRules(), List.of());
+                s.againstRules(), List.of(), s.farming());
     }
 
     @Override
@@ -545,13 +547,18 @@ public final class AiFakeEngine implements JelloAi {
 
     @Override
     public Permission permission(Permission.Activity activity) {
-        return activity == Permission.Activity.WALK ? this.walk : this.mine;
+        return switch (activity) {
+            case WALK -> this.walk;
+            case MINE -> this.mine;
+            case FARM -> this.farm;
+        };
     }
 
     @Override
     public void answerServer(boolean allow) {
         this.walk = allow ? Permission.ALLOWED : new Permission(Permission.Value.GUIDE_ONLY, "smp.example.net", null);
         this.mine = allow ? Permission.ALLOWED : new Permission(Permission.Value.OFF, "smp.example.net", null);
+        this.farm = this.mine;
     }
 
     @Override

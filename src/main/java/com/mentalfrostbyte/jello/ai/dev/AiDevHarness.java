@@ -53,6 +53,11 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "farmchest" -> { // the farm's chest gets its name, as the boards have it
+                BlockPos chest = com.mentalfrostbyte.jello.ai.farm.FarmScan.around(mc.player.blockPosition(), 20).nearestChest();
+                WaypointStore.current().add(Waypoint.create("Farm chest", chest, AiFakeEngine.OVERWORLD, 0xFFA0692F, WaypointIcons.STASH,
+                        Waypoint.Type.STASH));
+            }
             case "preview" -> engine0(mc).previewMode = a.length > 1 ? a[1] : "";
             case "elytra" -> {
                 if (a.length > 1 && a[1].equals("flying")) { // the Trip strip's flight (r2-t1): Home 1,240 m, cruising
@@ -117,6 +122,12 @@ public final class AiDevHarness {
         switch (what) {
             case "hub" -> AiScreens.openHub();
             case "mine" -> AiScreens.mine(AiScreens.hub(null), false);
+            case "farm" -> AiScreens.farm(AiScreens.hub(null), false);
+            case "farmbox" -> { // Farm setup on Box, with the farm the dev world has
+                BlockPos at = Minecraft.getInstance().player.blockPosition();
+                AiScreens.edit(AiScreens.hub(null), new JobSpec.Farm(at.offset(-14, -2, 3), at.offset(13, 2, 19),
+                        List.of(JobSpec.Crop.WHEAT, JobSpec.Crop.CARROTS), true, null, false, true, ""), false);
+            }
             case "queue" -> AiScreens.queue(AiScreens.hub(null));
             case "settings" -> AiScreens.settings(AiScreens.hub(null), pick == null ? 0 : Integer.parseInt(pick.trim()));
             case "area" -> {
@@ -452,8 +463,10 @@ public final class AiDevHarness {
                 f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
                         0, 0, rec.startedAtMs(), null, m, null, null, null, rec, false, List.of());
             }
+            case "farm", "farm-replant", "farm-store", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
             case "guide" -> {
                 f.legit = true;
+                f.farm = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
                 f.walk = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.mine = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
             }
