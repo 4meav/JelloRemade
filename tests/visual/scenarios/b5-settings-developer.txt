@@ -1,0 +1,33 @@
+# Jello Settings (lane b5-l-i18n): the Developer section (About) and "Show unfinished" are only for developers. The
+# switch is on and saved here. Run twice, at 1280x720 GUI scale 2:
+#   as a player, with JAVA_TOOL_OPTIONS=-Dsigma.devKeys=false: no Developer section, Criticals lists finished modes only;
+#   as a developer, without it: the section is there, and Criticals lists every mode, unfinished ones marked (WIP).
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+language unfinished on
+world capture normal seed=4242 creative
+sleep-real 4000
+language settings About
+run 1200
+mouse 800 420
+frames 2
+scroll -40
+run 1200
+mouse 0 0
+frames 2
+capture developer-about
+open none
+open clickgui
+run 2000
+clickgui settings Criticals
+run 2000
+point Typebtn
+click
+run 1000
+frames 2
+capture developer-modes
+open none
+quit

@@ -464,14 +464,14 @@ public class JelloSettingsScreen extends Screen {
         credits.link = JelloText.t("settings.open", "Open");
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
         about.rows.add(credits);
-        // Beta 5 (module fixes): unfinished modes stay out of the mode lists unless this is on.
-        this.header(about, JelloText.t("settings.developer.header", "Developer"));
-        this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
-                JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
-                UnfinishedModes::show, UnfinishedModes::setShow);
-        // Beta 5 (languages): every text shows its translation key. Only in a developer's launch: players never see the
-        // row. Never saved, so off again at the next start.
+        // Beta 5: only in a developer's launch, players see none of it.
         if (DevKeys.enabled()) {
+            this.header(about, JelloText.t("settings.developer.header", "Developer"));
+            // Unfinished modes stay out of the mode lists unless this is on.
+            this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
+                    JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
+                    UnfinishedModes::show, UnfinishedModes::setShow);
+            // Every text shows its translation key. Never saved, so off again at the next start.
             this.toggle(about, JelloText.t("settings.developer.keys", "Show keys"),
                     JelloText.t("settings.developer.keys.sub", "Every text shows its translation key; off at the next start"), false,
                     JelloText::showKeys, this::showKeys);
