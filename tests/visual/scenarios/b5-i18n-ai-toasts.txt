@@ -1,0 +1,214 @@
+# Translations (lane b5-l-i18n): Jello AI's safety stop, the "Skipped crops" toast and Settings › Look and path with the
+# Waymarks and the Ribbon words, in every language. Cut texts are logged. Run at 1920x1080 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 9000
+enable TabGUI
+ai look waymarks
+language cuts start
+# ---- en
+language en
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture en-ai-toasts
+language cuts en-ai-toasts
+ai open settings 4
+frames 30
+capture en-ai-look
+language cuts en-ai-look
+ai look ribbon
+frames 20
+capture en-ai-look-ribbon
+language cuts en-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- de
+language de
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture de-ai-toasts
+language cuts de-ai-toasts
+ai open settings 4
+frames 30
+capture de-ai-look
+language cuts de-ai-look
+ai look ribbon
+frames 20
+capture de-ai-look-ribbon
+language cuts de-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- es
+language es
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture es-ai-toasts
+language cuts es-ai-toasts
+ai open settings 4
+frames 30
+capture es-ai-look
+language cuts es-ai-look
+ai look ribbon
+frames 20
+capture es-ai-look-ribbon
+language cuts es-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- fr
+language fr
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture fr-ai-toasts
+language cuts fr-ai-toasts
+ai open settings 4
+frames 30
+capture fr-ai-look
+language cuts fr-ai-look
+ai look ribbon
+frames 20
+capture fr-ai-look-ribbon
+language cuts fr-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- pt-BR
+language pt-BR
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture pt-BR-ai-toasts
+language cuts pt-BR-ai-toasts
+ai open settings 4
+frames 30
+capture pt-BR-ai-look
+language cuts pt-BR-ai-look
+ai look ribbon
+frames 20
+capture pt-BR-ai-look-ribbon
+language cuts pt-BR-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- pl
+language pl
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture pl-ai-toasts
+language cuts pl-ai-toasts
+ai open settings 4
+frames 30
+capture pl-ai-look
+language cuts pl-ai-look
+ai look ribbon
+frames 20
+capture pl-ai-look-ribbon
+language cuts pl-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- ru
+language ru
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture ru-ai-toasts
+language cuts ru-ai-toasts
+ai open settings 4
+frames 30
+capture ru-ai-look
+language cuts ru-ai-look
+ai look ribbon
+frames 20
+capture ru-ai-look-ribbon
+language cuts ru-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- zh-Hans
+language zh-Hans
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture zh-Hans-ai-toasts
+language cuts zh-Hans-ai-toasts
+ai open settings 4
+frames 30
+capture zh-Hans-ai-look
+language cuts zh-Hans-ai-look
+ai look ribbon
+frames 20
+capture zh-Hans-ai-look-ribbon
+language cuts zh-Hans-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+# ---- ja
+language ja
+run 600
+ai fake idle
+frames 20
+ai fake safety
+frames 30
+ai toast auto
+frames 30
+capture ja-ai-toasts
+language cuts ja-ai-toasts
+ai open settings 4
+frames 30
+capture ja-ai-look
+language cuts ja-ai-look
+ai look ribbon
+frames 20
+capture ja-ai-look-ribbon
+language cuts ja-ai-look-ribbon
+ai look waymarks
+open none
+frames 10
+quit

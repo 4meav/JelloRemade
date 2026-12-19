@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.network.proxy.ProxyFailure;
+import com.mentalfrostbyte.jello.network.proxy.ProxyType;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -68,9 +70,9 @@ class JelloTextKeysTest {
             return;
         }
         Changes behind = compare(read(english), code);
-        if (!behind.added().isEmpty() || !behind.changed().isEmpty()) {
-            report("en.json is behind the code (run JELLO_I18N_WRITE=1 gradlew test --rerun --tests *JelloTextKeysTest): ", behind);
-        }
+        boolean inStep = behind.added().isEmpty() && behind.changed().isEmpty();
+        report(inStep ? "en.json is in step with the code: "
+                : "en.json is behind the code (run JELLO_I18N_WRITE=1 gradlew test --rerun --tests *JelloTextKeysTest): ", behind);
     }
 
     /**
@@ -103,7 +105,7 @@ class JelloTextKeysTest {
         assertTrue(changes.changed().contains(helper));
         assertEquals("A screen that was removed", after.get(unused), "an unused key stays");
         assertTrue(changes.unused().contains(unused), "and is listed");
-        for (String built : List.of("module.minimap.description", "wardrobe.category.capes", "ai.mine.pick.iron")) {
+        for (String built : List.of("module.minimap.description", "wardrobe.category.capes", "ai.mine.pick.iron", "proxy.fail.refused.ping")) {
             assertEquals(before.get(built), after.get(built), "a key built at run time stays");
             assertFalse(changes.unused().contains(built), built + " is used");
         }
@@ -112,6 +114,21 @@ class JelloTextKeysTest {
         Changes again = write(copy, code);
         assertTrue(again.added().isEmpty() && again.changed().isEmpty());
         assertEquals(written, Files.readString(copy, StandardCharsets.UTF_8), "writing again changes nothing");
+    }
+
+    /** A proxy's failures name their keys in fields, where the writer can't read them, so they are checked here. */
+    @Test
+    void proxyFailuresAreInTheEnglishFile() throws IOException {
+        Map<String, String> english = read(FILES.resolve("en.json"));
+        for (ProxyFailure failure : ProxyFailure.values()) {
+            JelloText.setShowKeys(true);
+            String key = failure.title(ProxyType.SOCKS5);
+            JelloText.setShowKeys(false);
+            assertTrue(english.containsKey(key) && english.containsKey(key + ".ping"), key + " and its .ping are in en.json");
+            assertEquals(failure.title(ProxyType.SOCKS5), JelloText.format(english.get(key), "SOCKS5"), key);
+            assertEquals(failure.pingLabel(ProxyType.SOCKS5), JelloText.format(english.get("proxy.ping.label"),
+                    JelloText.format(english.get(key + ".ping"), "SOCKS5")), key + ".ping");
+        }
     }
 
     @Test
@@ -222,9 +239,13 @@ class JelloTextKeysTest {
         return changes;
     }
 
-    /** Whether {@code key} may be built at run time: a module's word, or behind a literal such as {@code "wardrobe.item."}. */
+    /**
+     * Whether {@code key} may be built at run time: a module's word, one behind a literal such as {@code "wardrobe.item."},
+     * or a written key with a written end ({@code this.key + ".ping"}).
+     */
     private static boolean built(String key, Set<String> literals) {
-        if (key.startsWith("module.")) {
+        int end = key.lastIndexOf('.');
+        if (key.startsWith("module.") || end > 0 && literals.contains(key.substring(0, end)) && literals.contains(key.substring(end))) {
             return true;
         }
         for (int dot = key.lastIndexOf('.'); dot > key.indexOf('.'); dot = key.lastIndexOf('.', dot - 1)) {
