@@ -1143,6 +1143,11 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - Closing the chest a job is using opens it again, up to 3 times.
 - **"You moved: paused" needs a key meant for the player.** Keys typed in a screen, keys that fly the Freecam camera, and keys still held when the screen closes don't count.
 - **Two older faults went with it:** the game's own code dropped a block break of Jello AI's after one tick (the block still broke, but the server saw start, abort, stop), and food in the main inventory was never swapped to the hand.
+## CR-B5-AI-FREECAM: Freecam flies while Jello AI walks (lane b5-ai-engine, 2026-12-19; the user: "freecam doesn't work with Jello AI")
+- **No facade change.** `KeyboardInputMixin` and `LocalPlayerFreecamMixin` ask `MoveKeys.share()` who gets the movement keys.
+  - While Jello AI walks, the key mappings are its walk and keep moving the player. The keys the player really holds fly the camera.
+  - Freecam alone is as before: the key mappings fly the camera and the player stands still. Baritone's path is as before too.
+- Flying the camera never counts as "You moved". Nor does a key still held when Freecam ends, until it is let go. The mouse already turned only the camera.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**
