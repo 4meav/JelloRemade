@@ -648,7 +648,7 @@ public class SkinsScreen extends Screen {
             png = SkinLibrary.read(skin);
             SkinLibrary.decode(png);
         } catch (IOException | SkinException e) {
-            this.say(Status.ERROR, JelloText.t("screens.skins.err.missing", "That skin's file is missing or damaged in sigma5/skins."));
+            this.say(Status.ERROR, JelloText.t("screens.skins.err.missing", "That skin's file is missing or damaged in jello/skins."));
             return;
         }
         boolean slim = skin.slim;

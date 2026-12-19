@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * One list of the music player: a preset playlist or channel (a tab), or the songs of a search. Ported (upstream
  * {@code managers.util.Thumbnails}); {@link #refreshVideoList()} now asks yt-dlp and blocks, so it runs on the
- * player's loader threads. The last list yt-dlp gave is kept on disk ({@code sigma5/music/lists}), so the player
+ * player's loader threads. The last list yt-dlp gave is kept on disk ({@code jello/music/lists}), so the player
  * shows it at once ({@link #loadCachedList()}) while it is refreshed.
  */
 public class MusicVideoManager {

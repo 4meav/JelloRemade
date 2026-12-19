@@ -43,7 +43,7 @@ class JsonWaypointStoreTest {
 	@Test
 	void importsOldWaypointsOnceAsOverworldXzOnly() throws IOException {
 		Path legacyRoot = this.legacy("local/My World");
-		Path storeDir = this.dir.resolve("sigma5/waypoints");
+		Path storeDir = this.dir.resolve("jello/waypoints");
 		JsonWaypointStore store = JsonWaypointStore.open(storeDir, legacyRoot, "local/My World");
 
 		List<Waypoint> all = store.all();

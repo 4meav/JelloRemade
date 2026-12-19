@@ -41,26 +41,25 @@ public final class WorldKeys {
      * its maps, waypoints and timeline move from the name's key to the folder's when no other save has that name and
      * nothing is kept under the folder's key yet. Otherwise they stay where they are.
      *
-     * @param gameDir   the game folder ({@code sigma5/} lives in it)
+     * @param jello     Jello's folder ({@code jello/} in the game folder)
      * @param saveDir   the world's save folder
      * @param levelName the world's name
      * @param nameOf    a save folder's world name, or null when it can't be read
      */
-    public static String local(Path gameDir, Path saveDir, String levelName, Function<Path, @Nullable String> nameOf) {
+    public static String local(Path jello, Path saveDir, String levelName, Function<Path, @Nullable String> nameOf) {
         Path folderPath = saveDir.getFileName();
         String folder = folderPath == null ? levelName : folderPath.toString();
         String key = "local/" + folder;
         if (!folder.equals(levelName) && SETTLED.putIfAbsent(saveDir, Boolean.TRUE) == null) {
             synchronized (WorldKeys.class) {
-                moveFromName(gameDir, saveDir, levelName, key, nameOf);
+                moveFromName(jello, saveDir, levelName, key, nameOf);
             }
         }
         return key;
     }
 
     /** What is kept under a world key: {from, to} pairs for moving it to another key. */
-    static List<Path[]> places(Path gameDir, String from, String to) {
-        Path root = gameDir.resolve("sigma5");
+    static List<Path[]> places(Path root, String from, String to) {
         List<Path[]> out = new ArrayList<>();
         out.add(new Path[] {root.resolve("atlas").resolve(safe(from)), root.resolve("atlas").resolve(safe(to))});
         out.add(new Path[] {root.resolve("waypoints").resolve(fileName(from) + ".json"),
@@ -69,11 +68,11 @@ public final class WorldKeys {
         return out;
     }
 
-    private static void moveFromName(Path gameDir, Path saveDir, String levelName, String key,
+    private static void moveFromName(Path jello, Path saveDir, String levelName, String key,
                                      Function<Path, @Nullable String> nameOf) {
         String old = "local/" + levelName;
         List<Path[]> moves = new ArrayList<>();
-        for (Path[] place : places(gameDir, old, key)) {
+        for (Path[] place : places(jello, old, key)) {
             if (!place[0].equals(place[1]) && Files.exists(place[0]) && !Files.exists(place[1])) {
                 moves.add(place);
             }

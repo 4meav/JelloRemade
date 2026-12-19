@@ -1,11 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.player.b5qol;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +47,7 @@ public final class OffLists {
     }
 
     public static Path defaultFile() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("server-profiles.json");
+        return JelloFolder.dir().resolve("server-profiles.json");
     }
 
     public List<String> get(When when) {

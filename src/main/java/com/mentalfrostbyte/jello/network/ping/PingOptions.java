@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 
 /**
- * Orbit › Pings, kept in {@code sigma5/config.json} as {@code "orbitPings"} (the same pattern as {@code partyList}). The
+ * Orbit › Pings, kept in {@code jello/config.json} as {@code "orbitPings"} (the same pattern as {@code partyList}). The
  * key itself is a Minecraft key binding and is saved with the game's options.
  */
 public final class PingOptions {

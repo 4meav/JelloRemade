@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The world seed the seed tools (OreSim, SlimeChunks, {@code .locate}) work from. New in the port.
  * <p>Singleplayer always uses the integrated server's seed. On a server, the seed comes from {@code .seed <seed>},
- * one per server address, saved in {@code sigma5/seeds.json}.
+ * one per server address, saved in {@code jello/seeds.json}.
  */
 public final class SeedStore {
     private static final Logger LOGGER = LogUtils.getLogger();

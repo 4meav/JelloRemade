@@ -1158,3 +1158,5 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - Example: Auto Apple's IF row "Health is below 6 and no menu is open" has the spans (0, 17) and (22, 37).
   - The 4- and 5-argument constructors stay, and give no spans.
 
+## CR-B5-FOLDER: Jello's data folder is `jello/` (lane b5-modules-a, 2026-12-19; the user's "Change folder name to jello")
+- Doc only: the comment in `ai/api/AiSettings.java` names `jello/ai/settings.json`. Nothing in `ai/api` changes. `sigma5/` in the entries above is `jello/` now; code finds the folder with `JelloFolder.dir()`.

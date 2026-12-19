@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * The installed scripts: the files in Jello's config folder ({@code sigma5/modules/*.jello}) and their modules. Watches
+ * The installed scripts: the files in Jello's config folder ({@code jello/modules/*.jello}) and their modules. Watches
  * the folder once a second: a change to a script's blocks reloads it in place; a new script, a removed one, or a changed
  * name, category or setting rebuilds Jello's module list as a plugin change does. Client thread only.
  */

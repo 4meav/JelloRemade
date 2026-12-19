@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * {@code sigma5/plugins-state.json}: what each plugin is doing, for the launcher (which reads it without running Jello
+ * {@code jello/plugins-state.json}: what each plugin is doing, for the launcher (which reads it without running Jello
  * code). Written after discovery and whenever a plugin starts, stops or fails; not rewritten when the game closes, so
  * after a session it says how that session left each plugin ("Failed last time").
  * <p>

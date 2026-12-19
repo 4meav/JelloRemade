@@ -19,7 +19,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * (drawn by {@code mixin.visuals.ContainerSearchScreenMixin}); typing dims the slots that do not match and outlines
  * the matches, by name, enchantments, potion effects, lore and what is inside shulker boxes. Ctrl+F focuses it, Esc
  * clears it. "Find nearby" (the bar's menu, {@code .find <item>}) lists the containers the user has opened that hold
- * the item ({@link ContainerCache}, saved per server or world under {@code sigma5/containers/}); in Jello it outlines
+ * the item ({@link ContainerCache}, saved per server or world under {@code jello/containers/}); in Jello it outlines
  * them in the world for 10 s and offers "Go here". Never opens a container itself.
  * <p>Off by default: the bar shows above the container as soon as the module is on, which the 1.16 screens did not have.
  */

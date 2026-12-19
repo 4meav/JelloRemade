@@ -25,7 +25,7 @@ import com.mentalfrostbyte.compat.MthCompat;
  * Guide mode, the backend when Baritone is absent (MIGRATION_PLAN §8 item 7, research 07 §D.2 (7)).
  * <p>
  * Always: a target for the HUD arrow, compass strip, distance and an ETA from the current speed.
- * Optional ({@code sigma5/pathing.json} {@code guideAutoWalk}, off by default): straight-line auto-walk that holds
+ * Optional ({@code jello/pathing.json} {@code guideAutoWalk}, off by default): straight-line auto-walk that holds
  * forward and sprint, turns toward the target, jumps single steps, and stops at the arrival radius, before a drop
  * deeper than 3, before liquid, lava or fire, at a wall 2 or more high, and on damage or manual input (the last two
  * via {@link GotoSession}). It never breaks or places blocks and never crosses dimensions.

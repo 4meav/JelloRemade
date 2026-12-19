@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** What the player chose in the Atlas, kept in {@code sigma5/atlas/settings.json}. */
+/** What the player chose in the Atlas, kept in {@code jello/atlas/settings.json}. */
 public final class AtlasSettings {
     public enum Style {
         CLASSIC, PAPER, BLUEPRINT, NIGHT

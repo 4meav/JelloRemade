@@ -1647,7 +1647,7 @@ public final class NetworkClient {
         this.choices = left;
     }
 
-    /** Saves everything Orbit keeps about this account to {@code <game dir>/sigma5/orbit-export-<date>.zip}. */
+    /** Saves everything Orbit keeps about this account to {@code <game dir>/jello/orbit-export-<date>.zip}. */
     public void exportData() {
         java.nio.file.Path into = Client.getInstance().file.toPath()
                 .resolve("orbit-export-" + java.time.LocalDate.now() + ".zip");

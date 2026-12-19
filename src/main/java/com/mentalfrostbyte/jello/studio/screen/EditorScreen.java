@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
@@ -138,11 +139,11 @@ public final class EditorScreen extends StudioScreen {
 		if (server.isEmpty()) {
 			return List.of();
 		}
-		Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("sigma5").resolve("waypoints");
+		Path dir = JelloFolder.dir().resolve("waypoints");
 		for (String key : new String[]{"server/" + server.replace('_', ':'), "local/" + server}) {
 			Path file = dir.resolve(WorldKeys.fileName(key) + ".json");
 			if (Files.isRegularFile(file)) {
-				Path legacy = Minecraft.getInstance().gameDirectory.toPath().resolve("jello").resolve("maps");
+				Path legacy = JelloFolder.home().resolve("maps");
 				return JsonWaypointStore.open(dir, legacy, key).all();
 			}
 		}
