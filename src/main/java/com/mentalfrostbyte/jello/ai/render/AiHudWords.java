@@ -341,6 +341,12 @@ public final class AiHudWords {
         };
     }
 
+    /** The toast title when Jello AI answered by itself. */
+    public static String autoTitle(AiChoice choice) {
+        return choice == AiChoice.SKIP_THEM ? t("ai.toast.auto_skip", "Skipped crops it can't reach")
+                : t("ai.toast.auto", "Jello AI chose: {0}", choiceLabel(choice, AiStatus.IDLE));
+    }
+
     /** A toast button's words: shorter than the Hub's rows. */
     static String choiceLabel(AiChoice choice, AiStatus s) {
         return switch (choice) {
