@@ -19,7 +19,9 @@ import java.util.function.Function;
 final class EngineRouter {
     /** What a call does: walking (goto, follow, explore), digging (mine, clearArea), or Baritone-only work. */
     enum Work {
-        WALK, DIG, BARITONE_ONLY
+        WALK, DIG, BARITONE_ONLY,
+        /** Farming: Baritone's farm when Baritone is there, else Jello AI's (CR-B5-AI-FARM). */
+        FARM
     }
 
     /** The engine for a call, or why there is none ({@code backend} null). {@code notice}: tell the user once. */
@@ -133,6 +135,9 @@ final class EngineRouter {
             PathingBackend b = this.baritoneUsable(legit) ? this.baritone() : null;
             return b != null ? Pick.of(b) : Pick.refuse(JelloText.t("ai.router.needsBaritone", "Needs the Baritone add-on"));
         }
+        if (work == Work.FARM) {
+            return this.pickFarm(legit);
+        }
         if (this.baritoneChosen(legit)) {
             PathingBackend b = this.baritone();
             if (b != null) {
@@ -161,6 +166,24 @@ final class EngineRouter {
                     ? new Pick(this.guide(legit), null, JelloText.t("ai.router.answerFirst",
                     "Open Jello AI and answer the question about this server's rules; until then, follow the arrow."))
                     : Pick.refuse(JelloText.t("ai.router.answerFirstDig",
+                    "Open Jello AI and answer the question about this server's rules first"));
+        };
+    }
+
+    /** Baritone's farm when it is there; without it Jello AI's, as this server's rules for farming allow. */
+    private Pick pickFarm(boolean legit) {
+        PathingBackend b = this.baritoneUsable(legit) ? this.baritone() : null;
+        if (b != null) {
+            return Pick.of(b);
+        }
+        JelloAi ai = JelloAi.get();
+        if (!ai.available()) {
+            return Pick.refuse(JelloText.t("ai.router.noEngine", "Jello AI is not running"));
+        }
+        return switch (ai.permission(Permission.Activity.FARM).value()) {
+            case ALLOWED, AGAINST_RULES -> Pick.of(this.jello());
+            case GUIDE_ONLY, OFF -> Pick.refuse(JelloText.t("ai.router.farmOff", "Farming is off on this server: its rules ban bots"));
+            case ASK, WARN -> Pick.refuse(JelloText.t("ai.router.answerFirstDig",
                     "Open Jello AI and answer the question about this server's rules first"));
         };
     }

@@ -18,6 +18,14 @@ public interface AiListener {
     default void stashed(int items, JobSpec.Place place) {
     }
 
+    /**
+     * Jello AI answered an asking job by itself (CR-B5-AI-FARM: keep farming's Skip them after 30 s stuck).
+     *
+     * @param why one sentence for the toast
+     */
+    default void autoAnswered(long jobId, AiChoice choice, String why) {
+    }
+
     /** The preview was planned, failed, or was dropped. */
     default void previewChanged(RouteView preview) {
     }
