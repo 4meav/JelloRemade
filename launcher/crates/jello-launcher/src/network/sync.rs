@@ -1,14 +1,14 @@
 //! What Cloud sync carries, and how two copies are compared and merged.
 //!
 //! Each [`Kind`] is one blob: a zip of the matching files of every profile, with entries such as
-//! `default/sigma5/hud.json`. The zip is deterministic (sorted entries, fixed timestamps, canonical
+//! `default/jello/hud.json`. The zip is deterministic (sorted entries, fixed timestamps, canonical
 //! JSON), so equal content gives an equal SHA-256. Keybinds live inside `config.json` in the game, so
 //! they are split out into their own entry (`<profile>/keybinds.json`) and put back on the way down.
 //!
 //! Nothing that can run is ever written from the cloud: only the names listed in [`allowed`], and a
 //! profile's Java arguments stay as they are on this PC.
 use super::types::Kind;
-use jello_core::{Paths, t};
+use jello_core::{JELLO_DIR, OLD_JELLO_DIR, Paths, jello_dir, t};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
@@ -68,12 +68,12 @@ pub fn allowed(kind: Kind, entry: &str) -> bool {
     };
     match (kind, parts.as_slice()) {
         (Kind::Keybinds, [_, "keybinds.json"]) => true,
-        (Kind::Settings, [_, "sigma5", name]) => *name == "config.json" || SETTINGS_FILES.contains(name),
-        (Kind::Settings, [_, "sigma5", "profiles", name]) => name.ends_with(".profile"),
-        (Kind::Hud, [_, "sigma5", "hud.json"]) => true,
-        (Kind::Waypoints, [_, "sigma5", "waypoints.json"]) => true,
-        (Kind::Waypoints, [_, "sigma5", "waypoints", name]) => name.ends_with(".json"),
-        (Kind::Atlas, [_, "sigma5", "atlas", rest @ ..]) => rest.last().is_some_and(|n| data_file(n)),
+        (Kind::Settings, [_, JELLO_DIR, name]) => *name == "config.json" || SETTINGS_FILES.contains(name),
+        (Kind::Settings, [_, JELLO_DIR, "profiles", name]) => name.ends_with(".profile"),
+        (Kind::Hud, [_, JELLO_DIR, "hud.json"]) => true,
+        (Kind::Waypoints, [_, JELLO_DIR, "waypoints.json"]) => true,
+        (Kind::Waypoints, [_, JELLO_DIR, "waypoints", name]) => name.ends_with(".json"),
+        (Kind::Atlas, [_, JELLO_DIR, "atlas", rest @ ..]) => rest.last().is_some_and(|n| data_file(n)),
         _ => false,
     }
 }
@@ -135,8 +135,8 @@ pub fn collect(paths: &Paths, kind: Kind) -> Files {
     }
     let mut total = 0u64;
     for id in profile_ids(paths) {
-        let sigma = paths.profile_dir(&id).join("sigma5");
-        let config = sigma.join("config.json");
+        let jello = jello_dir(&paths.profile_dir(&id));
+        let config = jello.join("config.json");
         match kind {
             Kind::Keybinds => {
                 if let Some(keys) = read_json(&config).and_then(|mut v| v.as_object_mut()?.remove("keybinds")) {
@@ -149,24 +149,24 @@ pub fn collect(paths: &Paths, kind: Kind) -> Files {
                     if let Some(o) = v.as_object_mut() {
                         o.remove("keybinds");
                     }
-                    out.insert(format!("{id}/sigma5/config.json"), serde_json::to_vec_pretty(&v).unwrap_or_default());
+                    out.insert(format!("{id}/{JELLO_DIR}/config.json"), serde_json::to_vec_pretty(&v).unwrap_or_default());
                 }
             }
             _ => {}
         }
         let mut found: Vec<(String, PathBuf)> = Vec::new();
-        let base = format!("{id}/sigma5");
+        let base = format!("{id}/{JELLO_DIR}");
         match kind {
             Kind::Settings => {
-                found.extend(SETTINGS_FILES.iter().map(|n| (format!("{base}/{n}"), sigma.join(n))));
-                walk(&sigma.join("profiles"), &format!("{base}/profiles"), &mut found, 1);
+                found.extend(SETTINGS_FILES.iter().map(|n| (format!("{base}/{n}"), jello.join(n))));
+                walk(&jello.join("profiles"), &format!("{base}/profiles"), &mut found, 1);
             }
-            Kind::Hud => found.push((format!("{base}/hud.json"), sigma.join("hud.json"))),
+            Kind::Hud => found.push((format!("{base}/hud.json"), jello.join("hud.json"))),
             Kind::Waypoints => {
-                found.push((format!("{base}/waypoints.json"), sigma.join("waypoints.json")));
-                walk(&sigma.join("waypoints"), &format!("{base}/waypoints"), &mut found, 1);
+                found.push((format!("{base}/waypoints.json"), jello.join("waypoints.json")));
+                walk(&jello.join("waypoints"), &format!("{base}/waypoints"), &mut found, 1);
             }
-            Kind::Atlas => walk(&sigma.join("atlas"), &format!("{base}/atlas"), &mut found, 0),
+            Kind::Atlas => walk(&jello.join("atlas"), &format!("{base}/atlas"), &mut found, 0),
             Kind::Keybinds | Kind::Profiles => {}
         }
         for (entry, path) in found {
@@ -201,6 +201,18 @@ pub fn bundle(files: &Files) -> std::io::Result<Vec<u8>> {
     Ok(zip.finish()?.into_inner())
 }
 
+/// A copy made before beta 5 has the folder's old name: the same entry as it is called now.
+fn current(name: &str) -> String {
+    match name.split('/').collect::<Vec<_>>().as_slice() {
+        [id, dir, rest @ ..] if *dir == OLD_JELLO_DIR && !rest.is_empty() => format!("{id}/{JELLO_DIR}/{}", rest.join("/")),
+        _ => name.to_string(),
+    }
+}
+
+fn is_config(entry: &str) -> bool {
+    entry.split('/').skip(1).eq([JELLO_DIR, "config.json"])
+}
+
 /// Read a downloaded blob. Entries this kind may not carry are refused, as is anything oversized.
 pub fn unbundle(kind: Kind, blob: &[u8]) -> std::io::Result<Files> {
     let bad = |what: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, what.to_string());
@@ -215,7 +227,7 @@ pub fn unbundle(kind: Kind, blob: &[u8]) -> std::io::Result<Files> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name()?.to_string();
+        let name = current(&entry.name()?);
         if !allowed(kind, &name) {
             return Err(bad("unexpected file in the cloud copy"));
         }
@@ -232,9 +244,11 @@ pub fn unbundle(kind: Kind, blob: &[u8]) -> std::io::Result<Files> {
 
 /// Where an entry lives on this PC.
 fn target(paths: &Paths, entry: &str) -> Option<PathBuf> {
-    let mut parts = entry.split('/');
-    let id = parts.next()?;
-    let mut p = paths.profile_dir(id);
+    let mut parts = entry.split('/').peekable();
+    let mut p = paths.profile_dir(parts.next()?);
+    if parts.next_if_eq(&JELLO_DIR).is_some() {
+        p = jello_dir(&p);
+    }
     for part in parts {
         p.push(part);
     }
@@ -273,21 +287,21 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
         Kind::Keybinds => {
             for (entry, data) in files {
                 let Some(id) = entry.split('/').next() else { continue };
-                let path = paths.profile_dir(id).join("sigma5").join("config.json");
+                let path = jello_dir(&paths.profile_dir(id)).join("config.json");
                 let mut config = read_json(&path).filter(Value::is_object).unwrap_or_else(|| Value::Object(Map::new()));
                 let Ok(keys) = serde_json::from_slice::<Value>(data) else { continue };
                 if config.get("keybinds") == Some(&keys) {
                     continue;
                 }
                 config["keybinds"] = keys;
-                write_file(&path, backup_dir, &format!("{id}/sigma5/config.json"), &serde_json::to_vec_pretty(&config)?)?;
+                write_file(&path, backup_dir, &format!("{id}/{JELLO_DIR}/config.json"), &serde_json::to_vec_pretty(&config)?)?;
             }
             Ok(())
         }
         _ => {
             for (entry, data) in files {
                 let Some(path) = target(paths, entry) else { continue };
-                if kind == Kind::Settings && entry.ends_with("/sigma5/config.json") {
+                if kind == Kind::Settings && is_config(entry) {
                     // the keybinds in this PC's file belong to the Keybinds kind: keep them
                     let mut incoming: Value = serde_json::from_slice(data)?;
                     if let (Some(keys), Some(o)) = (read_json(&path).and_then(|v| v.get("keybinds").cloned()), incoming.as_object_mut()) {
@@ -304,7 +318,7 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
             // files deleted on the other PC, within profiles the copy does cover
             let covered: BTreeSet<&str> = files.keys().filter_map(|e| e.split('/').next()).collect();
             for entry in have.keys().filter(|e| !files.contains_key(*e)) {
-                if entry.ends_with("/sigma5/config.json") || !entry.split('/').next().is_some_and(|id| covered.contains(id)) {
+                if is_config(entry) || !entry.split('/').next().is_some_and(|id| covered.contains(id)) {
                     continue;
                 }
                 if let Some(path) = target(paths, entry) {
@@ -524,11 +538,25 @@ mod tests {
 
     #[test]
     fn only_listed_names_are_accepted() {
-        assert!(allowed(Kind::Settings, "default/sigma5/config.json"));
-        assert!(!allowed(Kind::Settings, "default/sigma5/alts.json"));
+        assert!(allowed(Kind::Settings, "default/jello/config.json"));
+        assert!(!allowed(Kind::Settings, "default/jello/alts.json"));
         assert!(!allowed(Kind::Settings, "default/mods/evil.jar"));
-        assert!(!allowed(Kind::Atlas, "default/sigma5/atlas/../../x.json"));
-        assert!(!allowed(Kind::Hud, "../sigma5/hud.json"));
+        assert!(!allowed(Kind::Atlas, "default/jello/atlas/../../x.json"));
+        assert!(!allowed(Kind::Hud, "../jello/hud.json"));
+    }
+
+    /// A copy another PC made before the folder was renamed lands in the folder of today.
+    #[test]
+    fn an_older_copy_goes_into_the_renamed_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::new(d.path());
+        let old = Files::from([(format!("default/{OLD_JELLO_DIR}/hud.json"), b"{}".to_vec())]);
+        let files = unbundle(Kind::Hud, &bundle(&old).unwrap()).unwrap();
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["default/jello/hud.json"]);
+        apply(&paths, Kind::Hud, &files, &d.path().join("backup")).unwrap();
+        assert!(paths.profile_dir("default").join("jello").join("hud.json").is_file());
+        assert!(!paths.profile_dir("default").join(OLD_JELLO_DIR).exists());
+        assert_eq!(collect(&paths, Kind::Hud), files);
     }
 
     #[test]

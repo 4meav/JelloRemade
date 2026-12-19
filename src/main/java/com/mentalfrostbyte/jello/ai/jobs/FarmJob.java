@@ -623,7 +623,7 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         if (w.kind() == Kind.HARVEST && w.harvest() != null && w.harvest().act() == FarmCrops.Act.BREAK) {
             // Only while it's still a grown crop (checked above) and under the crosshair.
-            if (this.breaking) {
+            if (this.breaking && mc.gameMode.isDestroying()) {
                 mc.gameMode.continueDestroyBlock(b, on.getDirection());
             } else {
                 mc.gameMode.startDestroyBlock(b, on.getDirection());
@@ -983,6 +983,11 @@ final class FarmJob extends WalkJobs.TripJob {
     @Override
     List<AiChoice> stuckChoices() {
         return List.of(AiChoice.SKIP_THEM, AiChoice.RETRY, AiChoice.STOP);
+    }
+
+    @Override
+    boolean breaking() {
+        return this.breaking;
     }
 
     @Override

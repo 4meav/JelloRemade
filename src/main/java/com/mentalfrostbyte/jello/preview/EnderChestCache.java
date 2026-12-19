@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.preview;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -8,7 +9,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The player's ender chest as last seen, one file per server or world: {@code <gameDir>/sigma5/echest/<key>.json}
+ * The player's ender chest as last seen, one file per server or world: {@code <gameDir>/jello/echest/<key>.json}
  * with {@code {"key", "savedAt": epoch ms, "slots": [{"slot", "item": <ItemStack codec>}]}}. The key is
  * {@code mp_<server address>} in multiplayer and {@code sp_<save folder>} in singleplayer. Filled by
  * {@link ContainerWatcher} whenever the ender chest screen is open; read lazily once per key.
@@ -52,7 +52,7 @@ public final class EnderChestCache {
     }
 
     public static Path directory() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("echest");
+        return JelloFolder.dir().resolve("echest");
     }
 
     /** The file key of the current server or world, or null when not in one. */

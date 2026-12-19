@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.waypoint.timeline;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedWriter;
@@ -20,7 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 
 /**
- * Timeline files: {@code sigma5/timeline/<world>/<dimension>.jsonl}, one JSON object per line, a position
+ * Timeline files: {@code jello/timeline/<world>/<dimension>.jsonl}, one JSON object per line, a position
  * {@code {"t","x","y","z"}} or an event with {@code "k"} (kind), {@code "l"} (label) and maybe {@code "d"} (detail).
  * All file work runs on one daemon thread; callers hand it snapshots, never live lists.
  */
@@ -38,7 +38,7 @@ final class TimelineFile {
     }
 
     static Path root() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("timeline");
+        return JelloFolder.dir().resolve("timeline");
     }
 
     /** {@code server/play.example.net} becomes {@code server_play.example.net}. */

@@ -602,7 +602,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     // ---- yt-dlp ----
 
-    /** Whether yt-dlp was found (PATH or {@code sigma5/music}). */
+    /** Whether yt-dlp was found (PATH or {@code jello/music}). */
     public boolean hasYtDlp() {
         return YtDlp.isAvailable();
     }
@@ -645,7 +645,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     /**
      * When a lookup fails in a way an outdated yt-dlp would explain, checks GitHub for a newer release (at most every 6
-     * hours) and installs it into {@code sigma5/music}, which then takes precedence over a yt-dlp on PATH. Blocking
+     * hours) and installs it into {@code jello/music}, which then takes precedence over a yt-dlp on PATH. Blocking
      * (playback thread). True when a newer yt-dlp was installed.
      */
     private boolean selfUpdateYtDlp() throws InterruptedException {

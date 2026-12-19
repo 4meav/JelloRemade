@@ -50,7 +50,7 @@ import java.util.concurrent.CompletableFuture;
  * tabs (a dot where something is worn), a search field, and a grid of pictures of the real models with "None" first; the
  * worn one has a ring and a tick. A click wears it (one per category; again takes it off) or, on the Emotes tab, puts the
  * emote on the wheel or takes it off and plays it on the preview. Everything is saved at once in
- * {@code sigma5/cosmetics.json}.
+ * {@code jello/cosmetics.json}.
  * <p>
  * Coordinates are the board's 1920 x 1080 units; the screen scales down in a smaller window.
  */

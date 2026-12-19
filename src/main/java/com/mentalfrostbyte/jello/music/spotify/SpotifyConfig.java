@@ -12,7 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * {@code sigma5/music/spotify.json}: the player's own app (Client ID), how often to check Spotify, whether the HUD
+ * {@code jello/music/spotify.json}: the player's own app (Client ID), how often to check Spotify, whether the HUD
  * shows it, and the account name for "Connected as". No tokens (they are in the vault), no listening history.
  * Disconnect clears the account name; the Client ID stays so reconnecting is one click.
  */

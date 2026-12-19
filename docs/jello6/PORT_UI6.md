@@ -21,7 +21,7 @@ Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 - **Jello 5 style** matches today's look at 1080p. **Jello 6 style** follows the mockups' design language.
 - **The HUD keeps its original layout** (user's rule, 2026-12-15): every element keeps its Jello 5.1 default place and
   size in both styles; the style changes the look only.
-- Every behaviour, setting, keybind and saved key stays (`hud.json`, `sigma5/config.json`, module settings, keybinds).
+- Every behaviour, setting, keybind and saved key stays (`hud.json`, `jello/config.json`, module settings, keybinds).
 - One commit per screen. `jello/ui6/**` is read-only here.
 
 ## What "old renderer" means

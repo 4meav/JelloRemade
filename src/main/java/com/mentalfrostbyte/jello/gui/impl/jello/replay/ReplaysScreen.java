@@ -31,7 +31,7 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Replays (experimental viewer): the recordings in {@code sigma5/replays/}, newest first, on the left; the selected
+ * Replays (experimental viewer): the recordings in {@code jello/replays/}, newest first, on the left; the selected
  * one's details on the right with Play and Delete. Playing one leaves the current world and opens the recording
  * with a free camera (R in the replay opens the controls).
  */
