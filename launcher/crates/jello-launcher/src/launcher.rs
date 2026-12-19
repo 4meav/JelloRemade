@@ -319,10 +319,6 @@ impl Launcher {
             let tmp = Paths::new(std::env::temp_dir().join("jello-launcher-fallback"));
             ProfileStore::open(&tmp).expect("profile store in the temp folder")
         });
-        // before anything reads Jello's files: move each profile's folder of before beta 5 to its new name
-        for p in profiles.list() {
-            jello_core::folder::settle(&paths.profile_dir(&p.id));
-        }
         let mock_auth = if cfg!(feature = "mock") { env_nonempty("JELLO_DEV_MOCK_AUTH") } else { None };
         // snapshots and the mock never touch Credential Manager, the Keychain or the Secret Service
         // in the one folder (and always on Mac and Linux), sign-ins are in its secrets.dat

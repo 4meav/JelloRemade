@@ -3,8 +3,10 @@
 //! - **Metadata** comes from the jar's top-level `fabric.mod.json` only (read in [`crate::mods`]): a jar with an
 //!   `entrypoints.jello` entry is a plugin, and `custom."jello:plugin"` holds `api`, `legitSafe`, `needsRestart` and
 //!   `minJello`. Jello's own jar says which plugin API it runs in `custom."jello:pluginApi"`.
-//! - **What happened last run** comes from `<game dir>/jello/plugins-state.json`, which Jello writes.
-//! - **On/off** lives in `<game dir>/jello/config.json` → `plugins.<id>` → `enabled` / `legit`, the keys Jello's
+//! `<Jello's folder>` below is [`Paths::jello_dir_for`]: `jello/` in the game folder, `sigma5/` on Minecraft 26.3.
+//!
+//! - **What happened last run** comes from `<Jello's folder>/plugins-state.json`, which Jello writes.
+//! - **On/off** lives in `<Jello's folder>/config.json` → `plugins.<id>` → `enabled` / `legit`, the keys Jello's
 //!   `PluginManager` reads. The launcher writes it only while that profile's game is closed (Jello keeps the file in
 //!   memory and rewrites all of it when it closes), changes only those keys, writes a temp file and renames it over,
 //!   and gives up if the file changed after it was read. It never creates `config.json`: a missing one tells Jello it
@@ -20,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
-use crate::folder::jello_dir;
 use crate::fsutil::{load_tolerant, write_atomic, write_json_atomic};
 use crate::mods::ModList;
 use crate::paths::Paths;
@@ -149,13 +150,13 @@ pub struct StateFile {
     pub written: Option<SystemTime>,
 }
 
-pub fn state_file(profile_dir: &Path) -> PathBuf {
-    jello_dir(profile_dir).join("plugins-state.json")
+pub fn state_file(jello: &Path) -> PathBuf {
+    jello.join("plugins-state.json")
 }
 
 /// `None` when Jello has not written one (an older Jello, or no run yet) or it cannot be read.
-pub fn read_state(profile_dir: &Path) -> Option<StateFile> {
-    let path = state_file(profile_dir);
+pub fn read_state(jello: &Path) -> Option<StateFile> {
+    let path = state_file(jello);
     let bytes = fs::read(&path).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
     let mut out = StateFile {
@@ -214,8 +215,8 @@ pub enum ConfigRead {
     Read(BTreeMap<String, Choice>),
 }
 
-pub fn config_file(profile_dir: &Path) -> PathBuf {
-    jello_dir(profile_dir).join("config.json")
+pub fn config_file(jello: &Path) -> PathBuf {
+    jello.join("config.json")
 }
 
 fn choices_of(root: &Map<String, Value>) -> BTreeMap<String, Choice> {
@@ -245,8 +246,8 @@ fn read_object(path: &Path) -> std::result::Result<Option<Read>, ()> {
     }
 }
 
-pub fn read_config(profile_dir: &Path) -> ConfigRead {
-    match read_object(&config_file(profile_dir)) {
+pub fn read_config(jello: &Path) -> ConfigRead {
+    match read_object(&config_file(jello)) {
         Ok(None) => ConfigRead::Missing,
         Err(()) => ConfigRead::Unreadable,
         Ok(Some((m, _))) => ConfigRead::Read(choices_of(&m)),
@@ -264,8 +265,8 @@ pub enum WriteError {
 }
 
 /// Set `plugins.<id>.enabled` / `.legit` for each change, keeping every other key and value of the file.
-pub fn write_choices(profile_dir: &Path, changes: &BTreeMap<String, Choice>) -> std::result::Result<(), WriteError> {
-    let path = config_file(profile_dir);
+pub fn write_choices(jello: &Path, changes: &BTreeMap<String, Choice>) -> std::result::Result<(), WriteError> {
+    let path = config_file(jello);
     let (mut root, read_at) = match read_object(&path) {
         Ok(Some(x)) => x,
         Ok(None) => return Err(WriteError::Missing),
@@ -411,7 +412,7 @@ impl PendingChanges {
         let mut left = c.clone();
         let mut why = None;
         if !hold.config && !c.plugins.is_empty() {
-            match write_choices(&paths.profile_dir(&profile.id), &c.plugins) {
+            match write_choices(&paths.jello_dir_for(profile), &c.plugins) {
                 Ok(()) => left.plugins.clear(),
                 Err(e) => why = Some(e),
             }
@@ -469,7 +470,7 @@ pub fn launch_args(paths: &Paths, profile: &Profile, pending: &PendingChanges, s
     if safe_mode {
         out.push("-Djello.safeMode=true".to_string());
     }
-    if read_config(&paths.profile_dir(&profile.id)) == ConfigRead::Missing {
+    if read_config(&paths.jello_dir_for(profile)) == ConfigRead::Missing {
         let off = pending.off_list(&profile.id);
         if !off.is_empty() {
             out.push(format!("-Djello.plugins.off={}", off.join(",")));
@@ -489,7 +490,6 @@ pub fn jello_of(list: &ModList) -> (Option<String>, Option<PluginApi>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::folder::JELLO_DIR;
     use serde_json::json;
 
     fn meta(api: i64, min: Option<&str>) -> PluginMeta {
@@ -534,7 +534,6 @@ mod tests {
     #[test]
     fn state_file_is_read() {
         let d = tempfile::tempdir().unwrap();
-        fs::create_dir_all(d.path().join(JELLO_DIR)).unwrap();
         fs::write(
             state_file(d.path()),
             r#"{"pluginApi":1,"plugins":{"a":{"state":"running"},"b":{"state":"failed","error":"boom\nat x"},"c":{"state":"?"}}}"#,
@@ -556,7 +555,6 @@ mod tests {
         assert!(matches!(write_choices(d.path(), &ch), Err(WriteError::Missing)));
         assert!(!config_file(d.path()).exists());
 
-        fs::create_dir_all(d.path().join(JELLO_DIR)).unwrap();
         fs::write(config_file(d.path()), "{ not json").unwrap();
         assert!(matches!(write_choices(d.path(), &ch), Err(WriteError::Unreadable)));
         assert_eq!(fs::read_to_string(config_file(d.path())).unwrap(), "{ not json");
@@ -572,7 +570,7 @@ mod tests {
         assert_eq!(after, want);
         assert_eq!(read_config(d.path()), ConfigRead::Read(choices_of(after.as_object().unwrap())));
         // no temp file left behind
-        assert_eq!(fs::read_dir(d.path().join(JELLO_DIR)).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 1);
     }
 
     #[test]
@@ -599,7 +597,7 @@ mod tests {
         let paths = Paths::new(d.path());
         paths.ensure_layout().unwrap();
         let profile = Profile { id: "p".into(), name: "P".into(), ..Profile::default() };
-        let game = paths.profile_dir("p");
+        let jello = paths.jello_dir_for(&profile);
         let mods = paths.mods_dir_for(&profile);
         fs::create_dir_all(&mods).unwrap();
         fs::write(mods.join("zoom.jar"), b"jar").unwrap();
@@ -617,11 +615,11 @@ mod tests {
         assert!(mods.join("zoom.jar.disabled").exists());
         assert_eq!(p.of("p").unwrap().count(), 1);
 
-        fs::create_dir_all(game.join(JELLO_DIR)).unwrap();
-        fs::write(config_file(&game), "{}").unwrap();
+        fs::create_dir_all(&jello).unwrap();
+        fs::write(config_file(&jello), "{}").unwrap();
         assert!(p.apply(&paths, &profile, Hold::default()).is_none());
         assert!(p.of("p").is_none());
-        assert_eq!(read_config(&game), ConfigRead::Read(BTreeMap::from([("a".to_string(), Choice { enabled: Some(false), legit: None })])));
+        assert_eq!(read_config(&jello), ConfigRead::Read(BTreeMap::from([("a".to_string(), Choice { enabled: Some(false), legit: None })])));
         assert!(launch_args(&paths, &profile, &p, false).is_empty());
     }
 }

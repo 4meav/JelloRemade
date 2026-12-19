@@ -118,7 +118,7 @@ fn refresh(l: &mut Launcher) {
         }
     }
     l.mods_ui.installed = updater::client_files(&l.paths.mods_dir_for(&p)).iter().map(|n| n.to_ascii_lowercase()).collect();
-    let dir = l.paths.profile_dir(&p.id);
+    let dir = l.paths.jello_dir_for(&p);
     l.mods_ui.config = plugins::read_config(&dir);
     l.mods_ui.state = plugins::read_state(&dir);
 }
@@ -622,7 +622,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     Err(e) => Some((t!("mods.error.save", error = e.to_string()), true)),
                     Ok(()) => l.plugin_changes.apply(&l.paths, &profile, hold).as_ref().and_then(write_note),
                 };
-                l.mods_ui.config = plugins::read_config(&l.paths.profile_dir(&profile.id));
+                l.mods_ui.config = plugins::read_config(&l.paths.jello_dir_for(&profile));
             }
             Act::File(file, load, on_disk) => {
                 l.mods_ui.status = if hold.files {

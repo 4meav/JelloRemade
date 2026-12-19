@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{Error, IoContext, Result};
+use crate::folder;
 use crate::fsutil::{
     copy_dir, is_safe_id, move_to_trash, read_json_lenient, slug, tolerant, write_json_atomic,
 };
@@ -221,7 +222,7 @@ pub struct ProfileStore {
 impl ProfileStore {
     /// Load `profiles.json`. Missing or unreadable gives a single Default profile.
     /// Entries that are broken beyond repair (no usable id) are dropped; the rest keep
-    /// every field that is valid.
+    /// every field that is valid. Moves Jello's folder of each profile to its new name ([`folder::settle`]).
     pub fn open(paths: &Paths) -> Result<Self> {
         paths.ensure_layout()?;
         let file: StoreFile = read_json_lenient(&paths.profiles_file())
@@ -263,6 +264,7 @@ impl ProfileStore {
         };
         for p in &store.profiles {
             store.ensure_dirs(p)?;
+            folder::settle(&paths.profile_dir(&p.id), &p.version);
         }
         if created {
             store.save()?;
@@ -363,6 +365,8 @@ impl ProfileStore {
         }
         p.name = clean_name(&p.name).unwrap_or(before.name.clone());
         p.normalize();
+        let dir = self.paths.profile_dir(id);
+        folder::change_version(&dir, Some(&before.version), &p.version).at(&dir)?;
         self.profiles[i] = p;
         // Own/Shared may have changed which folders are in use.
         self.ensure_dirs(&self.profiles[i])?;

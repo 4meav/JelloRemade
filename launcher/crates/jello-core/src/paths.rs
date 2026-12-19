@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, IoContext, Result};
+use crate::folder;
 use crate::profile::{Profile, Sharing};
 
 /// The folder layout under the data root:
@@ -113,6 +114,10 @@ impl Paths {
     /// The profile's game folder (what `--gameDir` points at).
     pub fn profile_dir(&self, id: &str) -> PathBuf {
         self.profiles_dir().join(id)
+    }
+    /// Jello's own folder in the profile's game folder, for its Minecraft version (see [`crate::folder`]).
+    pub fn jello_dir_for(&self, profile: &Profile) -> PathBuf {
+        folder::jello_dir(&self.profile_dir(&profile.id), &profile.version)
     }
     pub fn profile_screenshots_dir(&self, id: &str) -> PathBuf {
         self.profile_dir(id).join("screenshots")
