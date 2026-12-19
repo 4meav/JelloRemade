@@ -84,12 +84,8 @@ public final class ScriptModuleEngine implements ModuleEngine {
             problems.add(new Problem(p.line(), p.column() > 0
                     ? JelloText.t("ai.build.problem.column", "{0} (column {1})", p.message(), p.column()) : p.message()));
         }
-        Blocked blocked = null;
         List<String> safety = new ArrayList<>();
         for (ScriptModules.Safety s : c.safety()) {
-            if (s.status() == ScriptModules.Safety.Status.FAIL && blocked == null) {
-                blocked = new Blocked("", s.reason(), s.reason(), "", List.of());
-            }
             // The card says what the sandbox, the server and any flag found; Jello Legit's line only when it fails.
             if (s.status() == ScriptModules.Safety.Status.FLAG || !"legit".equals(s.id())) {
                 safety.add(s.reason());
@@ -99,7 +95,25 @@ public final class ScriptModuleEngine implements ModuleEngine {
         if (c.name() != null && c.category() != null) {
             summary = new Summary(c.name(), c.category(), blocks(c), settings(c.settings()), lines(source), safety);
         }
-        return new Check(problems, blocked, summary);
+        ScriptModules.Blocked no = c.blocked();
+        return new Check(problems, no == null ? null
+                : new Blocked(no.server(), no.ban(), no.reason(), no.elsewhere(), blocksOf(c, no.rows())), summary);
+    }
+
+    /** Which of {@link #blocks}' blocks came from the engine's {@code rows}: an IF row may have become several. */
+    static List<Integer> blocksOf(ScriptModules.Check c, List<Integer> rows) {
+        List<Integer> out = new ArrayList<>();
+        int at = 0;
+        for (int row = 0; row < c.blocks().size(); row++) {
+            ScriptModules.Block b = c.blocks().get(row);
+            int made = b.kind() == ScriptModules.Block.Kind.IF ? Math.max(1, b.conditions().size()) : 1;
+            for (int i = 0; i < made; i++, at++) {
+                if (rows.contains(row)) {
+                    out.add(at);
+                }
+            }
+        }
+        return out;
     }
 
     /**

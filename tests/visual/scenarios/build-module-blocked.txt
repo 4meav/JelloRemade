@@ -1,0 +1,31 @@
+# Build a module on a server whose rules ban it (beta 5, board mb02, frame 2): Say GG on MCC Island, whose rules ban
+# automatic chat, then "Keep it, off". Tell Jello's canned model (no network, no real key) and the script engine. The
+# client is in Jello Legit because the dev "rules" command, which stands in for joining the server, only works there;
+# the ban is the same in Jello. Both styles, which look the same here.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-blocked.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+rules mccisland.net
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture end_2_blocked_j6
+ui6 style 5
+run 300
+capture end_2_blocked_j5
+ui6 style 6
+tell build keep
+run 900
+capture end_2_kept_j6
+rules off
+quit

@@ -31,6 +31,7 @@ class ScriptModuleEngineTest {
         @Nullable String notReady;
         @Nullable Problem problem;
         List<Safety> safety = List.of(SANDBOX, SERVER, LEGIT);
+        @Nullable Blocked blocked;
         @Nullable String refusal;
         boolean canComeOn = true;
         int checks;
@@ -60,7 +61,7 @@ class ScriptModuleEngineTest {
                             List.of(new Block.Value("golden apple", null, 6, 18))));
             return new Check(List.of(), "auto_apple", "Auto Apple", "Player",
                     List.of("health.changed", "player.health", "screen.open"), List.of("inventory.eat"), List.of(below),
-                    blocks, this.safety);
+                    blocks, this.safety, this.blocked);
         }
 
         @Override
@@ -211,12 +212,19 @@ class ScriptModuleEngineTest {
     }
 
     @Test
-    void aFailedSafetyCheckIsTheServersNo() {
-        this.scripts.safety = List.of(SANDBOX, new ScriptModules.Safety("server", "Server rules",
-                ScriptModules.Safety.Status.FAIL, "play.example.net's rules ban automatic chat, so it stays off there."));
+    void aServersBanNamesTheRuleAndTheBlocksItIsAbout() {
+        this.scripts.blocked = new ScriptModules.Blocked("MCC Island", "MCC Island's rules ban automation",
+                "MCC Island's rules ban automation. Modules you build can't act for you here.",
+                "It can run where automation is allowed.", List.of(3));
         ModuleEngine.Check check = this.engine.check(ScriptModuleEngine.PROBE);
         assertFalse(check.passed());
-        assertEquals("play.example.net's rules ban automatic chat, so it stays off there.", check.blocked().rule());
+        assertTrue(check.problems().isEmpty());
+        assertEquals("MCC Island", check.blocked().server());
+        assertEquals("MCC Island's rules ban automation", check.blocked().rule());
+        assertEquals("It can run where automation is allowed.", check.blocked().elsewhere());
+        // The engine's fourth row is the stage's fifth block: the IF row before it has two conditions.
+        assertEquals(List.of(4), check.blocked().blocks());
+        assertEquals(ModuleEngine.Kind.DO, check.summary().blocks().get(4).kind());
     }
 
     @Test
