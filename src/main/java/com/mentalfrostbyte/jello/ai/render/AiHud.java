@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.render;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
@@ -40,6 +41,11 @@ public final class AiHud {
         @Override
         public void stashed(int items, JobSpec.Place place) {
             AiToasts.stashed(items, place);
+        }
+
+        @Override
+        public void autoAnswered(long jobId, AiChoice choice, String why) {
+            AiToasts.autoAnswered(jobId, choice, why);
         }
     };
 

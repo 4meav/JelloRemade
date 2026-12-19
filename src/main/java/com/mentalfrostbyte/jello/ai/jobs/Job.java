@@ -159,6 +159,11 @@ abstract class Job {
         return true;
     }
 
+    /** The answer the engine gives by itself once stuck for {@link JelloAiEngine#AUTO_ANSWER_TICKS}, or null to wait. */
+    @Nullable AiChoice autoAnswer() {
+        return null;
+    }
+
     /** Offered on a no-seeds stop before STOP, suggested first. */
     List<AiChoice> seedChoices() {
         return List.of(AiChoice.LEAVE_BARE);

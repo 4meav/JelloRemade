@@ -387,10 +387,21 @@ public final class JelloAiBackend implements PathingBackend {
                 JelloText.t("ai.backend.exploring", "{0} · Exploring", JelloAiEngine.NAME));
     }
 
-    /** Farming stays with Baritone (plan 5). */
+    /**
+     * Without Baritone, its farm runs as Jello AI's (CR-B5-AI-FARM): keep farming every crop around the player,
+     * {@code range} blocks each way (the command's 16 when 0 or less, at most 64), the harvest into the farm's chest when
+     * the bag is full.
+     */
     @Override
     public boolean farm(int range) {
-        return false;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return false;
+        }
+        int radius = range > 0 ? Math.min(range, 64) : AiGrammar.FARM_RADIUS;
+        JobSpec.Farm spec = JobSpec.Farm.around(player.blockPosition(), radius, List.of(), true, null, false, true,
+                JelloText.t("ai.cmd.farm.around", "around you"));
+        return this.begin(spec, false, false, JelloText.t("ai.backend.farming", "{0} · Farming", JelloAiEngine.NAME));
     }
 
     @Override

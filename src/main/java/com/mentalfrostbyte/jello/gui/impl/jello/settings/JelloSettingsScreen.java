@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.host.DevKeys;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.CreditsHolder;
@@ -458,6 +459,13 @@ public class JelloSettingsScreen extends Screen {
         this.toggle(about, JelloText.t("settings.developer.unfinished", "Show unfinished"),
                 JelloText.t("settings.developer.unfinished.sub", "List modes that are not finished yet, marked WIP"), false,
                 UnfinishedModes::show, UnfinishedModes::setShow);
+        // Beta 5 (languages): every text shows its translation key. Only in a developer's launch: players never see the
+        // row. Never saved, so off again at the next start.
+        if (DevKeys.enabled()) {
+            this.toggle(about, JelloText.t("settings.developer.keys", "Show keys"),
+                    JelloText.t("settings.developer.keys.sub", "Every text shows its translation key; off at the next start"), false,
+                    JelloText::showKeys, this::showKeys);
+        }
 
         for (Category category : this.categories) {
             this.layout(category);
@@ -717,6 +725,16 @@ public class JelloSettingsScreen extends Screen {
         if (list) {
             next.openLanguages(false);
         }
+        SigmaScreenHost.open(next);
+    }
+
+    /** "Show keys": switched, then this screen again at the same place, so its own text follows at once (as after a language pick). */
+    private void showKeys(boolean on) {
+        JelloText.setShowKeys(on);
+        JelloSettingsScreen next = new JelloSettingsScreen();
+        next.showCategory(next.categoryIndex("About"));
+        next.scroll = this.scroll;
+        next.scrollTarget = this.scrollTarget;
         SigmaScreenHost.open(next);
     }
 

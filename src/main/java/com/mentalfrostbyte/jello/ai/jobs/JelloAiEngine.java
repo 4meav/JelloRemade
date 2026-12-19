@@ -89,6 +89,8 @@ public final class JelloAiEngine implements JelloAi {
     static final int MESSAGE_TICKS = 60;
     /** Status numbers and the route are rebuilt this often while a job runs. */
     static final int REFRESH_TICKS = 5;
+    /** A job with an answer of its own ({@link Job#autoAnswer}) gives it after this long stuck: 30 s (CR-B5-AI-FARM). */
+    static final int AUTO_ANSWER_TICKS = 30 * 20;
     /** Creeper: walk this far away, for at most this long. */
     static final int FLEE_DISTANCE = 8;
     static final int FLEE_TICKS = 100;
@@ -114,6 +116,8 @@ public final class JelloAiEngine implements JelloAi {
     private Consumer<String> chat = JelloAiEngine::chatLine;
 
     private long ticks;
+    /** When the job went STUCK (engine ticks). */
+    private long stuckAt;
     private long nextId = 1;
     private @Nullable Function<ResourceKey<Level>, @Nullable BlockPos> home;
 
@@ -217,6 +221,7 @@ public final class JelloAiEngine implements JelloAi {
         this.tread(player);
         if (this.job != null) {
             switch (this.phase) {
+                case STUCK -> this.autoAnswer();
                 case PAUSED -> {
                     if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
                         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.moved", "You moved: paused, then stopped"), true);
@@ -329,6 +334,7 @@ public final class JelloAiEngine implements JelloAi {
                 this.stuck = trip != null ? trip.stuck(job.remaining())
                         : new AiStatus.Stuck("", false, List.of(), null, job.remaining());
                 this.choices = job.stuckChoices();
+                this.stuckAt = this.ticks;
                 this.setPhase(AiStatus.Phase.STUCK);
             }
             case SAFETY -> {
@@ -795,6 +801,26 @@ public final class JelloAiEngine implements JelloAi {
         }
         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.skipped", "Skipped"), false);
         this.after(Objects.requireNonNull(this.finished).spec(), JobRecord.Outcome.STOPPED);
+    }
+
+    /** Stuck long enough with nobody answering: the job's own answer, and a toast that says so. */
+    private void autoAnswer() {
+        Job job = this.job;
+        if (job == null || !autoAnswerDue(this.stuckAt, this.ticks)) {
+            return;
+        }
+        AiChoice auto = job.autoAnswer();
+        long id = this.jobId;
+        if (auto != null && this.choices.contains(auto) && this.choose(auto)) {
+            String why = JelloText.t("ai.farm.autoSkipped", "Stuck for 30 s, so it skips the crops it can't reach until the next round");
+            this.message(why);
+            this.listeners.forEach(l -> l.autoAnswered(id, auto, why));
+        }
+    }
+
+    /** Stuck since {@code stuckAt} (engine ticks), it is {@code now}: time for a job's own answer. */
+    static boolean autoAnswerDue(long stuckAt, long now) {
+        return now - stuckAt >= AUTO_ANSWER_TICKS;
     }
 
     @Override

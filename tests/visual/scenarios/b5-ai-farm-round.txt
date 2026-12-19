@@ -1,0 +1,233 @@
+# Jello AI keeps farming by itself (b5-ai-engine, the farm picks): a ripe wheat row, a ripe wheat shut in a glass box and a
+# chosen chest. The caged crop makes it stuck; nobody answers, so after 30 s it skips it and a toast says so. The round's
+# harvest then goes into the chest before the wait. Random ticks up: round 2 does both again. Last, PathingService.farm
+# (Auto Farm's path) runs Jello AI's farm when Baritone isn't there.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-round.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 12 150 9 18 152 15 glass hollow
+cmd /fill 13 150 10 17 152 14 air
+cmd /setblock 15 149 12 farmland[moisture=7]
+cmd /setblock 15 150 12 wheat[age=7]
+cmd /setblock 6 150 9 chest[facing=north]
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 round 1
+ai engine farm 0 149 0 18 153 18 6 150 9
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture round_skip_1
+sleep-real 2000
+ai engine status
+frames 2
+capture round_skip_2
+sleep-real 2000
+ai engine status
+frames 2
+capture round_skip_3
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture round_stored
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine blocks 0 149 0 18 153 18
+log step 2 grow
+cmd /gamerule random_tick_speed 600
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+cmd /gamerule random_tick_speed 0
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine blocks 0 149 0 18 153 18
+log step 3 stop, PathingService.farm
+ai engine exec stop
+sleep-real 1500
+ai engine pathfarm 8
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine exec stop
+sleep-real 1000
+log step end
+quit

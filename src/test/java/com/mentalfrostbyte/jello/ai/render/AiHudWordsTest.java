@@ -119,6 +119,11 @@ class AiHudWordsTest {
     }
 
     @Test
+    void skippingByItselfSaysSo() {
+        assertEquals("Skipped crops it can't reach", AiHudWords.autoTitle(AiChoice.SKIP_THEM));
+    }
+
+    @Test
     void stuckOnAWalkOnlyTrip() {
         JobSpec.GoTo oldMine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), Level.OVERWORLD, true, "Old Mine", JobSpec.Precision.NEAR, 2,
                 true, false);
