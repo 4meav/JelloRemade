@@ -597,7 +597,7 @@ public final class AiHubScreen extends AiScreen {
 
         AiKit.Flow flow = new AiKit.Flow(x + 34.0F, y + CH - 76.0F, 12.0F);
         if (flow.button(ui, "again", Btn.PRI, AiWords.t("ai.btn.run_again", "Run again"), AiIcon.RETRY)) {
-            AiActions.handle(() -> ai.runAgain(rec.id()));
+            AiActions.handle(() -> ai.runAgain(rec.id()), rec.spec());
         }
 
         boolean routine = AiActions.routineStep(rec.spec()) != null;

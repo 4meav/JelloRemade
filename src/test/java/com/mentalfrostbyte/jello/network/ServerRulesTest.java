@@ -55,19 +55,24 @@ class ServerRulesTest {
         assertTrue(missing.isEmpty(), "Add these to a group in server-rules.json: " + missing);
     }
 
-    /** Jello AI's two rule groups (beta 5): names, not modules; banned where a server bans any automation. */
+    /** Jello AI's three rule groups (beta 5): names, not modules; banned where a server bans any automation. */
     @Test
     void jelloAiGroups() {
         assertEquals("G21", book().groupOf.get("JelloAiWalk"));
         assertEquals("G22", book().groupOf.get("JelloAiMine"));
         assertEquals("G21", book().groupOf.get("AutoWalk"));
         assertEquals("G22", book().groupOf.get("Tunneler"));
+        assertEquals("G25", book().groupOf.get("JelloAiFarm"));
+        assertEquals("G25", book().groupOf.get("AutoFarm"));
         for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
             assertTrue(on(host, "JelloAiWalk").locks(), host);
             assertTrue(on(host, "JelloAiMine").locks(), host);
+            assertTrue(on(host, "JelloAiFarm").locks(), host);
+            assertTrue(on(host, "AutoFarm").locks(), host);
         }
         // a server whose rules don't say: unclear, so Jello AI asks once
         assertEquals(Kind.UNCLEAR, on("play.wynncraft.com", "JelloAiMine").kind());
+        assertEquals(Kind.UNCLEAR, on("play.wynncraft.com", "JelloAiFarm").kind());
         // singleplayer and servers not on file: nothing to say
         assertNull(book().verdict(null, "JelloAiWalk", DAY));
     }

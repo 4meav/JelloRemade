@@ -1,6 +1,6 @@
 {
  "format": 1,
- "revision": 4,
+ "revision": 5,
  "checked": "2026-12-16",
  "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. versionMods: what its rules say about multi-version mods (ViaFabricPlus). Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
@@ -269,7 +269,6 @@
     "JelloAiWalk",
     "AutoWalk",
     "TreeBot",
-    "AutoFarm",
     "HighwayBuilder",
     "SchematicBuilder"
    ]
@@ -293,6 +292,13 @@
    "name": "Performance",
    "modules": [
     "EntityCulling"
+   ]
+  },
+  "G25": {
+   "name": "Auto farming",
+   "modules": [
+    "JelloAiFarm",
+    "AutoFarm"
    ]
   }
  },
@@ -411,6 +417,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
     }
    },
    "modules": {
@@ -688,6 +698,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
     }
    },
    "modules": {
@@ -2391,6 +2405,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
     }
    },
    "modules": {

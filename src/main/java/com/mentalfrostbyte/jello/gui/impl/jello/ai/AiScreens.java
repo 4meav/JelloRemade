@@ -90,7 +90,7 @@ public final class AiScreens {
      */
     public static void askRules(@Nullable Screen parent, StartResult result, Runnable retry) {
         if (result.outcome() == StartResult.Outcome.NEEDS_ANSWER) {
-            AiRulesDialog.ask(result.ask(), retry, parent);
+            AiRulesDialog.ask(result.ask(), null, retry, parent);
         }
     }
 

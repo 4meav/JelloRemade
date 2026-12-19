@@ -535,8 +535,8 @@ public final class AiFakeEngine implements JelloAi {
     @Override
     public EngineCard.Assignment assignment(EngineCard.Capability capability) {
         return switch (capability) {
-            case GOTO, MINE, AREA -> new EngineCard.Assignment(EngineCard.Doer.JELLO_AI, EngineCard.Doer.JELLO_AI);
-            case FARM, ELYTRA, CONSOLE -> new EngineCard.Assignment(W2Services.hasBaritone() ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY,
+            case GOTO, MINE, AREA, FARM -> new EngineCard.Assignment(EngineCard.Doer.JELLO_AI, EngineCard.Doer.JELLO_AI);
+            case ELYTRA, CONSOLE -> new EngineCard.Assignment(W2Services.hasBaritone() ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY,
                     EngineCard.Doer.NOBODY);
             case BUILD -> new EngineCard.Assignment(W2Services.hasBaritone() ? EngineCard.Doer.BARITONE : EngineCard.Doer.PRINTER,
                     EngineCard.Doer.PRINTER);

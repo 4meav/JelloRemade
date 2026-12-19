@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.api.EngineCard;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiHooks;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
@@ -310,10 +311,10 @@ public final class AiSettingsScreen extends AiScreen {
                     AiWords.num(e.chunks()));
             lines = new String[]{plan, memory, AiWords.t("ai.engine.both", "Works in Jello and Jello Legit")};
         } else if (e.state() == EngineCard.State.NOT_INSTALLED) {
-            lines = new String[]{AiWords.t("ai.engine.would", "Would take schematics, farming and elytra in Auto"),
+            lines = new String[]{AiWords.t("ai.engine.would_take", "Would take schematics and elytra in Auto"),
                     AiWords.t("ai.engine.never_legit", "Never used in Jello Legit")};
         } else {
-            lines = new String[]{AiWords.t("ai.engine.used_for", "Used in Auto for schematics, farming and elytra"),
+            lines = new String[]{AiWords.t("ai.engine.used_in_auto", "Used in Auto for schematics and elytra"),
                     AiWords.t("ai.engine.never_legit", "Never used in Jello Legit"),
                     AiWords.t("ai.engine.own_settings", "Its own settings: Baritone settings ›")};
         }
@@ -362,7 +363,6 @@ public final class AiSettingsScreen extends AiScreen {
     private static String without(EngineCard.Capability cap, EngineCard.Doer doer) {
         return switch (cap) {
             case GOTO -> AiWords.t("ai.without.goto", "Guide arrow when nothing can walk");
-            case FARM -> AiWords.t("ai.without.farm", "AutoFarm walks with Jello AI · Jello AI farming in a later beta");
             case BUILD -> AiWords.t("ai.without.build", "Jello’s own printer places what is in reach");
             case ELYTRA, CONSOLE -> AiWords.t("ai.without.none", "Not available");
             default -> doer == EngineCard.Doer.NOBODY ? AiWords.t("ai.without.none", "Not available") : "—";
@@ -1129,7 +1129,7 @@ public final class AiSettingsScreen extends AiScreen {
         boolean online = data != null && !mc.isLocalServer() && !data.isLan() && data.ip != null && !data.ip.isEmpty();
         boolean inWorld = mc.level != null;
         String host = online ? data.ip : null;
-        AiKit.tile(ui, x, top, w, inWorld ? 150.0F : 100.0F);
+        AiKit.tile(ui, x, top, w, inWorld ? 182.0F : 100.0F);
         float tx = x + 24.0F;
         String title = online ? host : !inWorld ? AiWords.t("ai.srv.no_world", "Not in a world")
                 : data != null && data.isLan() ? AiWords.t("ai.srv.lan", "LAN world") : AiWords.t("ai.srv.single", "Singleplayer");
@@ -1146,13 +1146,15 @@ public final class AiSettingsScreen extends AiScreen {
         ui.textMiddle(AiLook.ui(), from, tx, top + 58.0F, 13.0F, AiLook.muted());
         if (inWorld) {
             this.ruleRow(ui, s, tx, top + 92.0F, AiWords.t("ai.srv.walk", "Bots and auto walking"),
-                    online ? ServerLocks.aiVerdict("JelloAiWalk") : null, online, false, host);
-            this.ruleRow(ui, s, tx, top + 122.0F, AiWords.t("ai.srv.mine", "Auto mining"),
-                    online ? ServerLocks.aiVerdict("JelloAiMine") : null, online, true, host);
+                    online ? ServerLocks.aiVerdict("JelloAiWalk") : null, online, Permission.Activity.WALK, host);
+            this.ruleRow(ui, s, tx, top + 124.0F, AiWords.t("ai.srv.mine", "Auto mining"),
+                    online ? ServerLocks.aiVerdict("JelloAiMine") : null, online, Permission.Activity.MINE, host);
+            this.ruleRow(ui, s, tx, top + 156.0F, AiWords.t("ai.srv.farm", "Auto farming"),
+                    online ? ServerLocks.aiVerdict("JelloAiFarm") : null, online, Permission.Activity.FARM, host);
         }
 
         // your answers
-        float ay = top + (inWorld ? 150.0F : 100.0F) + 28.0F;
+        float ay = top + (inWorld ? 182.0F : 100.0F) + 28.0F;
         AiKit.sect(ui, AiWords.t("ai.srv.answers", "Your answers"), x, ay);
         TreeSet<String> hosts = new TreeSet<>(s.serverAnswers().keySet());
         hosts.addAll(s.rulesAcknowledged().keySet());
@@ -1192,7 +1194,7 @@ public final class AiSettingsScreen extends AiScreen {
 
     /** One activity on the card: its name, a chip for what the rules say, and what that means here. */
     private void ruleRow(Ui6Context ui, AiSettings s, float x, float cy, String title, ServerRules.@Nullable Verdict verdict, boolean online,
-                         boolean mining, @Nullable String host) {
+                         Permission.Activity activity, @Nullable String host) {
         ui.textMiddle(AiLook.ui(), title, x, cy, 15.0F, AiLook.ink());
         String chip;
         Chip kind;
@@ -1208,8 +1210,8 @@ public final class AiSettingsScreen extends AiScreen {
         } else if (verdict != null && verdict.locks()) {
             chip = AiWords.t("ai.srv.banned", "Banned");
             kind = Chip.BAD;
-            words = mining ? AiWords.t("ai.srv.banned_mine", "Jello Legit: off · Jello mode: warns")
-                    : AiWords.t("ai.srv.banned_walk", "Jello Legit: guide only · Jello mode: warns");
+            words = activity == Permission.Activity.WALK ? AiWords.t("ai.srv.banned_walk", "Jello Legit: guide only · Jello mode: warns")
+                    : AiWords.t("ai.srv.banned_mine", "Jello Legit: off · Jello mode: warns");
             if (host != null && s.rulesAcknowledged().containsKey(host)) {
                 words += AiWords.t("ai.srv.read", " · you read the rules");
             }

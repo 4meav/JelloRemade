@@ -490,7 +490,7 @@ public final class AiToasts implements SigmaHudElement {
         String id = "done:" + r.id();
         if (AiWords.isMining(spec)) {
             List<Button> buttons = List.of(
-                    new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()))),
+                    new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()), spec)),
                     new Button("", t("ai.toast.open", "Open Jello AI"), false, AiScreens::openHub));
             String item = r.mining() != null && r.mining().target() != null ? r.mining().target() : AiWords.jobIcon(spec);
             show(new Toast(id, AiHudWords.doneTitle(r), AiHudWords.doneBody(r), buttons, AiHudCard.GREEN, Art.ITEM, item, null,

@@ -1256,13 +1256,12 @@ public final class JelloAiEngine implements JelloAi {
         boolean jelloOnly = this.settings.engine() == AiSettings.Engine.JELLO_AI;
         EngineCard.Doer now = switch (capability) {
             case GOTO, MINE, AREA, CONSOLE -> chosen ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
-            case FARM -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY;
+            case FARM -> EngineCard.Doer.JELLO_AI; // a Farm job is always Jello AI's (create)
             case BUILD -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.PRINTER;
             case ELYTRA -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
         };
         EngineCard.Doer without = switch (capability) {
-            case GOTO, MINE, AREA, CONSOLE, ELYTRA -> EngineCard.Doer.JELLO_AI;
-            case FARM -> EngineCard.Doer.NOBODY;
+            case GOTO, MINE, AREA, FARM, CONSOLE, ELYTRA -> EngineCard.Doer.JELLO_AI;
             case BUILD -> EngineCard.Doer.PRINTER;
         };
         return new EngineCard.Assignment(now, without);
