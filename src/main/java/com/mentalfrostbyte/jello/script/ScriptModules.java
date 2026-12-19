@@ -82,14 +82,38 @@ public interface ScriptModules {
     /**
      * What {@link #check} found. {@code id} ("auto_apple"), {@code name} and {@code category} are null when the
      * {@code module} line is missing or broken. {@code hooks} are the events and reads used ("health.changed",
-     * "player.health"), {@code actions} the actions ("inventory.eat"), each once, in source order.
+     * "player.health"), {@code actions} the actions ("inventory.eat"), each once, in source order. {@code blocked} says
+     * why the module can't run on the server the player is on, or is null when it can (or they're on none).
      */
     record Check(List<Problem> problems, @Nullable String id, @Nullable String name, @Nullable String category,
                  List<String> hooks, List<String> actions, List<Setting> settings, List<Block> blocks,
-                 List<Safety> safety) {
+                 List<Safety> safety, @Nullable Blocked blocked) {
+        /** A check nothing blocks (a stand-in facade's, in tests). */
+        public Check(List<Problem> problems, @Nullable String id, @Nullable String name, @Nullable String category,
+                     List<String> hooks, List<String> actions, List<Setting> settings, List<Block> blocks,
+                     List<Safety> safety) {
+            this(problems, id, name, category, hooks, actions, settings, blocks, safety, null);
+        }
+
         /** No problems: it can be tested and installed. */
         public boolean ok() {
             return this.problems.isEmpty();
+        }
+    }
+
+    /**
+     * This server's rules keep the module off here (board mb02, "Not allowed on MCC Island"). It can still be installed:
+     * it stays off here and runs elsewhere.
+     *
+     * @param server    the server's name ("MCC Island"), for the title
+     * @param ban       what its rules ban, in one line without a full stop ("MCC Island's rules ban automatic chat")
+     * @param reason    the same with what it means here, for the card ("… Modules you build can't send chat for you here.")
+     * @param elsewhere where it can run ("It can run where automatic chat is allowed.")
+     * @param rows      the rows of {@link Check#blocks()} that do what the rules ban, by index, in order
+     */
+    record Blocked(String server, String ban, String reason, String elsewhere, List<Integer> rows) {
+        public Blocked {
+            rows = List.copyOf(rows);
         }
     }
 

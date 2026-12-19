@@ -549,7 +549,7 @@ class ScriptEngineTest {
 
         @Override
         public ScriptSafety.Rule rule(String group) {
-            return group.equals(ScriptSafety.CHAT_GROUP) ? this.chat : group.equals(ScriptSafety.WALK_GROUP) ? this.walk : null;
+            return group.equals(ScriptSafety.CHAT_GROUP) ? this.chat : group.equals(ScriptSafety.ACT_GROUP) ? this.walk : null;
         }
     }
 
@@ -576,18 +576,122 @@ class ScriptEngineTest {
         List<ScriptModules.Safety> walk = ScriptSafety.check(List.of("ai.go_to"), new Server(false, null, unclear));
         assertEquals(ScriptModules.Safety.Status.FLAG, find(walk, "server").status());
 
-        List<ScriptModules.Safety> allowed = ScriptSafety.check(List.of("inventory.eat"), new Server(true, banned, banned));
+        List<ScriptModules.Safety> allowed = ScriptSafety.check(List.of("inventory.eat"), new Server(true, banned, null));
         assertEquals("Allowed on Example.", find(allowed, "server").reason());
         assertTrue(find(allowed, "legit").reason().contains("hotbar"));
         assertFalse(allowed.stream().anyMatch(s -> s.id().equals("chat")));
 
-        // As an action runs: only what COVERED keeps off is stopped, and the context is only made for those.
+        // As an action runs: a ban stops what acts, and the rules are only looked up for that.
         assertTrue(ScriptSafety.bannedHere("chat.send", () -> new Server(false, banned, null)));
         assertFalse(ScriptSafety.bannedHere("chat.send", () -> new Server(false, unclear, null)));
-        assertFalse(ScriptSafety.bannedHere("ai.go_to", () -> new Server(false, null, banned)));
-        assertFalse(ScriptSafety.bannedHere("inventory.eat", () -> {
-            throw new AssertionError("no rules to look up for inventory.eat");
+        assertTrue(ScriptSafety.bannedHere("chat.send", () -> new Server(false, unclear, banned)));
+        assertTrue(ScriptSafety.bannedHere("inventory.eat", () -> new Server(false, null, banned)));
+        assertFalse(ScriptSafety.bannedHere("toast", () -> {
+            throw new AssertionError("no rules to look up for toast");
         }));
+    }
+
+    private static final String HEALTH_NOTE = """
+            module "Health Note" in Player
+            on health.changed {
+              hud.text("Health " + player.health)
+              toast("Ouch")
+              chat.local("Ouch")
+            }
+            """;
+
+    /** A check of {@code source} on {@code host}, by the rules Jello ships, the day they were checked. */
+    private static ScriptModules.Check checkOn(String host, boolean legit, String source) {
+        com.mentalfrostbyte.jello.network.ServerRules.Server rules = com.mentalfrostbyte.jello.network.ServerRules.book().server(host);
+        ScriptSafety.Context here = ScriptSafety.on(rules == null ? host : rules.name(), rules, legit, java.time.LocalDate.of(2026, 12, 18));
+        return new ScriptEngine(() -> here, null).check(source);
+    }
+
+    /** Every action either acts for the player or only shows something, so a new one can't slip past the server's rules. */
+    @Test
+    void everyActionActsOrOnlyShows() {
+        java.util.Set<String> all = new java.util.TreeSet<>(ScriptSafety.ACTING);
+        all.addAll(ScriptSafety.SHOWING);
+        assertEquals(ScriptSafety.ACTING.size() + ScriptSafety.SHOWING.size(), all.size());
+        assertEquals(new java.util.TreeSet<>(ScriptCatalogue.catalogue().hooks().stream()
+                .filter(h -> h.kind() == ScriptModules.Hook.Kind.ACTION).map(ScriptModules.Hook::name).toList()), all);
+    }
+
+    /** "Yes on ban on servers": what acts stays off where the rules ban automation; what only shows runs everywhere. */
+    @Test
+    void actingModulesStayOffWhereAutomationIsBanned() {
+        com.mentalfrostbyte.jello.testutil.MinecraftBootstrap.init();
+        for (boolean legit : new boolean[]{false, true}) {
+            for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
+                ScriptModules.Check apple = checkOn(host, legit, AUTO_APPLE);
+                assertTrue(apple.ok());
+                assertEquals(ScriptModules.Safety.Status.FAIL, find(apple.safety(), "server").status(), host);
+                assertEquals(List.of(3), apple.blocked().rows(), host);
+                assertEquals(ScriptModules.Block.Kind.DO, apple.blocks().get(3).kind());
+
+                ScriptModules.Check note = checkOn(host, legit, HEALTH_NOTE);
+                assertNull(ScriptSafety.failing(note.safety()), host);
+                assertEquals(ScriptModules.Safety.Status.PASS, find(note.safety(), "server").status(), host);
+                assertNull(note.blocked(), host);
+            }
+            // No rules on file, or rules that don't say: both run, the second with a word of warning.
+            for (String host : List.of("play.example.net", "wynncraft.com")) {
+                for (String source : List.of(AUTO_APPLE, HEALTH_NOTE)) {
+                    assertNull(ScriptSafety.failing(checkOn(host, legit, source).safety()), host);
+                    assertNull(checkOn(host, legit, source).blocked(), host);
+                }
+            }
+            assertEquals("Jello has no rules on file for play.example.net.", find(checkOn("play.example.net", legit, AUTO_APPLE).safety(), "server").reason());
+            assertEquals(ScriptModules.Safety.Status.FLAG, find(checkOn("wynncraft.com", legit, AUTO_APPLE).safety(), "server").status());
+            assertEquals("Allowed on Hypixel.", find(checkOn("hypixel.net", legit, HEALTH_NOTE).safety(), "server").reason());
+        }
+        for (String action : ScriptSafety.ACTING) {
+            assertTrue(ScriptSafety.bannedHere(action, () -> ScriptSafety.on("Hypixel",
+                    com.mentalfrostbyte.jello.network.ServerRules.book().server("hypixel.net"), false, java.time.LocalDate.of(2026, 12, 18))), action);
+        }
+    }
+
+    /** What the blocked card says (board mb02, "Not allowed on MCC Island"), and which rows get the lock. */
+    @Test
+    void theBlockedCardSaysWhatIsBannedAndWhere() {
+        com.mentalfrostbyte.jello.testutil.MinecraftBootstrap.init();
+        String gg = """
+                module "Say GG" in Misc
+                on chat.received {
+                  if contains(event.message, "you won") {
+                    toast("Won")
+                    chat.send("gg")
+                  }
+                }
+                """;
+        ScriptModules.Blocked chat = checkOn("mccisland.net", false, gg).blocked();
+        assertEquals(new ScriptModules.Blocked("MCC Island", "MCC Island's rules ban automatic chat",
+                "MCC Island's rules ban automatic chat. Modules you build can't send chat for you here.",
+                "It can run where automatic chat is allowed.", List.of(3)), chat);
+
+        // Hypixel's rules don't say about automatic chat, but ban automation: chat is off there too.
+        ScriptModules.Blocked hypixel = checkOn("hypixel.net", false, gg).blocked();
+        assertEquals("Hypixel's rules ban automation", hypixel.ban());
+        assertEquals("It can run where automation is allowed.", hypixel.elsewhere());
+
+        // PvP Legacy bans automatic chat only: a module that also eats is blocked for its chat.
+        ScriptModules.Check both = checkOn("pvplegacy.net", false, """
+                module "Both" in Misc
+                on health.changed {
+                  inventory.eat("golden_apple")
+                  chat.send("ouch")
+                }
+                """);
+        assertEquals("PvP Legacy's rules ban automatic chat", both.blocked().ban());
+        assertEquals(List.of(2), both.blocked().rows());
+        // MCC Island bans both: the words cover both.
+        assertEquals("MCC Island's rules ban automation, so it stays off there.", find(checkOn("mccisland.net", false, """
+                module "Both" in Misc
+                on health.changed {
+                  inventory.eat("golden_apple")
+                  chat.send("ouch")
+                }
+                """).safety(), "server").reason());
     }
 
     @Test

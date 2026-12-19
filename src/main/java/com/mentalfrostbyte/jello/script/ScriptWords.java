@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.script.ScriptModules.Block;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +29,7 @@ final class ScriptWords {
     private final Map<String, ScriptChecker.SettingInfo> settings;
     private final boolean marking;
     private final List<Block> rows = new ArrayList<>();
+    private final Map<Integer, String> actions = new LinkedHashMap<>();
     private ScriptAst.@Nullable Handler handler;
 
     private ScriptWords(Map<String, ScriptChecker.SettingInfo> settings, boolean marking) {
@@ -35,8 +37,12 @@ final class ScriptWords {
         this.marking = marking;
     }
 
+    /** The card's rows, and the action of each row that does one ("inventory.eat"), by the row's index. */
+    record Rows(List<Block> blocks, Map<Integer, String> actions) {
+    }
+
     /** The rows, in source order: each setting, then each block's WHEN and what it does. */
-    static List<Block> blocks(ScriptAst.Script script, Map<String, ScriptChecker.SettingInfo> settings) {
+    static Rows rows(ScriptAst.Script script, Map<String, ScriptChecker.SettingInfo> settings) {
         ScriptWords words = new ScriptWords(settings, true);
         for (ScriptChecker.SettingInfo s : settings.values()) {
             // "Health below 6 · 3 hearts": the chip is the value, the hearts stay words.
@@ -51,7 +57,7 @@ final class ScriptWords {
             words.rows.add(row(Block.Kind.WHEN, words.whenText(h), h.pos().line(), 0));
             words.body(h.body(), 0);
         }
-        return List.copyOf(words.rows);
+        return new Rows(List.copyOf(words.rows), words.actions);
     }
 
     /** One condition in words, as it reads inside {@code handler}: lower case. */
@@ -224,7 +230,10 @@ final class ScriptWords {
                 case ScriptAst.Let let -> {
                 }
                 case ScriptAst.Stop stop -> this.rows.add(row(Block.Kind.DO, JelloText.t("script.do.stop", "Stop"), stop.pos().line(), depth));
-                case ScriptAst.Do d -> this.rows.add(row(Block.Kind.DO, this.action(d.call()), d.pos().line(), depth));
+                case ScriptAst.Do d -> {
+                    this.actions.put(this.rows.size(), d.call().name());
+                    this.rows.add(row(Block.Kind.DO, this.action(d.call()), d.pos().line(), depth));
+                }
                 case ScriptAst.If f -> {
                     for (int b = 0; b < f.branches().size(); b++) {
                         ScriptAst.Branch branch = f.branches().get(b);
