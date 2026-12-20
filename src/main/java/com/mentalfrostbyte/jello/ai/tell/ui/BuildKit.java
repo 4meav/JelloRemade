@@ -1,8 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.ui;
 
-import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.tell.TellLines;
-import com.mentalfrostbyte.jello.ai.tell.TellProvider;
 import com.mentalfrostbyte.jello.ai.tell.build.BuildView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
@@ -15,6 +13,9 @@ import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * What board mb02 draws that Jello AI's kit doesn't have: 36 px buttons, chips with a lock, its darker red, and the key,
@@ -207,13 +208,36 @@ final class BuildKit {
 
     // ---- Words -------------------------------------------------------------------------------------------------
 
-    /** "about 0.6 ¢", "free" on Ollama, "cost unknown" without prices: Tell Jello's money words. */
+    /**
+     * "about 0.6 ¢", "free" when it cost nothing (Ollama), "cost unknown" without prices: Tell Jello's money words, for
+     * what this build cost, whatever model is picked by now.
+     */
     static String money(BuildView v) {
-        if (TellJello.get().provider() == TellProvider.OLLAMA) {
+        if (v.spentKnown && v.spent == 0.0) {
             return JelloText.t("ai.tell.cost.free", "free");
         }
         return v.spentKnown ? JelloText.t("ai.tell.cost.about", "about {0}", TellLines.money(v.spent))
                 : JelloText.t("ai.tell.cost.unknown", "cost unknown");
+    }
+
+    /**
+     * Where links {@code widths} wide go after words that end at {@code from}, {@code gap} (its " · ") between two on a
+     * line, none past {@code room}: each one's x and how many lines below the words it is.
+     */
+    static List<float[]> flow(float from, float[] widths, float gap, float room) {
+        List<float[]> out = new ArrayList<>();
+        float at = from;
+        int row = 0;
+        for (int i = 0; i < widths.length; i++) {
+            float x = at + (i > 0 ? gap : 0.0F);
+            if (x + widths[i] > room && at > 0.0F) {
+                x = 0.0F;
+                row++;
+            }
+            out.add(new float[]{x, row});
+            at = x + widths[i];
+        }
+        return out;
     }
 
     /** {@code text} without the full stops at its end. */
