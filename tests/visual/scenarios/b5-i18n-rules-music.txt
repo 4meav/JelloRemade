@@ -1,0 +1,347 @@
+# Translations (lane b5-l-i18n): a module that is off where the server's rules ban automation (toast and ClickGUI note), and
+# the Music page's MUSIC BARS section and the Proxies page (both opened by their shortcuts), in every language. Cut texts are logged. "rules <address>" makes no connection.
+# Run: BEFORE=auto_apple bash tests/visual/b5-script-run.sh tests/visual/scenarios/b5-i18n-rules-music.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+sleep-real 12000
+language cuts start
+# ---- en
+language en
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture en-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture en-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture en-music-bars
+language cuts en-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture en-proxies
+language cuts en-proxies
+open none
+run 500
+# ---- de
+language de
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture de-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture de-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture de-music-bars
+language cuts de-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture de-proxies
+language cuts de-proxies
+open none
+run 500
+# ---- es
+language es
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture es-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture es-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture es-music-bars
+language cuts es-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture es-proxies
+language cuts es-proxies
+open none
+run 500
+# ---- fr
+language fr
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture fr-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture fr-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture fr-music-bars
+language cuts fr-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture fr-proxies
+language cuts fr-proxies
+open none
+run 500
+# ---- pt-BR
+language pt-BR
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture pt-BR-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture pt-BR-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture pt-BR-music-bars
+language cuts pt-BR-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture pt-BR-proxies
+language cuts pt-BR-proxies
+open none
+run 500
+# ---- pl
+language pl
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture pl-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture pl-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture pl-music-bars
+language cuts pl-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture pl-proxies
+language cuts pl-proxies
+open none
+run 500
+# ---- ru
+language ru
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture ru-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture ru-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture ru-music-bars
+language cuts ru-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture ru-proxies
+language cuts ru-proxies
+open none
+run 500
+# ---- zh-Hans
+language zh-Hans
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture zh-Hans-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture zh-Hans-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture zh-Hans-music-bars
+language cuts zh-Hans-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture zh-Hans-proxies
+language cuts zh-Hans-proxies
+open none
+run 500
+# ---- ja
+language ja
+run 600
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture ja-rules-toast
+run 6000
+disable Auto Apple
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture ja-rules-note
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+spotify settings
+run 900
+frames 4
+capture ja-music-bars
+language cuts ja-music-bars
+open none
+run 500
+proxy settings
+run 900
+frames 4
+capture ja-proxies
+language cuts ja-proxies
+open none
+run 500
+quit
