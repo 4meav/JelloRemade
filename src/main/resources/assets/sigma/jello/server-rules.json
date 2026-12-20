@@ -1,6 +1,6 @@
 {
  "format": 1,
- "revision": 4,
+ "revision": 5,
  "checked": "2026-12-16",
  "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. versionMods: what its rules say about multi-version mods (ViaFabricPlus). Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
@@ -252,7 +252,8 @@
   "G19": {
    "name": "Combat automation",
    "modules": [
-    "Surround"
+    "Surround",
+    "JelloAiFight"
    ]
   },
   "G20": {

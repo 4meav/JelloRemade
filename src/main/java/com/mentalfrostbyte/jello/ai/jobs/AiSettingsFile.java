@@ -76,6 +76,8 @@ public final class AiSettingsFile {
         o.addProperty("lava", s.lava().name());
         o.addProperty("hostiles", s.hostiles().name());
         o.addProperty("hostileRange", s.hostileRange());
+        o.addProperty("goAroundMobs", s.goAroundMobs());
+        o.addProperty("fightMobs", s.fightMobs());
         o.addProperty("pauseOnInput", s.pauseOnInput());
         o.addProperty("pauseOnDamage", s.pauseOnDamage());
         o.addProperty("neverBreakTool", s.neverBreakTool());
@@ -106,7 +108,12 @@ public final class AiSettingsFile {
         bool(o, "eat", s::setEat);
         integer(o, "eatBelow", s::setEatBelow);
         enumOf(o, "lava", AiSettings.LavaAction::valueOf, s::setLava);
-        enumOf(o, "hostiles", AiSettings.HostileAction::valueOf, s::setHostiles);
+        if (o.has("goAroundMobs")) {
+            // A file from before that setting holds the old default, Pause: the new default goes around mobs.
+            enumOf(o, "hostiles", AiSettings.HostileAction::valueOf, s::setHostiles);
+        }
+        bool(o, "goAroundMobs", s::setGoAroundMobs);
+        bool(o, "fightMobs", s::setFightMobs);
         integer(o, "hostileRange", s::setHostileRange);
         bool(o, "pauseOnInput", s::setPauseOnInput);
         bool(o, "pauseOnDamage", s::setPauseOnDamage);

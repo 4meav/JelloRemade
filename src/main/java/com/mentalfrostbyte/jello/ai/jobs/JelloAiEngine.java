@@ -22,6 +22,7 @@ import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.exec.Fighter;
 import com.mentalfrostbyte.jello.ai.exec.Intent;
 import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.McProbe;
@@ -30,9 +31,12 @@ import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
+import com.mentalfrostbyte.jello.ai.plan.PathStep;
+import com.mentalfrostbyte.jello.ai.plan.MobField;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.safety.McSenses;
+import com.mentalfrostbyte.jello.ai.safety.MobWatch;
 import com.mentalfrostbyte.jello.ai.safety.SafetyMonitor;
 import com.mentalfrostbyte.jello.ai.safety.Senses;
 import com.mentalfrostbyte.jello.ai.safety.Verdict;
@@ -59,6 +63,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -94,6 +99,20 @@ public final class JelloAiEngine implements JelloAi {
     /** Creeper: walk this far away, for at most this long. */
     static final int FLEE_DISTANCE = 8;
     static final int FLEE_TICKS = 100;
+    /** Low health with a mob this close: gets this far away from it, at most this often, before it stops. */
+    static final double LOW_HEALTH_RANGE = 8;
+    static final int LOW_HEALTH_DISTANCE = 20;
+    static final int LOW_HEALTH_FLEES = 3;
+    /** Getting away this long without getting anywhere: hits back instead. */
+    static final int CORNERED_TICKS = 12;
+    /** Walking up to a mob that shoots: at most this long, planned again this often since it moves. */
+    static final int HUNT_TICKS = 240;
+    static final int HUNT_PLAN_TICKS = 20;
+    static final double HUNT_RANGE = 16;
+    /** Jello AI can't hit back (Legit, server rules, a mob too strong): gets away at most this often. */
+    static final int EVADE_EVERY = 100;
+    /** An attacker within this many blocks is worth getting away from. */
+    static final double EVADE_RANGE = 4;
     static final int TRAIL_EVERY = 4;
 
     private enum PausedBy {
@@ -110,6 +129,7 @@ public final class JelloAiEngine implements JelloAi {
     private final SafetyMonitor monitor = new SafetyMonitor();
     private final McSenses senses = new McSenses();
     private final Eater eater = new Eater();
+    private final Fighter fighter = new Fighter();
     private final McProbe live = new McProbe();
     private final Set<String> acknowledgedThisSession = new HashSet<>();
     private final AiGrammar grammar = new AiGrammar(new GrammarWorld());
@@ -146,6 +166,21 @@ public final class JelloAiEngine implements JelloAi {
     /** Holding jump at a safety stop in water ({@link #tread}). */
     private boolean treading;
     private long fleeUntil;
+    private long nextEvade;
+    /** Stops for low health once it is away from the mobs; how often it got away for that stop already. */
+    private boolean stopAfter;
+    private int lowHealthFlees;
+    /** Where the flee stood when it last got a block further, and when: mobs in the only way out hold it there. */
+    private double fleeX;
+    private double fleeZ;
+    private long fleeMoved;
+    /** The mob whose name the message shows. */
+    private @Nullable Mob shownFoe;
+    /** Walking up to {@link #prey}, which shoots at the player while the job stands still. */
+    private @Nullable Trip hunt;
+    private @Nullable Mob prey;
+    private long huntUntil;
+    private long nextHuntPlan;
     private boolean eating;
     private int toolSwaps;
     private int safetyStops;
@@ -297,22 +332,32 @@ public final class JelloAiEngine implements JelloAi {
             }
             return;
         }
+        boolean hotbarOnly = this.legit();
+        Senses senses = this.senses.read(player, this.executor.plannedDrop(), this.executor.breaking(), hotbarOnly,
+                this.settings.neverBreakTool() ? this.settings.toolFloor() : 0, this.settings.hostileRange());
+        Verdict verdict = this.monitor.tick(senses, this.settings, this.flee != null ? SafetyMonitor.Busy.FLEEING
+                : this.fighter.busy() || this.hunt != null ? SafetyMonitor.Busy.FIGHTING : SafetyMonitor.Busy.NO);
         if (this.flee != null) {
-            Trip.State s = this.flee.tick();
-            if (s != Trip.State.PLANNING && s != Trip.State.WALKING || this.ticks > this.fleeUntil) {
-                this.flee.stop();
-                this.flee = null;
+            if (verdict.none()) {
+                this.tickFlee(player, job, this.flee);
+                return;
+            }
+            this.flee.stop();
+            this.flee = null;
+            this.stopAfter = false;
+            if (!this.onVerdict(verdict, player)) {
                 job.resume();
             }
             return;
         }
-        boolean hotbarOnly = this.legit();
-        Senses senses = this.senses.read(player, this.executor.plannedDrop(), this.executor.breaking(), hotbarOnly,
-                this.settings.neverBreakTool() ? this.settings.toolFloor() : 0, this.settings.hostileRange());
-        Verdict verdict = this.monitor.tick(senses, this.settings);
         // A guide line only ends on death or a dimension change: the player walks it.
         boolean onlyCancel = this.guide || job.ownSafety();
         if (!verdict.none() && (!onlyCancel || verdict.kind() == Verdict.Kind.CANCEL) && this.onVerdict(verdict, player)) {
+            this.endFight(player);
+            this.stopAfter &= this.flee != null;
+            return;
+        }
+        if (!onlyCancel && job.canPause() && this.tickMobs(player, job)) {
             return;
         }
         Job.Tick tick = job.tick();
@@ -368,17 +413,15 @@ public final class JelloAiEngine implements JelloAi {
                 if (creeper == null) {
                     return false;
                 }
-                job.pause();
                 this.safetyStops++;
-                int cx = creeper.getBlockX();
-                int cz = creeper.getBlockZ();
-                this.flee = new Trip(this, (radius, column) -> Goals.flee(cx, cz, FLEE_DISTANCE + radius), false, false, true, false);
-                this.fleeUntil = this.ticks + FLEE_TICKS;
-                this.message(JelloText.t("ai.safety.flee", "Creeper: walking away"));
+                this.fleeFrom(job, creeper, JelloText.t("ai.safety.flee", "Creeper: walking away"));
                 return true;
             }
             case STOP -> {
                 AiStatus.SafetyStop.Reason reason = Objects.requireNonNull(verdict.reason());
+                if (reason == AiStatus.SafetyStop.Reason.LOW_HEALTH && this.leaveFirst(player, job)) {
+                    return true;
+                }
                 // WATER from the monitor is the air running out (the executor's water rule never stops).
                 this.safetyStop(reason, player.blockPosition(), reason == AiStatus.SafetyStop.Reason.WATER
                         ? JelloText.t("ai.safety.outOfAir", "Out of air: swimming up") : null);
@@ -411,6 +454,235 @@ public final class JelloAiEngine implements JelloAi {
                 return false;
             }
         }
+    }
+
+    /** Low health beside a mob: stopping there is how to die. Gets away from it, then stops ({@link #tickFlee}). */
+    private boolean leaveFirst(LocalPlayer player, Job job) {
+        if (!this.stopAfter) {
+            this.stopAfter = true;
+            this.lowHealthFlees = 0;
+        }
+        Mob near = this.lowHealthFlees < LOW_HEALTH_FLEES ? this.senses.mobs().nearest(player, LOW_HEALTH_RANGE) : null;
+        if (near == null) {
+            this.stopAfter = false;
+            return false;
+        }
+        this.endFight(player);
+        this.lowHealthFlees++;
+        this.fleeFrom(job, near, LOW_HEALTH_DISTANCE, JelloText.t("ai.safety.lowHealthAway", "Low health: getting away first"));
+        return true;
+    }
+
+    private void tickFlee(LocalPlayer player, Job job, Trip flee) {
+        if (this.stopAfter && this.hitBackCornered(player, flee)) {
+            return;
+        }
+        this.messageUntil = this.ticks + MESSAGE_TICKS;
+        Trip.State s = flee.tick();
+        if ((s == Trip.State.PLANNING || s == Trip.State.WALKING) && this.ticks <= this.fleeUntil) {
+            return;
+        }
+        flee.stop();
+        this.flee = null;
+        if (this.stopAfter) {
+            this.leaveOrStop(player, job);
+            return;
+        }
+        if (s != Trip.State.FAILED) {
+            // Nowhere to go: the job's own way is the only one left, so don't try again at once.
+            this.monitor.fled();
+        }
+        job.resume();
+    }
+
+    private void leaveOrStop(LocalPlayer player, Job job) {
+        if (!this.leaveFirst(player, job)) {
+            this.message = null;
+            this.safetyStop(AiStatus.SafetyStop.Reason.LOW_HEALTH, player.blockPosition(), null);
+        }
+    }
+
+    /** Low health, and the mobs stand in the only way out: standing there would be the end, so it hits back. */
+    private boolean hitBackCornered(LocalPlayer player, Trip flee) {
+        double dx = player.getX() - this.fleeX;
+        double dz = player.getZ() - this.fleeZ;
+        if (dx * dx + dz * dz >= 1) {
+            this.fleeX = player.getX();
+            this.fleeZ = player.getZ();
+            this.fleeMoved = this.ticks;
+        }
+        Mob mob = this.ticks - this.fleeMoved >= CORNERED_TICKS && this.fights()
+                ? this.senses.mobs().pressing(player, Fighter.REACH, this.fighter::gaveUpOn) : null;
+        if (mob == null) {
+            return false;
+        }
+        flee.stop();
+        this.flee = null;
+        // It didn't get away, so it doesn't count.
+        this.lowHealthFlees--;
+        this.fight(player, mob, false);
+        return true;
+    }
+
+    /** Walks away from {@code entity}; then the job carries on where it was. */
+    private void fleeFrom(Job job, Entity entity, String message) {
+        this.fleeFrom(job, entity, FLEE_DISTANCE, message);
+    }
+
+    private void fleeFrom(Job job, Entity entity, int distance, String message) {
+        job.pause();
+        int x = entity.getBlockX();
+        int z = entity.getBlockZ();
+        this.flee = new Trip(this, (radius, column) -> Goals.flee(x, z, distance + radius), false, false, true, false).quiet();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            this.fleeX = player.getX();
+            this.fleeZ = player.getZ();
+        }
+        this.fleeMoved = this.ticks;
+        this.fleeUntil = this.ticks + FLEE_TICKS;
+        this.message(message);
+    }
+
+    /**
+     * A mob that blocks the way or hits the player (CR-B5-AI-MOBS): hits back where that is allowed, else gets away
+     * from it. True when that took this tick (the job does not run); the job then resumes the same route.
+     */
+    private boolean tickMobs(LocalPlayer player, Job job) {
+        if (this.fighter.busy()) {
+            if (this.fighter.tick(player, this.executor.input(), this.turning(), this.feet(), this.live)) {
+                this.showFoe(Objects.requireNonNull(this.fighter.target()));
+            } else if (this.stopAfter) {
+                this.leaveOrStop(player, job);
+            } else {
+                job.resume();
+            }
+            return true;
+        }
+        if (this.hunt != null) {
+            this.tickHunt(player, job, this.hunt);
+            return true;
+        }
+        MobWatch watch = this.senses.mobs();
+        Mob attacker = watch.attacker(player);
+        Trip trip = job.trip();
+        boolean walking = trip != null && trip.state() == Trip.State.WALKING;
+        if (this.fights()) {
+            Mob target = attacker != null && watch.mayFight(attacker) && MobWatch.distance(player, attacker) <= Fighter.REACH
+                    ? attacker : walking ? watch.inTheWay(player, trip.steps(), trip.index(), trip.mobs(), Fighter.REACH) : null;
+            if (target != null && !this.fighter.gaveUpOn(target)) {
+                job.pause();
+                this.fight(player, target, false);
+                return true;
+            }
+            if (attacker != null && !walking && watch.mayFight(attacker) && !this.fighter.gaveUpOn(attacker)
+                    && MobWatch.distance(player, attacker) <= HUNT_RANGE) {
+                // It hit from out of reach, so it shoots, and the job stands still. A walk just walks on.
+                job.pause();
+                this.prey = attacker;
+                this.huntUntil = this.ticks + HUNT_TICKS;
+                this.nextHuntPlan = this.ticks + HUNT_PLAN_TICKS;
+                this.hunt = new Trip(this, (radius, column) -> Goals.near(attacker.getBlockX(), attacker.getBlockY(), attacker.getBlockZ(), 2),
+                        false, false, false, false).quiet();
+                this.showFoe(attacker);
+                return true;
+            }
+        }
+        if (attacker == null || this.ticks < this.nextEvade || MobWatch.distance(player, attacker) > EVADE_RANGE
+                || this.fights() && watch.mayFight(attacker) && !this.fighter.gaveUpOn(attacker)
+                || walking && leaves(player, trip, attacker)) {
+            return false;
+        }
+        this.nextEvade = this.ticks + EVADE_EVERY;
+        this.fleeFrom(job, attacker, JelloText.t("ai.safety.away", "Getting away: {0}", attacker.getType().getDescription().getString()));
+        return true;
+    }
+
+    private void fight(LocalPlayer player, Mob target, boolean follow) {
+        this.fighter.start(player, target, follow, this.senses.mobs(), this.settings.neverBreakTool() ? this.settings.toolFloor() : 0);
+        this.showFoe(target);
+    }
+
+    /** "Fighting: Husk", as long as the fight lasts. */
+    private void showFoe(Mob mob) {
+        if (mob != this.shownFoe || this.message == null) {
+            this.shownFoe = mob;
+            this.message(JelloText.t("ai.fight.fighting", "Fighting: {0}", mob.getType().getDescription().getString()));
+        }
+        this.messageUntil = this.ticks + MESSAGE_TICKS;
+    }
+
+    /** Walks up to the mob that shoots; then the fight, or after a while the job again. */
+    private void tickHunt(LocalPlayer player, Job job, Trip hunt) {
+        Mob prey = this.prey;
+        if (prey != null && prey.isAlive() && !prey.isRemoved() && this.ticks <= this.huntUntil && hunt.state() != Trip.State.FAILED) {
+            if (MobWatch.distance(player, prey) <= Fighter.REACH && player.hasLineOfSight(prey)) {
+                this.endHunt();
+                this.fight(player, prey, true);
+                return;
+            }
+            if (this.ticks >= this.nextHuntPlan && this.steady()) {
+                this.nextHuntPlan = this.ticks + HUNT_PLAN_TICKS;
+                hunt.replan();
+            }
+            this.showFoe(prey);
+            hunt.tick();
+            return;
+        }
+        if (prey != null && prey.isAlive()) {
+            this.fighter.spare(prey);
+        }
+        this.endHunt();
+        job.resume();
+    }
+
+    private void endHunt() {
+        if (this.hunt != null) {
+            this.hunt.stop();
+            this.hunt = null;
+            this.prey = null;
+        }
+    }
+
+    /** Lets go of a fight or the way to one; the job is paused already. */
+    private void endFight(LocalPlayer player) {
+        this.endHunt();
+        this.shownFoe = null;
+        this.fighter.stop(player, this.executor.input());
+    }
+
+    /** The route already leads away from {@code mob}: walking on is the way out. */
+    private static boolean leaves(LocalPlayer player, Trip trip, Mob mob) {
+        List<PathStep> steps = trip.steps();
+        int ahead = Math.min(steps.size() - 1, trip.index() + 4);
+        if (ahead < 0) {
+            return false;
+        }
+        long to = steps.get(ahead).to();
+        double wayX = Pos.x(to) + 0.5 - player.getX();
+        double wayZ = Pos.z(to) + 0.5 - player.getZ();
+        return wayX * (mob.getX() - player.getX()) + wayZ * (mob.getZ() - player.getZ()) <= 0;
+    }
+
+    /** Jello AI may hit mobs: the setting, never in Jello Legit, never where the server bans combat automation. */
+    private boolean fights() {
+        if (!this.settings.fightMobs() || this.legit()) {
+            return false;
+        }
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict("JelloAiFight");
+        return verdict == null || verdict.kind() != ServerRules.Kind.BANNED;
+    }
+
+    /** The mobs plans leave room; none when the player turned that off. */
+    MobField mobsToAvoid() {
+        // Nobody looks for mobs between jobs (a preview): what the last job saw is old.
+        return this.job != null && this.settings.goAroundMobs() ? this.senses.mobs().field() : MobField.NONE;
+    }
+
+    /** The player stands or swims: a plan made now starts where they are. */
+    boolean steady() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && (player.onGround() || player.isInWater());
     }
 
     private @Nullable Creeper nearestCreeper(LocalPlayer player) {
@@ -619,6 +891,8 @@ public final class JelloAiEngine implements JelloAi {
         this.trail.clear();
         this.lastFeet = Long.MIN_VALUE;
         this.monitor.clear();
+        this.fighter.forget();
+        this.nextEvade = 0;
         if (player != null) {
             this.senses.start(player);
         }
@@ -665,6 +939,12 @@ public final class JelloAiEngine implements JelloAi {
         if (this.flee != null) {
             this.flee.stop();
             this.flee = null;
+        }
+        this.stopAfter = false;
+        this.endHunt();
+        LocalPlayer fighting = Minecraft.getInstance().player;
+        if (fighting != null) {
+            this.fighter.stop(fighting, this.executor.input());
         }
         JobRecord record = new JobRecord(this.jobId, job.spec, outcome, reason, NAME, this.startedAtMs,
                 System.currentTimeMillis(), this.dimension(), this.walked, job.loot(), job.mining(), List.copyOf(this.trail),
@@ -748,6 +1028,10 @@ public final class JelloAiEngine implements JelloAi {
             return;
         }
         job.pause();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            this.endFight(player);
+        }
         this.pausedBy = PausedBy.PLAYER;
         this.pausedAt = this.ticks;
         this.setPhase(AiStatus.Phase.PAUSED);

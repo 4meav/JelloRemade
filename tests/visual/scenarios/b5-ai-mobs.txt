@@ -1,0 +1,108 @@
+# Mobs on Jello AI's way (b5-ai-engine, CR-B5-AI-MOBS). Husks, since they don't burn by day. Read the "mobs:" lines (two a second) for how
+# close each mob came and how hurt it is, and "jello:" for the phase and message.
+#  1 two still husks and a still creeper in the open: goes around them, no mob hurt, never stops.
+#  2 a still husk in a shut one-wide tunnel with a cow beside it: fights it, the cow keeps its 10 health, walks on to the end.
+#  3 three live husks and a live wolf: hits back when hit, the wolf keeps its 8 health, arrives.
+#  4 a live creeper: walks away from it, then gets there (no hit on it, the player alive).
+#  5 Jello Legit with a live husk: gets away, the husk is never hurt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-mobs.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 110 154 20 air
+cmd /fill 0 149 0 110 149 20 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /item replace entity @s hotbar.3 with iron_sword
+cmd /item replace entity @s hotbar.4 with stone_axe
+cmd /item replace entity @s hotbar.5 with cooked_beef 16
+cmd /tp @s 2 150 10 -90 10
+sleep-real 2000
+log step 1 around still mobs in the open
+cmd /summon husk 14 150 10 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon husk 30 150 10 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon creeper 46 150 10 {NoAI:1b,PersistenceRequired:1b}
+sleep-real 500
+ai engine walk 60 150 10
+ai engine mobs 22
+sleep-real 11000
+ai engine status
+frames 2
+capture mobs_01_around
+sleep-real 3000
+ai engine status
+log step 2 a husk in the only way
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /fill 64 150 8 84 152 12 bedrock
+cmd /fill 64 150 10 84 151 10 air
+cmd /fill 73 150 11 75 151 11 air
+cmd /fill 62 150 0 62 153 9 bedrock
+cmd /fill 62 150 11 62 153 20 bedrock
+cmd /fill 63 150 9 63 153 9 bedrock
+cmd /fill 63 150 11 63 153 11 bedrock
+cmd /fill 62 153 9 84 153 11 bedrock
+cmd /summon husk 74 150 10 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon cow 74.5 150 11.5 {NoAI:1b,PersistenceRequired:1b}
+cmd /tp @s 60 150 10 -90 10
+sleep-real 1000
+ai engine walk 90 150 10
+ai engine mobs 20
+sleep-real 10000
+ai engine status
+frames 2
+capture mobs_02_tunnel
+sleep-real 3000
+ai engine status
+log step 3 live husks and a wolf
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /fill 62 150 0 84 153 20 air
+cmd /effect give @s instant_health 1 5
+cmd /tp @s 2 150 10 -90 10
+cmd /summon husk 16 150 9 {PersistenceRequired:1b}
+cmd /summon husk 16 150 11 {PersistenceRequired:1b}
+cmd /summon husk 40 150 10 {PersistenceRequired:1b}
+cmd /summon wolf 20 150 12 {PersistenceRequired:1b}
+sleep-real 500
+ai engine walk 100 150 10
+ai engine mobs 40
+sleep-real 20000
+ai engine status
+frames 2
+capture mobs_03_live
+sleep-real 4000
+ai engine status
+log step 4 a live creeper
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+cmd /tp @s 2 150 10 -90 10
+cmd /summon creeper 14 150 10 {PersistenceRequired:1b}
+sleep-real 500
+ai engine walk 60 150 10
+ai engine mobs 40
+sleep-real 20000
+ai engine status
+log step 5 Jello Legit only evades
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+mode legit
+cmd /tp @s 2 150 10 -90 10
+cmd /summon husk 12 150 10 {PersistenceRequired:1b}
+sleep-real 500
+ai engine walk 60 150 10
+ai engine mobs 40
+sleep-real 20000
+ai engine status
+log step end
+quit
