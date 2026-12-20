@@ -84,6 +84,38 @@ class AiHudWordsTest {
         assertEquals("", card.facts());
     }
 
+    private static AiStatus saying(AiStatus.Phase phase, JobSpec job, AiStatus.Mining mining, String message) {
+        return new AiStatus(phase, 7, job, "Jello AI 1.0", AiStatus.StepKind.BRANCH, 5, 12, -1, -1, 0, 0, NOW - 60_000L, message, mining,
+                null, null, null, null, false, List.of());
+    }
+
+    @Test
+    void aMobThatHoldsTheJobUpTakesTheStatusWordsPlace() {
+        for (String said : List.of("Fighting: Husk", "Going around a mob", "Getting away: Zombified Piglin", "Low health: getting away first",
+                "Creeper: walking away")) {
+            AiHudWords.Card card = AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
+                    Permission.ALLOWED, NOW);
+            assertEquals(said, card.status());
+            assertEquals("Branch mine · keeps iron, gold, redstone", card.sub());
+        }
+
+        AiHudWords.Card planning = AiHudWords.card(saying(AiStatus.Phase.PLANNING, VILLAGE, null, "Going around a mob"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW);
+        assertEquals("Going around a mob", planning.status());
+        assertEquals("Planning the route", planning.sub());
+    }
+
+    @Test
+    void otherMessagesAndAPausedJobKeepTheStatusWord() {
+        for (String said : List.of("Planned 412 m in 0.3 s", "Waiting for crops to grow", "Dropping junk", "Eating")) {
+            assertEquals("Mining", AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
+                    Permission.ALLOWED, NOW).status());
+        }
+
+        assertEquals("Paused", AiHudWords.card(saying(AiStatus.Phase.PAUSED, DIAMONDS, mining(14), "Fighting: Husk"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW).status());
+    }
+
     @Test
     void safetyStopIsPausedAndOrange() {
         AiStatus.SafetyStop stop = new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.LAVA, null, "Lava in the next block");

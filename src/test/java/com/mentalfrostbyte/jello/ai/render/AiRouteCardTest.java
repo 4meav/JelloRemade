@@ -36,6 +36,11 @@ class AiRouteCardTest {
     }
 
     @Test
+    void aMobInTheWayLeavesTheBigWords() {
+        assertEquals("Finding the way", AiRouteCard.planningWords(planning("Going around a mob")));
+    }
+
+    @Test
     void waitingForALandingSaysSoWithNoTimer() {
         AiStatus s = planning("Waiting for the landing");
         assertEquals("Waiting for the landing", AiRouteCard.planningWords(s));

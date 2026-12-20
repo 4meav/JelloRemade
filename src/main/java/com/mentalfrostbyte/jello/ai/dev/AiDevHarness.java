@@ -34,6 +34,7 @@ import java.util.Map;
  *   <li>{@code ai atlas goto <x> <z> | menu off | area <x1> <z1> <x2> <z2> | leave}: Jello AI on the open Atlas (boards 16 and
  *       17); see {@code AiAtlasDev}.</li>
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
+ *   <li>{@code ai mob fight|around|away|low|long [plan]}: the engine's message about a mob on the job that runs.</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
  * </ul>
  */
@@ -53,6 +54,7 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "mob" -> mob(mc, a.length > 1 ? a[1] : "fight", a.length > 2);
             case "farmchest" -> { // the farm's chest gets its name, as the boards have it, or the one given
                 BlockPos chest = com.mentalfrostbyte.jello.ai.farm.FarmScan.around(mc.player.blockPosition(), 20).nearestChest();
                 WaypointStore.current().add(Waypoint.create(a.length > 1 ? arg.trim().split("\\s+", 2)[1] : "Farm chest", chest,
@@ -356,6 +358,23 @@ public final class AiDevHarness {
         fake.reset();
         fake.origin = mc.player != null ? mc.player.blockPosition() : BlockPos.ZERO;
         return fake;
+    }
+
+    /** What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans. */
+    private static void mob(Minecraft mc, String what, boolean planning) {
+        AiFakeEngine f = engine0(mc);
+        AiStatus s = f.status;
+        String name = (what.equals("long") ? net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN : net.minecraft.world.entity.EntityTypes.HUSK)
+                .getDescription().getString();
+        String said = switch (what) {
+            case "around" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.aroundMob", "Going around a mob");
+            case "away", "long" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.away", "Getting away: {0}", name);
+            case "low" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.lowHealthAway", "Low health: getting away first");
+            default -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.fight.fighting", "Fighting: {0}", name);
+        };
+        f.status = new AiStatus(planning ? AiStatus.Phase.PLANNING : s.phase(), s.jobId(), s.job(), s.engine(), s.stepKind(), s.step(), s.steps(),
+                s.etaTicks(), s.distanceLeft(), s.toBreak(), s.toPlace(), s.startedAtMs(), said, s.mining(), s.supplies(), s.safetyStop(),
+                s.stuck(), s.finished(), s.againstRules(), s.choices(), s.farming());
     }
 
     private static void fake(Minecraft mc, String state) {

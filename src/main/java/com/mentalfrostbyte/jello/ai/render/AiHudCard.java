@@ -127,6 +127,19 @@ public final class AiHudCard {
         }
     }
 
+    /** The top row: the dot, "Jello AI" and the status at the right. A status too long to stand beside the name takes the row. */
+    static void header(float y, int dot, String status, int ink) {
+        HudUx.circle(PAD_X + 4.0F, y + HudUx.height(SMALL) / 2.0F, 4.0F, dot);
+        String name = t("ai.card.name", "Jello AI");
+        int room = W - PAD_X * 2 - 16;
+        int w = HudUx.width(SMALL, status);
+        if (HudUx.width(SMALL, name) + 12 + w <= room) {
+            HudUx.text(SMALL, PAD_X + 16.0F, y, name, HudLook.alpha(0xFFFFFF, 0.75F));
+        }
+
+        HudUx.textFit(SMALL, W - PAD_X - Math.min(w, room), y, status, room, ink);
+    }
+
     /** Draws the card at the origin; call inside {@link HudUx#frame}. */
     public static void draw(AiHudWords.Card card, AiStatus status, float alpha) {
         if (card.route()) {
@@ -144,9 +157,7 @@ public final class AiHudCard {
         backdrop(c, 0.0F, 0.0F, W, h);
 
         float y = PAD_Y;
-        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, color);
-        HudUx.text(SMALL, PAD_X + 16.0F, y, t("ai.card.name", "Jello AI"), HudLook.alpha(0xFFFFFF, 0.75F));
-        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, card.status()), y, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
+        header(y, color, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
         y += small + 6;
         HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
         y += HudUx.height(TITLE) + 2;

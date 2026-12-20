@@ -110,10 +110,10 @@ public final class AiRouteCard {
 
     /**
      * While planning, the card's big words: what the engine says it waits on ("Waiting for the landing", while a stopped
-     * flight comes down), else "Finding the way".
+     * flight comes down), else "Finding the way". A mob in the way goes on the line under them.
      */
     static String planningWords(AiStatus s) {
-        return s.message() != null ? s.message() : t("ai.card.finding", "Finding the way");
+        return s.message() != null && AiHudWords.mobNote(s) == null ? s.message() : t("ai.card.finding", "Finding the way");
     }
 
     /** How long it has been planning ("1.2 s"); nothing while it waits on something, as that isn't planning time. */
@@ -151,17 +151,19 @@ public final class AiRouteCard {
             lock = join(walk.server() != null ? walk.server() : "", t("ai.guide.only", "guide only"), t("ai.card.legit", "Jello Legit"));
         }
 
+        String mob = AiHudWords.mobNote(s);
         return switch (s.phase()) {
             case PLANNING -> {
                 double straight = job instanceof JobSpec.GoTo g && mc.player != null ? Math.sqrt(mc.player.blockPosition().distSqr(g.pos())) : -1;
                 String took = planningTime(s, now);
                 String where = job instanceof JobSpec.GoTo g ? "X " + AiWords.coord(g.pos().getX()) + " Z " + AiWords.coord(g.pos().getZ()) : "";
-                yield new Model(ribbon, s.phase(), 0, HudLook.alpha(0xFFFFFF, 0.55F), AiIcon.RETRY, true, t("ai.phase.planning", "Planning"),
+                yield new Model(ribbon, s.phase(), 0, HudLook.alpha(0xFFFFFF, 0.55F), AiIcon.RETRY, true,
+                        ribbon && mob != null ? mob : t("ai.phase.planning", "Planning"),
                         ribbon ? HudLook.alpha(0xFFFFFF, 0.6F) : WHITE, ribbon ? straight >= 0 ? AiWords.distance(straight) : "" : planningWords(s),
-                        ribbon ? "—" : join(straight >= 0 ? AiWords.distance(straight) : "", took),
+                        ribbon ? "—" : mob != null ? mob : join(straight >= 0 ? AiWords.distance(straight) : "", took),
                         t("ai.card.going", "Going to {0}", label), List.of(new Row(AiIcon.FLAG, label, where)),
                         t("ai.card.going", "Going to {0}", label),
-                        join(s.message() != null ? s.message() : t("ai.card.planning", "Planning the route"), took), "",
+                        join(s.message() != null && mob == null ? s.message() : t("ai.card.planning", "Planning the route"), took), "",
                         List.<String[]>of(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")}), route, me, -1);
             }
             case RUNNING, PAUSED, GUIDING -> {
@@ -260,6 +262,12 @@ public final class AiRouteCard {
                     AiRoute.Move say = nextJob != null ? nextJob : next;
                     line = say != null && route != null ? t("ai.card.next", "Next: {0} in {1}", AiWords.lowerFirst(say.words()),
                             AiWords.distance(route.distanceTo(index, say))) : "";
+                }
+
+                if (mob != null) {
+                    // the Ribbon's top row has room for it; beside the band's big words it hasn't, so it goes under them
+                    status = ribbon ? mob : "";
+                    sub = mob;
                 }
 
                 String rightSub = guide ? left.isEmpty() ? "" : t("ai.card.on_foot", "{0} on foot", left)
@@ -489,9 +497,7 @@ public final class AiRouteCard {
     private static void ribbon(Ui6Canvas c, Model m) {
         int small = HudUx.height(SMALL);
         float y = 14.0F;
-        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, m.tone());
-        HudUx.text(SMALL, PAD_X + 16.0F, y, t("ai.card.name", "Jello AI"), HudLook.alpha(0xFFFFFF, 0.75F));
-        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, m.status()), y, m.status(), m.statusInk());
+        AiHudCard.header(y, m.tone(), m.status(), m.statusInk());
         y += small + 6;
         HudUx.textFit(TITLE, PAD_X, y, m.title(), W - PAD_X * 2, WHITE);
         y += HudUx.height(TITLE) + 10;
