@@ -233,6 +233,7 @@ final class Trip {
                 this.blockedAt = executor.blockedAt();
                 this.avoid(this.blockedAt);
                 this.climb(switch (executor.problem()) {
+                    case COMES_BACK -> JelloText.t("ai.trip.comesBack", "A block keeps coming back");
                     case CANT_ACT -> JelloText.t("ai.trip.cantBreak", "A block won't break");
                     case OBSTRUCTED -> JelloText.t("ai.trip.obstructed", "Something is in the way of the crosshair");
                     default -> JelloText.t("ai.trip.noProgress", "Not getting anywhere");

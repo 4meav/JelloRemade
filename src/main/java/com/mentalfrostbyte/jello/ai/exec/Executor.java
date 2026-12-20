@@ -19,6 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -55,7 +56,7 @@ public final class Executor {
     }
 
     public enum Problem {
-        NONE, NO_PROGRESS, CANT_ACT, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA, WATER
+        NONE, NO_PROGRESS, CANT_ACT, COMES_BACK, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA, WATER
     }
 
     /** Ticks a hand may aim at its block without the crosshair reaching it. */
@@ -85,6 +86,8 @@ public final class Executor {
     private Verdict verdict = Verdict.NONE;
     /** Blocks this executor broke since {@link #takeBroken()} was last called. */
     private final LongArrayList broken = new LongArrayList();
+    private final SameBlock breaks = new SameBlock();
+    private int clock;
 
     /** Starts walking {@code steps}; whatever ran before stops. */
     public void start(List<PathStep> steps, ExecOptions options) {
@@ -121,6 +124,7 @@ public final class Executor {
         if (run == null) {
             return State.IDLE;
         }
+        this.clock++;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
@@ -185,6 +189,12 @@ public final class Executor {
             return null;
         }
         long pos = this.intent.actPos;
+        if (this.intent.act == Intent.Act.BREAK && this.breaks.tooOften(pos, this.clock)
+                && !(level.getBlockState(new BlockPos(Pos.x(pos), Pos.y(pos), Pos.z(pos))).getBlock() instanceof Fallable)) {
+            // Gravel and sand slide in again and again: that is the rest of the pile, not the same block.
+            this.pause();
+            return this.fail(State.STUCK, Problem.COMES_BACK, pos);
+        }
         if (!this.hasTarget || this.target != pos) {
             this.noteBroken();
             this.stopBreaking();
@@ -217,6 +227,12 @@ public final class Executor {
                     }
                     swing(player, true);
                     this.obstructed = 0;
+                    if (MoveSteer.gone(this.live.entry(pos))) {
+                        // Counted at once: the server may have put it back before the next tick.
+                        this.noteBroken();
+                        this.breaking = false;
+                        this.hasTarget = false;
+                    }
                 } else {
                     this.stopBreaking();
                     if (hit != null && aimed && plantInTheWay(level, hit.getBlockPos())) {
@@ -329,7 +345,13 @@ public final class Executor {
     private void noteBroken() {
         if (this.hasTarget && this.breaking && MoveSteer.gone(this.live.entry(this.target))) {
             this.broken.add(this.target);
+            this.breaks.broke(this.target, this.clock);
         }
+    }
+
+    /** Blocks that came back are worth a new try. */
+    public void forgetBreaks() {
+        this.breaks.forget();
     }
 
     /** Blocks broken since the last call, oldest first; the list is cleared. */
@@ -418,6 +440,11 @@ public final class Executor {
 
     public Problem problem() {
         return this.problem;
+    }
+
+    /** The caller dealt with {@link #problem()}. */
+    public void forgetProblem() {
+        this.problem = Problem.NONE;
     }
 
     /** For STUCK, CHANGED, OFF_PATH and SAFETY: where (packed). */

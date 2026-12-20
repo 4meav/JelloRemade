@@ -150,6 +150,13 @@ public final class AiEngineDev {
                     }
                 }
                 LOGGER.info("blocks {}..{}: {}", from, to, counts);
+                if (counts.values().stream().mapToInt(Integer::intValue).sum() <= 8) {
+                    for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                        if (!mc.level.getBlockState(p).isAir()) {
+                            LOGGER.info("block {} {}", p.toShortString(), mc.level.getBlockState(p).getBlock());
+                        }
+                    }
+                }
                 java.util.Map<String, Integer> items = new java.util.TreeMap<>();
                 for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
                     var stack = mc.player.getInventory().getItem(i);
@@ -226,8 +233,7 @@ public final class AiEngineDev {
                     JelloAi.get().route().toBreak().size(), JelloAi.get().route().toPlace().size());
         }
         List<JobRecord> history = JelloAi.get().history();
-        if (!history.isEmpty()) {
-            JobRecord r = history.getFirst();
+        for (JobRecord r : history.subList(0, Math.min(3, history.size()))) {
             LOGGER.info("jello last: {} {} reason={} walked={} loot={} took={}s", r.spec().label(), r.outcome(), r.reason(),
                     Math.round(r.walked()), r.loot(), (r.endedAtMs() - r.startedAtMs()) / 1000);
         }
