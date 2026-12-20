@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.UnderTop;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
@@ -27,8 +28,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Look info's Block info: a white card for the block in the crosshair, or a glass line for an entity. Hidden when
- * looking at air; it fades out with the last thing it showed. Hidden too while the player list (Tab) shows. The card's
- * size springs, the health and distance tween.
+ * looking at air; it fades out with the last thing it showed. Hidden too while the player list (Tab) shows. It slides
+ * below the compass and the status pill while they show ({@link UnderTop}). The card's size springs, the health and
+ * distance tween.
  */
 final class BlockInfoCard implements SigmaHudElement {
     private static final float PAD = 12.0F;
@@ -55,6 +57,7 @@ final class BlockInfoCard implements SigmaHudElement {
     private final Spring height = new Spring(0.0F, Spring.SOFT_OMEGA);
     private final Spring health = new Spring(0.0F);
     private final Spring distance = new Spring(0.0F);
+    private final UnderTop top = new UnderTop(14);
     private @Nullable View view;
 
     BlockInfoCard(LookInfo module) {
@@ -78,7 +81,7 @@ final class BlockInfoCard implements SigmaHudElement {
 
     @Override
     public int defaultOffsetY() {
-        return 14;
+        return this.top.offset(this, this.shown.get() < 0.02F);
     }
 
     @Override

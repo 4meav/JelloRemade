@@ -1,0 +1,41 @@
+# Look Info's card slides below the compass and the status pill while they show (user, 2026-12-20), back up without them,
+# and stays where the player put it. Jello Legit's BlockInfo: look-info-top-legit.txt. Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /setblock 0 81 3 minecraft:obsidian
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode survival
+frames 20
+enable Look Info
+run 3000
+frames 2
+capture alone
+enable Compass
+run 1500
+frames 2
+capture compass
+pill Village|Saved
+run 900
+frames 2
+capture compass-pill
+disable Compass
+run 600
+frames 2
+capture pill
+enable Compass
+run 6000
+ai trip on
+ai fake goto
+run 1500
+frames 2
+capture trip
+ai fake idle
+ai trip off
+hud place sigma.look.blockinfo TOP_CENTER 0 20
+run 1500
+frames 2
+capture placed
+quit

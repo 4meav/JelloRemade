@@ -50,6 +50,18 @@ public final class CompassMarks {
     private record Mark(float off, double distance, Waypoint waypoint, PartySource.Member member, PartySource.Mark ping) {
     }
 
+    /** Whether anything is marked in this dimension, whichever way you look: the row is in use. */
+    public static boolean any() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return false;
+        }
+        PartySource party = PartySource.current();
+        return !HudWaypoints.visible(level).isEmpty()
+                || party.compassHeads() && party.members().stream().anyMatch(member -> member.dimension().equals(level.dimension()))
+                || party.marks().stream().anyMatch(ping -> ping.dimension().equals(level.dimension()) && ping.kind() != PingKind.OMW);
+    }
+
     /** Draws the marks for the strip centred on {@code centre} whose labels start at {@code top}; {@code yaw} as the strip's. */
     public static void draw(Ui6Canvas c, float centre, float top, float yaw) {
         draw(c, centre, top, yaw, null);

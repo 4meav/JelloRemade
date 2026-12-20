@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.mixin.pvptweaks.BossHealthOverlayAccessor;
+import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -44,6 +45,10 @@ public class Compass extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.compass");
     /** How far the strip has slid down to clear the status pill (Sigma units). */
     private final Spring drop = new Spring(0.0F, Spring.SOFT_OMEGA);
+    /** The strip's heights with nothing under the labels, with the marks row, and with the Trip strip (Sigma units). */
+    private static final int LABELS = 60, MARKS = 104, TRIP = 168;
+    private float @Nullable [] box;
+    private long boxAt;
 
     public Compass() {
         super(ModuleCategory.GUI, "Compass", "Fornite style directions");
@@ -95,6 +100,11 @@ public class Compass extends Module {
                 double var10 = var9 / 15.0F * (float) var5;
                 float centre = HudState.width() / 2;
                 boolean trip = AiTripStrip.shows();
+                float scale = this.hudElement.scale();
+                float top = this.hudElement.screenY(30 + var6) + (this.drop.target() - dropped) * scale;
+                this.box = new float[]{this.hudElement.screenX(left), top, this.hudElement.screenX(left + var4 * var5 * 2),
+                        top + (trip ? TRIP : CompassMarks.any() ? MARKS : LABELS) * scale};
+                this.boxAt = System.currentTimeMillis();
                 HudCanvas.draw(c -> {
                     this.draw(c, var7, var10, centre, var6, yaw, trip);
                     if (trip) {
@@ -104,6 +114,14 @@ public class Compass extends Module {
                 this.hudElement.popPlacement();
             }
         }
+    }
+
+    /**
+     * The box {left, top, right, bottom} in Sigma units of the strip and the rows under it, where it slides to, while it
+     * shows; else null. Look Info keeps clear of it.
+     */
+    public float @Nullable [] shownBox() {
+        return System.currentTimeMillis() - this.boxAt < 250L ? this.box : null;
     }
 
     /** Boss bars on screen now. */
