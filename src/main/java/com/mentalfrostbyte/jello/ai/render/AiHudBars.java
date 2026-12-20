@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -68,7 +69,7 @@ public final class AiHudBars {
         private static @Nullable BlockPos target() {
             JelloAi ai = JelloAi.get();
             AiStatus s = ai.status();
-            if (s.phase() != AiStatus.Phase.GUIDING || s.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm) {
+            if (s.phase() != AiStatus.Phase.GUIDING || s.job() instanceof JobSpec.Farm) {
                 return null; // a guided farm is all marks: there is no place to walk to
             }
 
@@ -93,8 +94,8 @@ public final class AiHudBars {
         public void render(float partialTicks) {
             float way = way();
             Minecraft mc = Minecraft.getInstance();
-            if (Float.isNaN(way) || mc.player == null) {
-                return;
+            if (Float.isNaN(way) || mc.player == null || HudState.isPlayerListShown()) {
+                return; // the player list (Tab) covers this spot
             }
 
             JelloAi ai = JelloAi.get();
