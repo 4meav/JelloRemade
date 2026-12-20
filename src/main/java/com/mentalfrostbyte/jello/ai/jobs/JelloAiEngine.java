@@ -142,6 +142,8 @@ public final class JelloAiEngine implements JelloAi {
     private Consumer<String> chat = JelloAiEngine::chatLine;
 
     private long ticks;
+    /** The player of the last tick: a respawn makes a new one. */
+    private @Nullable LocalPlayer body;
     /** When the job went STUCK (engine ticks). */
     private long stuckAt;
     private long nextId = 1;
@@ -252,7 +254,15 @@ public final class JelloAiEngine implements JelloAi {
                 this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.left", "Left the world"), false);
             }
             this.known.clear();
+            this.body = null;
             return;
+        }
+        LocalPlayer before = this.body;
+        this.body = player;
+        if (this.job != null && died(player.isDeadOrDying(), before != null && before != player,
+                before != null && before.connection == player.connection && before.level().dimension().equals(level.dimension()))) {
+            // Paused and stopped jobs too: where they were is not where the player wakes up.
+            this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.died", "You died"), false);
         }
         this.live.level(level);
         McNavWorld.get();
@@ -296,6 +306,16 @@ public final class JelloAiEngine implements JelloAi {
             }
         }
         this.refresh(false);
+    }
+
+    /**
+     * Dead now, or dead and back since the last tick: where players respawn at once, no tick may see them dead.
+     *
+     * @param newBody   not the player entity of the last tick
+     * @param sameWorld that one was on the same connection, in the same dimension
+     */
+    static boolean died(boolean dead, boolean newBody, boolean sameWorld) {
+        return dead || newBody && sameWorld;
     }
 
     /**
@@ -867,6 +887,9 @@ public final class JelloAiEngine implements JelloAi {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return StartResult.refused(this.unavailableReason());
+        }
+        if (mc.player.isDeadOrDying()) {
+            return StartResult.refused(JelloText.t("ai.start.dead", "Respawn first"));
         }
         String invalid = this.invalid(spec);
         if (invalid != null) {

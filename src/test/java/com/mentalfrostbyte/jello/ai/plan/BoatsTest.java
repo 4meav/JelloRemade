@@ -27,6 +27,16 @@ class BoatsTest {
         return new Planner().plan(w, start, goal, o);
     }
 
+    /** With "Keep out of water" on. */
+    private static PathResult dry(TestWorld w, long start, Goal goal, Boats.Use boat) {
+        PlanOptions o = PlanOptions.defaults().withBreak(false).withMovement(false, 3, true, true, false).withBudget(400_000, 5000).withBoat(boat);
+        return new Planner().plan(w, start, goal, o);
+    }
+
+    private static int swims(TestWorld w, PathResult r) {
+        return Boats.swims(new NavReader(w), r.steps());
+    }
+
     private static int boats(PathResult r) {
         return (int) r.steps().stream().filter(s -> s.kind() == MoveKind.BOAT).count();
     }
@@ -90,6 +100,77 @@ class BoatsTest {
         assertTrue(boats(r) > 100);
         PathStep through = r.steps().stream().filter(s -> Pos.x(s.to()) == 60).findFirst().orElseThrow();
         assertEquals(10, Pos.z(through.to()), 1, "through the wide gap");
+    }
+
+    @Test
+    void keepingOutOfWaterStillTakesTheBoat() {
+        TestWorld w = lake(5, 124);
+        PathResult r = dry(w, Pos.pack(0, 2, 0), Goals.block(130, 2, 0), Boats.Use.CARRIED);
+        assertEquals(PathResult.Status.FOUND, r.status());
+        assertEquals(120, boats(r), 2);
+        assertEquals(0, swims(w, r));
+        // a pond too short for a boat to be quicker: it saves the swim
+        TestWorld pond = lake(5, 9);
+        assertTrue(swims(pond, dry(pond, Pos.pack(0, 2, 0), Goals.block(14, 2, 0), Boats.Use.NO)) > 0, "without a boat: the only way");
+        PathResult over = dry(pond, Pos.pack(0, 2, 0), Goals.block(14, 2, 0), Boats.Use.CARRIED);
+        assertEquals(0, swims(pond, over));
+        assertTrue(boats(over) > 0);
+    }
+
+    /** A bank too high to get in from, with a low one further on: it walks there instead of swimming to the boat. */
+    @Test
+    void neverSwimsToTheBoatWhenItCanWalkToOne() {
+        TestWorld w = new TestWorld(-20, -40, 100, 40, -16, 48);
+        for (int x = -20; x <= 100; x++) {
+            for (int z = -40; z <= 40; z++) {
+                boolean water = x >= 5 && x <= 80;
+                w.set(x, -1, z, '#');
+                w.set(x, 0, z, water ? 'w' : '#');
+                w.set(x, 1, z, water ? 'w' : '#');
+                if (x < 5 && z > -25) {
+                    w.set(x, 2, z, '#');
+                    w.set(x, 3, z, '#');
+                }
+            }
+        }
+        for (int step = 0; step < 2; step++) {
+            for (int x = -20; x < 0; x++) {
+                w.set(x, 3 - step, -25 - step, '#'); // down to the low bank, away from the water
+            }
+        }
+        w.set(-1, 2, -25, '#');
+        PathResult r = dry(w, Pos.pack(3, 4, 0), Goals.block(85, 2, 0), Boats.Use.CARRIED);
+        assertEquals(PathResult.Status.FOUND, r.status());
+        assertEquals(0, swims(w, r));
+        PathStep first = r.steps().stream().filter(s -> s.kind() == MoveKind.BOAT).findFirst().orElseThrow();
+        assertTrue(Pos.z(first.from()) < -24, "from the low bank, not at z " + Pos.z(first.from()));
+    }
+
+    @Test
+    void withoutSwimmingItGoesRoundOrNotAtAll() {
+        TestWorld w = lake(5, 24);
+        PlanOptions o = PlanOptions.defaults().withBreak(false).withMovement(false, 3, true, true, false).withBudget(400_000, 5000).withoutSwimming();
+        assertEquals(PathResult.Status.NO_PATH, new Planner().plan(w, Pos.pack(0, 2, 0), Goals.block(30, 2, 0), o).status());
+        for (int x = 5; x <= 24; x++) {
+            w.set(x, 1, 20, '#');
+        }
+        PathResult round = new Planner().plan(w, Pos.pack(0, 2, -15), Goals.block(30, 2, -15), o);
+        assertEquals(PathResult.Status.FOUND, round.status());
+        assertEquals(0, swims(w, round));
+    }
+
+    @Test
+    void findsTheNearestBank() {
+        TestWorld w = lake(5, 124);
+        NavReader r = new NavReader(w);
+        assertEquals(Pos.pack(4, 2, 0), Boats.shore(r, Pos.pack(20, 1, 0), 112));
+        assertEquals(Pos.pack(4, 2, 0), Boats.shore(r, Pos.pack(20, 0, 0), 112), "from under water too");
+        assertEquals(Pos.pack(125, 2, 0), Boats.shore(r, Pos.pack(110, 1, 0), 112));
+        assertEquals(Long.MIN_VALUE, Boats.shore(r, Pos.pack(60, 1, 0), 30), "too far");
+        long bank = Pos.pack(0, 2, 0);
+        assertEquals(bank, Boats.shore(r, bank, 112), "on land already");
+        w.set(30, 0, 0, '#');
+        assertEquals(Pos.pack(30, 1, 0), Boats.shore(new NavReader(w), Pos.pack(40, 1, 0), 112), "shallow enough to stand in");
     }
 
     @Test

@@ -1,0 +1,152 @@
+# A death ends the job in every phase, and none starts while the player is dead (b5-ai-engine, CR-B5-AI-DEATH).
+# Read "jello:" (phase), "jello last:" (how the job ended) and "walk ... ->" (what start answered).
+#  1 a walk: ends with "You died". On the death screen a walk and a queued walk are refused: "Respawn first".
+#    After the respawn nothing runs by itself, and a walk starts.
+#  2 a paused walk, 3 an area job stopped for low health: end with "You died" too.
+#  4 respawning at once (immediate_respawn): a walk, then a paused walk, three times each.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-death.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule immediate_respawn false
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+log step 1 a walk
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine status
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 2500
+ai engine walk 70 150 30
+ai engine walk 70 150 30 queue
+frames 2
+capture death_01_refused
+sleep-real 1500
+ai engine status
+ai engine respawn
+sleep-real 3000
+ai engine status
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine status
+ai engine exec stop
+log step 2 a paused walk
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine exec pause
+ai engine status
+cmd /kill @s
+sleep-real 800
+ai engine status
+ai engine respawn
+sleep-real 3000
+ai engine status
+log step 3 stopped for low health
+cmd /tp @s 26 150 30 -90 20
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /fill 30 150 29 33 151 32 cobblestone
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+ai engine status
+cmd /kill @s
+sleep-real 800
+ai engine status
+ai engine respawn
+sleep-real 3000
+ai engine status
+cmd /fill 30 150 29 33 151 32 air
+log step 4 respawning at once
+cmd /gamerule immediate_respawn true
+cmd /tp @s 30 150 30
+sleep-real 1500
+log walking 1
+ai engine walk 70 150 30
+sleep-real 1500
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+log paused 1
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine exec pause
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+log walking 2
+ai engine walk 70 150 30
+sleep-real 1500
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+log paused 2
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine exec pause
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+log walking 3
+ai engine walk 70 150 30
+sleep-real 1500
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+log paused 3
+ai engine walk 70 150 30
+sleep-real 1500
+ai engine exec pause
+cmd /kill @s
+sleep-real 800
+ai engine status
+sleep-real 1500
+ai engine status
+ai engine exec stop
+log step end
+quit
