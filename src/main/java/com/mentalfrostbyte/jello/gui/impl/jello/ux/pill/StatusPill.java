@@ -48,7 +48,8 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  *   <li>the music mini player with live spectrum bars (click it, chat open, for Now Playing);</li>
  *   <li>short event popups from {@link #post} (module toggles and totem pops are posted by lane UX itself).</li>
  * </ul>
- * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs. Drawn on UI 6 ({@code HudCanvas},
+ * Hidden when idle and while the player list (Tab) shows; the HUD editor shows a preview. Size and content changes run
+ * on springs. Drawn on UI 6 ({@code HudCanvas},
  * window pixels), as the dark Jello 5 pill.
  */
 public final class StatusPill implements SigmaHudElement {
@@ -383,7 +384,7 @@ public final class StatusPill implements SigmaHudElement {
         float a = Math.max(0, Math.min(1, this.visible.get()));
         float w = this.width.get();
         float h = this.height.get();
-        if (a < 0.01F) {
+        if (a < 0.01F || HudState.isPlayerListShown()) {
             this.drawX = -1;
             return;
         }
