@@ -25,7 +25,8 @@ import static com.mentalfrostbyte.jello.atlas.ui.AiAtlas.t;
 /**
  * Jello AI's Farm panel on the Atlas (board f06), opened from Farm setup: a drag on the map picks the farm's corners
  * (Shift-drag adds to it), the side counts what is in the box and has the options that matter there, and the job goes
- * into the queue or starts. Esc goes back to Farm setup with "Around me".
+ * into the queue or starts. Esc goes back to Farm setup with "Around me". The map's right-click menu opens it too
+ * ("Farm an area here…", {@link #at}), with every crop; Esc then goes back to the map, as in the Area panel.
  */
 final class AiFarmView extends View {
     /** How much of a farm's height is above and below the ground the map shows. */
@@ -40,7 +41,7 @@ final class AiFarmView extends View {
     private int x2;
     private int z2;
     private final JobSpec.Farm from;
-    private final Consumer<JobSpec.Farm> back;
+    private final @Nullable Consumer<JobSpec.Farm> back;
     private boolean store;
     private boolean boneMeal;
     private boolean keep;
@@ -53,8 +54,14 @@ final class AiFarmView extends View {
     private int ripe;
     private int kinds;
 
-    /** {@code back} hears the job as it is when Esc leaves, and opens Farm setup on it. */
-    AiFarmView(AtlasScreen screen, JobSpec.Farm from, Consumer<JobSpec.Farm> back) {
+    /** The panel for the map's right-click menu: the Area panel's 16 blocks around the spot, and Farm setup's own defaults. */
+    static AiFarmView at(AtlasScreen screen, BlockPos spot) {
+        return new AiFarmView(screen, new JobSpec.Farm(spot.offset(-8, 0, -8), spot.offset(7, 0, 7), List.of(), true, null, false, false, ""),
+                null);
+    }
+
+    /** {@code back} hears the job as it is when Esc leaves, and opens Farm setup on it; null when it wasn't opened there. */
+    AiFarmView(AtlasScreen screen, JobSpec.Farm from, @Nullable Consumer<JobSpec.Farm> back) {
         super(screen);
         this.from = from;
         this.back = back;
@@ -170,6 +177,11 @@ final class AiFarmView extends View {
 
     /** Back in Farm setup: the crops and options as they are now, around the player. */
     private void back() {
+        if (this.back == null) {
+            AiAtlas.leave(this.screen);
+            return;
+        }
+
         BlockPos me = Minecraft.getInstance().player == null ? this.from.corner1() : Minecraft.getInstance().player.blockPosition();
         int r = AiFarmWords.radius(this.from);
         this.back.accept(JobSpec.Farm.around(me, r > 0 ? r : AiGrammar.FARM_RADIUS, this.from.crops(), this.store, this.from.chest(),
@@ -194,8 +206,9 @@ final class AiFarmView extends View {
         float room = w - 38;
         p.mid(t("ai.farming.title", "Farm"), x + 19, y + 26, 17, Style.ink(), Paint.Weight.LIGHT);
         float at = y + 47;
-        for (String line : AiAtlas.wrap(p, t("ai.farming.atlas_help", "Drag on the map for the corners. Crops and options are as in Farm setup."),
-                11, Paint.Weight.LIGHT, room)) {
+        String help = this.back == null ? t("ai.farming.atlas_help_here", "Drag on the map for the corners. Jello farms every crop in the box.")
+                : t("ai.farming.atlas_help", "Drag on the map for the corners. Crops and options are as in Farm setup.");
+        for (String line : AiAtlas.wrap(p, help, 11, Paint.Weight.LIGHT, room)) {
             p.mid(line, x + 19, at, 11, Style.ink2(), Paint.Weight.LIGHT);
             at += 13;
         }
@@ -270,8 +283,11 @@ final class AiFarmView extends View {
 
         kit.tinted(p, "ai-farm-start", below ? x + 19 : x + 26 + qw, at, bw, 28, "play", start, big ? Style.wash(0.07F) : Style.accent(),
                 big ? Style.ink3() : Style.onAccent(), big ? () -> { } : () -> this.send(false));
-        at += 59;
+        if (this.back == null) {
+            return; // Esc goes back to the map, as the hint over it says
+        }
 
+        at += 59;
         float nx = x + 25;
         p.ring(nx, at, 4.2F, 1.2F, Style.ink3());
         for (int i = 0; i < 4; i++) {

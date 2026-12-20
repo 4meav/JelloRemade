@@ -105,7 +105,7 @@ public final class AiHudWords {
             case SAFETY_STOP -> t("ai.phase.paused", "Paused");
             case GUIDING -> t("ai.card.guide", "Guide");
             default -> {
-                String note = engineNote(s);
+                String note = note(s, now);
                 yield note != null ? note : AiWords.phase(s);
             }
         };
@@ -130,9 +130,9 @@ public final class AiHudWords {
     }
 
     /**
-     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob") or it sits in a boat
-     * ("Crossing by boat"), or null. The card shows it instead of "Mining" or "Walking". The engine's other messages (how long a plan took, a farm's steps) aren't why a
-     * job waits, or the card has its own words for them.
+     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob"), it sits in a boat
+     * ("Crossing by boat") or a boat failed it, or null. The card shows it instead of "Mining" or "Walking". The engine's
+     * other messages (how long a plan took, a farm's steps) aren't why a job waits, or the card has its own words for them.
      */
     static @Nullable String engineNote(AiStatus s) {
         String said = s.message();
@@ -143,7 +143,8 @@ public final class AiHudWords {
         // the engine's own texts; a mob's name stands at the line break
         for (String text : new String[]{t("ai.fight.fighting", "Fighting: {0}", "\n"), t("ai.safety.away", "Getting away: {0}", "\n"),
                 t("ai.trip.aroundMob", "Going around a mob"), t("ai.safety.lowHealthAway", "Low health: getting away first"),
-                t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat")}) {
+                t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat"),
+                noBoat()}) {
             int name = text.indexOf('\n');
             if (name < 0 ? said.equals(text) : said.startsWith(text.substring(0, name)) && said.endsWith(text.substring(name + 1))) {
                 return said;
@@ -151,6 +152,37 @@ public final class AiHudWords {
         }
 
         return null;
+    }
+
+    /** How long the card says that the boat failed. */
+    private static final long HELD_MS = 5_000L;
+    private static @Nullable String held;
+    private static long heldJob;
+    private static long heldAt;
+
+    private static String noBoat() {
+        return t("ai.trip.noBoat", "The boat didn't work, swimming instead");
+    }
+
+    /**
+     * {@link #engineNote} for the card. The engine says that a boat failed only until the new plan is ready, a moment
+     * later, so the card keeps that one for {@link #HELD_MS}, unless it has something newer to say.
+     */
+    static @Nullable String note(AiStatus s, long now) {
+        String said = engineNote(s);
+        if (said != null) {
+            held = said.equals(noBoat()) ? said : null;
+            heldJob = s.jobId();
+            heldAt = now;
+            return said;
+        }
+
+        boolean on = s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PLANNING;
+        if (!on || heldJob != s.jobId() || now - heldAt >= HELD_MS) {
+            held = null;
+        }
+
+        return held;
     }
 
     /** Walking jobs: the ones "Can’t reach" and "Guiding to" read right for. */

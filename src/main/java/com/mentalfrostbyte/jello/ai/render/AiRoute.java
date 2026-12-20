@@ -30,12 +30,14 @@ public final class AiRoute {
         BREAK,
         /** Swimming (amber). */
         SWIM,
+        /** By boat (amber, as the other way over water). */
+        BOAT,
         /** A ladder, vine or scaffolding (violet). */
         CLIMB,
         /** A long way up on foot (violet). */
         HILL;
 
-        /** Work on the way (bridge, break, swim, climb): what the world's job signs and the map's diamonds show. */
+        /** Work on the way (bridge, break, swim, boat, climb): what the world's job signs and the map's diamonds show. */
         public boolean work() {
             return this != HILL;
         }
@@ -46,7 +48,7 @@ public final class AiRoute {
      *
      * @param node   the path node it starts at
      * @param end    the node it ends at
-     * @param size   its blocks: placed, broken, swum or climbed
+     * @param size   its blocks: placed, broken, swum, rowed or climbed
      * @param number 1-based, in route order
      */
     public record Move(Kind kind, int node, int end, int size, int number) {
@@ -55,6 +57,7 @@ public final class AiRoute {
                 case BRIDGE -> AiIcon.BRIDGE;
                 case BREAK -> AiIcon.BREAK;
                 case SWIM -> AiIcon.SWIM;
+                case BOAT -> AiIcon.BOAT;
                 case CLIMB -> AiIcon.CLIMB;
                 case HILL -> AiIcon.LEDGE;
             };
@@ -71,6 +74,7 @@ public final class AiRoute {
                 case BRIDGE -> t("ai.move.bridge", "Bridge · {0} blocks", this.size);
                 case BREAK -> this.size == 1 ? t("ai.move.break_one", "Break a block") : t("ai.move.break", "Break {0} blocks", this.size);
                 case SWIM -> t("ai.move.swim", "Swim {0}", com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size));
+                case BOAT -> t("ai.move.boat", "Boat · {0}", com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size));
                 case CLIMB -> t("ai.move.climb", "Climb {0} blocks", this.size);
                 case HILL -> t("ai.move.hill", "Up the hill");
             };
@@ -82,6 +86,7 @@ public final class AiRoute {
                 case BRIDGE -> t("ai.move.bridge_name", "Bridge");
                 case BREAK -> t("ai.move.break_name", "Break");
                 case SWIM -> t("ai.move.swim_name", "Swim");
+                case BOAT -> t("ai.move.boat_name", "Boat");
                 case CLIMB -> t("ai.move.climb_name", "Climb");
                 case HILL -> t("ai.move.hill", "Up the hill");
             };
@@ -91,7 +96,7 @@ public final class AiRoute {
         public String sizeWords() {
             return switch (this.kind) {
                 case BRIDGE, BREAK -> t("ai.move.blocks", "{0} blocks", this.size);
-                case SWIM -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size);
+                case SWIM, BOAT -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size);
                 case CLIMB, HILL -> t("ai.move.up", "{0} blocks up", this.size);
             };
         }
@@ -107,7 +112,7 @@ public final class AiRoute {
         return switch (kind) {
             case BRIDGE -> MINT;
             case BREAK -> CORAL;
-            case SWIM -> AMBER;
+            case SWIM, BOAT -> AMBER;
             case CLIMB, HILL -> VIOLET;
         };
     }
@@ -386,8 +391,10 @@ public final class AiRoute {
                     case PLACE -> out.add(new Move(Kind.BRIDGE, from, to, Math.max(1, near(view.toPlace(), from, to)), 0));
                     case DIG -> out.add(new Move(Kind.BREAK, from, to, Math.max(1, near(view.toBreak(), from, to)), 0));
                     case SWIM -> out.add(new Move(Kind.SWIM, from, to, (int) Math.round(this.along[to] - this.along[from]), 0));
+                    case BOAT -> out.add(new Move(Kind.BOAT, from, to, (int) Math.round(this.along[to] - this.along[from]), 0));
                     case CLIMB -> out.add(new Move(Kind.CLIMB, from, to, (int) Math.abs(this.y[to] - this.y[from]), 0));
-                    default -> {
+                    case WALK, JUMP, FALL, DOOR -> {
+                        // on foot: no move of its own. Named, so a new way to move can't be dropped here unseen
                     }
                 }
             }

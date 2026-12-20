@@ -367,21 +367,28 @@ public final class AiDevHarness {
         return fake;
     }
 
-    /** What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans. */
+    /**
+     * What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans;
+     * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed.
+     */
     private static void mob(Minecraft mc, String what, boolean planning) {
         AiFakeEngine f = engine0(mc);
         AiStatus s = f.status;
-        String name = (what.equals("long") ? net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN : net.minecraft.world.entity.EntityTypes.HUSK)
+        String name = (what.equals("long") || what.equals("keep") ? net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN : net.minecraft.world.entity.EntityTypes.HUSK)
                 .getDescription().getString();
         String said = switch (what) {
             case "around" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.aroundMob", "Going around a mob");
             case "away", "long" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.away", "Getting away: {0}", name);
             case "low" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.lowHealthAway", "Low health: getting away first");
+            case "keep" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}", name);
+            case "noboat" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead");
             default -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.fight.fighting", "Fighting: {0}", name);
         };
-        f.status = new AiStatus(planning ? AiStatus.Phase.PLANNING : s.phase(), s.jobId(), s.job(), s.engine(), s.stepKind(), s.step(), s.steps(),
-                s.etaTicks(), s.distanceLeft(), s.toBreak(), s.toPlace(), s.startedAtMs(), said, s.mining(), s.supplies(), s.safetyStop(),
-                s.stuck(), s.finished(), s.againstRules(), s.choices(), s.farming());
+        boolean keep = what.equals("keep");
+        f.status = new AiStatus(keep ? AiStatus.Phase.SAFETY_STOP : planning ? AiStatus.Phase.PLANNING : s.phase(), s.jobId(), s.job(), s.engine(),
+                s.stepKind(), s.step(), s.steps(), s.etaTicks(), s.distanceLeft(), s.toBreak(), s.toPlace(), s.startedAtMs(), said, s.mining(),
+                s.supplies(), keep ? new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.LOW_HEALTH, null, said) : s.safetyStop(),
+                s.stuck(), s.finished(), s.againstRules(), keep ? List.of(AiChoice.RESUME, AiChoice.GO_HOME, AiChoice.STOP) : s.choices(), s.farming());
     }
 
     private static void fake(Minecraft mc, String state) {

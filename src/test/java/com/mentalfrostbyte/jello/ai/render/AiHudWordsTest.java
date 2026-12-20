@@ -111,6 +111,24 @@ class AiHudWordsTest {
                 Permission.ALLOWED, NOW).status());
     }
 
+    /** The engine says it only until the new plan is there, too short to read. */
+    @Test
+    void aBoatThatFailedStaysOnTheCardForAFewSeconds() {
+        String failed = "The boat didn't work, swimming instead";
+        assertEquals(failed, AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW));
+        AiStatus planned = saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Planned 41 m in 0.02 s");
+        assertEquals(failed, AiHudWords.note(planned, NOW + 2_000L));
+        assertNull(AiHudWords.note(planned, NOW + 5_000L));
+
+        // a pause or something newer to say ends it
+        AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
+        assertNull(AiHudWords.note(saying(AiStatus.Phase.PAUSED, VILLAGE, null, null), NOW + 500L));
+        assertNull(AiHudWords.note(planned, NOW + 1_000L));
+        AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
+        assertEquals("Going around a mob", AiHudWords.note(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Going around a mob"), NOW + 1_000L));
+        assertNull(AiHudWords.note(planned, NOW + 2_000L));
+    }
+
     @Test
     void otherMessagesAndAPausedJobKeepTheStatusWord() {
         for (String said : List.of("Planned 412 m in 0.3 s", "Waiting for crops to grow", "Dropping junk", "Eating")) {

@@ -76,17 +76,29 @@ public final class AiHudCard {
         };
     }
 
-    /** The line under the title. A farm's takes a second row when it is too long for one, as in longer languages. */
+    /** The line under the title; a long one (a mob's name in it, a longer language) takes a second row. */
     private static List<String> sub(AiHudWords.Card c) {
-        int inner = W - PAD_X * 2;
-        if (!c.farmBlock() || HudUx.width(SMALL, c.sub()) <= inner) {
-            return List.of(c.sub());
+        return rows(SMALL, c.sub(), W - PAD_X * 2, 2);
+    }
+
+    /**
+     * {@code text} as one row, or as up to {@code most} when it is longer than {@code room}; only what is left after those
+     * is cut where it is drawn. A dot between two parts isn't kept at a row's end or start.
+     */
+    static List<String> rows(HudUx.Font font, String text, int room, int most) {
+        if (HudUx.width(font, text) <= room) {
+            return List.of(text);
         }
 
-        List<String> lines = AiToasts.wrap(SMALL, c.sub(), inner);
-        String first = lines.getFirst();
-        String rest = String.join(" ", lines.subList(1, lines.size()));
-        return List.of(first.endsWith(" ·") ? first.substring(0, first.length() - 2) : first, rest.startsWith("· ") ? rest.substring(2) : rest);
+        List<String> lines = AiToasts.wrap(font, text, room);
+        List<String> out = new ArrayList<>(most);
+        for (int i = 0; i < lines.size() && i < most; i++) {
+            String row = i == most - 1 ? String.join(" ", lines.subList(i, lines.size())) : lines.get(i);
+            row = i > 0 && row.startsWith("· ") ? row.substring(2) : row;
+            out.add(row.endsWith(" ·") ? row.substring(0, row.length() - 2) : row);
+        }
+
+        return out;
     }
 
     public static int height(AiHudWords.Card c) {
@@ -95,7 +107,7 @@ public final class AiHudCard {
         }
 
         int small = HudUx.height(SMALL);
-        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
+        int h = PAD_Y + headerHeight(c.status()) + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
         if (c.fraction() >= 0) {
             h += 12 + 3;
         }
@@ -127,17 +139,38 @@ public final class AiHudCard {
         }
     }
 
-    /** The top row: the dot, "Jello AI" and the status at the right. A status too long to stand beside the name takes the row. */
+    /** The room a status has when it takes the top row: all but the dot's. */
+    private static final int STATUS_ROOM = W - PAD_X * 2 - 16;
+
+    /** How high {@link #header} is with this status: one row, or two for one longer than the row. */
+    static int headerHeight(String status) {
+        return HudUx.height(SMALL) * rows(SMALL, status, STATUS_ROOM, 2).size();
+    }
+
+    /**
+     * The top row: the dot, "Jello AI" and the status at the right. A status too long to stand beside the name takes the
+     * row, and one longer than that a second row.
+     */
     static void header(float y, int dot, String status, int ink) {
-        HudUx.circle(PAD_X + 4.0F, y + HudUx.height(SMALL) / 2.0F, 4.0F, dot);
+        int small = HudUx.height(SMALL);
+        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, dot);
+        List<String> rows = rows(SMALL, status, STATUS_ROOM, 2);
+        if (rows.size() > 1) {
+            for (String row : rows) {
+                HudUx.textFit(SMALL, PAD_X + 16.0F, y, row, STATUS_ROOM, ink);
+                y += small;
+            }
+
+            return;
+        }
+
         String name = t("ai.card.name", "Jello AI");
-        int room = W - PAD_X * 2 - 16;
         int w = HudUx.width(SMALL, status);
-        if (HudUx.width(SMALL, name) + 12 + w <= room) {
+        if (HudUx.width(SMALL, name) + 12 + w <= STATUS_ROOM) {
             HudUx.text(SMALL, PAD_X + 16.0F, y, name, HudLook.alpha(0xFFFFFF, 0.75F));
         }
 
-        HudUx.textFit(SMALL, W - PAD_X - Math.min(w, room), y, status, room, ink);
+        HudUx.text(SMALL, W - PAD_X - w, y, status, ink);
     }
 
     /** Draws the card at the origin; call inside {@link HudUx#frame}. */
@@ -158,7 +191,7 @@ public final class AiHudCard {
 
         float y = PAD_Y;
         header(y, color, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
-        y += small + 6;
+        y += headerHeight(card.status()) + 6;
         HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
         y += HudUx.height(TITLE) + 2;
         for (String line : sub(card)) {

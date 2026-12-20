@@ -317,6 +317,10 @@ final class AiGoToView extends View {
             AiAtlas.leave(this.screen);
             AiAtlas.open(this.screen, new AiAreaView(this.screen, pos));
         }));
+        items.add(new Item("sprout", t("ai.atlas.farm_area", "Farm an area here…"), null, false, false, () -> {
+            AiAtlas.leave(this.screen);
+            AiAtlas.open(this.screen, AiFarmView.at(this.screen, pos));
+        }));
         // the Atlas's own entries stay, after Jello AI's
         RouteSession route = this.screen.atlas.route();
         items.add(new Item("route", route.isEmpty() ? t("atlas.menu.routeHere", "Route here") : t("atlas.menu.addStopHere", "Add stop here"), null, false, false, this.leaving(() ->

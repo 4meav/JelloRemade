@@ -151,7 +151,7 @@ public final class AiRouteCard {
             lock = join(walk.server() != null ? walk.server() : "", t("ai.guide.only", "guide only"), t("ai.card.legit", "Jello Legit"));
         }
 
-        String note = AiHudWords.engineNote(s);
+        String note = AiHudWords.note(s, now);
         return switch (s.phase()) {
             case PLANNING -> {
                 double straight = job instanceof JobSpec.GoTo g && mc.player != null ? Math.sqrt(mc.player.blockPosition().distSqr(g.pos())) : -1;
@@ -213,6 +213,7 @@ public final class AiRouteCard {
                         case BRIDGE -> t("ai.card.bridging_sub", "Placing the bridge · mint blocks show where");
                         case BREAK -> t("ai.card.breaking_sub", "Breaking the way through · coral blocks show where");
                         case SWIM -> t("ai.card.swimming_sub", "Swimming across");
+                        case BOAT -> t("ai.trip.boat", "Crossing by boat");
                         case CLIMB -> t("ai.card.climbing_sub", "Climbing {0} blocks", doing.size());
                         default -> t("ai.card.hill_sub", "Up the hill · {0} blocks up", doing.size());
                     };
@@ -220,6 +221,7 @@ public final class AiRouteCard {
                         case BRIDGE -> t("ai.card.bridging", "Bridging");
                         case BREAK -> t("ai.card.breaking", "Breaking");
                         case SWIM -> t("ai.card.swimming", "Swimming");
+                        case BOAT -> t("ai.card.boating", "By boat");
                         default -> t("ai.card.climbing", "Climbing");
                     };
                 } else if (!far && route != null) {
@@ -246,7 +248,7 @@ public final class AiRouteCard {
                     line = t("ai.card.paused_line", "Paused · {0} to go on", AiKeysText.pause());
                 } else if (guide) {
                     line = t("ai.card.guide_line", "You walk · the line shows the way");
-                } else if (doing != null) {
+                } else if (doing != null && (doing.kind() != AiRoute.Kind.BOAT || note == null)) {
                     line = doing.kind() == AiRoute.Kind.BRIDGE ? t("ai.card.placing_line", "Placing {0} blocks · {1}", doing.size(), big)
                             : doing.kind() == AiRoute.Kind.BREAK ? t("ai.card.breaking_line", "Breaking {0} blocks · {1}", doing.size(), big)
                             : sub;
@@ -259,7 +261,8 @@ public final class AiRouteCard {
                         }
                     }
 
-                    AiRoute.Move say = nextJob != null ? nextJob : next;
+                    // in the boat the top row says so: the line is for what comes after it
+                    AiRoute.Move say = nextJob != null || doing != null ? nextJob : next;
                     line = say != null && route != null ? t("ai.card.next", "Next: {0} in {1}", AiWords.lowerFirst(say.words()),
                             AiWords.distance(route.distanceTo(index, say))) : "";
                 }
@@ -292,7 +295,7 @@ public final class AiRouteCard {
                 if (safety) {
                     AiStatus.SafetyStop stop = s.safetyStop();
                     big = stop != null ? AiWords.safetyTitle(stop.reason()) : t("ai.phase.safety", "Safety stop");
-                    sub = stop != null && stop.detail() != null ? AiWords.lowerFirst(stop.detail()) : "";
+                    sub = stop != null && stop.detail() != null ? AiWords.lowerFirst(past(big, stop.detail())) : "";
                 } else {
                     AiStatus.Stuck stuck = s.stuck();
                     String why = stuck != null ? AiHudWords.firstClause(stuck.reason()) : "";
@@ -369,6 +372,12 @@ public final class AiRouteCard {
         return String.join(", ", names.subList(0, names.size() - 1)) + " " + t("ai.card.or", "or") + " " + names.getLast();
     }
 
+    /** "keeping away: Husk" under the big words "Low health": a detail that begins with them, without them. */
+    static String past(String title, String detail) {
+        String start = title + ", ";
+        return detail.length() > start.length() && detail.startsWith(start) ? detail.substring(start.length()) : detail;
+    }
+
     private static String upperFirst(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
@@ -397,10 +406,38 @@ public final class AiRouteCard {
 
     // ------------------------------------------------------------------------------------------------ size
 
+    /** Room for the band's big words, beside the glyph and the status. */
+    private static int bigRoom(Model m) {
+        return W - PAD_X - 64 - 16 - HudUx.width(NOTE, m.status());
+    }
+
+    private static HudUx.Font bigFont(Model m) {
+        return HudUx.width(BIG, m.big()) <= bigRoom(m) ? BIG : TITLE;
+    }
+
+    private static List<String> bigRows(Model m) {
+        return AiHudCard.rows(bigFont(m), m.big(), bigRoom(m), 2);
+    }
+
+    /** The band's second line, in two rows when it is too long for one (what the engine says about a mob, a boat or a stop). */
+    private static List<String> subRows(Model m) {
+        return AiHudCard.rows(SMALL, m.sub(), W - PAD_X - 64 - 14, 2);
+    }
+
+    /** The band's words alone. */
+    private static int bandWords(Model m) {
+        return HudUx.height(bigFont(m)) * bigRows(m).size() + HudUx.height(SMALL) * subRows(m).size();
+    }
+
+    /** The band's height: {@link #BAND}, more when its words take more rows than it has room for. */
+    private static int band(Model m) {
+        return Math.max(BAND, bandWords(m) + 20);
+    }
+
     static int height(Model m) {
         int small = HudUx.height(SMALL);
         if (!m.ribbon()) {
-            int h = BAND + 12 + small + 6 + m.rows().size() * ROW;
+            int h = band(m) + 12 + small + 6 + m.rows().size() * ROW;
             if (!m.lock().isEmpty()) {
                 h += 24;
             }
@@ -408,8 +445,8 @@ public final class AiRouteCard {
             return h + (m.keys().isEmpty() ? 4 : 8 + 22) + 14;
         }
 
-        int h = 14 + small + 6 + HudUx.height(TITLE) + 10 + SPARK_H + 10;
-        h += lines(m.line()) * (small + 2);
+        int h = 14 + AiHudCard.headerHeight(m.status()) + 6 + HudUx.height(TITLE) * titleRows(m).size() + 10 + SPARK_H + 10;
+        h += lineRows(m).size() * (small + 2);
         if (!m.lock().isEmpty()) {
             h += 6 + HudUx.height(NOTE);
         }
@@ -417,9 +454,14 @@ public final class AiRouteCard {
         return h + (m.keys().isEmpty() ? 4 : 12 + 22) + 14;
     }
 
-    /** Lines the Ribbon card's line wraps to: one, or two when long. */
-    private static int lines(String line) {
-        return line.isEmpty() ? 0 : HudUx.width(SMALL, line) > W - PAD_X * 2 ? 2 : 1;
+    /** The Ribbon card's title: two rows when long, as a reason it is stuck can be. */
+    private static List<String> titleRows(Model m) {
+        return AiHudCard.rows(TITLE, m.title(), W - PAD_X * 2, 2);
+    }
+
+    /** The Ribbon card's line: up to three rows (why it stopped, then the choices). */
+    private static List<String> lineRows(Model m) {
+        return m.line().isEmpty() ? List.of() : AiHudCard.rows(SMALL, m.line(), W - PAD_X * 2, 3);
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
@@ -441,12 +483,13 @@ public final class AiRouteCard {
 
     private static void waymarks(Ui6Canvas c, Model m) {
         int small = HudUx.height(SMALL);
+        int band = band(m);
         if (m.band() != 0) {
-            c.rect(0.0F, 0.0F, W, BAND, m.band());
+            c.rect(0.0F, 0.0F, W, band, m.band());
         }
 
         float gx = PAD_X + 24.0F;
-        float gy = BAND / 2.0F;
+        float gy = band / 2.0F;
         if (m.spinner()) {
             float turn = (System.currentTimeMillis() % 1200L) / 1200.0F * 360.0F;
             c.ring(gx, gy, 17.0F, 3.0F, HudLook.alpha(0xFFFFFF, 0.2F));
@@ -460,15 +503,19 @@ public final class AiRouteCard {
         float tx = PAD_X + 64.0F;
         int statusW = HudUx.width(NOTE, m.status());
         HudUx.text(NOTE, W - 14.0F - statusW, 12.0F, m.status(), m.statusInk());
-        float inner = W - tx - 16.0F - statusW;
-        HudUx.Font bigFont = HudUx.width(BIG, m.big()) <= inner ? BIG : TITLE;
-        float subH = HudUx.height(SMALL);
-        float block = HudUx.height(bigFont) + subH;
-        float by = (BAND - block) / 2.0F - 2.0F;
-        HudUx.textFit(bigFont, tx, by, m.big(), (int) inner, WHITE);
-        HudUx.textFit(SMALL, tx, by + HudUx.height(bigFont), m.sub(), (int) (W - tx - 14.0F), HudLook.alpha(0xFFFFFF, 0.9F));
+        HudUx.Font bigFont = bigFont(m);
+        float by = (band - bandWords(m)) / 2.0F - 2.0F;
+        for (String row : bigRows(m)) {
+            HudUx.textFit(bigFont, tx, by, row, bigRoom(m), WHITE);
+            by += HudUx.height(bigFont);
+        }
 
-        float y = BAND + 12.0F;
+        for (String row : subRows(m)) {
+            HudUx.textFit(SMALL, tx, by, row, (int) (W - tx - 14.0F), HudLook.alpha(0xFFFFFF, 0.9F));
+            by += small;
+        }
+
+        float y = band + 12.0F;
         HudUx.textFit(SMALL, PAD_X, y, m.head(), W - PAD_X * 2, HudLook.alpha(0xFFFFFF, 0.6F));
         y += small + 6;
         int ink = HudLook.alpha(0xFFFFFF, 0.9F);
@@ -498,9 +545,13 @@ public final class AiRouteCard {
         int small = HudUx.height(SMALL);
         float y = 14.0F;
         AiHudCard.header(y, m.tone(), m.status(), m.statusInk());
-        y += small + 6;
-        HudUx.textFit(TITLE, PAD_X, y, m.title(), W - PAD_X * 2, WHITE);
-        y += HudUx.height(TITLE) + 10;
+        y += AiHudCard.headerHeight(m.status()) + 6;
+        for (String row : titleRows(m)) {
+            HudUx.textFit(TITLE, PAD_X, y, row, W - PAD_X * 2, WHITE);
+            y += HudUx.height(TITLE);
+        }
+
+        y += 10;
         c.rect(PAD_X, y, SPARK_W, SPARK_H, HudLook.alpha(0xFFFFFF, 0.07F));
         spark(c, m, PAD_X, y);
         float rx = PAD_X + SPARK_W + 16.0F;
@@ -508,16 +559,8 @@ public final class AiRouteCard {
         HudUx.textFit(SMALL, rx, y + 8.0F + HudUx.height(TITLE), m.sub(), (int) (W - rx - PAD_X), HudLook.alpha(0xFFFFFF, 0.7F));
         y += SPARK_H + 10;
         int ink = HudLook.alpha(0xFFFFFF, 0.85F);
-        if (lines(m.line()) == 2) {
-            List<String> wrapped = c.wrap(com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook.light(), m.line(), 14.0F, W - PAD_X * 2, 2);
-            for (String part : wrapped) {
-                HudUx.textFit(SMALL, PAD_X, y, part, W - PAD_X * 2, ink);
-                y += small + 2;
-            }
-
-            y += (2 - wrapped.size()) * (small + 2);
-        } else if (!m.line().isEmpty()) {
-            HudUx.textFit(SMALL, PAD_X, y, m.line(), W - PAD_X * 2, ink);
+        for (String row : lineRows(m)) {
+            HudUx.textFit(SMALL, PAD_X, y, row, W - PAD_X * 2, ink);
             y += small + 2;
         }
 

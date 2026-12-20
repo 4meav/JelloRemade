@@ -42,6 +42,36 @@ capture boat_card_ribbon
 sleep-job 40000
 ai engine status
 ai look waymarks
+# the crossing as a step of the route: its sign in the world and the card's rows before it, then the map of it
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture boat_step_waymarks
+ai engine exec stop
+sleep-real 2500
+ai look ribbon
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture boat_step_ribbon
+sleep-real 7000
+# the boat is gone in the middle of the lake: the card says so for a few seconds, and the walk goes on swimming
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+sleep-real 1200
+ai engine status
+frames 2
+capture boat_gone_ribbon
+sleep-real 6500
+ai engine status
+frames 2
+capture boat_gone_after
+ai engine exec stop
+ai look waymarks
 # the settings rows last: an open screen would cover the cards
 ai fake idle
 ai open settings 2

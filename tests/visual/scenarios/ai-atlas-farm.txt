@@ -1,0 +1,71 @@
+# "Farm an area here…" in the Atlas's right-click menu (beta 5): the menu, the Farm panel it opens on that spot, Esc back
+# to the map, and the Area panel beside it. A small farm stands where the click lands.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-atlas-farm.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+cmd /fill 112 90 -36 127 90 -21 farmland[moisture=7]
+cmd /fill 112 91 -36 127 91 -29 wheat[age=7]
+cmd /fill 112 91 -28 127 91 -21 carrots[age=7]
+cmd /fill 112 92 -36 127 99 -21 air
+cmd /setblock 128 91 -28 chest
+cmd /tp @s 120.5 92 -18.5
+cmd /gamemode survival
+cmd /effect give @s resistance 600 255 true
+sleep-real 5000
+ai places
+ai real
+atlas open
+sleep-real 3000
+atlas center 120 -28
+atlas zoom 4
+frames 20
+mouse cx+130 cy-20
+frames 4
+ui6 click right
+frames 30
+capture farm_menu_j6
+# the menu's sixth row
+mouse cx+223 cy+232
+frames 10
+capture farm_menu_hover_j6
+ui6 click
+frames 40
+capture farm_panel_j6
+# Esc: back to the map, not to Farm setup
+ui6 key 41
+frames 20
+capture farm_esc_j6
+ui6 style 5
+frames 10
+mouse cx+130 cy-20
+frames 4
+ui6 click right
+frames 30
+capture farm_menu_j5
+# the fifth row, for the panel beside it
+mouse cx+223 cy+196
+frames 10
+ui6 click
+frames 30
+capture mine_panel_j5
+ui6 key 41
+ui6 style 6
+frames 10
+# where the server's rules ask first, starting asks, as it does for mining
+ai fake ask
+mouse cx+130 cy-20
+frames 4
+ui6 click right
+frames 30
+mouse cx+223 cy+232
+frames 10
+ui6 click
+frames 40
+capture farm_panel_ask
+quit

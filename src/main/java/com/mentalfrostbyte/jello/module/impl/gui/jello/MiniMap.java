@@ -179,6 +179,12 @@ public class MiniMap extends Module {
         return System.currentTimeMillis() - this.slotAt < 250L ? this.slot : null;
     }
 
+    /** What MiniMap 2 covers this frame {x, y, width, height}, Sigma units: the map and its coordinates pill; or null. */
+    public int[] hudArea() {
+        int[] at = this.hudSlot();
+        return at == null ? null : new int[]{at[0], at[1], SIZE, SIZE + (this.coordinates.getCurrentValue() ? COORDS_H + 3 : 3)};
+    }
+
     /** The map's side in Sigma units, as in 1.16. */
     public int hudSize() {
         return SIZE;

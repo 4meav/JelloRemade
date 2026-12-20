@@ -41,6 +41,13 @@ class AiRouteCardTest {
     }
 
     @Test
+    void aStopDoesNotSayItsTitleTwice() {
+        assertEquals("keeping away: Husk", AiRouteCard.past("Low health", "Low health, keeping away: Husk"));
+        assertEquals("Lava in the next block", AiRouteCard.past("Lava ahead", "Lava in the next block"));
+        assertEquals("Low health", AiRouteCard.past("Low health", "Low health"));
+    }
+
+    @Test
     void waitingForALandingSaysSoWithNoTimer() {
         AiStatus s = planning("Waiting for the landing");
         assertEquals("Waiting for the landing", AiRouteCard.planningWords(s));
