@@ -1,0 +1,870 @@
+# The Atlas's seed map in every language (lane b5-l-i18n): Layers, setting the seed, checking, the panel, the map's key and names, the
+# coordinates over predicted land, the version list, a version that can't be worked out, a wrong seed, the Nether and the End, and
+# the Jello 5 look. Cut texts are logged. The other states are in b5-i18n-seed-states.txt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-seed.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 9000
+cmd /tp @s 260 140 -7.5
+sleep-real 9000
+cmd /execute in minecraft:the_nether run tp @s 0 100 0
+sleep-real 12000
+cmd /execute in minecraft:overworld run tp @s 6.5 90 -7.5 135 8
+sleep-real 5000
+language cuts start
+atlas open layers
+run 1500
+atlas wait
+language en
+run 450
+frames 3
+capture en-layers-off
+language cuts en-layers-off
+language de
+run 450
+frames 3
+capture de-layers-off
+language cuts de-layers-off
+language es
+run 450
+frames 3
+capture es-layers-off
+language cuts es-layers-off
+language fr
+run 450
+frames 3
+capture fr-layers-off
+language cuts fr-layers-off
+language pt-BR
+run 450
+frames 3
+capture pt-BR-layers-off
+language cuts pt-BR-layers-off
+language pl
+run 450
+frames 3
+capture pl-layers-off
+language cuts pl-layers-off
+language ru
+run 450
+frames 3
+capture ru-layers-off
+language cuts ru-layers-off
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-layers-off
+language cuts zh-Hans-layers-off
+language ja
+run 450
+frames 3
+capture ja-layers-off
+language cuts ja-layers-off
+atlas seed server 26.4.1
+atlas board seed
+run 1000
+language en
+run 450
+frames 3
+capture en-setup
+language cuts en-setup
+language de
+run 450
+frames 3
+capture de-setup
+language cuts de-setup
+language es
+run 450
+frames 3
+capture es-setup
+language cuts es-setup
+language fr
+run 450
+frames 3
+capture fr-setup
+language cuts fr-setup
+language pt-BR
+run 450
+frames 3
+capture pt-BR-setup
+language cuts pt-BR-setup
+language pl
+run 450
+frames 3
+capture pl-setup
+language cuts pl-setup
+language ru
+run 450
+frames 3
+capture ru-setup
+language cuts ru-setup
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-setup
+language cuts zh-Hans-setup
+language ja
+run 450
+frames 3
+capture ja-setup
+language cuts ja-setup
+atlas seed use 4242
+run 100
+atlas seed page panel
+language en
+run 450
+atlas seed use 101
+frames 2
+capture en-starting
+language cuts en-starting
+language de
+run 450
+atlas seed use 102
+frames 2
+capture de-starting
+language cuts de-starting
+language es
+run 450
+atlas seed use 103
+frames 2
+capture es-starting
+language cuts es-starting
+language fr
+run 450
+atlas seed use 104
+frames 2
+capture fr-starting
+language cuts fr-starting
+language pt-BR
+run 450
+atlas seed use 105
+frames 2
+capture pt-BR-starting
+language cuts pt-BR-starting
+language pl
+run 450
+atlas seed use 106
+frames 2
+capture pl-starting
+language cuts pl-starting
+language ru
+run 450
+atlas seed use 107
+frames 2
+capture ru-starting
+language cuts ru-starting
+language zh-Hans
+run 450
+atlas seed use 108
+frames 2
+capture zh-Hans-starting
+language cuts zh-Hans-starting
+language ja
+run 450
+atlas seed use 109
+frames 2
+capture ja-starting
+language cuts ja-starting
+atlas seed use 4242
+atlas seed page panel
+atlas center 6 -8
+atlas zoom 0.8
+atlas seed wait panel
+atlas seed stats panel
+run 1000
+language en
+run 450
+frames 3
+capture en-panel
+language cuts en-panel
+language de
+run 450
+frames 3
+capture de-panel
+language cuts de-panel
+language es
+run 450
+frames 3
+capture es-panel
+language cuts es-panel
+language fr
+run 450
+frames 3
+capture fr-panel
+language cuts fr-panel
+language pt-BR
+run 450
+frames 3
+capture pt-BR-panel
+language cuts pt-BR-panel
+language pl
+run 450
+frames 3
+capture pl-panel
+language cuts pl-panel
+language ru
+run 450
+frames 3
+capture ru-panel
+language cuts ru-panel
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-panel
+language cuts zh-Hans-panel
+language ja
+run 450
+frames 3
+capture ja-panel
+language cuts ja-panel
+mouse 1300 300
+run 400
+language en
+run 450
+frames 3
+capture en-coords
+language cuts en-coords
+language de
+run 450
+frames 3
+capture de-coords
+language cuts de-coords
+language es
+run 450
+frames 3
+capture es-coords
+language cuts es-coords
+language fr
+run 450
+frames 3
+capture fr-coords
+language cuts fr-coords
+language pt-BR
+run 450
+frames 3
+capture pt-BR-coords
+language cuts pt-BR-coords
+language pl
+run 450
+frames 3
+capture pl-coords
+language cuts pl-coords
+language ru
+run 450
+frames 3
+capture ru-coords
+language cuts ru-coords
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-coords
+language cuts zh-Hans-coords
+language ja
+run 450
+frames 3
+capture ja-coords
+language cuts ja-coords
+mouse 0 0
+atlas board layers
+run 1000
+language en
+run 450
+frames 3
+capture en-layers
+language cuts en-layers
+language de
+run 450
+frames 3
+capture de-layers
+language cuts de-layers
+language es
+run 450
+frames 3
+capture es-layers
+language cuts es-layers
+language fr
+run 450
+frames 3
+capture fr-layers
+language cuts fr-layers
+language pt-BR
+run 450
+frames 3
+capture pt-BR-layers
+language cuts pt-BR-layers
+language pl
+run 450
+frames 3
+capture pl-layers
+language cuts pl-layers
+language ru
+run 450
+frames 3
+capture ru-layers
+language cuts ru-layers
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-layers
+language cuts zh-Hans-layers
+language ja
+run 450
+frames 3
+capture ja-layers
+language cuts ja-layers
+atlas board home
+atlas zoom 0.35
+atlas seed wait home
+run 1000
+language en
+run 450
+frames 3
+capture en-home
+language cuts en-home
+language de
+run 450
+frames 3
+capture de-home
+language cuts de-home
+language es
+run 450
+frames 3
+capture es-home
+language cuts es-home
+language fr
+run 450
+frames 3
+capture fr-home
+language cuts fr-home
+language pt-BR
+run 450
+frames 3
+capture pt-BR-home
+language cuts pt-BR-home
+language pl
+run 450
+frames 3
+capture pl-home
+language cuts pl-home
+language ru
+run 450
+frames 3
+capture ru-home
+language cuts ru-home
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-home
+language cuts zh-Hans-home
+language ja
+run 450
+frames 3
+capture ja-home
+language cuts ja-home
+atlas board seed
+atlas zoom 0.8
+atlas seed page versions
+run 1000
+language en
+run 450
+frames 3
+capture en-versions
+language cuts en-versions
+language de
+run 450
+frames 3
+capture de-versions
+language cuts de-versions
+language es
+run 450
+frames 3
+capture es-versions
+language cuts es-versions
+language fr
+run 450
+frames 3
+capture fr-versions
+language cuts fr-versions
+language pt-BR
+run 450
+frames 3
+capture pt-BR-versions
+language cuts pt-BR-versions
+language pl
+run 450
+frames 3
+capture pl-versions
+language cuts pl-versions
+language ru
+run 450
+frames 3
+capture ru-versions
+language cuts ru-versions
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-versions
+language cuts zh-Hans-versions
+language ja
+run 450
+frames 3
+capture ja-versions
+language cuts ja-versions
+atlas seed version OLDER
+atlas seed page panel
+mouse 1300 300
+run 1200
+language en
+run 450
+frames 3
+capture en-old
+language cuts en-old
+language de
+run 450
+frames 3
+capture de-old
+language cuts de-old
+language es
+run 450
+frames 3
+capture es-old
+language cuts es-old
+language fr
+run 450
+frames 3
+capture fr-old
+language cuts fr-old
+language pt-BR
+run 450
+frames 3
+capture pt-BR-old
+language cuts pt-BR-old
+language pl
+run 450
+frames 3
+capture pl-old
+language cuts pl-old
+language ru
+run 450
+frames 3
+capture ru-old
+language cuts ru-old
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-old
+language cuts zh-Hans-old
+language ja
+run 450
+frames 3
+capture ja-old
+language cuts ja-old
+mouse 0 0
+atlas seed version auto
+atlas seed use 99
+atlas seed page panel
+atlas seed wait wrong
+atlas seed stats wrong
+run 1000
+language en
+run 450
+frames 3
+capture en-wrong
+language cuts en-wrong
+language de
+run 450
+frames 3
+capture de-wrong
+language cuts de-wrong
+language es
+run 450
+frames 3
+capture es-wrong
+language cuts es-wrong
+language fr
+run 450
+frames 3
+capture fr-wrong
+language cuts fr-wrong
+language pt-BR
+run 450
+frames 3
+capture pt-BR-wrong
+language cuts pt-BR-wrong
+language pl
+run 450
+frames 3
+capture pl-wrong
+language cuts pl-wrong
+language ru
+run 450
+frames 3
+capture ru-wrong
+language cuts ru-wrong
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-wrong
+language cuts zh-Hans-wrong
+language ja
+run 450
+frames 3
+capture ja-wrong
+language cuts ja-wrong
+atlas board home
+run 1000
+language en
+run 450
+frames 3
+capture en-wrong-home
+language cuts en-wrong-home
+language de
+run 450
+frames 3
+capture de-wrong-home
+language cuts de-wrong-home
+language es
+run 450
+frames 3
+capture es-wrong-home
+language cuts es-wrong-home
+language fr
+run 450
+frames 3
+capture fr-wrong-home
+language cuts fr-wrong-home
+language pt-BR
+run 450
+frames 3
+capture pt-BR-wrong-home
+language cuts pt-BR-wrong-home
+language pl
+run 450
+frames 3
+capture pl-wrong-home
+language cuts pl-wrong-home
+language ru
+run 450
+frames 3
+capture ru-wrong-home
+language cuts ru-wrong-home
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-wrong-home
+language cuts zh-Hans-wrong-home
+language ja
+run 450
+frames 3
+capture ja-wrong-home
+language cuts ja-wrong-home
+atlas board seed
+atlas seed use 4242
+atlas seed page panel
+atlas seed dimension nether
+atlas zoom 1.2
+atlas center 0 0
+atlas seed wait nether
+run 1000
+language en
+run 450
+frames 3
+capture en-nether
+language cuts en-nether
+language de
+run 450
+frames 3
+capture de-nether
+language cuts de-nether
+language es
+run 450
+frames 3
+capture es-nether
+language cuts es-nether
+language fr
+run 450
+frames 3
+capture fr-nether
+language cuts fr-nether
+language pt-BR
+run 450
+frames 3
+capture pt-BR-nether
+language cuts pt-BR-nether
+language pl
+run 450
+frames 3
+capture pl-nether
+language cuts pl-nether
+language ru
+run 450
+frames 3
+capture ru-nether
+language cuts ru-nether
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-nether
+language cuts zh-Hans-nether
+language ja
+run 450
+frames 3
+capture ja-nether
+language cuts ja-nether
+atlas seed dimension end
+atlas zoom 0.8
+atlas center 1200 0
+atlas seed wait end
+run 1000
+language en
+run 450
+frames 3
+capture en-end
+language cuts en-end
+language de
+run 450
+frames 3
+capture de-end
+language cuts de-end
+language es
+run 450
+frames 3
+capture es-end
+language cuts es-end
+language fr
+run 450
+frames 3
+capture fr-end
+language cuts fr-end
+language pt-BR
+run 450
+frames 3
+capture pt-BR-end
+language cuts pt-BR-end
+language pl
+run 450
+frames 3
+capture pl-end
+language cuts pl-end
+language ru
+run 450
+frames 3
+capture ru-end
+language cuts ru-end
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-end
+language cuts zh-Hans-end
+language ja
+run 450
+frames 3
+capture ja-end
+language cuts ja-end
+atlas seed dimension overworld
+atlas center 6 -8
+ui6 style 5
+atlas seed page panel
+atlas seed wait j5
+run 1200
+language en
+run 450
+frames 3
+capture en-panel-j5
+language cuts en-panel-j5
+language de
+run 450
+frames 3
+capture de-panel-j5
+language cuts de-panel-j5
+language es
+run 450
+frames 3
+capture es-panel-j5
+language cuts es-panel-j5
+language fr
+run 450
+frames 3
+capture fr-panel-j5
+language cuts fr-panel-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-panel-j5
+language cuts pt-BR-panel-j5
+language pl
+run 450
+frames 3
+capture pl-panel-j5
+language cuts pl-panel-j5
+language ru
+run 450
+frames 3
+capture ru-panel-j5
+language cuts ru-panel-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-panel-j5
+language cuts zh-Hans-panel-j5
+language ja
+run 450
+frames 3
+capture ja-panel-j5
+language cuts ja-panel-j5
+atlas seed page edit
+run 1000
+language en
+run 450
+frames 3
+capture en-setup-j5
+language cuts en-setup-j5
+language de
+run 450
+frames 3
+capture de-setup-j5
+language cuts de-setup-j5
+language es
+run 450
+frames 3
+capture es-setup-j5
+language cuts es-setup-j5
+language fr
+run 450
+frames 3
+capture fr-setup-j5
+language cuts fr-setup-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-setup-j5
+language cuts pt-BR-setup-j5
+language pl
+run 450
+frames 3
+capture pl-setup-j5
+language cuts pl-setup-j5
+language ru
+run 450
+frames 3
+capture ru-setup-j5
+language cuts ru-setup-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-setup-j5
+language cuts zh-Hans-setup-j5
+language ja
+run 450
+frames 3
+capture ja-setup-j5
+language cuts ja-setup-j5
+atlas seed page versions
+run 1000
+language en
+run 450
+frames 3
+capture en-versions-j5
+language cuts en-versions-j5
+language de
+run 450
+frames 3
+capture de-versions-j5
+language cuts de-versions-j5
+language es
+run 450
+frames 3
+capture es-versions-j5
+language cuts es-versions-j5
+language fr
+run 450
+frames 3
+capture fr-versions-j5
+language cuts fr-versions-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-versions-j5
+language cuts pt-BR-versions-j5
+language pl
+run 450
+frames 3
+capture pl-versions-j5
+language cuts pl-versions-j5
+language ru
+run 450
+frames 3
+capture ru-versions-j5
+language cuts ru-versions-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-versions-j5
+language cuts zh-Hans-versions-j5
+language ja
+run 450
+frames 3
+capture ja-versions-j5
+language cuts ja-versions-j5
+atlas seed version OLDER
+atlas seed page panel
+run 1200
+language en
+run 450
+frames 3
+capture en-old-j5
+language cuts en-old-j5
+language de
+run 450
+frames 3
+capture de-old-j5
+language cuts de-old-j5
+language es
+run 450
+frames 3
+capture es-old-j5
+language cuts es-old-j5
+language fr
+run 450
+frames 3
+capture fr-old-j5
+language cuts fr-old-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-old-j5
+language cuts pt-BR-old-j5
+language pl
+run 450
+frames 3
+capture pl-old-j5
+language cuts pl-old-j5
+language ru
+run 450
+frames 3
+capture ru-old-j5
+language cuts ru-old-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-old-j5
+language cuts zh-Hans-old-j5
+language ja
+run 450
+frames 3
+capture ja-old-j5
+language cuts ja-old-j5
+language en
+atlas close
+ui6 style 6
+quit
