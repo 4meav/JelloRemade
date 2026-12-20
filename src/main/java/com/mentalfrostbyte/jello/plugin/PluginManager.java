@@ -14,12 +14,14 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.CommandManager;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.plugin.api.JelloPlugin;
 import com.mentalfrostbyte.jello.plugin.api.JelloPluginApi;
 import com.mentalfrostbyte.jello.plugin.api.PluginInfo;
 import com.mentalfrostbyte.jello.plugin.api.PluginModule;
+import com.mentalfrostbyte.jello.plugin.api.PluginScreen;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -31,6 +33,7 @@ import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
@@ -50,6 +53,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -426,6 +430,7 @@ public final class PluginManager {
             }
 
             plugin.running = true;
+            plugin.context.tasks.open();
             for (SigmaHudElement element : plugin.hudElements) {
                 HudRegistry.register(element);
             }
@@ -450,6 +455,9 @@ public final class PluginManager {
 
     private static void stop(LoadedPlugin plugin, String reason) {
         plugin.running = false;
+        if (plugin.context != null) {
+            plugin.context.tasks.close();
+        }
         for (Object listener : plugin.listeners) {
             EventBus.unregister(listener);
         }
@@ -552,6 +560,34 @@ public final class PluginManager {
         return true;
     }
 
+    /** From {@link PluginScreen}: drawing it or one of its hooks threw. */
+    public static void reportScreenError(PluginScreen screen, String what, Throwable exception) {
+        rethrowFatal(exception);
+        String phase = "screen " + screen.getClass().getSimpleName() + " (" + what + ")";
+        LoadedPlugin plugin = byInfo(screen.plugin());
+        if (plugin != null) {
+            fail(plugin, phase, exception);
+        } else {
+            LOGGER.error("A plugin's {} threw", phase, exception);
+            Minecraft.getInstance().gui.setScreen(null);
+        }
+    }
+
+    /** {@code body} as something Jello may call at any time: skipped while the plugin is not running, and its errors turn it off. */
+    static Runnable guarded(LoadedPlugin plugin, String phase, Runnable body) {
+        return () -> {
+            if (!plugin.running || plugin.error != null) {
+                return;
+            }
+            try {
+                body.run();
+            } catch (Throwable exception) {
+                rethrowFatal(exception);
+                fail(plugin, phase, exception);
+            }
+        };
+    }
+
     private static void rethrowFatal(Throwable exception) {
         if (exception instanceof VirtualMachineError error && !(exception instanceof StackOverflowError)) {
             throw error;
@@ -606,21 +642,95 @@ public final class PluginManager {
 
     static void addSpotlightAction(LoadedPlugin plugin, String key, String title, String subtitle, Runnable action) {
         plugin.spotlightActions.add(title);
+        addSpotlightRow(plugin, key, title, subtitle, UxIcons.CHEVRON_RIGHT, action);
+    }
+
+    private static void addSpotlightRow(LoadedPlugin plugin, String key, String title, String subtitle, UxIcons icon, Runnable action) {
         PaletteIndex.registerAction(() -> {
             if (!plugin.running) {
                 return null;
             }
-            PaletteItem item = PaletteIndex.action("plugin." + plugin.info.id() + "." + key, title, subtitle, UxIcons.CHEVRON_RIGHT, () -> {
-                try {
-                    action.run();
-                } catch (Throwable exception) {
-                    rethrowFatal(exception);
-                    fail(plugin, "running Spotlight action \"" + title + "\"", exception);
-                }
-            });
+            PaletteItem item = PaletteIndex.action("plugin." + plugin.info.id() + "." + key, title, subtitle, icon,
+                    guarded(plugin, "running Spotlight action \"" + title + "\"", action));
             item.chip = plugin.info.name();
             return item;
         });
+    }
+
+    /* Screens */
+
+    static void addScreen(LoadedPlugin plugin, String key, String title, String subtitle, Supplier<? extends PluginScreen> factory) {
+        Set<String> taken = new HashSet<>(GuiManager.screenToScreenName.values());
+        for (LoadedPlugin other : PLUGINS) {
+            for (LoadedPlugin.NamedScreen screen : other.screens) {
+                if (other == plugin && screen.key().equals(key)) {
+                    throw new IllegalArgumentException("Screen key \"" + key + "\" is already registered");
+                }
+                taken.add(screen.name());
+            }
+        }
+        plugin.screens.add(new LoadedPlugin.NamedScreen(key, title, screenName(title, plugin.info.name(), taken), factory));
+        addSpotlightRow(plugin, "screen." + key, title, subtitle, UxIcons.PUZZLE, () -> openScreen(plugin, key));
+    }
+
+    /** The name a screen is bound by: its title, with the plugin's name after it when another screen has that title. */
+    static String screenName(String title, String plugin, Set<String> taken) {
+        String name = title;
+        for (int n = 2; taken.contains(name); n++) {
+            name = n == 2 ? title + " (" + plugin + ")" : title + " (" + plugin + " " + (n - 1) + ")";
+        }
+        return name;
+    }
+
+    /** The screens of the running plugins, by the name the Keybind Manager lists and saves them under. */
+    public static List<String> screenNames() {
+        List<String> names = new ArrayList<>();
+        for (LoadedPlugin plugin : PLUGINS) {
+            if (plugin.running) {
+                plugin.screens.forEach(screen -> names.add(screen.name()));
+            }
+        }
+        return names;
+    }
+
+    /** Opens a plugin's screen by that name (a key bound to it); false when no running plugin has it. */
+    public static boolean openScreenByName(String name) {
+        for (LoadedPlugin plugin : PLUGINS) {
+            if (plugin.running) {
+                for (LoadedPlugin.NamedScreen screen : plugin.screens) {
+                    if (screen.name().equals(name)) {
+                        openScreen(plugin, screen.key());
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    static void openScreen(LoadedPlugin plugin, String key) {
+        for (LoadedPlugin.NamedScreen screen : plugin.screens) {
+            if (screen.key().equals(key)) {
+                onClientThread(guarded(plugin, "opening screen " + key, () -> show(plugin, screen.factory().get())));
+                return;
+            }
+        }
+        throw new IllegalArgumentException("No screen is registered under \"" + key + "\"");
+    }
+
+    static void openScreen(LoadedPlugin plugin, PluginScreen screen) {
+        onClientThread(guarded(plugin, "opening " + screen.getClass().getSimpleName(), () -> show(plugin, screen)));
+    }
+
+    private static void show(LoadedPlugin plugin, PluginScreen screen) {
+        screen.attach(plugin.info);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() instanceof ChatScreen) {
+            // A chat command opened it: the chat closes whatever is open once the command has run, so wait for that.
+            CommandManager.runRunnable(guarded(plugin, "opening " + screen.getClass().getSimpleName(), () -> minecraft.gui.setScreen(screen)));
+        } else {
+            minecraft.gui.setScreen(screen);
+        }
     }
 
     /* Config */
@@ -893,6 +1003,12 @@ public final class PluginManager {
         return PLUGINS.isEmpty() ? null : CLASS_OWNERS.get(type).orElse(null);
     }
 
+    /** The plugin {@code type} was loaded from, or null. */
+    public static PluginInfo ownerInfo(Class<?> type) {
+        LoadedPlugin plugin = ownerOf(type);
+        return plugin == null ? null : plugin.info;
+    }
+
     private static LoadedPlugin findOwner(Class<?> type) {
         try {
             CodeSource source = type.getProtectionDomain().getCodeSource();
@@ -916,7 +1032,7 @@ public final class PluginManager {
 
     /* Utilities */
 
-    private static void onClientThread(Runnable task) {
+    static void onClientThread(Runnable task) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null || minecraft.isSameThread()) {
             task.run();

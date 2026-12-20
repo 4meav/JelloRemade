@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.seed;
 
+import com.mentalfrostbyte.jello.plugin.api.PluginContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -9,11 +10,13 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.classfile.constantpool.MemberRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
+import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -160,6 +163,10 @@ class SeedIsolationTest {
     void theSeedGoesNowhere() {
         Set<String> users = usersOf(name -> name.equals(JELLO + "module/impl/world/seed/SeedStore"));
         users.removeIf(name -> name.startsWith(JELLO + "module/") || name.startsWith(JELLO + "command/"));
-        assertEquals(new TreeSet<>(List.of(SEED + "SeedMap", JELLO + "atlas/ui/SeedView")), users);
+        assertEquals(new TreeSet<>(List.of(SEED + "SeedMap", JELLO + "atlas/ui/SeedView",
+                JELLO + "plugin/PluginContextImpl")), users); // a plugin may hand a seed in (offerWorldSeed); none gets one out
+        for (Method method : PluginContext.class.getMethods()) {
+            assertFalse(Set.of(long.class, Long.class, OptionalLong.class).contains(method.getReturnType()), method + " could give a plugin the seed");
+        }
     }
 }

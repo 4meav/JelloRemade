@@ -953,6 +953,9 @@ final class PluginsPage implements SettingsPage {
         for (String name : plugin.hudNames()) {
             items.add(new Item(UxIcons.HUD, name, JelloText.t("plugins.item.hud", "HUD element")));
         }
+        for (String title : plugin.screenTitles()) {
+            items.add(new Item(UxIcons.PUZZLE, title, JelloText.t("plugins.item.screen", "Screen")));
+        }
         for (String name : plugin.commandNames()) {
             items.add(new Item(UxIcons.COMMAND, "." + name, JelloText.t("plugins.item.command", "Command")));
         }

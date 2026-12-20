@@ -19,7 +19,6 @@ import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.Map.Entry;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class KeyboardScreen extends Screen {
@@ -80,8 +79,8 @@ public class KeyboardScreen extends Screen {
          var2.add(new Class6984(var4));
       }
 
-      for (Entry var6 : GuiManager.screenToScreenName.entrySet()) {
-         var2.add(new Class6984((String) var6.getValue()));
+      for (String screen : GuiManager.bindableScreenNames()) {
+         var2.add(new Class6984(screen));
       }
 
       for (String profile : bindableProfiles()) {

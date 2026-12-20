@@ -1,0 +1,110 @@
+# A plugin's own screen (plugin API 2), with the example plugin on the classpath:
+# ORG_GRADLE_PROJECT_withExamplePlugin=true tests/visual/new-client-run.sh tests/visual/scenarios/plugins-screen.txt 1920 1080 2 <out>
+# .steps open opens it; its toggle and dialog take clicks; Reset shows a notification; a bound key and Spotlight open it
+# too; the plugin's page lists it. With -Djello.examplePlugin.fail=screen (JAVA_TOOL_OPTIONS) the plugin is turned off at
+# the first frame, the screen closes and the game carries on.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+run 3000
+# the screen is a 620 x 352 card in the middle of 1920 x 1080: left 650, top 364
+enable Step Counter
+run 400
+ui6 chat
+ui6 type .steps open
+ui6 key 40
+frames 5
+run 800
+frames 2
+capture screen
+log plugins-screen: switch Milestones in chat, then Kilometres, then Reset
+mouse 1212 552
+frames 2
+ui6 click
+frames 2
+mouse 1180 594
+frames 2
+ui6 click
+frames 2
+run 500
+frames 2
+capture screen-changed
+mouse 1195 662
+frames 2
+ui6 click
+frames 2
+run 600
+mouse 0 0
+frames 2
+capture screen-dialog
+# the dialog: 380 x 176, left 770, top 452; its Reset is the right button
+mouse 1045 586
+frames 2
+ui6 click
+frames 2
+run 600
+mouse 0 0
+frames 2
+capture screen-toast
+ui6 key 41
+run 300
+frames 3
+capture screen-closed
+ui6 style 5
+bindscreen key.keyboard.j Steps
+press key.keyboard.j
+frames 5
+run 800
+frames 2
+capture screen-by-key-5
+ui6 key 41
+frames 3
+ui6 style 6
+open spotlight
+run 1500
+spotlight query steps
+run 800
+frames 3
+capture spotlight
+ui6 key 40
+run 800
+frames 3
+capture screen-by-spotlight
+ui6 key 41
+frames 3
+open keyboard
+run 3000
+point J
+frames 2
+click
+run 1500
+frames 2
+capture keybind-manager
+open none
+frames 3
+screen settings
+run 800
+mouse 378 701
+click
+run 700
+mouse 1474 738
+click
+run 900
+mouse 0 0
+frames 2
+capture plugins-page
+open none
+frames 3
+language de
+frames 5
+press key.keyboard.j
+run 800
+frames 2
+capture screen-german
+language en
+log plugins-screen: done
+quit

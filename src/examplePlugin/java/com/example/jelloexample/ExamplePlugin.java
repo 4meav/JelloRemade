@@ -9,13 +9,16 @@ import com.mentalfrostbyte.jello.plugin.api.PluginContext;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 
 /**
- * The Jello example plugin: a "Step Counter" module, a HUD line with the count, a {@code .steps} command, a Spotlight
- * action and three plugin settings (shown on its page in Jello Settings). The count is kept in the plugin's data folder.
+ * The Jello example plugin: a "Step Counter" module, a screen of its own ({@link StepsScreen}), a HUD line with the count,
+ * a {@code .steps} command, a Spotlight action and three plugin settings (shown on its page in Jello Settings). The count
+ * is kept in the plugin's data folder, saved every minute in the background.
  * <p>
  * Testing Jello's error handling: {@code -Djello.examplePlugin.fail=load} throws while loading, {@code =event} from
- * the module's tick listener, {@code =command} from {@code .steps}. Jello turns the plugin off and keeps running.
+ * the module's tick listener, {@code =command} from {@code .steps}, {@code =screen} while drawing its screen and
+ * {@code =task} from its background task. Jello turns the plugin off and keeps running.
  */
 public final class ExamplePlugin implements JelloPlugin {
     static final String FAIL = System.getProperty("jello.examplePlugin.fail", "");
@@ -39,6 +42,7 @@ public final class ExamplePlugin implements JelloPlugin {
         units = ctx.registerSetting(new ModeSetting("Units", "How the HUD line shows the distance", 0, "Blocks", "Kilometres"));
         ctx.registerModule(StepCounter::new);
         ctx.registerHudElement(new StepsHud());
+        ctx.registerScreen("steps", "Steps", "How far you walked", StepsScreen::new);
         ctx.registerCommand(new StepsCommand());
         ctx.registerSpotlightAction("reset", "Reset step counter", "Starts counting from 0 again", StepCounter::reset);
 
@@ -56,15 +60,25 @@ public final class ExamplePlugin implements JelloPlugin {
     @Override
     public void onEnable() {
         context.logger().info("Running");
+        context.tasks().every(Duration.ofMinutes(1), this::save);
+        if (FAIL.equals("task")) {
+            context.tasks().after(Duration.ofSeconds(1), () -> {
+                throw new IllegalStateException("Test failure in a task (-Djello.examplePlugin.fail=task)");
+            });
+        }
     }
 
     @Override
     public void onDisable() {
+        this.save();
+        context.logger().info("Stopped");
+    }
+
+    private synchronized void save() {
         try {
             Files.writeString(this.countFile, Long.toString(StepCounter.blocks()));
         } catch (IOException exception) {
             context.logger().warn("Could not save {}", this.countFile, exception);
         }
-        context.logger().info("Stopped");
     }
 }

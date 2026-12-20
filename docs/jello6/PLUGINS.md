@@ -1,6 +1,6 @@
 # Jello plugins
 
-A Jello plugin adds modules, HUD elements, chat commands, Spotlight entries and settings to Jello 6. This guide is for
+A Jello plugin adds modules, screens, HUD elements, chat commands, Spotlight entries and settings to Jello 6. This guide is for
 plugin authors. The code is in `com.mentalfrostbyte.jello.plugin` (loader) and `com.mentalfrostbyte.jello.plugin.api`
 (the public API). A working example is in `src/examplePlugin`.
 
@@ -38,7 +38,7 @@ Each plugin's page says so (its "full access" warning). To remove a plugin compl
   "entrypoints": { "jello": ["com.example.myplugin.MyPlugin"] },
   "depends": { "sigma": "*" },
   "custom": {
-    "jello:plugin": { "api": 1, "legitSafe": false, "needsRestart": false, "minJello": "6.0.0" }
+    "jello:plugin": { "api": 2, "legitSafe": false, "needsRestart": false, "minJello": "6.0.0" }
   }
 }
 ```
@@ -83,7 +83,7 @@ no remapping.
 
 | Field          | Meaning |
 |----------------|---------|
-| `api`          | **Required.** The plugin API version it was built for. This Jello runs API `1`. |
+| `api`          | **Required.** The plugin API version it was built for. This Jello has API `2` and still runs plugins built for `1`. |
 | `minJello`     | Oldest Jello version it runs on, e.g. `"6.0.0"`. Optional. |
 | `legitSafe`    | `true` if it only adds what servers allow (HUD, cosmetics, quality of life). Only such plugins can run in Jello Legit, and only after the user allows each one. Default `false`. |
 | `needsRestart` | `true` if it sets things up only at launch. Turning it on or off then takes effect after a restart. Default `false`. |
@@ -125,6 +125,16 @@ All on the client thread.
 - `registerSetting(setting)`: a plugin-wide setting, saved in the Jello config, shown on the plugin's page and found in
   Spotlight as "<plugin name> › <setting>". The page draws `BooleanSetting` (a check), `NumberSetting` (a slider),
   `ModeSetting` (click to go to the next mode) and `ColorSetting` (its colour); other types show their value only.
+- `registerScreen(key, title, subtitle, factory)`, `openScreen(key)`, `openScreen(screen)` (API 2): full screens of your
+  own, see [Screens](#screens).
+- `toast(Ui6Toast)` (API 2): a notification card, with buttons if you like.
+- `tasks()` (API 2): background threads and timers that end with the plugin, see [Background work](#background-work).
+- `secrets()` (API 2): sign-in tokens and keys, kept in Windows Credential Manager and never in a file. On macOS and Linux
+  they last until the game closes for now.
+- `text(key, english, args...)` (API 2): your text in the player's language, from `assets/<plugin id>/i18n/<language>.json`
+  in your jar (`de`, `es`, `fr`, `ja`, `pl`, `pt-BR`, `ru`, `zh-Hans`). What has no translation shows in English.
+- `offerWorldSeed(seed)` (API 2): hands Jello the seed of the server being played. It is saved only when Jello has none for
+  that server; the player's own is never replaced or shown to the plugin, and Jello Legit takes none.
 - `subscribe(listener)` / `unsubscribe(listener)`: put any object's `@EventTarget` methods on the event bus while the
   plugin runs (module listeners are on the bus while the module is on, as in Jello).
 - `logger()`, `info()`, `dataDir()` (`<game dir>/jello/plugins/<id>/`, for the plugin's own files).
@@ -132,10 +142,82 @@ All on the client thread.
 Besides `com.mentalfrostbyte.jello.plugin.api`, the API version covers these Jello classes: `module.Module` (through
 `PluginModule`), `module.data.ModuleCategory`, the setting classes in `module.settings` and `module.settings.impl`,
 `command.Command`, `hud.SigmaHudElement`, `hud.ui6.HudUx`, the events in `event.impl` and
-`team.sdhq.eventBus.annotations`. Everything else in Jello may change in any release.
+`team.sdhq.eventBus.annotations`. Since API 2 also:
 
-API versioning: additions keep the version. A change that breaks plugins raises `JelloPluginApi.VERSION`; Jello keeps
-running older plugins down to `MIN_SUPPORTED` when it can.
+- for screens: the widget kit `ui6.widgets` (except `Ui6Screen`: extend `PluginScreen`), `ui6.gfx.Ui6Canvas`,
+  `ui6.gfx.Ui6Texture`, `ui6.text.Ui6Font`, `ui6.layout`, `ui6.Ui6Tokens`, `ui6.Ui6Theme`, `ui6.Ui6Color`;
+- for drawing in the world: `ui6.gfx.Ui6World`, from an `EventRender3D` listener ([UI_ENGINE.md](UI_ENGINE.md), 5.6);
+- for waypoints, which show on Jello Atlas, the compass and in the world: `waypoint.Waypoint`, `waypoint.WaypointStore`,
+  `waypoint.WaypointIcons`.
+
+Everything else in Jello may change in any release. A plugin can call it, but then it may break with the next one.
+
+API versioning: an addition raises `JelloPluginApi.VERSION`, so an older Jello says "Needs a newer Jello" instead of failing
+half way. Plugins built for an older version keep running; only a change that breaks them raises `MIN_SUPPORTED`. Set
+`api` to the oldest version that has everything you use.
+
+## Screens
+
+```java
+public final class HelloScreen extends PluginScreen {
+    public HelloScreen() {
+        super("Hello");
+    }
+
+    @Override
+    protected void draw(Ui6Context ui) {
+        ui.dimWorld(0.45F);
+        float x = (ui.width() - 400) / 2, y = (ui.height() - 200) / 2;
+        Ui6Widgets.card(ui.canvas(), x, y, 400, 200);
+        ui.text(Ui6Context.light(), "Hello", x + 24, y + 20, 32, ui.palette().ink());
+        if (Ui6Widgets.button(ui, "close", "Close", x + 24, y + 140, 120, 36, Ui6Widgets.ButtonKind.PRIMARY)) {
+            this.onClose();
+        }
+    }
+}
+```
+
+`draw` runs every frame, and a widget returns true in the frame it was clicked: keep your state in fields. The widgets, the
+canvas and the springs are described in [UI_ENGINE.md](UI_ENGINE.md), section 16. They follow the player's style (Jello 5 or
+Jello 6), accent and GUI scale by themselves.
+
+`ctx.registerScreen("hello", "Hello", "Says hello", HelloScreen::new)` in `onLoad` gives the screen a Spotlight entry and a
+row in the Keybind Manager, where the player can bind a key to it. It has no key until they do. When Jello or another plugin
+already has a screen with that title, the Keybind Manager lists yours with the plugin's name after it. A screen you only
+open yourself needs no registration: `ctx.openScreen(new HelloScreen())`.
+
+Use the hooks `onOpen`, `onClosed`, `onTick` and `onKey`. Escape closes the screen; override `onClose()` to go back to
+another screen, and `isPauseScreen()` to pause singleplayer. When the plugin stops or fails, its open screen closes.
+
+## Background work
+
+```java
+@Override
+public void onEnable() {
+    ctx.tasks().every(Duration.ofMinutes(1), this::save);
+    ctx.tasks().background(() -> {
+        String answer = fetch();                    // as slow as it likes
+        ctx.tasks().client(() -> this.show(answer)); // the game, the world and screens: only here
+    });
+}
+```
+
+When the plugin stops, waiting tasks are dropped and running ones are interrupted. Prefer this to threads of your own, whose
+errors Jello cannot see and which keep running after the player turned your plugin off.
+
+## What the API does not cover yet
+
+The aim is that any part of Jello could have been a plugin. Three of its own features are the yardstick. A plugin can
+already do the rest of their work; this is what is still missing from the API for each:
+
+| Feature | Covered | Missing |
+|---|---|---|
+| Spotify | its sign-in (`secrets`), polling (`tasks`), connect screen, Spotlight actions, settings | being a source of the music player (Now Playing, the status pill, the player's "Play from"), rows in Spotlight that depend on what was typed |
+| Jello Orbit | its connection (`tasks`, `secrets`), hub and friends screens, invites (`toast`), party list on the HUD | a button on the main menu and the pause menu, party heads and pings on Atlas, the compass and the MiniMap, name tags, a step in the welcome screens |
+| Jello Studio | library and editor screens, exports (`tasks`), its files | the replay recorder and player as classes the API promises, a button on the main menu and the pause menu |
+
+Until then a plugin can reach these with a mixin, at its own risk. A key the player holds (push to talk, a ping wheel) is a
+Fabric key mapping: register it in an ordinary `client` entrypoint, since Minecraft reads its keys before plugins start.
 
 ## Errors
 
@@ -148,9 +230,12 @@ covers exceptions from:
 - an event listener (its module's or a subscribed object's);
 - a HUD element (any method);
 - a command;
-- a Spotlight action.
+- a Spotlight action;
+- a `PluginScreen` (drawing it, its hooks, a click or a key);
+- a task, and the buttons of a notification.
 
-Not covered: a plugin's own mixins and Fabric callbacks, threads it starts, and errors that are not exceptions (an
+Not covered: a plugin's own mixins and Fabric callbacks, threads it starts itself, Minecraft's own methods it overrides on a
+screen, and errors that are not exceptions (an
 endless loop freezes the game). `OutOfMemoryError` and other JVM errors are not caught.
 
 A failed plugin stays off until the next launch. The Plugins page shows it in red ("Failed to load", or "Turned off:
@@ -182,13 +267,13 @@ keep their shapes stable.
   how the last session left each plugin.
 
   ```json
-  {"pluginApi": 1, "plugins": {"my-plugin": {"state": "failed", "error": "IllegalStateException: boom (while starting)"}}}
+  {"pluginApi": 2, "plugins": {"my-plugin": {"state": "failed", "error": "IllegalStateException: boom (while starting)"}}}
   ```
 
   `state` is `running`, `off` (turned off, safe mode, or not run in this mode), `failed` or `incompatible`. `error`
   (one line, at most 300 characters) is there only for `failed` and `incompatible`. The log has a "Plugin states for
   the launcher" line each time it changes.
-- **The plugin API range** in Jello's own `fabric.mod.json`: `"custom": {"jello:pluginApi": {"version": 1,
+- **The plugin API range** in Jello's own `fabric.mod.json`: `"custom": {"jello:pluginApi": {"version": 2,
   "minSupported": 1}}`, the same numbers as `JelloPluginApi.VERSION` and `MIN_SUPPORTED` (a test checks they match).
 - **`-Djello.plugins.off=<id>,<id>`**: the listed plugins start off and are saved as off (`"enabled": false`, written to
   `config.json` at once), with no "New plugin is on" notice. The launcher passes it only for a profile that has no
@@ -202,18 +287,19 @@ keep their shapes stable.
   warning, its settings, what it adds, its links, its file and how long it took to start.
 - **Click GUI:** a plugin's modules sit in Jello's categories with a small puzzle piece after the name; resting the
   pointer on one names the plugin.
-- **Spotlight:** plugin modules and actions carry a chip with the plugin's name; each plugin has a "<name> settings"
+- **Keybind Manager:** a running plugin's screens are listed with Jello's.
+- **Spotlight:** plugin modules, screens and actions carry a chip with the plugin's name; each plugin has a "<name> settings"
   entry that opens its page.
 
 ## The example plugin
 
-`src/examplePlugin` is a complete plugin: a Step Counter module (counts the blocks you walk, with a setting), a HUD
-line, a `.steps` command, a Spotlight action ("Reset step counter"), three plugin settings ("Milestones in chat",
-"Longest step", "Units"), an icon and a file in its data folder. It is Legit-safe.
+`src/examplePlugin` is a complete plugin: a Step Counter module (counts the blocks you walk, with a setting), a
+"Steps" screen, a HUD line, a `.steps` command (`.steps open` opens the screen), a Spotlight action ("Reset step counter"), three plugin settings ("Milestones in chat",
+"Longest step", "Units"), an icon, a German translation of the screen and a file in its data folder, saved in the background. It is Legit-safe.
 
 - Build its jar: `./gradlew examplePluginJar` → `build/libs/plugins/jello-example-plugin-1.0.0.jar`.
 - Run it in the dev client: `./gradlew runClient -PwithExamplePlugin`.
-- Try the error handling: add `-Djello.examplePlugin.fail=load`, `=event` or `=command` to the game's JVM options.
+- Try the error handling: add `-Djello.examplePlugin.fail=load`, `=event`, `=command`, `=screen` or `=task` to the game's JVM options.
   The plugin is turned off and reported; the game carries on.
 - Capture scenarios: `tests/visual/scenarios/plugins*.txt` (see their headers); `plugins-launcher.txt` runs a fresh
   profile (`CAPTURE_FRESH_PROFILE=1`, no `config.json`) with `-Djello.plugins.off`.

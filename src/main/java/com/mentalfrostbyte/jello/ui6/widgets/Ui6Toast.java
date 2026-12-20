@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
 
 /** A notification card: build it, then {@link Ui6Toasts#show} it. Keep the object to dismiss it early. */
 public final class Ui6Toast {
@@ -72,5 +73,14 @@ public final class Ui6Toast {
     public Ui6Toast atBottom() {
         this.bottom = true;
         return this;
+    }
+
+    /** Runs the buttons and the art through {@code wrap}: the plugin API catches a plugin's errors with it. */
+    public void wrapCallbacks(UnaryOperator<Runnable> wrap) {
+        this.actions.replaceAll(action -> new Action(action.label(), action.primary(), wrap.apply(action.run())));
+        BiConsumer<Ui6Context, Ui6Rect> draw = this.art;
+        if (draw != null) {
+            this.art = (ui, rect) -> wrap.apply(() -> draw.accept(ui, rect)).run();
+        }
     }
 }

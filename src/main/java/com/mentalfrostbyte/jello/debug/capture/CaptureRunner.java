@@ -771,6 +771,17 @@ public final class CaptureRunner {
                 host(mc).enqueueScroll(Double.parseDouble(arg));
                 return false;
             }
+            case "bindscreen" -> {
+                // bindscreen <key name> <screen name>: as if picked in the Keybind Manager, for this run
+                String[] bind = arg.split("\\s+", 2);
+                com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().bindScreen(bind[0], bind[1]);
+                return false;
+            }
+            case "press" -> {
+                // press <key name>: a key press as the input hook reports it, for binds
+                com.mentalfrostbyte.jello.gui.impl.jello.KeyManager.dispatchPress(arg);
+                return false;
+            }
             case "log" -> {
                 LOGGER.info("[capture] {}", arg);
                 return false;

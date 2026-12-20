@@ -25,7 +25,6 @@ import net.minecraft.client.gui.screens.Screen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.TreeMap;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
@@ -65,8 +64,8 @@ public class ModsPanel extends Element {
       );
       int var11 = 10;
 
-      for (Entry var13 : GuiManager.screenToScreenName.entrySet()) {
-         Class6984 var14 = new Class6984((String) var13.getValue());
+      for (String screen : GuiManager.bindableScreenNames()) {
+         Class6984 var14 = new Class6984(screen);
          ColorHelper var15 = new ColorHelper(RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.02F), -986896)
             .setTextColor(RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F))
             .method19412(FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
@@ -76,8 +75,8 @@ public class ModsPanel extends Element {
                var16 = new Button(this.field21308, var14.method21596(), 0, var11++ * 55, this.field21308.getWidthA(), 55, var15, var14.method21596())
             );
          var16.onClick((var2x, var3x) -> {
-            for (Entry var7 : GuiManager.screenToScreenName.entrySet()) {
-               Class6984 var8 = new Class6984((String) var7.getValue());
+            for (String name : GuiManager.bindableScreenNames()) {
+               Class6984 var8 = new Class6984(name);
                if (var8.method21596().equals(var16.getName()) && !this.field21311) {
                   this.field21309 = var8;
                   this.field21311 = true;
