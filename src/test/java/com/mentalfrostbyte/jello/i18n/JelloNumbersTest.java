@@ -67,4 +67,61 @@ class JelloNumbersTest {
             }
         }
     }
+
+    @Test
+    void datesWithAYearInTheLanguage() {
+        LocalDate day = LocalDate.of(2026, 12, 18);
+        assertEquals("18 Dec 2026", JelloNumbers.date(day, JelloLanguage.ENGLISH));
+        assertEquals("18. Dez. 2026", JelloNumbers.date(day, JelloLanguage.GERMAN));
+        assertEquals("18 dic 2026", JelloNumbers.date(day, JelloLanguage.SPANISH));
+        assertEquals("18 déc. 2026", JelloNumbers.date(day, JelloLanguage.FRENCH));
+        assertEquals("18 de dez. de 2026", JelloNumbers.date(day, JelloLanguage.PORTUGUESE_BRAZIL));
+        assertEquals("18 gru 2026", JelloNumbers.date(day, JelloLanguage.POLISH));
+        assertEquals("18 дек. 2026", JelloNumbers.date(day, JelloLanguage.RUSSIAN));
+        assertEquals("2026年12月18日", JelloNumbers.date(day, JelloLanguage.CHINESE_SIMPLIFIED));
+        assertEquals("2026年12月18日", JelloNumbers.date(day, JelloLanguage.JAPANESE));
+        assertEquals("December 2026", JelloNumbers.month(day, JelloLanguage.ENGLISH));
+        assertEquals("Dezember 2026", JelloNumbers.month(day, JelloLanguage.GERMAN));
+        assertEquals("diciembre de 2026", JelloNumbers.month(day, JelloLanguage.SPANISH));
+        assertEquals("décembre 2026", JelloNumbers.month(day, JelloLanguage.FRENCH));
+        assertEquals("dezembro de 2026", JelloNumbers.month(day, JelloLanguage.PORTUGUESE_BRAZIL));
+        assertEquals("grudzień 2026", JelloNumbers.month(day, JelloLanguage.POLISH));
+        assertEquals("декабря 2026", JelloNumbers.month(day, JelloLanguage.RUSSIAN));
+        assertEquals("2026年12月", JelloNumbers.month(day, JelloLanguage.CHINESE_SIMPLIFIED));
+        assertEquals("2026年12月", JelloNumbers.month(day, JelloLanguage.JAPANESE));
+        assertEquals("18 December 2026", JelloNumbers.longDate(day, JelloLanguage.ENGLISH));
+        assertEquals("18. Dezember 2026", JelloNumbers.longDate(day, JelloLanguage.GERMAN));
+        assertEquals("18 de diciembre de 2026", JelloNumbers.longDate(day, JelloLanguage.SPANISH));
+        assertEquals("18 décembre 2026", JelloNumbers.longDate(day, JelloLanguage.FRENCH));
+        assertEquals("18 de dezembro de 2026", JelloNumbers.longDate(day, JelloLanguage.PORTUGUESE_BRAZIL));
+        assertEquals("18 grudnia 2026", JelloNumbers.longDate(day, JelloLanguage.POLISH));
+        assertEquals("18 декабря 2026", JelloNumbers.longDate(day, JelloLanguage.RUSSIAN));
+        assertEquals("2026年12月18日", JelloNumbers.longDate(day, JelloLanguage.CHINESE_SIMPLIFIED));
+        assertEquals("2026年12月18日", JelloNumbers.longDate(day, JelloLanguage.JAPANESE));
+    }
+
+    @Test
+    void aDayOfThisYearIsAHeading() {
+        LocalDate day = LocalDate.of(2026, 12, 18);
+        assertEquals("Friday 18 December", JelloNumbers.weekdayDate(day, JelloLanguage.ENGLISH));
+        assertEquals("Freitag, 18. Dezember", JelloNumbers.weekdayDate(day, JelloLanguage.GERMAN));
+        assertEquals("Viernes, 18 de diciembre", JelloNumbers.weekdayDate(day, JelloLanguage.SPANISH));
+        assertEquals("Vendredi 18 décembre", JelloNumbers.weekdayDate(day, JelloLanguage.FRENCH));
+        assertEquals("Sexta-feira, 18 de dezembro", JelloNumbers.weekdayDate(day, JelloLanguage.PORTUGUESE_BRAZIL));
+        assertEquals("Piątek, 18 grudnia", JelloNumbers.weekdayDate(day, JelloLanguage.POLISH));
+        assertEquals("Пятница, 18 декабря", JelloNumbers.weekdayDate(day, JelloLanguage.RUSSIAN));
+        assertEquals("12月18日星期五", JelloNumbers.weekdayDate(day, JelloLanguage.CHINESE_SIMPLIFIED));
+        assertEquals("12月18日金曜日", JelloNumbers.weekdayDate(day, JelloLanguage.JAPANESE));
+    }
+
+    /** Sentences end with the date ("Rules checked {0}."), so it never brings its own full stop. */
+    @Test
+    void aDateWithAYearNeverEndsInAFullStop() {
+        for (JelloLanguage language : JelloLanguage.values()) {
+            for (int month = 1; month <= 12; month++) {
+                String text = JelloNumbers.date(LocalDate.of(2026, month, 3), language);
+                assertEquals(false, text.endsWith("."), language.tag() + ": " + text);
+            }
+        }
+    }
 }

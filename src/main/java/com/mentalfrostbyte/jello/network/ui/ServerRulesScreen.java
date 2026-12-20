@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.network.ServerLocks;
@@ -25,7 +26,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,7 +52,6 @@ public final class ServerRulesScreen extends NetScreen {
     private static final int COLUMN_ROWS = 11;
     private static final int WIDE_ROWS = 6;
     private static final String EXTRA = "";
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private final Screen parent;
     private final @Nullable String address;
@@ -338,7 +337,7 @@ public final class ServerRulesScreen extends NetScreen {
                 y + 74.0F, 22.0F, NetStyle.text());
         float mx = x;
         String meta = String.join(", ", server.hosts()) + " · "
-                + (server.unchecked() ? JelloText.t("orbit.rules.metaUnchecked", "rules not checked") : JelloText.t("orbit.rules.metaChecked", "rules checked {0}", DATE.format(server.checked())));
+                + (server.unchecked() ? JelloText.t("orbit.rules.metaUnchecked", "rules not checked") : JelloText.t("orbit.rules.metaChecked", "rules checked {0}", JelloNumbers.date(server.checked())));
         mx += NetStyle.line(c, NetStyle.body(), meta, mx, y + 96.0F, 10.5F, NetStyle.sub());
         if (!server.sources().isEmpty()) {
             mx += NetStyle.line(c, NetStyle.body(), " · ", mx, y + 96.0F, 10.5F, NetStyle.sub());
