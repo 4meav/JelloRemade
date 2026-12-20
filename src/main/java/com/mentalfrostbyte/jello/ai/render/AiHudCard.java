@@ -76,13 +76,26 @@ public final class AiHudCard {
         };
     }
 
+    /** The line under the title. A farm's takes a second row when it is too long for one, as in longer languages. */
+    private static List<String> sub(AiHudWords.Card c) {
+        int inner = W - PAD_X * 2;
+        if (!c.farmBlock() || HudUx.width(SMALL, c.sub()) <= inner) {
+            return List.of(c.sub());
+        }
+
+        List<String> lines = AiToasts.wrap(SMALL, c.sub(), inner);
+        String first = lines.getFirst();
+        String rest = String.join(" ", lines.subList(1, lines.size()));
+        return List.of(first.endsWith(" ·") ? first.substring(0, first.length() - 2) : first, rest.startsWith("· ") ? rest.substring(2) : rest);
+    }
+
     public static int height(AiHudWords.Card c) {
         if (c.route()) {
             return AiRouteCard.height(AiRouteCard.model());
         }
 
         int small = HudUx.height(SMALL);
-        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small;
+        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
         if (c.fraction() >= 0) {
             h += 12 + 3;
         }
@@ -137,8 +150,11 @@ public final class AiHudCard {
         y += small + 6;
         HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
         y += HudUx.height(TITLE) + 2;
-        HudUx.textFit(SMALL, PAD_X, y, card.sub(), (int) inner, HudLook.alpha(0xFFFFFF, 0.7F));
-        y += small;
+        for (String line : sub(card)) {
+            HudUx.textFit(SMALL, PAD_X, y, line, (int) inner, HudLook.alpha(0xFFFFFF, 0.7F));
+            y += small;
+        }
+
         if (card.fraction() >= 0) {
             y += 12;
             c.rect(PAD_X, y, inner, 3.0F, HudLook.alpha(0xFFFFFF, 0.18F));

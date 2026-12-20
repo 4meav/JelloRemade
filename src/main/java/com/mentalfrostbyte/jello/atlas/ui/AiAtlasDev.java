@@ -46,8 +46,11 @@ public final class AiAtlasDev {
             case "farm" -> {
                 BlockPos one = new BlockPos(Integer.parseInt(a[1]), 0, Integer.parseInt(a[2]));
                 BlockPos two = new BlockPos(Integer.parseInt(a[3]), 0, Integer.parseInt(a[4]));
+                boolean rounds = a.length > 5 && a[5].equals("rounds"); // keep farming, with the nearest chest picked
+                BlockPos chest = rounds ? com.mentalfrostbyte.jello.ai.farm.FarmScan.around(
+                        net.minecraft.client.Minecraft.getInstance().player.blockPosition(), 20).nearestChest() : null;
                 AiAtlas.leave(screen);
-                screen.showFarm(new JobSpec.Farm(one, two, java.util.List.of(), true, null, false, false, ""),
+                screen.showFarm(new JobSpec.Farm(one, two, java.util.List.of(), true, chest, false, rounds, ""),
                         back -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens.edit(null, back, false));
             }
             case "leave" -> AiAtlas.leave(screen);

@@ -1201,7 +1201,15 @@ public final class AiSettingsScreen extends AiScreen {
     private void legitFarms(Ui6Context ui, float x, float y, boolean inWorld, boolean online, @Nullable String host) {
         float w = 560.0F;
         AiKit.sect(ui, "Jello Legit", x, y);
-        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace. Where the rules ban auto farming, it stays off.");
+        Permission.Value here = legitFarm(online, host);
+        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace.");
+        if (here == Permission.Value.GUIDE_ONLY) {
+            body += " " + AiWords.t("ai.srv.legit_farm_guide",
+                    "Where the rules ban auto farming, or you answer Guide only, it marks the ripe crops and the row to take, and you harvest.");
+        } else if (here == Permission.Value.OFF) {
+            body += " " + AiWords.t("ai.srv.legit_farm_off", "Where the rules ban auto farming, or you answer Guide only, it stays off.");
+        }
+
         float bh = AiKit.paraHeight(ui, body, w - 44.0F, 14.0F, 20.0F, 4, AiLook.ui());
         AiKit.tile(ui, x, y + 26.0F, w, 62.0F + bh + (inWorld ? 38.0F : 0.0F));
         AiIcon.EYE.draw(ui.canvas(), x + 22.0F, y + 42.0F, 22.0F, AiLook.accent());
@@ -1211,13 +1219,37 @@ public final class AiSettingsScreen extends AiScreen {
             return;
         }
 
-        ServerRules.Verdict verdict = online ? ServerLocks.aiVerdict("JelloAiFarm") : null;
-        Boolean answer = host != null ? JelloAi.get().settings().serverAnswers().get(host) : null;
-        boolean farms = !online || verdict != null && verdict.kind() == ServerRules.Kind.ALLOWED || (verdict == null || !verdict.locks()) && Boolean.TRUE.equals(answer);
-        boolean asks = !farms && (verdict == null || !verdict.locks()) && answer == null;
         String where = online ? ui.canvas().fit(AiLook.ui(), host, 12.0F, 320.0F) : AiWords.t("ai.srv.single", "Singleplayer");
-        String chip = where + " · " + (farms ? AiWords.t("ai.srv.farms", "farms") : asks ? AiWords.t("ai.srv.farm_asks", "asks first") : AiWords.t("ai.srv.farm_off", "off"));
-        AiKit.chip(ui, chip, farms ? Chip.OK : Chip.WA, true, x + 22.0F, y + 82.0F + bh, 24.0F, 12.0F);
+        String does = switch (here) {
+            case ASK -> AiWords.t("ai.srv.farm_asks", "asks first");
+            case GUIDE_ONLY -> AiWords.t("ai.guide.only", "guide only");
+            case OFF -> AiWords.t("ai.srv.farm_off", "off");
+            default -> AiWords.t("ai.srv.farms", "farms");
+        };
+        AiKit.chip(ui, where + " · " + does, here == Permission.Value.ALLOWED ? Chip.OK : Chip.WA, true, x + 22.0F, y + 82.0F + bh, 24.0F, 12.0F);
+    }
+
+    /**
+     * What Jello Legit may do about farming here. In Jello Legit that is the engine's own answer; in Jello mode the
+     * engine answers for Jello mode, so it is worked out from the rules.
+     */
+    private static Permission.Value legitFarm(boolean online, @Nullable String host) {
+        JelloAi ai = JelloAi.get();
+        if (ai.legit()) {
+            return ai.permission(Permission.Activity.FARM).value();
+        }
+
+        ServerRules.Verdict verdict = online ? ServerLocks.aiVerdict("JelloAiFarm") : null;
+        if (!online || verdict != null && verdict.kind() == ServerRules.Kind.ALLOWED) {
+            return Permission.Value.ALLOWED;
+        }
+
+        Boolean answer = host != null ? ai.settings().serverAnswers().get(host) : null;
+        if (verdict != null && verdict.locks() || Boolean.FALSE.equals(answer)) {
+            return Permission.Value.OFF;
+        }
+
+        return answer == null ? Permission.Value.ASK : Permission.Value.ALLOWED;
     }
 
     /** One activity on the card: its name, a chip for what the rules say, and what that means here. */
@@ -1239,6 +1271,8 @@ public final class AiSettingsScreen extends AiScreen {
             chip = AiWords.t("ai.srv.banned", "Banned");
             kind = Chip.BAD;
             words = activity == Permission.Activity.WALK ? AiWords.t("ai.srv.banned_walk", "Jello Legit: guide only · Jello mode: warns")
+                    : activity == Permission.Activity.FARM && legitFarm(true, host) == Permission.Value.GUIDE_ONLY
+                    ? AiWords.t("ai.srv.banned_farm", "Jello Legit: shows ripe crops, you harvest · Jello mode: warns")
                     : AiWords.t("ai.srv.banned_mine", "Jello Legit: off · Jello mode: warns");
             if (host != null && s.rulesAcknowledged().containsKey(host)) {
                 words += AiWords.t("ai.srv.read", " · you read the rules");

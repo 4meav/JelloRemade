@@ -430,6 +430,8 @@ public final class AiHubScreen extends AiScreen {
                     ? AiWords.t("ai.farming.taking_to", "Taking the harvest to {0}", AiFarmWords.theChest(f.chest()))
                     + (f.chestDistance() >= 0 ? " · " + AiWords.distance(f.chestDistance()) : "")
                     : !farm.store() ? AiWords.t("ai.farming.stays", "The harvest stays with you")
+                    : farm.chest() != null && farm.keep()
+                    ? AiWords.t("ai.farming.stores_rounds", "Stores in {0} after every round", AiFarmWords.theChest(farm.chest()))
                     : farm.chest() != null ? AiWords.t("ai.farming.stores_in", "Stores in {0} with 1 slot left", AiFarmWords.theChest(farm.chest()))
                     : AiWords.t("ai.farming.stores_nearest", "Stores in the nearest chest with 1 slot left");
             supply(ui, x, ry, null, AiWords.t("ai.hub.inventory", "Inventory"),

@@ -53,10 +53,10 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
-            case "farmchest" -> { // the farm's chest gets its name, as the boards have it
+            case "farmchest" -> { // the farm's chest gets its name, as the boards have it, or the one given
                 BlockPos chest = com.mentalfrostbyte.jello.ai.farm.FarmScan.around(mc.player.blockPosition(), 20).nearestChest();
-                WaypointStore.current().add(Waypoint.create("Farm chest", chest, AiFakeEngine.OVERWORLD, 0xFFA0692F, WaypointIcons.STASH,
-                        Waypoint.Type.STASH));
+                WaypointStore.current().add(Waypoint.create(a.length > 1 ? arg.trim().split("\\s+", 2)[1] : "Farm chest", chest,
+                        AiFakeEngine.OVERWORLD, 0xFFA0692F, WaypointIcons.STASH, Waypoint.Type.STASH));
             }
             case "preview" -> engine0(mc).previewMode = a.length > 1 ? a[1] : "";
             case "elytra" -> {
@@ -466,10 +466,11 @@ public final class AiDevHarness {
                         0, 0, rec.startedAtMs(), null, m, null, null, null, rec, false, List.of());
             }
             case "farm-preview" -> f.preview(JobSpec.Farm.around(f.origin, 20, List.of(), true, null, false, false, "all crops"));
-            case "farm", "farm-replant", "farm-store", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
-            case "guide" -> {
+            case "farm", "farm-replant", "farm-store", "farm-round", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
+            case "guide", "guide-farm" -> { // guide-farm: as if the engine could guide a farm too (board f07)
                 f.legit = true;
-                f.farm = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
+                f.farm = new Permission(state.equals("guide") ? Permission.Value.OFF : Permission.Value.GUIDE_ONLY, "Hypixel",
+                        "Bots are not allowed");
                 f.walk = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.mine = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
             }

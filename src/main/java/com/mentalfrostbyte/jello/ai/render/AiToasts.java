@@ -335,6 +335,12 @@ public final class AiToasts implements SigmaHudElement {
 
     /** The body cut into lines that fit, at most three. */
     static List<String> wrap(String text) {
+        List<String> lines = wrap(BODY, text, TEXT_W);
+        return lines.size() > 3 ? lines.subList(0, 3) : lines;
+    }
+
+    /** {@code text} cut into as many lines as it needs at {@code width}. */
+    static List<String> wrap(HudUx.Font font, String text, float width) {
         List<String> lines = new ArrayList<>();
         if (text == null || text.isEmpty()) {
             return lines;
@@ -343,7 +349,7 @@ public final class AiToasts implements SigmaHudElement {
         StringBuilder line = new StringBuilder();
         for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
             String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
-            if (!line.isEmpty() && HudUx.advance(BODY, next) > TEXT_W) {
+            if (!line.isEmpty() && HudUx.advance(font, next) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);
             } else {
@@ -355,7 +361,7 @@ public final class AiToasts implements SigmaHudElement {
             lines.add(line.toString());
         }
 
-        return lines.size() > 3 ? lines.subList(0, 3) : lines;
+        return lines;
     }
 
     // ------------------------------------------------------------------------------------------------ queue
@@ -607,7 +613,9 @@ public final class AiToasts implements SigmaHudElement {
 
     /** Jello AI answered by itself (keep farming's Skip them after 30 s stuck): what it chose, and why. */
     static void autoAnswered(long jobId, AiChoice choice, String why) {
-        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), why, List.of(), AiHudCard.ORANGE,
+        // a sentence, as the other toasts' bodies; Chinese and Japanese text stays as it is
+        String body = why.isEmpty() || why.endsWith(".") || why.charAt(why.length() - 1) >= 0x3000 ? why : why + ".";
+        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), body, List.of(), AiHudCard.ORANGE,
                 Art.ICON, null, AiIcon.TURN_RIGHT, false, jobId, null, false));
     }
 

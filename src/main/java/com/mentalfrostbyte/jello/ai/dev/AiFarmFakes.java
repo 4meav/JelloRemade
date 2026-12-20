@@ -29,10 +29,11 @@ final class AiFarmFakes {
     }
 
     static void set(Minecraft mc, AiFakeEngine f, String state, long now) {
-        boolean keep = state.equals("farm-wait") || state.equals("farm-stuck");
+        boolean rounds = state.equals("farm-round") || state.equals("farm-wait"); // keep farming with a chest picked
         BlockPos me = f.origin;
-        JobSpec.Farm farm = JobSpec.Farm.around(me, 20, List.of(), true, null, false, keep, "all crops");
         BlockPos chest = FarmScan.around(me, 20).nearestChest();
+        JobSpec.Farm farm = JobSpec.Farm.around(me, 20, List.of(), true, rounds ? chest : null, false, rounds || state.equals("farm-stuck"),
+                "all crops");
         Map<JobSpec.Crop, Integer> cut = new EnumMap<>(JobSpec.Crop.class);
         cut.put(JobSpec.Crop.WHEAT, 28);
         cut.put(JobSpec.Crop.CARROTS, 34);
@@ -52,9 +53,10 @@ final class AiFarmFakes {
                 farming = new AiStatus.Farming(AiStatus.Farming.Stage.REPLANTING, 80, 74, 170, 6, JobSpec.Crop.CARROTS, 1, 4800,
                         JobSpec.Crop.WHEAT, null, -1, cut, null, 0);
             }
-            case "farm-store" -> {
-                used = 35;
-                message = "Inventory full: putting the harvest away";
+            case "farm-store", "farm-round" -> { // farm-round: keep farming's trip after a round, with room left
+                boolean full = state.equals("farm-store");
+                used = full ? 35 : 27;
+                message = full ? "Inventory full: putting the harvest away" : "Round done: putting the harvest away";
                 cut.put(JobSpec.Crop.CARROTS, 52);
                 cut.put(JobSpec.Crop.POTATOES, 24);
                 farming = new AiStatus.Farming(AiStatus.Farming.Stage.STORING, 104, 98, 170, 0, null, 1, 4800, JobSpec.Crop.WHEAT,

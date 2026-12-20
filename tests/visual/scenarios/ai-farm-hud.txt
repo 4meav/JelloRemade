@@ -100,6 +100,10 @@ capture farm_hud_replanting
 ai fake farm-store
 frames 30
 capture farm_hud_storing
+# keep farming with a picked chest: the trip after every round
+ai fake farm-round
+frames 30
+capture farm_hud_storing_round
 ai fake farm-wait
 frames 30
 capture farm_hud_waiting
@@ -124,6 +128,11 @@ capture farm_hud_seeds_answered
 ai fake farm-stuck
 frames 40
 capture farm_hud_stuck
+# keep farming skips them by itself after 30 s
+ai fake idle
+ai toast auto
+frames 40
+capture farm_hud_auto_skipped
 # Preview in world, from Farm setup, on the real engine
 ai fake idle
 ai fake farm-preview

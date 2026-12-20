@@ -242,7 +242,9 @@ final class AiFarmView extends View {
         String stores = !this.store ? t("ai.farming.store_off", "Off: the harvest stays with you")
                 : chest == null ? t("ai.farming.no_chest_box", "No chest in the box")
                 : AiFarmWords.chestTitle(chest) + " · " + (inside(chest) ? t("ai.farming.in_the_box", "in the box") : AiFarmWords.chestFacts(chest));
-        this.option(p, x, at, w, t("ai.farming.store", "Store in a chest when full"), stores);
+        boolean rounds = this.keep && this.from.chest() != null; // a picked chest takes the harvest after each round too
+        this.option(p, x, at, w, rounds ? t("ai.farming.store_each", "Store in a chest every round")
+                : t("ai.farming.store", "Store in a chest when full"), stores);
         this.screen.widgets.toggle(p, "ai-farm-store", x + w - 19, at + 5, this.store, () -> this.store = !this.store);
         at += 36;
         this.option(p, x, at, w, t("ai.farming.bone_meal", "Bone meal"), t("ai.farming.you_have", "You have {0}", AiWords.num(AiFarmWords.boneMeal())));
