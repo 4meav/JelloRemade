@@ -425,6 +425,12 @@ public final class AiHubScreen extends AiScreen {
 
         AiStatus.Supplies sup = st.supplies();
         float ry = y + 274.0F;
+        boolean guide = st.phase() == AiStatus.Phase.GUIDING; // the player does the work (board f07)
+        if (guide) {
+            ry += 16.0F + AiKit.para(ui, AiWords.t("ai.hub.guiding_farm", "Jello marks the ripe crops, the row to take first and the spots to plant back. You harvest and plant."),
+                    x + 34.0F, ry, 418.0F, 14.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
+        }
+
         if (sup != null) {
             String stores = f != null && f.stage() == AiStatus.Farming.Stage.STORING && f.chest() != null
                     ? AiWords.t("ai.farming.taking_to", "Taking the harvest to {0}", AiFarmWords.theChest(f.chest()))
@@ -440,18 +446,18 @@ public final class AiHubScreen extends AiScreen {
             ry += 66.0F;
         }
 
-        Item seed = AiFarmWords.seed(farm, now);
+        Item seed = AiFarmWords.seed(farm, now != null ? now : AiFarmWords.seedCrop(f));
         if (seed != null) {
             int n = AiFarmWords.carried(seed);
             String id = BuiltInRegistries.ITEM.getKey(seed).toString();
             supply(ui, x, ry, id, AiKit.itemName(id), AiWords.num(n), n / 64.0F, f != null && f.replantsLeft() > 0
                     ? f.replantsLeft() == 1 ? AiWords.t("ai.farming.left_one", "1 spot to plant back")
                     : AiWords.t("ai.farming.left_n", "{0} spots to plant back", AiWords.num(f.replantsLeft()))
-                    : AiWords.t("ai.farming.keeps_stack", "Always keeps a stack to replant"), AiLook.muted());
+                    : guide ? null : AiWords.t("ai.farming.keeps_stack", "Always keeps a stack to replant"), AiLook.muted());
             ry += 66.0F;
         }
 
-        if (farm.boneMeal()) {
+        if (farm.boneMeal() && !guide) {
             int n = AiFarmWords.boneMeal();
             supply(ui, x, ry, "minecraft:bone_meal", AiWords.t("ai.farming.bone_meal", "Bone meal"), AiWords.num(n), n / 64.0F,
                     AiWords.t("ai.farming.bone_meal_on", "On young crops so they ripen now"), AiLook.muted());
@@ -679,7 +685,7 @@ public final class AiHubScreen extends AiScreen {
 
         int i = 0;
         for (Map.Entry<String, Integer> e : rec.loot().entrySet()) {
-            if (i >= 8) {
+            if (i >= 12) {
                 break;
             }
 
@@ -709,7 +715,7 @@ public final class AiHubScreen extends AiScreen {
             facts.add(new String[]{AiWords.t("ai.fact.engine", "Engine"), rec.engine()});
         }
 
-        float fy = rec.loot().isEmpty() ? y + 160.0F : y + 372.0F;
+        float fy = rec.loot().isEmpty() ? y + 160.0F : i > 8 ? y + 456.0F : y + 372.0F; // a third row for a farm of every crop
         for (String[] fact : facts) {
             ui.textMiddle(AiLook.ui(), fact[0], x + 34.0F, fy + 9.0F, 15.0F, AiLook.muted());
             ui.textMiddle(AiLook.ui(), fact[1], x + 452.0F, fy + 9.0F, 15.0F, AiLook.ink(), Ui6Canvas.Align.RIGHT);
@@ -733,7 +739,9 @@ public final class AiHubScreen extends AiScreen {
         AiKit.sect(ui, AiWords.t("ai.hub.start", "Start"), x + 34.0F, y + 34.0F);
         boolean guide = guideOnly(ai);
         boolean mineOff = ai.permission(Permission.Activity.MINE).value() == Permission.Value.OFF;
-        boolean farmOff = ai.permission(Permission.Activity.FARM).value() == Permission.Value.OFF;
+        Permission.Value farming = ai.permission(Permission.Activity.FARM).value();
+        boolean farmOff = farming == Permission.Value.OFF;
+        boolean farmGuide = farming == Permission.Value.GUIDE_ONLY;
         boolean baritoneOff = ai.engines().stream().anyMatch(e -> e.engine() == AiSettings.Engine.BARITONE
                 && e.state() == EngineCard.State.OFF_HERE);
         boolean baritone = W2Services.hasBaritone() && !baritoneOff;
@@ -745,7 +753,8 @@ public final class AiHubScreen extends AiScreen {
                 mineOff ? off : AiWords.t("ai.tile.mine_sub", "Ores, strip or branch mining"), mineOff ? "lock" : null, !mineOff,
                 () -> AiScreens.mine(this, shift()));
         this.tile(ui, 2, x, y, "minecraft:wheat", AiWords.t("ai.farming.title", "Farm"),
-                farmOff ? off : AiWords.t("ai.tile.farm_sub", "Harvest and replant crops"), farmOff ? "lock" : null, !farmOff,
+                farmOff ? off : farmGuide ? AiWords.t("ai.tile.farm_guide", "Marks the ripe crops") : AiWords.t("ai.tile.farm_sub", "Harvest and replant crops"),
+                farmOff ? "lock" : farmGuide ? "guide" : null, !farmOff,
                 () -> AiScreens.farm(this, shift()));
         this.tile(ui, 3, x, y, "minecraft:diamond_shovel", AiWords.t("ai.tile.area", "Area"),
                 mineOff ? off : AiWords.t("ai.tile.area_sub", "Clear or quarry a box"), mineOff ? "lock" : null, !mineOff,

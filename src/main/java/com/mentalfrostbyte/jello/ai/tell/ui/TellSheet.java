@@ -380,7 +380,8 @@ final class TellSheet implements AiScreen.AiDialog {
         if (done && result != null) {
             String text = switch (result.outcome()) {
                 case QUEUED -> JelloText.t("ai.tell.chip.queued", "Queued");
-                case GUIDING -> JelloText.t("ai.tell.chip.guiding", "Guide line shown");
+                case GUIDING -> card.spec() instanceof JobSpec.Farm ? JelloText.t("ai.tell.chip.guiding_farm", "Ripe crops marked")
+                        : JelloText.t("ai.tell.chip.guiding", "Guide line shown");
                 default -> JelloText.t("ai.tell.chip.started", "Started");
             };
             return new TellLines.Chip(text, TellLines.Tone.OK);

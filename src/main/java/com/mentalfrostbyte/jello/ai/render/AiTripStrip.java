@@ -398,8 +398,8 @@ public final class AiTripStrip {
         return switch (kind) {
             case BRIDGE -> BRIDGE;
             case BREAK -> BREAK;
-            case SWIM -> SWIM;
-            default -> CLIMB;
+            case SWIM, BOAT -> SWIM;
+            case CLIMB, HILL -> CLIMB;
         };
     }
 

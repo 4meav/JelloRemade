@@ -1,25 +1,32 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.render.AiHud;
 import com.mentalfrostbyte.jello.ai.render.AiHudCard;
 import com.mentalfrostbyte.jello.ai.render.AiHudWords;
+import com.mentalfrostbyte.jello.hud.HudColumn;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
-
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code pathing.progress}: goal, state line (distance, ETA or the session's message) and a progress bar, in the Jello
  * notification style (dark rounded panel, shadow, Jello Light fonts). While Jello AI has a job (or just finished one) it
- * is the Jello AI card instead ({@link AiHudCard}, HUD boards 20 to 26), under the TabGUI on the left.
+ * is the Jello AI card instead ({@link AiHudCard}, HUD boards 20 to 26), under the TabGUI on the left, and under MiniMap 2
+ * when the two would overlap.
  */
 final class PathProgressElement implements SigmaHudElement {
     private static final int WIDTH = 190;
     private static final int HEIGHT = 44;
     private static final int PADDING = 8;
+    private static final int TOP = 300;
 
     PathProgressElement() {
         // B5-AI-UX: Jello AI's toasts, guide box, preview bar, keys and world overlay come up with the pathing HUD.
@@ -37,8 +44,40 @@ final class PathProgressElement implements SigmaHudElement {
     }
 
     @Override
+    public int defaultOffsetX() {
+        return this.place()[0];
+    }
+
+    @Override
     public int defaultOffsetY() {
-        return 300;
+        return this.place()[1];
+    }
+
+    private int[] place() {
+        MiniMap map = Client.getInstance().moduleManager == null ? null : Client.getInstance().moduleManager.getModuleByClass(MiniMap.class);
+        int[] area = map != null && map.isEnabled() ? map.hudArea() : null;
+        if (area == null) {
+            return new int[]{HudColumn.X, TOP};
+        }
+
+        Size size = this.size();
+        float scale = HudLayoutStore.scaleOf(this.id());
+        return place(area, Math.round(size.width() * scale), Math.round(size.height() * scale), HudState.height());
+    }
+
+    /**
+     * The default place {x, y} of a {@code w} by {@code h} card in a window {@code windowH} high: on the left at
+     * {@link #TOP}, or below the map {x, y, width, height} where it would lie on it, or beside the map when there is no
+     * room below. Used only until the player puts the card somewhere else.
+     */
+    static int[] place(int @Nullable [] map, int w, int h, int windowH) {
+        int top = Math.max(0, Math.min(TOP, windowH - h));
+        if (map == null || HudColumn.X >= map[0] + map[2] || HudColumn.X + w <= map[0] || top >= map[1] + map[3] || top + h <= map[1]) {
+            return new int[]{HudColumn.X, TOP};
+        }
+
+        int below = map[1] + map[3] + HudColumn.GAP;
+        return below + h <= windowH ? new int[]{HudColumn.X, below} : new int[]{map[0] + map[2] + HudColumn.GAP, TOP};
     }
 
     @Override

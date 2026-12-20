@@ -6,6 +6,8 @@ import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.Nav;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.LongPredicate;
+
 /**
  * What to do this tick for one path step (plan 3.5): break what is in the way, open a door, place what the step
  * places, then move. Hands only act on what can really be hit from the eye ({@link Aim}); the glue checks the
@@ -29,6 +31,8 @@ public final class MoveSteer {
 
     private final boolean sprint;
     private final double reach;
+    /** Floors a fall tramples (farmland): climbed onto gently out of water. */
+    private @Nullable LongPredicate soft;
 
     /**
      * @param sprint sprint on straight walks (Settings › Movement)
@@ -37,6 +41,11 @@ public final class MoveSteer {
     public MoveSteer(boolean sprint, double reach) {
         this.sprint = sprint;
         this.reach = reach;
+    }
+
+    /** Floors a fall tramples; null for none. */
+    void soft(@Nullable LongPredicate soft) {
+        this.soft = soft;
     }
 
     /**
@@ -163,7 +172,7 @@ public final class MoveSteer {
         double dx = Pos.x(to) + 0.5 - b.x();
         double dz = Pos.z(to) + 0.5 - b.z();
         double hd = Math.sqrt(dx * dx + dz * dz);
-        boolean centre = needsCentre(step, next);
+        boolean centre = needsCentre(step, next) || prickly(live, to);
         if (reached(b, step, live) && b.settled() && (!centre || hd < CENTRE)) {
             return Result.ARRIVED;
         }
@@ -187,8 +196,17 @@ public final class MoveSteer {
                 }
             }
             // Out of the water onto a bank: vanilla lifts a swimmer that pushes against a ledge while rising.
-            case ASCEND -> out.jump = b.inWater() ? b.y() < Pos.y(to) + 0.1
-                    : b.onGround() && (b.blocked() || hd < 1.0) && b.by() < Pos.y(to);
+            case ASCEND -> {
+                if (b.inWater() && this.soft != null && this.soft.test(Pos.offset(to, 0, -1, 0))) {
+                    // The lift alone, held back a little: with jump held too it comes down hard enough to trample.
+                    boolean lifts = b.y() > Pos.y(to) - LIFT_FROM;
+                    out.jump = !lifts;
+                    out.sneak = lifts && b.blocked();
+                } else {
+                    out.jump = b.inWater() ? b.y() < Pos.y(to) + 0.1
+                            : b.onGround() && (b.blocked() || hd < 1.0) && b.by() < Pos.y(to);
+                }
+            }
             case PARKOUR -> {
                 out.sprint = true;
                 out.jump = b.onGround() && along(b, step) > 0.5;
@@ -209,6 +227,22 @@ public final class MoveSteer {
             }
         }
         return Result.MOVING;
+    }
+
+    /** Vanilla lifts a swimmer against a ledge from this far below its top: where the body would be free 0.6 higher. */
+    static final double LIFT_FROM = 0.6;
+
+    /** Something that hurts on touch is right beside {@code to}: walk its middle, and don't rush past. */
+    static boolean prickly(Probe live, long to) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx != 0 || dz != 0) && (Nav.has(live.entry(Pos.offset(to, dx, 0, dz)), Nav.F_AVOID)
+                        || Nav.has(live.entry(Pos.offset(to, dx, 1, dz)), Nav.F_AVOID))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Water steps ahead worth sinking under the surface for, to sprint-swim (vanilla swims only once the eyes are under). */

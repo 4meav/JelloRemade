@@ -1,0 +1,158 @@
+# One real farm from start to finish (beta 5): the real engine, started with the Start farming button in Farm setup, over the
+# farm of ai-farm.txt. Twenty-four slots hold dirt, so the bag fills up and the harvest goes into the farm's chest on the way.
+# "ai engine blocks" counts the farm, the player's items and the chest before and after: every ripe crop cut and planted
+# back, nothing trampled, the growing ones left alone.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-farm-real.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world farmreal normal seed=20261218 creative
+# a world kept from an earlier run has the player in survival: the fall below would kill them
+cmd /gamemode creative
+cmd /time set 2500
+cmd /weather clear
+cmd /gamerule randomTickSpeed 0
+cmd /gamerule random_tick_speed 0
+cmd /gamerule doMobSpawning false
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+cmd /tp @s 19.5 140 7.5 0 24
+sleep-real 9000
+cmd /kill @e[type=!player,distance=..40]
+# ground: dirt, a grass top, air above
+cmd /fill ~-16 ~-4 ~-6 ~16 ~-2 ~30 minecraft:dirt
+cmd /fill ~-16 ~-1 ~-6 ~16 ~-1 ~30 minecraft:grass_block
+cmd /fill ~-16 ~0 ~-6 ~16 ~12 ~30 minecraft:air
+# farmland strips and water channels (x -10, -1, 4; sugar cane water at 10)
+cmd /fill ~-9 ~-1 ~4 ~8 ~-1 ~18 minecraft:farmland[moisture=7]
+cmd /fill ~-10 ~-1 ~4 ~-10 ~-1 ~18 minecraft:water
+cmd /fill ~-1 ~-1 ~4 ~-1 ~-1 ~18 minecraft:water
+cmd /fill ~4 ~-1 ~4 ~4 ~-1 ~18 minecraft:water
+cmd /fill ~9 ~-1 ~4 ~9 ~-1 ~16 minecraft:sand
+cmd /fill ~10 ~-1 ~4 ~10 ~-1 ~16 minecraft:water
+# part of this is dug out of a hill: crops set before the light gets in pop off
+sleep-real 5000
+# wheat: ripe, a growing back part, a just-replanted front corner
+cmd /fill ~-9 ~0 ~4 ~-6 ~0 ~16 minecraft:wheat[age=7]
+cmd /fill ~-9 ~0 ~13 ~-6 ~0 ~16 minecraft:wheat[age=3]
+cmd /fill ~-9 ~0 ~4 ~-8 ~0 ~7 minecraft:wheat[age=0]
+# carrots ripe; potatoes ripe then growing; beetroot ripe then growing
+cmd /fill ~-5 ~0 ~4 ~-2 ~0 ~16 minecraft:carrots[age=7]
+cmd /fill ~0 ~0 ~4 ~3 ~0 ~10 minecraft:potatoes[age=7]
+cmd /fill ~0 ~0 ~11 ~3 ~0 ~16 minecraft:potatoes[age=4]
+cmd /fill ~5 ~0 ~4 ~8 ~0 ~8 minecraft:beetroots[age=3]
+cmd /fill ~5 ~0 ~9 ~8 ~0 ~16 minecraft:beetroots[age=1]
+# sugar cane, 1 to 3 high
+cmd /fill ~9 ~0 ~4 ~9 ~2 ~9 minecraft:sugar_cane
+cmd /fill ~9 ~0 ~10 ~9 ~0 ~16 minecraft:sugar_cane
+# pumpkins and melons on stems at the back
+cmd /fill ~-9 ~0 ~19 ~-9 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-7 ~0 ~19 ~-7 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-5 ~0 ~19 ~-5 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-3 ~0 ~19 ~-3 ~0 ~19 minecraft:pumpkin
+cmd /fill ~0 ~0 ~19 ~0 ~0 ~19 minecraft:melon
+cmd /fill ~2 ~0 ~19 ~2 ~0 ~19 minecraft:melon
+cmd /fill ~5 ~0 ~19 ~5 ~0 ~19 minecraft:melon
+cmd /fill ~7 ~0 ~19 ~7 ~0 ~19 minecraft:melon
+# the stems after their fruit, or they let go of it
+cmd /fill ~-9 ~0 ~18 ~-9 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-7 ~0 ~18 ~-7 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-5 ~0 ~18 ~-5 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-3 ~0 ~18 ~-3 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~0 ~0 ~18 ~0 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~2 ~0 ~18 ~2 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~5 ~0 ~18 ~5 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~7 ~0 ~18 ~7 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+# cocoa on a jungle log, nether wart on soul sand. No sweet berries: brushing a bush hurts, and "Pause when I take damage"
+# then stops the farm (2026-12-19, with b5-ai-engine)
+cmd /fill ~13 ~0 ~12 ~13 ~3 ~12 minecraft:jungle_log
+cmd /fill ~12 ~1 ~12 ~12 ~2 ~12 minecraft:cocoa[age=2,facing=east]
+cmd /fill ~-14 ~-1 ~9 ~-13 ~-1 ~13 minecraft:soul_sand
+cmd /fill ~-14 ~0 ~9 ~-13 ~0 ~13 minecraft:nether_wart[age=3]
+# the farm's chest by the path, and a raised path to stand on
+cmd /fill ~-12 ~0 ~3 ~-12 ~0 ~3 minecraft:chest[facing=east]
+cmd /fill ~-3 ~0 ~-3 ~3 ~0 ~1 minecraft:grass_block
+cmd /tp @s ~ ~1 ~ 0 24
+sleep-real 4000
+cmd /kill @e[type=item]
+frames 30
+run 2000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.1 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.2 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.3 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.4 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.5 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.6 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.7 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.8 with minecraft:dirt 64
+cmd /item replace entity @s inventory.0 with minecraft:dirt 64
+cmd /item replace entity @s inventory.1 with minecraft:dirt 64
+cmd /item replace entity @s inventory.2 with minecraft:dirt 64
+cmd /item replace entity @s inventory.3 with minecraft:dirt 64
+cmd /item replace entity @s inventory.4 with minecraft:dirt 64
+cmd /item replace entity @s inventory.5 with minecraft:dirt 64
+cmd /item replace entity @s inventory.6 with minecraft:dirt 64
+cmd /item replace entity @s inventory.7 with minecraft:dirt 64
+cmd /item replace entity @s inventory.8 with minecraft:dirt 64
+cmd /item replace entity @s inventory.9 with minecraft:dirt 64
+cmd /item replace entity @s inventory.10 with minecraft:dirt 64
+cmd /item replace entity @s inventory.11 with minecraft:dirt 64
+cmd /item replace entity @s inventory.12 with minecraft:dirt 64
+cmd /item replace entity @s inventory.13 with minecraft:dirt 64
+cmd /item replace entity @s inventory.14 with minecraft:dirt 64
+cmd /item replace entity @s inventory.15 with minecraft:dirt 64
+cmd /give @s minecraft:bread 9
+sleep-real 1000
+ai farmchest
+enable TabGUI
+enable MiniMap
+hide-gui false
+log before
+ai engine blocks 3 55 5 34 130 27
+ai open farm
+sleep-real 1500
+run 800
+capture real_01_setup
+mouse 1700 905
+frames 5
+ui6 click
+mouse 0 0
+unpin
+ai-until harvesting 20000
+sleep-real 1500
+ai engine status
+capture real_02_harvesting
+# MiniMap 2 lies over the card at these sizes; off, so the card can be read
+disable MiniMap
+ai-until replanting 120000
+ai engine status
+capture real_03_replanting
+sleep-real 20000
+ai engine status
+capture real_04_farming
+sleep-real 20000
+ai engine status
+capture real_05_farming
+ai-until storing 400000
+sleep-real 400
+ai engine status
+capture real_06_storing
+ai-until harvesting 90000
+sleep-real 700
+ai engine status
+capture real_07_back
+ai engine blocks 3 55 5 34 130 27
+ai-until done 600000
+sleep-real 600
+ai engine status
+capture real_08_done
+sleep-real 4000
+capture real_09_later
+log after
+ai engine blocks 3 55 5 34 130 27
+ai open hub
+sleep-real 1200
+capture real_10_hub
+quit

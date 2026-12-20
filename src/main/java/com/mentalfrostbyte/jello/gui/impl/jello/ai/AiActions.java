@@ -41,8 +41,9 @@ public final class AiActions {
         StartResult result = request.get();
         switch (result.outcome()) {
             case QUEUED -> toast(AiWords.t("ai.toast.queued", "Added to the queue"), null);
-            case GUIDING -> toast(AiWords.t("ai.toast.guiding", "Guide only here"),
-                    AiWords.t("ai.toast.guiding_body", "This server's rules ban bots: Jello draws the way and you walk."));
+            case GUIDING -> toast(AiWords.t("ai.toast.guiding", "Guide only here"), job instanceof JobSpec.Farm
+                    ? AiWords.t("ai.toast.guiding_farm", "This server's rules ban bots: Jello marks the ripe crops and you harvest.")
+                    : AiWords.t("ai.toast.guiding_body", "This server's rules ban bots: Jello draws the way and you walk."));
             case NEEDS_ANSWER -> AiRulesDialog.ask(result.ask(), job, () -> handle(request, job));
             case REFUSED -> toast(AiWords.t("ai.toast.refused", "Jello AI can't do that"), result.reason());
             default -> {

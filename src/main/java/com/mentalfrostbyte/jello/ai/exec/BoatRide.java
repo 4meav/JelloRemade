@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.exec;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.Nav;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -15,6 +16,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -41,6 +43,8 @@ final class BoatRide {
     private static final double PLACE_FAR = 2.9;
     private static final double REACH = 4.3;
     private static final double BOARD_FROM = 3.5;
+    /** Beside the way, when another boat floats on it. */
+    private static final double[] ASIDE = {0, 1.6, -1.6};
     /** Half a boat, and a little. */
     private static final double HALF = 0.72;
     /** Ticks one step may take. */
@@ -76,6 +80,9 @@ final class BoatRide {
     private @Nullable Vec3 where;
     private boolean armed;
     private boolean failing;
+    /** Where the last click put the boat, and the boats that were there before it: never Jello AI's. */
+    private @Nullable Vec3 clicked;
+    private final IntOpenHashSet before = new IntOpenHashSet();
 
     /** @param from first step by boat, {@code to} the one after the last; the same to only get out or pick the boat up */
     BoatRide(Executor ai, List<PathStep> steps, int from, int to, boolean legit, LocalPlayer player) {
@@ -151,20 +158,23 @@ final class BoatRide {
         if (own != null && own.getPassengers().isEmpty() && own.distanceTo(player) < BOARD_FROM) {
             return this.next(Step.BOARD);
         }
-        Vec3 spot = this.spot(player);
-        if (spot == null || this.ticks > PLACE_TICKS) {
-            return this.giveUp(player);
-        }
-        if (this.wait > 0) {
-            // The server's boat takes a moment to show up.
-            this.wait--;
-            this.look(player, spot);
-            AbstractBoat placed = free(level, spot);
-            if (placed != null) {
+        List<PlacedBoat.Afloat> there = afloat(level, player);
+        if (this.clicked != null) {
+            int id = PlacedBoat.find(this.before, there, this.clicked.x, this.clicked.y, this.clicked.z);
+            if (id >= 0 && level.getEntity(id) instanceof AbstractBoat placed) {
                 this.ai.ownBoat(placed);
                 return this.next(Step.BOARD);
             }
-            return State.RUNNING;
+            if (this.wait > 0) {
+                // The server's boat takes a moment to show up.
+                this.wait--;
+                this.look(player, this.clicked);
+                return State.RUNNING;
+            }
+        }
+        Vec3 spot = this.spot(player, there);
+        if (spot == null || this.ticks > PLACE_TICKS) {
+            return this.giveUp(player);
         }
         int boat = ToolPicker.boat(player.getInventory(), this.legit);
         if (boat < 0) {
@@ -174,10 +184,15 @@ final class BoatRide {
             this.ai.input().release();
             return State.RUNNING;
         }
-        if (this.look(player, spot) && !player.isUnderWater() && player.getMainHandItem().is(ItemTags.BOATS)) {
+        if (this.look(player, spot) && !player.isUnderWater() && player.getMainHandItem().is(ItemTags.BOATS)
+                && !(mc.hitResult instanceof EntityHitResult)) {
             if (++this.tries > TRIES) {
                 return this.giveUp(player);
             }
+            for (PlacedBoat.Afloat b : there) {
+                this.before.add(b.id());
+            }
+            this.clicked = spot;
             if (mc.gameMode.useItem(player, InteractionHand.MAIN_HAND).consumesAction()) {
                 Executor.swing(player, false);
             }
@@ -186,8 +201,18 @@ final class BoatRide {
         return State.RUNNING;
     }
 
-    /** Water on the way where the boat fits, near enough to click and far enough from the bank. */
-    private @Nullable Vec3 spot(LocalPlayer player) {
+    /** Water on the way (or beside it) where the boat fits, near enough to click and far enough from the bank. */
+    private @Nullable Vec3 spot(LocalPlayer player, List<PlacedBoat.Afloat> there) {
+        for (double aside : ASIDE) {
+            Vec3 spot = this.spot(player, there, aside);
+            if (spot != null) {
+                return spot;
+            }
+        }
+        return null;
+    }
+
+    private @Nullable Vec3 spot(LocalPlayer player, List<PlacedBoat.Afloat> there, double aside) {
         Vec3 eye = player.getEyePosition();
         Vec3 last = null;
         for (int i = this.from; i < Math.min(this.to, this.from + 6); i++) {
@@ -195,8 +220,13 @@ final class BoatRide {
             Vec3 here = new Vec3(Pos.x(cell) + 0.5, Pos.y(cell) + 0.88, Pos.z(cell) + 0.5);
             for (int k = last == null ? 2 : 1; k <= 2; k++) {
                 Vec3 p = last == null ? here : last.lerp(here, k / 2.0);
+                if (aside != 0) {
+                    Vec3 way = new Vec3(p.x - player.getX(), 0, p.z - player.getZ()).normalize();
+                    p = p.add(-way.z * aside, 0, way.x * aside);
+                }
                 double d = Math.hypot(p.x - player.getX(), p.z - player.getZ());
-                if (d >= PLACE_NEAR && d <= PLACE_FAR && p.distanceTo(eye) <= REACH && this.fits(p.x, Pos.y(cell), p.z)) {
+                if (d >= PLACE_NEAR && d <= PLACE_FAR && p.distanceTo(eye) <= REACH && this.fits(p.x, Pos.y(cell), p.z)
+                        && !PlacedBoat.taken(there, p.x, p.y, p.z)) {
                     return p;
                 }
             }
@@ -219,17 +249,14 @@ final class BoatRide {
         return true;
     }
 
-    private static @Nullable AbstractBoat free(ClientLevel level, Vec3 near) {
-        AbstractBoat best = null;
-        double nearest = 1.6;
-        for (AbstractBoat b : level.getEntitiesOfClass(AbstractBoat.class, AABB.ofSize(near, 4, 4, 4))) {
-            double d = b.position().distanceTo(near);
-            if (b.isAlive() && b.getPassengers().isEmpty() && d < nearest) {
-                best = b;
-                nearest = d;
+    private static List<PlacedBoat.Afloat> afloat(ClientLevel level, LocalPlayer player) {
+        List<PlacedBoat.Afloat> out = new ArrayList<>();
+        for (AbstractBoat b : level.getEntitiesOfClass(AbstractBoat.class, player.getBoundingBox().inflate(8))) {
+            if (b.isAlive()) {
+                out.add(new PlacedBoat.Afloat(b.getId(), b.getX(), b.getY(), b.getZ(), b.getPassengers().isEmpty()));
             }
         }
-        return best;
+        return out;
     }
 
     private State board(Minecraft mc, LocalPlayer player) {

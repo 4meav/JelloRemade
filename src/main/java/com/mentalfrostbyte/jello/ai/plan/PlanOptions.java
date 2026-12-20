@@ -21,7 +21,8 @@ import java.util.function.LongPredicate;
  * @param minPartial a partial path must get at least this many blocks closer
  * @param blocked    feet positions never to use (stuck blacklist, protected boxes); null for none
  * @param noBreak    positions never to break (protected boxes, the mining target's neighbours to keep); null for none
- * @param soft       floor blocks never to drop onto (a farm's farmland: a fall tramples it); null for none
+ * @param soft       floor blocks never to drop onto (a farm's farmland: a fall tramples it), and to keep from climbing
+ *                   onto out of water; null for none
  * @param mobs       dangerous mobs to walk around ({@link MobField}); null for none
  * @param boat       a boat to cross water with
  */

@@ -1132,6 +1132,9 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
     - A round's end store that fails or moves nothing doesn't end the job. The stage reads STORING, as for a full bag.
   - In Jello Legit, seeds count from the whole bag, not just the hotbar. It stands still, opens the inventory and swaps them into the hotbar. NO_SEEDS now means none anywhere in the bag. Bone meal stays hotbar only.
   - Keep farming chooses Skip them by itself after 30 s stuck. The stuck toast and its choices still show until then.
+  - **A nearly full bag (2026-12-19):** planting back comes before the trip to the chest. The bag counts as full when none of the crops left fits in: a crop fits when its drops go onto stacks that are there or into free slots. It goes to the chest earlier when one slot or less is free and the trip empties two or more.
+  - **Water beside farmland:** climbing out of water can trample the field, so a farm's walks go round channels when there is a way, and crops on this side of one come first. Where there is no way round, it climbs out without jumping.
+  - **Sweet berry bushes:** a prick doesn't stop a farm ("Pause when I take damage" still stops it for any other damage, and low health stops it as always). Beside anything that hurts on touch, every job walks the middle of the block and doesn't sprint.
     - `AiListener.autoAnswered(jobId, choice, why)` is new, with an empty default. AiToasts shows a short toast for it: "Skipped crops it can't reach".
 ## CR-B5-AI-SCREENS: Jello AI never stops for a screen or a lost focus (lane b5-ai-engine, 2026-12-19; the user: "whether its unfocusing the game or escaping menu, it shouldnt pause")
 - **No facade change.** `ai/api` is as it was; everything here is in the engine and in four mixins (`sigma.b5ai.mixins.json`).
@@ -1168,12 +1171,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - Mining, tunnel and branch jobs are as before.
 ## CR-B5-AI-BOATS: Jello AI crosses water by boat (lane b5-ai-engine, 2026-12-19; the user: "allow Jello AI to use boats")
 - With a boat or raft in the inventory (Jello Legit: in the hotbar), a plan crosses open water by boat where that is quicker than swimming it, getting in and out included: from about 35 blocks of open water on. It puts the boat on the water, gets in, steers with the player's own keys, gets out at the bank, breaks the boat and picks it up.
-- Open water is three blocks wide or more, at the surface, with air above. Where a boat doesn't fit, it goes around or swims. "Avoid water" trips don't use boats. Boats with a chest are never used. It breaks only a boat it placed itself.
+- Open water is three blocks wide or more, at the surface, with air above. Where a boat doesn't fit, it goes around or swims. "Avoid water" trips don't use boats. Boats with a chest are never used. It breaks only a boat it placed itself: one that wasn't there before it clicked. Where another boat floats in the way, it puts its own beside that one, or swims.
 - If the boat can't be placed, breaks or gets stuck, it says "The boat didn't work, swimming instead" and swims the rest of that trip.
 - **`ai/api`, additive:** `AiSettings.useBoats()`/`setUseBoats` (on by default, saved as `useBoats`) and `RouteDetail.Move.BOAT` for route steps by boat. The message during a crossing is "Crossing by boat".
 - Jello Legit steers with taps at a person's pace.
 ## CR-B5-AI-KEEP-AWAY: after a low-health stop, Jello AI keeps away from mobs (lane b5-ai-engine, 2026-12-19; the user: "Yes, keep away")
-- The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits or shoots the player, Jello AI gets about 20 blocks away from it, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
+- The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits the player, Jello AI gets about 20 blocks away from it; from a mob that shoots, as soon as it is in sight within 16 blocks, and about 32 away, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
 - **The player takes over** with any movement key, N, Stop, an answer on the stop's card, or another job. Then it's over until the next low-health stop. Death, a dimension change and leaving the world end it too.
 - **Server rules:** only where walking is allowed. Where G21 bans bots and auto walking it never moves the player after the stop, in either mode, "Start anyway" or not. Jello Legit does the same as Jello mode, with its own turning and no shortcuts.
 - **What it says:** while it walks, `AiStatus.message()` and `SafetyStop.detail()` are "Low health, keeping away: {mob}". The phase stays `SAFETY_STOP` and the reason `LOW_HEALTH`. No change in `ai/api`.
