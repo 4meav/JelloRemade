@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.info;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -26,7 +27,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Look info's Block info: a white card for the block in the crosshair, or a glass line for an entity. Hidden when
- * looking at air; it fades out with the last thing it showed. The card's size springs, the health and distance tween.
+ * looking at air; it fades out with the last thing it showed. Hidden too while the player list (Tab) shows. The card's
+ * size springs, the health and distance tween.
  */
 final class BlockInfoCard implements SigmaHudElement {
     private static final float PAD = 12.0F;
@@ -134,7 +136,7 @@ final class BlockInfoCard implements SigmaHudElement {
 
         float a = this.shown.get() * this.handOver.get();
         View view = this.view;
-        if (a < 0.01F || view == null) {
+        if (a < 0.01F || view == null || HudState.isPlayerListShown()) {
             return;
         }
 

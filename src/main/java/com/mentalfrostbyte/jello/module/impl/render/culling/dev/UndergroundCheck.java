@@ -12,6 +12,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.KeyMapping;
@@ -57,7 +58,8 @@ import java.util.function.Predicate;
 
 /**
  * Development only (TODO(release-remove)): checks what Freecam and XRay draw underground. Inert unless
- * {@code SIGMA_B5X_TEST} is {@code under} (Freecam, then XRay) or {@code underfps} (what drawing every section costs).
+ * {@code SIGMA_B5X_TEST} is {@code under} (Freecam, then XRay), {@code hands} (only Freecam flown by hand) or
+ * {@code underfps} (what drawing every section costs).
  * <p>Makes a normal world from a fixed seed, puts the Freecam camera at fixed spots (above ground, inside stone, inside
  * deepslate, in a cave) and compares each view with the same view with the game's own occlusion switch
  * ({@code Minecraft.smartCull}) off, which draws every section. A step ends when its result is there (chunks built and
@@ -66,7 +68,7 @@ import java.util.function.Predicate;
 public final class UndergroundCheck {
     private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Under");
     private static final String TEST = String.valueOf(System.getenv("SIGMA_B5X_TEST"));
-    private static final boolean ENABLED = TEST.equals("under") || TEST.equals("underfps");
+    private static final boolean ENABLED = TEST.equals("under") || TEST.equals("hands") || TEST.equals("underfps");
     private static final String OUT_DIR = System.getenv().getOrDefault("SIGMA_B5X_TEST_OUT", "jello-dev/under");
     private static final long SEED = 4242L;
     private static final long TIMEOUT_MS = 90_000L;
@@ -234,6 +236,8 @@ public final class UndergroundCheck {
                 planFreecam(mc, above, inStone, inDeep, inCave, outside);
                 planHands(mc);
                 planXRay(mc, above, inStone, inDeep, inCave);
+            } else if (TEST.equals("hands")) {
+                planHands(mc);
             } else {
                 planFps(mc, above, inStone, inDeep);
             }
@@ -327,12 +331,30 @@ public final class UndergroundCheck {
     /** Freecam alone (no Jello AI job), flown with real key and mouse events, above ground and underground. */
     private static void planHands(Minecraft mc) {
         Options o = mc.options;
-        add("hands on", () -> {
-            handsOn = true;
-            window(mc, true);
-            on(mc, "Freecam", true);
-        }, () -> VisualsHooks.camera != null && steadyTicks >= 20);
-        shot(mc, "hand-start");
+        // Freecam starts in the player's head, which must not show: the same picture as just before.
+        shot(mc, "eyes");
+        for (CameraType type : List.of(CameraType.THIRD_PERSON_BACK, CameraType.FIRST_PERSON)) {
+            String name = type == CameraType.FIRST_PERSON ? "hand-start" : "hand-start-third";
+            add("hands on", () -> {
+                handsOn = true;
+                window(mc, true);
+                o.setCameraType(type);
+                on(mc, "Freecam", true);
+            }, () -> VisualsHooks.camera != null && steadyTicks >= 20);
+            shot(mc, name);
+            compare(name, "eyes");
+            add("hand", () -> note(name + ": first-person hand " + (mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.isFirstPerson
+                    ? "drawn: WRONG" : "not drawn: ok")), () -> true);
+            if (type != CameraType.FIRST_PERSON) {
+                add("freecam off", () -> on(mc, "Freecam", false), () -> VisualsHooks.camera == null);
+            }
+        }
+        leg(mc, "a step back", 1, 0, 0, null, new Leg(-2, 0, 0, 0, 0), o.keyDown);
+        shot(mc, "hand-behind");
+        compare("hand-behind", "eyes");
+        leg(mc, "a step forward", 1, 0, 0, null, new Leg(2, 0, 0, 0, 0), o.keyUp);
+        shot(mc, "hand-in-head-again");
+        compare("hand-in-head-again", "eyes");
         // Speed 4 is 2 blocks a tick; at the default sensitivity a pixel of mouse is 0.15 degrees.
         leg(mc, "above, forward", 10, 0, 0, null, new Leg(20, 0, 0, 0, 0), o.keyUp);
         leg(mc, "above, back", 10, 0, 0, null, new Leg(-20, 0, 0, 0, 0), o.keyDown);

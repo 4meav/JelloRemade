@@ -116,6 +116,7 @@ import java.nio.file.attribute.FileTime;
  *   <li>{@code hud show|hide <element id>}, {@code hud reset}, {@code hud place <id> <anchor> <x> <y>},
  *       {@code hud editor}, {@code hud ids}</li>
  *   <li>{@code gamekey <glfw code|up|down|left|right|enter>}: a key press with no screen open (TabGUI, KeyStrokes)</li>
+ *   <li>{@code gamehold playerlist|attack on|off}: that key held down or let go</li>
  *   <li>{@code pill <title>|<detail>}: a status pill popup</li>
  *   <li>{@code cosmetics wear|clear|others|camera|fov|fly ...}: dress the player and look at them (CosmeticsCapture)</li>
  *   <li>{@code mine <x> <y> <z>} and {@code mine stop}: keep breaking a block (break ring)</li>
@@ -176,6 +177,11 @@ final class PortCommands {
             case "spotify" -> SpotifyCaptures.run(arg); // b5-spotify: the demo Spotify account and its states
             case "computersound" -> com.mentalfrostbyte.jello.music.bars.ComputerSoundCapture.run(arg); // the music bars' "Computer sound"
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
+            case "gamehold" -> {
+                String[] p = arg.split("\\s+");
+                net.minecraft.client.Options options = Minecraft.getInstance().options;
+                (p[0].equals("attack") ? options.keyAttack : options.keyPlayerList).setDown(p[1].equals("on"));
+            }
             case "cosmetics" -> com.mentalfrostbyte.jello.cosmetics.CosmeticsCapture.run(arg);
             case "pill" -> {
                 String[] p = arg.split("\\s*\\|\\s*");

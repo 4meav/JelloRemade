@@ -21,7 +21,6 @@ import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.mixin.pvptweaks.BossHealthOverlayAccessor;
-import net.minecraft.world.scores.DisplaySlot;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -69,7 +68,7 @@ public class Compass extends Module {
      */
     public void paint() {
         if (mc.player != null) {
-            if (!HudState.isHudHidden() && this.hudElement.isShown() && !playerListShown()) {
+            if (!HudState.isHudHidden() && this.hudElement.isShown() && !HudState.isPlayerListShown()) {
                 int bars = bossBars();
                 // vanilla stops drawing bars at a third of the screen: there the stack would reach the crosshair
                 if (bars * 19.0 * HudState.guiScale() > HudState.height() / 3.0) {
@@ -118,15 +117,6 @@ public class Compass extends Module {
             return 0.0F;
         }
         return (float) (bars * 19.0 * HudState.guiScale());
-    }
-
-    /** True while the player list (Tab) shows, as vanilla decides it. */
-    private static boolean playerListShown() {
-        if (!mc.options.keyPlayerList.isDown() || mc.level == null || mc.player == null) {
-            return false;
-        }
-        return !mc.isLocalServer() || mc.player.connection.getListedOnlinePlayers().size() > 1
-                || mc.level.getScoreboard().getDisplayObjective(DisplaySlot.LIST) != null;
     }
 
     /**

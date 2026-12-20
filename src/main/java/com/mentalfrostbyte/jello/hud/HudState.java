@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.hud;
 
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.scores.DisplaySlot;
 
 /**
  * The 1.16 HUD flags the Sigma HUD modules read, on 26.3 names. M6-internal (not part of C8).
@@ -23,6 +24,16 @@ public final class HudState {
 
     public static boolean isDebugOpen() {
         return Minecraft.getInstance().debugEntries.isOverlayVisible();
+    }
+
+    /** True while the player list (Tab) shows, as vanilla decides it. What sits at the top of the screen hides then. */
+    public static boolean isPlayerListShown() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.keyPlayerList.isDown() || mc.level == null || mc.player == null) {
+            return false;
+        }
+        return !mc.isLocalServer() || mc.player.connection.getListedOnlinePlayers().size() > 1
+                || mc.level.getScoreboard().getDisplayObjective(DisplaySlot.LIST) != null;
     }
 
     public static int width() {

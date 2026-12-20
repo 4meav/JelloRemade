@@ -1,0 +1,1035 @@
+# Jello AI's Auto farm in every language (lane b5-l-i18n): the Hub, Farm setup, the card and the toasts, over the farm of
+# ai-farm-hud.txt. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-farm.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world farm normal seed=20261218 creative
+cmd /time set 2500
+cmd /weather clear
+cmd /gamerule randomTickSpeed 0
+cmd /gamerule random_tick_speed 0
+cmd /gamerule doMobSpawning false
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+cmd /tp @s 19.5 140 7.5 0 24
+sleep-real 9000
+cmd /kill @e[type=!player,distance=..40]
+# ground: dirt, a grass top, air above
+cmd /fill ~-16 ~-4 ~-6 ~16 ~-2 ~30 minecraft:dirt
+cmd /fill ~-16 ~-1 ~-6 ~16 ~-1 ~30 minecraft:grass_block
+cmd /fill ~-16 ~0 ~-6 ~16 ~12 ~30 minecraft:air
+# farmland strips and water channels (x -10, -1, 4; sugar cane water at 10)
+cmd /fill ~-9 ~-1 ~4 ~8 ~-1 ~18 minecraft:farmland[moisture=7]
+cmd /fill ~-10 ~-1 ~4 ~-10 ~-1 ~18 minecraft:water
+cmd /fill ~-1 ~-1 ~4 ~-1 ~-1 ~18 minecraft:water
+cmd /fill ~4 ~-1 ~4 ~4 ~-1 ~18 minecraft:water
+cmd /fill ~9 ~-1 ~4 ~9 ~-1 ~16 minecraft:sand
+cmd /fill ~10 ~-1 ~4 ~10 ~-1 ~16 minecraft:water
+# wheat: ripe, a growing back part, a just-replanted front corner
+cmd /fill ~-9 ~0 ~4 ~-6 ~0 ~16 minecraft:wheat[age=7]
+cmd /fill ~-9 ~0 ~13 ~-6 ~0 ~16 minecraft:wheat[age=3]
+cmd /fill ~-9 ~0 ~4 ~-8 ~0 ~7 minecraft:wheat[age=0]
+# carrots ripe; potatoes ripe then growing; beetroot ripe then growing
+cmd /fill ~-5 ~0 ~4 ~-2 ~0 ~16 minecraft:carrots[age=7]
+cmd /fill ~0 ~0 ~4 ~3 ~0 ~10 minecraft:potatoes[age=7]
+cmd /fill ~0 ~0 ~11 ~3 ~0 ~16 minecraft:potatoes[age=4]
+cmd /fill ~5 ~0 ~4 ~8 ~0 ~8 minecraft:beetroots[age=3]
+cmd /fill ~5 ~0 ~9 ~8 ~0 ~16 minecraft:beetroots[age=1]
+# sugar cane, 1 to 3 high
+cmd /fill ~9 ~0 ~4 ~9 ~2 ~9 minecraft:sugar_cane
+cmd /fill ~9 ~0 ~10 ~9 ~0 ~16 minecraft:sugar_cane
+# pumpkins and melons on stems at the back
+cmd /fill ~-9 ~0 ~18 ~-9 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-7 ~0 ~18 ~-7 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-5 ~0 ~18 ~-5 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-3 ~0 ~18 ~-3 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-9 ~0 ~19 ~-9 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-7 ~0 ~19 ~-7 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-5 ~0 ~19 ~-5 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-3 ~0 ~19 ~-3 ~0 ~19 minecraft:pumpkin
+cmd /fill ~0 ~0 ~18 ~0 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~2 ~0 ~18 ~2 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~5 ~0 ~18 ~5 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~7 ~0 ~18 ~7 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~0 ~0 ~19 ~0 ~0 ~19 minecraft:melon
+cmd /fill ~2 ~0 ~19 ~2 ~0 ~19 minecraft:melon
+cmd /fill ~5 ~0 ~19 ~5 ~0 ~19 minecraft:melon
+cmd /fill ~7 ~0 ~19 ~7 ~0 ~19 minecraft:melon
+# sweet berries, cocoa on a jungle log, nether wart on soul sand
+cmd /fill ~12 ~0 ~4 ~13 ~0 ~8 minecraft:sweet_berry_bush[age=3]
+cmd /fill ~13 ~0 ~12 ~13 ~3 ~12 minecraft:jungle_log
+cmd /fill ~12 ~1 ~12 ~12 ~2 ~12 minecraft:cocoa[age=2,facing=east]
+cmd /fill ~-14 ~-1 ~9 ~-13 ~-1 ~13 minecraft:soul_sand
+cmd /fill ~-14 ~0 ~9 ~-13 ~0 ~13 minecraft:nether_wart[age=3]
+# the farm's chest by the path, and a raised path to stand on
+cmd /fill ~-12 ~0 ~3 ~-12 ~0 ~3 minecraft:chest[facing=east]
+cmd /fill ~-3 ~0 ~-3 ~3 ~0 ~1 minecraft:grass_block
+cmd /tp @s ~ ~1 ~ 0 24
+sleep-real 4000
+cmd /kill @e[type=item]
+frames 30
+run 2000
+cmd /give @s minecraft:bread 9
+cmd /give @s minecraft:wheat_seeds 41
+cmd /give @s minecraft:carrot 38
+cmd /give @s minecraft:bone_meal 12
+sleep-real 500
+ai fake idle
+ai farmchest
+# a cut row: bare farmland, for the marks of what it replants
+cmd /fill ~-3 ~-1 ~4 ~-3 ~-1 ~7 minecraft:air
+cmd /kill @e[type=item]
+sleep-real 1500
+frames 10
+enable MiniMap
+hide-gui false
+language cuts start
+# ---- en
+language en
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture en-hub-idle
+language cuts en-hub-idle
+ai fake farm
+frames 20
+capture en-hub-farm
+language cuts en-hub-farm
+ai fake farm-wait
+frames 20
+capture en-hub-farm-wait
+language cuts en-hub-farm-wait
+ai fake farm-store
+frames 20
+capture en-hub-farm-store
+language cuts en-hub-farm-store
+ai fake farm-round
+frames 20
+capture en-hub-farm-round
+language cuts en-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture en-hub-farm-seeds
+language cuts en-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture en-hub-farm-stuck
+language cuts en-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture en-hub-farm-done
+language cuts en-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture en-setup
+language cuts en-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture en-setup-box
+language cuts en-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture en-hud-farm
+language cuts en-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture en-hud-replant
+language cuts en-hud-replant
+ai fake farm-store
+frames 30
+capture en-hud-store
+language cuts en-hud-store
+ai fake farm-round
+frames 30
+capture en-hud-round
+language cuts en-hud-round
+ai fake farm-wait
+frames 30
+capture en-hud-wait
+language cuts en-hud-wait
+ai fake farm-done
+frames 40
+capture en-toast-done
+language cuts en-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture en-toast-seeds
+language cuts en-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture en-toast-stuck
+language cuts en-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture en-toast-skipped
+language cuts en-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture en-hud-preview
+language cuts en-hud-preview
+ai fake idle
+run 1000
+# ---- de
+language de
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture de-hub-idle
+language cuts de-hub-idle
+ai fake farm
+frames 20
+capture de-hub-farm
+language cuts de-hub-farm
+ai fake farm-wait
+frames 20
+capture de-hub-farm-wait
+language cuts de-hub-farm-wait
+ai fake farm-store
+frames 20
+capture de-hub-farm-store
+language cuts de-hub-farm-store
+ai fake farm-round
+frames 20
+capture de-hub-farm-round
+language cuts de-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture de-hub-farm-seeds
+language cuts de-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture de-hub-farm-stuck
+language cuts de-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture de-hub-farm-done
+language cuts de-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture de-setup
+language cuts de-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture de-setup-box
+language cuts de-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture de-hud-farm
+language cuts de-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture de-hud-replant
+language cuts de-hud-replant
+ai fake farm-store
+frames 30
+capture de-hud-store
+language cuts de-hud-store
+ai fake farm-round
+frames 30
+capture de-hud-round
+language cuts de-hud-round
+ai fake farm-wait
+frames 30
+capture de-hud-wait
+language cuts de-hud-wait
+ai fake farm-done
+frames 40
+capture de-toast-done
+language cuts de-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture de-toast-seeds
+language cuts de-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture de-toast-stuck
+language cuts de-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture de-toast-skipped
+language cuts de-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture de-hud-preview
+language cuts de-hud-preview
+ai fake idle
+run 1000
+# ---- es
+language es
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture es-hub-idle
+language cuts es-hub-idle
+ai fake farm
+frames 20
+capture es-hub-farm
+language cuts es-hub-farm
+ai fake farm-wait
+frames 20
+capture es-hub-farm-wait
+language cuts es-hub-farm-wait
+ai fake farm-store
+frames 20
+capture es-hub-farm-store
+language cuts es-hub-farm-store
+ai fake farm-round
+frames 20
+capture es-hub-farm-round
+language cuts es-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture es-hub-farm-seeds
+language cuts es-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture es-hub-farm-stuck
+language cuts es-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture es-hub-farm-done
+language cuts es-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture es-setup
+language cuts es-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture es-setup-box
+language cuts es-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture es-hud-farm
+language cuts es-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture es-hud-replant
+language cuts es-hud-replant
+ai fake farm-store
+frames 30
+capture es-hud-store
+language cuts es-hud-store
+ai fake farm-round
+frames 30
+capture es-hud-round
+language cuts es-hud-round
+ai fake farm-wait
+frames 30
+capture es-hud-wait
+language cuts es-hud-wait
+ai fake farm-done
+frames 40
+capture es-toast-done
+language cuts es-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture es-toast-seeds
+language cuts es-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture es-toast-stuck
+language cuts es-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture es-toast-skipped
+language cuts es-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture es-hud-preview
+language cuts es-hud-preview
+ai fake idle
+run 1000
+# ---- fr
+language fr
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture fr-hub-idle
+language cuts fr-hub-idle
+ai fake farm
+frames 20
+capture fr-hub-farm
+language cuts fr-hub-farm
+ai fake farm-wait
+frames 20
+capture fr-hub-farm-wait
+language cuts fr-hub-farm-wait
+ai fake farm-store
+frames 20
+capture fr-hub-farm-store
+language cuts fr-hub-farm-store
+ai fake farm-round
+frames 20
+capture fr-hub-farm-round
+language cuts fr-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture fr-hub-farm-seeds
+language cuts fr-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture fr-hub-farm-stuck
+language cuts fr-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture fr-hub-farm-done
+language cuts fr-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture fr-setup
+language cuts fr-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture fr-setup-box
+language cuts fr-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture fr-hud-farm
+language cuts fr-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture fr-hud-replant
+language cuts fr-hud-replant
+ai fake farm-store
+frames 30
+capture fr-hud-store
+language cuts fr-hud-store
+ai fake farm-round
+frames 30
+capture fr-hud-round
+language cuts fr-hud-round
+ai fake farm-wait
+frames 30
+capture fr-hud-wait
+language cuts fr-hud-wait
+ai fake farm-done
+frames 40
+capture fr-toast-done
+language cuts fr-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture fr-toast-seeds
+language cuts fr-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture fr-toast-stuck
+language cuts fr-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture fr-toast-skipped
+language cuts fr-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture fr-hud-preview
+language cuts fr-hud-preview
+ai fake idle
+run 1000
+# ---- pt-BR
+language pt-BR
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture pt-BR-hub-idle
+language cuts pt-BR-hub-idle
+ai fake farm
+frames 20
+capture pt-BR-hub-farm
+language cuts pt-BR-hub-farm
+ai fake farm-wait
+frames 20
+capture pt-BR-hub-farm-wait
+language cuts pt-BR-hub-farm-wait
+ai fake farm-store
+frames 20
+capture pt-BR-hub-farm-store
+language cuts pt-BR-hub-farm-store
+ai fake farm-round
+frames 20
+capture pt-BR-hub-farm-round
+language cuts pt-BR-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture pt-BR-hub-farm-seeds
+language cuts pt-BR-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture pt-BR-hub-farm-stuck
+language cuts pt-BR-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture pt-BR-hub-farm-done
+language cuts pt-BR-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture pt-BR-setup
+language cuts pt-BR-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture pt-BR-setup-box
+language cuts pt-BR-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture pt-BR-hud-farm
+language cuts pt-BR-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture pt-BR-hud-replant
+language cuts pt-BR-hud-replant
+ai fake farm-store
+frames 30
+capture pt-BR-hud-store
+language cuts pt-BR-hud-store
+ai fake farm-round
+frames 30
+capture pt-BR-hud-round
+language cuts pt-BR-hud-round
+ai fake farm-wait
+frames 30
+capture pt-BR-hud-wait
+language cuts pt-BR-hud-wait
+ai fake farm-done
+frames 40
+capture pt-BR-toast-done
+language cuts pt-BR-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture pt-BR-toast-seeds
+language cuts pt-BR-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture pt-BR-toast-stuck
+language cuts pt-BR-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture pt-BR-toast-skipped
+language cuts pt-BR-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture pt-BR-hud-preview
+language cuts pt-BR-hud-preview
+ai fake idle
+run 1000
+# ---- pl
+language pl
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture pl-hub-idle
+language cuts pl-hub-idle
+ai fake farm
+frames 20
+capture pl-hub-farm
+language cuts pl-hub-farm
+ai fake farm-wait
+frames 20
+capture pl-hub-farm-wait
+language cuts pl-hub-farm-wait
+ai fake farm-store
+frames 20
+capture pl-hub-farm-store
+language cuts pl-hub-farm-store
+ai fake farm-round
+frames 20
+capture pl-hub-farm-round
+language cuts pl-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture pl-hub-farm-seeds
+language cuts pl-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture pl-hub-farm-stuck
+language cuts pl-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture pl-hub-farm-done
+language cuts pl-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture pl-setup
+language cuts pl-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture pl-setup-box
+language cuts pl-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture pl-hud-farm
+language cuts pl-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture pl-hud-replant
+language cuts pl-hud-replant
+ai fake farm-store
+frames 30
+capture pl-hud-store
+language cuts pl-hud-store
+ai fake farm-round
+frames 30
+capture pl-hud-round
+language cuts pl-hud-round
+ai fake farm-wait
+frames 30
+capture pl-hud-wait
+language cuts pl-hud-wait
+ai fake farm-done
+frames 40
+capture pl-toast-done
+language cuts pl-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture pl-toast-seeds
+language cuts pl-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture pl-toast-stuck
+language cuts pl-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture pl-toast-skipped
+language cuts pl-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture pl-hud-preview
+language cuts pl-hud-preview
+ai fake idle
+run 1000
+# ---- ru
+language ru
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture ru-hub-idle
+language cuts ru-hub-idle
+ai fake farm
+frames 20
+capture ru-hub-farm
+language cuts ru-hub-farm
+ai fake farm-wait
+frames 20
+capture ru-hub-farm-wait
+language cuts ru-hub-farm-wait
+ai fake farm-store
+frames 20
+capture ru-hub-farm-store
+language cuts ru-hub-farm-store
+ai fake farm-round
+frames 20
+capture ru-hub-farm-round
+language cuts ru-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture ru-hub-farm-seeds
+language cuts ru-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture ru-hub-farm-stuck
+language cuts ru-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture ru-hub-farm-done
+language cuts ru-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture ru-setup
+language cuts ru-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture ru-setup-box
+language cuts ru-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture ru-hud-farm
+language cuts ru-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture ru-hud-replant
+language cuts ru-hud-replant
+ai fake farm-store
+frames 30
+capture ru-hud-store
+language cuts ru-hud-store
+ai fake farm-round
+frames 30
+capture ru-hud-round
+language cuts ru-hud-round
+ai fake farm-wait
+frames 30
+capture ru-hud-wait
+language cuts ru-hud-wait
+ai fake farm-done
+frames 40
+capture ru-toast-done
+language cuts ru-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture ru-toast-seeds
+language cuts ru-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture ru-toast-stuck
+language cuts ru-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture ru-toast-skipped
+language cuts ru-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture ru-hud-preview
+language cuts ru-hud-preview
+ai fake idle
+run 1000
+# ---- zh-Hans
+language zh-Hans
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture zh-Hans-hub-idle
+language cuts zh-Hans-hub-idle
+ai fake farm
+frames 20
+capture zh-Hans-hub-farm
+language cuts zh-Hans-hub-farm
+ai fake farm-wait
+frames 20
+capture zh-Hans-hub-farm-wait
+language cuts zh-Hans-hub-farm-wait
+ai fake farm-store
+frames 20
+capture zh-Hans-hub-farm-store
+language cuts zh-Hans-hub-farm-store
+ai fake farm-round
+frames 20
+capture zh-Hans-hub-farm-round
+language cuts zh-Hans-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture zh-Hans-hub-farm-seeds
+language cuts zh-Hans-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture zh-Hans-hub-farm-stuck
+language cuts zh-Hans-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture zh-Hans-hub-farm-done
+language cuts zh-Hans-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture zh-Hans-setup
+language cuts zh-Hans-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture zh-Hans-setup-box
+language cuts zh-Hans-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture zh-Hans-hud-farm
+language cuts zh-Hans-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture zh-Hans-hud-replant
+language cuts zh-Hans-hud-replant
+ai fake farm-store
+frames 30
+capture zh-Hans-hud-store
+language cuts zh-Hans-hud-store
+ai fake farm-round
+frames 30
+capture zh-Hans-hud-round
+language cuts zh-Hans-hud-round
+ai fake farm-wait
+frames 30
+capture zh-Hans-hud-wait
+language cuts zh-Hans-hud-wait
+ai fake farm-done
+frames 40
+capture zh-Hans-toast-done
+language cuts zh-Hans-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture zh-Hans-toast-seeds
+language cuts zh-Hans-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture zh-Hans-toast-stuck
+language cuts zh-Hans-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture zh-Hans-toast-skipped
+language cuts zh-Hans-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture zh-Hans-hud-preview
+language cuts zh-Hans-hud-preview
+ai fake idle
+run 1000
+# ---- ja
+language ja
+run 400
+ai fake idle
+ai open hub
+frames 30
+capture ja-hub-idle
+language cuts ja-hub-idle
+ai fake farm
+frames 20
+capture ja-hub-farm
+language cuts ja-hub-farm
+ai fake farm-wait
+frames 20
+capture ja-hub-farm-wait
+language cuts ja-hub-farm-wait
+ai fake farm-store
+frames 20
+capture ja-hub-farm-store
+language cuts ja-hub-farm-store
+ai fake farm-round
+frames 20
+capture ja-hub-farm-round
+language cuts ja-hub-farm-round
+ai fake farm-seeds
+frames 20
+capture ja-hub-farm-seeds
+language cuts ja-hub-farm-seeds
+ai fake farm-stuck
+frames 20
+capture ja-hub-farm-stuck
+language cuts ja-hub-farm-stuck
+ai fake farm-done
+frames 20
+capture ja-hub-farm-done
+language cuts ja-hub-farm-done
+ai fake idle
+ai open farm
+sleep-real 900
+frames 30
+capture ja-setup
+language cuts ja-setup
+ai open farmbox
+sleep-real 500
+frames 30
+capture ja-setup-box
+language cuts ja-setup-box
+open none
+frames 10
+hide-gui false
+ai fake farm
+run 1500
+frames 10
+capture ja-hud-farm
+language cuts ja-hud-farm
+ai fake farm-replant
+run 2500
+frames 10
+capture ja-hud-replant
+language cuts ja-hud-replant
+ai fake farm-store
+frames 30
+capture ja-hud-store
+language cuts ja-hud-store
+ai fake farm-round
+frames 30
+capture ja-hud-round
+language cuts ja-hud-round
+ai fake farm-wait
+frames 30
+capture ja-hud-wait
+language cuts ja-hud-wait
+ai fake farm-done
+frames 40
+capture ja-toast-done
+language cuts ja-toast-done
+run 9000
+ai fake idle
+ai open hub
+frames 10
+open none
+frames 10
+ai fake farm-seeds
+frames 40
+capture ja-toast-seeds
+language cuts ja-toast-seeds
+gamekey 76
+frames 20
+ai fake farm-stuck
+frames 40
+capture ja-toast-stuck
+language cuts ja-toast-stuck
+ai fake idle
+ai toast auto
+frames 40
+capture ja-toast-skipped
+language cuts ja-toast-skipped
+run 9000
+ai fake idle
+ai fake farm-preview
+frames 40
+capture ja-hud-preview
+language cuts ja-hud-preview
+ai fake idle
+run 1000
+quit

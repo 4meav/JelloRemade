@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.studio.StudioEntry;
@@ -24,10 +25,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -587,12 +589,8 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	private static String date(long at) {
-		Date date = new Date(at);
-		SimpleDateFormat day = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
-		if (day.format(date).equals(day.format(new Date()))) {
-			return JelloText.t("studio.library.today", "Today");
-		}
-		return new SimpleDateFormat("MMM d", Locale.ENGLISH).format(date);
+		LocalDate day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate();
+		return day.equals(LocalDate.now()) ? JelloText.t("studio.library.today", "Today") : JelloNumbers.dayMonth(day);
 	}
 
 	private static String subtitle(Library.Item item) {

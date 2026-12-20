@@ -1,0 +1,169 @@
+# The server rules screen's party line and Studio's library dates in every language (lane b5-l-i18n). Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-rules-library.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+studio save
+sleep-real 2500
+language cuts start
+# ---- en
+language en
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture en-server-rules
+language cuts en-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture en-library
+language cuts en-library
+studio close
+sleep-real 400
+# ---- de
+language de
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture de-server-rules
+language cuts de-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture de-library
+language cuts de-library
+studio close
+sleep-real 400
+# ---- es
+language es
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture es-server-rules
+language cuts es-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture es-library
+language cuts es-library
+studio close
+sleep-real 400
+# ---- fr
+language fr
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture fr-server-rules
+language cuts fr-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture fr-library
+language cuts fr-library
+studio close
+sleep-real 400
+# ---- pt-BR
+language pt-BR
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture pt-BR-server-rules
+language cuts pt-BR-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture pt-BR-library
+language cuts pt-BR-library
+studio close
+sleep-real 400
+# ---- pl
+language pl
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture pl-server-rules
+language cuts pl-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture pl-library
+language cuts pl-library
+studio close
+sleep-real 400
+# ---- ru
+language ru
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture ru-server-rules
+language cuts ru-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture ru-library
+language cuts ru-library
+studio close
+sleep-real 400
+# ---- zh-Hans
+language zh-Hans
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture zh-Hans-server-rules
+language cuts zh-Hans-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture zh-Hans-library
+language cuts zh-Hans-library
+studio close
+sleep-real 400
+# ---- ja
+language ja
+run 400
+serverrules mc.hypixel.net
+run 1500
+frames 4
+capture ja-server-rules
+language cuts ja-server-rules
+open none
+run 400
+studio library
+sleep-real 1500
+frames 3
+capture ja-library
+language cuts ja-library
+studio close
+sleep-real 400
+quit
