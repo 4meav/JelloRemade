@@ -60,6 +60,12 @@ final class SeedLayer {
     private long workingSince;
     /** Right of the Layers board's height pill, as it was drawn last. */
     private float besideLayers;
+    /** Right of its height buttons. */
+    private float besideHeights;
+    /** Where the key ended, as it was drawn last. */
+    private float keyRight;
+    /** The coordinate pill's width over predicted land, as it was drawn last. */
+    private float coordsW;
 
     SeedLayer(AtlasScreen screen, MapPane map) {
         this.screen = screen;
@@ -243,7 +249,8 @@ final class SeedLayer {
         float r = PIN / 2;
         String rest = " · " + JelloText.t("atlas.seed.pin.predicted", "predicted");
         float restW = p.textWidth(rest, 12, Paint.Weight.LIGHT);
-        List<float[]> taken = new ArrayList<>(this.controlAreas());
+        List<float[]> controls = this.controlAreas();
+        List<float[]> taken = new ArrayList<>(controls);
         for (Pin pin : pins) {
             taken.add(new float[] {pin.x() - r - 2, pin.y() - r - 2, pin.x() + r + 2, pin.y() + r + 2});
         }
@@ -255,7 +262,7 @@ final class SeedLayer {
                 hovered = pin;
             }
         }
-        int own = this.controlAreas().size() - 1;
+        int own = controls.size() - 1;
         for (Pin pin : pins) {
             own++; // this pin's box in taken
             if (pin.x() < this.x || pin.x() > this.x + this.w || pin.y() < this.y || pin.y() > this.y + this.h) {
@@ -307,7 +314,8 @@ final class SeedLayer {
         float right = this.x + this.w;
         float bottom = this.y + this.h;
         return List.of(new float[] {right - 60, this.y, right, bottom}, new float[] {right - 144, this.y, right, this.y + 56},
-                new float[] {this.x, this.y, this.x + 292, this.y + 88}, new float[] {this.x, bottom - 48, this.x + 252, bottom},
+                new float[] {this.x, this.y, Math.max(this.x + 292, this.keyRight + 8), this.y + 88},
+                new float[] {this.x, bottom - 48, this.x + Math.max(252, 16 + this.coordsW), bottom},
                 new float[] {right - 220, bottom - 44, right, bottom});
     }
 
@@ -356,17 +364,17 @@ final class SeedLayer {
             if (board == AtlasScreen.Board.LAYERS) {
                 // beside the height pill where there is room, else beside the height buttons
                 boolean room = this.besideLayers > 0 && this.besideLayers + this.key(p, 0, 0, false) < this.x + this.w - 16 - 120 - 8;
-                left = room ? this.besideLayers : this.x + 152;
+                left = room ? this.besideLayers : Math.max(this.x + 152, this.besideHeights);
                 top = this.y + (room ? 17 : 56);
             }
-            this.key(p, left, top, true);
+            this.keyRight = left + this.key(p, left, top, true);
             float shown = this.screen.anim.appear("seed-working", 0, working && now - this.workingSince > CARD_AFTER_MS, Spring.SNAPPY);
             if (shown > 0.01F) {
                 this.workingCard(p, left, top + 36, shown);
             }
         } else if (this.state == SeedMap.State.WRONG && !AiAtlas.owns(this.screen)
                 && (board == AtlasScreen.Board.HOME || board == AtlasScreen.Board.LAYERS || board == AtlasScreen.Board.STORAGE)) {
-            this.wrongCard(p, board == AtlasScreen.Board.LAYERS ? this.x + 152 : left, top);
+            this.wrongCard(p, board == AtlasScreen.Board.LAYERS ? Math.max(this.x + 152, this.besideHeights) : left, top);
         }
         if (board == AtlasScreen.Board.SEED && this.state == SeedMap.State.SHOWN && !this.screen.dim.equals(Level.OVERWORLD)) {
             this.about(p, this.x + 16, this.y + this.h - 16 - 28 - 8);
@@ -463,9 +471,10 @@ final class SeedLayer {
         p.mid(rest, left + 12 + leadW, bottom - 14, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 
-    /** Tells the key where the Layers board's height pill ends. */
-    void besideLayers(float right) {
+    /** Tells the key where the Layers board's height pill and its height buttons end. */
+    void besideLayers(float right, float heights) {
         this.besideLayers = right;
+        this.besideHeights = heights;
     }
 
     /** The map's Layers button, lit while Layers or the seed panel is open. */
@@ -510,7 +519,8 @@ final class SeedLayer {
         }
         float positionW = p.textWidth(position, 13, Paint.Weight.LIGHT);
         float leadW = p.textWidth(lead, 13, Paint.Weight.MEDIUM);
-        this.screen.widgets.pill(p, left, bottom - 28, positionW + leadW + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 43, 28);
+        this.coordsW = positionW + leadW + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 43;
+        this.screen.widgets.pill(p, left, bottom - 28, this.coordsW, 28);
         p.mid(position, left + 12, bottom - 14, 13, Style.ink(), Paint.Weight.LIGHT);
         p.circle(left + 12 + positionW + 9.5F, bottom - 14, 1.5F, Style.ink3());
         p.mid(lead, left + 12 + positionW + 19, bottom - 14, 13, Style.ink(), Paint.Weight.MEDIUM);
