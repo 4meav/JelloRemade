@@ -229,4 +229,21 @@ class SafetyMonitorTest {
         assertTrue(ask.message().startsWith("Safety stop:"), ask.message());
         assertNull(SafetyMonitor.lava(AiSettings.LavaAction.SEAL).message());
     }
+
+    @Test
+    void eatsAgainWhenOneMealWasNotEnough() {
+        AiSettings settings = new AiSettings();
+        S s = new S();
+        SafetyMonitor monitor = new SafetyMonitor();
+        s.hasFood = true;
+        s.food = 0;
+        assertEquals(Verdict.Kind.EAT, monitor.tick(s.get(), settings).kind());
+        assertTrue(monitor.tick(s.get(), settings).none(), "the meal didn't work: not over and over");
+        s.food = settings.eatBelow() - 1;
+        assertEquals(Verdict.Kind.EAT, monitor.tick(s.get(), settings).kind());
+        s.food = settings.eatBelow() + 4;
+        assertTrue(monitor.tick(s.get(), settings).none());
+        s.food = settings.eatBelow() - 1;
+        assertEquals(Verdict.Kind.EAT, monitor.tick(s.get(), settings).kind(), "hungry again later");
+    }
 }
