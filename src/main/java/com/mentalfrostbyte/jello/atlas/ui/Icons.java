@@ -54,6 +54,7 @@ public final class Icons {
         icon("grid", "<path d=\"M4 9h16M4 15h16M9 4v16M15 4v16\"></path>");
         icon("sun", "<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4\"></path>");
         icon("cube", "<path d=\"M12 3 4 7.5v9L12 21l8-4.5v-9z\"></path><path d=\"M4 7.5 12 12l8-4.5M12 12v9\"></path>");
+        icon("sprout", "<path d=\"M12 21v-9\"></path><path d=\"M12 12.5c0-4.3-2.7-6.8-7.5-6.8 0 4.7 2.7 6.8 7.5 6.8z\"></path><path d=\"M12 15.5c0-3.4 2.3-5.5 7-5.5 0 3.8-2.4 5.5-7 5.5z\"></path>");
         icon("square", "<rect x=\"4.5\" y=\"4.5\" width=\"15\" height=\"15\" rx=\"2.5\"></rect>");
         icon("chev", "<path d=\"M9 6l6 6-6 6\"></path>");
         icon("chevleft", "<path d=\"M15 6l-6 6 6 6\"></path>");

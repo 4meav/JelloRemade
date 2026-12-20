@@ -67,6 +67,51 @@ class AiRouteTest {
     }
 
     @Test
+    void aCrossingByBoatIsAMoveOfItsOwn() {
+        List<BlockPos> path = start();
+        walk(path, 0, -1, 60);
+        RouteDetail.Move[] moves = new RouteDetail.Move[path.size()];
+        float[] ticks = new float[path.size()];
+        for (int i = 0; i < moves.length; i++) {
+            moves[i] = i > 10 && i <= 50 ? RouteDetail.Move.BOAT : RouteDetail.Move.WALK;
+            ticks[i] = i * 5.0F;
+        }
+
+        RouteView view = new RouteView(RouteView.State.READY, null, path, List.of(), 0, List.of(), List.of(), null, List.of(),
+                List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null, RouteDetail.of(moves, ticks, List.of(), List.of()));
+        AiRoute route = AiRoute.of(view);
+        assertEquals(1, route.moves.size(), route.moves::toString);
+        AiRoute.Move boat = route.moves.getFirst();
+        assertEquals(AiRoute.Kind.BOAT, boat.kind());
+        assertTrue(boat.kind().work());
+        assertEquals(10, boat.node());
+        assertEquals(50, boat.end());
+        assertEquals(40, boat.size());
+        assertEquals("Boat", boat.name());
+    }
+
+    /** Whatever the engine adds to its ways to move has to be given a place here: walked past, or a move with a name. */
+    @Test
+    void everyWayToMoveIsWalkedOrHasAName() {
+        for (RouteDetail.Move how : RouteDetail.Move.values()) {
+            List<BlockPos> path = start();
+            walk(path, 0, -1, 12);
+            RouteDetail.Move[] moves = new RouteDetail.Move[path.size()];
+            java.util.Arrays.fill(moves, how);
+            RouteView view = new RouteView(RouteView.State.READY, null, path, List.of(), 0, List.of(), List.of(), null, List.of(),
+                    List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null,
+                    RouteDetail.of(moves, new float[path.size()], List.of(), List.of()));
+            boolean onFoot = switch (how) {
+                case WALK, JUMP, FALL, DOOR -> true;
+                case SWIM, BOAT, CLIMB, DIG, PLACE -> false;
+            };
+            AiRoute route = AiRoute.of(view);
+            assertEquals(onFoot, route.moves.isEmpty(), how::toString);
+            route.moves.forEach(m -> assertTrue(!m.words().isEmpty() && !m.name().isEmpty() && m.icon() != null, how::toString));
+        }
+    }
+
+    @Test
     void theEnginesPartsAreTheJobs() {
         List<BlockPos> path = start();
         walk(path, 0, -1, 30);

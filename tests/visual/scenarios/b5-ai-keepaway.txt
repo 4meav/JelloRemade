@@ -5,6 +5,8 @@
 #    moment: from then on it stands still, and the husk reaches it.
 #  2 N (pause) while it keeps away: the same. Then the husk is gone and Resume: the job ends, the block cleared.
 #  3 Jello Legit: keeps away too. Then Stop.
+#  4 a skeleton with a bow, 11 blocks away: gets out of its sight, before it has shot much.
+#  5 the same in Jello Legit.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-keepaway.txt 1920 1080 2 <out>
 mode jello
 mouse 0 0
@@ -74,7 +76,7 @@ cmd /effect give @s instant_health 1 5
 sleep-real 1500
 cmd /effect clear @s
 ai engine choose resume
-sleep-real 30000
+sleep-real 36000
 ai engine status
 ai engine blocks 30 150 29 33 151 32
 log step 3 Jello Legit
@@ -100,6 +102,52 @@ capture keepaway_02_legit
 sleep-real 10000
 ai engine exec stop
 sleep-real 500
+ai engine status
+log step 4 a skeleton shoots
+ai engine exec stop
+mode jello
+open none
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+sleep-real 1500
+cmd /effect clear @s
+cmd /tp @s 26 150 30 -90 20
+cmd /fill 30 150 29 33 151 32 cobblestone
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+cmd /fill 30 150 29 33 151 32 air
+cmd /execute at @s run summon skeleton ~-11 ~ ~ {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow"},head:{id:"minecraft:iron_helmet"}}}
+ai engine mobs 80
+sleep-real 7000
+frames 2
+capture keepaway_03_skeleton
+sleep-real 33000
+ai engine status
+log step 5 a skeleton, Jello Legit
+ai engine exec stop
+mode legit
+open none
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+sleep-real 1500
+cmd /effect clear @s
+cmd /tp @s 26 150 30 -90 20
+cmd /fill 30 150 29 33 151 32 cobblestone
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+cmd /fill 30 150 29 33 151 32 air
+cmd /execute at @s run summon skeleton ~-11 ~ ~ {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow"},head:{id:"minecraft:iron_helmet"}}}
+ai engine mobs 80
+sleep-real 7000
+frames 2
+capture keepaway_04_skeleton_legit
+sleep-real 33000
 ai engine status
 log step end
 quit

@@ -805,9 +805,14 @@ public final class AiGoToScreen extends AiScreen {
             out.add(new GoToTrip.Key(AiWords.t("ai.goto.break_n", "break {0}", GoToSources.breakWords(route.toBreak())), GoToTrip.CORAL));
         }
 
-        int swim = GoToTrip.swimMetres(route);
+        int swim = GoToTrip.metres(route, com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.SWIM);
         if (swim > 0) {
             out.add(new GoToTrip.Key(AiWords.t("ai.goto.swim_n", "swim {0}", AiWords.distance(swim)), GoToTrip.AMBER));
+        }
+
+        int boat = GoToTrip.metres(route, com.mentalfrostbyte.jello.ai.api.RouteDetail.Move.BOAT);
+        if (boat > 0) {
+            out.add(new GoToTrip.Key(AiWords.t("ai.goto.boat_n", "boat {0}", AiWords.distance(boat)), GoToTrip.AMBER));
         }
 
         return out;

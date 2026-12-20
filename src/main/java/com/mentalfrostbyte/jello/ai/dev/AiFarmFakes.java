@@ -100,6 +100,8 @@ final class AiFarmFakes {
                 loot.put("minecraft:sugar_cane", 24);
                 loot.put("minecraft:melon_slice", 19);
                 loot.put("minecraft:pumpkin", 4);
+                loot.put("minecraft:cocoa_beans", 6);
+                loot.put("minecraft:sweet_berries", 25);
                 done = f.record(farm, JobRecord.Outcome.DONE, null, now - 372_000L, now, 410, loot, null);
                 f.history.addFirst(done);
             }

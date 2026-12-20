@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.List;
+import java.util.function.LongPredicate;
 import java.util.Random;
 
 /**
@@ -107,6 +108,11 @@ public final class Executor {
         this.problem = Problem.NONE;
         this.verdict = Verdict.NONE;
         this.pickUp = true;
+    }
+
+    /** This run climbs out of water gently onto floors {@code soft} says yes to (farmland). */
+    public void soft(LongPredicate soft) {
+        this.steer.soft(soft);
     }
 
     /** Ends the run and lets go of every key. */

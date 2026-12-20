@@ -105,6 +105,8 @@ public final class JelloAiEngine implements JelloAi {
     /** Low health with a mob this close: gets this far away from it, at most this often, before it stops. */
     static final double LOW_HEALTH_RANGE = 8;
     static final int LOW_HEALTH_DISTANCE = 20;
+    /** From a mob that shoots: it comes after the player while it sees them, 16 blocks, so well past that. */
+    static final int LOW_HEALTH_SHOOTER = 32;
     static final int LOW_HEALTH_FLEES = 3;
     /** Getting away this long without getting anywhere: hits back instead. */
     static final int CORNERED_TICKS = 12;
@@ -471,7 +473,7 @@ public final class JelloAiEngine implements JelloAi {
             this.stopAfter = true;
             this.lowHealthFlees = 0;
         }
-        Mob near = this.lowHealthFlees < LOW_HEALTH_FLEES ? this.senses.mobs().nearest(player, LOW_HEALTH_RANGE) : null;
+        Mob near = this.lowHealthFlees < LOW_HEALTH_FLEES ? this.senses.mobs().tooNear(player, LOW_HEALTH_RANGE) : null;
         if (near == null) {
             this.stopAfter = false;
             return false;
@@ -729,9 +731,9 @@ public final class JelloAiEngine implements JelloAi {
             return;
         }
         Senses senses = this.senses.read(player, this.executor.plannedDrop(), false, this.legit(), 0, this.settings.hostileRange());
-        Mob near = this.senses.mobs().nearest(player, LOW_HEALTH_RANGE);
+        Mob near = this.senses.mobs().tooNear(player, LOW_HEALTH_RANGE);
         if (near == null) {
-            // It shoots from further away.
+            // It hit from further away, or from out of sight.
             Mob attacker = this.senses.mobs().attacker(player);
             near = attacker != null && MobWatch.distance(player, attacker) <= HUNT_RANGE ? attacker : null;
         }
@@ -741,7 +743,10 @@ public final class JelloAiEngine implements JelloAi {
             case GO -> {
                 int x = Objects.requireNonNull(near).getBlockX();
                 int z = near.getBlockZ();
-                this.retreat = new Trip(this, (radius, column) -> Goals.flee(x, z, LOW_HEALTH_DISTANCE + radius), true, false, true, false).quiet();
+                // With no way that far, as far as from any other mob.
+                boolean far = MobWatch.shoots(near);
+                this.retreat = new Trip(this, (radius, column) -> Goals.flee(x, z, far && radius == 0 ? LOW_HEALTH_SHOOTER
+                        : LOW_HEALTH_DISTANCE + radius), true, false, true, false).quiet();
                 this.retreatUntil = this.ticks + FLEE_TICKS;
                 this.sayWhyStopped(JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}",
                         near.getType().getDescription().getString()));
@@ -971,7 +976,7 @@ public final class JelloAiEngine implements JelloAi {
         // What the job before said is not this one's.
         this.message = null;
         if (player != null) {
-            this.senses.start(player);
+            this.senses.start(player, spec instanceof JobSpec.Farm);
         }
         this.job = this.create(spec);
         this.phase = AiStatus.Phase.PLANNING;

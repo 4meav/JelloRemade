@@ -15,6 +15,12 @@ capture ai_settings_engine_j6
 ai open settings 2
 frames 30
 capture ai_settings_safety_j6
+# Jello Legit: Fight back is locked off
+ai fake guide
+ai open settings 2
+frames 30
+capture ai_settings_safety_legit_j6
+ai fake idle
 ai open settings 6
 frames 30
 capture ai_settings_keys_j6
@@ -28,6 +34,11 @@ capture ai_settings_engine_j5
 ai open settings 2
 frames 30
 capture ai_settings_safety_j5
+ai fake guide
+ai open settings 2
+frames 30
+capture ai_settings_safety_legit_j5
+ai fake idle
 ai open settings 6
 frames 30
 capture ai_settings_keys_j5

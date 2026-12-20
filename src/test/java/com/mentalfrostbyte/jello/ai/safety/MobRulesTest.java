@@ -80,4 +80,12 @@ class MobRulesTest {
         cow.hit = true;
         assertTrue(MobRules.fight(cow.get()), "anything that hits the player may be hit back");
     }
+
+    @Test
+    void aMobThatShootsIsTooNearFromFurtherAway() {
+        assertTrue(MobRules.tooNear(false, 7.5, 8));
+        assertFalse(MobRules.tooNear(false, 12, 8), "a zombie has to walk over first");
+        assertTrue(MobRules.tooNear(true, 12, 8));
+        assertFalse(MobRules.tooNear(true, 17, 8), "out of its sight");
+    }
 }

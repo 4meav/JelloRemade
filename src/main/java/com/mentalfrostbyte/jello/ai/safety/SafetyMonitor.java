@@ -64,7 +64,7 @@ public final class SafetyMonitor {
         if (s.input() && settings.pauseOnInput()) {
             this.now.add(Condition.INPUT);
         }
-        if (s.hurt() && !s.fallDamage() && !s.mobDamage() && settings.pauseOnDamage()) {
+        if (s.hurt() && !s.fallDamage() && !s.mobDamage() && !s.farmBush() && settings.pauseOnDamage()) {
             this.now.add(Condition.DAMAGE);
         }
         if (s.unplannedFall()) {

@@ -48,6 +48,8 @@ public final class Costs {
     public static final double NEAR_WATER = 30.0;
     /** Something that hurts on touch beside the path. */
     public static final double NEAR_AVOID = 10.0;
+    /** Into water off a floor a fall tramples, or out of it onto one: the hop out can trample it. Worth a long way round. */
+    public static final double OVER_SOFT = 150.0;
     /** "Keep out of water": water steps cost this many times more. */
     public static final double AVOID_WATER_FACTOR = 4.0;
     /** Soul sand, honey, cobweb. */

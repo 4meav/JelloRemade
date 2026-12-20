@@ -224,10 +224,10 @@ public final class AiFarmWords {
         return status.jobId() == followed && held != null && takesTurns(f.stage()) && takesTurns(held) ? held : f.stage();
     }
 
-    /** Keep farming's wait for regrowth: the engine's phase is PLANNING then, as it has nothing to do yet. */
+    /** Keep farming's wait for regrowth: the engine's phase is PLANNING then, as it has nothing to do yet, or GUIDING. */
     public static boolean waiting(AiStatus status) {
         return status.farming() != null && status.farming().stage() == AiStatus.Farming.Stage.WAITING
-                && (status.phase() == AiStatus.Phase.PLANNING || status.phase() == AiStatus.Phase.RUNNING);
+                && (status.phase() == AiStatus.Phase.PLANNING || status.phase() == AiStatus.Phase.RUNNING || status.phase() == AiStatus.Phase.GUIDING);
     }
 
     /** How much of the wait for the next crop is over, 0 to 1, or -1 when that isn't known. */
@@ -414,6 +414,15 @@ public final class AiFarmWords {
         }
 
         return null;
+    }
+
+    /** The crop whose seeds to count: the one in hand, else (between two crops) the one cut most that is planted back. */
+    public static JobSpec.@Nullable Crop seedCrop(AiStatus.@Nullable Farming f) {
+        if (f == null || f.crop() != null) {
+            return f == null ? null : f.crop();
+        }
+
+        return most(f.byCrop()).stream().map(Map.Entry::getKey).filter(AiFarmWords::replants).findFirst().orElse(null);
     }
 
     /** Crops Jello plants back from what it picks; the others grow back by themselves. */

@@ -84,6 +84,62 @@ class AiHudWordsTest {
         assertEquals("", card.facts());
     }
 
+    private static AiStatus saying(AiStatus.Phase phase, JobSpec job, AiStatus.Mining mining, String message) {
+        return new AiStatus(phase, 7, job, "Jello AI 1.0", AiStatus.StepKind.BRANCH, 5, 12, -1, -1, 0, 0, NOW - 60_000L, message, mining,
+                null, null, null, null, false, List.of());
+    }
+
+    @Test
+    void aMobThatHoldsTheJobUpTakesTheStatusWordsPlace() {
+        for (String said : List.of("Fighting: Husk", "Going around a mob", "Getting away: Zombified Piglin", "Low health: getting away first",
+                "Creeper: walking away")) {
+            AiHudWords.Card card = AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
+                    Permission.ALLOWED, NOW);
+            assertEquals(said, card.status());
+            assertEquals("Branch mine · keeps iron, gold, redstone", card.sub());
+        }
+
+        AiHudWords.Card planning = AiHudWords.card(saying(AiStatus.Phase.PLANNING, VILLAGE, null, "Going around a mob"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW);
+        assertEquals("Going around a mob", planning.status());
+        assertEquals("Planning the route", planning.sub());
+    }
+
+    @Test
+    void aCrossingByBoatTakesTheStatusWordsPlace() {
+        assertEquals("Crossing by boat", AiHudWords.card(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Crossing by boat"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW).status());
+    }
+
+    /** The engine says it only until the new plan is there, too short to read. */
+    @Test
+    void aBoatThatFailedStaysOnTheCardForAFewSeconds() {
+        String failed = "The boat didn't work, swimming instead";
+        assertEquals(failed, AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW));
+        AiStatus planned = saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Planned 41 m in 0.02 s");
+        assertEquals(failed, AiHudWords.note(planned, NOW + 2_000L));
+        assertNull(AiHudWords.note(planned, NOW + 5_000L));
+
+        // a pause or something newer to say ends it
+        AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
+        assertNull(AiHudWords.note(saying(AiStatus.Phase.PAUSED, VILLAGE, null, null), NOW + 500L));
+        assertNull(AiHudWords.note(planned, NOW + 1_000L));
+        AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
+        assertEquals("Going around a mob", AiHudWords.note(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Going around a mob"), NOW + 1_000L));
+        assertNull(AiHudWords.note(planned, NOW + 2_000L));
+    }
+
+    @Test
+    void otherMessagesAndAPausedJobKeepTheStatusWord() {
+        for (String said : List.of("Planned 412 m in 0.3 s", "Waiting for crops to grow", "Dropping junk", "Eating")) {
+            assertEquals("Mining", AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
+                    Permission.ALLOWED, NOW).status());
+        }
+
+        assertEquals("Paused", AiHudWords.card(saying(AiStatus.Phase.PAUSED, DIAMONDS, mining(14), "Fighting: Husk"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW).status());
+    }
+
     @Test
     void safetyStopIsPausedAndOrange() {
         AiStatus.SafetyStop stop = new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.LAVA, null, "Lava in the next block");
@@ -147,6 +203,29 @@ class AiHudWordsTest {
         assertEquals(62 / 170.0F, card.fraction(), 1.0E-4);
         assertTrue(card.farmBlock());
         assertEquals(new AiHudWords.FarmRow("minecraft:carrot", "62", "/ 170 ripe", "carrots", "2:08"), AiHudWords.farmRow(s, NOW));
+    }
+
+    /** Where the rules ban bots, Jello Legit marks the crops and the player does the work (board f07). */
+    @Test
+    void aGuidedFarmSaysWhoHarvests() {
+        Permission ban = new Permission(Permission.Value.GUIDE_ONLY, "hypixel.net", null);
+        AiStatus cut = farm(AiStatus.Phase.GUIDING, 8010, farming(AiStatus.Farming.Stage.HARVESTING, 3, 0, 18, 3, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        AiHudWords.Card card = AiHudWords.card(cut, RouteView.NONE, true, ban, NOW);
+        assertEquals("Guide", card.status());
+        assertEquals("Farm all crops", card.title());
+        assertEquals("You harvest · Jello AI marks the ripe crops", card.sub());
+        assertEquals(3 / 18.0F, card.fraction(), 1.0E-4);
+        assertTrue(card.farmBlock());
+        assertEquals("Jello Legit · this server bans bots", card.footnote());
+
+        AiStatus plant = farm(AiStatus.Phase.GUIDING, 8011, farming(AiStatus.Farming.Stage.REPLANTING, 18, 12, 18, 6, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        assertEquals("You plant · mint marks show where", AiHudWords.card(plant, RouteView.NONE, true, ban, NOW).sub());
+        assertEquals(12 / 18.0F, AiHudWords.card(plant, RouteView.NONE, true, ban, NOW).fraction(), 1.0E-4);
+
+        AiStatus wait = farm(AiStatus.Phase.GUIDING, 8012, farming(AiStatus.Farming.Stage.WAITING, 18, 18, 0, 0, null, null, -1), null, true);
+        assertEquals("Nothing ripe yet · round 1 done · keeps farming", AiHudWords.card(wait, RouteView.NONE, true, ban, NOW).sub());
     }
 
     @Test

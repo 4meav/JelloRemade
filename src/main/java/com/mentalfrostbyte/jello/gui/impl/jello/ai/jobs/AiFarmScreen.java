@@ -207,10 +207,13 @@ public final class AiFarmScreen extends AiScreen {
         Permission p = ai.permission(Permission.Activity.FARM);
         String where = p.server() == null || p.server().isEmpty() ? AiWords.t("ai.mine.singleplayer", "Singleplayer") : p.server();
         boolean allowed = p.value() == Permission.Value.ALLOWED;
-        String chip = where + " · " + (allowed ? AiWords.t("ai.mine.allowed", "allowed") : AiWords.t("ai.mine.ask", "check the rules"));
+        boolean guide = p.value() == Permission.Value.GUIDE_ONLY;
+        String chip = where + " · " + (allowed ? AiWords.t("ai.mine.allowed", "allowed") : guide ? AiWords.t("ai.guide.only", "guide only")
+                : AiWords.t("ai.mine.ask", "check the rules"));
         float cw = AiKit.chipWidth(ui, chip, true, 13.0F);
         AiKit.chip(ui, chip, allowed ? Chip.OK : Chip.WA, true, x + w - 16.0F - cw, y + 13.0F);
-        String text = AiWords.t("ai.farming.legit_banner", "**Jello Legit farms like you would.** It harvests only crops in reach and in view, with smooth turns and a human pace.");
+        String text = guide ? AiWords.t("ai.farming.guide_banner", "**Jello Legit only guides here.** It marks the ripe crops and the row to take, and you harvest.")
+                : AiWords.t("ai.farming.legit_banner", "**Jello Legit farms like you would.** It harvests only crops in reach and in view, with smooth turns and a human pace.");
         float tw = w - 50.0F - cw - 32.0F;
         float th = AiKit.paraHeight(ui, text, tw, 15.0F, 18.0F, 2, AiLook.ui());
         AiKit.para(ui, text, x + 50.0F, y + (52.0F - th) * 0.5F, tw, 15.0F, 18.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
@@ -648,6 +651,8 @@ public final class AiFarmScreen extends AiScreen {
 
         AiIcon.SHIELD.draw(ui.canvas(), x + 30.0F, y + H - 60.0F, 20.0F, AiLook.muted());
         String note = this.crops.isEmpty() ? AiWords.t("ai.farming.note_none", "Pick at least one crop to start.")
+                : ai.permission(Permission.Activity.FARM).value() == Permission.Value.GUIDE_ONLY
+                ? AiWords.t("ai.farming.note_guide", "You walk the rows: jumping on farmland tramples it.")
                 : AiWords.t("ai.farming.note", "Jello AI walks the rows and never jumps on farmland, so nothing gets trampled.");
         float nw = bx - 24.0F - (x + 60.0F);
         float th = AiKit.paraHeight(ui, note, nw, 14.0F, 18.0F, 2, AiLook.ui());
