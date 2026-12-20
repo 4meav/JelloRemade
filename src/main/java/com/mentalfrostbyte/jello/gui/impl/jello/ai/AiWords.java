@@ -445,6 +445,22 @@ public final class AiWords {
         };
     }
 
+    /** {@code text} with the mark that ends a sentence, when it has none: "。" in Chinese and Japanese. */
+    public static String sentence(String text) {
+        String s = text.strip();
+        if (s.isEmpty() || ".!?…。！？".indexOf(s.charAt(s.length() - 1)) >= 0) {
+            return s;
+        }
+
+        return s + (s.charAt(s.length() - 1) >= 0x2E80 ? "。" : ".");
+    }
+
+    /** Two sentences after each other; Chinese and Japanese have no space between them. */
+    public static String sentences(String first, String second) {
+        String s = sentence(first);
+        return s.isEmpty() || s.charAt(s.length() - 1) >= 0x2E80 ? s + second : s + " " + second;
+    }
+
     /** The primary button for a picked choice ("Seal and resume"). */
     public static String choiceAction(AiChoice choice) {
         return switch (choice) {

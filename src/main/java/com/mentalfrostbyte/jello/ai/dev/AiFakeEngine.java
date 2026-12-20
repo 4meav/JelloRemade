@@ -337,6 +337,7 @@ public final class AiFakeEngine implements JelloAi {
         switch (choice) {
             case STOP -> this.stop();
             case GUIDE_ME -> this.set(this.with(AiStatus.Phase.GUIDING));
+            case NEXT_JOB -> this.skipToNext();
             default -> this.set(this.with(AiStatus.Phase.RUNNING));
         }
 

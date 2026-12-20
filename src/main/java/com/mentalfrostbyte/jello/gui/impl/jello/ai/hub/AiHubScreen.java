@@ -209,25 +209,32 @@ public final class AiHubScreen extends AiScreen {
 
     /** Pause / Resume, Stop, then an optional ghost button; returns true when the ghost button was clicked. */
     private boolean runButtons(Ui6Context ui, JelloAi ai, AiStatus st, float x, float y, @Nullable String ghost) {
-        AiKit.Flow flow = new AiKit.Flow(x + 34.0F, y + CH - 76.0F, 12.0F);
         boolean paused = st.phase() == AiStatus.Phase.PAUSED;
-        boolean canPause = st.phase() != AiStatus.Phase.GUIDING;
-        if (canPause) {
-            if (paused) {
-                if (flow.button(ui, "pause", Btn.PRI, AiWords.t("ai.btn.resume", "Resume"), AiIcon.PLAY)) {
-                    ai.resume();
-                }
-            } else if (flow.button(ui, "pause", Btn.SEC, AiWords.t("ai.btn.pause", "Pause"), AiIcon.PAUSE)) {
-                ai.pause();
-            }
+        boolean guiding = st.phase() == AiStatus.Phase.GUIDING;
+        List<AiKit.Button> row = new ArrayList<>();
+        if (!guiding) {
+            row.add(paused ? new AiKit.Button("pause", Btn.PRI, AiWords.t("ai.btn.resume", "Resume"), AiIcon.PLAY)
+                    : new AiKit.Button("pause", Btn.SEC, AiWords.t("ai.btn.pause", "Pause"), AiIcon.PAUSE));
         }
 
-        if (flow.button(ui, "stop", Btn.DAN, st.phase() == AiStatus.Phase.GUIDING ? AiWords.t("ai.btn.stop_guiding", "Stop guiding")
-                : AiWords.t("ai.btn.stop", "Stop"), AiIcon.STOP)) {
+        row.add(new AiKit.Button("stop", Btn.DAN, guiding ? AiWords.t("ai.btn.stop_guiding", "Stop guiding")
+                : AiWords.t("ai.btn.stop", "Stop"), AiIcon.STOP));
+        if (ghost != null) {
+            row.add(new AiKit.Button("ghost", Btn.GHOST, ghost, null, true, true));
+        }
+
+        Object hit = AiKit.buttons(ui, x + 34.0F, y + CH - 76.0F, 418.0F, 12.0F, row);
+        if ("pause".equals(hit)) {
+            if (paused) {
+                ai.resume();
+            } else {
+                ai.pause();
+            }
+        } else if ("stop".equals(hit)) {
             ai.stop();
         }
 
-        return ghost != null && flow.button(ui, "ghost", Btn.GHOST, ghost, null, true, true);
+        return "ghost".equals(hit);
     }
 
     private static String precision(JobSpec job) {
@@ -576,7 +583,8 @@ public final class AiHubScreen extends AiScreen {
             return;
         }
 
-        String body = stuck.reason() + (stuck.walkOnly() ? " " + AiWords.t("ai.hub.walk_only_body", "This trip is set to walk only.") : "");
+        String body = stuck.walkOnly() ? AiWords.sentences(stuck.reason(), AiWords.t("ai.hub.walk_only_body", "This trip is set to walk only."))
+                : stuck.reason();
         AiKit.body(ui, body, x + 34.0F, y + 120.0F, 418.0F);
 
         List<String> steps = new ArrayList<>();
@@ -609,38 +617,35 @@ public final class AiHubScreen extends AiScreen {
         AiMap.draw(ui, x + 34.0F, y + 392.0F, 418.0F, 112.0F, new AiMap.Layers(route.path(), List.of(), route.withBreaking(),
                 at != null ? at : W2Services.inWorld() ? W2Services.playerPos() : null, route.goal(), AiLook.warning()));
 
-        AiKit.Flow flow = new AiKit.Flow(x + 34.0F, y + CH - 76.0F, 10.0F);
+        List<AiKit.Button> row = new ArrayList<>();
         if (st.choices().contains(AiChoice.ALLOW_BREAKING)) {
-            if (flow.button(ui, "allow", Btn.PRI, AiWords.choiceAction(AiChoice.ALLOW_BREAKING), AiIcon.RETRY)) {
-                ai.choose(AiChoice.ALLOW_BREAKING);
-            }
+            row.add(answer(AiChoice.ALLOW_BREAKING, Btn.PRI, AiIcon.RETRY));
         } else if (st.choices().contains(AiChoice.SKIP_THEM)) {
-            if (flow.button(ui, "skip", Btn.PRI, AiWords.choiceAction(AiChoice.SKIP_THEM), AiIcon.PLAY)) {
-                ai.choose(AiChoice.SKIP_THEM);
-            }
-
-            if (st.choices().contains(AiChoice.RETRY) && flow.button(ui, "retry", Btn.SEC, AiWords.choiceAction(AiChoice.RETRY), AiIcon.RETRY)) {
-                ai.choose(AiChoice.RETRY);
+            row.add(answer(AiChoice.SKIP_THEM, Btn.PRI, AiIcon.PLAY));
+            if (st.choices().contains(AiChoice.RETRY)) {
+                row.add(answer(AiChoice.RETRY, Btn.SEC, AiIcon.RETRY));
             }
         } else if (st.choices().contains(AiChoice.RETRY)) {
-            if (flow.button(ui, "retry", Btn.PRI, AiWords.choiceAction(AiChoice.RETRY), AiIcon.RETRY)) {
-                ai.choose(AiChoice.RETRY);
-            }
+            row.add(answer(AiChoice.RETRY, Btn.PRI, AiIcon.RETRY));
         }
 
-        if (st.choices().contains(AiChoice.NEXT_JOB) && flow.button(ui, "next", Btn.SEC, AiWords.choiceAction(AiChoice.NEXT_JOB), AiIcon.PLAY)) {
-            ai.choose(AiChoice.NEXT_JOB);
+        if (st.choices().contains(AiChoice.NEXT_JOB)) {
+            row.add(answer(AiChoice.NEXT_JOB, Btn.SEC, AiIcon.PLAY));
         }
 
-        if (st.choices().contains(AiChoice.GUIDE_ME) && flow.button(ui, "guide", Btn.SEC, AiWords.choiceAction(AiChoice.GUIDE_ME), AiIcon.NAV)) {
-            ai.choose(AiChoice.GUIDE_ME);
+        if (st.choices().contains(AiChoice.GUIDE_ME)) {
+            row.add(answer(AiChoice.GUIDE_ME, Btn.SEC, AiIcon.NAV));
         }
 
-        if (flow.button(ui, "stop", Btn.DAN, AiWords.t("ai.btn.stop", "Stop"), null)) {
-            if (!ai.choose(AiChoice.STOP)) {
-                ai.stop();
-            }
+        row.add(new AiKit.Button(AiChoice.STOP, Btn.DAN, AiWords.t("ai.btn.stop", "Stop"), null));
+        if (AiKit.buttons(ui, x + 34.0F, y + CH - 76.0F, 418.0F, 10.0F, row) instanceof AiChoice choice
+                && !ai.choose(choice) && choice == AiChoice.STOP) {
+            ai.stop();
         }
+    }
+
+    private static AiKit.Button answer(AiChoice choice, Btn kind, AiIcon icon) {
+        return new AiKit.Button(choice, kind, AiWords.choiceAction(choice), icon);
     }
 
     private void done(Ui6Context ui, JelloAi ai, AiStatus st, float x, float y) {
@@ -726,13 +731,13 @@ public final class AiHubScreen extends AiScreen {
             fy += 32.0F;
         }
 
-        AiKit.Flow flow = new AiKit.Flow(x + 34.0F, y + CH - 76.0F, 12.0F);
-        if (flow.button(ui, "again", Btn.PRI, AiWords.t("ai.btn.run_again", "Run again"), AiIcon.RETRY)) {
+        Object hit = AiKit.buttons(ui, x + 34.0F, y + CH - 76.0F, 418.0F, 12.0F, List.of(
+                new AiKit.Button("again", Btn.PRI, AiWords.t("ai.btn.run_again", "Run again"), AiIcon.RETRY),
+                new AiKit.Button("routine", Btn.SEC, AiWords.t("ai.btn.save_routine", "Save as routine"), null, false,
+                        AiActions.routineStep(rec.spec()) != null)));
+        if ("again".equals(hit)) {
             AiActions.handle(() -> ai.runAgain(rec.id()), rec.spec());
-        }
-
-        boolean routine = AiActions.routineStep(rec.spec()) != null;
-        if (flow.button(ui, "routine", Btn.SEC, AiWords.t("ai.btn.save_routine", "Save as routine"), null, false, routine)) {
+        } else if ("routine".equals(hit)) {
             AiActions.saveAsRoutine(rec);
         }
     }

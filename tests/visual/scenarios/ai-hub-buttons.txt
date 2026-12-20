@@ -1,0 +1,215 @@
+# The Hub's buttons stay inside their column (beta 5): a stuck job's three answers, a finished job's two and a running job's
+# Pause, Stop and Preview. Where a row is too long its sides close up, then the grey buttons' icons go, then the first button
+# gets a row of its own. First the real engine: a Go to that can't get down to its place, with a walk queued behind it; the
+# Hub asks, and a click on Next job starts the walk (read "jello:" and "jello last:"). Then the fake engine, every language.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-hub-buttons.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /fill 38 64 28 42 70 32 air
+cmd /fill 38 63 28 42 63 32 stone
+cmd /gamemode survival
+cmd /clear @s
+log step 1 the real engine
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height only
+ai engine walk 20 150 20 height only queue
+sleep-job 60000
+sleep-real 600
+ai engine status
+ai open hub
+frames 20
+capture buttons_01_real
+# the second row's first button
+mouse 350 867
+frames 10
+capture buttons_01_real_hover
+ui6 click
+frames 5
+mouse 0 0
+sleep-real 700
+capture buttons_02_next
+ai engine status
+open none
+sleep-job 60000
+ai engine status
+ai engine exec stop
+sleep-real 1000
+log step 2 the fake engine
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_en
+open none
+ai fake stuck
+ai open hub
+frames 20
+capture buttons_03_guide_en
+open none
+language de
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_de
+open none
+ai fake stuck-clause
+ai open hub
+frames 20
+capture buttons_04_guide_de
+open none
+ai fake farm-stuck
+ai open hub
+frames 20
+capture buttons_05_farm_de
+open none
+ai fake goto
+ai open hub
+frames 20
+capture buttons_07_walk_de
+open none
+language es
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_es
+open none
+language fr
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_fr
+open none
+ai fake goto
+ai open hub
+frames 20
+capture buttons_07_walk_fr
+open none
+ai fake mining
+ai open hub
+frames 20
+capture buttons_07_mine_fr
+open none
+language ja
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_ja
+open none
+ai fake stuck-clause
+ai open hub
+frames 20
+capture buttons_04_guide_ja
+open none
+language pl
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_pl
+open none
+ai fake farm-stuck
+ai open hub
+frames 20
+capture buttons_05_farm_pl
+open none
+language pt-BR
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_pt-BR
+open none
+language ru
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_ru
+open none
+ai fake missed
+ai open hub
+frames 20
+capture buttons_06_done_ru
+open none
+ai fake goto
+ai open hub
+frames 20
+capture buttons_07_walk_ru
+open none
+language zh-Hans
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_03_next_zh-Hans
+open none
+ai fake stuck-clause
+ai open hub
+frames 20
+capture buttons_04_guide_zh-Hans
+open none
+log step 3 a click on the second row, then on the first
+language de
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+mouse 350 867
+frames 10
+capture buttons_08_second_hover
+ui6 click
+frames 5
+mouse 0 0
+sleep-real 400
+capture buttons_08_second_clicked
+open none
+ai fake stuck-next
+ai open hub
+frames 20
+mouse 350 815
+frames 10
+ui6 click
+frames 5
+mouse 0 0
+sleep-real 400
+capture buttons_08_first_clicked
+open none
+ui6 style 5
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_09_next_de_j5
+open none
+language en
+sleep-real 800
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_09_next_en_j5
+open none
+ai fake stuck
+ai open hub
+frames 20
+capture buttons_09_guide_en_j5
+open none
+ui6 style 6
+quit

@@ -516,8 +516,7 @@ public final class AiHudWords {
         // ("Out of air: swimming up") says what the title and the line above already say, so it isn't repeated.
         String note = stop.detail();
         if (note != null && !note.isBlank() && stop.reason() != AiStatus.SafetyStop.Reason.WATER) {
-            note = Character.toUpperCase(note.charAt(0)) + note.substring(1) + (note.endsWith(".") ? "" : ".");
-            what += " " + note;
+            what = AiWords.sentences(what, AiWords.sentence(Character.toUpperCase(note.charAt(0)) + note.substring(1)));
         }
         if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {
             AiStatus.Supplies supplies = s.supplies();

@@ -624,9 +624,7 @@ public final class AiToasts implements SigmaHudElement {
 
     /** Jello AI answered by itself (keep farming's Skip them after 30 s stuck): what it chose, and why. */
     static void autoAnswered(long jobId, AiChoice choice, String why) {
-        // a sentence, as the other toasts' bodies; Chinese and Japanese text stays as it is
-        String body = why.isEmpty() || why.endsWith(".") || why.charAt(why.length() - 1) >= 0x3000 ? why : why + ".";
-        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), body, List.of(), AiHudCard.ORANGE,
+        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), AiWords.sentence(why), List.of(), AiHudCard.ORANGE,
                 Art.ICON, null, AiIcon.TURN_RIGHT, false, jobId, null, false));
     }
 

@@ -117,6 +117,20 @@ class AiWordsTest {
         assertEquals(AiWords.jobTitle(village), AiWords.jobTitle(village, rest, false));
     }
 
+    @Test
+    void sentencesEndWithAFullStop() {
+        assertEquals("No way down: stopped 86 blocks above. This trip is set to walk only.",
+                AiWords.sentences("No way down: stopped 86 blocks above", "This trip is set to walk only."));
+        assertEquals("The cave mouth is fenced in. This trip is set to walk only.",
+                AiWords.sentences("The cave mouth is fenced in.", "This trip is set to walk only."));
+        assertEquals("This trip is set to walk only.", AiWords.sentences("", "This trip is set to walk only."));
+        assertEquals("道がありません。この移動は歩くだけに設定されています。",
+                AiWords.sentences("道がありません", "この移動は歩くだけに設定されています。"));
+        assertEquals("没有路。本次行程设为仅行走。", AiWords.sentences("没有路。", "本次行程设为仅行走。"));
+        assertEquals("Нет пути.", AiWords.sentence("Нет пути"));
+        assertEquals("", AiWords.sentence(" "));
+    }
+
     private static RouteView route(BlockPos goal) {
         return new RouteView(RouteView.State.READY, null, List.of(BlockPos.ZERO, goal), List.of(), 0, List.of(), List.of(), goal,
                 List.of(), List.of(), null, List.of(), 0, 0, 0, 0, false, false, 0, null, null);

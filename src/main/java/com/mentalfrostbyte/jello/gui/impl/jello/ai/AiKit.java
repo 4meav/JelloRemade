@@ -574,6 +574,82 @@ public final class AiKit {
         }
     }
 
+    /** A button of {@link #buttons}. */
+    public record Button(Object id, Btn kind, String label, @Nullable AiIcon icon, boolean sm, boolean enabled) {
+        public Button(Object id, Btn kind, String label, @Nullable AiIcon icon) {
+            this(id, kind, label, icon, false, true);
+        }
+
+        private boolean closes() {
+            return !this.sm && this.kind != Btn.GHOST;
+        }
+    }
+
+    /**
+     * How a row of buttons gets into its width: {@code close} px off each side of a label, {@code bare} without the grey
+     * buttons' icons, and {@code two}: the first one on a row of its own, above the others.
+     */
+    record Fit(float close, boolean bare, boolean two) {
+        /** The most a label's sides close up: from 22 px to 17. */
+        static final float CLOSE = 5.0F;
+
+        /** {@code total} px of buttons in {@code w}; {@code closing} of them can close up, {@code icons} px can go. */
+        static Fit of(float total, int closing, float icons, float w) {
+            float over = total - w;
+            if (over <= 0.0F) {
+                return new Fit(0.0F, false, false);
+            }
+
+            float room = closing * 2.0F * CLOSE;
+            if (over <= room) {
+                return new Fit(over / (closing * 2.0F), false, false);
+            }
+
+            if (icons > 0.0F && over - icons <= room) {
+                return new Fit(over > icons ? (over - icons) / (closing * 2.0F) : 0.0F, true, false);
+            }
+
+            return new Fit(0.0F, false, true);
+        }
+    }
+
+    /**
+     * Buttons left to right that stay inside {@code w} in every language ({@link Fit}); a second row goes above {@code y}.
+     * Returns the id of the clicked one, or null.
+     */
+    public static @Nullable Object buttons(Ui6Context ui, float x, float y, float w, float gap, List<Button> row) {
+        float total = gap * (row.size() - 1);
+        int closing = 0;
+        float icons = 0.0F;
+        for (Button b : row) {
+            total += buttonWidth(ui, b.kind(), b.label(), b.icon(), b.sm());
+            closing += b.closes() ? 1 : 0;
+            icons += b.kind() == Btn.SEC && b.icon() != null ? 26.0F : 0.0F;
+        }
+
+        Fit fit = Fit.of(total, closing, icons, w);
+        if (fit.two() && row.size() > 1) {
+            Object above = buttons(ui, x, y - buttonHeight(false) - 10.0F, w, gap, row.subList(0, 1));
+            Object below = buttons(ui, x, y, w, gap, row.subList(1, row.size()));
+            return above != null ? above : below;
+        }
+
+        Object hit = null;
+        float at = x;
+        for (Button b : row) {
+            AiIcon icon = fit.bare() && b.kind() == Btn.SEC ? null : b.icon();
+            float pad = b.sm() ? 14.0F : b.kind() == Btn.GHOST ? 8.0F : 22.0F - fit.close();
+            // Small buttons sit on the middle of a full-height row.
+            if (button(ui, b.id(), at, b.sm() ? y + 5.0F : y, b.kind(), b.label(), icon, b.sm(), b.enabled(), pad)) {
+                hit = b.id();
+            }
+
+            at += buttonWidth(ui, b.kind(), b.label(), icon, b.sm(), pad) + gap;
+        }
+
+        return hit;
+    }
+
     // ------------------------------------------------------------------------------------------------ choice controls
 
     public static float segWidth(Ui6Context ui, String[] options, float size) {
