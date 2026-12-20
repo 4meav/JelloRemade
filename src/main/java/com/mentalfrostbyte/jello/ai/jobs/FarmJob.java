@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.farm.FarmBag;
 import com.mentalfrostbyte.jello.ai.farm.FarmCrops;
+import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.SeenMap;
@@ -40,8 +41,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -88,6 +91,12 @@ final class FarmJob extends WalkJobs.TripJob {
     private static final double ACROSS = 16;
     /** Closer than this a crop across a channel is cut from this side. */
     private static final double OVER_WATER = 2.5;
+    /** Spots to try a target from when something hides it, before it is left. */
+    private static final int SIGHT_TRIES = 4;
+    /** How high on a crop to aim when one in front hid its middle: the eyes see over a crop of the same height. */
+    private static final double OVER = 0.95;
+    /** A chest trip that would leave fewer free slots than this puts the spare seeds away too. */
+    private static final int ROOM = 3;
 
     private enum Step {
         SCAN, NEXT, GO, ACT, PICKUP, STORE, TAKE, WAIT
@@ -125,6 +134,15 @@ final class FarmJob extends WalkJobs.TripJob {
     private final Set<BlockPos> skipped = new HashSet<>();
     /** Targets the crosshair never got on (out of sight, behind something): not tried again this job. */
     private final Set<BlockPos> unseen = new HashSet<>();
+    /**
+     * Where the player stood when something hid a target, and whether that was solid: it is tried from elsewhere, over the
+     * top of what is in front.
+     */
+    private final Map<BlockPos, Map<Long, Boolean>> blind = new HashMap<>();
+    /** What hid the work last was a plant, not something solid. */
+    private boolean behindPlant;
+    /** Spots cut and not planted back although there were seeds: the summary counts them. */
+    private final Set<BlockPos> leftBare = new HashSet<>();
     /** Where this job harvested: once round, bone meal doesn't grow those again. */
     private final Set<BlockPos> harvestedAt = new HashSet<>();
     private final Set<Integer> skippedDrops = new HashSet<>();
@@ -159,6 +177,8 @@ final class FarmJob extends WalkJobs.TripJob {
     private boolean storedThisRound;
     /** The store under way is the round's end one, not a full bag's: an empty or full chest doesn't end the job. */
     private boolean storeAtRoundEnd;
+    /** A chest trip this round put nothing in: what to say when the bag is full again, no more trips. */
+    private @Nullable String storeOver;
 
     private Step step = Step.SCAN;
     private int scanX;
@@ -176,8 +196,6 @@ final class FarmJob extends WalkJobs.TripJob {
     private boolean scannedOnce;
     /** The farm was looked at again since the last thing done: nothing found then ends the round. */
     private boolean lookedSinceWork;
-    /** The last round ended with a spot bare for want of seeds. */
-    private boolean seedsShort;
     /** Keep farming: waiting for regrowth, looks between waits included, until there is something to do. */
     private boolean waitingRound;
     /** An item swap into the hotbar this job started is under way. */
@@ -304,6 +322,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 this.roundSkipped.clear();
                 this.skipUnreachable = false;
                 this.storedThisRound = false;
+                this.storeOver = null;
                 this.waitingRound = false;
             }
             for (FarmCrops.Harvest h : this.ripe) {
@@ -347,9 +366,9 @@ final class FarmJob extends WalkJobs.TripJob {
             return Tick.RUNNING;
         }
         List<FarmBag.Slot> bag = slots(inventory);
-        int stacks = this.harvestStacks(inventory);
-        if (this.farm.store() && this.chest() != null && FarmBag.worthATrip(bag, stacks)) {
-            return this.full(inventory, stacks);
+        int stacks = harvestStacks(inventory, this.seedsToKeep(false));
+        if (this.farm.store() && this.chest() != null && this.storeOver == null && FarmBag.worthATrip(bag, stacks)) {
+            return this.full(inventory);
         }
         // 2. Drops close by.
         ItemEntity near = this.nearestDrop(player, level, NEAR_DROPS, bag);
@@ -384,7 +403,7 @@ final class FarmJob extends WalkJobs.TripJob {
             return Tick.RUNNING;
         }
         if (noRoom) {
-            return this.full(inventory, stacks);
+            return this.full(inventory);
         }
         // 4. Drops anywhere in the farm; for one that doesn't fit, the harvest goes into the chest first.
         ItemEntity drop = this.nearestDrop(player, level, Double.MAX_VALUE, bag);
@@ -392,8 +411,9 @@ final class FarmJob extends WalkJobs.TripJob {
             this.startPickup(drop);
             return Tick.RUNNING;
         }
-        if (stacks > 0 && this.farm.store() && this.chest() != null && this.nearestDrop(player, level, Double.MAX_VALUE, null) != null) {
-            return this.full(inventory, stacks);
+        if (this.farm.store() && this.chest() != null && harvestStacks(inventory, this.seedsToKeep(true)) > 0
+                && this.nearestDrop(player, level, Double.MAX_VALUE, null) != null) {
+            return this.full(inventory);
         }
         // 5. Bone meal on what is still growing.
         if (this.farm.boneMeal() && this.slotOf(inventory, Items.BONE_MEAL) >= 0) {
@@ -426,12 +446,11 @@ final class FarmJob extends WalkJobs.TripJob {
                 return Tick.ask(AiStatus.SafetyStop.Reason.NO_SEEDS);
             }
         }
-        this.seedsShort = this.replants.values().stream().anyMatch(r -> seedSlot(i -> inventory.getItem(i).getItem(), r.item()) < 0);
         if (this.farm.keep()) {
             // Keep farming with a chosen chest: the round's harvest goes in before the wait, not only when the bag is full.
             if (storesAtRoundEnd(this.farm, this.storedThisRound, stacks > 0)) {
                 this.storedThisRound = true;
-                this.startStore(Objects.requireNonNull(this.farm.chest()), inventory,
+                this.startStore(Objects.requireNonNull(this.farm.chest()), inventory, this.seedsToKeep(false),
                         JelloText.t("ai.farm.storingRound", "Round done: putting the harvest away"), true);
                 return Tick.RUNNING;
             }
@@ -444,11 +463,27 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     private String summary() {
-        String done = JelloText.t("ai.farm.summary", "Harvested {0}, replanted {1}", this.harvested, this.replanted);
-        if (!this.seedsShort) {
-            return done;
+        LocalPlayer player = Minecraft.getInstance().player;
+        int bareSpots = this.leftBare.size();
+        boolean seedsShort = false;
+        for (FarmCrops.Replant r : this.replants.values()) {
+            if (player == null || seedSlot(i -> player.getInventory().getItem(i).getItem(), r.item()) < 0) {
+                seedsShort = true;
+            } else {
+                bareSpots++;
+            }
         }
-        return done + " · " + JelloText.t("ai.farm.noSeeds", "No seeds left for some crops");
+        return summary(this.harvested, this.replanted, bareSpots, seedsShort);
+    }
+
+    /** {@code bareSpots}: cut and not planted back for another reason than no seeds. */
+    static String summary(int harvested, int replanted, int bareSpots, boolean seedsShort) {
+        String done = JelloText.t("ai.farm.summary", "Harvested {0}, replanted {1}", harvested, replanted);
+        if (bareSpots > 0) {
+            done += " · " + (bareSpots == 1 ? JelloText.t("ai.farm.leftBare_one", "1 spot left bare")
+                    : JelloText.t("ai.farm.leftBare", "{0} spots left bare", bareSpots));
+        }
+        return seedsShort ? done + " · " + JelloText.t("ai.farm.noSeeds", "No seeds left for some crops") : done;
     }
 
     /** The nearest of the farm's drops; with a {@code bag}, one that goes into it. */
@@ -491,10 +526,97 @@ final class FarmJob extends WalkJobs.TripJob {
         this.acting = 0;
         this.breaking = false;
         this.clicked = false;
-        BlockPos b = work.block();
-        this.trip = new Trip(this.ai, (radius, column) -> Goals.reach(b.getX(), b.getY(), b.getZ(), Math.min(STAND + radius, REACH)),
+        this.trip = new Trip(this.ai, (radius, column) -> this.stand(work, Math.min(STAND + radius, REACH)),
                 true, true, true, false).soft(this.soft::contains);
         this.step = Step.GO;
+    }
+
+    /** Within reach, in front of the face to click, and not where something hid it before. */
+    private Goal stand(Work work, double reach) {
+        BlockPos b = work.block();
+        Map<Long, Boolean> tried = Map.copyOf(this.blind.getOrDefault(this.target(work), Map.of()));
+        Goal near = Goals.reach(b.getX(), b.getY(), b.getZ(), reach);
+        return new Goal() {
+            @Override
+            public boolean isAt(int x, int y, int z) {
+                return near.isAt(x, y, z) && inFront(b, work.face(), x, y, z) && !hiddenFrom(b, tried, x, y, z);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return near.heuristic(x, y, z);
+            }
+
+            @Override
+            public long anchor() {
+                return near.anchor();
+            }
+        };
+    }
+
+    /** Eyes over feet at x y z look at {@code face} of {@code b} from in front of it, not from beside or behind. */
+    static boolean inFront(BlockPos b, @Nullable Direction face, int x, int y, int z) {
+        return face == null || (x - b.getX()) * face.getStepX() + (y + 1.12 - b.getY()) * face.getStepY()
+                + (z - b.getZ()) * face.getStepZ() - 0.5 > 0.4;
+    }
+
+    /**
+     * {@code b} was hidden from this spot, or by something solid from one on the same side of it: behind a wall every spot
+     * is as bad as the next.
+     */
+    static boolean hiddenFrom(BlockPos b, Map<Long, Boolean> tried, int x, int y, int z) {
+        for (Map.Entry<Long, Boolean> spot : tried.entrySet()) {
+            long from = spot.getKey();
+            if (from == Pos.pack(x, y, z)) {
+                return true;
+            }
+            if (spot.getValue()) {
+                int dx = x - b.getX();
+                int dz = z - b.getZ();
+                int fx = Pos.x(from) - b.getX();
+                int fz = Pos.z(from) - b.getZ();
+                if (dx * fx + dz * fz > 0.7 * Math.hypot(dx, dz) * Math.hypot(fx, fz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Something hides the work from here: from somewhere else, a few times. Behind something solid it is left then; a
+     * plant may be gone by the next look.
+     */
+    private void hidden(Work w, boolean byPlant) {
+        BlockPos at = this.target(w);
+        Map<Long, Boolean> tried = this.blind.computeIfAbsent(at, p -> new HashMap<>());
+        tried.put(this.ai.feet(), !byPlant);
+        this.behindPlant = byPlant;
+        if (tried.size() < SIGHT_TRIES) {
+            this.start(w);
+        } else {
+            this.notFromHere(w);
+        }
+    }
+
+    /** No other spot shows it. */
+    private void notFromHere(Work w) {
+        if (this.behindPlant) {
+            this.blind.remove(this.target(w));
+            this.giveUp(w);
+        } else {
+            this.leave(w);
+        }
+    }
+
+    /** Not again this job: out of sight from everywhere. A spot to plant back counts as left bare. */
+    private void leave(Work w) {
+        BlockPos at = this.target(w);
+        this.unseen.add(at);
+        if (this.replants.remove(at) != null) {
+            this.leftBare.add(at);
+        }
+        this.giveUp(w);
     }
 
     private void startPickup(ItemEntity item) {
@@ -519,6 +641,10 @@ final class FarmJob extends WalkJobs.TripJob {
             return Tick.RUNNING;
         }
         if (walk == Tick.STUCK) {
+            if (this.blind.containsKey(this.target(w))) {
+                this.notFromHere(w); // it was there already: only no other spot shows it
+                return Tick.RUNNING;
+            }
             if (this.skipUnreachable) {
                 this.giveUp(w);
                 return Tick.RUNNING;
@@ -539,10 +665,12 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         Tick walk = this.walk();
         if (walk == null || walk == Tick.STUCK) {
-            if (walk == null) {
+            // Next to it, it is picked up in a moment. Otherwise it lies where no walk gets to (among berry bushes), and
+            // a new look for its sake would find it there again, for ever. Either way not this drop again.
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (walk == null && player != null && player.getBoundingBox().inflate(1, 0.5, 1).intersects(item.getBoundingBox())) {
                 this.lookedSinceWork = false;
             }
-            // There (picked up in a moment) or no way: either way not this drop again.
             this.skippedDrops.add(item.getId());
             this.endTrip();
             this.step = Step.NEXT;
@@ -601,7 +729,7 @@ final class FarmJob extends WalkJobs.TripJob {
         // Aim at the middle of the face to click, or of the crop's own outline (a sprout is low, a grown crop taller).
         BlockPos b = w.block();
         double tx = b.getX() + 0.5;
-        double ty = b.getY() + (w.kind() == Kind.REPLANT ? 0.5 : this.middle(level, b));
+        double ty = b.getY() + (w.kind() == Kind.REPLANT ? 0.5 : this.height(level, b) * (this.blind.containsKey(b) ? OVER : 0.5));
         double tz = b.getZ() + 0.5;
         if (w.face() != null) {
             tx += w.face().getStepX() * 0.5;
@@ -621,13 +749,11 @@ final class FarmJob extends WalkJobs.TripJob {
             this.stopBreaking();
             // The time to aim counts across a switch, so the crosshair can't trade targets for ever.
             if (++this.aiming > AIM_TICKS) {
-                BlockPos at = this.target(w);
-                if (other != null && !this.plant(level.getBlockState(other))) {
-                    // Something solid in the way, or out of sight: not again this job.
-                    this.unseen.add(at);
-                    this.replants.remove(at);
+                if (other != null) {
+                    this.hidden(w, this.plant(level.getBlockState(other)));
+                } else {
+                    this.giveUp(w);
                 }
-                this.giveUp(w);
             } else if (other != null) {
                 this.retarget(w, other, level);
             }
@@ -681,10 +807,10 @@ final class FarmJob extends WalkJobs.TripJob {
         }
     }
 
-    /** Half the height of the block's outline: where the crosshair meets a crop of any size. */
-    private double middle(ClientLevel level, BlockPos at) {
+    /** The height of the block's outline, for a crop of any size. */
+    private double height(ClientLevel level, BlockPos at) {
         var shape = level.getBlockState(at).getShape(level, at);
-        return shape.isEmpty() ? 0.3 : Math.max(0.05, shape.max(Direction.Axis.Y) * 0.5);
+        return shape.isEmpty() ? 0.6 : Math.max(0.1, shape.max(Direction.Axis.Y));
     }
 
     /** A plant or farmland: in the way of the crosshair now, not hiding the target for good. */
@@ -792,12 +918,12 @@ final class FarmJob extends WalkJobs.TripJob {
         return farm.keep() && farm.store() && farm.chest() != null && !storedThisRound && hasHarvest;
     }
 
-    /** Stacks the store would put in: what the farm yields, beyond the first stack of each seed planted back. */
-    private int harvestStacks(Inventory inventory) {
+    /** Stacks the store would put in: what the farm yields, beyond the first stack of each of {@code seeds}. */
+    private static int harvestStacks(Inventory inventory, Set<Item> seeds) {
         int n = 0;
         for (int i = 0; i < Bag.SLOTS; i++) {
             ItemStack stack = inventory.getItem(i);
-            if (!stack.isEmpty() && FarmCrops.yield(stack) && !this.keptSeed(inventory, stack)) {
+            if (!stack.isEmpty() && FarmCrops.yield(stack) && !keptSeed(inventory, stack, seeds)) {
                 n++;
             }
         }
@@ -867,27 +993,76 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     /** The bag is full: into the chest (the one chosen, else the nearest in the farm), or end here. */
-    private Tick full(Inventory inventory, int stacks) {
+    private Tick full(Inventory inventory) {
+        if (this.storeOver != null) {
+            return this.close(this.storeOver);
+        }
         if (!this.farm.store()) {
-            return Tick.done(JelloText.t("ai.farm.full", "Inventory full") + " · " + this.summary());
+            return this.close(JelloText.t("ai.farm.full", "Inventory full"));
         }
         BlockPos chest = this.chest();
         if (chest == null) {
-            return Tick.done(JelloText.t("ai.farm.noChest", "Inventory full and no chest in the farm"));
+            return this.close(JelloText.t("ai.farm.noChest", "Inventory full and no chest in the farm"));
+        }
+        Set<Item> seeds = this.seedsToKeep(false);
+        int stacks = harvestStacks(inventory, seeds);
+        if (FarmBag.free(slots(inventory)) + stacks < ROOM) {
+            // Seeds fill what is free: only those a bare spot waits for stay, the next harvest brings its own.
+            seeds = this.seedsToKeep(true);
+            stacks = harvestStacks(inventory, seeds);
         }
         if (stacks == 0) {
-            // Full of what the farm keeps or doesn't grow: a trip to the chest wouldn't help.
-            return Tick.done(JelloText.t("ai.farm.full", "Inventory full") + " · " + this.summary());
+            // Full of what the farm doesn't grow: a trip to the chest wouldn't help.
+            return this.close(JelloText.t("ai.farm.full", "Inventory full"));
         }
-        this.startStore(chest, inventory, JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"), false);
+        this.startStore(chest, inventory, seeds, JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"), false);
         return Tick.RUNNING;
     }
 
-    /** To the chest with the harvest: everything the farm yields goes in but one stack of each seed it plants back. */
-    private void startStore(BlockPos chest, Inventory inventory, String message, boolean roundEnd) {
+    /**
+     * The bag is full and can't be emptied. What was given up on gets its second look first, so no spot stays bare that
+     * could be planted; then the end.
+     */
+    private Tick close(String reason) {
+        if (!this.lookedSinceWork) {
+            this.lookedSinceWork = true;
+            this.startScan();
+            return Tick.RUNNING;
+        }
+        return Tick.done(reason + " · " + this.summary());
+    }
+
+    /**
+     * Seeds of which one stack stays in the bag: for spots bare now and, unless {@code spare}, for crops still to cut,
+     * whose own seeds may fall where they can't be picked up. Every crop planted back drops its own seed.
+     */
+    private Set<Item> seedsToKeep(boolean spare) {
+        List<JobSpec.Crop> toCut = new ArrayList<>();
+        if (!spare) {
+            this.ripe.forEach(h -> toCut.add(h.crop()));
+            if (this.farm.keep()) {
+                toCut.addAll(List.of(JobSpec.Crop.values()));
+            }
+            toCut.removeIf(crop -> !this.farm.farms(crop));
+        }
+        return seeds(this.replants.values().stream().map(FarmCrops.Replant::item).toList(), toCut);
+    }
+
+    static Set<Item> seeds(Collection<Item> bareSpots, Collection<JobSpec.Crop> toCut) {
+        Set<Item> out = new HashSet<>(bareSpots);
+        for (JobSpec.Crop crop : toCut) {
+            if (replanted(crop)) {
+                out.add(FarmCrops.seed(crop));
+            }
+        }
+        return out;
+    }
+
+    /** To the chest with the harvest: everything the farm yields goes in but one stack of each of {@code seeds}. */
+    private void startStore(BlockPos chest, Inventory inventory, Set<Item> seeds, String message, boolean roundEnd) {
         ResourceKey<Level> dim = this.ai.dimension();
         this.store = new ChestTrip(this.ai, new JobSpec.Place("chest", chest, dim != null ? dim : Level.OVERWORLD),
-                stack -> !FarmCrops.yield(stack) || this.keptSeed(inventory, stack));
+                stack -> !FarmCrops.yield(stack) || keptSeed(inventory, stack, seeds));
         this.store.trip().soft(this.soft::contains);
         this.ai.message(message);
         this.storeChest = chest;
@@ -897,18 +1072,11 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     /**
-     * {@code stack} is the first stack in the bag of a seed the farm plants back. Asked as each stack is looked at:
-     * opening the chest syncs the bag, so the stacks then are new ones.
+     * {@code stack} is the first stack in the bag of one of {@code seeds}. Asked as each stack is looked at: opening the
+     * chest syncs the bag, so the stacks then are new ones.
      */
-    private boolean keptSeed(Inventory inventory, ItemStack stack) {
-        boolean seed = false;
-        for (JobSpec.Crop crop : JobSpec.Crop.values()) {
-            if (this.farm.farms(crop) && replanted(crop) && stack.is(FarmCrops.seed(crop))) {
-                seed = true;
-                break;
-            }
-        }
-        if (!seed) {
+    private static boolean keptSeed(Inventory inventory, ItemStack stack, Set<Item> seeds) {
+        if (!seeds.contains(stack.getItem())) {
             return false;
         }
         for (int i = 0; i < Bag.SLOTS; i++) {
@@ -921,7 +1089,7 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     /** The crop is planted back after a harvest. */
-    private static boolean replanted(JobSpec.Crop crop) {
+    static boolean replanted(JobSpec.Crop crop) {
         return switch (crop) {
             case WHEAT, CARROTS, POTATOES, BEETROOT, NETHER_WART, COCOA -> true;
             default -> false;
@@ -940,9 +1108,9 @@ final class FarmJob extends WalkJobs.TripJob {
                 this.storeChest = null;
                 this.lookedSinceWork = false;
                 if (store.moved() == 0 && !this.storeAtRoundEnd) {
-                    // Nothing went in: the chest is full, or the bag is full of what the farm keeps or doesn't grow.
-                    yield Tick.done((store.full() ? JelloText.t("ai.farm.chestFull", "The chest is full")
-                            : JelloText.t("ai.farm.full", "Inventory full")) + " · " + this.summary());
+                    // Nothing went in. What still fits is cut and planted back, then it ends with this.
+                    this.storeOver = store.full() ? JelloText.t("ai.farm.chestFull", "The chest is full")
+                            : JelloText.t("ai.farm.full", "Inventory full");
                 }
                 this.step = Step.NEXT;
                 yield Tick.RUNNING;

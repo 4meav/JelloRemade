@@ -23,5 +23,7 @@ public enum AiChoice {
     /** Farm, no seeds left: leave that crop's spots bare for the rest of the job. */
     LEAVE_BARE,
     /** Farm, stuck: skip the crops it can't reach for the rest of this round. */
-    SKIP_THEM
+    SKIP_THEM,
+    /** Go to that didn't get there, with jobs queued behind it: give it up and start the next one. */
+    NEXT_JOB
 }

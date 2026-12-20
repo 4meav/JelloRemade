@@ -11,13 +11,15 @@ import org.jspecify.annotations.Nullable;
 /** Compares any seed with the Overworld land explored in this world, whether or not it is the one Jello uses. */
 public final class SeedCheck {
     private final long seed;
+    private final SeedVersion version;
     private final TerrainStore store;
     private volatile SeedFit.@Nullable Result failed;
     private volatile @Nullable SeedFit fit;
     private volatile boolean stopped;
 
-    private SeedCheck(long seed, TerrainStore store) {
+    private SeedCheck(long seed, SeedVersion version, TerrainStore store) {
         this.seed = seed;
+        this.version = version;
         this.store = store;
     }
 
@@ -27,7 +29,7 @@ public final class SeedCheck {
         if (store == null) {
             return null;
         }
-        SeedCheck check = new SeedCheck(seed, store);
+        SeedCheck check = new SeedCheck(seed, SeedMap.get().version(), store);
         SeedWorld.preload().whenComplete((data, error) -> {
             if (error != null) {
                 check.failed = SeedFit.UNKNOWN;
@@ -40,7 +42,8 @@ public final class SeedCheck {
 
     private void run() {
         try {
-            LandPredictor land = SeedWorld.dimension(this.seed, Level.OVERWORLD).map(LandPredictor::of).orElse(null);
+            LandPredictor land = !this.version.possible() ? null
+                    : SeedWorld.dimension(this.seed, Level.OVERWORLD).map(dimension -> LandPredictor.of(dimension, this.version)).orElse(null);
             if (land == null || this.stopped) {
                 this.failed = SeedFit.UNKNOWN;
                 return;

@@ -1186,8 +1186,23 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 ## CR-B5-AI-DEATH: a death ends the job, whatever it is doing (lane b5-ai-engine, 2026-12-19; the integrator)
 - **Any job ends when the player dies** ("You died"): a paused, stuck or safety-stopped one too, not only one that works. The queue stays and starts nothing. Where players respawn at once the player may never be seen dead; a new player entity in the same dimension counts as a death then.
 - **No job starts while the player is dead.** `start` and `enqueue` refuse with "Respawn first". The dead player stops ticking after a second, and Jello AI with it, so such a job sat on Planning. "Go back" on the death screen waits for the respawn itself, as before.
+## CR-B5-AI-QUEUE: a Go to that doesn't get there holds the queue and asks (lane b5-ai-engine, 2026-12-20; the user: "Use your picks")
+- With jobs queued behind it, a Go to (a place or a block) that doesn't get there is **STUCK** instead of FAILED, in the existing stuck state: the reason is in `AiStatus.stuck()`, and the choices are Try again, Next job and Stop (Allow breaking first on a Walk only trip). Guide me isn't offered there. A Go to that is stuck anyway gets Next job too.
+- **New in `ai/api`, additive:** `AiChoice.NEXT_JOB`: ends the Go to as FAILED with its reason and starts the next queued job. `skipToNext()` does the same there. Stop ends it and starts nothing; the queue stays, as with any stuck job.
+- With nothing queued it fails at once, as before. Other jobs that fail still let the queue go on.
+- The pathing service's goto ends with the reason at once, and the job stays to ask.
+- No new texts: "Next job" and its sub-line are the key's (`ai.key.next`, `ai.key.next_sub`). On a toast it is the J key.
+
+## CR-B5-AI-FARM-BAG: a full bag on a farm with many crops, and spots left bare (lane b5-ai-engine, 2026-12-20; the user: "Use your picks")
+- A stack of a seed stays in the bag only while a spot is bare for it or a crop of that kind is still to cut. If a chest trip would leave fewer than three free slots, only seeds for bare spots stay.
+- Before a farm ends on a full bag or a full chest it looks once more and plants back what it had given up on.
+- A crop or spot hidden behind something is tried from up to four places before it is left: over the top of a plant in front, and from another side when a wall or the like is in the way. Cocoa is planted from in front of its log.
+- A drop that lies where no walk gets to (berries among the bushes) no longer keeps a farm going for ever.
+- Out of a channel onto farmland it never jumps, on level steps too: a jump came down hard enough to trample.
+- The end line counts spots that had seeds and stayed bare: "Harvested 164, replanted 139 · 1 spot left bare" (`ai.farm.leftBare`, `ai.farm.leftBare_one`).
+
 ## CR-B5-AI-HEIGHT: a walk that stops above or below the place hasn't arrived (lane b5-ai-engine, 2026-12-20; the user: "Yes")
-- With no way to the place's height a Go to ends **FAILED**, not DONE, with the reason "No way down: stopped {0} blocks above" or "No way up: stopped {0} blocks below" (and one for 1 block). So the history and the Hub say Failed with that line, the next queued job starts as after any failed one, and nothing that waits for an arrival takes it for one.
+- With no way to the place's height a Go to ends **FAILED**, not DONE, with the reason "No way down: stopped {0} blocks above" or "No way up: stopped {0} blocks below" (and one for 1 block). So the history and the Hub say Failed with that line, with jobs queued behind it the player is asked first (CR-B5-AI-QUEUE), and nothing that waits for an arrival takes it for one.
 - Beside the place still counts as there: at its height, or one block off as the ground goes. So does a Go to without a height ("x z", Column).
 - The pathing service's goto fails at once with the same line. Before, it went on to its own "any height" retry and said "Arrived".
 - No change in `ai/api`: it is `JobRecord.outcome()` and `reason()`.

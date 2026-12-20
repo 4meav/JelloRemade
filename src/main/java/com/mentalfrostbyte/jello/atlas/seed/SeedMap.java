@@ -260,7 +260,7 @@ public final class SeedMap {
                 }
                 POOL.execute(() -> {
                     try {
-                        place.land = SeedWorld.dimension(world.seed(), level).map(LandPredictor::of).orElse(null);
+                        place.land = SeedWorld.dimension(world.seed(), level).map(dimension -> LandPredictor.of(dimension, world.version())).orElse(null);
                     } catch (RuntimeException e) {
                         Client.logger.warn("Atlas: the seed's {} failed", place.id, e);
                     }

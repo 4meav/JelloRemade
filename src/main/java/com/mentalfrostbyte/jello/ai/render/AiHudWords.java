@@ -546,7 +546,7 @@ public final class AiHudWords {
 
     /**
      * The buttons of an asking toast (boards 22, 23, f05): the suggested answer on R, Go home on H, Guide me on G, Stop on
-     * X, and a farm's Take from chest on C, Leave bare on L and Skip them on K. At most three.
+     * X, Next job on J, and a farm's Take from chest on C, Leave bare on L and Skip them on K. At most three.
      */
     public static List<Action> actions(AiStatus s) {
         List<Action> out = new ArrayList<>();
@@ -558,7 +558,8 @@ public final class AiHudWords {
         AiChoice first = choices.getFirst();
         out.add(new Action(key(first), choiceLabel(first, s), first));
         boolean farm = first == AiChoice.SKIP_THEM;
-        for (AiChoice c : new AiChoice[]{AiChoice.GO_HOME, AiChoice.GUIDE_ME, AiChoice.LEAVE_BARE, AiChoice.RETRY, AiChoice.STOP}) {
+        for (AiChoice c : new AiChoice[]{AiChoice.GO_HOME, AiChoice.GUIDE_ME, AiChoice.LEAVE_BARE, AiChoice.RETRY, AiChoice.NEXT_JOB,
+                AiChoice.STOP}) {
             if (c == AiChoice.RETRY && !farm) {
                 continue;
             }
@@ -578,6 +579,7 @@ public final class AiHudWords {
             case TAKE_FROM_CHEST -> "C";
             case LEAVE_BARE -> "L";
             case SKIP_THEM -> "K"; // not S: that walks you back
+            case NEXT_JOB -> "J"; // not N: that pauses
             case STOP -> "X";
             default -> "R";
         };
@@ -604,6 +606,7 @@ public final class AiHudWords {
             case TAKE_FROM_CHEST -> t("ai.toast.take_chest", "Take from chest");
             case LEAVE_BARE -> t("ai.toast.leave_bare", "Leave bare");
             case SKIP_THEM -> t("ai.toast.skip_them", "Skip them");
+            case NEXT_JOB -> t("ai.key.next", "Next job");
         };
     }
 

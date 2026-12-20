@@ -314,6 +314,28 @@ class RunnerTest {
         assertEquals(1, in.actFace);
     }
 
+    /** Bobbing at a channel's surface the way onto the farmland beside it is a level walk: no jump there either. */
+    @Test
+    void climbsGentlyOntoFarmlandOnALevelStepToo() {
+        TestWorld w = new TestWorld().floor(0).set(0, 1, 0, 'w').set(1, 1, 0, '#');
+        Probe probe = new NavReader(w)::entry;
+        Intent in = new Intent();
+        Body against = new Body(0.7, 1.6, 0.5, -90, 0, 1.62, false, true, false, true);
+        Body low = new Body(0.7, 1.0, 0.5, -90, 0, 1.62, false, true, false, true);
+        for (PathStep out : List.of(new PathStep(Pos.pack(0, 2, 0), Pos.pack(1, 2, 0), MoveKind.WALK, new long[0], new long[0], 5),
+                new PathStep(Pos.pack(0, 1, 0), Pos.pack(1, 2, 0), MoveKind.ASCEND, new long[0], new long[0], 5))) {
+            MoveSteer steer = new MoveSteer(true, Aim.REACH);
+            steer.steer(against, out, null, probe, in, 0);
+            assertTrue(in.jump, "stone: up with a jump");
+            steer.soft(p -> p == Pos.pack(1, 1, 0));
+            steer.steer(against, out, null, probe, in, 0);
+            assertFalse(in.jump, "farmland: the lift alone");
+            assertTrue(in.sneak);
+            steer.steer(low, out, null, probe, in, 0);
+            assertTrue(in.jump, "still too low for the lift");
+        }
+    }
+
     @Test
     void breaksFromTheStartWhenOutOfReach() {
         TestWorld w = new TestWorld().floor(0).set(3, 1, 0, '#');

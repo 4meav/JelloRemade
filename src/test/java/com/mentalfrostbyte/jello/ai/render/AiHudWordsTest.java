@@ -334,6 +334,17 @@ class AiHudWordsTest {
     }
 
     @Test
+    void aGoToWithJobsBehindItCanGoOnToTheNext() {
+        JobSpec.GoTo camp = new JobSpec.GoTo(new BlockPos(40, 64, 30), Level.OVERWORLD, true, "Camp", JobSpec.Precision.NEAR, 2, false, false);
+        AiStatus s = status(AiStatus.Phase.STUCK, camp, -1, -1, 0, null, null,
+                new AiStatus.Stuck("No way down: stopped 86 blocks above", false, List.of(), null, 86),
+                List.of(AiChoice.RETRY, AiChoice.NEXT_JOB, AiChoice.STOP));
+        assertEquals(List.of("R", "J", "X"), AiHudWords.actions(s).stream().map(AiHudWords.Action::key).toList());
+        assertEquals(List.of("Try again", "Next job", "Stop"), AiHudWords.actions(s).stream().map(AiHudWords.Action::label).toList());
+        assertEquals("No way down: stopped 86 blocks above", AiHudWords.stuckBody(s));
+    }
+
+    @Test
     void skippingByItselfSaysSo() {
         assertEquals("Skipped crops it can't reach", AiHudWords.autoTitle(AiChoice.SKIP_THEM));
     }
