@@ -1,0 +1,433 @@
+# Jello AI's boat and mob rows in Settings in every language, then in German and Russian: the engine's long messages on the card,
+# a real crossing by boat, and an area that gets dug again (lane b5-l-i18n). Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-boats-mobs.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /difficulty peaceful
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /tp @s 55 160 15
+sleep-real 8000
+cmd /fill 0 150 0 115 156 30 air
+cmd /fill 0 147 0 115 149 30 stone
+cmd /fill 10 148 1 100 149 29 water
+cmd /fill 10 150 0 100 153 0 stone
+cmd /fill 10 150 30 100 153 30 stone
+cmd /fill 0 149 40 40 149 70 stone
+cmd /fill 0 150 40 40 154 70 air
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+language cuts start
+# ---- en
+language en
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture en-rows
+language cuts en-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture en-rows-legit
+language cuts en-rows-legit
+open none
+# ---- de
+language de
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture de-rows
+language cuts de-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture de-rows-legit
+language cuts de-rows-legit
+open none
+# ---- es
+language es
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture es-rows
+language cuts es-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture es-rows-legit
+language cuts es-rows-legit
+open none
+# ---- fr
+language fr
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture fr-rows
+language cuts fr-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture fr-rows-legit
+language cuts fr-rows-legit
+open none
+# ---- pt-BR
+language pt-BR
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture pt-BR-rows
+language cuts pt-BR-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture pt-BR-rows-legit
+language cuts pt-BR-rows-legit
+open none
+# ---- pl
+language pl
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture pl-rows
+language cuts pl-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture pl-rows-legit
+language cuts pl-rows-legit
+open none
+# ---- ru
+language ru
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture ru-rows
+language cuts ru-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture ru-rows-legit
+language cuts ru-rows-legit
+open none
+# ---- zh-Hans
+language zh-Hans
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture zh-Hans-rows
+language cuts zh-Hans-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture zh-Hans-rows-legit
+language cuts zh-Hans-rows-legit
+open none
+# ---- ja
+language ja
+run 400
+ai fake idle
+ai open settings 2
+frames 20
+capture ja-rows
+language cuts ja-rows
+ai fake guide
+ai open settings 2
+frames 20
+capture ja-rows-legit
+language cuts ja-rows-legit
+open none
+# ---- messages on the card, de
+language de
+run 400
+ai look waymarks
+ai fake goto
+ai mob keep
+run 600
+frames 4
+capture de-keep-waymarks
+language cuts de-keep-waymarks
+ai fake goto
+ai mob noboat
+run 600
+frames 4
+capture de-noboat-waymarks
+language cuts de-noboat-waymarks
+ai fake goto
+ai mob low
+run 600
+frames 4
+capture de-low-waymarks
+language cuts de-low-waymarks
+ai look ribbon
+ai fake goto
+ai mob keep
+run 600
+frames 4
+capture de-keep-ribbon
+language cuts de-keep-ribbon
+ai fake goto
+ai mob noboat
+run 600
+frames 4
+capture de-noboat-ribbon
+language cuts de-noboat-ribbon
+ai fake goto
+ai mob low
+run 600
+frames 4
+capture de-low-ribbon
+language cuts de-low-ribbon
+ai fake mining
+ai mob keep
+run 600
+frames 4
+capture de-keep-mining
+language cuts de-keep-mining
+# ---- messages on the card, ru
+language ru
+run 400
+ai look waymarks
+ai fake goto
+ai mob keep
+run 600
+frames 4
+capture ru-keep-waymarks
+language cuts ru-keep-waymarks
+ai fake goto
+ai mob noboat
+run 600
+frames 4
+capture ru-noboat-waymarks
+language cuts ru-noboat-waymarks
+ai fake goto
+ai mob low
+run 600
+frames 4
+capture ru-low-waymarks
+language cuts ru-low-waymarks
+ai look ribbon
+ai fake goto
+ai mob keep
+run 600
+frames 4
+capture ru-keep-ribbon
+language cuts ru-keep-ribbon
+ai fake goto
+ai mob noboat
+run 600
+frames 4
+capture ru-noboat-ribbon
+language cuts ru-noboat-ribbon
+ai fake goto
+ai mob low
+run 600
+frames 4
+capture ru-low-ribbon
+language cuts ru-low-ribbon
+ai fake mining
+ai mob keep
+run 600
+frames 4
+capture ru-keep-mining
+language cuts ru-keep-mining
+ai fake idle
+ai real
+cmd /item replace entity @s hotbar.0 with oak_boat
+# ---- a real crossing, de, waymarks
+language de
+run 400
+ai look waymarks
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_boat
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture de-boat-waymarks-step
+language cuts de-boat-waymarks-step
+sleep-real 8500
+ai engine status
+frames 2
+capture de-boat-waymarks
+language cuts de-boat-waymarks
+ai engine exec stop
+sleep-real 500
+# ---- a real crossing, de, ribbon
+language de
+run 400
+ai look ribbon
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_boat
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture de-boat-ribbon-step
+language cuts de-boat-ribbon-step
+sleep-real 8500
+ai engine status
+frames 2
+capture de-boat-ribbon
+language cuts de-boat-ribbon
+ai engine exec stop
+sleep-real 500
+# ---- a real crossing, ru, waymarks
+language ru
+run 400
+ai look waymarks
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_boat
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture ru-boat-waymarks-step
+language cuts ru-boat-waymarks-step
+sleep-real 8500
+ai engine status
+frames 2
+capture ru-boat-waymarks
+language cuts ru-boat-waymarks
+ai engine exec stop
+sleep-real 500
+# ---- a real crossing, ru, ribbon
+language ru
+run 400
+ai look ribbon
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_boat
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture ru-boat-ribbon-step
+language cuts ru-boat-ribbon-step
+sleep-real 8500
+ai engine status
+frames 2
+capture ru-boat-ribbon
+language cuts ru-boat-ribbon
+ai engine exec stop
+sleep-real 500
+ai look waymarks
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]
+# ---- an area that comes back, de
+language de
+run 400
+cmd /setblock 12 140 54 air
+cmd /tp @s 6 150 53 -90 20
+cmd /fill 10 150 52 13 151 55 cobblestone
+cmd /setblock 12 140 54 repeating_command_block{auto:1b,Command:"setblock 12 150 54 cobblestone"}
+sleep-real 1500
+ai engine exec area 10 150 52 13 151 55
+sleep-real 8000
+sleep-real 1500
+capture de-dig-01
+sleep-real 1500
+capture de-dig-02
+sleep-real 1500
+capture de-dig-03
+sleep-real 1500
+capture de-dig-04
+sleep-real 1500
+capture de-dig-05
+sleep-real 1500
+capture de-dig-06
+sleep-real 1500
+capture de-dig-07
+sleep-real 1500
+capture de-dig-08
+sleep-real 1500
+capture de-dig-09
+sleep-real 1500
+capture de-dig-10
+sleep-real 1500
+capture de-dig-11
+sleep-real 1500
+capture de-dig-12
+sleep-real 1500
+capture de-dig-13
+sleep-real 1500
+capture de-dig-14
+sleep-real 1500
+capture de-dig-15
+sleep-real 1500
+capture de-dig-16
+sleep-real 1500
+capture de-dig-17
+sleep-real 1500
+capture de-dig-18
+sleep-real 1500
+capture de-dig-19
+sleep-real 1500
+capture de-dig-20
+sleep-real 1500
+capture de-dig-21
+sleep-real 1500
+capture de-dig-22
+sleep-real 1500
+capture de-dig-23
+sleep-real 1500
+capture de-dig-24
+sleep-real 1500
+capture de-dig-25
+sleep-real 1500
+capture de-dig-26
+ai engine status
+ai engine exec stop
+# ---- an area that comes back, ru
+language ru
+run 400
+cmd /setblock 12 140 54 air
+cmd /tp @s 6 150 53 -90 20
+cmd /fill 10 150 50 15 151 55 cobblestone
+cmd /setblock 12 140 54 repeating_command_block{auto:1b,Command:"fill 10 150 50 15 151 55 cobblestone"}
+sleep-real 1500
+ai engine exec area 10 150 50 15 151 55
+sleep-real 8000
+sleep-real 1500
+capture ru-dig-01
+sleep-real 1500
+capture ru-dig-02
+sleep-real 1500
+capture ru-dig-03
+sleep-real 1500
+capture ru-dig-04
+sleep-real 1500
+capture ru-dig-05
+sleep-real 1500
+capture ru-dig-06
+sleep-real 1500
+capture ru-dig-07
+sleep-real 1500
+capture ru-dig-08
+ai engine status
+ai engine exec stop
+language en
+quit

@@ -1,0 +1,427 @@
+# A farm where the rules ban bots, in Jello Legit: Farm setup, the Hub's tile and "Farm an area here…" on the Atlas in every
+# language, then the toast, the card and the Hub of a running one in German and Russian (lane b5-l-i18n). Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-farm-guide.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+cmd /fill 2 150 4 10 150 4 wheat[age=2]
+sleep-real 2000
+cmd /tp @s 5 150 8 180 35
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:iron_hoe 1
+cmd /item replace entity @s hotbar.1 with minecraft:wheat_seeds 16
+cmd /item replace entity @s hotbar.2 with minecraft:carrot 16
+cmd /effect give @s minecraft:resistance 1200 4 true
+sleep-real 3000
+clear-chat
+ai look waymarks
+ai engine banned on
+language cuts start
+# ---- en
+language en
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture en-guide-setup
+language cuts en-guide-setup
+ai open hub
+frames 20
+capture en-guide-tile
+language cuts en-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture en-atlas-menu
+language cuts en-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture en-atlas-farm
+language cuts en-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- de
+language de
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture de-guide-setup
+language cuts de-guide-setup
+ai open hub
+frames 20
+capture de-guide-tile
+language cuts de-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture de-atlas-menu
+language cuts de-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture de-atlas-farm
+language cuts de-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- es
+language es
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture es-guide-setup
+language cuts es-guide-setup
+ai open hub
+frames 20
+capture es-guide-tile
+language cuts es-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture es-atlas-menu
+language cuts es-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture es-atlas-farm
+language cuts es-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- fr
+language fr
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture fr-guide-setup
+language cuts fr-guide-setup
+ai open hub
+frames 20
+capture fr-guide-tile
+language cuts fr-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture fr-atlas-menu
+language cuts fr-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture fr-atlas-farm
+language cuts fr-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- pt-BR
+language pt-BR
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture pt-BR-guide-setup
+language cuts pt-BR-guide-setup
+ai open hub
+frames 20
+capture pt-BR-guide-tile
+language cuts pt-BR-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture pt-BR-atlas-menu
+language cuts pt-BR-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture pt-BR-atlas-farm
+language cuts pt-BR-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- pl
+language pl
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture pl-guide-setup
+language cuts pl-guide-setup
+ai open hub
+frames 20
+capture pl-guide-tile
+language cuts pl-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture pl-atlas-menu
+language cuts pl-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture pl-atlas-farm
+language cuts pl-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- ru
+language ru
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture ru-guide-setup
+language cuts ru-guide-setup
+ai open hub
+frames 20
+capture ru-guide-tile
+language cuts ru-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture ru-atlas-menu
+language cuts ru-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture ru-atlas-farm
+language cuts ru-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- zh-Hans
+language zh-Hans
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture zh-Hans-guide-setup
+language cuts zh-Hans-guide-setup
+ai open hub
+frames 20
+capture zh-Hans-guide-tile
+language cuts zh-Hans-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture zh-Hans-atlas-menu
+language cuts zh-Hans-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture zh-Hans-atlas-farm
+language cuts zh-Hans-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- ja
+language ja
+run 400
+ai open farm
+sleep-real 1200
+run 600
+capture ja-guide-setup
+language cuts ja-guide-setup
+ai open hub
+frames 20
+capture ja-guide-tile
+language cuts ja-guide-tile
+open none
+atlas open
+sleep-real 1200
+atlas center 5 6
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
+frames 4
+ui6 click right
+frames 30
+capture ja-atlas-menu
+language cuts ja-atlas-menu
+mouse cx+298 cy+250
+frames 10
+ui6 click
+frames 40
+capture ja-atlas-farm
+language cuts ja-atlas-farm
+mouse 0 0
+open none
+run 300
+# ---- a running one, de
+language de
+run 400
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+sleep-real 1000
+ai open farm
+sleep-real 1200
+run 600
+mouse 1700 905
+frames 5
+ui6 click
+mouse 0 0
+unpin
+sleep-real 1200
+frames 4
+capture de-guide-toast
+language cuts de-guide-toast
+cmd /setblock 2 150 3 air
+cmd /setblock 3 150 3 air
+cmd /setblock 4 150 3 air
+clear-chat
+sleep-real 4500
+ai engine status
+frames 4
+capture de-guide-cut
+language cuts de-guide-cut
+cmd /fill 2 150 2 10 150 3 air
+clear-chat
+sleep-real 2500
+frames 4
+capture de-guide-plant
+language cuts de-guide-plant
+ai open hub
+sleep-real 800
+frames 20
+capture de-guide-hub
+language cuts de-guide-hub
+ui6 style 5
+frames 20
+capture de-guide-hub-j5
+language cuts de-guide-hub-j5
+ui6 style 6
+open none
+ai engine exec stop
+sleep-real 1000
+# ---- a running one, ru
+language ru
+run 400
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+sleep-real 1000
+ai open farm
+sleep-real 1200
+run 600
+mouse 1700 905
+frames 5
+ui6 click
+mouse 0 0
+unpin
+sleep-real 1200
+frames 4
+capture ru-guide-toast
+language cuts ru-guide-toast
+cmd /setblock 2 150 3 air
+cmd /setblock 3 150 3 air
+cmd /setblock 4 150 3 air
+clear-chat
+sleep-real 4500
+ai engine status
+frames 4
+capture ru-guide-cut
+language cuts ru-guide-cut
+cmd /fill 2 150 2 10 150 3 air
+clear-chat
+sleep-real 2500
+frames 4
+capture ru-guide-plant
+language cuts ru-guide-plant
+ai open hub
+sleep-real 800
+frames 20
+capture ru-guide-hub
+language cuts ru-guide-hub
+ui6 style 5
+frames 20
+capture ru-guide-hub-j5
+language cuts ru-guide-hub-j5
+ui6 style 6
+open none
+ai engine exec stop
+sleep-real 1000
+ai engine banned off
+language en
+quit
