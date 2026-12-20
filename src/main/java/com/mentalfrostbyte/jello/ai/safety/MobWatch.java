@@ -12,16 +12,26 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Ravager;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.breeze.Breeze;
 import net.minecraft.world.entity.monster.creaking.Creaking;
 import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -144,6 +154,29 @@ public final class MobWatch {
             }
         }
         return best;
+    }
+
+    /** The nearest dangerous mob too near for a player with little health ({@link MobRules#tooNear}), or null. */
+    public @Nullable Mob tooNear(LocalPlayer player, double reach) {
+        Mob best = null;
+        double nearest = Double.MAX_VALUE;
+        for (Mob mob : this.threats) {
+            double d = distance(player, mob);
+            if (mob.isAlive() && !mob.isRemoved() && d < nearest && MobRules.tooNear(shoots(mob), d, reach)) {
+                best = mob;
+                nearest = d;
+            }
+        }
+        return best;
+    }
+
+    /** It hurts from a distance: with the bow, crossbow or trident it holds, or by its kind. */
+    public static boolean shoots(Mob mob) {
+        if (mob instanceof AbstractSkeleton || mob instanceof Drowned || mob instanceof Piglin) {
+            return mob.isHolding(stack -> stack.getItem() instanceof ProjectileWeaponItem || stack.is(Items.TRIDENT));
+        }
+        return mob instanceof RangedAttackMob || mob instanceof Blaze || mob instanceof Ghast || mob instanceof Shulker
+                || mob instanceof Guardian || mob instanceof Breeze;
     }
 
     /** A mob to stay away from now, so hurting it along with another is no loss. */
