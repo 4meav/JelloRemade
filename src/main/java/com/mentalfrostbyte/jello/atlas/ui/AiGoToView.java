@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import static com.mentalfrostbyte.jello.atlas.ui.AiAtlas.t;
 
@@ -245,7 +244,7 @@ final class AiGoToView extends View {
                 break;
             }
 
-            String name = mc.level.getBlockState(b).getBlock().getName().getString().toLowerCase(Locale.ROOT);
+            String name = AiWords.lowerName(mc.level.getBlockState(b).getBlock().getName().getString());
             if (kind == null) {
                 kind = name;
             } else if (!kind.equals(name)) {

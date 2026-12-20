@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Presence;
 import com.mentalfrostbyte.jello.network.NetModels.State;
@@ -7,7 +8,6 @@ import com.mentalfrostbyte.jello.network.NetModels.State;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
@@ -76,7 +76,7 @@ public final class Describe {
             return JelloText.t("orbit.describe.lastSeenHour", "Last seen {0} h ago", minutes / 60);
         }
 
-        return JelloText.t("orbit.describe.lastSeen", "Last seen {0}", day(at).toLowerCase(Locale.ROOT));
+        return JelloText.t("orbit.describe.lastSeen", "Last seen {0}", dayInText(at));
     }
 
     /** "Today", "Yesterday", "3 days ago" or a date. */
@@ -91,13 +91,18 @@ public final class Describe {
             return JelloText.t("orbit.describe.yesterday", "Yesterday");
         }
 
-        return days < 14 ? JelloText.t("orbit.describe.daysAgo", "{0} days ago", days) : DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(then);
+        return days < 14 ? JelloText.t("orbit.describe.daysAgo", "{0} days ago", days) : JelloNumbers.date(then);
+    }
+
+    /** The same inside a line: "today", "3 days ago", "16 Dec 2026". Only the first letter changes: "vor 3 Tagen". */
+    public static String dayInText(long at) {
+        String day = day(at);
+        return day.substring(0, 1).toLowerCase(Locale.ROOT) + day.substring(1);
     }
 
     /** "October 2026". */
     public static String month(long at) {
-        return DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-                .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()));
+        return JelloNumbers.month(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()));
     }
 
     public static String distance(double blocks) {

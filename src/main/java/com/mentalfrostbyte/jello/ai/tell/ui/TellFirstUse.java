@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The first-use sheet over the Hub (board t04b): what Tell Jello does and costs, where requests go (Anthropic with the
@@ -26,12 +27,19 @@ final class TellFirstUse implements AiScreen.AiDialog {
 
     private final TellSetup setup = new TellSetup();
     private boolean focusKey;
+    /** Where closing the sheet goes when another screen asked for it, or null to stay at the Hub. */
+    private @Nullable Runnable after;
 
     private TellFirstUse() {
     }
 
     /** Opens the sheet over the Hub (opening the Hub first when another screen is up). */
     static void open() {
+        open(null);
+    }
+
+    /** {@link #open()}, running {@code after} once the sheet closes, set up or not (Build a module comes back). */
+    static void open(@Nullable Runnable after) {
         AiScreen host = TellBox.host();
         if (host == null || !TellBox.onHub(host)) {
             AiScreens.openHub();
@@ -43,6 +51,7 @@ final class TellFirstUse implements AiScreen.AiDialog {
 
         TellBox.get().clearSheet();
         INSTANCE.setup.reset();
+        INSTANCE.after = after;
         INSTANCE.focusKey = TellJello.get().provider() == TellProvider.ANTHROPIC && !TellJello.get().hasKey();
         host.showDialog(INSTANCE);
     }
@@ -170,6 +179,11 @@ final class TellFirstUse implements AiScreen.AiDialog {
         }
         this.setup.reset();
         host.closeDialog();
+        Runnable then = this.after;
+        this.after = null;
+        if (then != null) {
+            then.run();
+        }
     }
 
     private static String where(TellProvider provider) {

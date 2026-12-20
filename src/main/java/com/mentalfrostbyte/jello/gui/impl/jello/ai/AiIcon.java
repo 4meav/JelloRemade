@@ -12,7 +12,9 @@ public enum AiIcon {
     // round 2 path looks: the jobs on the way and the card states
     STRAIGHT, TURN_RIGHT, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK,
     // round 2 settings: the Elytra row (r2-s3)
-    WING;
+    WING,
+    // the Hub's Build a module row (f01): the four-pointed star
+    SPARK;
 
     private static final float W = 2.0F;
 
@@ -167,6 +169,12 @@ public enum AiIcon {
                 c.polyline(new float[]{15.0F, 12.0F, 9.0F, 12.0F}, W, 2.5F, 2.5F, k);
                 c.polyline(curve(9.0F, 12.0F, 5.0F, 12.0F, 5.0F, 6.0F, 9.0F, 6.0F, 6), W, 2.5F, 2.5F, k);
                 c.polyline(new float[]{9.0F, 6.0F, 16.0F, 6.0F}, W, 2.5F, 2.5F, k);
+            }
+            case SPARK -> {
+                c.triangle(12.0F, 3.0F, 14.6F, 12.0F, 9.4F, 12.0F, 0.0F, k);
+                c.triangle(12.0F, 21.0F, 9.4F, 12.0F, 14.6F, 12.0F, 0.0F, k);
+                c.triangle(3.0F, 12.0F, 12.0F, 9.4F, 12.0F, 14.6F, 0.0F, k);
+                c.triangle(21.0F, 12.0F, 12.0F, 14.6F, 12.0F, 9.4F, 0.0F, k);
             }
             case STRAIGHT -> {
                 path(c, k, 2.6F, 12.0F, 21.0F, 12.0F, 8.0F);

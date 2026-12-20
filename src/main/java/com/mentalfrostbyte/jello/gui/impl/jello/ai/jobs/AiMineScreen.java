@@ -159,9 +159,13 @@ public final class AiMineScreen extends AiScreen {
         return this.blocks.isEmpty() ? AiWords.t("ai.mine.blocks", "Blocks") : AiWords.plural(AiKit.itemName(this.blocks.iterator().next()));
     }
 
+    /** The drop inside a line: "diamonds". */
+    private String what() {
+        return this.blocks.isEmpty() ? AiWords.lower(this.dropName()) : AiWords.lowerName(this.dropName());
+    }
+
     private JobSpec.Mine spec() {
-        String what = this.dropName().toLowerCase(Locale.ROOT);
-        String label = this.quantity > 0 ? this.quantity + " " + what : AiWords.lowerFirst(this.dropName());
+        String label = this.quantity > 0 ? this.quantity + " " + this.what() : this.what();
         int w = this.pattern == JobSpec.Pattern.TUNNEL ? this.width : 1;
         int h = this.pattern == JobSpec.Pattern.TUNNEL ? this.height : 2;
         return new JobSpec.Mine(List.copyOf(this.blocks), this.quantity, this.pattern, this.y, this.every, this.length, w, h, null,
@@ -350,7 +354,7 @@ public final class AiMineScreen extends AiScreen {
         float pw = C2 - C1 - 40.0F;
         float py = y + 24.0F;
         String block = this.blocks.isEmpty() ? AiWords.t("ai.mine.the_block", "the block")
-                : AiKit.itemName(this.blocks.iterator().next()).toLowerCase(Locale.ROOT);
+                : AiWords.lowerName(AiKit.itemName(this.blocks.iterator().next()));
         if (legit) {
             int count = 0;
             double nearest = -1.0;
@@ -390,7 +394,7 @@ public final class AiMineScreen extends AiScreen {
         if (dig) {
             Ore o = this.ore();
             this.option(ui, ox, py, 360.0F, AiWords.t("ai.mine.y", "Y level"), o != null
-                    ? AiWords.t("ai.mine.y_best", "{0} is best for {1}", AiWords.coord(o.bestY()), this.dropName().toLowerCase(Locale.ROOT))
+                    ? AiWords.t("ai.mine.y_best", "{0} is best for {1}", AiWords.coord(o.bestY()), this.what())
                     : AiWords.t("ai.mine.y_sub", "Where the tunnel runs"));
             this.y = AiKit.stepper(ui, "y", sx, py + 6.0F, this.y, -64, 320, AiWords.coord(this.y));
         }
@@ -579,7 +583,7 @@ public final class AiMineScreen extends AiScreen {
         if (this.minecraft.level != null && this.minecraft.level.isLoaded(stash.pos())
                 && this.minecraft.level.getBlockEntity(stash.pos()) instanceof net.minecraft.world.Container) {
             String name = this.minecraft.level.getBlockState(stash.pos()).getBlock().getName().getString();
-            return name.toLowerCase(Locale.ROOT) + " · " + dist;
+            return AiWords.lowerName(name) + " · " + dist;
         }
 
         return dist;
@@ -595,7 +599,7 @@ public final class AiMineScreen extends AiScreen {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             var stack = inv.getItem(i);
             if (stack.has(net.minecraft.core.component.DataComponents.FOOD)) {
-                String name = AiKit.itemName(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()).toLowerCase(Locale.ROOT);
+                String name = AiWords.lowerName(AiKit.itemName(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
                 return AiWords.t("ai.mine.eat_sub", "Below {0} hunger · {1} {2}", below, this.count(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()), name);
             }
         }

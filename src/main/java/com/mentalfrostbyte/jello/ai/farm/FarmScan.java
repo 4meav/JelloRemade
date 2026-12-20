@@ -140,6 +140,24 @@ public record FarmScan(Map<JobSpec.Crop, Counts> counts, int farmland, List<Bloc
                 wait == Double.MAX_VALUE ? -1 : wait, waitCrop);
     }
 
+    /** The ripe crops a farm job would cut, nearest to {@code from} first, at most {@code max} (its preview's marks). */
+    public static List<BlockPos> ripe(JobSpec.Farm farm, BlockPos from, int max) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return List.of();
+        }
+        SeenMap seen = JelloAi.get().legit() ? McNavWorld.get().seen() : null;
+        Set<JobSpec.Crop> wanted = Set.copyOf(farm.crops());
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(farm.corner1(), farm.corner2())) {
+            if (FarmCrops.harvest(level::getBlockState, p, wanted) != null && (seen == null || seen.seen(p.getX(), p.getY(), p.getZ()))) {
+                out.add(p.immutable());
+            }
+        }
+        out.sort(Comparator.comparingDouble(p -> p.distSqr(from)));
+        return List.copyOf(out.subList(0, Math.min(max, out.size())));
+    }
+
     /** Whether the player has seen a block (Jello Legit). */
     @FunctionalInterface
     public interface Seen {

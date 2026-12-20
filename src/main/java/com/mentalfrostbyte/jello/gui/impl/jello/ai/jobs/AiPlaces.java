@@ -20,8 +20,8 @@ import java.util.Locale;
 public final class AiPlaces {
     static final int MANUAL = 0;
     static final int HOME = 1;
-    static final int PORTAL = 2;
-    static final int DEATH = 3;
+    public static final int PORTAL = 2;
+    public static final int DEATH = 3;
     static final int PARTY = 4;
     static final int STASH = 5;
     private static final int[] PIN_COLORS = {0xFF3D99F6, 0xFF34C759, 0xFFF5A524, 0xFF8E3FE0, 0xFFE5534B, 0xFF14998A, 0xFFE8508F};

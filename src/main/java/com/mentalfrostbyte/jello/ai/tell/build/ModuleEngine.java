@@ -46,18 +46,32 @@ public interface ModuleEngine {
     /**
      * The check's answer.
      *
-     * @param problems   empty when it passed
-     * @param notAllowed why this server's rules block it ("This server’s rules turn off flying"), or null
-     * @param blockedAt  the block the rules block, or -1
-     * @param summary    the blocks and settings, or null when it doesn't parse
+     * @param problems empty when it passed
+     * @param blocked  why this server's rules keep it off, or null
+     * @param summary  the blocks and settings, or null when it doesn't parse
      */
-    record Check(List<Problem> problems, @Nullable String notAllowed, int blockedAt, @Nullable Summary summary) {
+    record Check(List<Problem> problems, @Nullable Blocked blocked, @Nullable Summary summary) {
         public Check {
             problems = List.copyOf(problems);
         }
 
         public boolean passed() {
-            return this.problems.isEmpty() && this.notAllowed == null && this.summary != null;
+            return this.problems.isEmpty() && this.blocked == null && this.summary != null;
+        }
+    }
+
+    /**
+     * This server's rules keep the module off here.
+     *
+     * @param server    the server's name ("MCC Island")
+     * @param rule      the rule, without a full stop ("MCC Island's rules ban automatic chat")
+     * @param reason    the rule and what it means here ("… Modules you build can't send chat for you here.")
+     * @param elsewhere where it can run ("It can run where automatic chat is allowed.")
+     * @param blocks    the summary's blocks the rule bans, by index
+     */
+    record Blocked(String server, String rule, String reason, String elsewhere, List<Integer> blocks) {
+        public Blocked {
+            blocks = List.copyOf(blocks);
         }
     }
 

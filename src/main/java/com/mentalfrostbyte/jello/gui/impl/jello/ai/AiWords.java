@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Everything Jello AI says on screen, in one place so the Hub, the HUD card, toasts, the Atlas and commands say it the
@@ -24,6 +26,8 @@ import java.util.Locale;
 public final class AiWords {
     /** U+2212, the boards' minus in coordinates and Y levels. */
     public static final String MINUS = "−";
+    /** The only first words {@link #lowerFirst} changes in German; any other one can be a noun. */
+    private static final Set<String> GERMAN_ARTICLES = Set.of("Der", "Die", "Das", "Den", "Dem", "Ein", "Eine", "Einen", "Einem", "Einer");
 
     private AiWords() {
     }
@@ -174,7 +178,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
-            case JobSpec.Farm f -> t("ai.job.farm", "Farming {0}", f.label());
+            case JobSpec.Farm f -> jobName(f);
         };
     }
 
@@ -213,7 +217,7 @@ public final class AiWords {
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
-            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", f.label());
+            case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
         };
     }
 
@@ -232,14 +236,35 @@ public final class AiWords {
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
-            case JobSpec.Farm f -> t("ai.detail.farm", "{0} × {1} · {2}", f.sizeX(), f.sizeZ(),
-                    f.keep() ? t("ai.detail.farm_keep", "keeps farming") : t("ai.detail.farm_once", "once round"));
+            case JobSpec.Farm f -> AiFarmWords.where(f) + " · " + AiFarmWords.how(f);
         };
     }
 
     /** "Branch mine at Y −58" → "branch mine at Y −58": only the first letter. */
     public static String lowerFirst(String text) {
-        return text.isEmpty() ? text : text.substring(0, 1).toLowerCase(Locale.ROOT) + text.substring(1);
+        return lowerFirst(text, JelloText.language());
+    }
+
+    static String lowerFirst(String text, JelloLanguage language) {
+        if (text.isEmpty() || language == JelloLanguage.GERMAN && !GERMAN_ARTICLES.contains(text.split(" ", 2)[0])) {
+            return text;
+        }
+
+        return text.substring(0, 1).toLowerCase(Locale.ROOT) + text.substring(1);
+    }
+
+    /** Jello's own words in lower case, inside a line. German keeps its capitals: its nouns have them everywhere. */
+    public static String lower(String text) {
+        return lower(text, JelloText.language());
+    }
+
+    /** As {@link #lower(String)} for an item's or a block's name: those are in Minecraft's language, not in Jello's. */
+    public static String lowerName(String name) {
+        return lower(name, JelloLanguage.forMinecraft(JelloText.minecraftCode()));
+    }
+
+    static String lower(String text, JelloLanguage language) {
+        return language == JelloLanguage.GERMAN ? text : text.toLowerCase(Locale.ROOT);
     }
 
     /** "Branch mine at Y −58". */
@@ -300,8 +325,9 @@ public final class AiWords {
     public static String phase(AiStatus status) {
         return switch (status.phase()) {
             case IDLE -> t("ai.phase.idle", "Idle");
-            case PLANNING -> t("ai.phase.planning", "Planning");
+            case PLANNING -> AiFarmWords.waiting(status) ? AiFarmWords.stage(AiStatus.Farming.Stage.WAITING) : t("ai.phase.planning", "Planning");
             case RUNNING -> isMining(status.job()) ? t("ai.phase.mining", "Mining")
+                    : status.farming() != null ? AiFarmWords.stage(AiFarmWords.stage(status))
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
                     : status.job() instanceof JobSpec.Fly && ElytraFlight.get().flying() ? t("ai.phase.flying", "Flying")
@@ -345,7 +371,7 @@ public final class AiWords {
             case TOOL_WORN -> t("ai.safety.tool", "Tool almost broken");
             case INVENTORY_FULL -> t("ai.safety.full", "Inventory full");
             case NO_FOOD -> t("ai.safety.food", "Out of food");
-            case NO_SEEDS -> t("ai.safety.seeds", "No seeds left");
+            case NO_SEEDS -> t("ai.safety.no_seeds", "No seeds to replant");
         };
     }
 
@@ -367,6 +393,12 @@ public final class AiWords {
         }
 
         return t("ai.safety.stopped", "Jello stopped{0}.", at) + " " + safe;
+    }
+
+    /** {@link #safetyBody(AiStatus.SafetyStop)}, with the farm's own words when it is out of seeds. */
+    public static String safetyBody(AiStatus.SafetyStop stop, AiStatus status) {
+        AiStatus.Farming farming = status.farming();
+        return stop.reason() == AiStatus.SafetyStop.Reason.NO_SEEDS && farming != null ? AiFarmWords.noSeeds(farming) : safetyBody(stop);
     }
 
     /** A choice's row title. */
@@ -394,12 +426,12 @@ public final class AiWords {
         return switch (choice) {
             case RESUME -> t("ai.choice.resume_sub", "Goes on as planned");
             case SEAL_AND_GO -> supplies != null && supplies.throwaway() != null
-                    ? t("ai.choice.seal_sub", "Places {0} over it (you have {1})", AiKit.itemName(supplies.throwaway()).toLowerCase(Locale.ROOT), supplies.throwawayCount())
+                    ? t("ai.choice.seal_sub", "Places {0} over it (you have {1})", lowerName(AiKit.itemName(supplies.throwaway())), supplies.throwawayCount())
                     : t("ai.choice.seal_sub_none", "Places a block over it");
             case DIG_AROUND -> isMining(status.job()) ? t("ai.choice.dig_around_sub", "Starts a new branch to the side")
                     : t("ai.choice.go_around_sub", "Plans a path that keeps away from it");
             case GO_HOME -> mining != null && mining.gained() > 0 && mining.target() != null
-                    ? t("ai.choice.home_sub", "Takes the {0} {1} back to Home", mining.gained(), plural(AiKit.itemName(mining.target())).toLowerCase(Locale.ROOT))
+                    ? t("ai.choice.home_sub", "Takes the {0} {1} back to Home", mining.gained(), lowerName(plural(AiKit.itemName(mining.target()))))
                     : t("ai.choice.home_sub_plain", "Ends the job and walks back to Home");
             case STOP -> t("ai.choice.stop_sub", "Ends the job where you are");
             case ALLOW_BREAKING -> t("ai.choice.allow_sub", "Breaks and places blocks on this trip only");
@@ -465,7 +497,7 @@ public final class AiWords {
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
-                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", f.label());
+                case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
             };
         }
 

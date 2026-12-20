@@ -1,0 +1,114 @@
+# Dates in Jello's language (lane b5-l-i18n): a friend's profile ("Friends since", "Last played together") in every language,
+# with mock data. Cut texts are logged. Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2 and
+# JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+sleep-real 7000
+frames 30
+language cuts start
+language en
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture en-profile
+language cuts en-profile
+open none
+run 400
+language de
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture de-profile
+language cuts de-profile
+open none
+run 400
+language es
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture es-profile
+language cuts es-profile
+open none
+run 400
+language fr
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture fr-profile
+language cuts fr-profile
+open none
+run 400
+language pt-BR
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture pt-BR-profile
+language cuts pt-BR-profile
+open none
+run 400
+language pl
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture pl-profile
+language cuts pl-profile
+open none
+run 400
+language ru
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture ru-profile
+language cuts ru-profile
+open none
+run 400
+language zh-Hans
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture zh-Hans-profile
+language cuts zh-Hans-profile
+open none
+run 400
+language ja
+run 400
+net friends
+run 1500
+net profile
+run 2500
+frames 4
+capture ja-profile
+language cuts ja-profile
+open none
+run 400
+quit

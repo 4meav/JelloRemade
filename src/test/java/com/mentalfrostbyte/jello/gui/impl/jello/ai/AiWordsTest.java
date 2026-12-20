@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,6 +36,17 @@ class AiWordsTest {
         assertEquals("−58", AiWords.coord(-58));
         assertEquals("12345 64 −180", AiWords.coords(new BlockPos(12345, 64, -180)));
         assertEquals("12345 ~ −180", AiWords.coords(new BlockPos(12345, 64, -180), false));
+    }
+
+    @Test
+    void germanNounsKeepTheirCapitals() {
+        assertEquals("Seitengang 6 von 12", AiWords.lowerFirst("Seitengang 6 von 12", JelloLanguage.GERMAN));
+        assertEquals("den Hügel hinauf", AiWords.lowerFirst("Den Hügel hinauf", JelloLanguage.GERMAN));
+        assertEquals("Rohes Eisen", AiWords.lower("Rohes Eisen", JelloLanguage.GERMAN));
+        assertEquals("branch 6 of 12", AiWords.lowerFirst("Branch 6 of 12", JelloLanguage.ENGLISH));
+        assertEquals("raw iron", AiWords.lower("Raw Iron", JelloLanguage.ENGLISH));
+        assertEquals("rama 6 de 12", AiWords.lowerFirst("Rama 6 de 12", JelloLanguage.SPANISH));
+        assertEquals("", AiWords.lowerFirst("", JelloLanguage.GERMAN));
     }
 
     @Test
