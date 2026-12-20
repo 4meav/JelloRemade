@@ -1,0 +1,179 @@
+# The Atlas's seed map (lane b5-mapstore, boards 04 to 08 and 11): land and structures worked out from the world seed, the
+# fit check, the panel, all three dimensions and both looks. Singleplayer, and "atlas seed server" to stand in for a server.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-seed.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 9000
+cmd /tp @s 260 140 -7.5
+sleep-real 9000
+cmd /tp @s 6.5 140 240
+sleep-real 9000
+cmd /execute in minecraft:the_nether run tp @s 0 100 0
+sleep-real 14000
+cmd /execute in minecraft:overworld run tp @s 6.5 90 -7.5 135 8
+sleep-real 6000
+atlas waypoint-clear
+atlas waypoint Home 6 66 -8 3d99f6 home
+# Layers, off
+atlas open layers
+run 1500
+atlas wait
+frames 3
+capture seed-layers-off
+# a server whose seed isn't known yet
+atlas seed server 26.4.1
+atlas board seed
+run 1200
+frames 3
+capture seed-setup
+atlas seed type 4242
+run 400
+frames 3
+capture seed-setup-typed
+atlas seed use 4242
+run 100
+atlas seed page panel
+run 700
+frames 3
+capture seed-starting
+atlas seed wait first
+atlas seed stats first
+run 1200
+frames 3
+capture seed-panel-j6
+mouse 1300 300
+run 400
+frames 3
+capture seed-panel-hover
+mouse 0 0
+atlas board layers
+run 1200
+frames 3
+capture seed-layers-j6
+atlas board home
+run 1200
+atlas zoom 0.35
+atlas seed wait home-far
+run 1200
+frames 3
+capture seed-home-far
+atlas zoom 2.5
+atlas seed wait home-near
+run 1200
+frames 3
+capture seed-home-near
+atlas zoom 0.8
+atlas center 2400 900
+run 250
+frames 3
+capture seed-home-filling
+run 1200
+frames 3
+capture seed-home-filling2
+atlas seed wait home-moved
+run 1200
+frames 3
+capture seed-home-moved
+# the version list
+atlas center 6 -8
+atlas seed page versions
+run 1200
+frames 3
+capture seed-versions-j6
+# a version that can't be worked out
+atlas seed version OLDER
+atlas seed page panel
+run 1500
+frames 3
+capture seed-too-old-j6
+atlas seed version auto
+# the wrong seed
+atlas seed use 99
+atlas seed page panel
+atlas seed wait wrong
+atlas seed stats wrong
+run 1200
+frames 3
+capture seed-wrong-panel-j6
+atlas board home
+run 1200
+frames 3
+capture seed-wrong-home-j6
+atlas board layers
+run 1200
+frames 3
+capture seed-wrong-layers-j6
+# the other dimensions
+atlas seed use 4242
+atlas seed page panel
+atlas seed dimension nether
+atlas zoom 1.2
+atlas center 0 0
+atlas seed wait nether
+atlas seed stats nether
+run 1200
+frames 3
+capture seed-nether-j6
+atlas seed dimension end
+atlas zoom 0.8
+atlas seed wait end
+atlas seed stats end
+run 1200
+frames 3
+capture seed-end-j6
+atlas zoom 0.2
+atlas center 1600 0
+atlas seed wait end-far
+run 1200
+frames 3
+capture seed-end-far
+atlas seed dimension overworld
+atlas center 6 -8
+atlas zoom 1
+# the player's own world
+atlas seed server off
+atlas seed land on
+atlas board seed
+atlas seed wait own
+atlas seed stats own
+run 1200
+frames 3
+capture seed-own-j6
+# the Jello 5 look
+ui6 style 5
+atlas seed server 26.4.1 4242
+atlas board seed
+run 1500
+atlas seed wait j5
+run 800
+frames 3
+capture seed-panel-j5
+atlas seed page edit
+run 1200
+frames 3
+capture seed-setup-j5
+atlas seed page versions
+run 1200
+frames 3
+capture seed-versions-j5
+atlas board layers
+run 1200
+frames 3
+capture seed-layers-j5
+atlas seed use 99
+atlas board home
+atlas seed wait wrong-j5
+run 1200
+frames 3
+capture seed-wrong-home-j5
+atlas close
+ui6 style 6
+quit

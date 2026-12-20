@@ -1,0 +1,134 @@
+# Checks of the Atlas's seed map (lane b5-mapstore), read from client.log: frame rate and memory while land is worked out,
+# against the same glide without it; the seed changed while squares are worked out; another world joined; and the saved map,
+# its files and the poster the same with predicted land on as without ("storage checksum", atlas-poster-off/-on).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-seed-checks.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 9000
+cmd /tp @s 260 140 -7.5
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 6000
+atlas waypoint-clear
+# nothing new is mapped from here on, so the map can only change through predicted land
+atlas storage hold-sampling on
+sleep-real 1000
+atlas storage checksum before
+atlas storage wait
+atlas open poster
+run 1500
+atlas wait
+run 800
+frames 3
+capture seed-poster-off
+atlas board home
+atlas zoom 1
+run 800
+atlas seed gc
+atlas seed pan 0 0 6000 0 8000 off-zoom1
+atlas zoom 0.3
+atlas seed pan 0 0 12000 0 8000 off-zoom0.3
+# on
+atlas center 6 -8
+atlas zoom 1
+atlas seed land on
+atlas seed wait start
+atlas seed stats start
+atlas zoom 2
+atlas center 3000 3000
+atlas seed wait still-zoom2
+atlas zoom 1
+atlas center 5000 3000
+atlas seed wait still-zoom1
+atlas zoom 0.5
+atlas center 9000 3000
+atlas seed wait still-zoom0.5
+atlas zoom 0.2
+atlas center 20000 3000
+atlas seed wait still-zoom0.2
+atlas seed stats still
+atlas zoom 1
+atlas seed pan 0 0 6000 0 8000 on-zoom1
+atlas seed wait after-pan1
+atlas zoom 0.3
+atlas seed pan 0 0 12000 0 8000 on-zoom0.3
+atlas seed wait after-pan0.3
+atlas zoom 0.2
+atlas seed pan 0 0 40000 0 12000 on-zoom0.2
+atlas center 0 0
+atlas zoom-sweep 4 0.2 6000 on-sweep-out
+atlas zoom-sweep 0.2 4 6000 on-sweep-in
+atlas seed gc
+atlas seed stats after-pans
+# the poster and the saved map are as they were
+atlas board poster
+run 1500
+atlas wait
+run 800
+frames 3
+capture seed-poster-on
+atlas close
+atlas storage checksum after
+atlas storage wait
+atlas storage reopen
+atlas storage wait
+atlas storage checksum after
+atlas storage wait
+# the seed changed while squares are worked out
+atlas seed server 26.4.1 4242
+atlas open home
+atlas zoom 0.8
+atlas seed land on
+run 600
+atlas center 4000 4000
+run 120
+atlas seed use 99
+run 60
+atlas seed use 4242
+run 60
+atlas seed use 777
+run 60
+atlas seed use 4242
+atlas center 4000 4000
+atlas seed wait changed
+atlas seed stats changed
+run 900
+frames 3
+capture seed-changed
+atlas seed land off
+run 300
+atlas seed stats switched-off
+atlas seed land on
+atlas center -4000 4000
+run 120
+atlas close
+atlas seed server off
+# another world, left while squares are worked out
+quit-world
+world seed-other normal seed=777 creative
+atlas hold-snapshots
+sleep-real 8000
+frames 30
+atlas open home
+run 800
+atlas seed stats other-off
+atlas zoom 0.6
+run 800
+frames 3
+capture seed-other-off
+atlas seed land on
+atlas seed wait other
+atlas seed stats other
+run 900
+frames 3
+capture seed-other-on
+atlas close
+quit

@@ -88,9 +88,12 @@ final class MapPane {
     private long biomeAt;
     private List<Object[]> biomeLabels = List.of();
     private int biomeCount;
+    /** Land predicted from the world seed. */
+    final SeedLayer seed;
 
     MapPane(AtlasScreen screen) {
         this.screen = screen;
+        this.seed = new SeedLayer(screen, this);
     }
 
     float sx(double worldX) {
@@ -149,6 +152,7 @@ final class MapPane {
             this.players(p, settings);
         }
         this.me(p);
+        this.seed.pins(p);
         Waypoint open = options.pins ? this.pins(p, settings) : null;
         if (options.players) {
             this.pings(p); // over the pins: a ping has to be read
@@ -197,7 +201,9 @@ final class MapPane {
             this.previous = null;
             fade = 1;
         }
+        this.seed.under(p, this.x, this.y, this.w, this.h); // predicted land lies under what is explored
         this.tiles(p, request, fade);
+        this.seed.over(p);
     }
 
     /** The tiles of one request that cover the pane. */
@@ -743,13 +749,14 @@ final class MapPane {
 
     void controls(Paint p, Options options) {
         Widgets widgets = this.screen.widgets;
+        this.seed.controls(p);
         float right = this.x + this.w - 16;
         if (options.toggle) {
             this.dimensionToggle(p, right, this.y + 16);
         }
         if (options.buttons) {
             float bx = right - 36;
-            widgets.roundButton(p, "btn-layers", bx, this.y + 62, "layers", Style.ink(), () -> this.screen.show(AtlasScreen.Board.LAYERS));
+            this.seed.layersButton(p, bx, this.y + 62);
             widgets.roundButton(p, "btn-timeline", bx, this.y + 106, "clock", Style.ink(), () -> this.screen.show(AtlasScreen.Board.TIMELINE));
             widgets.roundButton(p, "btn-poster", bx, this.y + 150, "camera", Style.ink(), () -> this.screen.show(AtlasScreen.Board.POSTER));
             // north is always up
@@ -831,6 +838,9 @@ final class MapPane {
             bz = (int) Math.floor(this.screen.camera.z);
         }
         String position = "X " + AtlasScreen.number(bx) + "   Z " + AtlasScreen.number(bz);
+        if (tail == null && this.seed.coords(p, left, bottom, position, bx, bz)) {
+            return;
+        }
         String rest = tail != null ? tail : this.describe(bx, bz);
         float positionW = p.textWidth(position, 13, Paint.Weight.LIGHT);
         float restW = p.textWidth(rest, 13, Paint.Weight.LIGHT);

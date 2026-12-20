@@ -162,7 +162,7 @@ final class StorageView extends View {
         return JelloNumbers.dayMonth(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
     }
 
-    private static List<String> wrap(Paint p, String text, float size, Paint.Weight weight, float width) {
+    static List<String> wrap(Paint p, String text, float size, Paint.Weight weight, float width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
@@ -369,7 +369,7 @@ final class StorageView extends View {
     }
 
     /** The Jello 5 look's check circle, centred on ({@code cx}, {@code cy}). */
-    private void check(Paint p, String id, float cx, float cy, boolean on, Runnable flip) {
+    void check(Paint p, String id, float cx, float cy, boolean on, Runnable flip) {
         if (on) {
             p.circle(cx, cy, 11, Style.accent());
             p.icon("check", cx - 7, cy - 7, 14, Style.onAccent(), 2.4F);

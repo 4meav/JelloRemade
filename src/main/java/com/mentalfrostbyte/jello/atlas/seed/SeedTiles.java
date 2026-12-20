@@ -584,8 +584,14 @@ public final class SeedTiles {
         return this.explored != null && this.finished() == this.total() && this.jobs == 0;
     }
 
-    /** What is predicted at a block of the view. */
-    public Spot spot(int x, int z) {
+    /** Whether the player has explored the chunk of a block. */
+    public boolean isExplored(int x, int z) {
+        ExploredLand explored = this.explored;
+        return explored != null && explored.has(x >> 4, z >> 4);
+    }
+
+    /** What is predicted at a block, or null where that isn't in view. */
+    public @Nullable Spot spot(int x, int z) {
         for (Tile tile : this.view) {
             if (x >= tile.x0 && z >= tile.z0 && x < tile.x0 + tile.blocks && z < tile.z0 + tile.blocks) {
                 Land land = tile.land;
@@ -596,6 +602,6 @@ public final class SeedTiles {
                 return biome < 0 ? new Spot("", 0) : new Spot(this.land.biomeName(biome), land.heightAt(x - tile.x0, z - tile.z0));
             }
         }
-        return Spot.WORKING;
+        return null;
     }
 }

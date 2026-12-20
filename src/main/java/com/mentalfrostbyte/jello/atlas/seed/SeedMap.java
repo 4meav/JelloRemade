@@ -65,6 +65,10 @@ public final class SeedMap {
     private record World(String key, TerrainStore store, long seed, SeedVersion version) {
     }
 
+    /** A server to stand in for, with the version it says and the seed given for it (screenshot scenarios). */
+    public record Pretend(@Nullable String says, OptionalLong seed) {
+    }
+
     /** One dimension of the seed's world. */
     private static final class Place {
         final ResourceKey<Level> level;
@@ -99,6 +103,7 @@ public final class SeedMap {
     private final Map<ResourceKey<Level>, Place> places = new HashMap<>();
     private boolean banned;
     private long legitAt;
+    private @Nullable Pretend pretend;
 
     private SeedMap() {
     }
@@ -115,7 +120,17 @@ public final class SeedMap {
     }
 
     public OptionalLong seed() {
-        return SeedStore.current();
+        return this.pretend != null ? this.pretend.seed() : SeedStore.current();
+    }
+
+    /** Whether this is the player's own world, whose seed the game knows. */
+    public boolean ownWorld() {
+        return this.pretend == null && SeedStore.isSingleplayer();
+    }
+
+    /** Acts as if the world being played were a server (screenshot scenarios), or no longer with null. */
+    public void pretend(@Nullable Pretend server) {
+        this.pretend = server;
     }
 
     /** Whether predicted land is switched on, if there is a seed for it. */
@@ -125,7 +140,11 @@ public final class SeedMap {
 
     /** Takes a seed the player typed for this server, and shows its land. */
     public void use(long seed) {
-        SeedStore.set(seed);
+        if (this.pretend != null) {
+            this.pretend = new Pretend(this.pretend.says(), OptionalLong.of(seed));
+        } else {
+            SeedStore.set(seed);
+        }
         this.choices().land = true;
         Atlas.get().saveSettings();
     }
@@ -150,7 +169,10 @@ public final class SeedMap {
 
     /** The version number in what the server says it runs, or null when it doesn't say (and in singleplayer). */
     public @Nullable String serverSays() {
-        if (SeedStore.isSingleplayer()) {
+        if (this.pretend != null) {
+            return this.pretend.says();
+        }
+        if (this.ownWorld()) {
             return null;
         }
         ServerData server = Minecraft.getInstance().getCurrentServer();
@@ -159,7 +181,7 @@ public final class SeedMap {
 
     /** The version this game plays as. */
     public String gameVersion() {
-        return SeedStore.isSingleplayer() ? ViaCompat.nativeVersion().name() : ViaCompat.targetVersion().name();
+        return this.ownWorld() ? ViaCompat.nativeVersion().name() : ViaCompat.targetVersion().name();
     }
 
     /** Jello Legit keeps predicted land off where the server bans minimaps. */

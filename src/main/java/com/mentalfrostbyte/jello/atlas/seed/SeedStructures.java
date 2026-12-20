@@ -82,6 +82,7 @@ public final class SeedStructures {
     private final List<Holder<Structure>> wanted = new ArrayList<>();
     private final Map<Long, List<Site>> areas = new ConcurrentHashMap<>();
     private volatile boolean working;
+    private boolean complete;
     private volatile boolean closed;
 
     SeedStructures(SeedWorld.Dimension dimension, Executor pool) {
@@ -97,6 +98,7 @@ public final class SeedStructures {
     /** The structures known between two corners (in blocks); starts working out the nearest area that is missing. */
     public List<Site> between(double x0, double z0, double x1, double z1) {
         List<Site> out = new ArrayList<>();
+        this.complete = true;
         int blocks = AREA * 16;
         int ax0 = (int) Math.floor(x0 / blocks);
         int ax1 = (int) Math.floor(x1 / blocks);
@@ -124,7 +126,8 @@ public final class SeedStructures {
                 }
             }
         }
-        if (best < Double.MAX_VALUE && !this.working) {
+        this.complete = best == Double.MAX_VALUE;
+        if (!this.complete && !this.working) {
             this.working = true;
             int ax = nextX;
             int az = nextZ;
@@ -160,9 +163,9 @@ public final class SeedStructures {
         }
     }
 
-    /** True while an area is worked out. */
-    public boolean working() {
-        return this.working;
+    /** Whether everything asked for last was known. */
+    public boolean complete() {
+        return this.complete;
     }
 
     void close() {

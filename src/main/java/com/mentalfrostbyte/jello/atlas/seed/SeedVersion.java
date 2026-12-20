@@ -40,9 +40,14 @@ public enum SeedVersion {
     /** "26.3 to 26.4.1", "1.21.4", "1.17 or older". */
     public String label() {
         if (this == OLDER) {
-            return JelloText.t("atlas.seed.version.older", "{0} or older", this.first);
+            return this.orOlder();
         }
         return this.last == null ? this.first : JelloText.t("atlas.seed.version.range", "{0} to {1}", this.first, this.last);
+    }
+
+    /** This row and every older one: "1.17 or older". */
+    public String orOlder() {
+        return JelloText.t("atlas.seed.version.older", "{0} or older", this.last == null ? this.first : this.last);
     }
 
     /** Whether Jello can work out this version's land. */
