@@ -59,6 +59,7 @@ public final class AiSettings {
     private LavaAction lava = LavaAction.SEAL;
     private HostileAction hostiles = HostileAction.KEEP_GOING;
     private boolean goAroundMobs = true;
+    private boolean useBoats = true;
     private boolean fightMobs = true;
     private int hostileRange = 5;
     private boolean pauseOnInput = true;
@@ -254,6 +255,16 @@ public final class AiSettings {
     /** Plans leave dangerous mobs room, and change when one comes into the way (CR-B5-AI-MOBS). */
     public boolean goAroundMobs() {
         return this.goAroundMobs;
+    }
+
+    /** Crosses water in a boat the player carries when that is quicker than swimming (CR-B5-AI-BOATS). */
+    public boolean useBoats() {
+        return this.useBoats;
+    }
+
+    public void setUseBoats(boolean on) {
+        this.useBoats = on;
+        this.changed();
     }
 
     public void setGoAroundMobs(boolean on) {

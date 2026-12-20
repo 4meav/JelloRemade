@@ -77,6 +77,7 @@ public final class AiSettingsFile {
         o.addProperty("hostiles", s.hostiles().name());
         o.addProperty("hostileRange", s.hostileRange());
         o.addProperty("goAroundMobs", s.goAroundMobs());
+        o.addProperty("useBoats", s.useBoats());
         o.addProperty("fightMobs", s.fightMobs());
         o.addProperty("pauseOnInput", s.pauseOnInput());
         o.addProperty("pauseOnDamage", s.pauseOnDamage());
@@ -113,6 +114,7 @@ public final class AiSettingsFile {
             enumOf(o, "hostiles", AiSettings.HostileAction::valueOf, s::setHostiles);
         }
         bool(o, "goAroundMobs", s::setGoAroundMobs);
+        bool(o, "useBoats", s::setUseBoats);
         bool(o, "fightMobs", s::setFightMobs);
         integer(o, "hostileRange", s::setHostileRange);
         bool(o, "pauseOnInput", s::setPauseOnInput);

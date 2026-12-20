@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.plan.BreakTime;
 import com.mentalfrostbyte.jello.ai.world.Nav;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +33,17 @@ public final class ToolPicker {
 
     public static int slots(boolean hotbarOnly) {
         return hotbarOnly ? Inventory.getSelectionSize() : Inventory.INVENTORY_SIZE;
+    }
+
+    /** A boat or raft, the hotbar first; or -1. One with a chest stays: it would spill. */
+    public static int boat(Inventory inventory, boolean hotbarOnly) {
+        for (int slot = 0; slot < slots(hotbarOnly); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.is(ItemTags.BOATS) && !stack.is(ItemTags.CHEST_BOATS)) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** True when {@code stack} has more than {@code floor} uses left (or does not wear). */
