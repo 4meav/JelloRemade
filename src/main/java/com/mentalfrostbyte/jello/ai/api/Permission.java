@@ -29,7 +29,7 @@ public record Permission(Value value, @Nullable String server, @Nullable String 
         ALLOWED,
         /** Jello Legit, rules unclear, not answered yet: ask once ({@link JelloAi#answerServer}). */
         ASK,
-        /** Jello Legit, banned (or answered "Guide only"): walking jobs become a guide line. */
+        /** Jello Legit, banned (or answered "Guide only"): walking jobs become a guide line, a farm marks what is ripe. */
         GUIDE_ONLY,
         /** Jello Legit, banned (or answered "Guide only"): mining and area are off here. */
         OFF,

@@ -1283,7 +1283,7 @@ public final class AiSettingsScreen extends AiScreen {
 
         Boolean answer = host != null ? ai.settings().serverAnswers().get(host) : null;
         if (verdict != null && verdict.locks() || Boolean.FALSE.equals(answer)) {
-            return Permission.Value.OFF;
+            return Permission.Value.GUIDE_ONLY;
         }
 
         return answer == null ? Permission.Value.ASK : Permission.Value.ALLOWED;

@@ -1,0 +1,90 @@
+# A farm where the rules ban bots, in Jello Legit (b5-ai-engine, CR-B5-AI-FARM-GUIDE, board f07): Jello AI marks the ripe
+# crops, the row to take and the spots to plant back; the player does the work. "ai engine banned on" makes this world
+# count as such a server. Commands stand in for the player's hands.
+# Read "guide:" for the counts and marks and "guide player:" for the player: place, view, slot and keys must never change.
+#  1 a ripe wheat row and a ripe carrot row, a growing row, and ripe carrots in a shut box: 18 marked, not the box.
+#  2 three crops cut: 3 spots to plant back, the row goes on from there. One planted back, one trampled: 1 spot left.
+#  3 all cut and planted back: ends by itself after the half minute it waits for crops never seen.
+#  4 keep farming: waits, and a crop that grows starts round 2. Stop ends it.
+#  5 mining stays refused there.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-guide.txt 1920 1080 2 <out>
+mode legit
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+# A platform at Y 149 (feet at 150), clear above.
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+cmd /fill 2 150 4 10 150 4 wheat[age=2]
+cmd /fill 13 149 2 15 152 4 stone hollow
+cmd /setblock 14 149 3 farmland[moisture=7]
+cmd /setblock 14 150 3 carrots[age=7]
+sleep-real 2000
+cmd /tp @s 5 150 8 180 35
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:iron_hoe 1
+cmd /item replace entity @s hotbar.1 with minecraft:wheat_seeds 16
+cmd /item replace entity @s hotbar.2 with minecraft:carrot 16
+cmd /item replace entity @s hotbar.3 with minecraft:bread 16
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 marks
+ai engine banned on
+ai engine guide
+ai engine exec farm 0 149 0 18 153 18
+sleep-real 1500
+ai engine guide
+frames 2
+capture guide_01_marks
+log step 2 the player cuts and plants
+cmd /setblock 2 150 3 air
+cmd /setblock 3 150 3 air
+cmd /setblock 4 150 3 air
+sleep-real 1500
+ai engine guide
+frames 2
+capture guide_02_cut
+cmd /setblock 2 150 3 carrots[age=0]
+cmd /setblock 3 149 3 dirt
+sleep-real 1500
+ai engine guide
+log step 3 all done
+cmd /fill 2 150 2 10 150 3 air
+sleep-real 1500
+ai engine guide
+cmd /setblock 3 149 3 farmland[moisture=7]
+cmd /fill 2 150 2 10 150 2 wheat[age=0]
+cmd /fill 2 150 3 10 150 3 carrots[age=0]
+sleep-real 1500
+ai engine guide
+sleep-job 45000
+ai engine status
+ai engine guide
+log step 4 keep farming
+cmd /fill 13 149 2 15 152 4 air
+sleep-real 1000
+ai engine exec farm 0 149 0 18 153 18 keep
+sleep-real 1500
+ai engine guide
+cmd /setblock 6 150 4 wheat[age=7]
+sleep-real 1500
+ai engine guide
+ai engine exec stop
+log step 5 mining
+ai engine exec mine stone
+sleep-real 500
+ai engine status
+ai engine banned off
+log step end
+quit

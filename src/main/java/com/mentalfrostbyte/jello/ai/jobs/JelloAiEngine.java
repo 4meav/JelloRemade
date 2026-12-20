@@ -871,12 +871,17 @@ public final class JelloAiEngine implements JelloAi {
         return switch (permission.value()) {
             case ALLOWED, AGAINST_RULES -> new StartResult(StartResult.Outcome.STARTED, 0, null, null);
             case ASK, WARN -> StartResult.needsAnswer(permission.value());
-            case GUIDE_ONLY -> spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
-                    && !(spec instanceof JobSpec.Fly)
+            case GUIDE_ONLY -> guides(spec)
                     ? new StartResult(StartResult.Outcome.GUIDING, 0, null, null)
                     : StartResult.refused(permission.why() != null ? permission.why() : offHere());
             case OFF -> StartResult.refused(permission.why() != null ? permission.why() : offHere());
         };
+    }
+
+    /** Jobs that can be shown for the player to do: walks as a line, a farm as marks. */
+    static boolean guides(JobSpec spec) {
+        return spec instanceof JobSpec.Farm || spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
+                && !(spec instanceof JobSpec.Fly);
     }
 
     private static String offHere() {
@@ -986,7 +991,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Area a -> new DigJob(this, a);
             case JobSpec.Stash s -> new StashJob(this, s);
             case JobSpec.Fly f -> new FlyJob(this, f);
-            case JobSpec.Farm f -> new FarmJob(this, f);
+            case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
         };
     }
 
@@ -1676,8 +1681,19 @@ public final class JelloAiEngine implements JelloAi {
                 || this.settings.engine() == AiSettings.Engine.AUTO && this.settings.preferBaritone());
     }
 
+    /** Development runs: this world counts as a server whose rules ban bots. It only ever takes permissions away. */
+    private boolean devBanned;
+
+    public void devBanned(boolean banned) {
+        this.devBanned = banned;
+    }
+
     @Override
     public Permission permission(Permission.Activity activity) {
+        if (this.devBanned) {
+            return ServerAnswer.of(activity, this.legit(), new ServerRules.Verdict(ServerRules.Kind.BANNED, "Development run", false),
+                    "dev.example.net", null, false);
+        }
         String host = host();
         ServerRules.Verdict verdict = ServerLocks.aiVerdict(switch (activity) {
             case WALK -> "JelloAiWalk";

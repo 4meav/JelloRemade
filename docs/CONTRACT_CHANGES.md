@@ -1221,3 +1221,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 
 ## CR-B5-FOLDER: Jello's data folder is `jello/` (lane b5-modules-a, 2026-12-19; the user's "Change folder name to jello")
 - Doc only: the comment in `ai/api/AiSettings.java` names `jello/ai/settings.json`. Nothing in `ai/api` changes. `sigma5/` in the entries above is `jello/` now; code finds the folder with `JelloFolder.dir()`.
+
+## CR-B5-AI-FARM-GUIDE: where bots are banned, a farm in Jello Legit only marks what to do (lane b5-ai-engine, 2026-12-19; board f07: "marks the ripe crops and the row to take, and you harvest")
+- `permission(FARM)` is GUIDE_ONLY in Jello Legit where the rules ban farming or the player answered Guide only; it was OFF. Jello mode is unchanged: it warns and asks first. Mining and areas stay OFF in Jello Legit there.
+- `start` and `enqueue` answer GUIDING for a `JobSpec.Farm` there, and the job runs in phase GUIDING. It never moves or turns the player, presses a key, clicks or swaps items, and nothing else Jello AI does for a running job (eating, mobs, safety stops) happens either.
+- The route: `toBreak` is the ripe crops, the row to take first; `toPlace` the spots the player cut and hasn't planted back; `path` runs along the row from the end nearer to the player. They change as the player works. In Jello Legit only crops the player has seen are marked.
+- `AiStatus.Farming` counts what the player cut and planted back. A trampled crop isn't counted. No supplies, no loot in the history.
+- It ends when nothing ripe is left and everything cut is planted back, or goes on to the next round with keep farming. While part of the farm isn't loaded it stays open, and for half a minute when the farm has crops the player hasn't seen.
+- "Seen" got stricter for every Jello Legit job: a place that is built over while its chunk is loaded no longer counts as seen from the sky.
+- Auto Farm's path (`PathingService.farm`) still refuses there: it would walk the player.
