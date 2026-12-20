@@ -1,0 +1,24 @@
+# Jello Legit: BlockInfo slides below the compass and the status pill, as Look Info does (look-info-top.txt).
+# Run at 1920x1080, GUI scale 2.
+mode legit
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /setblock 0 81 3 minecraft:obsidian
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode survival
+frames 20
+enable BlockInfo
+run 3000
+frames 2
+capture alone
+enable Compass
+run 1500
+frames 2
+capture compass
+pill Village|Saved
+run 900
+frames 2
+capture compass-pill
+quit
