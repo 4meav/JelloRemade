@@ -1201,6 +1201,7 @@
   "ai.safety.health": "Low health",
   "ai.safety.hostile": "A hostile mob is close",
   "ai.safety.inventoryFull": "inventory full",
+  "ai.safety.keepAway": "Low health, keeping away: {0}",
   "ai.safety.lava": "Lava ahead",
   "ai.safety.lava_what": "lava",
   "ai.safety.lowHealth": "low health",

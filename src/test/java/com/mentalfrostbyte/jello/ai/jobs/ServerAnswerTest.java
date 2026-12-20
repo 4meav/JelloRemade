@@ -3,11 +3,14 @@ package com.mentalfrostbyte.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.api.Permission.Activity;
 import com.mentalfrostbyte.jello.ai.api.Permission.Value;
+import com.mentalfrostbyte.jello.ai.safety.KeepAway;
 import com.mentalfrostbyte.jello.network.ServerRules;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What Jello AI may do on a server (board 15: "Elsewhere: asks once"). */
 class ServerAnswerTest {
@@ -44,6 +47,18 @@ class ServerAnswerTest {
         assertEquals(Value.ALLOWED, legit(Activity.MINE, FINE, null));
         assertEquals(Value.GUIDE_ONLY, legit(Activity.WALK, BANNED, true), "an answer doesn't lift a ban");
         assertEquals(Value.OFF, legit(Activity.MINE, BANNED, null));
+    }
+
+    @Test
+    void afterALowHealthStopNothingWalksWhereBotsAreBanned() {
+        for (boolean legit : new boolean[]{false, true}) {
+            for (boolean acknowledged : new boolean[]{false, true}) {
+                assertFalse(KeepAway.mayWalk(ServerAnswer.of(Activity.WALK, legit, BANNED, "play.example.net", true, acknowledged)
+                        .value()), "legit " + legit + ", started anyway " + acknowledged);
+            }
+            assertTrue(KeepAway.mayWalk(ServerAnswer.of(Activity.WALK, legit, FINE, "play.example.net", null, false).value()));
+        }
+        assertFalse(KeepAway.mayWalk(legit(Activity.WALK, UNCLEAR, false)), "the player answered Guide only");
     }
 
     @Test
