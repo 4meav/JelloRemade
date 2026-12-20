@@ -15,8 +15,10 @@ import java.util.List;
 
 /**
  * {@link NowPlayingSource} over {@link SpotifyRemote}: what Spotify plays, from the latest poll, with the progress
- * running on between polls. Commands go to the remote's thread; nothing here waits. There is never a spectrum (Jello
- * doesn't get Spotify's audio, and may not analyse it), and the art is drawn by Spotify's rules ({@link #strictArt()}).
+ * running on between polls. Commands go to the remote's thread; nothing here waits. This source never has a spectrum:
+ * Jello's Spotify connection gives no audio, and what it does give may not be analysed or timed to visuals. (The music
+ * bars' "Computer sound" setting is separate: it follows whatever the computer plays and knows nothing of this source.)
+ * The art is drawn by Spotify's rules ({@link #strictArt()}).
  */
 public class SpotifySource implements NowPlayingSource {
     private static @Nullable SpotifyRemote remote() {

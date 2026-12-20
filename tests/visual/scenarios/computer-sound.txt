@@ -1,0 +1,116 @@
+# The music bars' "Computer sound" on real sound (Windows). Another program must play a quiet tone while this runs:
+# tests/visual/computer-sound-tone.py waits for this scenario's lines in client.log and plays at each "tone" mark.
+# The log gets bar heights ("bars ..."), never samples. Frame times: computer-sound-frames.txt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/computer-sound.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+run 1000
+# off: a tone, no bars
+log computersound: tone off
+computersound bars start
+sleep-real 2500
+computersound bars off-with-tone
+# on and quiet: no bars
+sleep-real 2000
+computersound on
+sleep-real 1500
+computersound bars start
+sleep-real 1500
+computersound bars on-quiet
+# on: the tone moves them
+log computersound: tone on
+computersound bars start
+sleep-real 2500
+frames 2
+capture bars-tone
+computersound bars on-with-tone
+sleep-real 3500
+computersound bars start
+sleep-real 1000
+computersound bars on-after-tone
+frames 2
+capture bars-after-tone
+# Minecraft plays a note itself: no bars
+computersound bars start
+computersound game 0.2
+sleep-real 1500
+computersound bars minecraft-sound-left-out
+# the same note with the whole output device, as on older Windows: bars, so the note did play
+computersound off
+sleep-real 500
+computersound whole on
+computersound on
+sleep-real 1500
+computersound bars start
+computersound game 0.2
+sleep-real 1500
+computersound bars minecraft-sound-whole-device
+# the whole device hears other programs too
+log computersound: tone whole
+computersound bars start
+sleep-real 2500
+computersound bars whole-with-tone
+sleep-real 3000
+computersound off
+sleep-real 500
+computersound whole off
+computersound on
+# bars hidden (F1): it stops listening; shown again: it listens again
+hide-gui true
+sleep-real 2500
+computersound bars hidden-F1
+hide-gui false
+sleep-real 1000
+computersound bars shown-again
+# Spotify's corner (demo account) with the bars: its art over them
+spotify demo
+sleep-real 2500
+log computersound: tone corner
+sleep-real 2500
+frames 2
+capture bars-with-corner
+sleep-real 3000
+# the settings row: off and on in both styles, the whole-device text, with Jello's Spotify switch off, and other systems
+computersound off
+spotify settings
+run 900
+frames 2
+capture settings-off-6
+computersound on
+run 600
+frames 2
+capture settings-on-6
+ui6 style 5
+run 300
+frames 2
+capture settings-on-5
+ui6 style 6
+computersound whole on
+run 300
+frames 2
+capture settings-whole-device
+computersound whole off
+open none
+frames 5
+spotify switch off
+spotify settings
+run 900
+frames 2
+capture settings-spotify-off
+open none
+frames 5
+computersound off
+computersound other-system
+spotify settings
+run 900
+frames 2
+capture settings-other-system
+log computer-sound: done
+quit
