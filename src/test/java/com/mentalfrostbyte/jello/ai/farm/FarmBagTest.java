@@ -16,11 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A nearly full bag doesn't end a farm while the next crop still goes in. */
 class FarmBagTest {
-    private static final Set<Item> WHEAT = Set.of(Items.WHEAT, Items.WHEAT_SEEDS);
+    private static Set<Item> WHEAT;
 
     @BeforeAll
     static void boot() {
         MinecraftBootstrap.init();
+        WHEAT = Set.of(Items.WHEAT, Items.WHEAT_SEEDS); // not before the registries are there
     }
 
     private static List<Slot> bag(int free, Slot... slots) {

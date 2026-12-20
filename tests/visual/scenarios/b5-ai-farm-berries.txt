@@ -1,0 +1,57 @@
+# A ripe berry bush behind bushes that are picked already (b5-ai-engine, CR-B5-AI-FARM-BAG). Picked bushes stay where they
+# are, and from the open side their tops hide the middle of the one behind. Read "jello last:" and the blocks.
+#  1 one ripe bush behind a picked row, a wall behind it: "Harvested 1, replanted 0", no sweet_berry_bush[age=3] left. Some
+#    berries fall where no walk gets to: it still ends (it used to try for them for ever).
+#  2 two ripe rows behind a picked row: "Harvested 10, replanted 0", none left.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-berries.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /fill 28 149 18 32 149 26 grass_block
+cmd /fill 27 150 17 27 152 27 stone
+log step 1 one behind a picked row
+cmd /fill 28 150 20 28 150 24 sweet_berry_bush[age=1]
+cmd /fill 29 150 20 29 150 24 sweet_berry_bush[age=1]
+cmd /setblock 28 150 22 sweet_berry_bush[age=3]
+cmd /tp @s 32 150 22 90 20
+sleep-real 1500
+ai engine exec farm 26 148 16 34 154 28 sweet_berries nochest
+sleep-real 1500
+sleep-job 90000
+ai engine status
+ai engine blocks 26 149 16 34 151 28
+frames 2
+capture berries_01
+log step 2 two ripe rows behind a picked row
+cmd /fill 28 150 20 28 150 24 sweet_berry_bush[age=3]
+cmd /fill 29 150 20 29 150 24 sweet_berry_bush[age=3]
+cmd /fill 30 150 20 30 150 24 sweet_berry_bush[age=1]
+cmd /tp @s 33 150 22 90 20
+sleep-real 1500
+ai engine exec farm 26 148 16 34 154 28 sweet_berries nochest
+sleep-real 1500
+sleep-job 90000
+ai engine status
+ai engine blocks 26 149 16 34 151 28
+frames 2
+capture berries_02
+log step end
+quit
