@@ -53,7 +53,7 @@ public final class SeedMap {
     }
 
     /** Squares, structures and the fit check. Low priority: the game comes first. */
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors() >= 6 ? 2 : 1, task -> {
+    static final ExecutorService POOL = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors() >= 6 ? 2 : 1, task -> {
         Thread thread = new Thread(task, "atlas-seed");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY + 1);

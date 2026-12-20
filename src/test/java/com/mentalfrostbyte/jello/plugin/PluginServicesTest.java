@@ -150,11 +150,11 @@ class PluginServicesTest {
 
     @Test
     void aSeedThePlayerSetIsNeverReplaced() {
-        assertEquals(SeedOffer.NO_SERVER, PluginContextImpl.offer(false, false, OptionalLong.empty(), 1L));
-        assertEquals(SeedOffer.LEGIT, PluginContextImpl.offer(true, true, OptionalLong.empty(), 1L));
-        assertEquals(SeedOffer.SAVED, PluginContextImpl.offer(true, false, OptionalLong.empty(), 1L));
-        assertEquals(SeedOffer.SAME, PluginContextImpl.offer(true, false, OptionalLong.of(1L), 1L));
-        assertEquals(SeedOffer.KEPT, PluginContextImpl.offer(true, false, OptionalLong.of(2L), 1L));
+        assertEquals(SeedOffer.NO_SERVER, PluginSeedsImpl.offer(false, false, OptionalLong.empty(), 1L));
+        assertEquals(SeedOffer.LEGIT, PluginSeedsImpl.offer(true, true, OptionalLong.empty(), 1L));
+        assertEquals(SeedOffer.SAVED, PluginSeedsImpl.offer(true, false, OptionalLong.empty(), 1L));
+        assertEquals(SeedOffer.SAME, PluginSeedsImpl.offer(true, false, OptionalLong.of(1L), 1L));
+        assertEquals(SeedOffer.KEPT, PluginSeedsImpl.offer(true, false, OptionalLong.of(2L), 1L));
     }
 
     @Test

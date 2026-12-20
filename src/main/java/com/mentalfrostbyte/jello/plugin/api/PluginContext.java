@@ -92,9 +92,12 @@ public interface PluginContext {
      */
     String text(String key, String english, Object... args);
 
-    /**
-     * Hands Jello the seed of the server being played. It is saved only when Jello has none for this server: a seed the
-     * player set is never replaced, and Jello does not tell a plugin what it is. Client thread.
-     */
-    SeedOffer offerWorldSeed(long seed);
+    /** The land the player explored, to draw on your screens. */
+    PluginMap map();
+
+    /** For plugins that work out the world's seed. */
+    PluginSeeds seeds();
+
+    /** Opens the plugin's own page in Jello Settings. */
+    void openSettings();
 }

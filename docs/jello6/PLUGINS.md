@@ -133,8 +133,13 @@ All on the client thread.
   they last until the game closes for now.
 - `text(key, english, args...)` (API 2): your text in the player's language, from `assets/<plugin id>/i18n/<language>.json`
   in your jar (`de`, `es`, `fr`, `ja`, `pl`, `pt-BR`, `ru`, `zh-Hans`). What has no translation shows in English.
-- `offerWorldSeed(seed)` (API 2): hands Jello the seed of the server being played. It is saved only when Jello has none for
-  that server; the player's own is never replaced or shown to the plugin, and Jello Legit takes none.
+- `map()` (API 2): the land the player explored in this world. `draw` paints it on your screen, `explored` says how far it
+  reaches and `open` shows a place in Jello Atlas.
+- `seeds()` (API 2): for plugins that work out a world's seed. `offer(seed)` hands Jello the seed of the server being played:
+  it is saved only when Jello has none for that server, and Jello Legit takes none. `match(seed)` compares a seed with the
+  land the player explored. A seed the player typed is never replaced without them or told to the plugin: `choice` draws the
+  question "which of the two" on your screen, and Jello acts on the answer.
+- `openSettings()` (API 2): opens the plugin's page in Jello Settings.
 - `subscribe(listener)` / `unsubscribe(listener)`: put any object's `@EventTarget` methods on the event bus while the
   plugin runs (module listeners are on the bus while the module is on, as in Jello).
 - `logger()`, `info()`, `dataDir()` (`<game dir>/jello/plugins/<id>/`, for the plugin's own files).

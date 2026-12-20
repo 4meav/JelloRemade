@@ -429,7 +429,7 @@ Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true` (`=fa
 Scripted capture (no manual play, Minecraft's own screenshot read-back, dev only): `tests/visual/new-client-run.sh
 tests/visual/scenarios/ui6-proof.txt <width> <height> <guiScale> <out-dir>` creates a normal overworld (seed 4242), stands at a fixed
 spot and writes `hud-old.png` (UI 6 off), `hud-ui6.png` and `sample.png`. The capture runner gained `ui6 hud on|off`, `ui6 sample
-open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it. `ui6-toggle.txt` clicks the real options row and
+open|close`, `ui6 scale <n>` and `world <name> normal [structures] [seed=n] [creative]` for it. `ui6-toggle.txt` clicks the real options row and
 shoots the HUD and glass both ways (`ui6 ui 5|6`, `ui6 glass clear|tinted`). `ui6-gallery.txt` shoots the widget gallery and
 its overlays and drives it with real input: `ui6 gallery open|dialog|sheet|menu|toast|dark|close`, then `mouse x y` (window
 pixels) with `ui6 click [right]|down|up`, `ui6 wheel <n>`, `ui6 type <text>`, `ui6 key <code>` (`InputConstants.KEY_*`). Those

@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.plugin.api;
 
-/** What became of a world seed a plugin offered ({@link PluginContext#offerWorldSeed}). */
+/** What became of a world seed a plugin offered ({@link PluginSeeds#offer}). */
 public enum SeedOffer {
     /** Saved for this server, as if the player had typed {@code .seed}; the seed map and the seed modules use it. */
     SAVED,

@@ -456,7 +456,7 @@ public final class PluginManager {
     private static void stop(LoadedPlugin plugin, String reason) {
         plugin.running = false;
         if (plugin.context != null) {
-            plugin.context.tasks.close();
+            plugin.context.close();
         }
         for (Object listener : plugin.listeners) {
             EventBus.unregister(listener);
@@ -570,6 +570,14 @@ public final class PluginManager {
         } else {
             LOGGER.error("A plugin's {} threw", phase, exception);
             Minecraft.getInstance().gui.setScreen(null);
+        }
+    }
+
+    /** From {@link PluginScreen}: it went away, so the map pictures drawn on it can go. */
+    public static void screenClosed(PluginInfo owner) {
+        LoadedPlugin plugin = byInfo(owner);
+        if (plugin != null && plugin.context != null) {
+            plugin.context.map.close();
         }
     }
 

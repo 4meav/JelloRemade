@@ -95,6 +95,7 @@ public abstract class PluginScreen extends Ui6Screen {
     public final void removed() {
         super.removed();
         this.guardRun("closing", this::onClosed);
+        PluginManager.screenClosed(this.plugin);
     }
 
     @Override

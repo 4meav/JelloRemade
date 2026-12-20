@@ -118,7 +118,7 @@ One command per line; `#` starts a comment.
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |
 | `loading <0..1>\|off` | Sigma loading overlay at a fixed progress |
-| `world <name>` | Create or load the void spectator world and wait until it is ready |
+| `world <name>` | Create or load the void spectator world and wait until it is ready; `world <name> normal [structures] [seed=<n>] [creative]` makes a generated one |
 | `cmd </command>` | Chat command (`/tp`, `/time`) |
 | `hide-gui true\|false`, `backdrop true\|false` | F1 state, photo backdrop |
 | `clear-frames true\|false` | Old client: clear the framebuffer every frame while there is no world (1.16 does not; the new client always does) |
