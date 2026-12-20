@@ -645,7 +645,7 @@ final class Moves {
         return cost;
     }
 
-    /** Lava or something hurtful beside the feet or head. */
+    /** Lava or something hurtful beside the feet or head, and dangerous mobs near by. */
     private double hazard(int x, int y, int z) {
         double cost = 0;
         for (int dy = 0; dy <= 1; dy++) {
@@ -662,7 +662,7 @@ final class Moves {
         if (Nav.has(under, Nav.F_AVOID)) {
             return INF;
         }
-        return cost;
+        return this.o.mobs() == null ? cost : cost + this.o.mobs().cost(x, y, z);
     }
 
     /** Passable without breaking or opening anything. */
