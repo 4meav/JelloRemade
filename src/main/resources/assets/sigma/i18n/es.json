@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "No hay ningún lugar llamado {0}",
   "ai.cmd.goto.what": "¿Ir adónde? Un lugar, «x z», «x y z» o «here»",
   "ai.cmd.guiding": "{0}: las normas de este servidor prohíben los bots, así que sigue la línea.",
+  "ai.cmd.guiding_farm": "{0}: las normas de este servidor prohíben los bots, así que Jello AI marca los cultivos maduros y tú cosechas.",
   "ai.cmd.help.area": "dos esquinas, o «sel» para la caja del Atlas",
   "ai.cmd.help.branch": "un túnel principal con ramas laterales cada 3 bloques. Añade then goto Home para poner en cola la vuelta.",
   "ai.cmd.help.engine": "auto · jello · baritone",

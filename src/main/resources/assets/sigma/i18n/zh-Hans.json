@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "没有名为 {0} 的地点",
   "ai.cmd.goto.what": "去哪里？输入地点、“x z”、“x y z”或“here”",
   "ai.cmd.guiding": "{0}：此服务器的规则禁止机器人，请跟着引导线走。",
+  "ai.cmd.guiding_farm": "{0}：此服务器的规则禁止机器人，因此 Jello AI 会标出成熟的作物，由你来收获。",
   "ai.cmd.help.area": "两个角，或输入“sel”使用 Atlas 选框",
   "ai.cmd.help.branch": "一条主隧道，每隔 3 格开一条侧支。加上 then goto Home 即可把回程加入队列。",
   "ai.cmd.help.engine": "auto · jello · baritone",

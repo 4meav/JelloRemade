@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "{0} という場所はありません",
   "ai.cmd.goto.what": "どこへ行きますか？場所、「x z」、「x y z」、「here」のどれかを入力してください",
   "ai.cmd.guiding": "{0}：このサーバーはルールでボットを禁止しているため、ガイド線に沿って進んでください。",
+  "ai.cmd.guiding_farm": "{0}：このサーバーのルールではボットが禁止されているため、Jello AI が実った作物に印を付け、収穫はあなたが行います。",
   "ai.cmd.help.area": "2 つの角、または Atlas の範囲なら「sel」",
   "ai.cmd.help.branch": "本坑から 3 ブロックごとに横穴を掘ります。then goto Home を付けると帰り道もキューに入ります。",
   "ai.cmd.help.engine": "auto · jello · baritone",

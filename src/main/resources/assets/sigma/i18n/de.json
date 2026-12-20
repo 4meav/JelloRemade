@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "Kein Ort namens {0}",
   "ai.cmd.goto.what": "Wohin? Ein Ort, „x z“, „x y z“ oder „here“",
   "ai.cmd.guiding": "{0}: Die Regeln dieses Servers verbieten Bots, also folge der Linie.",
+  "ai.cmd.guiding_farm": "{0}: Die Regeln dieses Servers verbieten Bots. Jello AI markiert die reifen Pflanzen, und du erntest.",
   "ai.cmd.help.area": "zwei Ecken oder „sel“ für den Atlas-Quader",
   "ai.cmd.help.branch": "ein Haupttunnel mit Seitengängen alle 3 Blöcke. Häng then goto Home an, um den Rückweg einzureihen.",
   "ai.cmd.help.engine": "auto · jello · baritone",

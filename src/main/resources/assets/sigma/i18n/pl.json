@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "Nie ma miejsca o nazwie {0}",
   "ai.cmd.goto.what": "Dokąd iść? Miejsce, „x z”, „x y z” lub „here”",
   "ai.cmd.guiding": "{0}: zasady tego serwera zabraniają botów, więc idź za linią.",
+  "ai.cmd.guiding_farm": "{0}: zasady tego serwera zabraniają botów, więc Jello AI oznacza dojrzałe uprawy, a zbierasz Ty.",
   "ai.cmd.help.area": "dwa narożniki albo „sel” dla zaznaczenia z Atlasu",
   "ai.cmd.help.branch": "główny tunel z odnogami co 3 bloki. Dopisz then goto Home, by dodać powrót do kolejki.",
   "ai.cmd.help.engine": "auto · jello · baritone",
