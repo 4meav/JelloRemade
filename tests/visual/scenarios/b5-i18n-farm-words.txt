@@ -1,0 +1,848 @@
+# Jello AI's Auto farm in every language (lane b5-l-i18n): the Atlas, the Spotlight, the Server rules page, the list of
+# commands and chat, over the farm of ai-farm-words.txt. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-farm-words.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world farm normal seed=20261218 creative
+cmd /time set 2500
+cmd /weather clear
+cmd /gamerule randomTickSpeed 0
+cmd /gamerule random_tick_speed 0
+cmd /gamerule doMobSpawning false
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+cmd /tp @s 19.5 140 7.5 0 24
+sleep-real 9000
+cmd /kill @e[type=!player,distance=..40]
+# ground: dirt, a grass top, air above
+cmd /fill ~-16 ~-4 ~-6 ~16 ~-2 ~30 minecraft:dirt
+cmd /fill ~-16 ~-1 ~-6 ~16 ~-1 ~30 minecraft:grass_block
+cmd /fill ~-16 ~0 ~-6 ~16 ~12 ~30 minecraft:air
+# farmland strips and water channels (x -10, -1, 4; sugar cane water at 10)
+cmd /fill ~-9 ~-1 ~4 ~8 ~-1 ~18 minecraft:farmland[moisture=7]
+cmd /fill ~-10 ~-1 ~4 ~-10 ~-1 ~18 minecraft:water
+cmd /fill ~-1 ~-1 ~4 ~-1 ~-1 ~18 minecraft:water
+cmd /fill ~4 ~-1 ~4 ~4 ~-1 ~18 minecraft:water
+cmd /fill ~9 ~-1 ~4 ~9 ~-1 ~16 minecraft:sand
+cmd /fill ~10 ~-1 ~4 ~10 ~-1 ~16 minecraft:water
+# wheat: ripe, a growing back part, a just-replanted front corner
+cmd /fill ~-9 ~0 ~4 ~-6 ~0 ~16 minecraft:wheat[age=7]
+cmd /fill ~-9 ~0 ~13 ~-6 ~0 ~16 minecraft:wheat[age=3]
+cmd /fill ~-9 ~0 ~4 ~-8 ~0 ~7 minecraft:wheat[age=0]
+# carrots ripe; potatoes ripe then growing; beetroot ripe then growing
+cmd /fill ~-5 ~0 ~4 ~-2 ~0 ~16 minecraft:carrots[age=7]
+cmd /fill ~0 ~0 ~4 ~3 ~0 ~10 minecraft:potatoes[age=7]
+cmd /fill ~0 ~0 ~11 ~3 ~0 ~16 minecraft:potatoes[age=4]
+cmd /fill ~5 ~0 ~4 ~8 ~0 ~8 minecraft:beetroots[age=3]
+cmd /fill ~5 ~0 ~9 ~8 ~0 ~16 minecraft:beetroots[age=1]
+# sugar cane, 1 to 3 high
+cmd /fill ~9 ~0 ~4 ~9 ~2 ~9 minecraft:sugar_cane
+cmd /fill ~9 ~0 ~10 ~9 ~0 ~16 minecraft:sugar_cane
+# pumpkins and melons on stems at the back
+cmd /fill ~-9 ~0 ~18 ~-9 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-7 ~0 ~18 ~-7 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-5 ~0 ~18 ~-5 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-3 ~0 ~18 ~-3 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-9 ~0 ~19 ~-9 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-7 ~0 ~19 ~-7 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-5 ~0 ~19 ~-5 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-3 ~0 ~19 ~-3 ~0 ~19 minecraft:pumpkin
+cmd /fill ~0 ~0 ~18 ~0 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~2 ~0 ~18 ~2 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~5 ~0 ~18 ~5 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~7 ~0 ~18 ~7 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~0 ~0 ~19 ~0 ~0 ~19 minecraft:melon
+cmd /fill ~2 ~0 ~19 ~2 ~0 ~19 minecraft:melon
+cmd /fill ~5 ~0 ~19 ~5 ~0 ~19 minecraft:melon
+cmd /fill ~7 ~0 ~19 ~7 ~0 ~19 minecraft:melon
+# sweet berries, cocoa on a jungle log, nether wart on soul sand
+cmd /fill ~12 ~0 ~4 ~13 ~0 ~8 minecraft:sweet_berry_bush[age=3]
+cmd /fill ~13 ~0 ~12 ~13 ~3 ~12 minecraft:jungle_log
+cmd /fill ~12 ~1 ~12 ~12 ~2 ~12 minecraft:cocoa[age=2,facing=east]
+cmd /fill ~-14 ~-1 ~9 ~-13 ~-1 ~13 minecraft:soul_sand
+cmd /fill ~-14 ~0 ~9 ~-13 ~0 ~13 minecraft:nether_wart[age=3]
+# the farm's chest by the path, and a raised path to stand on
+cmd /fill ~-12 ~0 ~3 ~-12 ~0 ~3 minecraft:chest[facing=east]
+cmd /fill ~-3 ~0 ~-3 ~3 ~0 ~1 minecraft:grass_block
+cmd /tp @s ~ ~1 ~ 0 24
+sleep-real 4000
+cmd /kill @e[type=item]
+frames 30
+run 2000
+cmd /give @s minecraft:bread 9
+cmd /give @s minecraft:wheat_seeds 41
+cmd /give @s minecraft:carrot 38
+cmd /give @s minecraft:bone_meal 12
+sleep-real 500
+ai fake idle
+ai farmchest
+language cuts start
+# ---- en
+language en
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture en-atlas
+language cuts en-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture en-atlas-big
+language cuts en-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture en-atlas-running
+language cuts en-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture en-spot-wheat
+language cuts en-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture en-spot-keep
+language cuts en-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture en-spot-farm
+language cuts en-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture en-rules
+language cuts en-rules
+ai open settings 6
+run 800
+frames 10
+capture en-commands
+language cuts en-commands
+open none
+frames 5
+# ---- de
+language de
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture de-atlas
+language cuts de-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture de-atlas-big
+language cuts de-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture de-atlas-running
+language cuts de-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture de-spot-wheat
+language cuts de-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture de-spot-keep
+language cuts de-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture de-spot-farm
+language cuts de-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture de-rules
+language cuts de-rules
+ai open settings 6
+run 800
+frames 10
+capture de-commands
+language cuts de-commands
+open none
+frames 5
+# ---- es
+language es
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture es-atlas
+language cuts es-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture es-atlas-big
+language cuts es-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture es-atlas-running
+language cuts es-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture es-spot-wheat
+language cuts es-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture es-spot-keep
+language cuts es-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture es-spot-farm
+language cuts es-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture es-rules
+language cuts es-rules
+ai open settings 6
+run 800
+frames 10
+capture es-commands
+language cuts es-commands
+open none
+frames 5
+# ---- fr
+language fr
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture fr-atlas
+language cuts fr-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture fr-atlas-big
+language cuts fr-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture fr-atlas-running
+language cuts fr-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture fr-spot-wheat
+language cuts fr-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture fr-spot-keep
+language cuts fr-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture fr-spot-farm
+language cuts fr-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture fr-rules
+language cuts fr-rules
+ai open settings 6
+run 800
+frames 10
+capture fr-commands
+language cuts fr-commands
+open none
+frames 5
+# ---- pt-BR
+language pt-BR
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture pt-BR-atlas
+language cuts pt-BR-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture pt-BR-atlas-big
+language cuts pt-BR-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture pt-BR-atlas-running
+language cuts pt-BR-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture pt-BR-spot-wheat
+language cuts pt-BR-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture pt-BR-spot-keep
+language cuts pt-BR-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture pt-BR-spot-farm
+language cuts pt-BR-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture pt-BR-rules
+language cuts pt-BR-rules
+ai open settings 6
+run 800
+frames 10
+capture pt-BR-commands
+language cuts pt-BR-commands
+open none
+frames 5
+# ---- pl
+language pl
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture pl-atlas
+language cuts pl-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture pl-atlas-big
+language cuts pl-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture pl-atlas-running
+language cuts pl-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture pl-spot-wheat
+language cuts pl-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture pl-spot-keep
+language cuts pl-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture pl-spot-farm
+language cuts pl-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture pl-rules
+language cuts pl-rules
+ai open settings 6
+run 800
+frames 10
+capture pl-commands
+language cuts pl-commands
+open none
+frames 5
+# ---- ru
+language ru
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture ru-atlas
+language cuts ru-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture ru-atlas-big
+language cuts ru-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture ru-atlas-running
+language cuts ru-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture ru-spot-wheat
+language cuts ru-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture ru-spot-keep
+language cuts ru-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture ru-spot-farm
+language cuts ru-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture ru-rules
+language cuts ru-rules
+ai open settings 6
+run 800
+frames 10
+capture ru-commands
+language cuts ru-commands
+open none
+frames 5
+# ---- zh-Hans
+language zh-Hans
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture zh-Hans-atlas
+language cuts zh-Hans-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture zh-Hans-atlas-big
+language cuts zh-Hans-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture zh-Hans-atlas-running
+language cuts zh-Hans-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture zh-Hans-spot-wheat
+language cuts zh-Hans-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture zh-Hans-spot-keep
+language cuts zh-Hans-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture zh-Hans-spot-farm
+language cuts zh-Hans-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture zh-Hans-rules
+language cuts zh-Hans-rules
+ai open settings 6
+run 800
+frames 10
+capture zh-Hans-commands
+language cuts zh-Hans-commands
+open none
+frames 5
+# ---- ja
+language ja
+run 400
+ai fake idle
+atlas open
+frames 20
+ai atlas farm 5 10 32 26
+run 2500
+frames 10
+capture ja-atlas
+language cuts ja-atlas
+ai atlas farm -60 -60 90 90
+run 1500
+frames 10
+capture ja-atlas-big
+language cuts ja-atlas-big
+ai atlas leave
+ai fake farm
+run 1500
+frames 10
+capture ja-atlas-running
+language cuts ja-atlas-running
+ai fake idle
+open none
+run 600
+open spotlight
+run 1500
+spotlight query farm wheat
+run 800
+frames 3
+capture ja-spot-wheat
+language cuts ja-spot-wheat
+spotlight query keep farming
+run 800
+frames 3
+capture ja-spot-keep
+language cuts ja-spot-keep
+spotlight query farm
+run 800
+frames 3
+capture ja-spot-farm
+language cuts ja-spot-farm
+spotlight close
+frames 5
+ai open settings 7
+run 800
+frames 10
+capture ja-rules
+language cuts ja-rules
+ai open settings 6
+run 800
+frames 10
+capture ja-commands
+language cuts ja-commands
+open none
+frames 5
+# ---- en: chat, on the real engine
+language en
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture en-chat-suggest
+language cuts en-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture en-chat-reply
+language cuts en-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture en-chat-say
+language cuts en-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- de: chat, on the real engine
+language de
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture de-chat-suggest
+language cuts de-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture de-chat-reply
+language cuts de-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture de-chat-say
+language cuts de-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- es: chat, on the real engine
+language es
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture es-chat-suggest
+language cuts es-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture es-chat-reply
+language cuts es-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture es-chat-say
+language cuts es-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- fr: chat, on the real engine
+language fr
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture fr-chat-suggest
+language cuts fr-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture fr-chat-reply
+language cuts fr-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture fr-chat-say
+language cuts fr-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- pt-BR: chat, on the real engine
+language pt-BR
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture pt-BR-chat-suggest
+language cuts pt-BR-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture pt-BR-chat-reply
+language cuts pt-BR-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture pt-BR-chat-say
+language cuts pt-BR-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- pl: chat, on the real engine
+language pl
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture pl-chat-suggest
+language cuts pl-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture pl-chat-reply
+language cuts pl-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture pl-chat-say
+language cuts pl-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- ru: chat, on the real engine
+language ru
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture ru-chat-suggest
+language cuts ru-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture ru-chat-reply
+language cuts ru-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture ru-chat-say
+language cuts ru-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- zh-Hans: chat, on the real engine
+language zh-Hans
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture zh-Hans-chat-suggest
+language cuts zh-Hans-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture zh-Hans-chat-reply
+language cuts zh-Hans-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture zh-Hans-chat-say
+language cuts zh-Hans-chat-say
+ai engine exec stop
+sleep-real 500
+# ---- ja: chat, on the real engine
+language ja
+run 400
+ai real
+hide-gui false
+ui6 chat
+frames 5
+ui6 type .ai farm
+frames 30
+capture ja-chat-suggest
+language cuts ja-chat-suggest
+ui6 key 41
+frames 5
+ui6 key 41
+frames 5
+ai engine exec farm potatoes
+sleep-real 2000
+frames 10
+capture ja-chat-reply
+language cuts ja-chat-reply
+ai engine exec farm nonsense
+sleep-real 500
+ai engine exec dance
+sleep-real 500
+frames 10
+capture ja-chat-say
+language cuts ja-chat-say
+ai engine exec stop
+sleep-real 500
+quit

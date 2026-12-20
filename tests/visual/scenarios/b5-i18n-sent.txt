@@ -1,0 +1,182 @@
+# Build a module's "What was sent" in every language: the link, the page, and its end after scrolling. One build, then only
+# the language changes. Run at 1920x1080, GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 26000
+language cuts start
+# ---- en
+language en
+run 600
+capture en-sent-link
+language cuts en-sent-link
+tell build sent
+run 600
+capture en-sent-page
+language cuts en-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture en-sent-end
+language cuts en-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- de
+language de
+run 600
+capture de-sent-link
+language cuts de-sent-link
+tell build sent
+run 600
+capture de-sent-page
+language cuts de-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture de-sent-end
+language cuts de-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- es
+language es
+run 600
+capture es-sent-link
+language cuts es-sent-link
+tell build sent
+run 600
+capture es-sent-page
+language cuts es-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture es-sent-end
+language cuts es-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- fr
+language fr
+run 600
+capture fr-sent-link
+language cuts fr-sent-link
+tell build sent
+run 600
+capture fr-sent-page
+language cuts fr-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture fr-sent-end
+language cuts fr-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- pt-BR
+language pt-BR
+run 600
+capture pt-BR-sent-link
+language cuts pt-BR-sent-link
+tell build sent
+run 600
+capture pt-BR-sent-page
+language cuts pt-BR-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture pt-BR-sent-end
+language cuts pt-BR-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- pl
+language pl
+run 600
+capture pl-sent-link
+language cuts pl-sent-link
+tell build sent
+run 600
+capture pl-sent-page
+language cuts pl-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture pl-sent-end
+language cuts pl-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- ru
+language ru
+run 600
+capture ru-sent-link
+language cuts ru-sent-link
+tell build sent
+run 600
+capture ru-sent-page
+language cuts ru-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture ru-sent-end
+language cuts ru-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- zh-Hans
+language zh-Hans
+run 600
+capture zh-Hans-sent-link
+language cuts zh-Hans-sent-link
+tell build sent
+run 600
+capture zh-Hans-sent-page
+language cuts zh-Hans-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture zh-Hans-sent-end
+language cuts zh-Hans-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+# ---- ja
+language ja
+run 600
+capture ja-sent-link
+language cuts ja-sent-link
+tell build sent
+run 600
+capture ja-sent-page
+language cuts ja-sent-page
+mouse 1230 600
+run 200
+ui6 wheel -60
+run 900
+capture ja-sent-end
+language cuts ja-sent-end
+mouse 0 0
+ui6 key 41
+run 600
+language en
+quit
