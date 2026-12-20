@@ -317,4 +317,25 @@ class GrammarTest {
         assertEquals(new AiSettings().maxDrop(), c.maxDrop());
         assertEquals(AiSettings.Engine.BARITONE, c.engine());
     }
+
+    @Test
+    void oldSettingsFilesGetTheNewMobDefault() {
+        AiSettings a = new AiSettings();
+        a.setHostiles(AiSettings.HostileAction.PAUSE);
+        a.setFightMobs(false);
+        JsonObject now = AiSettingsFile.write(a);
+        AiSettings same = new AiSettings();
+        AiSettingsFile.read(same, now);
+        assertEquals(AiSettings.HostileAction.PAUSE, same.hostiles(), "chosen: kept");
+        assertEquals(false, same.fightMobs());
+        assertEquals(true, same.goAroundMobs());
+
+        // Written before the mob settings: Pause there was only the default.
+        now.remove("goAroundMobs");
+        now.remove("fightMobs");
+        AiSettings old = new AiSettings();
+        AiSettingsFile.read(old, now);
+        assertEquals(AiSettings.HostileAction.KEEP_GOING, old.hostiles());
+        assertEquals(true, old.fightMobs());
+    }
 }

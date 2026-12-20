@@ -57,7 +57,9 @@ public final class AiSettings {
     private boolean eat = true;
     private int eatBelow = 6;
     private LavaAction lava = LavaAction.SEAL;
-    private HostileAction hostiles = HostileAction.PAUSE;
+    private HostileAction hostiles = HostileAction.KEEP_GOING;
+    private boolean goAroundMobs = true;
+    private boolean fightMobs = true;
     private int hostileRange = 5;
     private boolean pauseOnInput = true;
     private boolean pauseOnDamage = true;
@@ -246,6 +248,29 @@ public final class AiSettings {
 
     public void setHostileRange(int blocks) {
         this.hostileRange = Math.clamp(blocks, 2, 16);
+        this.changed();
+    }
+
+    /** Plans leave dangerous mobs room, and change when one comes into the way (CR-B5-AI-MOBS). */
+    public boolean goAroundMobs() {
+        return this.goAroundMobs;
+    }
+
+    public void setGoAroundMobs(boolean on) {
+        this.goAroundMobs = on;
+        this.changed();
+    }
+
+    /**
+     * Hits a mob that blocks the way or attacks the player. Never creepers, players, pets or villagers. Off in Jello
+     * Legit and where the server bans combat automation, whatever this says (CR-B5-AI-MOBS).
+     */
+    public boolean fightMobs() {
+        return this.fightMobs;
+    }
+
+    public void setFightMobs(boolean on) {
+        this.fightMobs = on;
         this.changed();
     }
 

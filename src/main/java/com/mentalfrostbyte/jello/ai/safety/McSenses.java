@@ -9,7 +9,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
@@ -27,8 +29,12 @@ import java.util.Objects;
  */
 public final class McSenses {
     private static final int SCAN_EVERY = 5;
+    /** Poison, withering and fire this long after a mob's hit are the mob's doing: 30 s. */
+    private static final long AFTER_HIT = 600;
 
     private final MoveKeys keys = new MoveKeys();
+    private final MobWatch mobs = new MobWatch();
+    private int lastHurtTime;
     private float lastHealth = -1;
     private int scanTick;
     private double hostile = Senses.NONE;
@@ -42,6 +48,12 @@ public final class McSenses {
         this.scanTick = SCAN_EVERY;
         this.hostile = Senses.NONE;
         this.creeper = Senses.NONE;
+        this.mobs.clear();
+    }
+
+    /** The dangerous mobs around the player, as of the last {@link #read}. */
+    public MobWatch mobs() {
+        return this.mobs;
     }
 
     /**
@@ -59,6 +71,13 @@ public final class McSenses {
         this.lastHealth = health;
         DamageSource source = hurt ? player.getLastDamageSource() : null;
         boolean fallDamage = source != null && source.is(DamageTypeTags.IS_FALL);
+        this.mobs.tick();
+        if (player.hurtTime > this.lastHurtTime && player.getLastDamageSource() != null
+                && player.getLastDamageSource().getEntity() != null) {
+            this.mobs.hitBy(player.getLastDamageSource().getEntity());
+        }
+        this.lastHurtTime = player.hurtTime;
+        boolean mobDamage = source != null && this.byMob(source);
         boolean unplannedFall = !player.onGround() && !player.isInWater() && player.fallDistance > plannedDrop + 1.5;
 
         if (++this.scanTick >= SCAN_EVERY) {
@@ -78,17 +97,28 @@ public final class McSenses {
                 fallDamage, unplannedFall, this.hostile, this.creeper, input, toolLeft, spare,
                 inventory.getFreeSlot() == -1, autoEat != null && autoEat.isEnabled(),
                 ToolPicker.food(inventory, hotbarOnly) >= 0,
-                player.isUnderWater() && player.getAirSupply() <= player.getMaxAirSupply() / 3);
+                player.isUnderWater() && player.getAirSupply() <= player.getMaxAirSupply() / 3, mobDamage);
+    }
+
+    /** A mob hit or shot the player, or poison, withering or fire from its hit is still at work. */
+    private boolean byMob(DamageSource source) {
+        if (source.getEntity() instanceof Mob) {
+            return true;
+        }
+        return this.mobs.sinceHit() <= AFTER_HIT
+                && (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.WITHER) || source.is(DamageTypes.ON_FIRE));
     }
 
     private void scan(LocalPlayer player, int hostileRange) {
+        this.mobs.scan(player);
         this.hostile = Senses.NONE;
         this.creeper = Senses.NONE;
         double range = Math.max(hostileRange, SafetyMonitor.CREEPER_RANGE + 2);
         for (Entity entity : player.level().getEntities(player, player.getBoundingBox().inflate(range),
                 e -> e instanceof Enemy && e.isAlive())) {
             double distance = player.distanceTo(entity);
-            if (entity instanceof Creeper creeper && (creeper.getSwellDir() > 0 || creeper.isIgnited())) {
+            if (entity instanceof Creeper creeper && (creeper.getSwellDir() > 0 || creeper.isIgnited()
+                    || distance <= MobWatch.CREEPER_CLOSE && player.hasLineOfSight(creeper))) {
                 this.creeper = Math.min(this.creeper, distance);
             }
             if (entity instanceof NeutralMob neutral && !neutral.isAngry()) {

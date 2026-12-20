@@ -22,18 +22,19 @@ import java.util.function.LongPredicate;
  * @param blocked    feet positions never to use (stuck blacklist, protected boxes); null for none
  * @param noBreak    positions never to break (protected boxes, the mining target's neighbours to keep); null for none
  * @param soft       floor blocks never to drop onto (a farm's farmland: a fall tramples it); null for none
+ * @param mobs       dangerous mobs to walk around ({@link MobField}); null for none
  */
 public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, boolean parkour, int maxDrop,
                           boolean doors, boolean swim, boolean avoidWater, boolean sprint, boolean digDown,
                           BreakTime breakTime, int maxNodes, long budgetMs, double minPartial,
-                          LongPredicate blocked, LongPredicate noBreak, LongPredicate soft) {
+                          LongPredicate blocked, LongPredicate noBreak, LongPredicate soft, MobField mobs) {
 
-    /** Without {@code soft}. */
+    /** Without {@code soft} and {@code mobs}. */
     public PlanOptions(boolean canBreak, boolean canPlace, int throwaways, boolean parkour, int maxDrop, boolean doors,
                        boolean swim, boolean avoidWater, boolean sprint, boolean digDown, BreakTime breakTime, int maxNodes,
                        long budgetMs, double minPartial, LongPredicate blocked, LongPredicate noBreak) {
         this(canBreak, canPlace, throwaways, parkour, maxDrop, doors, swim, avoidWater, sprint, digDown, breakTime,
-                maxNodes, budgetMs, minPartial, blocked, noBreak, null);
+                maxNodes, budgetMs, minPartial, blocked, noBreak, null, null);
     }
 
     /** Board 13's defaults with bare hands and no blocks: walk, open doors, swim, drop 3. */
@@ -49,43 +50,50 @@ public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, bo
     public PlanOptions withBreak(boolean on) {
         return new PlanOptions(on, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft);
+                this.blocked, this.noBreak, this.soft, this.mobs);
     }
 
     public PlanOptions withPlace(boolean on, int throwaways) {
         return new PlanOptions(this.canBreak, on, throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft);
+                this.blocked, this.noBreak, this.soft, this.mobs);
     }
 
     public PlanOptions withTools(BreakTime breakTime) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, breakTime, this.maxNodes, this.budgetMs,
-                this.minPartial, this.blocked, this.noBreak, this.soft);
+                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs);
     }
 
     public PlanOptions withBudget(int maxNodes, long budgetMs) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, this.breakTime, maxNodes, budgetMs,
-                this.minPartial, this.blocked, this.noBreak, this.soft);
+                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs);
     }
 
     public PlanOptions withMovement(boolean parkour, int maxDrop, boolean swim, boolean avoidWater, boolean digDown) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, parkour, maxDrop, this.doors, swim,
                 avoidWater, this.sprint, digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft);
+                this.blocked, this.noBreak, this.soft, this.mobs);
     }
 
     public PlanOptions withBlocked(LongPredicate blocked, LongPredicate noBreak) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs,
-                this.minPartial, blocked, noBreak, this.soft);
+                this.minPartial, blocked, noBreak, this.soft, this.mobs);
     }
 
     /** With floors never to drop onto ({@link #soft}); parkour off, since a jump lands like a fall. */
     public PlanOptions withSoft(LongPredicate soft) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, false, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, soft);
+                this.blocked, this.noBreak, soft, this.mobs);
+    }
+
+    /** With mobs to walk around. */
+    public PlanOptions withMobs(MobField mobs) {
+        return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
+                this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
+                this.blocked, this.noBreak, this.soft, mobs == null || mobs.isEmpty() ? null : mobs);
     }
 }

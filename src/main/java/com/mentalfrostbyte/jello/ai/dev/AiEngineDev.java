@@ -105,6 +105,29 @@ public final class AiEngineDev {
                             (byte) (List.of(rest.split("\\s+")).contains(key.getName().replace("key.", "")) ? 1 : 0));
                 }
             }
+            // set fight|around on|off: the mob settings.
+            case "set" -> {
+                boolean on = rest.trim().endsWith("on");
+                if (rest.trim().startsWith("fight")) {
+                    JelloAi.get().settings().setFightMobs(on);
+                } else {
+                    JelloAi.get().settings().setGoAroundMobs(on);
+                }
+            }
+            // mobs n: the mobs around the player, now and n times half a second apart.
+            case "mobs" -> {
+                int times = rest.isBlank() ? 1 : Integer.parseInt(rest.trim());
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        for (int i = 0; i < times; i++) {
+                            mc.execute(() -> mobs(mc));
+                            Thread.sleep(500);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
             case "status" -> status(mc);
             case "choose" -> {
                 // choose <choice>: answers a safety stop or a stuck job (skip_them, take_from_chest, leave_bare, retry, stop…).
@@ -162,6 +185,20 @@ public final class AiEngineDev {
     /** A number, or "~" / "~n" from the player's own coordinate. */
     private static int coord(String s, int base) {
         return s.startsWith("~") ? base + (s.length() > 1 ? Integer.parseInt(s.substring(1)) : 0) : Integer.parseInt(s);
+    }
+
+    /** The mobs within 24 blocks, how far and how hurt they are, and the player's own health. */
+    private static void mobs(Minecraft mc) {
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
+        List<String> near = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(24),
+                        e -> e instanceof net.minecraft.world.entity.Mob).stream()
+                .map(e -> String.format("%s %.1fm %.0fhp", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath(),
+                        e.distanceTo(mc.player), ((net.minecraft.world.entity.Mob) e).getHealth())).toList();
+        AiStatus s = JelloAi.get().status();
+        LOGGER.info("mobs: at {} health={} held={} {} msg={} near={}", mc.player.blockPosition().toShortString(), mc.player.getHealth(),
+                mc.player.getMainHandItem().getItem(), s.phase(), s.message(), near);
     }
 
     private static void status(Minecraft mc) {
