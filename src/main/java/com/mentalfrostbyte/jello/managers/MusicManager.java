@@ -11,10 +11,13 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.dev.MusicTestHarness;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.MusicSources;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.music.bars.ComputerSound;
+import com.mentalfrostbyte.jello.music.bars.MusicBars;
 import com.mentalfrostbyte.jello.music.hud.SpotifyCorner;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
@@ -71,7 +74,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The Jello music player: playlist playback, the "Now Playing" notification, the HUD spectrum and the settings in
- * {@code config.json} ({@code music.volume}, {@code music.spectrum}, {@code music.repeat}).
+ * {@code config.json} ({@code music.volume}, {@code music.spectrum}, {@code music.computerSound}, {@code music.repeat}).
  * <p>
  * Ported from upstream. The YouTube side now runs yt-dlp ({@link YtDlp}; stream URLs are cached until they expire and
  * resolved again on HTTP 403), the m4a is downloaded in Range chunks ({@link MusicStream}), demuxed by
@@ -157,7 +160,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         this.loadSettings(Client.getInstance().config);
     }
 
-    /** Reads {@code config.music} ({@code volume} clamped to 0-100, {@code spectrum}, {@code repeat}). */
+    /** Reads {@code config.music} ({@code volume} clamped to 0-100, {@code spectrum}, {@code computerSound}, {@code repeat}). */
     public void loadSettings(JsonObject config) {
         JsonObject music = config == null ? null : GsonUtil.getJSONObjectOrNull(config, "music");
         if (music == null) {
@@ -166,6 +169,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
         this.volume = Math.max(0, Math.min(100, GsonUtil.getIntOrDefault(music, "volume", this.volume)));
         this.spectrum = GsonUtil.getBooleanOrDefault(music, "spectrum", this.spectrum);
+        ComputerSound.get().setOn(GsonUtil.getBooleanOrDefault(music, "computerSound", false));
         this.repeat = AudioRepeatMode.parseRepeat(GsonUtil.getIntOrDefault(music, "repeat", this.repeat.type));
         MusicSources.load(music);
     }
@@ -179,6 +183,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         JsonObject music = new JsonObject();
         music.addProperty("volume", this.volume);
         music.addProperty("spectrum", this.spectrum);
+        music.addProperty("computerSound", ComputerSound.get().isOn());
         music.addProperty("repeat", this.repeat.type);
         MusicSources.save(music);
         config.add("music", music);
@@ -194,29 +199,22 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
     }
 
+    /** What the bars follow now. Which player is chosen, and what it plays, has no say in it. */
+    private MusicBars.Source barsSource() {
+        boolean shown = this.spectrum && Client.getInstance().clientMode.isJello() && !HudState.isHudHidden();
+        return MusicBars.source(this.playing, shown, ComputerSound.get().active());
+    }
+
     @EventTarget
     public void onRender2D(EventRender2DOffset event) {
         if (Client.getInstance().clientMode.isJello()) {
-            double[] var4 = this.playing ? this.latestVisualizerFrame() : null;
-            if (var4 != null) {
-                if (this.amplitudes.isEmpty()) {
-                    for (double v : var4) {
-                        if (this.amplitudes.size() < 1024) {
-                            this.amplitudes.add(v);
-                        }
-                    }
-                }
-
-                float fps = 60.0F / (float) Math.max(1, Minecraft.getInstance().getFps());
-
-                for (int i = 0; i < Math.min(var4.length, this.amplitudes.size()); i++) {
-                    double var7 = this.amplitudes.get(i) - var4[i];
-                    boolean var9 = !(this.amplitudes.get(i) < Double.MAX_VALUE);
-                    this.amplitudes.set(i, Math.min(2.256E7, Math.max(0.0, this.amplitudes.get(i) - var7 * (double) Math.min(0.335F * fps, 1.0F))));
-                    if (var9) {
-                        this.amplitudes.set(i, 0.0);
-                    }
-                }
+            double[] newest = switch (this.barsSource()) {
+                case JELLO_MUSIC -> this.latestVisualizerFrame();
+                case COMPUTER -> ComputerSound.get().levels();
+                case NONE -> null;
+            };
+            if (newest != null) {
+                MusicBars.follow(this.amplitudes, newest, 60.0F / (float) Math.max(1, Minecraft.getInstance().getFps()));
             }
         }
     }
@@ -230,8 +228,13 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     @EventTarget
     public void onRender2D(EventRender2DCustom event) {
+        boolean plainBars = this.barsSource() == MusicBars.Source.COMPUTER && this.amplitudes.size() >= MusicBars.COUNT
+                && MusicBars.anyShown(this.amplitudes);
+        if (plainBars) {
+            HudUx.frame(() -> this.paintBars(HudUx.canvas(), null));
+        }
         if (MusicSources.spotifyActive()) {
-            SpotifyCorner.render(); // Spotify: art, text and logo only, never bars
+            SpotifyCorner.render(plainBars); // Spotify: art, text and logo, over any bars and never part of them
             return;
         }
         if (this.playing && !this.visualizerData.isEmpty() && this.spectrum) {
@@ -240,36 +243,42 @@ public class MusicManager extends Manager implements MinecraftUtil {
     }
 
     private void renderSpectrum() {
-        if (!this.visualizerData.isEmpty() && this.notificationImage != null && this.amplitudes.size() >= 114) {
+        if (!this.visualizerData.isEmpty() && this.notificationImage != null && this.amplitudes.size() >= MusicBars.COUNT) {
             HudUx.frame(this::paintSpectrum);
         }
     }
 
-    /** The bars across the bottom with the album art showing through them, then the "now playing" corner. */
-    private void paintSpectrum() {
-        Ui6Canvas c = HudUx.canvas();
+    /** The bars across the bottom, with {@code picture} showing through them: each bar its own part of it. Null: plain bars. */
+    private void paintBars(Ui6Canvas c, Texture picture) {
         int windowWidth = mc.getWindow().getWidth();
         int windowHeight = mc.getWindow().getHeight();
-        float maxWidth = 114.0F;
+        float maxWidth = MusicBars.COUNT;
         float width = (float) Math.ceil((float) windowWidth / maxWidth);
         float heightRatio = (float) windowHeight / 1080.0F;
 
         for (int i = 0; (float) i < maxWidth; i++) {
             float alphaValue = 1.0F - (float) (i + 1) / maxWidth;
-            float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
+            float height = MusicBars.height(this.amplitudes.get(i), heightRatio);
             if (height > 0.0F) {
                 c.rect(i * width, windowHeight - height, width, height, HudLook.alpha(ClientColors.MID_GREY.getColor(), 0.2F * alphaValue));
             }
         }
 
-        // each bar shows its own part of the art stretched over the window
-        GpuTextureView art = this.songThumbnail == null ? null : GuiBridge.view(this.songThumbnail.getTextureID());
-        if (art != null) {
-            float u = this.songThumbnail.getWidth() / windowWidth;
-            float v = this.songThumbnail.getHeight() / windowHeight;
-            int tint = HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F);
+        // each bar shows its own part of the art stretched over the window; plain bars get the same tint without a picture
+        GpuTextureView art = picture == null ? null : GuiBridge.view(picture.getTextureID());
+        int tint = HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F);
+        if (picture == null) {
             for (int i = 0; (float) i < maxWidth; i++) {
-                float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
+                float height = MusicBars.height(this.amplitudes.get(i), heightRatio);
+                if (height > 0.0F) {
+                    c.rect(i * width, windowHeight - height, width, height, tint);
+                }
+            }
+        } else if (art != null) {
+            float u = picture.getWidth() / windowWidth;
+            float v = picture.getHeight() / windowHeight;
+            for (int i = 0; (float) i < maxWidth; i++) {
+                float height = MusicBars.height(this.amplitudes.get(i), heightRatio);
                 if (height > 0.0F) {
                     float x = i * width;
                     float y = windowHeight - height;
@@ -277,6 +286,13 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 }
             }
         }
+    }
+
+    /** The bars with the album art showing through them, then the "now playing" corner. */
+    private void paintSpectrum() {
+        Ui6Canvas c = HudUx.canvas();
+        int windowHeight = mc.getWindow().getHeight();
+        this.paintBars(c, this.songThumbnail);
 
         double loudest = 0.0;
         for (int i = 0; i < 3; i++) {
@@ -318,7 +334,9 @@ public class MusicManager extends Manager implements MinecraftUtil {
         MusicSources.sync();
         if (!this.playing) {
             this.visualizerData.clear();
-            this.amplitudes.clear();
+            if (this.barsSource() == MusicBars.Source.NONE) {
+                this.amplitudes.clear();
+            }
         }
 
         try {
@@ -450,6 +468,13 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     public boolean isSpectrum() {
         return this.spectrum;
+    }
+
+    /** "Computer sound": the bars follow what the computer plays while Jello Music doesn't ({@link ComputerSound}). */
+    public void setComputerSound(boolean on) {
+        ComputerSound.get().setOn(on);
+        this.saveMusicSettings();
+        Client.getInstance().saveClientData();
     }
 
     public int getVolume() {
@@ -760,6 +785,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     /** Stops playback and the prefetch, and waits briefly for the threads (client stop). */
     public void shutdown() {
+        ComputerSound.get().shutdown();
         Session current = this.session;
         this.session = null;
         this.playing = false;

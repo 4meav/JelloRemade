@@ -12,6 +12,16 @@ import net.minecraft.client.Options;
  * takes the keyboard (typing W in chat) and not while they fly the Freecam camera. Client thread only.
  */
 public final class MoveKeys {
+    /** Who gets the movement keys while Freecam may be on. */
+    public enum Share {
+        /** No Freecam camera takes them: the key mappings move the player, whoever presses them. */
+        PLAYER,
+        /** Freecam alone: the key mappings fly the camera and the player stands still. */
+        CAMERA,
+        /** Freecam while Jello AI walks: the mappings walk the player, the keys really held fly the camera. */
+        BOTH
+    }
+
     /** Keys held when a screen closed (or Freecam ended) were meant for it until they are let go. */
     private boolean leftOver;
 
@@ -41,12 +51,30 @@ public final class MoveKeys {
     }
 
     private static boolean taken() {
+        return screenUp() || share() != Share.PLAYER;
+    }
+
+    /** Who gets the movement keys now. */
+    public static Share share() {
         CameraController camera = VisualsHooks.camera;
-        return screenUp() || camera != null && camera.capturesMovement();
+        return share(camera != null && camera.capturesMovement(), InputDriver.moves());
+    }
+
+    static Share share(boolean cameraFlies, boolean aiWalks) {
+        return !cameraFlies ? Share.PLAYER : aiWalks ? Share.BOTH : Share.CAMERA;
     }
 
     static boolean screenUp() {
         return Minecraft.getInstance().gui.screen() != null;
+    }
+
+    /**
+     * Flies the Freecam camera for one tick with the keys the player holds, while the key mappings walk the player for
+     * Jello AI. A screen keeps the keys, as it does for Freecam alone.
+     */
+    public static void fly(CameraController camera) {
+        Options o = Minecraft.getInstance().options;
+        camera.tick(held(o.keyUp), held(o.keyDown), held(o.keyLeft), held(o.keyRight), held(o.keyJump), held(o.keyShift));
     }
 
     /** {@code key} is physically held and no screen has the keyboard: what the key mapping should say by itself. */

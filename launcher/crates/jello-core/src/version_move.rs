@@ -18,6 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, IoContext, Result};
+use crate::folder;
 use crate::mods::{ModList, UserMod, minecraft_dependency};
 use crate::paths::Paths;
 use crate::profile::Profile;
@@ -135,10 +136,11 @@ fn copy_into(src: &Path, dst: &Path, skip: &dyn Fn(&str) -> bool, done: &mut u64
 /// "Make a copy": copy the game folder of `from` into that of the new profile `to` (from
 /// [`ProfileStore::version_copy`](crate::ProfileStore::version_copy)), worlds, config and keybinds included. If the
 /// copy fails part way or is stopped (`progress` as in [`copy_tree`]), what was copied is taken away again and the
-/// original is untouched.
+/// original is untouched. Jello's folder gets the name the new version uses ([`folder::change_version`]).
 pub fn copy_profile(paths: &Paths, from: &Profile, to: &Profile, progress: &mut dyn FnMut(u64) -> bool) -> Result<u64> {
     let dst = paths.profile_dir(&to.id);
-    let r = copy_tree(&paths.profile_dir(&from.id), &dst, &skipped_in_copy, progress);
+    let r = copy_tree(&paths.profile_dir(&from.id), &dst, &skipped_in_copy, progress)
+        .and_then(|done| folder::change_version(&dst, Some(&from.version), &to.version).at(&dst).map(|_| done));
     if r.is_err() && dst.exists() {
         let _ = fs::remove_dir_all(&dst);
     }

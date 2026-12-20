@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.visuals;
 
+import com.mentalfrostbyte.jello.ai.exec.MoveKeys;
 import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import net.minecraft.client.Minecraft;
@@ -24,6 +25,11 @@ public abstract class LocalPlayerFreecamMixin {
     private void sigma$freecamWhileDriven(CallbackInfo ci) {
         CameraController camera = VisualsHooks.camera;
         if (camera == null || !camera.capturesMovement() || ((LocalPlayer) (Object) this).input instanceof KeyboardInput) {
+            return;
+        }
+
+        if (MoveKeys.share() == MoveKeys.Share.BOTH) {
+            MoveKeys.fly(camera);
             return;
         }
 

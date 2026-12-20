@@ -8,7 +8,7 @@
 //! Nothing that can run is ever written from the cloud: only the names listed in [`allowed`], and a
 //! profile's Java arguments stay as they are on this PC.
 use super::types::Kind;
-use jello_core::{JELLO_DIR, OLD_JELLO_DIR, Paths, jello_dir, t};
+use jello_core::{JELLO_DIR, LEGACY_VERSION, OLD_JELLO_DIR, Paths, folder, t};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
@@ -24,6 +24,48 @@ const MAX_TOTAL: u64 = 128 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
 /// The settings files beside `config.json`. `alts.json` is deliberately not here.
 const SETTINGS_FILES: [&str; 6] = ["macros.json", "pathing.json", "routines.json", "ux.json", "cosmetics.json", "performance-mods.json"];
+
+/// Jello's folder of each profile on this PC. Entries always say `jello/`; a profile on 26.3 keeps the old folder
+/// ([`folder::keeps_old`]).
+struct Folders<'a> {
+    paths: &'a Paths,
+    versions: BTreeMap<String, String>,
+}
+
+impl Folders<'_> {
+    fn open(paths: &Paths) -> Folders<'_> {
+        let list = read_json(&paths.profiles_file());
+        let profiles = list.as_ref().and_then(|v| v.get("profiles")).and_then(Value::as_array);
+        let versions = profiles.into_iter().flatten().filter_map(|p| Some((p.get("id")?.as_str()?.to_string(), version_of(p.as_object()?)))).collect();
+        Folders { paths, versions }
+    }
+
+    fn of(&self, id: &str) -> PathBuf {
+        let dir = self.paths.profile_dir(id);
+        if let Some(v) = self.versions.get(id) {
+            return folder::jello_dir(&dir, v);
+        }
+        // Its settings came before the profile list did. The old folder is right for 26.3, and any newer version
+        // moves it as soon as the profile is in the list.
+        let now = dir.join(JELLO_DIR);
+        if now.join("config.json").exists() { now } else { dir.join(OLD_JELLO_DIR) }
+    }
+
+    /// Where an entry lives on this PC.
+    fn target(&self, entry: &str) -> Option<PathBuf> {
+        let mut parts = entry.split('/').peekable();
+        let id = parts.next()?;
+        let mut p = if parts.next_if_eq(&JELLO_DIR).is_some() { self.of(id) } else { self.paths.profile_dir(id) };
+        p.extend(parts);
+        Some(p)
+    }
+}
+
+/// A profile saved without a version is on 26.3, as `ProfileStore::open` reads it.
+fn version_of(profile: &Map<String, Value>) -> String {
+    let v = profile.get("version").and_then(Value::as_str).unwrap_or_default().trim();
+    if v.is_empty() { LEGACY_VERSION.into() } else { v.into() }
+}
 
 pub fn sha256_hex(data: &[u8]) -> String {
     ring::digest::digest(&ring::digest::SHA256, data).as_ref().iter().map(|b| format!("{b:02x}")).collect()
@@ -134,8 +176,9 @@ pub fn collect(paths: &Paths, kind: Kind) -> Files {
         return out;
     }
     let mut total = 0u64;
+    let folders = Folders::open(paths);
     for id in profile_ids(paths) {
-        let jello = jello_dir(&paths.profile_dir(&id));
+        let jello = folders.of(&id);
         let config = jello.join("config.json");
         match kind {
             Kind::Keybinds => {
@@ -242,19 +285,6 @@ pub fn unbundle(kind: Kind, blob: &[u8]) -> std::io::Result<Files> {
     Ok(out)
 }
 
-/// Where an entry lives on this PC.
-fn target(paths: &Paths, entry: &str) -> Option<PathBuf> {
-    let mut parts = entry.split('/').peekable();
-    let mut p = paths.profile_dir(parts.next()?);
-    if parts.next_if_eq(&JELLO_DIR).is_some() {
-        p = jello_dir(&p);
-    }
-    for part in parts {
-        p.push(part);
-    }
-    Some(p)
-}
-
 fn backup(path: &Path, backup_dir: &Path, entry: &str) -> std::io::Result<()> {
     if !path.is_file() {
         return Ok(());
@@ -279,6 +309,7 @@ fn write_file(path: &Path, backup_dir: &Path, entry: &str, data: &[u8]) -> std::
 /// `backup_dir` first. Profiles the copy knows nothing about are left alone.
 pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std::io::Result<()> {
     let have = collect(paths, kind);
+    let folders = Folders::open(paths);
     match kind {
         Kind::Profiles => {
             let Some(data) = files.get("profiles.json") else { return Ok(()) };
@@ -287,7 +318,7 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
         Kind::Keybinds => {
             for (entry, data) in files {
                 let Some(id) = entry.split('/').next() else { continue };
-                let path = jello_dir(&paths.profile_dir(id)).join("config.json");
+                let path = folders.of(id).join("config.json");
                 let mut config = read_json(&path).filter(Value::is_object).unwrap_or_else(|| Value::Object(Map::new()));
                 let Ok(keys) = serde_json::from_slice::<Value>(data) else { continue };
                 if config.get("keybinds") == Some(&keys) {
@@ -300,7 +331,7 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
         }
         _ => {
             for (entry, data) in files {
-                let Some(path) = target(paths, entry) else { continue };
+                let Some(path) = folders.target(entry) else { continue };
                 if kind == Kind::Settings && is_config(entry) {
                     // the keybinds in this PC's file belong to the Keybinds kind: keep them
                     let mut incoming: Value = serde_json::from_slice(data)?;
@@ -321,7 +352,7 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
                 if is_config(entry) || !entry.split('/').next().is_some_and(|id| covered.contains(id)) {
                     continue;
                 }
-                if let Some(path) = target(paths, entry) {
+                if let Some(path) = folders.target(entry) {
                     backup(&path, backup_dir, entry)?;
                     let _ = std::fs::remove_file(path);
                 }
@@ -332,12 +363,14 @@ pub fn apply(paths: &Paths, kind: Kind, files: &Files, backup_dir: &Path) -> std
 }
 
 /// Merge the cloud's profile list into this PC's: the cloud's profiles replace or add to the local ones,
-/// local-only profiles stay, and each profile keeps this PC's Java arguments and graphics ([`THIS_PC_ONLY`]).
+/// local-only profiles stay, and each profile keeps this PC's Java arguments and graphics ([`THIS_PC_ONLY`]). One that
+/// moves to or from 26.3 takes Jello's folder along first.
 fn apply_profiles(paths: &Paths, data: &[u8], backup_dir: &Path) -> std::io::Result<()> {
     let incoming: Value = serde_json::from_slice(data)?;
     let path = paths.profiles_file();
     let mut local = read_json(&path).filter(Value::is_object).unwrap_or_else(|| Value::Object(Map::new()));
     let mut list: Vec<Value> = local.get("profiles").and_then(Value::as_array).cloned().unwrap_or_default();
+    let folders = Folders::open(paths);
     for p in incoming.get("profiles").and_then(Value::as_array).into_iter().flatten() {
         let Some(mut p) = p.as_object().cloned() else { continue };
         let Some(id) = p.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
@@ -349,6 +382,7 @@ fn apply_profiles(paths: &Paths, data: &[u8], backup_dir: &Path) -> std::io::Res
         for k in THIS_PC_ONLY {
             p.remove(k);
         }
+        folder::change_version(&paths.profile_dir(&id), folders.versions.get(&id).map(String::as_str), &version_of(&p))?;
         match list.iter_mut().find(|q| q.get("id").and_then(Value::as_str) == Some(id.as_str())) {
             Some(q) => {
                 for k in THIS_PC_ONLY {
@@ -545,11 +579,59 @@ mod tests {
         assert!(!allowed(Kind::Hud, "../jello/hud.json"));
     }
 
+    /// This PC with these profiles and versions.
+    fn pc(profiles: &[(&str, &str)]) -> (tempfile::TempDir, Paths) {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::new(d.path());
+        std::fs::write(paths.profiles_file(), cloud_list(profiles)).unwrap();
+        (d, paths)
+    }
+
+    fn cloud_list(profiles: &[(&str, &str)]) -> Vec<u8> {
+        let list: Vec<Value> = profiles.iter().map(|(id, v)| serde_json::json!({"id": id, "name": id, "version": v})).collect();
+        serde_json::to_vec(&serde_json::json!({"profiles": list})).unwrap()
+    }
+
+    /// A copy from a 26.4.1 PC, on a PC where one of its profiles is on 26.3.
+    #[test]
+    fn a_copy_lands_in_the_folder_each_profiles_client_reads() {
+        let (d, paths) = pc(&[("old", "26.3"), ("new", "26.4.1")]);
+        let copy: Files = ["old", "new"].iter().map(|id| (format!("{id}/jello/config.json"), b"{\n  \"volume\": 1\n}".to_vec())).collect();
+        apply(&paths, Kind::Settings, &copy, &d.path().join("backup")).unwrap();
+        let file = |id: &str, dir: &str| paths.profile_dir(id).join(dir).join("config.json");
+        assert!(file("old", OLD_JELLO_DIR).is_file() && !file("old", "jello").exists());
+        assert!(file("new", "jello").is_file() && !file("new", OLD_JELLO_DIR).exists());
+        assert_eq!(collect(&paths, Kind::Settings), copy, "and goes up under the new name");
+
+        let keys = Files::from([("old/keybinds.json".to_string(), b"[]".to_vec())]);
+        apply(&paths, Kind::Keybinds, &keys, &d.path().join("backup")).unwrap();
+        assert!(!file("old", "jello").exists());
+        assert_eq!(collect(&paths, Kind::Keybinds), keys);
+    }
+
+    /// The settings come down before the profile list: a new PC has no "survival" yet, and its "default" is on 26.4.1.
+    #[test]
+    fn settings_follow_when_the_profile_list_comes_later() {
+        for version in ["26.3", "26.4.1"] {
+            let (d, paths) = pc(&[("default", "26.4.1")]);
+            let backup = d.path().join("backup");
+            let copy: Files = ["default", "survival"].iter().map(|id| (format!("{id}/jello/config.json"), b"{\n  \"volume\": 1\n}".to_vec())).collect();
+            apply(&paths, Kind::Settings, &copy, &backup).unwrap();
+            assert_eq!(collect(&paths, Kind::Settings), copy);
+            let list = Files::from([("profiles.json".to_string(), cloud_list(&[("default", version), ("survival", version)]))]);
+            apply(&paths, Kind::Profiles, &list, &backup).unwrap();
+            let dir = if version == "26.3" { OLD_JELLO_DIR } else { JELLO_DIR };
+            for id in ["default", "survival"] {
+                assert!(paths.profile_dir(id).join(dir).join("config.json").is_file(), "{id} on {version}");
+            }
+            assert_eq!(collect(&paths, Kind::Settings), copy, "nothing to send up");
+        }
+    }
+
     /// A copy another PC made before the folder was renamed lands in the folder of today.
     #[test]
     fn an_older_copy_goes_into_the_renamed_folder() {
-        let d = tempfile::tempdir().unwrap();
-        let paths = Paths::new(d.path());
+        let (d, paths) = pc(&[("default", "26.4.1")]);
         let old = Files::from([(format!("default/{OLD_JELLO_DIR}/hud.json"), b"{}".to_vec())]);
         let files = unbundle(Kind::Hud, &bundle(&old).unwrap()).unwrap();
         assert_eq!(files.keys().collect::<Vec<_>>(), ["default/jello/hud.json"]);

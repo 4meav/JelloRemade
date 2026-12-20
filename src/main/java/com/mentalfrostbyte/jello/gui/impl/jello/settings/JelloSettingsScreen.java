@@ -428,7 +428,7 @@ public class JelloSettingsScreen extends Screen {
         Category visuals = this.category("Visuals", JelloText.t("settings.visuals", "Visuals"),
                 JelloText.t("settings.visuals.description", "OptiFine-style options. Resource packs made for OptiFine work too."));
         visuals.page = new VisualsPage();
-        if (com.mentalfrostbyte.jello.music.spotify.client.SpotifyHub.allowed()) { this.category("Music", MusicPage.categoryName(), MusicPage.categoryDescription()).page = new MusicPage(); } // b5-spotify: Music (board 15)
+        if (MusicPage.available()) { this.category("Music", MusicPage.categoryName(), MusicPage.categoryDescription()).page = new MusicPage(); } // b5-spotify: Music (board 15)
 
         this.category("Proxies", ProxiesPage.categoryName(), ProxiesPage.categoryDescription()).page = new ProxiesPage(); // b5-proxy (board 01)
 
