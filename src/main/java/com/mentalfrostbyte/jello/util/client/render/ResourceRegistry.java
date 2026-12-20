@@ -14,6 +14,7 @@ public class ResourceRegistry {
     public static final TrueTypeFont JelloLightFont40 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 40.0F);
     public static final TrueTypeFont JelloLightFont50 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 50.0F);
     public static final TrueTypeFont JelloLightFont28 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 28.0F);
+    public static final TrueTypeFont JelloLightFont22 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 22.0F);
     public static final TrueTypeFont JelloLightFont24 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 24.0F);
     public static final TrueTypeFont JelloLightFont36 = getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 36.0F);
     public static final TrueTypeFont RegularFont20 = getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 20.0F);

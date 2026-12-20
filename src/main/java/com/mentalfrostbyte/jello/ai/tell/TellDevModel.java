@@ -13,6 +13,13 @@ import java.util.Locale;
  * "busy", "billing"), "spend" costs $1.002, anything else board t02's two jobs. Never used by the game itself.
  */
 public final class TellDevModel implements TellModel {
+    /** How Build a module's next scripts go wrong (board mb02, frames 4 and 5). */
+    public enum Fault {
+        NONE, SLOW, CHECK, TESTS
+    }
+
+    private static volatile Fault fault = Fault.NONE;
+
     private final TellProvider provider;
     private final String service;
 
@@ -25,6 +32,11 @@ public final class TellDevModel implements TellModel {
     public TellDevModel(TellProvider provider, String service) {
         this.provider = provider;
         this.service = service;
+    }
+
+    /** The capture harness: makes the scripts after this stop half way, fail the check or fail a test. */
+    public static void fault(Fault next) {
+        fault = next;
     }
 
     @Override
@@ -83,21 +95,33 @@ public final class TellDevModel implements TellModel {
 
     /**
      * Build a module's canned answers: a plan for Auto Apple (board mb01), then its script, typed out in small pieces.
-     * "aim" plans a module with a part Jello has no hook for (board mb02, frame 1); "fly" writes one this server's
-     * rules block (frame 2). Asked to answer in German, Auto Apple's plan comes back in German, its words from the
+     * "face" plans a module with a part Jello has no hook for (board mb02, frame 1), and its "Build the rest" the part
+     * that is left; "say gg" writes one a server's rules can ban (frame 2); {@link #fault} makes a script stop half way,
+     * fail its check or fail a test. Asked to answer in German, Auto Apple's plan comes back in German, its words from the
      * German request ("Wenn meine Gesundheit unter 6 fällt, iss einen goldenen Apfel. Nicht, wenn ein Menü offen ist.").
      */
     @Override
-    public ModelReply call(@Nullable String key, String model, ModelCall call) {
+    public ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure {
         String asked = call.turns().get(call.turns().size() - 1).text().toLowerCase(Locale.ROOT);
         String first = call.turns().get(0).text().toLowerCase(Locale.ROOT);
         ModelReply.Usage usage = new ModelReply.Usage(1200, 260, 2400, 0);
         if (call.tools().stream().anyMatch(t -> t.name().equals(com.mentalfrostbyte.jello.ai.tell.build.ModulePrompt.PLAN_TOOL))) {
             String plan;
-            if (asked.contains("aim") || asked.contains("face")) {
-                plan = "{\"name\":\"Face Nearby Players\",\"category\":\"Combat\",\"words\":[\"player\",\"near\",\"face them\"],"
-                        + "\"hooks\":[\"Player comes near\"],\"when\":[\"A player comes near\"],\"if\":[],\"do\":[\"Face them\"],"
-                        + "\"missing\":{\"part\":\"Turning your view\",\"reason\":\"Jello can't aim yet\"},\"tests\":[]}";
+            if (asked.contains("face")) {
+                plan = "{\"name\":\"Face Nearby Players\",\"category\":\"Combat\",\"words\":[\"player near\",\"turn\",\"face them\"],"
+                        + "\"hooks\":[\"Player comes near\"],\"when\":[\"A player comes near\"],\"if\":[],\"do\":[],"
+                        + "\"missing\":{\"part\":\"Turn to face them\",\"kind\":\"do\",\"reason\":\"Jello can't aim yet\","
+                        + "\"gap\":\"nothing turns your view\",\"rest\":\"Tell me when a player comes near.\","
+                        + "\"answer\":\"Jello can't aim yet, so I can't make it turn you. I can build the part that tells you when"
+                        + " a player comes near.\"},\"tests\":[]}";
+            } else if (asked.contains("player comes near")) {
+                plan = "{\"name\":\"Player Alert\",\"category\":\"Misc\",\"words\":[\"tell me\",\"player near\"],"
+                        + "\"hooks\":[\"Player comes near\",\"Show a notification\"],\"when\":[\"A player comes near\"],\"if\":[],"
+                        + "\"do\":[\"Tell you\"],\"tests\":[]}";
+            } else if (asked.contains("say gg")) {
+                plan = "{\"name\":\"Say GG\",\"category\":\"Misc\",\"words\":[\"win\",\"say gg\",\"chat\"],"
+                        + "\"hooks\":[\"Chat message arrives\",\"Send chat\"],\"when\":[\"A chat message arrives\"],"
+                        + "\"if\":[\"Message contains \\\"you won\\\"\"],\"do\":[\"Send \\\"gg\\\" in chat\"],\"tests\":[]}";
             } else if (asked.contains("fly")) {
                 plan = "{\"name\":\"Double Jump Fly\",\"category\":\"Movement\",\"words\":[\"double jump\",\"fly\"],"
                         + "\"hooks\":[\"Double-tap jump\",\"Start flying\"],\"when\":[\"You double-tap jump\"],\"if\":[],"
@@ -111,21 +135,40 @@ public final class TellDevModel implements TellModel {
                 plan = "{\"name\":\"Auto Apple\",\"category\":\"Player\","
                         + "\"words\":[\"health\",\"below 6\",\"golden apple\",\"Not while a menu is open\"],"
                         + "\"hooks\":[\"Health changes\",\"Screen open\",\"Eat item\"],\"when\":[\"Health changes\"],"
-                        + "\"if\":[\"Health below 6\",\"No menu open\"],\"do\":[\"Eat a golden apple\"],\"tests\":[]}";
+                        + "\"if\":[\"Health below 6\",\"No menu open\"],\"do\":[\"Eat a golden apple\"],\"tests\":["
+                        + (fault != Fault.TESTS ? "" : "{\"given\":\"Health 12, no menu open\",\"expect\":\"Eats\","
+                        + "\"event\":\"health.changed\",\"values\":{\"player.health\":12,\"screen.open\":false},\"acts\":true}") + "]}";
             }
             return new ModelReply("tool_use", List.of(call(com.mentalfrostbyte.jello.ai.tell.build.ModulePrompt.PLAN_TOOL, plan)), "",
                     usage, model);
         }
         String script = first.contains("double jump fly") || first.contains("\"fly\"") || first.contains(" fly")
                 ? "module \"Double Jump Fly\" in Movement\n\non jump.double {\n  player.fly()\n}"
+                : first.contains("say gg") ? "module \"Say GG\" in Misc\n\non chat.received {\n"
+                + "  if not contains(event.message, \"you won\"): stop\n  chat.send(\"gg\")\n}"
+                : first.contains("player comes near") ? "module \"Player Alert\" in Misc\n\non player.near(16) {\n"
+                + "  toast(\"A player is near\")\n}"
                 : "module \"Auto Apple\" in Player\n\nsetting below = slider(6, 1, 19)\n\non health.changed {\n"
                 + "  if player.health >= below: stop\n  if screen.open: stop\n  inventory.eat(\"golden_apple\")\n}";
+        if (fault == Fault.CHECK) {
+            // Two problems, then one that stays: the item without its quotes.
+            script = script.replace("\"golden_apple\"", "golden_apple");
+            if (call.turns().size() == 1) {
+                script = script.replace("screen.open", "screen.opens");
+            }
+        }
         String text = "```jello\n" + script + "\n```";
+        int end = fault == Fault.SLOW ? text.length() * 2 / 3 : text.length();
         if (call.onText() != null) {
-            for (int at = 12; at < text.length(); at += 12) {
+            for (int at = 12; at < end; at += 12) {
                 call.onText().accept(text.substring(0, at));
             }
-            call.onText().accept(text);
+            if (fault != Fault.SLOW) {
+                call.onText().accept(text);
+            }
+        }
+        if (fault == Fault.SLOW) {
+            throw TellFailure.timeout(this.serviceName());
         }
         return new ModelReply("end_turn", List.of(), text, usage, model);
     }

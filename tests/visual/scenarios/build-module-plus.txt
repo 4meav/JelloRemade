@@ -1,0 +1,89 @@
+# The Click GUI's "+" (beta 5, board mb03): grey at rest, Jello blue with the line under it on hover, on every category
+# but Gui; a press and drag on it leaves the panel where it is; a click opens Build a module for that category, and the
+# module it builds lands there. Tell Jello's canned model (no network, no real key). Both modes; "tree" logs the boxes.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-plus.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build fault none
+tell build new
+open clickgui
+run 1500
+capture plus_jello_rest
+log tree rest
+tree
+point buildPlusMovement
+run 600
+capture plus_jello_hover
+# Press on the "+", move away with the button held, let go: nothing opens and nothing moves.
+ui6 down
+run 200
+mouse 1400 800
+run 600
+capture plus_jello_dragged
+ui6 up
+run 400
+log tree dragged
+tree
+# The same drag on the title moves the panel, so the check above means something.
+point Movement | 0.3 0.09
+run 100
+ui6 down
+run 200
+mouse 1400 800
+run 600
+ui6 up
+run 400
+log tree title dragged
+tree
+point buildPlusCombat
+run 400
+click right
+run 400
+capture plus_jello_right_click
+click
+run 900
+capture plus_jello_opened
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 26000
+tell build script
+run 900
+capture plus_jello_script
+tell build done
+run 900
+# Esc leaves the text box, then closes the screen: back to the Click GUI.
+ui6 key 41
+run 100
+ui6 key 41
+run 1500
+log tree back
+tree
+capture plus_jello_back
+ui6 style 5
+run 300
+point buildPlusMovement
+run 600
+capture plus_jello_hover_j5
+ui6 style 6
+mode legit
+mouse 0 0
+tell fake
+tell build new
+open clickgui
+run 1500
+capture plus_legit_rest
+log tree legit
+tree
+point buildPlusCombat
+run 600
+capture plus_legit_hover
+click
+run 900
+capture plus_legit_opened
+quit

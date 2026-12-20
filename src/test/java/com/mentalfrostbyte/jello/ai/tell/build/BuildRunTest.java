@@ -178,7 +178,7 @@ class BuildRunTest {
         run.script("x".repeat(62), 1);
         run.done(BuildRun.Step.WRITE, "");
         run.start(BuildRun.Step.CHECK, "");
-        ModuleEngine.Check bad = new ModuleEngine.Check(List.of(new ModuleEngine.Problem(1, "no")), null, -1, null);
+        ModuleEngine.Check bad = new ModuleEngine.Check(List.of(new ModuleEngine.Problem(1, "no")), null, null);
         run.checked(bad, 1);
         List<BuildRun.Timed> events = run.events();
         long[] shown = StepPacer.schedule(events);
@@ -193,5 +193,25 @@ class BuildRunTest {
         assertEquals(bad, after.check);
         assertEquals(after.checkAt, after.firstCheckAt);
         assertTrue(after.active(BuildRun.Step.CHECK));
+    }
+
+    @Test
+    void theViewCountsWhatWasWrongWithEachTry() {
+        BuildRun run = this.run();
+        through(run, BuildRun.Step.WRITE);
+        run.script("one", 1);
+        run.done(BuildRun.Step.WRITE, "");
+        run.start(BuildRun.Step.CHECK, "");
+        ModuleEngine.Problem p = new ModuleEngine.Problem(1, "no");
+        run.checked(new ModuleEngine.Check(List.of(p, p), null, null), 1);
+        run.script("two", 2);
+        run.checked(new ModuleEngine.Check(List.of(p), null, null), 2);
+        run.script("three", 3);
+        run.checked(new ModuleEngine.Check(List.of(p), null, null), 3);
+        run.fail(BuildRun.Step.CHECK, BuildRun.Status.FAILED, "", BuildRun.Outcome.CHECK_FAILED, null);
+        List<BuildRun.Timed> events = run.events();
+        BuildView end = BuildView.at(events, StepPacer.schedule(events), Long.MAX_VALUE - 1);
+        assertEquals(List.of(2, 1, 1), end.tries);
+        assertTrue(end.failed());
     }
 }
