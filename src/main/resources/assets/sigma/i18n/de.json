@@ -1775,7 +1775,7 @@
   "ai.toast.within": "Im Umkreis von {0} Blöcken",
   "ai.trip.aroundMob": "Umgeht eine Kreatur",
   "ai.trip.arrive": "Ankunft in {0}",
-  "ai.trip.boat": "Fährt mit dem Boot",
+  "ai.trip.boat": "Fährt im Boot",
   "ai.trip.cantBreak": "Ein Block lässt sich nicht abbauen",
   "ai.trip.comesBack": "Ein Block kommt immer wieder",
   "ai.trip.cruise": "Y {0}, {1} über dem höchsten Boden",

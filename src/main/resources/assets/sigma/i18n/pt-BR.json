@@ -1775,7 +1775,7 @@
   "ai.toast.within": "A até {0} blocos",
   "ai.trip.aroundMob": "Desviando de uma criatura",
   "ai.trip.arrive": "chegada em {0}",
-  "ai.trip.boat": "Atravessando de bote",
+  "ai.trip.boat": "Indo de bote",
   "ai.trip.cantBreak": "Um bloco não quebra",
   "ai.trip.comesBack": "Um bloco sempre volta",
   "ai.trip.cruise": "Y {0}, {1} acima do terreno mais alto",

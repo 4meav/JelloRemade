@@ -1775,7 +1775,7 @@
   "ai.toast.within": "{0} ブロック以内",
   "ai.trip.aroundMob": "Mobを避けて迂回中",
   "ai.trip.arrive": "{0} 後に到着",
-  "ai.trip.boat": "ボートで渡っています",
+  "ai.trip.boat": "ボートで移動中",
   "ai.trip.cantBreak": "壊せないブロックがあります",
   "ai.trip.comesBack": "同じブロックが何度も戻ります",
   "ai.trip.cruise": "Y {0}、最も高い地面の {1} 上",
