@@ -14,7 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * W1's own settings file, {@code sigma5/pathing.json}: first-run marker and goto behaviour toggles.
+ * W1's own settings file, {@code jello/pathing.json}: first-run marker and goto behaviour toggles.
  * Unknown keys are kept on rewrite.
  */
 public final class PathingConfig {

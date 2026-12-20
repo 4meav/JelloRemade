@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 /**
  * Sigma's first-run Baritone defaults (MIGRATION_PLAN §8 item 6, research 07 §D.2 (6)).
  * <p>
- * Applied once per Baritone version (marker in {@code sigma5/pathing.json}), and only to settings the user has not
+ * Applied once per Baritone version (marker in {@code jello/pathing.json}), and only to settings the user has not
  * modified. {@code chatControl=false} is the one that matters: cabaletta defaults it to true, which makes ordinary
  * chat like "goto 1 2" run as a command. Everything else in the table keeps Baritone's default and is listed so
  * "Reset to Sigma defaults" restores it.

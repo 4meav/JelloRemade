@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-/** Jello AI's settings file, {@code sigma5/ai/settings.json}. Missing or bad values keep their defaults. */
+/** Jello AI's settings file, {@code jello/ai/settings.json}. Missing or bad values keep their defaults. */
 public final class AiSettingsFile {
     private static final Logger LOGGER = LogManager.getLogger("Jello AI");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

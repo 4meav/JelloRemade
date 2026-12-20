@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Saved HUD placements, keyed by {@link SigmaHudElement#id()}, in {@code sigma5/hud.json}. An element with no entry
+ * Saved HUD placements, keyed by {@link SigmaHudElement#id()}, in {@code jello/hud.json}. An element with no entry
  * uses its defaults; for the ported Sigma modules that means the exact 1.16 position and stacking. An entry may also
  * carry an element's text (the Text element's format), kept when the placement is reset.
  * M6-internal (not part of C8).

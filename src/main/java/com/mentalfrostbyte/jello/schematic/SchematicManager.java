@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.schematic.render.PlacementPreview;
@@ -80,7 +81,7 @@ public final class SchematicManager {
 
     private SchematicManager(Path gameDir) {
         this.schematicsDir = gameDir.resolve("schematics");
-        this.store = new PlacementStore(gameDir.resolve("sigma5").resolve("schematics").resolve("placements.json"));
+        this.store = new PlacementStore(JelloFolder.dir().resolve("schematics").resolve("placements.json"));
     }
 
     public static SchematicManager get() {

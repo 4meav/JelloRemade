@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>Shulker boxes: the 9x3 grid with counts in a Jello panel tinted by the box colour, in every item tooltip
  *       (inventory, containers, creative tabs) and above the hotbar while the held-item name shows.</li>
  *   <li>Ender chest: the contents last seen in this server's or world's ender chest
- *       ({@code sigma5/echest/<key>.json}) with how long ago that was.</li>
+ *       ({@code jello/echest/<key>.json}) with how long ago that was.</li>
  *   <li>Maps: the map image in the tooltip.</li>
  *   <li>Peek: middle-click a shulker in an inventory (or {@code .peek}) for a read-only Jello screen.</li>
  *   <li>Container memory: holding the memory key while looking at a container opened this session shows its

@@ -116,7 +116,6 @@ public final class AiWorld {
         boolean night;
         boolean mining;
         final double[] pt = new double[5];
-        final double[] pt2 = new double[5];
         final double[] ax = new double[6];
         final double[] az = new double[6];
     }
@@ -786,17 +785,6 @@ public final class AiWorld {
         if (set.showPath() && !AiWords.isMining(spec)) {
             // the signs nearest you first, so they keep their place and further ones stand taller
             List<Sign> signs = new ArrayList<>();
-            if (!ribbon) {
-                AiRoute.Move turn = AiWaymarks.nextTurn(route, index);
-                if (turn != null) {
-                    double to = route.along(turn.node()) - me;
-                    if (to > AiWaymarks.PAINT && to < 160.0) {
-                        signs.add(new Sign(turn.node(), to, legit ? 0xFF55595F : AiRoute.ACCENT, turn.icon(), AiWords.distance(to),
-                                turn.words().toLowerCase(Locale.ROOT)));
-                    }
-                }
-            }
-
             if (!legit) {
                 int shown = 0;
                 for (AiRoute.Move m : route.moves) {
@@ -842,7 +830,7 @@ public final class AiWorld {
     }
 
     /**
-     * Before Go: Waymarks numbers every turn and job (the same numbers as on the Go to map) and the goal; Ribbon labels
+     * Before Go: Waymarks numbers every job (the same numbers as on the Go to map) and the goal; Ribbon labels
      * its jobs with leader lines and marks the plan's time along the way.
      */
     private static void previewLabels(Ui6Canvas c, Projector p, RouteView view, @Nullable JobSpec spec, AiSettings set, boolean ribbon,
@@ -871,8 +859,7 @@ public final class AiWorld {
             }
 
             if (!ribbon) {
-                String title = m.number() + " · " + (m.kind().job() ? m.name() : m.words());
-                signAt(c, p, route, m.node(), to, m.color(), m.icon(), title, m.kind().job() ? m.sizeWords() : "", taken);
+                signAt(c, p, route, m.node(), to, m.color(), m.icon(), m.number() + " · " + m.name(), m.sizeWords(), taken);
             } else if (m.kind().work()) {
                 float[] at = p.at(route.x[m.node()], route.y[m.node()] + 0.5, route.z[m.node()]);
                 if (at != null) {

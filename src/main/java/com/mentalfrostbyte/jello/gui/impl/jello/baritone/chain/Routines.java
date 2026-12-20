@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -21,9 +21,9 @@ import java.util.Locale;
 
 /**
  * Saved chains ("routines"), their triggers and whether each is armed, and whether the chain builder's coach marks
- * were seen, in {@code sigma5/routines.json}.
+ * were seen, in {@code jello/routines.json}.
  * Lane W2's own file, so it never races the client's config writer. Under the W2 harness it is
- * {@code sigma5/w2dev-routines.json}, deleted when the harness quits.
+ * {@code jello/w2dev-routines.json}, deleted when the harness quits.
  */
 public final class Routines {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -62,7 +62,7 @@ public final class Routines {
     public static Path file() {
         // TODO(release-remove): the W2 harness keeps its routines apart and deletes them on quit.
         String name = System.getenv("SIGMA_W2_TEST") != null ? "w2dev-routines.json" : "routines.json";
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve(name);
+        return JelloFolder.dir().resolve(name);
     }
 
     /** Steps joined into a sentence with their connectors. */

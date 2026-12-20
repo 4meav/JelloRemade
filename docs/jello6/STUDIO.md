@@ -52,7 +52,7 @@ Everything is under `<game dir>/jello/studio/`:
 | `media.json` | index for the launcher |
 | `open.json` | the launcher's request |
 
-Recordings made by the old recorder stay in `sigma5/replays` and show in the library.
+Recordings made by the old recorder stay in `jello/replays` and show in the library.
 
 ## The launcher's Media tab (agreed with launcher-j6)
 

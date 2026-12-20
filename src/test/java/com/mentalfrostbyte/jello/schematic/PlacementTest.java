@@ -168,7 +168,7 @@ class PlacementTest {
 
     @Test
     void storeRoundTrip(@TempDir Path dir) {
-        Path file = dir.resolve("sigma5").resolve("schematics").resolve("placements.json");
+        Path file = dir.resolve("jello").resolve("schematics").resolve("placements.json");
         PlacementStore store = new PlacementStore(file);
         Placement a = new Placement(UUID.randomUUID(), "houses/tower.litematic", "server:play.example.net|minecraft:overworld", ORIGIN);
         a.setRotation(Rotation.COUNTERCLOCKWISE_90);

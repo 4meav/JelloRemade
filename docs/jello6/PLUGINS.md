@@ -160,7 +160,7 @@ that failed while loading gets its next try at the next start (Jello asks to clo
 
 ## On/off, Jello Legit and safe mode
 
-- **On/off:** saved per plugin in `sigma5/config.json` under `"plugins"` → `"<id>"` → `"enabled"`. A new plugin is on;
+- **On/off:** saved per plugin in `jello/config.json` under `"plugins"` → `"<id>"` → `"enabled"`. A new plugin is on;
   the first start that finds it says so once ("New plugin is on: <name>"), and writes its entry.
 - **Jello Legit:** only plugins with `"legitSafe": true` that the user allowed (`"legit": true` in the same place;
   off by default) run. In Legit the Plugins page lists them under "Legit-safe · you choose", and its switch allows one.
@@ -177,7 +177,7 @@ The config format above is what the Jello launcher reads and writes; keep it sta
 The launcher shows and changes plugins without running Jello code. Besides the config above it uses three things;
 keep their shapes stable.
 
-- **`sigma5/plugins-state.json`**, written by Jello after it finds the plugins and whenever one starts, stops or fails
+- **`jello/plugins-state.json`**, written by Jello after it finds the plugins and whenever one starts, stops or fails
   (temp file and rename, only when something changed). It is not rewritten when the game closes, so afterwards it says
   how the last session left each plugin.
 

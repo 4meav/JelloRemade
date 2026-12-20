@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * </ul>
  * Replaces upstream's HTML scraping of YouTube/Google ({@code ThumbnailUtil}) and the youtube-dl wrapper library.
  * <p>
- * <b>Which yt-dlp runs</b> ({@link #launcher()}): the one {@link YtDlpInstaller} downloaded ({@code sigma5/music},
+ * <b>Which yt-dlp runs</b> ({@link #launcher()}): the one {@link YtDlpInstaller} downloaded ({@code jello/music},
  * the onedir build first), else the first on {@code PATH}. A {@code .bat}/{@code .cmd} shim (pyenv-win's, for
  * instance) is never run when it can be avoided: it costs 2 to 16 s per call in cmd.exe and pyenv before yt-dlp
  * starts. pyenv-win shims are resolved to the selected version's {@code python.exe -m yt_dlp}.
@@ -141,7 +141,7 @@ public final class YtDlp {
         return findOnPath(System.getenv("PATH"), System.getenv("PATHEXT"), isWindows());
     }
 
-    /** Where the in-game download puts the single-file yt-dlp: {@code sigma5/music/yt-dlp} ({@code .exe} on Windows). */
+    /** Where the in-game download puts the single-file yt-dlp: {@code jello/music/yt-dlp} ({@code .exe} on Windows). */
     public static Path managedExecutable() {
         return musicDir().resolve(isWindows() ? "yt-dlp.exe" : "yt-dlp").toAbsolutePath();
     }
@@ -567,7 +567,7 @@ public final class YtDlp {
         return new Result(process.exitValue(), stdout.text(), stderr.text());
     }
 
-    /** yt-dlp runs in {@code sigma5/music}, so {@code python -m} never picks up modules from the game directory. */
+    /** yt-dlp runs in {@code jello/music}, so {@code python -m} never picks up modules from the game directory. */
     private static File musicDirForProcess() {
         try {
             Path dir = musicDir();

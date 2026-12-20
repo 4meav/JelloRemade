@@ -73,7 +73,7 @@ public interface WaypointStore {
 
 	/**
 	 * Reads an old Sigma {@code waypoints.json} ({@code {"waypoints": [{"name", "color", "x", "z"}]}}, written per world
-	 * to {@code jello/maps/<local/<world> | server/<ip>>/waypoints.json}; the plan's "sigma5/waypoints.json" is wrong)
+	 * to {@code jello/maps/<local/<world> | server/<ip>>/waypoints.json})
 	 * as new MANUAL waypoints in {@code dim}, {@code yKnown = false}, Y = {@link #LEGACY_Y}. Nameless entries become
 	 * "Waypoint". Returns them without adding: the caller decides and skips duplicates.
 	 */

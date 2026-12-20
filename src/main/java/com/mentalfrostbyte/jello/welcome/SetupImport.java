@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.welcome;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -33,13 +34,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * A Jello 5.1 setup left in another game folder. The old client kept {@code sigma5/} in the folder it ran in, usually
- * {@code .minecraft}; Jello Remade keeps the same folder, but the launcher gives every profile a game folder of its own, so
- * a fresh profile does not see it.
+ * An older Jello setup left in another game folder, under either of the folder's names ({@link JelloFolder#in}). Jello
+ * 5.1 kept it in the folder it ran in, usually {@code .minecraft}; the launcher gives every profile a game folder of its
+ * own, so a fresh profile does not see it.
  *
- * <p>Only the files named here are read: {@code sigma5/config.json} (modules, binds, friends, profile name),
- * {@code sigma5/profiles/*.profile}, {@code sigma5/hud.json} and {@code jello/maps/<world>/waypoints.json}. Account files
- * are never opened, and nothing in the old folder is written.
+ * <p>Only the files named here are read: {@code config.json} (modules, binds, friends, profile name),
+ * {@code profiles/*.profile}, {@code hud.json} and {@code jello/maps/<world>/waypoints.json}. Account files are never
+ * opened, and nothing in the old folder is written.
  */
 final class SetupImport {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -161,7 +162,7 @@ final class SetupImport {
     }
 
     static @Nullable Found scan(Path root) {
-        Path dir = root.resolve("sigma5");
+        Path dir = JelloFolder.in(root);
         Path configFile = dir.resolve("config.json");
         JsonObject config = read(configFile);
         if (config == null) {
@@ -215,7 +216,7 @@ final class SetupImport {
     static Set<Item> apply(Found found, Set<Item> chosen) {
         Set<Item> done = EnumSet.noneOf(Item.class);
         Client client = Client.getInstance();
-        Path from = found.root().resolve("sigma5");
+        Path from = JelloFolder.in(found.root());
         Path to = client.file.toPath();
         JsonObject old = read(from.resolve("config.json"));
         if (old == null || client.moduleManager == null) {
@@ -283,8 +284,8 @@ final class SetupImport {
         }
 
         if (chosen.contains(Item.WAYPOINTS)) {
-            Path maps = found.root().resolve("jello").resolve("maps");
-            Path target = FabricLoader.getInstance().getGameDir().resolve("jello").resolve("maps");
+            Path maps = found.root().resolve(JelloFolder.NAME).resolve("maps");
+            Path target = JelloFolder.home().resolve("maps");
             boolean all = true;
             for (Path file : waypointFiles(found.root())) {
                 Path copy = target.resolve(maps.relativize(file));
@@ -311,7 +312,7 @@ final class SetupImport {
     /** {@code jello/maps/<local or server>/<world>/waypoints.json}, the old client's waypoint files. */
     private static List<Path> waypointFiles(Path root) {
         List<Path> found = new ArrayList<>();
-        Path maps = root.resolve("jello").resolve("maps");
+        Path maps = root.resolve(JelloFolder.NAME).resolve("maps");
         if (!Files.isDirectory(maps)) {
             return found;
         }

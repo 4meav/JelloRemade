@@ -25,7 +25,7 @@ class PluginLauncherContractTest {
 
     @Test
     void stateFileHasTheLauncherShape() throws IOException {
-        Path file = dir.resolve("sigma5").resolve(PluginStateFile.FILE_NAME);
+        Path file = dir.resolve("jello").resolve(PluginStateFile.FILE_NAME);
         PluginStateFile.write(file, PluginStateFile.toJson(JelloPluginApi.VERSION, List.of(
                 new PluginStateFile.Entry("a", PluginStateFile.stateName(LoadedPlugin.State.RUNNING, true), null),
                 new PluginStateFile.Entry("b", PluginStateFile.stateName(LoadedPlugin.State.SAFE_MODE, false), null),

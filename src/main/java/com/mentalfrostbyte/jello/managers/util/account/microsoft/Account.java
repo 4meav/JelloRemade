@@ -25,7 +25,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * An entry of {@code sigma5/alts.json}. Old files load: {@code token} is Base64 (not encryption), {@code skin} is a
+ * An entry of {@code jello/alts.json}. Old files load: {@code token} is Base64 (not encryption), {@code skin} is a
  * Base64 PNG.
  * <p>Three kinds of alt:
  * <ul>

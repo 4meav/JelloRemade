@@ -1,0 +1,47 @@
+# Script modules on a server whose rules ban automation, in Jello mode: Auto Apple goes off and locks in the ClickGUI, with
+# the note, and comes back on after leaving. "rules <address>" acts as if the player joined it, with no connection.
+# Run: BEFORE=auto_apple bash tests/visual/b5-script-run.sh tests/visual/scenarios/b5-script-lock.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+sleep-real 12000
+enable Auto Apple
+sleep-real 1000
+rules mc.hypixel.net
+sleep-real 500
+run 1500
+frames 4
+capture lock_1_joined
+run 6000
+open clickgui
+run 2500
+mouse 320 556
+run 1200
+frames 4
+capture lock_2_note
+# Switched off by the player there: the note no longer says it comes back on.
+disable Auto Apple
+run 1200
+frames 4
+capture lock_3_note_was_off
+open none
+mouse 0 0
+run 800
+rules off
+run 500
+enable Auto Apple
+sleep-real 500
+rules mc.hypixel.net
+sleep-real 500
+run 6000
+rules off
+sleep-real 500
+open clickgui
+run 2500
+frames 4
+capture lock_4_left_back_on
+quit

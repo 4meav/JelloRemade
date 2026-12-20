@@ -1,6 +1,6 @@
 //! Mods: the switches for what is built into Jello, the profile's Jello plugins and its other jars (`mock/LMods.dc.html`,
 //! plugin boards L1, L2, L5, L6). Built-in switches are stored per profile (`ProfileStore::set_builtin_mod`). A plugin's
-//! switch is Jello's own on/off in the profile's `sigma5/config.json` (`jello_core::plugins`); in a Jello Legit profile it
+//! switch is Jello's own on/off in the profile's `jello/config.json` (`jello_core::plugins`); in a Jello Legit profile it
 //! means "allowed in Legit". Other jars switch by renaming to or from `.jar.disabled` (`ModList::set_user_enabled`).
 //! While the game has the files open, every switch still works and waits (`PendingChanges`) until it closes.
 use crate::icons::Icons;
@@ -40,7 +40,7 @@ pub struct ModsState {
     picking: Option<Receiver<Option<PathBuf>>>,
     /// Last thing that happened (text, is an error).
     status: Option<(String, bool)>,
-    /// The profile's `sigma5/config.json`, plugins part.
+    /// The profile's `jello/config.json`, plugins part.
     config: ConfigRead,
     /// What Jello said about its last run.
     state: Option<StateFile>,
@@ -118,7 +118,7 @@ fn refresh(l: &mut Launcher) {
         }
     }
     l.mods_ui.installed = updater::client_files(&l.paths.mods_dir_for(&p)).iter().map(|n| n.to_ascii_lowercase()).collect();
-    let dir = l.paths.profile_dir(&p.id);
+    let dir = l.paths.jello_dir_for(&p);
     l.mods_ui.config = plugins::read_config(&dir);
     l.mods_ui.state = plugins::read_state(&dir);
 }
@@ -622,7 +622,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     Err(e) => Some((t!("mods.error.save", error = e.to_string()), true)),
                     Ok(()) => l.plugin_changes.apply(&l.paths, &profile, hold).as_ref().and_then(write_note),
                 };
-                l.mods_ui.config = plugins::read_config(&l.paths.profile_dir(&profile.id));
+                l.mods_ui.config = plugins::read_config(&l.paths.jello_dir_for(&profile));
             }
             Act::File(file, load, on_disk) => {
                 l.mods_ui.status = if hold.files {

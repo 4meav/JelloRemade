@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayFile;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayRecorder;
 import com.mentalfrostbyte.jello.studio.StudioPaths;
@@ -98,7 +99,7 @@ public final class Library {
 				if (Files.isRegularFile(metaFile())) {
 					JsonObject root = JsonParser.parseString(Files.readString(metaFile(), StandardCharsets.UTF_8)).getAsJsonObject();
 					for (var e : root.entrySet()) {
-						meta.put(e.getKey(), GSON.fromJson(e.getValue(), Meta.class));
+						meta.put(current(e.getKey()), GSON.fromJson(e.getValue(), Meta.class));
 					}
 				}
 			} catch (IOException | RuntimeException ignored) {
@@ -211,6 +212,12 @@ public final class Library {
 	public static Path resolve(String id) {
 		Path p = Path.of(id);
 		return p.isAbsolute() ? p : StudioPaths.root().resolve(p).normalize();
+	}
+
+	/** An id saved while Jello's folder had its old name: the old recorder's files are in {@code jello/replays} now. */
+	public static String current(String id) {
+		String old = "../../" + JelloFolder.OLD_NAME + "/";
+		return id.startsWith(old) && JelloFolder.dir().equals(JelloFolder.home()) ? "../" + id.substring(old.length()) : id;
 	}
 
 	public static Path posterFor(String id) {

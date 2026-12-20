@@ -35,6 +35,16 @@ import java.util.Map;
 
 /** The flat map: terrain, layers, pins, players, the route and the map's own controls. */
 final class MapPane {
+    /** What a right-click on a spot offers. Every one has "Add waypoint". */
+    enum SpotMenu {
+        /** Jello AI's menu with its Go to panel where it can take it, else the Atlas's own. */
+        GO,
+        /** The Route board: the stop first, and the board stays. */
+        ROUTE,
+        /** A board picking an area: only what leaves the area as it is. */
+        KEEP
+    }
+
     /** What a board wants drawn on the map. */
     static final class Options {
         boolean pins = true;
@@ -52,8 +62,7 @@ final class MapPane {
         @Nullable String coordsTail;
         /** Told where the right-click menu opens. */
         java.util.function.@Nullable Consumer<BlockPos> menuOpened;
-        /** Replaces the right-click menu. */
-        java.util.function.@Nullable Consumer<BlockPos> rightClick;
+        SpotMenu menu = SpotMenu.GO;
     }
 
     private record Shown(AtlasRaster.Request request, long since) {
@@ -72,6 +81,7 @@ final class MapPane {
     private float h;
     private Shown current;
     private Shown previous;
+    private Options options = new Options();
     private float dragX;
     private float dragY;
     private boolean dragMoved;
@@ -114,6 +124,7 @@ final class MapPane {
         this.y = y;
         this.w = w;
         this.h = h;
+        this.options = options;
         AtlasSettings settings = this.screen.atlas.settings();
         this.terrain(p, settings);
         float shade = h * 0.38F;
@@ -246,35 +257,44 @@ final class MapPane {
                 }
             }
         }).rightClick((px, py) -> {
-            if (options.rightClick != null) {
-                options.rightClick.accept(this.blockAt(px, py));
-            } else {
-                if (options.menuOpened != null) {
-                    options.menuOpened.accept(this.blockAt(px, py));
-                }
-                this.contextMenu(px, py);
+            if (options.menuOpened != null) {
+                options.menuOpened.accept(this.blockAt(px, py));
             }
+            this.contextMenu(px, py);
         }).scroll(amount -> this.screen.camera.zoomAt(Math.pow(1.2, amount),
                 this.screen.hits.mouseX() - this.x - this.w / 2, this.screen.hits.mouseY() - this.y - this.h / 2));
     }
 
-    private void contextMenu(float px, float py) {
-        if (AiAtlas.menu(this.screen, this, px, py)) { // B5-AI: Jello AI's menu and Go to panel
+    /** The right-click menu for the spot under {@code (px, py)}, as the board drawn last wants it. */
+    void contextMenu(float px, float py) {
+        SpotMenu menu = this.options.menu;
+        if (menu == SpotMenu.GO && AiAtlas.menu(this.screen, this, px, py)) { // B5-AI: Jello AI's menu and Go to panel
             return;
         }
-        BlockPos pos = this.blockAt(px, py);
+        this.spotMenu(this.blockAt(px, py), px, py, menu);
+    }
+
+    /** The Atlas's own menu for {@code pos}, opened at {@code (px, py)}. */
+    void spotMenu(BlockPos pos, float px, float py, SpotMenu menu) {
         List<AtlasScreen.Item> items = new ArrayList<>();
-        if (AtlasParty.active()) {
+        if (menu == SpotMenu.GO && AtlasParty.active()) {
             items.add(new AtlasScreen.Item("ping", JelloText.t("atlas.menu.pingHere", "Ping here"), JelloText.t("atlas.menu.party", "Party"), true, () -> this.screen.ping(pos, this.screen.dim)));
         }
-        items.add(new AtlasScreen.Item("play", JelloText.t("atlas.menu.goHere", "Go here"), () -> this.goTo(pos)));
-        items.add(new AtlasScreen.Item("plus", JelloText.t("atlas.menu.addWaypoint", "Add waypoint"), () -> this.screen.addWaypoint(pos, this.screen.dim)));
-        items.add(new AtlasScreen.Item("route", this.screen.atlas.route().isEmpty() ? JelloText.t("atlas.menu.routeHere", "Route here")
+        AtlasScreen.Item stop = new AtlasScreen.Item("route", this.screen.atlas.route().isEmpty() ? JelloText.t("atlas.menu.routeHere", "Route here")
                         : JelloText.t("atlas.menu.addStopHere", "Add stop here"),
                 () -> this.screen.addStop(new RouteSession.Stop(
                         JelloText.t("atlas.map.stopN", "Stop {0}", Math.max(1, this.screen.atlas.route().stops().size())),
-                        this.screen.dim, pos, Style.accent()))));
-        if (AtlasParty.active()) {
+                        this.screen.dim, pos, Style.accent())));
+        if (menu == SpotMenu.ROUTE) {
+            items.add(stop);
+        } else if (menu == SpotMenu.GO) {
+            items.add(new AtlasScreen.Item("play", JelloText.t("atlas.menu.goHere", "Go here"), () -> this.goTo(pos)));
+        }
+        items.add(new AtlasScreen.Item("plus", JelloText.t("atlas.menu.addWaypoint", "Add waypoint"), () -> this.screen.addWaypoint(pos, this.screen.dim)));
+        if (menu == SpotMenu.GO) {
+            items.add(stop);
+        }
+        if (menu == SpotMenu.GO && AtlasParty.active()) {
             items.add(new AtlasScreen.Item("share", JelloText.t("atlas.menu.shareWithParty", "Share with party"), () -> {
                 Waypoint waypoint = Waypoint.create(JelloText.t("atlas.map.sharedSpot", "Shared spot"), pos, this.screen.dim, Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL);
                 this.screen.share(waypoint);

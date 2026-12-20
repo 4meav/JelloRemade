@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * One server's or singleplayer world's stats file ({@code sigma5/stats/<key>.json}): all time, today, and a short
+ * One server's or singleplayer world's stats file ({@code jello/stats/<key>.json}): all time, today, and a short
  * per-day history (play time, blocks mined, metres) for the sparklines.
  */
 public final class ServerStats {
