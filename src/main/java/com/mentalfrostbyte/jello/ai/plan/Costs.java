@@ -26,6 +26,12 @@ public final class Costs {
     public static final double AIR_TICKS = 200;
     /** A step under water more than half a bar of swimming from air: on a stretch longer than one bar. */
     public static final double NO_AIR = 40.0;
+    /** Rowing a boat over open water: 8 blocks a second, and a little for steering. */
+    public static final double BOAT = 2.7;
+    /** Putting a boat on the water, getting in, and up to speed. */
+    public static final double BOAT_IN = 55.0;
+    /** Getting out, breaking the boat and picking it up. */
+    public static final double BOAT_OUT = 60.0;
     /** Extra for a jump up one block. */
     public static final double JUMP = 2.5;
     /** Extra for opening a door or gate. */

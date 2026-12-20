@@ -18,7 +18,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -55,7 +57,9 @@ public final class Executor {
     }
 
     public enum Problem {
-        NONE, NO_PROGRESS, CANT_ACT, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA, WATER
+        NONE, NO_PROGRESS, CANT_ACT, COMES_BACK, OBSTRUCTED, NO_BLOCKS, CHANGED, OFF_PATH, LAVA, WATER,
+        /** The crossing by boat didn't work out: swim. */
+        BOAT
     }
 
     /** Ticks a hand may aim at its block without the crosshair reaching it. */
@@ -85,6 +89,13 @@ public final class Executor {
     private Verdict verdict = Verdict.NONE;
     /** Blocks this executor broke since {@link #takeBroken()} was last called. */
     private final LongArrayList broken = new LongArrayList();
+    private final SameBlock breaks = new SameBlock();
+    private int clock;
+    /** Crossing by boat, getting out of one or picking it up; null when walking. */
+    private @Nullable BoatRide ride;
+    /** The boat this executor put on the water: the only one it breaks and takes along. */
+    private @Nullable AbstractBoat ownBoat;
+    private boolean pickUp;
 
     /** Starts walking {@code steps}; whatever ran before stops. */
     public void start(List<PathStep> steps, ExecOptions options) {
@@ -95,12 +106,14 @@ public final class Executor {
         this.turner.setMode(options.turning());
         this.problem = Problem.NONE;
         this.verdict = Verdict.NONE;
+        this.pickUp = true;
     }
 
     /** Ends the run and lets go of every key. */
     public void stop() {
         this.pause();
         this.runner = null;
+        this.ride = null;
     }
 
     /** Lets go of every key and the block being broken; {@link #tick()} carries on where it was. */
@@ -121,6 +134,7 @@ public final class Executor {
         if (run == null) {
             return State.IDLE;
         }
+        this.clock++;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
@@ -140,6 +154,10 @@ public final class Executor {
             return State.WAITING;
         }
         this.live.level(level);
+        State boat = this.boat(mc, player, level, run);
+        if (boat != null) {
+            return boat;
+        }
         NavReader planned = new NavReader(McNavWorld.get().world(this.options.legit()));
         Body body = body(player);
         PathRunner.State state = run.tick(body, this.live, planned::entry, this.intent);
@@ -170,6 +188,83 @@ public final class Executor {
         return State.RUNNING;
     }
 
+    /**
+     * Crosses water by boat where the path says so; where it doesn't, gets out of a boat and picks up the one it left.
+     * Null to walk on.
+     */
+    private @Nullable State boat(Minecraft mc, LocalPlayer player, ClientLevel level, PathRunner run) {
+        if (this.ride == null) {
+            PathStep now = run.current();
+            if (now == null) {
+                return null;
+            }
+            int from = run.index();
+            int to = from;
+            while (to < run.size() && run.steps().get(to).kind() == MoveKind.BOAT) {
+                to++;
+            }
+            if (to == from && BoatRide.boat(player) == null && !(this.pickUp && this.hasBoat())) {
+                return null;
+            }
+            this.pause();
+            this.ride = new BoatRide(this, run.steps(), from, to, this.options.legit(), player);
+        }
+        BoatRide.State state = this.ride.tick(mc, player, level);
+        int at = this.ride.at();
+        run.skipTo(at);
+        if (state == BoatRide.State.RUNNING) {
+            return State.RUNNING;
+        }
+        this.ride = null;
+        this.input.release();
+        if (state == BoatRide.State.FAILED) {
+            return this.fail(State.STUCK, Problem.BOAT, run.steps().get(Math.min(at, run.size() - 1)).to());
+        }
+        return run.current() == null ? State.DONE : State.RUNNING;
+    }
+
+    /** On the way over water by boat, getting in and out included. */
+    public boolean boating() {
+        return this.ride != null && this.ride.crossing();
+    }
+
+    /** This run doesn't stop to pick its boat up (getting away from a mob). */
+    public void leaveBoat() {
+        this.pickUp = false;
+    }
+
+    /** {@code player} steers a boat. */
+    public static boolean inBoat(LocalPlayer player) {
+        return BoatRide.boat(player) != null;
+    }
+
+    /** A boat it put on the water is still there, empty and close by. */
+    public boolean hasBoat() {
+        AbstractBoat boat = this.ownBoat();
+        LocalPlayer player = Minecraft.getInstance().player;
+        return boat != null && player != null && boat.getPassengers().isEmpty() && boat.distanceTo(player) < BoatRide.NEAR;
+    }
+
+    /** The boat this executor put on the water, while it is there. */
+    @Nullable AbstractBoat ownBoat() {
+        if (this.ownBoat != null && (this.ownBoat.isRemoved() || this.ownBoat.level() != Minecraft.getInstance().level)) {
+            this.ownBoat = null;
+        }
+        return this.ownBoat;
+    }
+
+    void ownBoat(@Nullable AbstractBoat boat) {
+        this.ownBoat = boat;
+    }
+
+    McProbe live() {
+        return this.live;
+    }
+
+    Turner turner() {
+        return this.turner;
+    }
+
     /** Carries out the intent's hand action. Null to go on moving, or a state to stop or wait with. */
     private @Nullable State hands(Minecraft mc, LocalPlayer player, ClientLevel level, Body body) {
         if (this.intent.act == Intent.Act.BREAK) {
@@ -185,6 +280,12 @@ public final class Executor {
             return null;
         }
         long pos = this.intent.actPos;
+        if (this.intent.act == Intent.Act.BREAK && this.breaks.tooOften(pos, this.clock)
+                && !(level.getBlockState(new BlockPos(Pos.x(pos), Pos.y(pos), Pos.z(pos))).getBlock() instanceof Fallable)) {
+            // Gravel and sand slide in again and again: that is the rest of the pile, not the same block.
+            this.pause();
+            return this.fail(State.STUCK, Problem.COMES_BACK, pos);
+        }
         if (!this.hasTarget || this.target != pos) {
             this.noteBroken();
             this.stopBreaking();
@@ -217,6 +318,12 @@ public final class Executor {
                     }
                     swing(player, true);
                     this.obstructed = 0;
+                    if (MoveSteer.gone(this.live.entry(pos))) {
+                        // Counted at once: the server may have put it back before the next tick.
+                        this.noteBroken();
+                        this.breaking = false;
+                        this.hasTarget = false;
+                    }
                 } else {
                     this.stopBreaking();
                     if (hit != null && aimed && plantInTheWay(level, hit.getBlockPos())) {
@@ -329,7 +436,13 @@ public final class Executor {
     private void noteBroken() {
         if (this.hasTarget && this.breaking && MoveSteer.gone(this.live.entry(this.target))) {
             this.broken.add(this.target);
+            this.breaks.broke(this.target, this.clock);
         }
+    }
+
+    /** Blocks that came back are worth a new try. */
+    public void forgetBreaks() {
+        this.breaks.forget();
     }
 
     /** Blocks broken since the last call, oldest first; the list is cleared. */
@@ -356,7 +469,7 @@ public final class Executor {
     }
 
     /** Holds inventory index {@code slot}; false while it is being swapped in from the main inventory. */
-    private boolean select(Inventory inventory, int slot) {
+    boolean select(Inventory inventory, int slot) {
         if (slot < Inventory.getSelectionSize()) {
             inventory.setSelectedSlot(slot);
             return true;
@@ -397,7 +510,7 @@ public final class Executor {
     }
 
     /** The hand swing vanilla shows for an attack (breaking) or an interaction (placing, opening). */
-    private static void swing(LocalPlayer player, boolean attack) {
+    static void swing(LocalPlayer player, boolean attack) {
         ItemStack held = player.getMainHandItem();
         player.swing(InteractionHand.MAIN_HAND, attack ? held.getAttackAnimation() : held.getInteractAnimation(), false);
     }
@@ -418,6 +531,11 @@ public final class Executor {
 
     public Problem problem() {
         return this.problem;
+    }
+
+    /** The caller dealt with {@link #problem()}. */
+    public void forgetProblem() {
+        this.problem = Problem.NONE;
     }
 
     /** For STUCK, CHANGED, OFF_PATH and SAFETY: where (packed). */

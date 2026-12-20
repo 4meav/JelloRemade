@@ -272,6 +272,13 @@ public final class PathRunner {
         return step.from() == step.to() && (step.breaksAny() || step.placesAny());
     }
 
+    /** The steps before {@code to} were done another way (by boat). */
+    void skipTo(int to) {
+        if (to > this.index) {
+            this.advance(to);
+        }
+    }
+
     private void advance(int to) {
         this.index = to;
         this.breathing = false;

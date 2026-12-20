@@ -249,6 +249,11 @@ public final class AreaPattern implements DigPattern {
         return y < this.maxY - t;
     }
 
+    /** {@code pos} lies on a kept stair, so no row digs it: the job does at the end, or nobody could walk up. */
+    public boolean onStair(long pos) {
+        return this.inside(pos) && !this.keep(pos) && this.keep(Pos.offset(pos, 0, -1, 0));
+    }
+
     public boolean inside(long pos) {
         int x = Pos.x(pos);
         int y = Pos.y(pos);

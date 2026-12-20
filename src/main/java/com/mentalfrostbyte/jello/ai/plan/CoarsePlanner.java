@@ -30,11 +30,16 @@ public final class CoarsePlanner {
 
     /** Chunk-to-chunk cost: 16 blocks of walking, more for water, lava and steep ground. */
     static double stepCost(ColumnSummary column, boolean diagonal) {
+        return stepCost(column, diagonal, false);
+    }
+
+    /** @param boat water is crossed by boat: quicker than walking */
+    static double stepCost(ColumnSummary column, boolean diagonal, boolean boat) {
         double base = 16 * Costs.WALK * (diagonal ? Costs.DIAGONAL : 1);
         if (column == null) {
             return base * 1.25;
         }
-        double factor = 1 + column.water() / 255.0 * 2.5 + column.lava() / 255.0 * 12 + Math.min(4, column.roughness()) * 0.25;
+        double factor = 1 + column.water() / 255.0 * (boat ? Costs.BOAT / Costs.WALK - 1 : 2.5) + column.lava() / 255.0 * 12 + Math.min(4, column.roughness()) * 0.25;
         return base * factor;
     }
 
@@ -43,6 +48,11 @@ public final class CoarsePlanner {
      * first. A goal farther than {@link #REACH} chunks is clamped onto the straight line.
      */
     public static List<Long> corridor(Columns columns, int scx, int scz, int gcx, int gcz) {
+        return corridor(columns, scx, scz, gcx, gcz, false);
+    }
+
+    /** @param boat water is crossed by boat */
+    static List<Long> corridor(Columns columns, int scx, int scz, int gcx, int gcz, boolean boat) {
         double dist = Math.hypot(gcx - scx, gcz - scz);
         if (dist > REACH) {
             double t = REACH / dist;
@@ -97,7 +107,7 @@ public final class CoarsePlanner {
                         continue;
                     }
                     long nk = NavWorld.columnKey(nx, nz);
-                    double ng = gNow + stepCost(columns.get(nx, nz), dx != 0 && dz != 0);
+                    double ng = gNow + stepCost(columns.get(nx, nz), dx != 0 && dz != 0, boat);
                     Double old = g.get(nk);
                     if (old == null || ng < old) {
                         g.put(nk, ng);
@@ -125,6 +135,11 @@ public final class CoarsePlanner {
      * with some slack). Null when the goal has no anchor (the caller plans the goal directly).
      */
     public static Goal segmentGoal(NavWorld world, Columns columns, long start, Goal goal, int fineRadius) {
+        return segmentGoal(world, columns, start, goal, fineRadius, false);
+    }
+
+    /** @param boat water is crossed by boat */
+    public static Goal segmentGoal(NavWorld world, Columns columns, long start, Goal goal, int fineRadius, boolean boat) {
         long anchor = goal.anchor();
         if (anchor == Long.MIN_VALUE) {
             return null;
@@ -136,7 +151,7 @@ public final class CoarsePlanner {
         if (Math.hypot(ax - sx, az - sz) <= fineRadius && world.columnLoaded(ax, az)) {
             return goal;
         }
-        List<Long> path = corridor(columns, sx >> 4, sz >> 4, ax >> 4, az >> 4);
+        List<Long> path = corridor(columns, sx >> 4, sz >> 4, ax >> 4, az >> 4, boat);
         for (int i = path.size() - 1; i >= 1; i--) {
             long key = path.get(i);
             int bx = ((int) (key >> 32) << 4) + 8;

@@ -30,12 +30,14 @@ import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.farm.FarmScan;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
+import com.mentalfrostbyte.jello.ai.plan.Boats;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.MobField;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.safety.KeepAway;
 import com.mentalfrostbyte.jello.ai.safety.McSenses;
 import com.mentalfrostbyte.jello.ai.safety.MobWatch;
 import com.mentalfrostbyte.jello.ai.safety.SafetyMonitor;
@@ -131,6 +133,7 @@ public final class JelloAiEngine implements JelloAi {
     private final McSenses senses = new McSenses();
     private final Eater eater = new Eater();
     private final Fighter fighter = new Fighter();
+    private final KeepAway keepAway = new KeepAway();
     private final McProbe live = new McProbe();
     private final Set<String> acknowledgedThisSession = new HashSet<>();
     private final AiGrammar grammar = new AiGrammar(new GrammarWorld());
@@ -164,6 +167,9 @@ public final class JelloAiEngine implements JelloAi {
     /** The status note while a job waits for a stopped flight to land; null when none waits. */
     private @Nullable String landingNote;
     private @Nullable Trip flee;
+    /** Getting away from a mob after the job stopped for low health ({@link #keepAway(LocalPlayer)}). */
+    private @Nullable Trip retreat;
+    private long retreatUntil;
     /** Holding jump at a safety stop in water ({@link #tread}). */
     private boolean treading;
     private long fleeUntil;
@@ -258,6 +264,7 @@ public final class JelloAiEngine implements JelloAi {
         if (this.job != null) {
             switch (this.phase) {
                 case STUCK -> this.autoAnswer();
+                case SAFETY_STOP -> this.keepAway(player);
                 case PAUSED -> {
                     if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
                         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.moved", "You moved: paused, then stopped"), true);
@@ -358,7 +365,8 @@ public final class JelloAiEngine implements JelloAi {
             this.stopAfter &= this.flee != null;
             return;
         }
-        if (!onlyCancel && job.canPause() && this.tickMobs(player, job)) {
+        // In a boat the mobs fall behind by themselves.
+        if (!onlyCancel && job.canPause() && !player.isPassenger() && this.tickMobs(player, job)) {
             return;
         }
         Job.Tick tick = job.tick();
@@ -680,10 +688,10 @@ public final class JelloAiEngine implements JelloAi {
         return this.job != null && this.settings.goAroundMobs() ? this.senses.mobs().field() : MobField.NONE;
     }
 
-    /** The player stands or swims: a plan made now starts where they are. */
+    /** The player stands, swims or sits in a boat: a plan made now starts where they are. */
     boolean steady() {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && (player.onGround() || player.isInWater());
+        return player != null && (player.onGround() || player.isInWater() || Executor.inBoat(player));
     }
 
     private @Nullable Creeper nearestCreeper(LocalPlayer player) {
@@ -703,7 +711,7 @@ public final class JelloAiEngine implements JelloAi {
      * job must not leave the player sinking. Lets go once out of the water or no longer stopped.
      */
     private void tread(LocalPlayer player) {
-        boolean tread = this.job != null && this.phase == AiStatus.Phase.SAFETY_STOP && player.isInWater();
+        boolean tread = this.job != null && this.phase == AiStatus.Phase.SAFETY_STOP && player.isInWater() && this.retreat == null;
         if (tread) {
             Intent up = new Intent();
             up.jump = true;
@@ -715,12 +723,73 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /** Stopped for low health: the job stays stopped, but a mob that comes after the player is got away from. */
+    private void keepAway(LocalPlayer player) {
+        if (!this.keepAway.on()) {
+            return;
+        }
+        Senses senses = this.senses.read(player, this.executor.plannedDrop(), false, this.legit(), 0, this.settings.hostileRange());
+        Mob near = this.senses.mobs().nearest(player, LOW_HEALTH_RANGE);
+        if (near == null) {
+            // It shoots from further away.
+            Mob attacker = this.senses.mobs().attacker(player);
+            near = attacker != null && MobWatch.distance(player, attacker) <= HUNT_RANGE ? attacker : null;
+        }
+        Trip away = this.retreat;
+        switch (this.keepAway.tick(this.ticks, senses.input() || senses.dead() || senses.dimensionChanged(),
+                KeepAway.mayWalk(this.permission(Permission.Activity.WALK).value()), near != null && this.steady(), away != null)) {
+            case GO -> {
+                int x = Objects.requireNonNull(near).getBlockX();
+                int z = near.getBlockZ();
+                this.retreat = new Trip(this, (radius, column) -> Goals.flee(x, z, LOW_HEALTH_DISTANCE + radius), true, false, true, false).quiet();
+                this.retreatUntil = this.ticks + FLEE_TICKS;
+                this.sayWhyStopped(JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}",
+                        near.getType().getDescription().getString()));
+            }
+            case WALK -> {
+                Trip.State s = Objects.requireNonNull(away).tick();
+                if (s != Trip.State.PLANNING && s != Trip.State.WALKING || this.ticks > this.retreatUntil) {
+                    this.endRetreat();
+                    this.keepAway.ended(s == Trip.State.FAILED, this.ticks);
+                }
+            }
+            case STAND -> this.endRetreat();
+        }
+    }
+
+    /** Lets go of the keys; the player stands still and the stop says "Low health" again. */
+    private void endRetreat() {
+        Trip away = this.retreat;
+        if (away != null) {
+            this.retreat = null;
+            away.stop();
+            this.sayWhyStopped(null);
+        }
+    }
+
+    /** The player has the controls from here on. */
+    private void takeOver() {
+        this.keepAway.end();
+        this.endRetreat();
+    }
+
+    /** What screens show under the stop: why the player character moves though the job is stopped. */
+    private void sayWhyStopped(@Nullable String detail) {
+        AiStatus.SafetyStop stop = this.safetyStop;
+        if (stop != null) {
+            this.safetyStop = new AiStatus.SafetyStop(stop.reason(), stop.at(), detail);
+            this.message = null;
+            this.refresh(true);
+        }
+    }
+
     private void safetyStop(AiStatus.SafetyStop.Reason reason, @Nullable BlockPos at, @Nullable String detail) {
         Job job = this.job;
         if (job == null) {
             return;
         }
         job.pause();
+        this.keepAway.stopped(reason);
         this.safetyStops++;
         this.safetyStop = new AiStatus.SafetyStop(reason, at, detail);
         List<AiChoice> out = new ArrayList<>();
@@ -894,6 +963,8 @@ public final class JelloAiEngine implements JelloAi {
         this.monitor.clear();
         this.fighter.forget();
         this.nextEvade = 0;
+        // What the job before said is not this one's.
+        this.message = null;
         if (player != null) {
             this.senses.start(player);
         }
@@ -941,6 +1012,7 @@ public final class JelloAiEngine implements JelloAi {
             this.flee.stop();
             this.flee = null;
         }
+        this.takeOver();
         this.stopAfter = false;
         this.endHunt();
         LocalPlayer fighting = Minecraft.getInstance().player;
@@ -1018,6 +1090,10 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public void pause() {
+        if (this.keepAway.on()) {
+            this.takeOver();
+            return;
+        }
         Job job = this.job;
         if (job == null || this.phase != AiStatus.Phase.RUNNING && this.phase != AiStatus.Phase.PLANNING
                 && this.phase != AiStatus.Phase.GUIDING) {
@@ -1140,6 +1216,7 @@ public final class JelloAiEngine implements JelloAi {
             return false;
         }
         this.choices = List.of();
+        this.takeOver();
         this.safetyStop = null;
         this.stuck = null;
         switch (choice) {
@@ -1227,7 +1304,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             String message = this.message;
             if (message == null && this.phase == AiStatus.Phase.SAFETY_STOP && this.safetyStop != null) {
-                message = new Verdict(Verdict.Kind.STOP, this.safetyStop.reason()).message();
+                message = this.retreat != null ? this.safetyStop.detail() : new Verdict(Verdict.Kind.STOP, this.safetyStop.reason()).message();
             }
             if (message == null && this.phase == AiStatus.Phase.STUCK && this.stuck != null) {
                 message = this.stuck.reason();
@@ -1607,34 +1684,14 @@ public final class JelloAiEngine implements JelloAi {
             case MINE -> "JelloAiMine";
             case FARM -> "JelloAiFarm";
         });
-        if (verdict == null || host == null) {
+        ServerData data = Minecraft.getInstance().getCurrentServer();
+        if (host == null || verdict == null && (!this.legit() || data != null && data.isLan())) {
             return Permission.ALLOWED;
         }
-        ServerData data = Minecraft.getInstance().getCurrentServer();
         ServerRules.Server server = data != null ? ServerRules.server(data.ip) : null;
-        String name = server != null ? server.name() : host;
-        String why = verdict.why();
-        boolean walk = activity == Permission.Activity.WALK;
-        if (this.legit()) {
-            if (verdict.kind() == ServerRules.Kind.ALLOWED) {
-                return new Permission(Permission.Value.ALLOWED, name, why);
-            }
-            if (verdict.locks()) {
-                return new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
-            }
-            Boolean answer = this.settings.serverAnswers().get(host);
-            if (answer == null) {
-                return new Permission(Permission.Value.ASK, name, why);
-            }
-            return answer ? new Permission(Permission.Value.ALLOWED, name, why)
-                    : new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
-        }
-        if (verdict.kind() == ServerRules.Kind.BANNED) {
-            boolean acknowledged = this.acknowledgedThisSession.contains(host)
-                    || Boolean.TRUE.equals(this.settings.rulesAcknowledged().get(host));
-            return new Permission(acknowledged ? Permission.Value.AGAINST_RULES : Permission.Value.WARN, name, why);
-        }
-        return new Permission(Permission.Value.ALLOWED, name, why);
+        return ServerAnswer.of(activity, this.legit(), verdict, server != null ? server.name() : host,
+                this.settings.serverAnswers().get(host), this.acknowledgedThisSession.contains(host)
+                        || Boolean.TRUE.equals(this.settings.rulesAcknowledged().get(host)));
     }
 
     private static @Nullable String host() {
@@ -1864,6 +1921,19 @@ public final class JelloAiEngine implements JelloAi {
                 400_000, 1500, defaults.minPartial(), null, null);
     }
 
+    /** The boat plans may count on: the one the player steers, or one they carry (Jello Legit: in the hotbar). */
+    Boats.Use boat() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !this.settings.useBoats()) {
+            return Boats.Use.NO;
+        }
+        if (player.isPassenger()) {
+            return Executor.inBoat(player) ? Boats.Use.RIDING : Boats.Use.NO;
+        }
+        return this.executor.hasBoat() || ToolPicker.boat(player.getInventory(), this.legit()) >= 0 ? Boats.Use.CARRIED
+                : Boats.Use.NO;
+    }
+
     /** Fed enough to sprint (and so to sprint-swim): what the planner prices moves for. */
     private static boolean canSprint(@Nullable LocalPlayer player) {
         return player == null || player.getFoodData().getFoodLevel() > 6 || player.getAbilities().mayfly;
@@ -1893,7 +1963,7 @@ public final class JelloAiEngine implements JelloAi {
     }
 
     /** A short note for the status line ("Recalculating"). */
-    void message(String text) {
+    void message(@Nullable String text) {
         this.message = text;
         this.messageUntil = this.ticks + MESSAGE_TICKS;
     }

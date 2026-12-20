@@ -105,23 +105,29 @@ public final class AiEngineDev {
                             (byte) (List.of(rest.split("\\s+")).contains(key.getName().replace("key.", "")) ? 1 : 0));
                 }
             }
-            // set fight|around on|off: the mob settings.
+            // set fight|around|boats on|off: the mob and boat settings.
             case "set" -> {
                 boolean on = rest.trim().endsWith("on");
                 if (rest.trim().startsWith("fight")) {
                     JelloAi.get().settings().setFightMobs(on);
+                } else if (rest.trim().startsWith("boats")) {
+                    JelloAi.get().settings().setUseBoats(on);
                 } else {
                     JelloAi.get().settings().setGoAroundMobs(on);
                 }
             }
-            // mobs n: the mobs around the player, now and n times half a second apart.
-            case "mobs" -> {
+            // mobs n: the mobs around the player, now and n times half a second apart. boat n: the same for a crossing, until the job ends.
+            case "mobs", "boat" -> {
+                Runnable look = a[0].equals("boat") ? () -> boat(mc) : () -> mobs(mc);
                 int times = rest.isBlank() ? 1 : Integer.parseInt(rest.trim());
                 Thread.ofVirtual().start(() -> {
                     try {
                         for (int i = 0; i < times; i++) {
-                            mc.execute(() -> mobs(mc));
+                            mc.execute(look);
                             Thread.sleep(500);
+                            if (a[0].equals("boat") && !JelloAi.get().status().active()) {
+                                break;
+                            }
                         }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
@@ -150,6 +156,13 @@ public final class AiEngineDev {
                     }
                 }
                 LOGGER.info("blocks {}..{}: {}", from, to, counts);
+                if (counts.values().stream().mapToInt(Integer::intValue).sum() <= 8) {
+                    for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                        if (!mc.level.getBlockState(p).isAir()) {
+                            LOGGER.info("block {} {}", p.toShortString(), mc.level.getBlockState(p).getBlock());
+                        }
+                    }
+                }
                 java.util.Map<String, Integer> items = new java.util.TreeMap<>();
                 for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
                     var stack = mc.player.getInventory().getItem(i);
@@ -201,6 +214,25 @@ public final class AiEngineDev {
                 mc.player.getMainHandItem().getItem(), s.phase(), s.message(), near);
     }
 
+    /** Where the player is, what they sit in, and the boats they carry and left around. */
+    private static void boat(Minecraft mc) {
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
+        int carried = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            var stack = mc.player.getInventory().getItem(i);
+            carried += stack.is(net.minecraft.tags.ItemTags.BOATS) ? stack.getCount() : 0;
+        }
+        int around = mc.level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class,
+                mc.player.getBoundingBox().inflate(40)).size();
+        AiStatus s = JelloAi.get().status();
+        LOGGER.info("boat: at {} in={} yaw={} carried={} around={} held={} {} {}/{} eta={} msg={}",
+                String.format("%.1f %.1f %.1f", mc.player.getX(), mc.player.getY(), mc.player.getZ()), mc.player.isPassenger(),
+                Math.round(mc.player.getVehicle() == null ? mc.player.getYRot() : mc.player.getVehicle().getYRot()), carried, around,
+                mc.player.getMainHandItem().getItem(), s.phase(), s.step(), s.steps(), Math.round(s.etaTicks()), s.message());
+    }
+
     private static void status(Minecraft mc) {
         AiStatus s = JelloAi.get().status();
         LOGGER.info("jello: phase={} job={} msg={} step={}/{} eta={} left={} safety={} stuck={} engine={}", s.phase(),
@@ -226,8 +258,7 @@ public final class AiEngineDev {
                     JelloAi.get().route().toBreak().size(), JelloAi.get().route().toPlace().size());
         }
         List<JobRecord> history = JelloAi.get().history();
-        if (!history.isEmpty()) {
-            JobRecord r = history.getFirst();
+        for (JobRecord r : history.subList(0, Math.min(3, history.size()))) {
             LOGGER.info("jello last: {} {} reason={} walked={} loot={} took={}s", r.spec().label(), r.outcome(), r.reason(),
                     Math.round(r.walked()), r.loot(), (r.endedAtMs() - r.startedAtMs()) / 1000);
         }

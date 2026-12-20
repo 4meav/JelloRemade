@@ -32,7 +32,9 @@ public final class RouteDetail {
         /** A drop of two or more blocks. */
         FALL,
         /** Through a door, gate or trapdoor it opens. */
-        DOOR;
+        DOOR,
+        /** By boat over open water, getting in and out included (CR-B5-AI-BOATS). */
+        BOAT;
 
         private static final Move[] VALUES = values();
     }
