@@ -7,6 +7,8 @@
 #  3b paused halfway, then Resume: rows on from there, the boat carried again at the end.
 #  4 the boat breaks halfway: "The boat didn't work", swims on and arrives.
 #  5 a lake 20 long: swims, the boat stays in the inventory.
+#  6 somebody's empty boat floats where the boat would go: puts its own beside it and leaves theirs (around=1 after; a gold
+#    block at y 160 marks where theirs is).
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-boats.txt 1920 1080 2 <out>
 mode jello
 mouse 0 0
@@ -107,5 +109,23 @@ ai engine walk 40 150 15
 ai engine boat 24
 sleep-job 20000
 ai engine status
+log step 6 somebody's boat at the spot
+ai engine exec stop
+cmd /fill 10 148 1 100 149 29 water
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with birch_boat
+cmd /tp @s 4 150 15 -90 10
+cmd /summon oak_boat 11.5 150 15.5 {Tags:["theirs"]}
+sleep-real 3000
+ai engine walk 106 150 15
+ai engine boat 80
+sleep-real 4000
+frames 2
+capture boats_06_theirs
+sleep-job 45000
+ai engine status
+cmd /execute at @e[tag=theirs] run setblock ~ 160 ~ gold_block
+sleep-real 1000
+ai engine blocks 0 160 0 115 160 30
 log step end
 quit

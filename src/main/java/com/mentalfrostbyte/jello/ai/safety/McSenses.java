@@ -40,9 +40,11 @@ public final class McSenses {
     private double hostile = Senses.NONE;
     private double creeper = Senses.NONE;
     private @Nullable ResourceKey<Level> dimension;
+    private boolean farm;
 
-    /** A job starts: remember its dimension and the health to compare against. */
-    public void start(LocalPlayer player) {
+    /** A job starts: remember its dimension and the health to compare against; {@code farm}: bushes prick, that is expected. */
+    public void start(LocalPlayer player, boolean farm) {
+        this.farm = farm;
         this.dimension = player.level().dimension();
         this.lastHealth = player.getHealth();
         this.scanTick = SCAN_EVERY;
@@ -97,7 +99,8 @@ public final class McSenses {
                 fallDamage, unplannedFall, this.hostile, this.creeper, input, toolLeft, spare,
                 inventory.getFreeSlot() == -1, autoEat != null && autoEat.isEnabled(),
                 ToolPicker.food(inventory, hotbarOnly) >= 0,
-                player.isUnderWater() && player.getAirSupply() <= player.getMaxAirSupply() / 3, mobDamage);
+                player.isUnderWater() && player.getAirSupply() <= player.getMaxAirSupply() / 3, mobDamage,
+                this.farm && source != null && source.is(DamageTypes.SWEET_BERRY_BUSH));
     }
 
     /** A mob hit or shot the player, or poison, withering or fire from its hit is still at work. */

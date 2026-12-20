@@ -27,6 +27,14 @@ public final class MobRules {
         return !f.offLimits() && (f.hitPlayer() || (f.neutral() ? f.attacking() : f.enemy()));
     }
 
+    /** A mob that shoots does it from this far: a skeleton's sight. */
+    static final double SHOOTS_FROM = 16;
+
+    /** Too near for a player with little health: within {@code reach}, or wherever it can shoot from. */
+    static boolean tooNear(boolean shoots, double distance, double reach) {
+        return distance <= (shoots ? Math.max(reach, SHOOTS_FROM) : reach);
+    }
+
     /**
      * May be hit when it blocks the way or hits the player. A neutral kind or a named mob only once it hit the player
      * itself: "attacking" may mean it hunts a sheep.

@@ -20,14 +20,15 @@ package com.mentalfrostbyte.jello.ai.safety;
  * @param hasFood          safe food is carried (where the job may take it from)
  * @param drowning         the head is under water and a third of the air or less is left
  * @param mobDamage        that damage was a mob's doing (a hit, its arrow, its poison)
+ * @param farmBush         that damage was a prick from a sweet berry bush while farming
  */
 public record Senses(boolean dead, boolean dimensionChanged, float health, int food, boolean hurt, boolean fallDamage,
                      boolean unplannedFall, double hostile, double creeper, boolean input, int toolLeft,
                      boolean spareTool, boolean inventoryFull, boolean autoEat, boolean hasFood, boolean drowning,
-                     boolean mobDamage) {
+                     boolean mobDamage, boolean farmBush) {
     public static final double NONE = Double.POSITIVE_INFINITY;
 
     /** A healthy, idle player with nothing near (tests start from this). */
     public static final Senses CALM = new Senses(false, false, 20, 20, false, false, false, NONE, NONE, false,
-            Integer.MAX_VALUE, false, false, false, true, false, false);
+            Integer.MAX_VALUE, false, false, false, true, false, false, false);
 }

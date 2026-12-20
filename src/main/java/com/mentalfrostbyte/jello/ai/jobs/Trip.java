@@ -90,7 +90,7 @@ final class Trip {
         this.guide = ai.guiding();
     }
 
-    /** Never drops onto a floor {@code soft} says yes to (farmland: a fall tramples it). */
+    /** Never drops onto a floor {@code soft} says yes to, and goes round water beside one (farmland: a fall tramples it). */
     Trip soft(LongPredicate soft) {
         this.soft = soft;
         return this;
@@ -188,6 +188,9 @@ final class Trip {
         this.ai.executor().start(this.steps, this.ai.execOptions(this.sealNext));
         if (this.quiet) {
             this.ai.executor().leaveBoat();
+        }
+        if (this.soft != null) {
+            this.ai.executor().soft(this.soft);
         }
         this.sealNext = false;
         this.state = State.WALKING;

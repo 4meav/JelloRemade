@@ -445,4 +445,31 @@ class PlannerTest {
         assertTrue(BreakTime.with(Nav.TOOL_PICKAXE, 6f, 2).harvests(ore));
         assertEquals(Double.POSITIVE_INFINITY, BreakTime.HAND.ticks(TestWorld.PALETTE.get('B')));
     }
+
+    @Test
+    void goesRoundWaterInASoftFieldWhenItCan() {
+        // A field (floor at y 0) with a channel at x 3; the channel ends at z 6, past the field's edge.
+        TestWorld w = new TestWorld().floor(0);
+        w.fill(3, 0, -32, 3, 0, 6, 'w');
+        w.fill(3, -1, -32, 3, -1, 6, 'B');
+        LongOpenHashSet soft = new LongOpenHashSet();
+        for (int x = -6; x <= 12; x++) {
+            for (int z = -32; z <= 6; z++) {
+                if (x != 3) {
+                    soft.add(Pos.pack(x, 0, z));
+                }
+            }
+        }
+        PlanOptions o = WALK_ONLY.withSoft(soft::contains);
+        PathResult round = plan(w, 0, 1, -8, Goals.block(6, 1, -8), o);
+        assertEquals(PathResult.Status.FOUND, round.status());
+        assertTrue(round.steps().stream().noneMatch(s -> Pos.y(s.to()) == 0), "never in the water: " + round.steps());
+        assertTrue(plan(w, 0, 1, -8, Goals.block(6, 1, -8), WALK_ONLY).steps().stream().anyMatch(s -> Pos.y(s.to()) == 0),
+                "without a field it wades through");
+        // Nowhere round: through the water then, rather than not at all.
+        w.fill(3, 0, 7, 3, 0, 32, 'w');
+        w.fill(3, -1, 7, 3, -1, 32, 'B');
+        PathResult through = plan(w, 0, 1, -8, Goals.block(6, 1, -8), o);
+        assertEquals(PathResult.Status.FOUND, through.status());
+    }
 }
