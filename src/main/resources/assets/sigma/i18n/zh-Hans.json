@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit：插件默认关闭，除非你允许",
   "plugins.madeByJello": "Jello 自带 · {0}",
   "plugins.meta.api": "为插件 API {0} 制作",
+  "plugins.meta.by": "作者：{0}",
   "plugins.noCommands": "没有命令",
   "plugins.off": "关",
   "plugins.on": "开",

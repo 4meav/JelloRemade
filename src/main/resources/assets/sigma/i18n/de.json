@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit: Plugins sind aus, außer du erlaubst sie",
   "plugins.madeByJello": "Von Jello · {0}",
   "plugins.meta.api": "für Plugin-API {0} gemacht",
+  "plugins.meta.by": "von {0}",
   "plugins.noCommands": "Keine Befehle",
   "plugins.off": "Aus",
   "plugins.on": "An",

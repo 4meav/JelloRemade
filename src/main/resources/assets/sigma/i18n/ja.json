@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit：許可しない限りプラグインはオフです",
   "plugins.madeByJello": "Jello 製 · {0}",
   "plugins.meta.api": "プラグイン API {0} 用",
+  "plugins.meta.by": "{0} 作",
   "plugins.noCommands": "コマンドなし",
   "plugins.off": "オフ",
   "plugins.on": "オン",
