@@ -2,6 +2,9 @@ package com.mentalfrostbyte.jello.ai.plan;
 
 import com.mentalfrostbyte.jello.ai.world.Nav;
 
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,15 +60,98 @@ public final class Boats {
     /**
      * What a step costs in the search that looks for crossings: open water at a boat's speed, and getting in and out
      * once where the open water starts. Water a boat doesn't fit in costs what swimming it does.
+     *
+     * @param dry "Keep out of water": no step that would have to be swum ({@link Moves#INF}), also not to get to the boat
      */
-    static double price(NavReader r, long from, int x, int y, int z, double cost, boolean riding) {
-        if (!open(r, x, y, z)) {
+    static double price(NavReader r, long from, int x, int y, int z, double cost, boolean riding, boolean dry) {
+        boolean open = open(r, x, y, z);
+        if (dry && deep(r, x, y, z) && (Pos.y(from) - y > BANK || !open && !besideOpen(r, x, y, z))) {
+            return Moves.INF;
+        }
+        if (!open) {
             return cost;
         }
         if (Pos.y(from) == y && open(r, from)) {
             return Math.hypot(x - Pos.x(from), z - Pos.z(from)) * Costs.BOAT;
         }
         return Costs.BOAT + (riding ? 0 : Costs.BOAT_IN + Costs.BOAT_OUT);
+    }
+
+    /** The bow of a boat in open water reaches here ({@link #EDGE}). */
+    private static boolean besideOpen(NavReader r, int x, int y, int z) {
+        for (int dx = -EDGE; dx <= EDGE; dx++) {
+            for (int dz = -EDGE; dz <= EDGE; dz++) {
+                if (open(r, x + dx, y, z + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Water to swim in, not to wade through: nothing to stand on, or over the head. */
+    static boolean deep(NavReader r, int x, int y, int z) {
+        return Nav.has(r.entry(x, y, z), Nav.F_WATER)
+                && (!Nav.floor(r.entry(x, y - 1, z)) || Nav.has(r.entry(x, y + 1, z), Nav.F_WATER));
+    }
+
+    /** How many of {@code steps} are swum. */
+    static int swims(NavReader r, List<PathStep> steps) {
+        int n = 0;
+        for (PathStep s : steps) {
+            if (s.kind() != MoveKind.BOAT && deep(r, Pos.x(s.to()), Pos.y(s.to()), Pos.z(s.to()))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The nearest spot to stand on when swimming from {@code start} (a bank, or shallow water): {@code start} itself when
+     * that isn't deep water, {@link Long#MIN_VALUE} when there is none within {@code reach} blocks.
+     */
+    public static long shore(NavReader r, long start, int reach) {
+        int sx = Pos.x(start);
+        int sz = Pos.z(start);
+        int y = Pos.y(start);
+        if (!deep(r, sx, y, sz)) {
+            return start;
+        }
+        while (Nav.has(r.entry(sx, y + 1, sz), Nav.F_WATER)) {
+            y++;
+        }
+        LongArrayFIFOQueue next = new LongArrayFIFOQueue();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        long top = Pos.pack(sx, y, sz);
+        next.enqueue(top);
+        seen.add(top);
+        while (!next.isEmpty()) {
+            long at = next.dequeueLong();
+            for (int side = 0; side < 4; side++) {
+                int x = Pos.x(at) + (side == 0 ? 1 : side == 1 ? -1 : 0);
+                int z = Pos.z(at) + (side == 2 ? 1 : side == 3 ? -1 : 0);
+                long to = Pos.pack(x, y, z);
+                if (Math.abs(x - sx) > reach || Math.abs(z - sz) > reach || !seen.add(to)) {
+                    continue;
+                }
+                if (stands(r, x, y, z)) {
+                    return to;
+                }
+                if (stands(r, x, y + 1, z) && Nav.passable(r.entry(Pos.x(at), y + 2, Pos.z(at)), false)) {
+                    return Pos.pack(x, y + 1, z);
+                }
+                if (deep(r, x, y, z) && Nav.passable(r.entry(x, y + 1, z), false)) {
+                    next.enqueue(to);
+                }
+            }
+        }
+        return Long.MIN_VALUE;
+    }
+
+    private static boolean stands(NavReader r, int x, int y, int z) {
+        int head = r.entry(x, y + 1, z);
+        return Nav.floor(r.entry(x, y - 1, z)) && Nav.passable(r.entry(x, y, z), false) && Nav.passable(head, false)
+                && !Nav.has(head, Nav.F_WATER);
     }
 
     /** Open water lies between {@code start} and {@code goal}'s anchor, or beside the way there. */
@@ -106,8 +192,11 @@ public final class Boats {
         return false;
     }
 
-    /** {@code steps} with every crossing that pays by boat; the same list when there is none. */
-    static List<PathStep> board(NavReader r, List<PathStep> steps, Use use) {
+    /**
+     * {@code steps} with every crossing that pays by boat; the same list when there is none. {@code dry} ("Keep out of
+     * water"): also one that only saves the swim.
+     */
+    static List<PathStep> board(NavReader r, List<PathStep> steps, Use use, boolean dry) {
         if (use == Use.NO) {
             return steps;
         }
@@ -130,7 +219,7 @@ public final class Boats {
             }
             int to = edge(r, steps, j - 1, n - 1, 1) + 1;
             boolean riding = use == Use.RIDING && from == 0;
-            if (from < to && pays(steps, from, to, riding)) {
+            if (from < to && (pays(steps, from, to, riding) || dry && swims(r, steps.subList(from, to)) > 0)) {
                 if (out == null) {
                     out = new ArrayList<>(steps);
                 }

@@ -64,11 +64,13 @@ public final class AiEngineDev {
                         high ? ElytraFlight.get().takeOffSpot(pos, mc.level.dimension()) : null);
             }
             case "walk" -> {
-                // walk x y z [queue]: a Go to job, started or queued.
+                // walk x y z [height] [only] [dry] [queue]: a Go to job, started or queued. height: to that Y, not any;
+                // only: Walk only; dry: Keep out of water.
                 String[] c = rest.split("\\s+");
                 BlockPos feet = mc.player.blockPosition();
                 BlockPos pos = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
-                var spec = new JobSpec.GoTo(pos, mc.level.dimension(), false, "dev walk", JobSpec.Precision.NEAR, 2, false, false);
+                var spec = new JobSpec.GoTo(pos, mc.level.dimension(), rest.contains("height"), "dev walk",
+                        rest.contains("height") ? JobSpec.Precision.EXACT : JobSpec.Precision.NEAR, 2, rest.contains("only"), rest.contains("dry"));
                 var result = rest.contains("queue") ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec);
                 LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
             }

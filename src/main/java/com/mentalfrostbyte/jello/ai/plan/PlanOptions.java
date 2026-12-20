@@ -93,6 +93,11 @@ public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, bo
                 this.blocked, this.noBreak, soft, this.mobs, this.boat);
     }
 
+    /** Not through deep water at all: wading and bridges only. */
+    public PlanOptions withoutSwimming() {
+        return this.withMovement(this.parkour, this.maxDrop, false, this.avoidWater, this.digDown);
+    }
+
     /** With mobs to walk around. */
     public PlanOptions withMobs(MobField mobs) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,

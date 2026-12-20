@@ -1,0 +1,92 @@
+# A walk that can't get to the place's height says so and doesn't count as arrived (b5-ai-engine, CR-B5-AI-HEIGHT).
+# A platform in the sky at y 150, 86 above the ground; Walk only, nothing to build with. Read "jello last:".
+#  1 a place on the ground: FAILED "No way down: stopped 86 blocks above".
+#  2 a place on a pillar: "No way up: stopped 7 blocks below".
+#  3 a place in a closed room under the floor: "No way down: stopped 4 blocks above".
+#  4 a place in the floor under the player: "No way down: stopped 1 block above".
+#  5 a place it can get to: DONE, no reason.
+#  6 the first one with another walk in the queue: FAILED, then the queued walk runs and is DONE.
+#  7 the first one through the pathing service (waypoints, .goto): "pathing:" FAILED with the same line, not arrived.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-height.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /fill 38 64 28 42 70 32 air
+cmd /fill 38 63 28 42 63 32 stone
+cmd /fill 50 150 30 50 156 30 stone
+cmd /fill 8 143 8 12 148 12 stone
+cmd /fill 9 146 9 11 147 11 air
+log step 1 the ground below
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height only
+sleep-job 60000
+ai engine status
+frames 2
+capture height_01_failed
+ai open hub
+frames 10
+capture height_02_hub
+open none
+log step 2 a pillar
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 50 157 30 height only
+sleep-job 60000
+ai engine status
+log step 3 a closed room
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 10 146 10 height only
+sleep-job 60000
+ai engine status
+log step 4 in the floor
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 30 149 30 height only
+sleep-job 60000
+ai engine status
+log step 5 a place it gets to
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 38 150 36 height only
+sleep-job 60000
+ai engine status
+log step 6 with a queue
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height only
+ai engine walk 20 150 20 height only queue
+sleep-job 90000
+sleep-real 1500
+sleep-job 60000
+ai engine status
+log step 7 the pathing service
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine goto 40 64 30
+sleep-real 3000
+sleep-job 60000
+sleep-real 4000
+frames 2
+capture height_03_service
+ai engine status
+log step end
+quit

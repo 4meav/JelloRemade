@@ -36,6 +36,16 @@ class CoarsePlannerTest {
     }
 
     @Test
+    void goesALongWayRoundWhereItMustNotSwim() {
+        // a river one chunk across, its end 8 chunks off: swum when that is allowed
+        CoarsePlanner.Columns columns = (cx, cz) -> land(cx == 0 && cz >= -7 ? 255 : 0);
+        assertTrue(CoarsePlanner.corridor(columns, -10, 0, 10, 0).contains(NavWorld.columnKey(0, 0)));
+        for (long key : CoarsePlanner.corridor(columns, -10, 0, 10, 0, CoarsePlanner.ROUND)) {
+            assertTrue((int) (key >> 32) != 0 || (int) key < -7, "in the water at chunk " + (int) key);
+        }
+    }
+
+    @Test
     void farGoalsAreClamped() {
         List<Long> path = CoarsePlanner.corridor((cx, cz) -> null, 0, 0, 1000, 0);
         int lastX = (int) (path.getLast() >> 32);
