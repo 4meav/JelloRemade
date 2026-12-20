@@ -56,9 +56,13 @@ public final class Planner {
             return swim;
         }
         NavReader reader = new NavReader(world);
-        PathResult best = boarded(reader, swim, use);
-        if (best.status() == PathResult.Status.FOUND && best.cost() < Costs.BOAT_IN + Costs.BOAT_OUT
-                || !Boats.worthIt(reader, start, goal)) {
+        boolean dry = options.avoidWater();
+        PathResult best = boarded(reader, swim, use, dry);
+        // "Keep out of water": what still has to be swum, the way to the boat included.
+        int swims = dry ? Boats.swims(reader, best.steps()) : 0;
+        boolean quick = swims == 0 && best.status() == PathResult.Status.FOUND && best.cost() < Costs.BOAT_IN + Costs.BOAT_OUT;
+        boolean boatThenSwim = swims > 0 && best.steps().stream().anyMatch(s -> s.kind() == MoveKind.BOAT);
+        if (!boatThenSwim && (quick || !Boats.worthIt(reader, start, goal))) {
             return best;
         }
         // A quicker way may lie over water the swimmer kept off: look again at a boat's prices.
@@ -70,19 +74,25 @@ public final class Planner {
         if (!over.usable()) {
             return best;
         }
-        over = boarded(reader, over, use);
+        over = boarded(reader, over, use, dry);
         boolean better = !best.usable() || ticks(over, goal, start) < ticks(best, goal, start);
+        if (dry && best.usable()) {
+            // The least swimming first, then the quickest. A way that only gets part of the way doesn't beat a whole one.
+            int left = Boats.swims(reader, over.steps());
+            better = left < swims ? over.status() == PathResult.Status.FOUND || best.status() != PathResult.Status.FOUND
+                    : left == swims && better;
+        }
         PathResult result = better ? over : best;
         return new PathResult(result.status(), start, result.steps(), Boats.cost(result.steps()), swim.nodes() + over.nodes(),
                 swim.micros() + over.micros());
     }
 
     /** {@code path} with its crossings by boat, where those pay. */
-    private static PathResult boarded(NavReader reader, PathResult path, Boats.Use use) {
+    private static PathResult boarded(NavReader reader, PathResult path, Boats.Use use, boolean dry) {
         if (!path.usable()) {
             return path;
         }
-        List<PathStep> steps = Boats.board(reader, path.steps(), use);
+        List<PathStep> steps = Boats.board(reader, path.steps(), use, dry);
         return new PathResult(path.status(), path.start(), steps, Boats.cost(steps), path.nodes(), path.micros());
     }
 
@@ -128,8 +138,12 @@ public final class Planner {
         boolean outOfBudget = false;
         boolean wasCancelled = false;
         boolean riding = options.boat() == Boats.Use.RIDING;
-        Moves.Sink sink = !boat ? this::relax : (x, y, z, cost, moveKind) -> this.relax(x, y, z,
-                Boats.price(reader, this.pos[this.current], x, y, z, cost, riding), moveKind);
+        Moves.Sink sink = !boat ? this::relax : (x, y, z, cost, moveKind) -> {
+            double price = Boats.price(reader, this.pos[this.current], x, y, z, cost, riding, options.avoidWater());
+            if (price != Moves.INF) {
+                this.relax(x, y, z, price, moveKind);
+            }
+        };
 
         while (this.heapSize > 0) {
             int node = this.pop();

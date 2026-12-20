@@ -127,7 +127,10 @@ public final class JelloAiBackend implements PathingBackend {
         this.goal = null;
         this.process = "";
         this.stopReason = record.reason();
-        this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason);
+        // A walk it gave up in the place's own dimension ended above or below it, any height being its last try: the
+        // same try from here would only say "Arrived" there.
+        this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason) || record.outcome() == JobRecord.Outcome.FAILED
+                && record.spec() instanceof JobSpec.GoTo go && go.dimension().equals(record.dimension());
         if (!wasGoto || this.events == null) {
             return;
         }

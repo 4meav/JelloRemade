@@ -39,7 +39,8 @@ public sealed interface JobSpec {
     /**
      * Walk to a spot. {@code yKnown} false when only X and Z were given (Atlas, "x z"): the engine picks the height.
      *
-     * @param avoidWater "Keep out of water": swims only when there is no other way
+     * @param avoidWater "Keep out of water": swims only when there is no other way. It takes a boat; when that fails it
+     *                   goes round, and stops when there is no way round
      * @param walkOnly   never break or place blocks on this trip
      */
     record GoTo(BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, String label, Precision precision,
