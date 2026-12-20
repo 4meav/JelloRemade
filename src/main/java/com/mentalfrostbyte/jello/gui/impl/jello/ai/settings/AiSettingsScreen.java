@@ -483,7 +483,7 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         v = toggleRow(ui, "on_damage", rx, ry += 58.0F, w, AiWords.t("ai.set.on_damage", "Pause when I take damage"),
-                AiWords.t("ai.set.on_damage_sub_mobs", "Not for a hit from a mob, or a fall Jello planned"), s.pauseOnDamage());
+                AiWords.t("ai.set.on_damage_sub_mobs", "Not for mobs, planned falls or a farm’s berry bushes"), s.pauseOnDamage());
         if (v != s.pauseOnDamage()) {
             s.setPauseOnDamage(v);
         }
