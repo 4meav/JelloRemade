@@ -192,17 +192,15 @@ public final class MoveSteer {
                     this.swim(b, step, live, hd, centre, waterAhead, out);
                 } else {
                     out.sprint = this.sprint && !b.inWater() && !centre;
-                    out.jump = b.inWater();
+                    // Afloat at the surface the feet count as a block higher, so the way onto a bank can be a walk.
+                    if (!this.gently(b, to, out)) {
+                        out.jump = b.inWater();
+                    }
                 }
             }
             // Out of the water onto a bank: vanilla lifts a swimmer that pushes against a ledge while rising.
             case ASCEND -> {
-                if (b.inWater() && this.soft != null && this.soft.test(Pos.offset(to, 0, -1, 0))) {
-                    // The lift alone, held back a little: with jump held too it comes down hard enough to trample.
-                    boolean lifts = b.y() > Pos.y(to) - LIFT_FROM;
-                    out.jump = !lifts;
-                    out.sneak = lifts && b.blocked();
-                } else {
+                if (!this.gently(b, to, out)) {
                     out.jump = b.inWater() ? b.y() < Pos.y(to) + 0.1
                             : b.onGround() && (b.blocked() || hd < 1.0) && b.by() < Pos.y(to);
                 }
@@ -227,6 +225,20 @@ public final class MoveSteer {
             }
         }
         return Result.MOVING;
+    }
+
+    /**
+     * Out of the water onto a floor a fall tramples: the lift alone, held back a little. With jump held too it comes down
+     * hard enough to trample. False when it isn't that: climb out as usual.
+     */
+    private boolean gently(Body b, long to, Intent out) {
+        if (!b.inWater() || this.soft == null || !this.soft.test(Pos.offset(to, 0, -1, 0))) {
+            return false;
+        }
+        boolean lifts = b.y() > Pos.y(to) - LIFT_FROM;
+        out.jump = !lifts;
+        out.sneak = lifts && b.blocked();
+        return true;
     }
 
     /** Vanilla lifts a swimmer against a ledge from this far below its top: where the body would be free 0.6 higher. */

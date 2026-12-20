@@ -402,16 +402,22 @@ public final class JelloAiEngine implements JelloAi {
                 this.setPhase(now);
             }
             case DONE -> this.finish(JobRecord.Outcome.DONE, tick.reason(), true);
-            case FAILED -> this.finish(JobRecord.Outcome.FAILED, tick.reason(), true);
+            case FAILED -> {
+                if (this.queue.waitsFor(job.spec)) {
+                    job.pause();
+                    Trip trip = job.trip();
+                    this.ask(job, new AiStatus.Stuck(tick.reason() != null ? tick.reason() : "", trip != null && trip.walkOnly(),
+                            trip != null ? trip.stuck(job.remaining()).tried() : List.of(), null, job.remaining()));
+                } else {
+                    this.finish(JobRecord.Outcome.FAILED, tick.reason(), true);
+                }
+            }
             case STOPPED -> this.finish(JobRecord.Outcome.STOPPED, tick.reason(), false);
             case STUCK -> {
                 job.pause();
                 Trip trip = job.trip();
-                this.stuck = trip != null ? trip.stuck(job.remaining())
-                        : new AiStatus.Stuck("", false, List.of(), null, job.remaining());
-                this.choices = job.stuckChoices();
-                this.stuckAt = this.ticks;
-                this.setPhase(AiStatus.Phase.STUCK);
+                this.ask(job, trip != null ? trip.stuck(job.remaining())
+                        : new AiStatus.Stuck("", false, List.of(), null, job.remaining()));
             }
             case SAFETY -> {
                 Verdict lava = this.executor.verdict();
@@ -1023,6 +1029,14 @@ public final class JelloAiEngine implements JelloAi {
         };
     }
 
+    /** The job can't go on and waits for the player's answer. */
+    private void ask(Job job, AiStatus.Stuck stuck) {
+        this.stuck = stuck;
+        this.choices = this.queue.waitsFor(job.spec) ? JobQueue.withNextJob(job.stuckChoices()) : job.stuckChoices();
+        this.stuckAt = this.ticks;
+        this.setPhase(AiStatus.Phase.STUCK);
+    }
+
     /**
      * Ends the job: into history, to the listeners. {@code next}: then what comes after it (going home when the job
      * says so, the next queued job, or the queue's end).
@@ -1192,7 +1206,7 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public void skipToNext() {
-        if (this.job == null) {
+        if (this.job == null || this.choose(AiChoice.NEXT_JOB)) {
             return;
         }
         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.skipped", "Skipped"), false);
@@ -1251,8 +1265,10 @@ public final class JelloAiEngine implements JelloAi {
         this.choices = List.of();
         this.takeOver();
         this.safetyStop = null;
+        String why = this.stuck != null ? this.stuck.reason() : null;
         this.stuck = null;
         switch (choice) {
+            case NEXT_JOB -> this.finish(JobRecord.Outcome.FAILED, why, true);
             case STOP -> this.finish(JobRecord.Outcome.STOPPED, null, false);
             case GO_HOME -> {
                 Origin origin = this.origin;

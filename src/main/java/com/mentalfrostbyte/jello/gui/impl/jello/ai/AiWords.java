@@ -416,6 +416,7 @@ public final class AiWords {
             case TAKE_FROM_CHEST -> t("ai.choice.take_chest", "Take seeds from the chest");
             case LEAVE_BARE -> t("ai.choice.leave_bare", "Leave them bare");
             case SKIP_THEM -> t("ai.choice.skip_them", "Skip them");
+            case NEXT_JOB -> t("ai.key.next", "Next job");
         };
     }
 
@@ -440,6 +441,7 @@ public final class AiWords {
             case TAKE_FROM_CHEST -> t("ai.choice.take_chest_sub", "Walks to the farm's chest for more, then plants them");
             case LEAVE_BARE -> t("ai.choice.leave_bare_sub", "Farms on; those spots stay empty");
             case SKIP_THEM -> t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
+            case NEXT_JOB -> t("ai.key.next_sub", "Skips to the next job in the queue");
         };
     }
 
@@ -457,6 +459,7 @@ public final class AiWords {
             case TAKE_FROM_CHEST -> t("ai.action.take_chest", "Take from chest");
             case LEAVE_BARE -> t("ai.action.leave_bare", "Leave bare");
             case SKIP_THEM -> t("ai.action.skip_them", "Skip them");
+            case NEXT_JOB -> t("ai.key.next", "Next job");
         };
     }
 

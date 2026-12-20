@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.AiStatus.Stuck.Attempt;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
@@ -16,9 +17,11 @@ import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.plan.TestWorld;
 import com.mentalfrostbyte.jello.ai.world.Nav;
+import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -32,6 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JobsTest {
+    @BeforeAll
+    static void boot() {
+        MinecraftBootstrap.init();
+    }
+
     private static final JobSpec SPEC = new JobSpec.Explore(null, 100, "Explore");
 
     private static long p(int x, int y, int z) {
@@ -164,6 +172,20 @@ class JobsTest {
         assertEquals(0, ladder.radius());
         assertTrue(ladder.tried().isEmpty());
         assertEquals(Attempt.Kind.AGAIN, ladder.next().kind());
+    }
+
+    @Test
+    void aGoToThatDoesntGetThereHoldsTheQueue() {
+        JobSpec go = new JobSpec.GoTo(BlockPos.ZERO, Level.OVERWORLD, true, "home", JobSpec.Precision.NEAR, 2, false, false);
+        JobQueue queue = new JobQueue();
+        assertFalse(queue.waitsFor(go), "nothing behind it: it fails as before");
+        queue.add(2, go, Origin.PLAYER, 0);
+        assertTrue(queue.waitsFor(go));
+        assertFalse(queue.waitsFor(new JobSpec.Follow("Alex", false, 3, "Alex")), "only a Go to");
+        assertEquals(List.of(AiChoice.RETRY, AiChoice.NEXT_JOB, AiChoice.STOP),
+                JobQueue.withNextJob(List.of(AiChoice.RETRY, AiChoice.GUIDE_ME, AiChoice.STOP)));
+        assertEquals(List.of(AiChoice.ALLOW_BREAKING, AiChoice.RETRY, AiChoice.NEXT_JOB, AiChoice.STOP),
+                JobQueue.withNextJob(List.of(AiChoice.ALLOW_BREAKING, AiChoice.RETRY, AiChoice.GUIDE_ME, AiChoice.STOP)));
     }
 
     @Test

@@ -1,0 +1,132 @@
+# A Go to that doesn't get to its place holds the queue and asks (b5-ai-engine, CR-B5-AI-QUEUE).
+# The platform of b5-ai-height, 86 above the ground; steps 2 and 5 Walk only. Read "jello:" (phase, stuck), "choose ... (offered ...)" and "jello last:".
+#  1 a place it can't get down to, a walk queued: STUCK "No way down: ...". Next job: FAILED with that line, then the
+#    queued walk runs and is DONE.
+#  2 a pillar, a walk queued: STUCK "No way up: ...". With stairs built, Try again gets there (DONE), then the queued walk.
+#  3 the first one again, Stop: STOPPED, and the queued walk does not start.
+#  4 nothing queued: FAILED at once, as before.
+#  5 walled in, no way at all, a walk queued: STUCK, and the J key on the toast goes on to the queued walk (it's stuck too).
+#  6 the pathing service's goto with a walk queued: the goto fails, the job asks; Next job runs the queued walk.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-queue.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /fill 38 64 28 42 70 32 air
+cmd /fill 38 63 28 42 63 32 stone
+cmd /fill 50 150 30 50 156 30 stone
+cmd /fill 8 143 8 12 148 12 stone
+cmd /fill 9 146 9 11 147 11 air
+cmd /fill 38 64 28 42 70 32 air
+cmd /fill 38 63 28 42 63 32 stone
+cmd /fill 50 150 30 50 156 30 stone
+log step 1 next job
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height
+ai engine walk 20 150 20 height only queue
+sleep-job 60000
+sleep-real 600
+ai engine status
+frames 2
+capture queue_01_card
+ai open hub
+frames 10
+capture queue_02_hub
+open none
+ai engine choose next_job
+sleep-real 700
+frames 2
+capture queue_05_next
+sleep-job 60000
+ai engine status
+log step 2 try again
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 50 157 30 height only
+ai engine walk 20 150 20 height only queue
+sleep-job 60000
+ai engine status
+cmd /fill 43 150 31 43 150 31 stone
+cmd /fill 44 150 31 44 151 31 stone
+cmd /fill 45 150 31 45 152 31 stone
+cmd /fill 46 150 31 46 153 31 stone
+cmd /fill 47 150 31 47 154 31 stone
+cmd /fill 48 150 31 48 155 31 stone
+cmd /fill 49 150 31 49 156 31 stone
+sleep-real 800
+ai engine choose retry
+sleep-real 3000
+sleep-job 60000
+sleep-real 1000
+sleep-job 60000
+ai engine status
+log step 3 stop
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height
+ai engine walk 20 150 20 height only queue
+sleep-job 60000
+ai engine choose stop
+sleep-real 3000
+ai engine status
+ai engine exec stop
+log step 4 nothing queued
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height
+sleep-job 60000
+ai engine status
+log step 5 no way at all
+cmd /tp @s 30 150 30
+sleep-real 1500
+cmd /fill 28 149 28 32 153 32 bedrock hollow
+sleep-real 800
+ai engine walk 40 64 30 height only
+ai engine walk 20 150 20 height only queue
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture queue_03_walled
+gamekey 74
+sleep-real 1000
+ai engine status
+sleep-job 60000
+ai engine status
+ai engine exec stop
+cmd /fill 28 150 28 32 153 32 air
+cmd /fill 28 149 28 32 149 32 stone
+log step 6 the pathing service
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine goto 40 64 30
+ai engine walk 20 150 20 height only queue
+sleep-real 3000
+sleep-job 60000
+sleep-real 600
+ai engine status
+frames 2
+capture queue_04_service
+ai engine choose next_job
+sleep-real 1000
+sleep-job 60000
+ai engine status
+log step end
+quit

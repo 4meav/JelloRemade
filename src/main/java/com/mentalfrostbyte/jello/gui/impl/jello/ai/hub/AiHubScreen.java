@@ -628,6 +628,10 @@ public final class AiHubScreen extends AiScreen {
             }
         }
 
+        if (st.choices().contains(AiChoice.NEXT_JOB) && flow.button(ui, "next", Btn.SEC, AiWords.choiceAction(AiChoice.NEXT_JOB), AiIcon.PLAY)) {
+            ai.choose(AiChoice.NEXT_JOB);
+        }
+
         if (st.choices().contains(AiChoice.GUIDE_ME) && flow.button(ui, "guide", Btn.SEC, AiWords.choiceAction(AiChoice.GUIDE_ME), AiIcon.NAV)) {
             ai.choose(AiChoice.GUIDE_ME);
         }

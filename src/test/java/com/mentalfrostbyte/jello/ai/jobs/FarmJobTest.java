@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -72,6 +74,50 @@ class FarmJobTest {
         assertNull(FarmJob.autoAnswer(farm(false, true, null)), "once round: it waits for the player");
         assertFalse(JelloAiEngine.autoAnswerDue(1000, 1000 + 30 * 20 - 1));
         assertTrue(JelloAiEngine.autoAnswerDue(1000, 1000 + 30 * 20));
+    }
+
+    @Test
+    void keepsOnlySeedsThatHaveAUse() {
+        List<JobSpec.Crop> toCut = List.of(JobSpec.Crop.CARROTS, JobSpec.Crop.MELON, JobSpec.Crop.SWEET_BERRIES);
+        assertEquals(Set.of(Items.WHEAT_SEEDS, Items.CARROT), FarmJob.seeds(List.of(Items.WHEAT_SEEDS), toCut),
+                "a bare spot's and a crop's still to cut; melons and berries aren't planted back");
+        assertEquals(Set.of(Items.WHEAT_SEEDS), FarmJob.seeds(List.of(Items.WHEAT_SEEDS), List.of()), "a full bag: only the bare spot's");
+        assertEquals(Set.of(), FarmJob.seeds(List.of(), List.of()), "all planted back: every seed may go into the chest");
+    }
+
+    @Test
+    void plantsCocoaFromInFrontOfItsLog() {
+        BlockPos log = new BlockPos(32, 89, 19);
+        assertTrue(FarmJob.inFront(log, Direction.WEST, 30, 87, 19));
+        assertTrue(FarmJob.inFront(log, Direction.WEST, 31, 87, 21), "at an angle");
+        assertFalse(FarmJob.inFront(log, Direction.WEST, 32, 87, 17), "beside it the crosshair meets another side of the log");
+        assertFalse(FarmJob.inFront(log, Direction.WEST, 34, 87, 19), "behind it");
+        BlockPos farmland = new BlockPos(5, 149, 5);
+        assertTrue(FarmJob.inFront(farmland, Direction.UP, 3, 150, 5));
+        assertTrue(FarmJob.inFront(farmland, Direction.UP, 3, 149, 5), "from a channel at its level");
+        assertFalse(FarmJob.inFront(farmland, Direction.UP, 3, 148, 5), "from below");
+        assertTrue(FarmJob.inFront(log, null, 34, 87, 19), "a harvest: any side");
+    }
+
+    @Test
+    void behindAWallItTriesAnotherSide() {
+        BlockPos bush = new BlockPos(28, 150, 22); // a wall at x 27
+        Map<Long, Boolean> wall = Map.of(Pos.pack(26, 150, 21), true);
+        assertTrue(FarmJob.hiddenFrom(bush, wall, 26, 150, 21));
+        assertTrue(FarmJob.hiddenFrom(bush, wall, 26, 150, 22), "the same wall");
+        assertFalse(FarmJob.hiddenFrom(bush, wall, 28, 150, 19), "from the end of the row");
+        assertFalse(FarmJob.hiddenFrom(bush, wall, 31, 150, 22), "from the open side");
+        Map<Long, Boolean> plant = Map.of(Pos.pack(31, 150, 22), false);
+        assertTrue(FarmJob.hiddenFrom(bush, plant, 31, 150, 22));
+        assertFalse(FarmJob.hiddenFrom(bush, plant, 31, 150, 21), "a plant: the next spot may do, over its top");
+        assertFalse(FarmJob.hiddenFrom(bush, Map.of(), 26, 150, 21));
+    }
+
+    @Test
+    void theSummaryCountsSpotsLeftBare() {
+        assertEquals("Harvested 164, replanted 140", FarmJob.summary(164, 140, 0, false));
+        assertEquals("Harvested 164, replanted 139 · 1 spot left bare", FarmJob.summary(164, 139, 1, false));
+        assertEquals("Harvested 164, replanted 130 · 4 spots left bare · No seeds left for some crops", FarmJob.summary(164, 130, 4, true));
     }
 
     @Test

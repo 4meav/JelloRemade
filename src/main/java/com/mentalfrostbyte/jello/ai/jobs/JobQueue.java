@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Origin;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
@@ -64,6 +65,20 @@ final class JobQueue {
 
     boolean isEmpty() {
         return this.jobs.isEmpty();
+    }
+
+    /** Jobs wait behind a Go to: when it doesn't get there they wait for the player, since they may count on that place. */
+    boolean waitsFor(JobSpec spec) {
+        return !this.isEmpty() && (spec instanceof JobSpec.GoTo || spec instanceof JobSpec.GoToBlock);
+    }
+
+    /** Next job in place of Guide me: the card and the toast have room for three. */
+    static List<AiChoice> withNextJob(List<AiChoice> choices) {
+        List<AiChoice> out = new ArrayList<>(choices);
+        out.remove(AiChoice.GUIDE_ME);
+        int stop = out.indexOf(AiChoice.STOP);
+        out.add(stop < 0 ? out.size() : stop, AiChoice.NEXT_JOB);
+        return List.copyOf(out);
     }
 
     private void changed() {

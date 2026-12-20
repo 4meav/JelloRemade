@@ -2,8 +2,9 @@
 # farm of ai-farm.txt. Thirty slots hold dirt, so the bag fills up soon and the harvest goes into the farm's chest on the way.
 # "ai engine blocks" counts the farm, the player's items and the chest before and after: every ripe crop cut and planted
 # back, nothing trampled, the growing ones left alone.
-# With 28 slots of dirt (without inventory.20 and 21) it cuts all 164. With 30 it ends early: one stack of each of the six
-# kinds of seed stays in the bag, and five free slots don't hold them all (2026-12-20, told b5-ai-engine).
+# With 30 slots of dirt five are free, one fewer than the kinds of seed: the spare seeds go into the chest too
+# (CR-B5-AI-FARM-BAG). Expected: "Harvested 164, replanted 140", farmland=240, both cocoa pods planted back.
+# Without inventory.20 and 21 seven are free, with the same result.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-farm-real.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6

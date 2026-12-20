@@ -574,6 +574,8 @@
   "ai.farm.autoSkipped": "Stuck for 30 s, so it skips the crops it can't reach until the next round",
   "ai.farm.chestFull": "The chest is full",
   "ai.farm.full": "Inventory full",
+  "ai.farm.leftBare": "{0} spots left bare",
+  "ai.farm.leftBare_one": "1 spot left bare",
   "ai.farm.noChest": "Inventory full and no chest in the farm",
   "ai.farm.noSeeds": "No seeds left for some crops",
   "ai.farm.storing": "Inventory full: putting the harvest away",
