@@ -1,0 +1,889 @@
+# A trip that doesn't get there, in every language (lane b5-l-i18n): the toast, the card's last line, the Hub, the queue's history and
+# a stuck card from the fake engine, then the real one: 1 block above, 1 and 6 below the place, and a boat that breaks on a trip
+# that keeps out of water, with no way round. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-missed.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 160 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+hide-gui false
+ai look waymarks
+language cuts start
+# ---- fake engine, en
+language en
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture en-round
+language cuts en-round
+ai fake missed
+frames 40
+capture en-last
+language cuts en-last
+ai open hub
+frames 20
+capture en-hub
+language cuts en-hub
+ai open queue
+frames 20
+capture en-queue
+language cuts en-queue
+open none
+ai fake stuck-clause
+frames 40
+capture en-stuck
+language cuts en-stuck
+ai look ribbon
+frames 40
+capture en-stuck-ribbon
+language cuts en-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture en-stuck-hub
+language cuts en-stuck-hub
+open none
+# ---- fake engine, de
+language de
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture de-round
+language cuts de-round
+ai fake missed
+frames 40
+capture de-last
+language cuts de-last
+ai open hub
+frames 20
+capture de-hub
+language cuts de-hub
+ai open queue
+frames 20
+capture de-queue
+language cuts de-queue
+open none
+ai fake stuck-clause
+frames 40
+capture de-stuck
+language cuts de-stuck
+ai look ribbon
+frames 40
+capture de-stuck-ribbon
+language cuts de-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture de-stuck-hub
+language cuts de-stuck-hub
+open none
+# ---- fake engine, es
+language es
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture es-round
+language cuts es-round
+ai fake missed
+frames 40
+capture es-last
+language cuts es-last
+ai open hub
+frames 20
+capture es-hub
+language cuts es-hub
+ai open queue
+frames 20
+capture es-queue
+language cuts es-queue
+open none
+ai fake stuck-clause
+frames 40
+capture es-stuck
+language cuts es-stuck
+ai look ribbon
+frames 40
+capture es-stuck-ribbon
+language cuts es-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture es-stuck-hub
+language cuts es-stuck-hub
+open none
+# ---- fake engine, fr
+language fr
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture fr-round
+language cuts fr-round
+ai fake missed
+frames 40
+capture fr-last
+language cuts fr-last
+ai open hub
+frames 20
+capture fr-hub
+language cuts fr-hub
+ai open queue
+frames 20
+capture fr-queue
+language cuts fr-queue
+open none
+ai fake stuck-clause
+frames 40
+capture fr-stuck
+language cuts fr-stuck
+ai look ribbon
+frames 40
+capture fr-stuck-ribbon
+language cuts fr-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture fr-stuck-hub
+language cuts fr-stuck-hub
+open none
+# ---- fake engine, pt-BR
+language pt-BR
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture pt-BR-round
+language cuts pt-BR-round
+ai fake missed
+frames 40
+capture pt-BR-last
+language cuts pt-BR-last
+ai open hub
+frames 20
+capture pt-BR-hub
+language cuts pt-BR-hub
+ai open queue
+frames 20
+capture pt-BR-queue
+language cuts pt-BR-queue
+open none
+ai fake stuck-clause
+frames 40
+capture pt-BR-stuck
+language cuts pt-BR-stuck
+ai look ribbon
+frames 40
+capture pt-BR-stuck-ribbon
+language cuts pt-BR-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture pt-BR-stuck-hub
+language cuts pt-BR-stuck-hub
+open none
+# ---- fake engine, pl
+language pl
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture pl-round
+language cuts pl-round
+ai fake missed
+frames 40
+capture pl-last
+language cuts pl-last
+ai open hub
+frames 20
+capture pl-hub
+language cuts pl-hub
+ai open queue
+frames 20
+capture pl-queue
+language cuts pl-queue
+open none
+ai fake stuck-clause
+frames 40
+capture pl-stuck
+language cuts pl-stuck
+ai look ribbon
+frames 40
+capture pl-stuck-ribbon
+language cuts pl-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture pl-stuck-hub
+language cuts pl-stuck-hub
+open none
+# ---- fake engine, ru
+language ru
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture ru-round
+language cuts ru-round
+ai fake missed
+frames 40
+capture ru-last
+language cuts ru-last
+ai open hub
+frames 20
+capture ru-hub
+language cuts ru-hub
+ai open queue
+frames 20
+capture ru-queue
+language cuts ru-queue
+open none
+ai fake stuck-clause
+frames 40
+capture ru-stuck
+language cuts ru-stuck
+ai look ribbon
+frames 40
+capture ru-stuck-ribbon
+language cuts ru-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture ru-stuck-hub
+language cuts ru-stuck-hub
+open none
+# ---- fake engine, zh-Hans
+language zh-Hans
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture zh-Hans-round
+language cuts zh-Hans-round
+ai fake missed
+frames 40
+capture zh-Hans-last
+language cuts zh-Hans-last
+ai open hub
+frames 20
+capture zh-Hans-hub
+language cuts zh-Hans-hub
+ai open queue
+frames 20
+capture zh-Hans-queue
+language cuts zh-Hans-queue
+open none
+ai fake stuck-clause
+frames 40
+capture zh-Hans-stuck
+language cuts zh-Hans-stuck
+ai look ribbon
+frames 40
+capture zh-Hans-stuck-ribbon
+language cuts zh-Hans-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture zh-Hans-stuck-hub
+language cuts zh-Hans-stuck-hub
+open none
+# ---- fake engine, ja
+language ja
+run 400
+ai fake goto
+ai mob noboatround
+ai toast missed
+run 600
+frames 4
+capture ja-round
+language cuts ja-round
+ai fake missed
+frames 40
+capture ja-last
+language cuts ja-last
+ai open hub
+frames 20
+capture ja-hub
+language cuts ja-hub
+ai open queue
+frames 20
+capture ja-queue
+language cuts ja-queue
+open none
+ai fake stuck-clause
+frames 40
+capture ja-stuck
+language cuts ja-stuck
+ai look ribbon
+frames 40
+capture ja-stuck-ribbon
+language cuts ja-stuck-ribbon
+ai look waymarks
+ai open hub
+frames 20
+capture ja-stuck-hub
+language cuts ja-stuck-hub
+open none
+ai fake idle
+ai real
+sleep-real 7000
+# ---- heights, de
+language de
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture de-above1
+language cuts de-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture de-below1
+language cuts de-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture de-below6
+language cuts de-below6
+sleep-real 6500
+# ---- heights, es
+language es
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture es-above1
+language cuts es-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture es-below1
+language cuts es-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture es-below6
+language cuts es-below6
+sleep-real 6500
+# ---- heights, fr
+language fr
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture fr-above1
+language cuts fr-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture fr-below1
+language cuts fr-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture fr-below6
+language cuts fr-below6
+sleep-real 6500
+# ---- heights, pt-BR
+language pt-BR
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pt-BR-above1
+language cuts pt-BR-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pt-BR-below1
+language cuts pt-BR-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pt-BR-below6
+language cuts pt-BR-below6
+sleep-real 6500
+# ---- heights, pl
+language pl
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pl-above1
+language cuts pl-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pl-below1
+language cuts pl-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture pl-below6
+language cuts pl-below6
+sleep-real 6500
+# ---- heights, ru
+language ru
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ru-above1
+language cuts ru-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ru-below1
+language cuts ru-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ru-below6
+language cuts ru-below6
+sleep-real 6500
+# ---- heights, zh-Hans
+language zh-Hans
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture zh-Hans-above1
+language cuts zh-Hans-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture zh-Hans-below1
+language cuts zh-Hans-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture zh-Hans-below6
+language cuts zh-Hans-below6
+sleep-real 6500
+# ---- heights, ja
+language ja
+run 400
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 149 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ja-above1
+language cuts ja-above1
+cmd /tp @s 34 150 30
+sleep-real 1000
+ai engine walk 34 151 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ja-below1
+language cuts ja-below1
+cmd /tp @s 30 150 30
+sleep-real 1000
+ai engine walk 34 156 30 height only
+sleep-job 30000
+sleep-real 700
+ai engine status
+frames 2
+capture ja-below6
+language cuts ja-below6
+sleep-real 6500
+cmd /gamemode creative
+cmd /tp @s 55 160 115
+sleep-real 6000
+cmd /fill 0 150 100 115 156 130 air
+cmd /fill 0 147 100 115 149 130 stone
+cmd /fill 10 148 101 100 149 129 water
+cmd /fill 10 147 100 100 153 100 bedrock
+cmd /fill 10 147 130 100 153 130 bedrock
+cmd /tp @s 4 150 115 -90 10
+cmd /gamemode survival
+# ---- the boat breaks, de
+language de
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture de-boat
+language cuts de-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture de-noway
+language cuts de-noway
+ai look ribbon
+frames 40
+capture de-noway-ribbon
+language cuts de-noway-ribbon
+ai open hub
+frames 20
+capture de-noway-hub
+language cuts de-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, es
+language es
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture es-boat
+language cuts es-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture es-noway
+language cuts es-noway
+ai look ribbon
+frames 40
+capture es-noway-ribbon
+language cuts es-noway-ribbon
+ai open hub
+frames 20
+capture es-noway-hub
+language cuts es-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, fr
+language fr
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture fr-boat
+language cuts fr-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture fr-noway
+language cuts fr-noway
+ai look ribbon
+frames 40
+capture fr-noway-ribbon
+language cuts fr-noway-ribbon
+ai open hub
+frames 20
+capture fr-noway-hub
+language cuts fr-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, pt-BR
+language pt-BR
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture pt-BR-boat
+language cuts pt-BR-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture pt-BR-noway
+language cuts pt-BR-noway
+ai look ribbon
+frames 40
+capture pt-BR-noway-ribbon
+language cuts pt-BR-noway-ribbon
+ai open hub
+frames 20
+capture pt-BR-noway-hub
+language cuts pt-BR-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, pl
+language pl
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture pl-boat
+language cuts pl-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture pl-noway
+language cuts pl-noway
+ai look ribbon
+frames 40
+capture pl-noway-ribbon
+language cuts pl-noway-ribbon
+ai open hub
+frames 20
+capture pl-noway-hub
+language cuts pl-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, ru
+language ru
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture ru-boat
+language cuts ru-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture ru-noway
+language cuts ru-noway
+ai look ribbon
+frames 40
+capture ru-noway-ribbon
+language cuts ru-noway-ribbon
+ai open hub
+frames 20
+capture ru-noway-hub
+language cuts ru-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, zh-Hans
+language zh-Hans
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture zh-Hans-boat
+language cuts zh-Hans-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture zh-Hans-noway
+language cuts zh-Hans-noway
+ai look ribbon
+frames 40
+capture zh-Hans-noway-ribbon
+language cuts zh-Hans-noway-ribbon
+ai open hub
+frames 20
+capture zh-Hans-noway-hub
+language cuts zh-Hans-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+# ---- the boat breaks, ja
+language ja
+run 400
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 2500
+ai engine walk 106 150 115 dry
+sleep-real 5000
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+frames 2
+capture ja-boat
+language cuts ja-boat
+sleep-job 60000
+sleep-real 800
+ai engine status
+frames 2
+capture ja-noway
+language cuts ja-noway
+ai look ribbon
+frames 40
+capture ja-noway-ribbon
+language cuts ja-noway-ribbon
+ai open hub
+frames 20
+capture ja-noway-hub
+language cuts ja-noway-hub
+open none
+ai look waymarks
+ai engine exec stop
+sleep-real 500
+language en
+quit

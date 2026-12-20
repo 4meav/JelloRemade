@@ -1,0 +1,490 @@
+# The seed map's other states in every language (lane b5-l-i18n): not checked yet, only part of it fits, a dimension the game doesn't
+# make, a server that doesn't say its version, the player's own world, and Jello Legit with and without a rule against minimaps.
+# Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-seed-states.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+atlas storage hold-sampling on
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5 135 8
+sleep-real 9000
+language cuts start
+atlas open seed
+atlas seed server 26.4.1 4242
+atlas seed land on
+atlas seed page panel
+atlas seed wait unchecked
+run 1000
+language en
+run 450
+frames 3
+capture en-unchecked
+language cuts en-unchecked
+language de
+run 450
+frames 3
+capture de-unchecked
+language cuts de-unchecked
+language es
+run 450
+frames 3
+capture es-unchecked
+language cuts es-unchecked
+language fr
+run 450
+frames 3
+capture fr-unchecked
+language cuts fr-unchecked
+language pt-BR
+run 450
+frames 3
+capture pt-BR-unchecked
+language cuts pt-BR-unchecked
+language pl
+run 450
+frames 3
+capture pl-unchecked
+language cuts pl-unchecked
+language ru
+run 450
+frames 3
+capture ru-unchecked
+language cuts ru-unchecked
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-unchecked
+language cuts zh-Hans-unchecked
+language ja
+run 450
+frames 3
+capture ja-unchecked
+language cuts ja-unchecked
+language en
+atlas close
+cmd /fill -128 120 -128 -1 120 -1 stone
+cmd /fill 0 120 -128 127 120 -1 stone
+cmd /fill -128 120 0 -1 120 127 stone
+cmd /fill 0 120 0 127 120 127 stone
+sleep-real 2000
+atlas storage hold-sampling off
+atlas storage reopen
+sleep-real 9000
+atlas open seed
+atlas seed page panel
+atlas zoom 0.8
+atlas seed wait part
+atlas seed stats part
+run 1000
+language en
+run 450
+frames 3
+capture en-part
+language cuts en-part
+language de
+run 450
+frames 3
+capture de-part
+language cuts de-part
+language es
+run 450
+frames 3
+capture es-part
+language cuts es-part
+language fr
+run 450
+frames 3
+capture fr-part
+language cuts fr-part
+language pt-BR
+run 450
+frames 3
+capture pt-BR-part
+language cuts pt-BR-part
+language pl
+run 450
+frames 3
+capture pl-part
+language cuts pl-part
+language ru
+run 450
+frames 3
+capture ru-part
+language cuts ru-part
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-part
+language cuts zh-Hans-part
+language ja
+run 450
+frames 3
+capture ja-part
+language cuts ja-part
+ui6 style 5
+run 1200
+language en
+run 450
+frames 3
+capture en-part-j5
+language cuts en-part-j5
+language de
+run 450
+frames 3
+capture de-part-j5
+language cuts de-part-j5
+language es
+run 450
+frames 3
+capture es-part-j5
+language cuts es-part-j5
+language fr
+run 450
+frames 3
+capture fr-part-j5
+language cuts fr-part-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-part-j5
+language cuts pt-BR-part-j5
+language pl
+run 450
+frames 3
+capture pl-part-j5
+language cuts pl-part-j5
+language ru
+run 450
+frames 3
+capture ru-part-j5
+language cuts ru-part-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-part-j5
+language cuts zh-Hans-part-j5
+language ja
+run 450
+frames 3
+capture ja-part-j5
+language cuts ja-part-j5
+ui6 style 6
+atlas seed dimension other:mine
+run 1200
+language en
+run 450
+frames 3
+capture en-none
+language cuts en-none
+language de
+run 450
+frames 3
+capture de-none
+language cuts de-none
+language es
+run 450
+frames 3
+capture es-none
+language cuts es-none
+language fr
+run 450
+frames 3
+capture fr-none
+language cuts fr-none
+language pt-BR
+run 450
+frames 3
+capture pt-BR-none
+language cuts pt-BR-none
+language pl
+run 450
+frames 3
+capture pl-none
+language cuts pl-none
+language ru
+run 450
+frames 3
+capture ru-none
+language cuts ru-none
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-none
+language cuts zh-Hans-none
+language ja
+run 450
+frames 3
+capture ja-none
+language cuts ja-none
+atlas seed dimension overworld
+atlas seed server silent 4242
+atlas seed page panel
+run 1200
+language en
+run 450
+frames 3
+capture en-silent
+language cuts en-silent
+language de
+run 450
+frames 3
+capture de-silent
+language cuts de-silent
+language es
+run 450
+frames 3
+capture es-silent
+language cuts es-silent
+language fr
+run 450
+frames 3
+capture fr-silent
+language cuts fr-silent
+language pt-BR
+run 450
+frames 3
+capture pt-BR-silent
+language cuts pt-BR-silent
+language pl
+run 450
+frames 3
+capture pl-silent
+language cuts pl-silent
+language ru
+run 450
+frames 3
+capture ru-silent
+language cuts ru-silent
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-silent
+language cuts zh-Hans-silent
+language ja
+run 450
+frames 3
+capture ja-silent
+language cuts ja-silent
+language en
+atlas close
+atlas seed server off
+atlas open seed
+atlas seed land on
+atlas seed page panel
+atlas seed wait own
+run 1000
+language en
+run 450
+frames 3
+capture en-own
+language cuts en-own
+language de
+run 450
+frames 3
+capture de-own
+language cuts de-own
+language es
+run 450
+frames 3
+capture es-own
+language cuts es-own
+language fr
+run 450
+frames 3
+capture fr-own
+language cuts fr-own
+language pt-BR
+run 450
+frames 3
+capture pt-BR-own
+language cuts pt-BR-own
+language pl
+run 450
+frames 3
+capture pl-own
+language cuts pl-own
+language ru
+run 450
+frames 3
+capture ru-own
+language cuts ru-own
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-own
+language cuts zh-Hans-own
+language ja
+run 450
+frames 3
+capture ja-own
+language cuts ja-own
+language en
+atlas close
+quit-world
+mode legit
+world seed-legit normal seed=4242 creative
+atlas hold-snapshots
+sleep-real 9000
+frames 30
+atlas seed server 26.4.1 4242
+rules hypixel.net
+atlas open seed
+atlas seed land on
+atlas seed page panel
+run 2000
+language en
+run 450
+frames 3
+capture en-banned
+language cuts en-banned
+language de
+run 450
+frames 3
+capture de-banned
+language cuts de-banned
+language es
+run 450
+frames 3
+capture es-banned
+language cuts es-banned
+language fr
+run 450
+frames 3
+capture fr-banned
+language cuts fr-banned
+language pt-BR
+run 450
+frames 3
+capture pt-BR-banned
+language cuts pt-BR-banned
+language pl
+run 450
+frames 3
+capture pl-banned
+language cuts pl-banned
+language ru
+run 450
+frames 3
+capture ru-banned
+language cuts ru-banned
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-banned
+language cuts zh-Hans-banned
+language ja
+run 450
+frames 3
+capture ja-banned
+language cuts ja-banned
+rules wynncraft.com
+run 1500
+atlas seed page panel
+atlas seed wait legit
+atlas seed stats legit
+run 1000
+language en
+run 450
+frames 3
+capture en-legit
+language cuts en-legit
+language de
+run 450
+frames 3
+capture de-legit
+language cuts de-legit
+language es
+run 450
+frames 3
+capture es-legit
+language cuts es-legit
+language fr
+run 450
+frames 3
+capture fr-legit
+language cuts fr-legit
+language pt-BR
+run 450
+frames 3
+capture pt-BR-legit
+language cuts pt-BR-legit
+language pl
+run 450
+frames 3
+capture pl-legit
+language cuts pl-legit
+language ru
+run 450
+frames 3
+capture ru-legit
+language cuts ru-legit
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-legit
+language cuts zh-Hans-legit
+language ja
+run 450
+frames 3
+capture ja-legit
+language cuts ja-legit
+ui6 style 5
+run 1200
+language en
+run 450
+frames 3
+capture en-legit-j5
+language cuts en-legit-j5
+language de
+run 450
+frames 3
+capture de-legit-j5
+language cuts de-legit-j5
+language es
+run 450
+frames 3
+capture es-legit-j5
+language cuts es-legit-j5
+language fr
+run 450
+frames 3
+capture fr-legit-j5
+language cuts fr-legit-j5
+language pt-BR
+run 450
+frames 3
+capture pt-BR-legit-j5
+language cuts pt-BR-legit-j5
+language pl
+run 450
+frames 3
+capture pl-legit-j5
+language cuts pl-legit-j5
+language ru
+run 450
+frames 3
+capture ru-legit-j5
+language cuts ru-legit-j5
+language zh-Hans
+run 450
+frames 3
+capture zh-Hans-legit-j5
+language cuts zh-Hans-legit-j5
+language ja
+run 450
+frames 3
+capture ja-legit-j5
+language cuts ja-legit-j5
+ui6 style 6
+language en
+rules off
+atlas close
+quit
