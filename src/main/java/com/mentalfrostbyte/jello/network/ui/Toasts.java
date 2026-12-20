@@ -160,7 +160,7 @@ public final class Toasts {
             title = JelloText.t("orbit.toast.rulesUnchecked", "{0}: rules not checked", server.name());
             body = JelloText.t("orbit.toast.rulesUncheckedBody", "Jello hasn't read them, so nothing is turned off. Play at your own risk.");
         } else if (!off.isEmpty()) {
-            title = off.size() == 1 ? JelloText.t("orbit.toast.offOne", "{0} is off until you leave", off.get(0))
+            title = off.size() == 1 ? JelloText.t("orbit.toast.offOne", "{0} is off here", off.get(0))
                     : JelloText.t("orbit.toast.offMany", "{0} mods are off until you leave", off.size());
             // Two lines at most: the first three names, then a count (the ClickGUI shows them all).
             String names = off.size() > 4 ? JelloText.t("orbit.toast.namesMore", "{0} and {1} more", String.join(", ", off.subList(0, 3)), off.size() - 3)
