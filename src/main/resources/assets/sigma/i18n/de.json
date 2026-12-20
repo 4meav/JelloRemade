@@ -215,7 +215,7 @@
   "ai.build.final.checkLeft": "Ich habe das Skript nicht durch die Prüfung bekommen. Es wurde nichts installiert. Versuch es noch einmal oder beschreib es anders.",
   "ai.build.final.notSaved": "Jello konnte das Modul nicht speichern. Es wurde nichts eingeschaltet.",
   "ai.build.final.on": "{0} ist an. Sag mir, wenn du etwas ändern willst.",
-  "ai.build.final.ready": "{0} ist bereit. Schalte es ein oder sag mir, was ich ändern soll.",
+  "ai.build.final.ready": "{0} ist bereit. Schalte es ein oder ändere etwas daran.",
   "ai.build.final.stopped": "Es wurde nichts installiert.",
   "ai.build.final.testsLeft": "Ich habe das Skript nicht durch die Tests bekommen. Es wurde nichts installiert. Versuch es noch einmal oder beschreib es anders.",
   "ai.build.final.unchanged": "Es wurde nichts geändert.",

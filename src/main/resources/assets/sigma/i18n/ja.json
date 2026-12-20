@@ -215,7 +215,7 @@
   "ai.build.final.checkLeft": "スクリプトはチェックに合格しませんでした。何もインストールされていません。もう一度試すか、別の言い方で説明してください。",
   "ai.build.final.notSaved": "Jello はモジュールを保存できませんでした。何もオンになっていません。",
   "ai.build.final.on": "{0} はオンです。変更したいことがあれば教えてください。",
-  "ai.build.final.ready": "{0} の準備ができました。オンにするか、変更したいことを教えてください。",
+  "ai.build.final.ready": "{0} の準備完了。オンにするか、変更点をどうぞ。",
   "ai.build.final.stopped": "何もインストールされていません。",
   "ai.build.final.testsLeft": "スクリプトはテストに合格しませんでした。何もインストールされていません。もう一度試すか、別の言い方で説明してください。",
   "ai.build.final.unchanged": "何も変更されていません。",

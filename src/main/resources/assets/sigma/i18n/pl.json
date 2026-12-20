@@ -215,7 +215,7 @@
   "ai.build.final.checkLeft": "Skrypt nie przeszedł kontroli. Nic nie zainstalowano. Spróbuj ponownie albo opisz to inaczej.",
   "ai.build.final.notSaved": "Jello nie może zapisać modułu. Nic nie zostało włączone.",
   "ai.build.final.on": "Moduł {0} jest włączony. Powiedz, jeśli chcesz coś zmienić.",
-  "ai.build.final.ready": "Moduł {0} jest gotowy. Włącz go albo powiedz, co zmienić.",
+  "ai.build.final.ready": "{0}: gotowe. Włącz albo powiedz, co zmienić.",
   "ai.build.final.stopped": "Nic nie zainstalowano.",
   "ai.build.final.testsLeft": "Skrypt nie przeszedł testów. Nic nie zainstalowano. Spróbuj ponownie albo opisz to inaczej.",
   "ai.build.final.unchanged": "Nic nie zmieniono.",
