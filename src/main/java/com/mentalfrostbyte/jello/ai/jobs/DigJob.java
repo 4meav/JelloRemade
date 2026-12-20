@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.Nav;
 import com.mentalfrostbyte.jello.ai.world.NavBlocks;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -38,7 +39,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -321,7 +321,7 @@ final class DigJob extends Job {
     /** The first wanted block's name in lower case ("iron ore"), for the end reason; the label has a count in it. */
     private String blockName() {
         Block block = this.blocks.isEmpty() ? null : KnownBlocks.block(this.blocks.getFirst());
-        return block != null ? block.getName().getString().toLowerCase(Locale.ROOT) : "";
+        return block != null ? AiWords.lowerName(block.getName().getString()) : "";
     }
 
     private void startLeg(DigLeg leg) {

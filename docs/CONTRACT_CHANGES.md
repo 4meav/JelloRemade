@@ -1166,6 +1166,10 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **The end says what is left.** With blocks left in the area (put back, unbreakable, or given up), `JobRecord.reason()` is "{0} blocks left" / "1 block left". The done title is then "{area} dug" instead of "{area} cleared", with the reason on the line under it (`AiWords.shortReason` covers areas too). The staircase an area job leaves doesn't count as left.
 - `Mining.gained` of an area job counts each block once, however often it was dug; `Mining.broken` counts every break.
 - Mining, tunnel and branch jobs are as before.
+## CR-B5-AI-ASK: Jello Legit asks once on every server that isn't on Jello's list (lane b5-ai-engine, 2026-12-19; board 15 and f07: "Elsewhere: asks once")
+- `JelloAi.permission()` gave `ALLOWED` there, so Jello Legit started without asking. It is `ASK` now until the player answers: allowed, or "Guide only" (walks `GUIDE_ONLY`, mining and farming `OFF`). `Permission.server()` is the server's host, `why()` null.
+- Singleplayer and LAN don't ask. Jello mode is as before.
+- A job starts with no message: what the job before said ("Low health: getting away first") is gone.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**

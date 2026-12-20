@@ -894,6 +894,8 @@ public final class JelloAiEngine implements JelloAi {
         this.monitor.clear();
         this.fighter.forget();
         this.nextEvade = 0;
+        // What the job before said is not this one's.
+        this.message = null;
         if (player != null) {
             this.senses.start(player);
         }
@@ -1607,34 +1609,14 @@ public final class JelloAiEngine implements JelloAi {
             case MINE -> "JelloAiMine";
             case FARM -> "JelloAiFarm";
         });
-        if (verdict == null || host == null) {
+        ServerData data = Minecraft.getInstance().getCurrentServer();
+        if (host == null || verdict == null && (!this.legit() || data != null && data.isLan())) {
             return Permission.ALLOWED;
         }
-        ServerData data = Minecraft.getInstance().getCurrentServer();
         ServerRules.Server server = data != null ? ServerRules.server(data.ip) : null;
-        String name = server != null ? server.name() : host;
-        String why = verdict.why();
-        boolean walk = activity == Permission.Activity.WALK;
-        if (this.legit()) {
-            if (verdict.kind() == ServerRules.Kind.ALLOWED) {
-                return new Permission(Permission.Value.ALLOWED, name, why);
-            }
-            if (verdict.locks()) {
-                return new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
-            }
-            Boolean answer = this.settings.serverAnswers().get(host);
-            if (answer == null) {
-                return new Permission(Permission.Value.ASK, name, why);
-            }
-            return answer ? new Permission(Permission.Value.ALLOWED, name, why)
-                    : new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
-        }
-        if (verdict.kind() == ServerRules.Kind.BANNED) {
-            boolean acknowledged = this.acknowledgedThisSession.contains(host)
-                    || Boolean.TRUE.equals(this.settings.rulesAcknowledged().get(host));
-            return new Permission(acknowledged ? Permission.Value.AGAINST_RULES : Permission.Value.WARN, name, why);
-        }
-        return new Permission(Permission.Value.ALLOWED, name, why);
+        return ServerAnswer.of(activity, this.legit(), verdict, server != null ? server.name() : host,
+                this.settings.serverAnswers().get(host), this.acknowledgedThisSession.contains(host)
+                        || Boolean.TRUE.equals(this.settings.rulesAcknowledged().get(host)));
     }
 
     private static @Nullable String host() {
