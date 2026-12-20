@@ -79,6 +79,8 @@ ai farmchest
 # a cut row: bare farmland, for the marks of what it replants
 cmd /fill ~-3 ~-1 ~4 ~-3 ~-1 ~7 minecraft:air
 cmd /kill @e[type=item]
+sleep-real 1500
+frames 10
 enable MiniMap
 hide-gui false
 # f03: harvesting, with the marks and the area on MiniMap 2

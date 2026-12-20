@@ -821,10 +821,11 @@ public final class AiHubScreen extends AiScreen {
             AiIcon.LOCK.draw(c, x + 172.0F, y + 12.0F, 16.0F, AiLook.faint());
         }
 
-        // a long line takes a second line, with the title up a little, before it is cut
-        if (ui.textWidth(AiLook.ui(), sub, 13.0F) <= 172.0F) {
+        // a long line takes a second line, with the title up a little, before it is cut; one a hair too long is 12 tall
+        float size = ui.textWidth(AiLook.ui(), sub, 13.0F) <= 172.0F ? 13.0F : 12.0F;
+        if (ui.textWidth(AiLook.ui(), sub, size) <= 172.0F) {
             AiKit.text(ui, AiLook.medium(), title, x + 16.0F, y + 61.0F, 18.0F, AiLook.ink());
-            AiKit.text(ui, AiLook.ui(), sub, x + 16.0F, y + 84.6F, 13.0F, AiLook.muted());
+            AiKit.text(ui, AiLook.ui(), sub, x + 16.0F, y + 84.6F + (13.0F - size), size, AiLook.muted());
         } else {
             AiKit.text(ui, AiLook.medium(), title, x + 16.0F, y + 51.0F, 18.0F, AiLook.ink());
             AiKit.para(ui, sub, x + 16.0F, y + 71.0F, 172.0F, 12.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
