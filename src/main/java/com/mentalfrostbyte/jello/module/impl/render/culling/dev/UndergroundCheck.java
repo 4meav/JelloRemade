@@ -1,22 +1,32 @@
 package com.mentalfrostbyte.jello.module.impl.render.culling.dev;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.exec.MoveKeys;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.render.EntityCulling;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.InactivityFpsLimit;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.Options;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.FileUtil;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.LightLayer;
@@ -26,11 +36,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -74,8 +86,10 @@ public final class UndergroundCheck {
     private static final List<String> results = new ArrayList<>();
     private static final Map<String, int[]> shots = new HashMap<>();
     /** Where the camera was in each shot. */
-    private static final Map<String, Vec3> seenFrom = new HashMap<>();
+    private static final Map<String, Spot> seenFrom = new HashMap<>();
     private static int pendingShots;
+    /** The check holds the keys and the mouse: see {@link #window}. */
+    private static boolean handsOn;
 
     private static int steadyTicks;
     private static int lastSections = -1;
@@ -112,7 +126,9 @@ public final class UndergroundCheck {
             if (mc.gui.screen() instanceof PauseScreen) {
                 mc.gui.setScreen(null);
             }
-            if (mc.mouseHandler.isMouseGrabbed()) {
+            if (handsOn) {
+                window(mc, true);
+            } else if (mc.mouseHandler.isMouseGrabbed()) {
                 mc.mouseHandler.releaseMouse();
             }
             if (mc.gui.screen() != null) {
@@ -216,6 +232,7 @@ public final class UndergroundCheck {
             }
             if (TEST.equals("under")) {
                 planFreecam(mc, above, inStone, inDeep, inCave, outside);
+                planHands(mc);
                 planXRay(mc, above, inStone, inDeep, inCave);
             } else {
                 planFps(mc, above, inStone, inDeep);
@@ -268,7 +285,7 @@ public final class UndergroundCheck {
         }
         for (int stop : stops) {
             // From exactly where the moving camera was in that shot.
-            add("go flight" + stop, () -> place(seenFrom.get("flight" + stop), top.yaw(), top.pitch()), () -> steadyTicks >= 20);
+            add("go flight" + stop, () -> place(seenFrom.get("flight" + stop).at(), top.yaw(), top.pitch()), () -> steadyTicks >= 20);
             truth(mc, true);
             shot(mc, "flight" + stop + "-all");
             compare("flight" + stop, "flight" + stop + "-all");
@@ -299,6 +316,133 @@ public final class UndergroundCheck {
         go(mc, deep);
         shot(mc, "deepslate-again");
         compare("deepslate-again", "deepslate-all");
+    }
+
+    // ---- Freecam by hand -----------------------------------------------------------------------------------------------
+
+    /** What a leg should do: blocks forward, right and up as the camera looks, and degrees turned. */
+    private record Leg(double forward, double right, double up, double yaw, double pitch) {
+    }
+
+    /** Freecam alone (no Jello AI job), flown with real key and mouse events, above ground and underground. */
+    private static void planHands(Minecraft mc) {
+        Options o = mc.options;
+        add("hands on", () -> {
+            handsOn = true;
+            window(mc, true);
+            on(mc, "Freecam", true);
+        }, () -> VisualsHooks.camera != null && steadyTicks >= 20);
+        shot(mc, "hand-start");
+        // Speed 4 is 2 blocks a tick; at the default sensitivity a pixel of mouse is 0.15 degrees.
+        leg(mc, "above, forward", 10, 0, 0, null, new Leg(20, 0, 0, 0, 0), o.keyUp);
+        leg(mc, "above, back", 10, 0, 0, null, new Leg(-20, 0, 0, 0, 0), o.keyDown);
+        leg(mc, "above, left", 10, 0, 0, null, new Leg(0, -20, 0, 0, 0), o.keyLeft);
+        leg(mc, "above, right", 10, 0, 0, null, new Leg(0, 20, 0, 0, 0), o.keyRight);
+        leg(mc, "above, up", 5, 0, 0, null, new Leg(0, 0, 10, 0, 0), o.keyJump);
+        leg(mc, "above, down", 5, 0, 0, null, new Leg(0, 0, -10, 0, 0), o.keyShift);
+        leg(mc, "above, forward and right", 10, 0, 0, null, new Leg(20 * Math.sqrt(0.5), 20 * Math.sqrt(0.5), 0, 0, 0), o.keyUp, o.keyRight);
+        leg(mc, "above, mouse right and down", 10, 30, 10, "hand-above-turned", new Leg(0, 0, 0, 45, 15));
+        leg(mc, "above, forward while turning", 10, -20, 0, "hand-above-flying", null, o.keyUp);
+        leg(mc, "down into the ground", 50, 0, 0, "hand-down", new Leg(0, 0, -100, 0, 0), o.keyShift);
+        leg(mc, "underground, forward", 10, 0, 0, "hand-under-flying", new Leg(20, 0, 0, 0, 0), o.keyUp);
+        leg(mc, "underground, mouse left and up", 10, -60, -10, "hand-under-turned", new Leg(0, 0, 0, -90, -15));
+        leg(mc, "underground, forward while turning", 10, 30, 0, "hand-under-both", null, o.keyUp);
+        leg(mc, "underground, up", 5, 0, 0, null, new Leg(0, 0, 10, 0, 0), o.keyJump);
+        for (String name : List.of("hand-above-turned", "hand-above-flying", "hand-down", "hand-under-flying", "hand-under-turned", "hand-under-both")) {
+            add("go " + name, () -> place(seenFrom.get(name).at(), seenFrom.get(name).yaw(), seenFrom.get(name).pitch()), () -> steadyTicks >= 20);
+            truth(mc, true);
+            shot(mc, name + "-all");
+            compare(name, name + "-all");
+            truth(mc, false);
+        }
+        add("freecam off", () -> on(mc, "Freecam", false), () -> VisualsHooks.camera == null);
+        int[] ticks = new int[1];
+        add("keys back", () -> press(mc, o.keyUp, 1), () -> ++ticks[0] >= 2);
+        add("keys back to the player", () -> {
+            boolean walks = mc.player.input.keyPresses.forward();
+            note("hand: Freecam off, forward held: the player " + (walks ? "walks: ok" : "does not walk: WRONG"));
+            press(mc, o.keyUp, 0);
+            handsOn = false;
+            window(mc, false);
+        }, () -> steadyTicks >= 20);
+    }
+
+    /** Holds keys and moves the mouse for some ticks, lets go, waits for the camera to stop, and checks what it did. */
+    private static void leg(Minecraft mc, String name, int ticks, double mouseX, double mouseY, @Nullable String shot, @Nullable Leg expected,
+                            KeyMapping... keys) {
+        int[] left = {ticks};
+        Vec3[] from = new Vec3[2];
+        float[] look = new float[4];
+        String[] during = new String[1];
+        add(name, () -> {
+            CameraController camera = VisualsHooks.camera;
+            from[0] = camera.position(1.0F);
+            from[1] = mc.player.position();
+            look[0] = camera.yaw();
+            look[1] = camera.pitch();
+            look[2] = mc.player.getYRot();
+            look[3] = mc.player.getXRot();
+            for (KeyMapping key : keys) {
+                press(mc, key, 1);
+            }
+        }, () -> {
+            if (mouseX != 0 || mouseY != 0) {
+                mc.mouseHandler.onMove(mc.getWindow().handle(), 0, 0, mouseX, mouseY);
+            }
+            if (--left[0] > 0) {
+                return false;
+            }
+            if (shot != null) {
+                shoot(mc, shot);
+            }
+            during[0] = MoveKeys.share() + (mc.player.input.keyPresses.equals(Input.EMPTY) ? "" : ", but the player gets " + mc.player.input.keyPresses);
+            return true;
+        });
+        int[] waited = new int[1];
+        add(name + ", let go", () -> {
+            for (KeyMapping key : keys) {
+                press(mc, key, 0);
+            }
+        }, () -> ++waited[0] >= 4 && VisualsHooks.camera.velocity() == 0.0 && pendingShots == 0);
+        add(name + ", check", () -> {
+            CameraController camera = VisualsHooks.camera;
+            Vec3 moved = camera.position(1.0F).subtract(from[0]);
+            double yaw = Math.toRadians(camera.yaw());
+            Leg did = new Leg(-Math.sin(yaw) * moved.x + Math.cos(yaw) * moved.z, -Math.cos(yaw) * moved.x - Math.sin(yaw) * moved.z, moved.y,
+                    camera.yaw() - look[0], camera.pitch() - look[1]);
+            boolean still = mc.player.position().distanceTo(from[1]) < 0.01 && mc.player.getYRot() == look[2] && mc.player.getXRot() == look[3];
+            boolean right = still && during[0].equals("CAMERA") && (expected == null ? moved.length() > 10.0
+                    : near(did.forward, expected.forward) && near(did.right, expected.right) && near(did.up, expected.up)
+                    && near(did.yaw, expected.yaw) && near(did.pitch, expected.pitch));
+            note(String.format(Locale.ROOT, "hand: %s: forward %.1f, right %.1f, up %.1f, turned %.1f and %.1f; player %s; keys to %s; y %.0f: %s",
+                    name, did.forward, did.right, did.up, did.yaw, did.pitch, still ? "still" : "MOVED", during[0], camera.position(1.0F).y, right ? "ok" : "WRONG"));
+        }, () -> true);
+    }
+
+    private static boolean near(double a, double b) {
+        return Math.abs(a - b) < 0.5;
+    }
+
+    /** A key event as the window sends it. */
+    private static void press(Minecraft mc, KeyMapping key, int action) {
+        mc.keyboardHandler.keyPress(mc.getWindow().handle(), action, new KeyEvent(InputConstants.getKey(key.saveString()).getValue(), 0, 0, false));
+    }
+
+    /** The game takes its window as focused and the mouse as held, without taking the computer's real cursor. */
+    private static void window(Minecraft mc, boolean held) {
+        try {
+            set(Window.class, mc.getWindow(), "focused", held);
+            set(MouseHandler.class, mc.mouseHandler, "mouseGrabbed", held);
+            set(MouseHandler.class, mc.mouseHandler, "ignoreFirstMove", false);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void set(Class<?> type, Object target, String name, boolean value) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        field.setBoolean(target, value);
     }
 
     // ---- XRay ----------------------------------------------------------------------------------------------------------
@@ -390,7 +534,8 @@ public final class UndergroundCheck {
         pendingShots++;
         int sections = mc.levelExtractor.countRenderedSections();
         boolean cull = cameraCull(mc);
-        seenFrom.put(name, mc.gameRenderer.mainCamera().position());
+        Camera camera = mc.gameRenderer.mainCamera();
+        seenFrom.put(name, new Spot(name, camera.position(), camera.yRot(), camera.xRot()));
         File file = new File(OUT_DIR, name + ".png");
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
