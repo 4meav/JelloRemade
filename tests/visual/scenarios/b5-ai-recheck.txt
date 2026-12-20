@@ -1,0 +1,59 @@
+# An area job looks again before it says done (b5-ai-engine, CR-B5-AI-RECHECK). Each step digs a 4x2x4 block of cobblestone.
+#  1 two blocks put back once, as lag does: dug again, "cleared". Only the stair block 10 150 12 is left, and nothing lies on it.
+#  2 one block a command block puts back every tick: a few tries, then done with "1 block left"; what lies behind it is dug.
+#  3 a 6x2x6 area put back every tick (a protected area): ends by itself and says 71 blocks are left (72 less the stair).
+# Read "jello last:" for the reason and how long it took, and "blocks" for what is there.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-recheck.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 40 154 30 air
+cmd /fill 0 149 0 40 149 30 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]
+cmd /tp @s 6 150 13 -90 20
+sleep-real 2000
+log step 1 two blocks come back once
+cmd /fill 10 150 12 13 151 15 cobblestone
+sleep-real 1000
+ai engine exec area 10 150 12 13 151 15
+sleep-real 4000
+cmd /setblock 10 150 12 cobblestone
+cmd /setblock 10 150 13 cobblestone
+ai engine blocks 10 150 12 13 151 15
+sleep-real 28000
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+frames 2
+capture recheck_01_cleared
+log step 2 one block always comes back
+cmd /tp @s 6 150 13 -90 20
+cmd /fill 10 150 12 13 151 15 cobblestone
+cmd /setblock 12 140 14 repeating_command_block{auto:1b,Command:"setblock 12 150 14 cobblestone"}
+sleep-real 1000
+ai engine exec area 10 150 12 13 151 15
+sleep-real 45000
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+frames 2
+capture recheck_02_one_left
+log step 3 a protected area
+cmd /setblock 12 140 14 air
+cmd /tp @s 6 150 13 -90 20
+cmd /setblock 12 140 14 repeating_command_block{auto:1b,Command:"fill 10 150 10 15 151 15 cobblestone"}
+sleep-real 1000
+ai engine exec area 10 150 10 15 151 15
+sleep-real 45000
+ai engine status
+ai engine blocks 10 150 10 15 151 15
+frames 2
+capture recheck_03_protected
+log step end
+quit

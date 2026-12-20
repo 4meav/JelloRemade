@@ -1156,9 +1156,25 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - It walks up to a mob only when that mob shot the player from within 16 blocks while the job stands still (digging, farming), for at most 12 s. A walk just walks on.
   - Never players, pets, villagers or creepers. Neutral and named mobs only after they hit the player. Wardens, bosses, ravagers, iron golems and creakings are only avoided.
   - Never in Jello Legit, and never where the server's rules ban combat automation: new name `JelloAiFight` in server-rules.json group G19. There Jello AI walks away from a mob that hits it.
-- **Creepers:** backed away from within 3.5 blocks in sight, before they swell, and again if they follow.
+- **Creepers:** backed away from within 4.5 blocks in sight, before they swell, and again if they follow.
 - **Safety:** damage from mobs (hits, arrows, their poison) no longer pauses the job; the low-health stop stays. With a mob within 8 blocks it first gets 20 blocks away ("Low health: getting away first"), then stops. Where the mobs stand in the only way out, it hits back instead. While getting away only moving, running out of air and dying end it; the rest waits a few seconds.
 - **Status messages:** "Going around a mob", "Fighting: {mob}", "Getting away: {mob}". The phase stays RUNNING or PLANNING.
+## CR-B5-AI-RECHECK: an area job looks at its area again before it says done (lane b5-ai-engine, 2026-12-19; the user: "Yes, re-check")
+- A second after its last block, an area job looks at every block it broke. What the server put back is dug again, up to 3 times. When more than 8 came back and no fewer than the time before, it ends there: the area is protected.
+- **The staircase is cleared.** The block on each kept stair was never dug, so the stairs were blocked. The look at the end digs those too.
+- **One block is broken at most 3 times in half a minute** (gravel and sand excepted: they slide in again). Then the job goes on past it, plans around it, and gives what it skipped a try at the end. After 5 such blocks, with more than half of what was dug back again, it ends: the area is protected. Before, it broke the first block for ever. Walks, tunnels and mining have the same limit for one block.
+- **The end says what is left.** With blocks left in the area (put back, unbreakable, or given up), `JobRecord.reason()` is "{0} blocks left" / "1 block left". The done title is then "{area} dug" instead of "{area} cleared", with the reason on the line under it (`AiWords.shortReason` covers areas too). The staircase an area job leaves doesn't count as left.
+- `Mining.gained` of an area job counts each block once, however often it was dug; `Mining.broken` counts every break.
+- Mining, tunnel and branch jobs are as before.
+## CR-B5-AI-KEEP-AWAY: after a low-health stop, Jello AI keeps away from mobs (lane b5-ai-engine, 2026-12-19; the user: "Yes, keep away")
+- The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits or shoots the player, Jello AI gets about 20 blocks away from it, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
+- **The player takes over** with any movement key, N, Stop, an answer on the stop's card, or another job. Then it's over until the next low-health stop. Death, a dimension change and leaving the world end it too.
+- **Server rules:** only where walking is allowed. Where G21 bans bots and auto walking it never moves the player after the stop, in either mode, "Start anyway" or not. Jello Legit does the same as Jello mode, with its own turning and no shortcuts.
+- **What it says:** while it walks, `AiStatus.message()` and `SafetyStop.detail()` are "Low health, keeping away: {mob}". The phase stays `SAFETY_STOP` and the reason `LOW_HEALTH`. No change in `ai/api`.
+## CR-B5-AI-ASK: Jello Legit asks once on every server that isn't on Jello's list (lane b5-ai-engine, 2026-12-19; board 15 and f07: "Elsewhere: asks once")
+- `JelloAi.permission()` gave `ALLOWED` there, so Jello Legit started without asking. It is `ASK` now until the player answers: allowed, or "Guide only" (walks `GUIDE_ONLY`, mining and farming `OFF`). `Permission.server()` is the server's host, `why()` null.
+- Singleplayer and LAN don't ask. Jello mode is as before.
+- A job starts with no message: what the job before said ("Low health: getting away first") is gone.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
 - **Methods:**
