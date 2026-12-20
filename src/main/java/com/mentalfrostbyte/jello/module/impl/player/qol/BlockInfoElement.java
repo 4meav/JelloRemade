@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.player.qol;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.UnderTop;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -13,7 +14,7 @@ import java.util.List;
 
 /**
  * {@link BlockInfo}'s panel: icon, name and detail lines on a teal Jello tile. Hidden while nothing is targeted and while
- * the player list (Tab) shows.
+ * the player list (Tab) shows. It slides below the compass and the status pill while they show ({@link UnderTop}).
  */
 public final class BlockInfoElement implements SigmaHudElement {
     public static final String ID = "sigma.blockinfo";
@@ -22,6 +23,7 @@ public final class BlockInfoElement implements SigmaHudElement {
     private static final int GAP = 8;
 
     private final BlockInfo module;
+    private final UnderTop top = new UnderTop(10);
 
     BlockInfoElement(BlockInfo module) {
         this.module = module;
@@ -44,7 +46,7 @@ public final class BlockInfoElement implements SigmaHudElement {
 
     @Override
     public int defaultOffsetY() {
-        return 10;
+        return this.top.offset(this, false);
     }
 
     @Override
