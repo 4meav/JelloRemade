@@ -92,6 +92,14 @@ class JobsTest {
     }
 
     @Test
+    void aDeathIsSeenEvenWhenTheRespawnComesAtOnce() {
+        assertTrue(JelloAiEngine.died(true, false, true), "on the death screen");
+        assertTrue(JelloAiEngine.died(false, true, true), "back already, no tick in between");
+        assertFalse(JelloAiEngine.died(false, true, false), "another dimension or server");
+        assertFalse(JelloAiEngine.died(false, false, true));
+    }
+
+    @Test
     void onlyAWorkingJobKeepsTheWorldRunningBehindScreens() {
         for (AiStatus.Phase phase : AiStatus.Phase.values()) {
             boolean works = phase == AiStatus.Phase.PLANNING || phase == AiStatus.Phase.RUNNING;

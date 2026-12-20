@@ -142,6 +142,8 @@ public final class AiEngineDev {
                     }
                 });
             }
+            // respawn: the death screen's button.
+            case "respawn" -> mc.player.respawn();
             case "status" -> status(mc);
             case "choose" -> {
                 // choose <choice>: answers a safety stop or a stuck job (skip_them, take_from_chest, leave_bare, retry, stop…).

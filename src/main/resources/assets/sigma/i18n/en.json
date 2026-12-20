@@ -1430,6 +1430,7 @@
   "ai.srv.walk": "Bots and auto walking",
   "ai.srv.you_allowed": "You allowed it here",
   "ai.srv.you_guide": "You chose Guide only here",
+  "ai.start.dead": "Respawn first",
   "ai.stash.cantReach": "Can't reach the stash",
   "ai.stash.closed": "The stash closed",
   "ai.stash.didntOpen": "The stash didn't open",

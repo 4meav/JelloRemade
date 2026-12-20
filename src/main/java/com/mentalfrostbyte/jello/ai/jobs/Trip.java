@@ -74,8 +74,8 @@ final class Trip {
     /** The mobs the current plan knew of. */
     private MobField mobs = MobField.NONE;
     private long nextMobCheck;
-    /** The next plan goes around a mob: that message stays, not how long the plan took. */
-    private boolean aroundMob;
+    /** Why it plans again (a mob to go around, a boat that didn't work) stays on screen, not how long the plan took. */
+    private boolean keepMessage;
     private boolean quiet;
 
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
@@ -194,8 +194,8 @@ final class Trip {
         }
         this.sealNext = false;
         this.state = State.WALKING;
-        if (this.aroundMob) {
-            this.aroundMob = false;
+        if (this.keepMessage) {
+            this.keepMessage = false;
             return;
         }
         this.say(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
@@ -212,7 +212,7 @@ final class Trip {
                 this.nextMobCheck = this.ai.ticks() + MOB_REPLAN;
                 this.say(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
                 this.replan();
-                this.aroundMob = true;
+                this.keepMessage = true;
                 return;
             }
         }
@@ -252,6 +252,7 @@ final class Trip {
                     this.noBoat = true;
                     this.say(JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead"));
                     this.replan();
+                    this.keepMessage = true;
                     return;
                 }
                 this.blockedAt = executor.blockedAt();

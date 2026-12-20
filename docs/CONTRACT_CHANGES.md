@@ -1175,11 +1175,15 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - If the boat can't be placed, breaks or gets stuck, it says "The boat didn't work, swimming instead" and swims the rest of that trip.
 - **`ai/api`, additive:** `AiSettings.useBoats()`/`setUseBoats` (on by default, saved as `useBoats`) and `RouteDetail.Move.BOAT` for route steps by boat. The message during a crossing is "Crossing by boat".
 - Jello Legit steers with taps at a person's pace.
+- "The boat didn't work, swimming instead" stays for its 3 seconds: the new plan no longer puts "Planned 51 m" over it.
 ## CR-B5-AI-KEEP-AWAY: after a low-health stop, Jello AI keeps away from mobs (lane b5-ai-engine, 2026-12-19; the user: "Yes, keep away")
 - The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits the player, Jello AI gets about 20 blocks away from it; from a mob that shoots, as soon as it is in sight within 16 blocks, and about 32 away, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
 - **The player takes over** with any movement key, N, Stop, an answer on the stop's card, or another job. Then it's over until the next low-health stop. Death, a dimension change and leaving the world end it too.
 - **Server rules:** only where walking is allowed. Where G21 bans bots and auto walking it never moves the player after the stop, in either mode, "Start anyway" or not. Jello Legit does the same as Jello mode, with its own turning and no shortcuts.
 - **What it says:** while it walks, `AiStatus.message()` and `SafetyStop.detail()` are "Low health, keeping away: {mob}". The phase stays `SAFETY_STOP` and the reason `LOW_HEALTH`. No change in `ai/api`.
+## CR-B5-AI-DEATH: a death ends the job, whatever it is doing (lane b5-ai-engine, 2026-12-19; the integrator)
+- **Any job ends when the player dies** ("You died"): a paused, stuck or safety-stopped one too, not only one that works. The queue stays and starts nothing. Where players respawn at once the player may never be seen dead; a new player entity in the same dimension counts as a death then.
+- **No job starts while the player is dead.** `start` and `enqueue` refuse with "Respawn first". The dead player stops ticking after a second, and Jello AI with it, so such a job sat on Planning. "Go back" on the death screen waits for the respawn itself, as before.
 ## CR-B5-AI-ASK: Jello Legit asks once on every server that isn't on Jello's list (lane b5-ai-engine, 2026-12-19; board 15 and f07: "Elsewhere: asks once")
 - `JelloAi.permission()` gave `ALLOWED` there, so Jello Legit started without asking. It is `ASK` now until the player answers: allowed, or "Guide only" (walks `GUIDE_ONLY`, mining and farming `OFF`). `Permission.server()` is the server's host, `why()` null.
 - Singleplayer and LAN don't ask. Jello mode is as before.
