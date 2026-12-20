@@ -30,11 +30,12 @@ class SafetyMonitorTest {
         boolean hasFood = true;
         boolean drowning;
         boolean mob;
+        boolean bush;
 
         Senses get() {
             return new Senses(this.dead, this.dimension, this.health, this.food, this.hurt, this.fall, this.unplanned,
                     this.hostile, this.creeper, this.input, this.tool, this.spare, this.full, this.autoEat, this.hasFood, this.drowning,
-                    this.mob);
+                    this.mob, this.bush);
         }
     }
 
@@ -245,5 +246,19 @@ class SafetyMonitorTest {
         assertTrue(monitor.tick(s.get(), settings).none());
         s.food = settings.eatBelow() - 1;
         assertEquals(Verdict.Kind.EAT, monitor.tick(s.get(), settings).kind(), "hungry again later");
+    }
+
+    @Test
+    void aFarmsOwnBushesDontStopIt() {
+        AiSettings settings = new AiSettings();
+        S s = new S();
+        s.hurt = true;
+        s.bush = true;
+        assertTrue(new SafetyMonitor().tick(s.get(), settings).none());
+        s.health = settings.lowHealthHearts() * 2;
+        assertVerdict(Verdict.Kind.STOP, Reason.LOW_HEALTH, new SafetyMonitor().tick(s.get(), settings));
+        s.health = 20;
+        s.bush = false;
+        assertVerdict(Verdict.Kind.STOP, Reason.DAMAGE, new SafetyMonitor().tick(s.get(), settings));
     }
 }

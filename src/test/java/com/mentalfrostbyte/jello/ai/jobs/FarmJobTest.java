@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ai.jobs;
 
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -69,5 +72,24 @@ class FarmJobTest {
         assertNull(FarmJob.autoAnswer(farm(false, true, null)), "once round: it waits for the player");
         assertFalse(JelloAiEngine.autoAnswerDue(1000, 1000 + 30 * 20 - 1));
         assertTrue(JelloAiEngine.autoAnswerDue(1000, 1000 + 30 * 20));
+    }
+
+    @Test
+    void knowsWhatACropDrops() {
+        assertEquals(Set.of(Items.WHEAT, Items.WHEAT_SEEDS), FarmJob.drops(JobSpec.Crop.WHEAT));
+        assertEquals(Set.of(Items.BEETROOT, Items.BEETROOT_SEEDS), FarmJob.drops(JobSpec.Crop.BEETROOT));
+        assertEquals(Set.of(Items.CARROT), FarmJob.drops(JobSpec.Crop.CARROTS));
+        assertEquals(Set.of(Items.MELON_SLICE), FarmJob.drops(JobSpec.Crop.MELON));
+    }
+
+    @Test
+    void seesAChannelBetweenItAndACrop() {
+        // A channel at x 5, at the field's level (149); feet and crops at 150.
+        Predicate<BlockPos> channel = p -> p.getX() == 5 && p.getY() == 149 && p.getZ() <= 10;
+        assertTrue(FarmJob.waterBetween(Pos.pack(2, 150, 3), new BlockPos(8, 150, 7), channel));
+        assertTrue(FarmJob.waterBetween(Pos.pack(8, 150, 7), new BlockPos(2, 150, 3), channel));
+        assertFalse(FarmJob.waterBetween(Pos.pack(2, 150, 3), new BlockPos(4, 150, 9), channel), "this side");
+        assertFalse(FarmJob.waterBetween(Pos.pack(2, 150, 12), new BlockPos(8, 150, 12), channel), "past its end");
+        assertFalse(FarmJob.waterBetween(Pos.pack(2, 150, 3), new BlockPos(2, 150, 3), channel));
     }
 }

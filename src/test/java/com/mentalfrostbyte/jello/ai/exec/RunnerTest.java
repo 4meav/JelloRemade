@@ -429,4 +429,50 @@ class RunnerTest {
         Body onBottom = new Body(1.5, 0.0, 0.5, -90, 0, 1.62, true, true, false, false, true, false, true, 290, 300);
         assertFalse(MoveSteer.reached(onBottom, surface, live));
     }
+
+    @Test
+    void climbsOutOfWaterOntoAFieldWithoutJumping() {
+        // In a channel (water at x 0, y 0) against the field at x 1: feet from y 0 up to the field's top.
+        TestWorld w = new TestWorld().floor(0).floor(-1);
+        w.set(0, 0, 0, 'w');
+        NavReader reader = new NavReader(w);
+        PathStep out = new PathStep(Pos.pack(0, 0, 0), Pos.pack(1, 1, 0), MoveKind.ASCEND, new long[0], new long[0], 1);
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+        Intent in = new Intent();
+        steer.steer(wet(0.1, true), out, null, reader::entry, in, 0);
+        assertTrue(in.jump);
+        steer.steer(wet(0.7, true), out, null, reader::entry, in, 0);
+        assertTrue(in.jump, "stone takes a jump");
+        steer.soft(p -> p == Pos.pack(1, 0, 0));
+        steer.steer(wet(0.1, true), out, null, reader::entry, in, 0);
+        assertTrue(in.jump, "up to where the ledge lifts");
+        steer.steer(wet(0.7, true), out, null, reader::entry, in, 0);
+        assertFalse(in.jump);
+        assertTrue(in.sneak, "holds the lift back");
+        steer.steer(wet(0.95, false), out, null, reader::entry, in, 0);
+        assertFalse(in.jump);
+        assertFalse(in.sneak, "over the edge at full speed");
+    }
+
+    private static Body wet(double y, boolean blocked) {
+        return new Body(0.7, y, 0.5, -90, 0, 1.62, false, true, false, blocked);
+    }
+
+    @Test
+    void walksTheMiddleBesideABush() {
+        TestWorld w = new TestWorld().floor(0);
+        PathStep step = new PathStep(Pos.pack(0, 1, 0), Pos.pack(1, 1, 0), MoveKind.WALK, new long[0], new long[0], 1);
+        PathStep on = new PathStep(Pos.pack(1, 1, 0), Pos.pack(2, 1, 0), MoveKind.WALK, new long[0], new long[0], 1);
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+        Intent in = new Intent();
+        Body b = new Body(0.6, 1, 0.5, -90, 0, 1.62, true, false, false, false);
+        steer.steer(b, step, on, new NavReader(w)::entry, in, 0);
+        assertTrue(in.sprint);
+        w.set(1, 1, 1, 'c');
+        steer.steer(b, step, on, new NavReader(w)::entry, in, 0);
+        assertFalse(in.sprint, "a bush beside the next block");
+        w.set(1, 1, 1, '.').set(2, 1, -1, 'c');
+        steer.steer(b, step, on, new NavReader(w)::entry, in, 0);
+        assertFalse(in.sprint, "and at its corner");
+    }
 }

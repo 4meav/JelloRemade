@@ -290,6 +290,9 @@ final class Moves {
         if (c == INF) {
             return INF;
         }
+        if (Nav.has(this.r.entry(x, y, z), Nav.F_WATER) && this.soft(nx, y, nz)) {
+            c += Costs.OVER_SOFT;
+        }
         return c + this.flat + (low ? 0 : Costs.JUMP) + this.hazard(nx, y + 1, nz);
     }
 
@@ -341,7 +344,7 @@ final class Moves {
                 if (deep && !this.o.swim() || !deep && drop > limit) {
                     return INF;
                 }
-                return this.land(nx, yy, nz, c + Costs.fall(drop));
+                return this.land(nx, yy, nz, c + Costs.fall(drop) + (this.soft(x, y - 1, z) ? Costs.OVER_SOFT : 0));
             }
             if (Nav.floor(under) || Nav.has(e, Nav.F_CLIMB)) {
                 if (drop > limit || this.soft(nx, yy - 1, nz)) {
