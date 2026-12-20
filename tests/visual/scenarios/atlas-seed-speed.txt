@@ -1,0 +1,119 @@
+# Frame times of the Atlas with predicted land (lane b5-mapstore), without a frame cap: the same glides in turn without it
+# and with it, the land being worked out on the way ("[atlas-seed] pan" in client.log). Run it alone on the computer:
+# tests/visual/new-client-run.sh tests/visual/scenarios/atlas-seed-speed.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 9000
+cmd /tp @s 260 140 -7.5
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 6000
+atlas waypoint-clear
+atlas storage hold-sampling on
+atlas seed uncap
+atlas open home
+run 1500
+atlas zoom 1
+atlas seed pan 0 -3000 3000 -3000 4000 warm-off
+atlas seed land on
+atlas seed wait warm
+atlas seed pan 0 -3000 3000 -3000 4000 warm-on
+atlas zoom 1
+atlas seed land off
+run 400
+atlas seed pan 0 2000 4000 2000 5000 off-1-1
+atlas seed land on
+atlas center 0 2000
+atlas seed wait 1-1
+atlas seed pan 0 2000 4000 2000 5000 on-1-1
+atlas seed land off
+run 400
+atlas seed pan 0 5000 4000 5000 5000 off-1-2
+atlas seed land on
+atlas center 0 5000
+atlas seed wait 1-2
+atlas seed pan 0 5000 4000 5000 5000 on-1-2
+atlas seed land off
+run 400
+atlas seed pan 0 8000 4000 8000 5000 off-1-3
+atlas seed land on
+atlas center 0 8000
+atlas seed wait 1-3
+atlas seed pan 0 8000 4000 8000 5000 on-1-3
+atlas seed wait 1-rest
+atlas seed pan 4000 8000 4000 8000 3000 still-on-1
+atlas seed land off
+run 400
+atlas seed pan 4000 8000 4000 8000 3000 still-off-1
+atlas seed land on
+atlas seed wait 1-again
+atlas zoom 0.3
+atlas seed land off
+run 400
+atlas seed pan 0 8000 8000 8000 5000 off-0.3-1
+atlas seed land on
+atlas center 0 8000
+atlas seed wait 0.3-1
+atlas seed pan 0 8000 8000 8000 5000 on-0.3-1
+atlas seed land off
+run 400
+atlas seed pan 0 20000 8000 20000 5000 off-0.3-2
+atlas seed land on
+atlas center 0 20000
+atlas seed wait 0.3-2
+atlas seed pan 0 20000 8000 20000 5000 on-0.3-2
+atlas seed land off
+run 400
+atlas seed pan 0 32000 8000 32000 5000 off-0.3-3
+atlas seed land on
+atlas center 0 32000
+atlas seed wait 0.3-3
+atlas seed pan 0 32000 8000 32000 5000 on-0.3-3
+atlas seed wait 0.3-rest
+atlas seed pan 8000 32000 8000 32000 3000 still-on-0.3
+atlas seed land off
+run 400
+atlas seed pan 8000 32000 8000 32000 3000 still-off-0.3
+atlas seed land on
+atlas seed wait 0.3-again
+atlas zoom 0.2
+atlas seed land off
+run 400
+atlas seed pan 0 8000 12000 8000 5000 off-0.2-1
+atlas seed land on
+atlas center 0 8000
+atlas seed wait 0.2-1
+atlas seed pan 0 8000 12000 8000 5000 on-0.2-1
+atlas seed land off
+run 400
+atlas seed pan 0 20000 12000 20000 5000 off-0.2-2
+atlas seed land on
+atlas center 0 20000
+atlas seed wait 0.2-2
+atlas seed pan 0 20000 12000 20000 5000 on-0.2-2
+atlas seed land off
+run 400
+atlas seed pan 0 32000 12000 32000 5000 off-0.2-3
+atlas seed land on
+atlas center 0 32000
+atlas seed wait 0.2-3
+atlas seed pan 0 32000 12000 32000 5000 on-0.2-3
+atlas seed wait 0.2-rest
+atlas seed pan 12000 32000 12000 32000 3000 still-on-0.2
+atlas seed land off
+run 400
+atlas seed pan 12000 32000 12000 32000 3000 still-off-0.2
+atlas seed land on
+atlas seed wait 0.2-again
+atlas seed gc
+atlas seed stats end
+atlas close
+quit

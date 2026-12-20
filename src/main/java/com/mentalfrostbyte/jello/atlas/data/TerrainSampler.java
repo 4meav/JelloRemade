@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
@@ -157,7 +158,8 @@ public final class TerrainSampler {
         data.light[column] = (byte) level.getBrightness(LightLayer.BLOCK, pos.set(x, y + 1, z));
     }
 
-    private static boolean seeThrough(ClientLevel level, BlockPos pos, BlockState state) {
+    /** Blocks the map looks through to the ground: grass tufts, flowers, torches, powder snow. */
+    public static boolean seeThrough(BlockGetter level, BlockPos pos, BlockState state) {
         if (!state.getFluidState().isEmpty() || state.getBlock() instanceof CropBlock) {
             return false;
         }
@@ -250,7 +252,7 @@ public final class TerrainSampler {
         return r << 16 | g << 8 | b;
     }
 
-    private static int mix(int a, int b, float t) {
+    public static int mix(int a, int b, float t) {
         int r = Math.round((a >> 16 & 0xFF) * (1 - t) + (b >> 16 & 0xFF) * t);
         int g = Math.round((a >> 8 & 0xFF) * (1 - t) + (b >> 8 & 0xFF) * t);
         int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);

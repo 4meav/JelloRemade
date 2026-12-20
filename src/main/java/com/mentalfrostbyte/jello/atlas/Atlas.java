@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.atlas.data.store.WorldMaps;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.atlas.party.DemoPartyFeed;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
+import com.mentalfrostbyte.jello.atlas.seed.SeedMap;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
@@ -136,6 +137,7 @@ public final class Atlas {
             this.store.close();
         }
         this.route.clear();
+        SeedMap.get().close();
         this.worldKey = key;
         Path world = directory().resolve(WorldKeys.safe(key));
         this.store = TerrainStore.open(world);

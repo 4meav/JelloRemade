@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5mapstore",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"TerrainInvoker"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

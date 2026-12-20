@@ -3,11 +3,15 @@ package com.mentalfrostbyte.jello.atlas.data;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mentalfrostbyte.Client;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 
 /** What the player chose in the Atlas, kept in {@code jello/atlas/settings.json}. */
 public final class AtlasSettings {
@@ -56,6 +60,22 @@ public final class AtlasSettings {
     public boolean sizeNotice = true;
     /** The notice was shown and the maps are still over 1 GB (so it isn't shown again). */
     public boolean sizeNoticeShown;
+    /** Land predicted from the world seed, by world. The seeds themselves are in {@code jello/seeds.json}. */
+    private Map<String, Predicted> predicted = new HashMap<>();
+
+    /** What the player chose about predicted land in one world. */
+    public static final class Predicted {
+        /** Off until the player sets a seed or switches it on, so it never shows more of a world than they asked for. */
+        public boolean land = false;
+        public boolean structures = true;
+        /** The picked row of "World made in" ({@code SeedVersion}'s name), or null for the one Jello suggests. */
+        public @Nullable String version;
+    }
+
+    /** The choices for a world; {@link Predicted} as it starts when there are none yet. */
+    public Predicted predicted(String world) {
+        return this.predicted.computeIfAbsent(world, k -> new Predicted());
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -82,6 +102,10 @@ public final class AtlasSettings {
                     if (settings.caves == null) {
                         settings.caves = Caves.EVERYWHERE;
                     }
+                    if (settings.predicted == null) {
+                        settings.predicted = new HashMap<>();
+                    }
+                    settings.predicted.values().removeIf(Objects::isNull);
                     return settings;
                 }
             } catch (IOException | RuntimeException e) {
