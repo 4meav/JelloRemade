@@ -12,13 +12,13 @@ import java.util.regex.Pattern;
  */
 public enum SeedVersion {
     V26_3("26.3", "26.4.1", 26_03_00, true),
-    V26_2("26.2", null, 26_02_00, false),
-    V1_21_5("1.21.5", "26.1", 1_21_05, false),
-    V1_21_4("1.21.4", null, 1_21_04, false),
-    V1_20("1.20", "1.21.3", 1_20_00, false),
-    V1_19_3("1.19.3", "1.19.4", 1_19_03, false),
-    V1_19("1.19", "1.19.2", 1_19_00, false),
-    V1_18("1.18", "1.18.2", 1_18_00, false),
+    V26_2("26.2", null, 26_02_00, true),
+    V1_21_5("1.21.5", "26.1", 1_21_05, true),
+    V1_21_4("1.21.4", null, 1_21_04, true),
+    V1_20("1.20", "1.21.3", 1_20_00, true),
+    V1_19_3("1.19.3", "1.19.4", 1_19_03, true),
+    V1_19("1.19", "1.19.2", 1_19_00, true),
+    V1_18("1.18", "1.18.2", 1_18_00, true),
     OLDER("1.17", null, 0, false);
 
     /** "1.21.4" in "Paper 1.21.4"; the last one counts in "1.8 - 1.21.4". */
@@ -43,6 +43,11 @@ public enum SeedVersion {
             return this.orOlder();
         }
         return this.last == null ? this.first : JelloText.t("atlas.seed.version.range", "{0} to {1}", this.first, this.last);
+    }
+
+    /** "1.21.5": the first version of the row. */
+    String first() {
+        return this.first;
     }
 
     /** This row and every older one: "1.17 or older". */

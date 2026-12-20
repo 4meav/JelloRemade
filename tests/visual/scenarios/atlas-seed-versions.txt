@@ -1,0 +1,97 @@
+# The Atlas's seed map for worlds made by 1.18 to 26.2 (lane b5-mapstore; boards 09 to 11). The land explored has a mangrove
+# swamp, which 1.18 made as a swamp.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-seed-versions.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s -700 140 -4546 135 8
+sleep-real 12000
+# a server on 1.21.4
+atlas open seed
+atlas seed server 1.21.4 4242
+atlas seed land on
+atlas seed page panel
+atlas center -715 -4546
+atlas zoom 0.8
+atlas seed wait older
+atlas seed stats older
+atlas seed sites 900 older
+run 1200
+frames 3
+capture seed-older-j6
+atlas seed page versions
+run 1200
+frames 3
+capture seed-versions-all-j6
+# a seed that doesn't fit
+atlas seed use 99
+atlas seed page panel
+atlas seed wait wrong
+atlas seed stats wrong
+run 1200
+frames 3
+capture seed-wrong-older-j6
+atlas seed use 4242
+# as 1.18 made it: a swamp, not a mangrove swamp
+atlas seed version V1_18
+atlas seed page panel
+atlas seed wait v118
+atlas seed stats v118
+run 1200
+frames 3
+capture seed-118-j6
+atlas board home
+run 1200
+frames 3
+capture seed-118-home-j6
+# the Nether and the End are the same for every version
+atlas seed page panel
+atlas seed dimension nether
+atlas center 0 0
+atlas seed wait v118-nether
+atlas seed stats v118-nether
+run 1200
+frames 3
+capture seed-118-nether-j6
+atlas seed dimension end
+atlas center 1400 400
+atlas seed wait v118-end
+atlas seed stats v118-end
+run 1200
+frames 3
+capture seed-118-end-j6
+atlas seed dimension overworld
+atlas center -715 -4546
+# before 1.18
+atlas seed version OLDER
+atlas seed page panel
+run 1200
+frames 3
+capture seed-before-118-j6
+atlas seed version auto
+# the Jello 5 look
+ui6 style 5
+atlas seed page panel
+atlas seed wait older-j5
+run 1200
+frames 3
+capture seed-older-j5
+atlas seed page versions
+run 1200
+frames 3
+capture seed-versions-all-j5
+atlas seed use 99
+atlas seed page panel
+atlas seed wait wrong-j5
+run 1200
+frames 3
+capture seed-wrong-older-j5
+atlas close
+ui6 style 6
+quit
