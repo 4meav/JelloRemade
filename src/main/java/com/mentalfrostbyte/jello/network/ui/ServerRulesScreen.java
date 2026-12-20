@@ -369,8 +369,7 @@ public final class ServerRulesScreen extends NetScreen {
         }
 
         float cardY = Math.max(y + 135.0F, py + 2.0F);
-        drawParty(ui, server, x, cardY);
-        float top = cardY + 50.0F;
+        float top = cardY + drawParty(ui, server, x, cardY) + 9.0F;
         float height = y + HEIGHT - 24.0F - top;
         if (server.unchecked()) {
             drawUnread(ui, server, x, top);
@@ -381,28 +380,32 @@ public final class ServerRulesScreen extends NetScreen {
         drawSections(ui, server, s, x, top, height);
     }
 
-    private void drawParty(NetStyle.Ui ui, ServerRules.Server server, float x, float y) {
+    /** The card's height: its line may take a second row. */
+    private float drawParty(NetStyle.Ui ui, ServerRules.Server server, float x, float y) {
         Party party = party(server);
         String sub = switch (party.kind()) {
             case BANNED -> JelloText.t("orbit.rules.partyLocked", "Locked off: {0}. The same entry locks the party panel's switch.", lower(party.why()));
             case ALLOWED -> JelloText.t("orbit.rules.partyAllowed", "Its rules allow them ({0}). Turn them on or off here.", lower(party.why()));
             default -> JelloText.t("orbit.rules.partyUp", "{0}: it's up to you.", party.why());
         };
-        drawPartyCard(ui, x, y, party.kind() == ServerRules.Kind.BANNED, sub, server.hosts().get(0));
+        return drawPartyCard(ui, x, y, party.kind() == ServerRules.Kind.BANNED, sub, server.hosts().get(0));
     }
 
-    private void drawPartyCard(NetStyle.Ui ui, float x, float y, boolean locked, String sub, String host) {
+    private float drawPartyCard(NetStyle.Ui ui, float x, float y, boolean locked, String sub, String host) {
         Ui6Canvas c = ui.c();
-        float h = 41.0F;
-        c.roundRect(x, y, DETAIL_W, h, NetStyle.buttonRadius(h), NetStyle.soft());
-        NetIcons.PIN.draw(c, x + 12.0F, y + h / 2.0F - 7.0F, 14.0F, locked ? NetStyle.sub() : NetStyle.accent());
         float tw = Ui6Controls.toggleWidth();
         float th = Ui6Controls.toggleHeight();
         float textW = DETAIL_W - 36.0F - tw - 24.0F;
+        List<String> lines = c.wrap(NetStyle.body(), sub, NetStyle.size(9.7F), textW, 2);
+        float h = 41.0F + 13.0F * (lines.size() - 1);
+        c.roundRect(x, y, DETAIL_W, h, NetStyle.buttonRadius(h), NetStyle.soft());
+        NetIcons.PIN.draw(c, x + 12.0F, y + h / 2.0F - 7.0F, 14.0F, locked ? NetStyle.sub() : NetStyle.accent());
         NetStyle.line(c, NetStyle.medium(), JelloText.t("orbit.friends.positionsHere", "Party positions here"), x + 36.0F, y + 13.0F, 11.5F,
                 locked ? NetStyle.sub() : NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), c.fit(NetStyle.body(), sub, NetStyle.size(9.7F), textW), x + 36.0F, y + 28.0F, 9.7F,
-                NetStyle.sub());
+        for (int i = 0; i < lines.size(); i++) {
+            NetStyle.line(c, NetStyle.body(), lines.get(i), x + 36.0F, y + 28.0F + 13.0F * i, 9.7F, NetStyle.sub());
+        }
+
         float tx = x + DETAIL_W - tw - 14.0F;
         float ty = y + (h - th) / 2.0F;
         if (locked) {
@@ -415,6 +418,8 @@ public final class ServerRulesScreen extends NetScreen {
                 ServerRules.setAllowsPosition(host, !allowed);
             }
         }
+
+        return h;
     }
 
     private void drawSections(NetStyle.Ui ui, ServerRules.Server server, Sections s, float x, float top, float height) {

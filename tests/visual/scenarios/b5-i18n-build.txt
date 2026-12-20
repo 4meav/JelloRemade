@@ -1,0 +1,462 @@
+# Build a module when it can't finish, in the eight languages (lane b5-l-i18n): a part Jello can't do, no model, a model that
+# stops half way, and a server's rules. Cut texts are logged. The check and the tests are b5-i18n-build-checks.txt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-build.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+language cuts start
+# ---- de
+language de
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture de-build-part
+language cuts de-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture de-build-model
+language cuts de-build-model
+tell build setup
+run 900
+capture de-build-setup
+language cuts de-build-setup
+tell fake
+tell build
+run 900
+capture de-build-ready
+language cuts de-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture de-build-slow
+language cuts de-build-slow
+open none
+run 400
+# ---- es
+language es
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture es-build-part
+language cuts es-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture es-build-model
+language cuts es-build-model
+tell build setup
+run 900
+capture es-build-setup
+language cuts es-build-setup
+tell fake
+tell build
+run 900
+capture es-build-ready
+language cuts es-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture es-build-slow
+language cuts es-build-slow
+open none
+run 400
+# ---- fr
+language fr
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture fr-build-part
+language cuts fr-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture fr-build-model
+language cuts fr-build-model
+tell build setup
+run 900
+capture fr-build-setup
+language cuts fr-build-setup
+tell fake
+tell build
+run 900
+capture fr-build-ready
+language cuts fr-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture fr-build-slow
+language cuts fr-build-slow
+open none
+run 400
+# ---- pt-BR
+language pt-BR
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture pt-BR-build-part
+language cuts pt-BR-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture pt-BR-build-model
+language cuts pt-BR-build-model
+tell build setup
+run 900
+capture pt-BR-build-setup
+language cuts pt-BR-build-setup
+tell fake
+tell build
+run 900
+capture pt-BR-build-ready
+language cuts pt-BR-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture pt-BR-build-slow
+language cuts pt-BR-build-slow
+open none
+run 400
+# ---- pl
+language pl
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture pl-build-part
+language cuts pl-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture pl-build-model
+language cuts pl-build-model
+tell build setup
+run 900
+capture pl-build-setup
+language cuts pl-build-setup
+tell fake
+tell build
+run 900
+capture pl-build-ready
+language cuts pl-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture pl-build-slow
+language cuts pl-build-slow
+open none
+run 400
+# ---- ru
+language ru
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture ru-build-part
+language cuts ru-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture ru-build-model
+language cuts ru-build-model
+tell build setup
+run 900
+capture ru-build-setup
+language cuts ru-build-setup
+tell fake
+tell build
+run 900
+capture ru-build-ready
+language cuts ru-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture ru-build-slow
+language cuts ru-build-slow
+open none
+run 400
+# ---- zh-Hans
+language zh-Hans
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture zh-Hans-build-part
+language cuts zh-Hans-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture zh-Hans-build-model
+language cuts zh-Hans-build-model
+tell build setup
+run 900
+capture zh-Hans-build-setup
+language cuts zh-Hans-build-setup
+tell fake
+tell build
+run 900
+capture zh-Hans-build-ready
+language cuts zh-Hans-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture zh-Hans-build-slow
+language cuts zh-Hans-build-slow
+open none
+run 400
+# ---- ja
+language ja
+run 400
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When a player comes near, turn to face them.
+run 9000
+capture ja-build-part
+language cuts ja-build-part
+tell build new
+tell nokey
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 900
+capture ja-build-model
+language cuts ja-build-model
+tell build setup
+run 900
+capture ja-build-setup
+language cuts ja-build-setup
+tell fake
+tell build
+run 900
+capture ja-build-ready
+language cuts ja-build-ready
+tell build new
+tell build fault slow
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 12000
+capture ja-build-slow
+language cuts ja-build-slow
+open none
+run 400
+# a server whose rules ban it: the dev rules command only works in Jello Legit
+mode legit
+rules mccisland.net
+tell fake
+tell build fault none
+# ---- de
+language de
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture de-build-blocked
+language cuts de-build-blocked
+tell build keep
+run 900
+capture de-build-kept
+language cuts de-build-kept
+open none
+run 400
+# ---- es
+language es
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture es-build-blocked
+language cuts es-build-blocked
+tell build keep
+run 900
+capture es-build-kept
+language cuts es-build-kept
+open none
+run 400
+# ---- fr
+language fr
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture fr-build-blocked
+language cuts fr-build-blocked
+tell build keep
+run 900
+capture fr-build-kept
+language cuts fr-build-kept
+open none
+run 400
+# ---- pt-BR
+language pt-BR
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture pt-BR-build-blocked
+language cuts pt-BR-build-blocked
+tell build keep
+run 900
+capture pt-BR-build-kept
+language cuts pt-BR-build-kept
+open none
+run 400
+# ---- pl
+language pl
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture pl-build-blocked
+language cuts pl-build-blocked
+tell build keep
+run 900
+capture pl-build-kept
+language cuts pl-build-kept
+open none
+run 400
+# ---- ru
+language ru
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture ru-build-blocked
+language cuts ru-build-blocked
+tell build keep
+run 900
+capture ru-build-kept
+language cuts ru-build-kept
+open none
+run 400
+# ---- zh-Hans
+language zh-Hans
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture zh-Hans-build-blocked
+language cuts zh-Hans-build-blocked
+tell build keep
+run 900
+capture zh-Hans-build-kept
+language cuts zh-Hans-build-kept
+open none
+run 400
+# ---- ja
+language ja
+run 400
+tell build new
+tell build
+run 900
+tell build say Say gg in chat when I win.
+run 26000
+capture ja-build-blocked
+language cuts ja-build-blocked
+tell build keep
+run 900
+capture ja-build-kept
+language cuts ja-build-kept
+open none
+run 400
+rules off
+quit

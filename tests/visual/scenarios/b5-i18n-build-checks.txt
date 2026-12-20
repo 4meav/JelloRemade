@@ -1,0 +1,183 @@
+# Build a module's script that fails its check or its tests, in the eight languages (lane b5-l-i18n). Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-build-checks.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+language cuts start
+# ---- de
+language de
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture de-build-check
+language cuts de-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture de-build-tests
+language cuts de-build-tests
+open none
+run 400
+# ---- es
+language es
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture es-build-check
+language cuts es-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture es-build-tests
+language cuts es-build-tests
+open none
+run 400
+# ---- fr
+language fr
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture fr-build-check
+language cuts fr-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture fr-build-tests
+language cuts fr-build-tests
+open none
+run 400
+# ---- pt-BR
+language pt-BR
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture pt-BR-build-check
+language cuts pt-BR-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture pt-BR-build-tests
+language cuts pt-BR-build-tests
+open none
+run 400
+# ---- pl
+language pl
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture pl-build-check
+language cuts pl-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture pl-build-tests
+language cuts pl-build-tests
+open none
+run 400
+# ---- ru
+language ru
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture ru-build-check
+language cuts ru-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture ru-build-tests
+language cuts ru-build-tests
+open none
+run 400
+# ---- zh-Hans
+language zh-Hans
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture zh-Hans-build-check
+language cuts zh-Hans-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture zh-Hans-build-tests
+language cuts zh-Hans-build-tests
+open none
+run 400
+# ---- ja
+language ja
+run 400
+tell build new
+tell build fault check
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 30000
+capture ja-build-check
+language cuts ja-build-check
+tell build new
+tell build fault tests
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 40000
+capture ja-build-tests
+language cuts ja-build-tests
+open none
+run 400
+quit
