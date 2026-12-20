@@ -102,6 +102,9 @@ public final class TellDevModel implements TellModel {
      */
     @Override
     public ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure {
+        if (call.onSent() != null) {
+            call.onSent().sent(this.serviceName(), TellModels.displayName(this.provider, model));
+        }
         String asked = call.turns().get(call.turns().size() - 1).text().toLowerCase(Locale.ROOT);
         String first = call.turns().get(0).text().toLowerCase(Locale.ROOT);
         ModelReply.Usage usage = new ModelReply.Usage(1200, 260, 2400, 0);

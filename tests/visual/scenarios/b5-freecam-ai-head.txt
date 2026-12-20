@@ -1,0 +1,43 @@
+# Freecam started while Jello AI walks (b5-module-fixes). Freecam starts in the player's head, where the body isn't drawn;
+# the player then walks out of the camera, which never moves. Right after the start no face may show from the inside; after
+# that the player must be seen walking away. Each status line has both positions: pos goes east, camera stays.
+# Run at 1280x720, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-freecam-ai-head.txt 1280 720 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 110 156 6 air
+cmd /fill 0 149 0 110 149 6 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 2 150 3 -90 10
+sleep-real 2000
+ai engine hold none
+log step 1 Jello AI walks, no Freecam yet
+ai engine walk 105 150 3
+sleep-real 2000
+ai engine status
+log step 2 Freecam on in mid-walk, no key held
+enable Freecam
+frames 1
+capture freecam_ai_01_start
+ai engine status
+log step 3 the camera stays, the player walks out of it
+sleep-real 500
+ai engine status
+capture freecam_ai_02_half_second
+sleep-real 1500
+ai engine status
+capture freecam_ai_03_two_seconds
+log step 4 Freecam off: back in the player's head, still walking
+disable Freecam
+sleep-real 1500
+ai engine status
+capture freecam_ai_04_off
+log step end
+quit

@@ -65,7 +65,7 @@ final class BuildStage {
 
     /** What the card's or an ending's buttons asked for this frame. */
     enum Action {
-        NONE, SHOW_SCRIPT, CHANGE, NOT_NOW, SWITCH_ON, COPY, DONE, BUILD_REST, TRY_AGAIN, KEEP_OFF, SEE_RULES
+        NONE, SHOW_SCRIPT, SHOW_SENT, CHANGE, NOT_NOW, SWITCH_ON, COPY, COPY_SENT, DONE, BUILD_REST, TRY_AGAIN, KEEP_OFF, SEE_RULES
     }
 
     /** What a block's label ends in once a build stopped: Jello can do it, can't yet, or this server bans it. */
@@ -213,11 +213,22 @@ final class BuildStage {
     /**
      * Draws the pane at (x, y); returns what the card or an ending asked for.
      *
+     * @param sent the "What was sent" page, in place of everything else while it is open
      * @param chat the chat column's lines ({@code top, bottom, right edge}): a stopped build's labels reach into the
      *             column, but never over them
      */
-    Action draw(Ui6Context ui, float x, float y, BuildView v, long now, BuildSession session, boolean showScript, List<float[]> chat) {
+    Action draw(Ui6Context ui, float x, float y, BuildView v, long now, BuildSession session, boolean showScript,
+                @Nullable BuildSent sent, List<float[]> chat) {
         Ui6Canvas c = ui.canvas();
+        if (sent != null) {
+            c.push();
+            c.clip(x, y, W, H);
+            page(ui, x, y);
+            sent.draw(ui, x + PAGE_AT, y + PAGE_AT, PAGE_W, y + PAGE_AT + 630.0F);
+            Action pressed = this.pageButtons(ui, x, y, Action.COPY_SENT);
+            c.pop();
+            return pressed;
+        }
         long sentAt = session.waiting() == null ? session.sentAt() : BuildView.NEVER;
         boolean on = session.on();
         long onAt = session.onAt();
@@ -1302,25 +1313,54 @@ final class BuildStage {
         c.triangle(x + 26, y + 9.5F, x + 15, y + 26, x + 26, y + 20.5F, 0.0F, col[2]);
     }
 
-    // ---- Show script -------------------------------------------------------------------------------------------
+    // ---- The read-only pages: Show script, What was sent --------------------------------------------------------
+
+    /** The pages' white card: where it starts in the pane, and its size. */
+    private static final float PAGE_AT = 28.0F;
+    private static final float PAGE_W = 804.0F;
+    private static final float PAGE_H = 724.0F;
+
+    /** A page's card with "Read only" in its corner. */
+    private static void page(Ui6Context ui, float x, float y) {
+        Ui6Canvas c = ui.canvas();
+        float px = x + PAGE_AT;
+        float py = y + PAGE_AT;
+        c.shadow(px, py, PAGE_W, PAGE_H, 22.0F, new ShadowStyle(0.0F, 10.0F, 40.0F, 0.0F, 0x1F001630));
+        c.roundRect(px, py, PAGE_W, PAGE_H, 22.0F, 0xFFFFFFFF, 1.0F, 0x08000000);
+        String chip = JelloText.t("ai.build.script.readOnly", "Read only");
+        BuildKit.chip(ui, chip, AiKit.Chip.NEU, BuildKit.Lead.LOCK, px + PAGE_W - 36.0F - BuildKit.chipWidth(ui, chip, BuildKit.Lead.LOCK),
+                py + 38.0F);
+    }
+
+    /** A page's Copy, which asks for {@code copy}, and Done. */
+    private Action pageButtons(Ui6Context ui, float x, float y, Action copy) {
+        float px = x + PAGE_AT;
+        float by = y + PAGE_AT + 642.0F;
+        Action action = Action.NONE;
+        if (BuildKit.button(ui, AiKit.part(this.id, "copy"), px + 36.0F, by, AiKit.Btn.SEC,
+                JelloText.t("ai.build.script.copy", "Copy"), BuildKit::copyIcon, true)) {
+            action = copy;
+        }
+        String done = JelloText.t("ai.build.script.done", "Done");
+        float dw = BuildKit.buttonWidth(ui, AiKit.Btn.PRI, done, null);
+        if (BuildKit.button(ui, AiKit.part(this.id, "done"), px + PAGE_W - 36.0F - dw, by, AiKit.Btn.PRI, done, null, true)) {
+            action = Action.DONE;
+        }
+        return action;
+    }
 
     /** The script, read only, numbered, with Copy and Done (board mb02, frame 6). */
     private Action scriptView(Ui6Context ui, float x, float y, BuildView v, String script) {
         Ui6Canvas c = ui.canvas();
-        float w = 804.0F;
-        float h = 724.0F;
-        float px = x + 28.0F;
-        float py = y + 28.0F;
-        c.shadow(px, py, w, h, 22.0F, new ShadowStyle(0.0F, 10.0F, 40.0F, 0.0F, 0x1F001630));
-        c.roundRect(px, py, w, h, 22.0F, 0xFFFFFFFF, 1.0F, 0x08000000);
+        float w = PAGE_W;
+        float px = x + PAGE_AT;
+        float py = y + PAGE_AT;
+        page(ui, x, y);
         float iy = py + 50.0F;
         c.polyline(new float[]{px + 42, iy - 6, px + 37, iy, px + 42, iy + 6}, 1.8F, 0.0F, 0.0F, AiLook.ink());
         c.polyline(new float[]{px + 48, iy - 6, px + 53, iy, px + 48, iy + 6}, 1.8F, 0.0F, 0.0F, AiLook.ink());
         String name = v.installed != null ? v.installed.name() : v.plan != null ? v.plan.name() : "";
         ui.textMiddle(AiLook.medium(), JelloText.t("ai.build.script.title", "{0} script", name), px + 64.0F, iy, 24.0F, AiLook.ink());
-        String chip = JelloText.t("ai.build.script.readOnly", "Read only");
-        BuildKit.chip(ui, chip, AiKit.Chip.NEU, BuildKit.Lead.LOCK, px + w - 36.0F - BuildKit.chipWidth(ui, chip, BuildKit.Lead.LOCK),
-                py + 38.0F);
         String[] lines = script.split("\n", -1);
         ui.textMiddle(AiLook.light(), JelloText.t("ai.build.script.sub", "{0} · {1} lines · written by Jello AI · read only",
                 fileName(name), lines.length), px + 36.0F, py + 81.0F, 14.0F, AiLook.muted());
@@ -1342,17 +1382,6 @@ final class BuildStage {
         AiKit.para(ui, JelloText.t("ai.build.script.note",
                         "To change it, tell Jello AI what to change. Jello checks and tests every change before it's saved."),
                 px + 36.0F, py + 420.0F, w - 72.0F, 13.0F, 19.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2);
-        Action action = Action.NONE;
-        float by = py + 642.0F;
-        if (BuildKit.button(ui, AiKit.part(this.id, "copy"), px + 36.0F, by, AiKit.Btn.SEC,
-                JelloText.t("ai.build.script.copy", "Copy"), BuildKit::copyIcon, true)) {
-            action = Action.COPY;
-        }
-        String done = JelloText.t("ai.build.script.done", "Done");
-        float dw = BuildKit.buttonWidth(ui, AiKit.Btn.PRI, done, null);
-        if (BuildKit.button(ui, AiKit.part(this.id, "done"), px + w - 36.0F - dw, by, AiKit.Btn.PRI, done, null, true)) {
-            action = Action.DONE;
-        }
-        return action;
+        return this.pageButtons(ui, x, y, Action.COPY);
     }
 }

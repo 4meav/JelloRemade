@@ -42,6 +42,8 @@ public final class BuildView {
     public long firstCheckAt = NEVER;
     public ModuleEngine.@Nullable TestRun test;
     public long testAt = NEVER;
+    /** Every request that went out, in order; {@link #requests} counts the ones that were answered. */
+    public final List<BuildRun.Event.Sent> sent = new ArrayList<>();
     public double spent;
     public boolean spentKnown = true;
     public int requests;
@@ -109,6 +111,7 @@ public final class BuildView {
                     v.testAt = at;
                     v.wrong(v.attempt, t.run().outcomes().size() - t.run().passed());
                 }
+                case BuildRun.Event.Sent s -> v.sent.add(s);
                 case BuildRun.Event.Spent s -> {
                     v.spent += s.dollars();
                     v.spentKnown &= s.known();
