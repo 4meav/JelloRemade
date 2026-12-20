@@ -70,6 +70,8 @@ final class Trip {
     /** The mobs the current plan knew of. */
     private MobField mobs = MobField.NONE;
     private long nextMobCheck;
+    /** The next plan goes around a mob: that message stays, not how long the plan took. */
+    private boolean aroundMob;
 
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
     private @Nullable LongPredicate soft;
@@ -168,6 +170,10 @@ final class Trip {
         this.ai.executor().start(this.steps, this.ai.execOptions(this.sealNext));
         this.sealNext = false;
         this.state = State.WALKING;
+        if (this.aroundMob) {
+            this.aroundMob = false;
+            return;
+        }
         this.ai.message(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
                 ? JelloText.t("ai.trip.planned.part", "Planned the first {0} m", Math.round(path.length()))
                 : JelloText.t("ai.trip.planned", "Planned {0} m in {1} s", Math.round(path.length()),
@@ -182,6 +188,7 @@ final class Trip {
                 this.nextMobCheck = this.ai.ticks() + MOB_REPLAN;
                 this.ai.message(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
                 this.replan();
+                this.aroundMob = true;
                 return;
             }
         }

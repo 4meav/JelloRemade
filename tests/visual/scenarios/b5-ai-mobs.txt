@@ -44,7 +44,7 @@ ai engine exec stop
 cmd /kill @e[type=!player]
 cmd /fill 64 150 8 84 152 12 bedrock
 cmd /fill 64 150 10 84 151 10 air
-cmd /setblock 74 150 11 air
+cmd /fill 73 150 11 75 151 11 air
 cmd /fill 62 150 0 62 153 9 bedrock
 cmd /fill 62 150 11 62 153 20 bedrock
 cmd /fill 63 150 9 63 153 9 bedrock

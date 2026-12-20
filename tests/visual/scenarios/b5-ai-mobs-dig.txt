@@ -1,0 +1,98 @@
+# Mobs that come for a player who stands and digs (b5-ai-engine, CR-B5-AI-MOBS); b5-ai-mobs has the ones on the way. Each step digs
+# a 4x2x4 block of cobblestone. Read "mobs:" (two a second) for the phase, the message, the tool in hand and each mob's health.
+#  1 two live husks, a cow and a wolf beside them: hits each husk that hits the player, never the cow (10) or the wolf (8), digs on
+#    with the pickaxe. Never a pause.
+#  2 a live creeper: walks away each time it comes close, never hits it, digs on.
+#  3 a baby husk set to always win (Resistance 5): gives up after 20 s and digs on.
+#  4 Jello Legit, one live husk: gets away, never hits it, digs on; may stop at low health.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-mobs-dig.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 60 154 30 air
+cmd /fill 0 149 0 60 149 30 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /item replace entity @s hotbar.3 with iron_sword
+cmd /item replace entity @s hotbar.4 with stone_axe
+cmd /item replace entity @s hotbar.5 with cooked_beef 16
+log step 1 husks come while it digs
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+cmd /fill 10 150 12 13 151 15 cobblestone
+cmd /tp @s 6 150 13 -90 20
+sleep-real 1500
+ai engine exec area 10 150 12 13 151 15
+sleep-real 1500
+cmd /summon husk 18 150 13 {PersistenceRequired:1b}
+cmd /summon husk 18 150 15 {PersistenceRequired:1b}
+cmd /summon cow 8 150 11 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon wolf 8 150 16 {NoAI:1b,PersistenceRequired:1b}
+ai engine mobs 50
+sleep-real 12500
+frames 2
+capture mobs_11_fight
+sleep-real 12500
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+log step 2 a creeper comes while it digs
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+cmd /fill 10 150 12 13 151 15 cobblestone
+cmd /tp @s 6 150 13 -90 20
+sleep-real 1500
+ai engine exec area 10 150 12 13 151 15
+sleep-real 1500
+cmd /summon creeper 20 150 13 {PersistenceRequired:1b}
+ai engine mobs 50
+sleep-real 12500
+frames 2
+capture mobs_12_creeper
+sleep-real 12500
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+log step 3 a mob nothing hurts
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+cmd /fill 10 150 12 13 151 15 cobblestone
+cmd /tp @s 6 150 13 -90 20
+sleep-real 1500
+ai engine exec area 10 150 12 13 151 15
+sleep-real 1500
+cmd /summon husk 18 150 13 {PersistenceRequired:1b,active_effects:[{id:"minecraft:resistance",amplifier:4,duration:-1,show_particles:0b}],attributes:[{id:"minecraft:attack_damage",base:0.1}]}
+ai engine mobs 80
+sleep-real 20000
+sleep-real 20000
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+log step 4 Jello Legit only gets away
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+cmd /fill 10 150 12 13 151 15 cobblestone
+cmd /tp @s 6 150 13 -90 20
+sleep-real 1500
+ai engine exec area 10 150 12 13 151 15
+sleep-real 1500
+mode legit
+cmd /summon husk 18 150 13 {PersistenceRequired:1b}
+ai engine mobs 50
+sleep-real 12500
+frames 2
+capture mobs_13_legit
+sleep-real 12500
+ai engine status
+ai engine blocks 10 150 12 13 151 15
+log step end
+quit
