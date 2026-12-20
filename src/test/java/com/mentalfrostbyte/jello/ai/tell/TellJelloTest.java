@@ -92,6 +92,15 @@ class TellJelloTest {
     }
 
     @Test
+    void aPageShowsNoSavedKeyWhateverItsShape() {
+        this.turnOn();
+        assertTrue(this.tell().setKey(TellProvider.OPENAI, "plain0123456789"));
+        var hide = this.tell().keyHider();
+        assertEquals("a … b sk-ant-… c …", hide.apply("a plain0123456789 b sk-ant-" + "z".repeat(50) + " c " + KEY));
+        assertEquals("Plan this module.\n  as  it is", hide.apply("Plan this module.\n  as  it is"));
+    }
+
+    @Test
     void noKeyNotAvailableAndEmptySendNothing() {
         this.settings.setEnabled(true);
         assertEquals(TellJello.State.NO_KEY, this.tell().state());

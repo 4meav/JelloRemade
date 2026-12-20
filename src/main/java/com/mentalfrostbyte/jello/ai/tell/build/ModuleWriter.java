@@ -85,7 +85,7 @@ public final class ModuleWriter {
 
         // 1 · Understanding your idea
         a.step(BuildRun.Step.UNDERSTAND, "");
-        TellJello.Called planned = this.call(a, ModulePrompt.plan(system, request,
+        TellJello.Called planned = this.call(a, BuildRun.Ask.PLAN, ModulePrompt.plan(system, request,
                 previous == null ? null : previous.script(), a.category));
         ModulePlan plan = plan(planned.reply());
         if (plan == null) {
@@ -216,7 +216,8 @@ public final class ModuleWriter {
 
     /** Writes the script for {@code turns}, streaming it into the run as try {@code attempt}. */
     private String write(Attempt a, String system, List<ModelCall.Turn> turns, int attempt) throws TellFailure, InterruptedException {
-        TellJello.Called written = this.call(a, ModulePrompt.write(system, turns, text -> {
+        BuildRun.Ask ask = attempt == 1 ? BuildRun.Ask.SCRIPT : BuildRun.Ask.FIX;
+        TellJello.Called written = this.call(a, ask, ModulePrompt.write(system, turns, text -> {
             if (!a.run.cancelled() && a.run.outcome() == null) {
                 a.run.script(a.placed(ModulePrompt.script(text)), attempt);
             }
@@ -237,9 +238,9 @@ public final class ModuleWriter {
         return this.write(a, system, turns, attempt);
     }
 
-    private TellJello.Called call(Attempt a, ModelCall call) throws TellFailure, InterruptedException {
+    private TellJello.Called call(Attempt a, BuildRun.Ask ask, ModelCall call) throws TellFailure, InterruptedException {
         a.check();
-        TellJello.Called called = this.model.call(call);
+        TellJello.Called called = this.model.call(call.onSent((service, model) -> a.run.sent(ask, call.turns(), service, model)));
         a.run.spent(called.cost().dollars(), called.cost().known());
         a.check();
         return called;

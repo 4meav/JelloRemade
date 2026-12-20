@@ -74,7 +74,7 @@ public final class OpenAiModel implements TellModel {
         if (model == null || model.isBlank()) {
             throw TellFailure.noModel();
         }
-        return this.post(uri, key, model, TellRequest.json(TellRequest.chatBody(model.strip(), userMessage)), null);
+        return this.post(this.transport, uri, key, model, TellRequest.json(TellRequest.chatBody(model.strip(), userMessage)), null);
     }
 
     @Override
@@ -86,25 +86,26 @@ public final class OpenAiModel implements TellModel {
         if (model == null || model.isBlank()) {
             throw TellFailure.noModel();
         }
+        Transport via = call.noting(this.transport, this.serviceName(), TellModels.displayName(this.provider, model.strip()));
         com.google.gson.JsonObject body = call.chatBody(model.strip());
         if (call.onText() == null) {
-            return this.post(uri, key, model, TellRequest.json(body), null);
+            return this.post(via, uri, key, model, TellRequest.json(body), null);
         }
         body.addProperty("stream", true);
         com.google.gson.JsonObject options = new com.google.gson.JsonObject();
         options.addProperty("include_usage", true);
         body.add("stream_options", options);
-        return this.post(uri, key, model, TellRequest.json(body), new StreamedReply(false, call.onText()));
+        return this.post(via, uri, key, model, TellRequest.json(body), new StreamedReply(false, call.onText()));
     }
 
     /** One POST with the retries in the class comment. */
-    private ModelReply post(URI uri, @Nullable String key, String model, String body, @Nullable StreamedReply streamed)
-            throws TellFailure, InterruptedException {
+    private ModelReply post(Transport via, URI uri, @Nullable String key, String model, String body,
+                            @Nullable StreamedReply streamed) throws TellFailure, InterruptedException {
         boolean retried = false;
         while (true) {
             Transport.Response response = streamed == null
-                    ? this.exchange("POST", uri, headers(key), body)
-                    : this.exchangeStreamed(uri, headers(key), body, streamed);
+                    ? this.exchange(via, "POST", uri, headers(key), body, this.timeout)
+                    : this.exchangeStreamed(via, uri, headers(key), body, streamed);
             int status = response.status();
             if (status == 200) {
                 return streamed == null ? parse(response.body(), model.strip()) : streamed.reply(model.strip(), this.serviceName());
@@ -135,7 +136,7 @@ public final class OpenAiModel implements TellModel {
         if (uri == null) {
             throw TellFailure.noAddress();
         }
-        Transport.Response response = this.exchange("GET", uri, headers(key), null);
+        Transport.Response response = this.exchange(this.transport, "GET", uri, headers(key), null, this.timeout);
         return switch (response.status()) {
             case 200 -> true;
             case 401, 403 -> false;
@@ -143,17 +144,12 @@ public final class OpenAiModel implements TellModel {
         };
     }
 
-    Transport.Response exchange(String method, URI uri, Map<String, String> headers, @Nullable String body)
-            throws TellFailure, InterruptedException {
-        return this.exchange(method, uri, headers, body, this.timeout);
-    }
-
     /** A streamed POST: at least two minutes for the answer to start, since a local model may be slow to load. */
-    private Transport.Response exchangeStreamed(URI uri, Map<String, String> headers, String body, StreamedReply streamed)
-            throws TellFailure, InterruptedException {
+    private Transport.Response exchangeStreamed(Transport via, URI uri, Map<String, String> headers, String body,
+                                                StreamedReply streamed) throws TellFailure, InterruptedException {
         Duration timeout = this.timeout.compareTo(Duration.ofSeconds(120)) > 0 ? this.timeout : Duration.ofSeconds(120);
         try {
-            return this.transport.stream("POST", uri, headers, body, timeout, streamed::line);
+            return via.stream("POST", uri, headers, body, timeout, streamed::line);
         } catch (HttpTimeoutException e) {
             throw TellFailure.timeout(this.serviceName());
         } catch (IOException e) {
@@ -164,13 +160,13 @@ public final class OpenAiModel implements TellModel {
     /** A GET with its own timeout (Ollama's model list). */
     Transport.Response exchangeWith(URI uri, Duration timeout, Map<String, String> headers)
             throws TellFailure, InterruptedException {
-        return this.exchange("GET", uri, headers, null, timeout);
+        return this.exchange(this.transport, "GET", uri, headers, null, timeout);
     }
 
-    private Transport.Response exchange(String method, URI uri, Map<String, String> headers, @Nullable String body,
-                                        Duration timeout) throws TellFailure, InterruptedException {
+    private Transport.Response exchange(Transport via, String method, URI uri, Map<String, String> headers,
+                                        @Nullable String body, Duration timeout) throws TellFailure, InterruptedException {
         try {
-            return this.transport.send(method, uri, headers, body, timeout);
+            return via.send(method, uri, headers, body, timeout);
         } catch (HttpTimeoutException e) {
             throw TellFailure.timeout(this.serviceName());
         } catch (IOException e) {

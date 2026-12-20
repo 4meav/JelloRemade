@@ -32,7 +32,7 @@ final class TellSentBox {
                 ? JelloText.t("ai.tell.sent.inventoryOn", "**Inventory summary (on):** best pickaxe, free slots in steps, torches yes or no, food yes or no")
                 : JelloText.t("ai.tell.sent.inventoryOff", "**Inventory summary (off):** nothing from your inventory");
         List<String> sent = List.of(
-                JelloText.t("ai.tell.sent.typed", "What you type (200 characters at most)"),
+                JelloText.t("ai.tell.sent.typed", "What you type (400 characters at most)"),
                 JelloText.t("ai.tell.sent.places", "Names of your saved places in this dimension (no coordinates; party places never)"),
                 JelloText.t("ai.tell.sent.recent", "Names of your recent places"),
                 JelloText.t("ai.tell.sent.dimension", "Which dimension you are in"),

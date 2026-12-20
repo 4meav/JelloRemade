@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.info;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
@@ -87,7 +88,7 @@ final class BreakRing implements SigmaHudElement {
 
         boolean preview = InfoStyle.editorOpen() && this.shown.target() == 0.0F && this.shown.get() < 0.01F;
         float a = preview ? 1.0F : this.shown.get();
-        if (a < 0.01F) {
+        if (a < 0.01F || HudState.isPlayerListShown()) {
             return;
         }
 

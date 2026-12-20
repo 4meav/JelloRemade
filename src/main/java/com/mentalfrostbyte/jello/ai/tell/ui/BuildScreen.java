@@ -76,7 +76,7 @@ public final class BuildScreen extends AiScreen {
     private final BuildSession session;
     private final BuildStage stage = new BuildStage(this);
     private final Object composerId = new Object();
-    private final Object scriptEsc = new Object();
+    private final Object pageEsc = new Object();
     private final Ui6TextModel composer = new Ui6TextModel().maxLength(400);
     private final long openedAt = SigmaClock.millis();
     /** The chat's lines this frame, {@code top, bottom, right edge}: the stage's labels keep off them. */
@@ -84,6 +84,8 @@ public final class BuildScreen extends AiScreen {
     private long waitingAt = this.openedAt;
     private boolean focusNext = true;
     private boolean showScript;
+    /** "What was sent" while it is open. */
+    private @Nullable BuildSent sent;
     private boolean changing;
 
     private BuildScreen(@Nullable Screen parent) {
@@ -175,7 +177,7 @@ public final class BuildScreen extends AiScreen {
             return false;
         }
         this.composer.setText("");
-        this.showScript = false;
+        this.closePage();
         this.changing = false;
         return true;
     }
@@ -209,12 +211,12 @@ public final class BuildScreen extends AiScreen {
         this.chat(ui, x, y, v, now);
         // A request waiting for a model has an empty stage, whatever was built before it.
         BuildView staged = this.session.waiting() == null ? v : BuildView.at(List.of(), new long[0], now);
-        BuildStage.Action action = this.stage.draw(ui, x + CHAT_W, y, staged, now, this.session, this.showScript, this.lines);
+        BuildStage.Action action = this.stage.draw(ui, x + CHAT_W, y, staged, now, this.session, this.showScript, this.sent, this.lines);
         this.act(action, v);
-        if (this.showScript) {
-            ui.input.escapable(this.scriptEsc);
-            if (ui.input.escaped(this.scriptEsc)) {
-                this.showScript = false;
+        if (this.showScript || this.sent != null) {
+            ui.input.escapable(this.pageEsc);
+            if (ui.input.escaped(this.pageEsc)) {
+                this.closePage();
             }
         }
         AiKit.footerKeys(ui, x, this.oy + 994.0F, "Enter", JelloText.t("ai.build.key.send", "Send"), "Esc",
@@ -241,13 +243,29 @@ public final class BuildScreen extends AiScreen {
 
     private void act(BuildStage.Action action, BuildView v) {
         switch (action) {
-            case SHOW_SCRIPT -> this.showScript = true;
-            case DONE -> this.showScript = false;
+            case SHOW_SCRIPT -> {
+                this.sent = null;
+                this.showScript = true;
+            }
+            case SHOW_SENT -> {
+                if (!v.sent.isEmpty()) {
+                    this.showScript = false;
+                    this.sent = new BuildSent(v, TellJello.get().keyHider());
+                }
+            }
+            case DONE -> this.closePage();
             case COPY -> {
                 String script = this.session.script();
                 if (script != null) {
                     Minecraft.getInstance().keyboardHandler.setClipboard(script);
-                    copiedToast(script);
+                    copiedToast(JelloText.t("ai.build.toast.copied", "Script copied"), script);
+                }
+            }
+            case COPY_SENT -> {
+                if (this.sent != null) {
+                    String text = this.sent.copied();
+                    Minecraft.getInstance().keyboardHandler.setClipboard(text);
+                    copiedToast(BuildSent.title(), text);
                 }
             }
             case CHANGE -> {
@@ -280,9 +298,15 @@ public final class BuildScreen extends AiScreen {
         }
     }
 
-    private static void copiedToast(String script) {
-        Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.copied", "Script copied"))
-                .body(JelloText.t("ai.build.toast.copiedLines", "{0} lines on your clipboard", script.split("\n", -1).length))
+    /** Closes Show script or What was sent: back to the card, or to what the build ended with. */
+    private void closePage() {
+        this.showScript = false;
+        this.sent = null;
+    }
+
+    private static void copiedToast(String title, String text) {
+        Ui6Toasts.show(new Ui6Toast(title)
+                .body(JelloText.t("ai.build.toast.copiedLines", "{0} lines on your clipboard", text.split("\n", -1).length))
                 .art((ui, r) -> {
                     ui.canvas().roundRect(r.x(), r.y(), r.w(), r.h(), r.w() * 0.25F, AiLook.successSoft());
                     BuildKit.tick(ui.canvas(), r.x() + r.w() * 0.5F, r.y() + r.h() * 0.5F, r.w() * 0.275F);
@@ -293,8 +317,10 @@ public final class BuildScreen extends AiScreen {
     /** The capture harness's Copy: only the toast, so a run never replaces what's on the computer's clipboard. */
     void devCopied() {
         String script = this.session.script();
-        if (script != null) {
-            copiedToast(script);
+        if (this.sent != null) {
+            copiedToast(BuildSent.title(), this.sent.copied());
+        } else if (script != null) {
+            copiedToast(JelloText.t("ai.build.toast.copied", "Script copied"), script);
         }
     }
 
@@ -588,55 +614,95 @@ public final class BuildScreen extends AiScreen {
         boolean stopped = v.failed();
         float lineH = stopped ? 22.0F : 21.0F;
         float endTop = Math.max(rowTop + 10.0F, Math.min(rowTop + 14.0F, y + 636.0F));
-        if (stopped && ending != null && details.get(steps.length - 1).isEmpty()) {
-            // The last step has no second line: the words go where it would be, and up to three of them still fit.
-            float endH = AiKit.paraHeight(ui, ending, TEXT_W, 15.0F, lineH, 3, AiLook.light());
-            endTop = Math.min(rowTop - 6.0F, y + 688.0F - endH);
+        List<String> said = stopped && ending != null ? c.wrap(AiLook.light(), ending, 15.0F, TEXT_W, 3) : List.of();
+        List<Next> next = stopped ? this.next(v) : List.of();
+        float dotW = ui.textWidth(AiLook.light(), " · ", 15.0F);
+        List<float[]> places = List.of();
+        if (!said.isEmpty()) {
+            float[] widths = new float[next.size()];
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = ui.textWidth(AiLook.ui(), next.get(i).label(), 15.0F);
+            }
+            places = BuildKit.flow(ui.textWidth(AiLook.light(), said.get(said.size() - 1) + " ", 15.0F), widths, dotW, TEXT_W);
+        }
+        if (!said.isEmpty() && details.get(steps.length - 1).isEmpty()) {
+            // The last step has no second line: the words go where it would be, and up to four lines still fit.
+            int under = places.isEmpty() ? 0 : (int) places.get(places.size() - 1)[1];
+            endTop = Math.min(rowTop - 6.0F, y + 688.0F - (said.size() + under) * lineH);
         }
         long endAt = v.outcome == BuildRun.Outcome.READY ? plus(v.endAt(BuildRun.Step.READY), 0.6F) : plus(v.endedAt, 0.3F);
         if (ending != null && after(now, endAt)) {
             int shown = (int) Math.min(ending.length(), Math.floor((now - endAt) / 1000.0 * 60.0));
-            float h = AiKit.para(ui, ending.substring(0, shown), x + TEXT_X, endTop, TEXT_W, 15.0F, lineH, AiLook.ink(),
-                    Ui6Canvas.Align.LEFT, stopped ? 3 : 2, AiLook.light());
-            float costA = progress(now, plus(endAt, ending.length() / 60.0F), 0.4F);
-            if (v.outcome == BuildRun.Outcome.MODEL_FAILED && costA > 0.0F) {
-                this.again(ui, x + TEXT_X, endTop + lineH * 0.5F, ui.textWidth(AiLook.light(), ending + " ", 15.0F), v, costA);
+            float h = 0.0F;
+            if (stopped) {
+                int left = shown;
+                for (int i = 0; i < said.size() && left > 0; i++) {
+                    String line = said.get(i);
+                    ui.textMiddle(AiLook.light(), line.substring(0, Math.min(line.length(), left)), x + TEXT_X,
+                            endTop + lineH * (i + 0.5F), 15.0F, AiLook.ink());
+                    left -= line.length() + 1;
+                }
+            } else {
+                h = AiKit.para(ui, ending.substring(0, shown), x + TEXT_X, endTop, TEXT_W, 15.0F, lineH, AiLook.ink(),
+                        Ui6Canvas.Align.LEFT, 2, AiLook.light());
             }
-            if (!stopped && v.requests > 0 && costA > 0.0F) {
-                float costTop = Math.min(endTop + Math.max(h, 21.0F) + 8.0F, y + 670.0F);
-                ui.textMiddle(AiLook.light(), this.cost(v), x + 32.0F, costTop + 7.8F, 13.0F, Ui6Color.mulAlpha(AiLook.muted(), costA));
+            float after = progress(now, plus(endAt, ending.length() / 60.0F), 0.4F);
+            if (after <= 0.0F) {
+                return;
             }
+            c.push();
+            c.opacity(after);
+            if (stopped) {
+                float lastTop = endTop + lineH * (said.size() - 0.5F) - 9.0F;
+                for (int i = 0; i < next.size(); i++) {
+                    float[] at = places.get(i);
+                    if (at[0] > 0.0F && i > 0) {
+                        AiKit.text(ui, AiLook.light(), " · ", x + TEXT_X + at[0] - dotW, lastTop + at[1] * lineH, 15.0F, AiLook.ink());
+                    }
+                    if (TellUi.link(ui, AiKit.part(this, next.get(i).id()), next.get(i).label(), x + TEXT_X + at[0],
+                            lastTop + at[1] * lineH, 15.0F)) {
+                        next.get(i).press().run();
+                    }
+                }
+            } else if (!v.sent.isEmpty()) {
+                float costMid = Math.min(endTop + Math.max(h, 21.0F) + 8.0F, y + 670.0F) + 7.8F;
+                String cost = this.cost(v) + " · ";
+                ui.textMiddle(AiLook.light(), cost, x + TEXT_X, costMid, 13.0F, AiLook.muted());
+                if (TellUi.link(ui, AiKit.part(this, "sent"), sentLink(), x + TEXT_X + ui.textWidth(AiLook.light(), cost, 13.0F),
+                        costMid - 7.8F, 13.0F)) {
+                    this.act(BuildStage.Action.SHOW_SENT, v);
+                }
+            }
+            c.pop();
         }
     }
 
-    /** After "Nothing was installed.": what a failed model needs first ("Settings…"), and "Try again". */
-    private void again(Ui6Context ui, float x, float cy, float from, BuildView v, float alpha) {
-        Ui6Canvas c = ui.canvas();
-        TellLines.Action first = v.failure == null ? TellLines.Action.NONE : TellLines.failure(v.failure).action();
-        boolean two = first != TellLines.Action.NONE && first != TellLines.Action.TRY_AGAIN;
-        String again = JelloText.t("ai.build.fail.again", "Try again");
-        float w = ui.textWidth(AiLook.ui(), again, 15.0F);
-        float dotW = ui.textWidth(AiLook.light(), " · ", 15.0F);
-        float firstW = two ? ui.textWidth(AiLook.ui(), first.label(), 15.0F) + dotW : 0.0F;
-        float at = x + from;
-        float top = cy - 9.0F;
-        if (from + firstW + w > TEXT_W) {
-            at = x;
-            top += 22.0F;
-        }
-        c.push();
-        c.opacity(alpha);
-        if (two) {
-            if (TellUi.link(ui, AiKit.part(this, "failedFirst"), first.label(), at, top, 15.0F)) {
-                this.need(first);
+    /** A link after a stopped build's last words. */
+    private record Next(String id, String label, Runnable press) {
+    }
+
+    /**
+     * What comes after the last words of a build that stopped: what a failed model needs first ("Settings…") and "Try
+     * again", then "What was sent" when anything was.
+     */
+    private List<Next> next(BuildView v) {
+        List<Next> out = new ArrayList<>();
+        if (v.outcome == BuildRun.Outcome.MODEL_FAILED) {
+            TellLines.Action first = v.failure == null ? TellLines.Action.NONE : TellLines.failure(v.failure).action();
+            if (first != TellLines.Action.NONE && first != TellLines.Action.TRY_AGAIN) {
+                out.add(new Next("failedFirst", first.label(), () -> this.need(first)));
             }
-            AiKit.text(ui, AiLook.light(), " · ", at + firstW - dotW, top, 15.0F, AiLook.ink());
-            at += firstW;
+            out.add(new Next("failedAgain", JelloText.t("ai.build.fail.again", "Try again"),
+                    () -> this.act(BuildStage.Action.TRY_AGAIN, v)));
         }
-        if (TellUi.link(ui, AiKit.part(this, "failedAgain"), again, at, top, 15.0F)) {
-            this.act(BuildStage.Action.TRY_AGAIN, v);
+        if (!v.sent.isEmpty()) {
+            out.add(new Next("sent", sentLink(), () -> this.act(BuildStage.Action.SHOW_SENT, v)));
         }
-        c.pop();
+        return out;
+    }
+
+    private static String sentLink() {
+        return BuildSent.title() + " ›";
     }
 
     /** Lines typed out one after another at {@code cps} from {@code from}, {@code lineH} apart, with a caret while it types. */
@@ -798,8 +864,8 @@ public final class BuildScreen extends AiScreen {
 
     /** "2 requests · about 0.6 ¢", in Tell Jello's money format (free on Ollama, "cost unknown" without prices). */
     private String cost(BuildView v) {
-        String requests = v.requests == 1 ? JelloText.t("ai.build.cost.one", "1 request")
-                : JelloText.t("ai.build.cost.many", "{0} requests", v.requests);
+        String requests = v.sent.size() == 1 ? JelloText.t("ai.build.cost.one", "1 request")
+                : JelloText.t("ai.build.cost.many", "{0} requests", v.sent.size());
         return requests + " · " + BuildKit.money(v);
     }
 
@@ -847,8 +913,8 @@ public final class BuildScreen extends AiScreen {
 
     @Override
     public void onClose() {
-        if (this.showScript) {
-            this.showScript = false;
+        if (this.showScript || this.sent != null) {
+            this.closePage();
             return;
         }
         super.onClose();

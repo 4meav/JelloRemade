@@ -35,6 +35,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
+    /** Squared distance from the eyes within which Freecam's camera is in the player's head: the player isn't drawn. */
+    private static final double sigma$IN_HEAD = 0.36;
+
     @Shadow
     private @Nullable Entity entity;
     @Shadow
@@ -112,9 +115,11 @@ public abstract class CameraMixin {
         }
 
         if (!camera.isReturning()) {
+            Vec3 at = camera.position(partialTicks);
             this.setRotation(camera.yaw(), camera.pitch());
-            this.setPosition(camera.position(partialTicks));
-            this.detached = true;
+            this.setPosition(at);
+            // Freecam starts in the player's head: the player shows once the camera is out of it.
+            this.detached = this.entity == null || at.distanceToSqr(this.entity.getEyePosition(partialTicks)) > sigma$IN_HEAD;
             return;
         }
 
@@ -128,7 +133,7 @@ public abstract class CameraMixin {
         this.setPosition(at);
         this.setRotation(camera.returnYaw() + Mth.wrapDegrees(toYaw - camera.returnYaw()) * t, Mth.lerp(t, camera.returnPitch(), toPitch));
         // The player shows until the camera is nearly back in its head (in third person it shows anyway).
-        this.detached = this.detached || at.distanceToSqr(to) > 0.36;
+        this.detached = this.detached || at.distanceToSqr(to) > sigma$IN_HEAD;
         if (t >= 1.0F && VisualsHooks.camera == camera) {
             VisualsHooks.camera = null;
         }
@@ -197,7 +202,7 @@ public abstract class CameraMixin {
 
         // Freecam: no first-person screen effects (fire, water) from the player's head; the hand is skipped too.
         CameraController camera = VisualsHooks.camera;
-        if (camera != null && camera.ownsPosition() && this.detached) {
+        if (camera != null && camera.ownsPosition() && (this.detached || !camera.isReturning())) {
             cameraState.isFirstPerson = false;
         }
     }

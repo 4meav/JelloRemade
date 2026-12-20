@@ -48,8 +48,8 @@ import java.util.Map;
  *   <li>{@code tell settings}: Settings › Tell Jello; {@code tell check} checks the key there (boards t05b–d).</li>
  *   <li>{@code tell capmenu}: Raise cap…'s menu; {@code tell clear}: the cards or the line closed (board t05e).</li>
  *   <li>{@code tell build [words]}: Build a module, sending the words if given (board mb01); {@code tell build
- *       say <words>} sends to the one showing; {@code tell build on|script|copy|done|change|notnow} presses that card
- *       button, {@code rest|again|keep|rules|setup} one of board mb02's; {@code tell build new} forgets the last build;
+ *       say <words>} sends to the one showing; {@code tell build on|script|sent|copy|done|change|notnow} presses that
+ *       card button or link, {@code rest|again|keep|rules|setup} one of board mb02's; {@code tell build new} forgets the last build;
  *       {@code tell build fault slow|check|tests|none} makes the scripts after it go wrong.</li>
  * </ul>
  */
@@ -110,6 +110,7 @@ public final class TellDev {
             }
             case "on" -> press(screen, BuildStage.Action.SWITCH_ON);
             case "script" -> press(screen, BuildStage.Action.SHOW_SCRIPT);
+            case "sent" -> press(screen, BuildStage.Action.SHOW_SENT);
             case "copy" -> {
                 if (screen != null) {
                     screen.devCopied();
