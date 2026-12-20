@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.ai;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
@@ -107,8 +108,15 @@ public final class JelloAiBackend implements PathingBackend {
         if (status.phase() == AiStatus.Phase.STUCK && this.goto_ && !this.blockGoto) {
             // The goto has its own retries (wider, any height) and a clear failure; let it drive.
             this.stopReason = status.stuck() != null ? status.stuck().reason() : null;
-            this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason);
-            this.stopOwn();
+            if (status.choices().contains(AiChoice.NEXT_JOB)) {
+                // Jobs wait in the queue behind it: Jello AI asks the player, so the goto ends and the job stays.
+                this.stopFinal = true;
+                this.own = 0;
+                this.goto_ = false;
+            } else {
+                this.stopFinal = JelloAiEngine.noAirReason().equals(this.stopReason);
+                this.stopOwn();
+            }
             if (this.events != null) {
                 this.events.onCalcFailed();
             }

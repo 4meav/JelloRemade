@@ -356,6 +356,7 @@ public final class AiRouteCard {
             case TAKE_FROM_CHEST -> AiIcon.BOX;
             case LEAVE_BARE -> AiIcon.PLAY;
             case SKIP_THEM -> AiIcon.TURN_RIGHT;
+            case NEXT_JOB -> AiIcon.PLAY;
         };
     }
 

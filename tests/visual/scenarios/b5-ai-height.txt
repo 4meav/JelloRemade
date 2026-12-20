@@ -5,7 +5,8 @@
 #  3 a place in a closed room under the floor: "No way down: stopped 4 blocks above".
 #  4 a place in the floor under the player: "No way down: stopped 1 block above".
 #  5 a place it can get to: DONE, no reason.
-#  6 the first one with another walk in the queue: FAILED, then the queued walk runs and is DONE.
+#  6 the first one with another walk in the queue: it is STUCK and asks (CR-B5-AI-QUEUE, b5-ai-queue.txt); Next job: FAILED,
+#    then the queued walk runs and is DONE.
 #  7 the first one through the pathing service (waypoints, .goto): "pathing:" FAILED with the same line, not arrived.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-height.txt 1920 1080 2 <out>
 mode jello
@@ -75,6 +76,8 @@ sleep-real 1500
 ai engine walk 40 64 30 height only
 ai engine walk 20 150 20 height only queue
 sleep-job 90000
+ai engine status
+ai engine choose next_job
 sleep-real 1500
 sleep-job 60000
 ai engine status
