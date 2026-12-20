@@ -174,7 +174,7 @@ public final class Toasts {
                     : JelloText.t("orbit.toast.uncoveredMany", "{0} mods not covered by its rules", unclear);
             body = JelloText.t("orbit.toast.uncoveredBody", "Not mentioned in {0}'s rules. Left on, marked in the ClickGUI.", server.name());
         } else {
-            title = JelloText.t("orbit.toast.allowedOn", "{0} allows your mods", server.name());
+            title = JelloText.t("orbit.toast.allowedOn", "{0}: mods allowed", server.name());
             body = JelloText.t("orbit.toast.allowedBody", "Its rules allow every module you have on.");
         }
         Ui6Toast toast = new Ui6Toast(title)

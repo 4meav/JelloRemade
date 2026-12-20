@@ -8003,7 +8003,7 @@
   "orbit.toast.accept": "Accept",
   "orbit.toast.allowHere": "Allow on this server",
   "orbit.toast.allowedBody": "Its rules allow every module you have on.",
-  "orbit.toast.allowedOn": "{0} allows your mods",
+  "orbit.toast.allowedOn": "{0}: mods allowed",
   "orbit.toast.alreadyOn": "You are already on {0}.",
   "orbit.toast.askBody": "Off in Jello Legit until you allow it. Only your party sees them, on this server.",
   "orbit.toast.askTitle": "Share party positions here?",
