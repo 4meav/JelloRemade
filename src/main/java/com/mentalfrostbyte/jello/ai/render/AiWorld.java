@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
@@ -36,7 +37,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
 
@@ -115,6 +115,10 @@ public final class AiWorld {
         float time;
         boolean night;
         boolean mining;
+        /** A farm's marks instead of the route's: {@link AiFarmMarks}. */
+        AiStatus farm;
+        /** The goal's ring or beam: not at a farm, where it would jump from crop to crop. */
+        boolean goal;
         final double[] pt = new double[5];
         final double[] ax = new double[6];
         final double[] az = new double[6];
@@ -140,7 +144,8 @@ public final class AiWorld {
         RouteView route = ai.route();
         RouteView preview = ai.previewRoute();
         boolean job = drawsJob(s) && route != RouteView.NONE && here(route, mc.level.dimension());
-        boolean look = preview.state() != RouteView.State.NONE && !preview.isEmpty() && here(preview, mc.level.dimension());
+        boolean farmLook = AiFarmMarks.previewing(ai);
+        boolean look = (farmLook || preview.state() != RouteView.State.NONE && !preview.isEmpty()) && here(preview, mc.level.dimension());
         if (!job && !look) {
             return;
         }
@@ -160,6 +165,8 @@ public final class AiWorld {
             if (look) {
                 p.mode = Mode.PREVIEW;
                 p.view = preview;
+                p.farm = farmLook ? AiStatus.IDLE : null;
+                p.goal = !farmLook;
                 p.route = tops(AiRoute.of(preview), mc.level);
                 p.index = 0;
                 p.me = progress(p.route, 0, p.eye, true);
@@ -177,6 +184,8 @@ public final class AiWorld {
                     p.index = Math.max(0, Math.min(route.index(), route.path().size() - 1));
                     p.me = progress(p.route, p.index, p.eye, false);
                     p.mining = AiWords.isMining(s.job());
+                    p.farm = s.job() instanceof JobSpec.Farm ? s : null;
+                    p.goal = p.farm == null || AiFarmMarks.toChest(s);
                     draw(p, ribbon);
                 }
             }
@@ -185,6 +194,7 @@ public final class AiWorld {
             p.level = null;
             p.view = null;
             p.route = null;
+            p.farm = null;
         }
     }
 
@@ -196,7 +206,11 @@ public final class AiWorld {
         }
 
         if (p.mode != Mode.LEGIT && p.set.showBreakPlace()) {
-            ghosts(p);
+            if (p.farm != null) {
+                AiFarmMarks.draw(p);
+            } else {
+                ghosts(p);
+            }
         }
     }
 
@@ -740,6 +754,7 @@ public final class AiWorld {
             RouteView route = ai.route();
             RouteView preview = ai.previewRoute();
             boolean job = drawsJob(s) && route != RouteView.NONE && here(route, mc.level.dimension());
+            // a farm's preview has no route to label: its marks and the bar say it all
             boolean look = preview.state() != RouteView.State.NONE && !preview.isEmpty() && here(preview, mc.level.dimension());
             if (!job && !look) {
                 return;
@@ -778,6 +793,19 @@ public final class AiWorld {
         }
 
         boolean legit = s.phase() == AiStatus.Phase.GUIDING;
+        if (spec instanceof JobSpec.Farm) {
+            if (AiFarmMarks.toChest(s) && s.farming() != null && s.farming().chest() != null) {
+                BlockPos chest = s.farming().chest();
+                goal(c, p, view.goal() != null ? view.goal() : chest, AiFarmWords.chestTitle(chest),
+                        s.farming().chestDistance() >= 0 ? AiWords.distance(s.farming().chestDistance()) : "", AiHudCard.ACCENT, ribbon,
+                        !ribbon && set.showGoalBeam(), new ArrayList<>());
+            } else if (set.showBreakPlace()) {
+                AiFarmMarks.labels(c, p, s, view, mc.player.position());
+            }
+
+            return;
+        }
+
         AiRoute route = AiRoute.of(view);
         int index = Math.max(0, Math.min(view.index(), view.path().size() - 1));
         double me = progress(route, index, mc.player.position(), false);
@@ -1144,7 +1172,7 @@ public final class AiWorld {
 
     /** "minecraft:deepslate_diamond_ore" → "deepslate diamond". */
     static String oreName(String id) {
-        String name = AiKit.itemName(id).toLowerCase(Locale.ROOT);
+        String name = AiWords.lowerName(AiKit.itemName(id));
         return name.endsWith(" ore") ? name.substring(0, name.length() - 4) : name;
     }
 }

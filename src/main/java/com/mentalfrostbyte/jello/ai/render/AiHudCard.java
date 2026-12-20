@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.render;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
@@ -75,18 +76,31 @@ public final class AiHudCard {
         };
     }
 
+    /** The line under the title. A farm's takes a second row when it is too long for one, as in longer languages. */
+    private static List<String> sub(AiHudWords.Card c) {
+        int inner = W - PAD_X * 2;
+        if (!c.farmBlock() || HudUx.width(SMALL, c.sub()) <= inner) {
+            return List.of(c.sub());
+        }
+
+        List<String> lines = AiToasts.wrap(SMALL, c.sub(), inner);
+        String first = lines.getFirst();
+        String rest = String.join(" ", lines.subList(1, lines.size()));
+        return List.of(first.endsWith(" ·") ? first.substring(0, first.length() - 2) : first, rest.startsWith("· ") ? rest.substring(2) : rest);
+    }
+
     public static int height(AiHudWords.Card c) {
         if (c.route()) {
             return AiRouteCard.height(AiRouteCard.model());
         }
 
         int small = HudUx.height(SMALL);
-        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small;
+        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
         if (c.fraction() >= 0) {
             h += 12 + 3;
         }
 
-        if (c.miningBlock()) {
+        if (c.miningBlock() || c.farmBlock()) {
             h += 12 + 36 + 12 + 16;
         } else if (!c.facts().isEmpty()) {
             h += 10 + small;
@@ -136,8 +150,11 @@ public final class AiHudCard {
         y += small + 6;
         HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
         y += HudUx.height(TITLE) + 2;
-        HudUx.textFit(SMALL, PAD_X, y, card.sub(), (int) inner, HudLook.alpha(0xFFFFFF, 0.7F));
-        y += small;
+        for (String line : sub(card)) {
+            HudUx.textFit(SMALL, PAD_X, y, line, (int) inner, HudLook.alpha(0xFFFFFF, 0.7F));
+            y += small;
+        }
+
         if (card.fraction() >= 0) {
             y += 12;
             c.rect(PAD_X, y, inner, 3.0F, HudLook.alpha(0xFFFFFF, 0.18F));
@@ -145,9 +162,14 @@ public final class AiHudCard {
             y += 3;
         }
 
-        if (card.miningBlock()) {
+        if (card.miningBlock() || card.farmBlock()) {
             y += 12;
-            mining(c, status, y);
+            if (card.farmBlock()) {
+                farming(c, status, y);
+            } else {
+                mining(c, status, y);
+            }
+
             y += 36 + 12 + 16;
         } else if (!card.facts().isEmpty()) {
             y += 10;
@@ -229,6 +251,61 @@ public final class AiHudCard {
         } else {
             AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
             fact(rx + 22.0F, ry, t("ai.card.broken", "{0} blocks broken", AiWords.num(m.blocksBroken())), ink);
+        }
+    }
+
+    /** Boards f03 and f04: the crop and how many of how many (or the chest, or the wait), then slots, seeds, bone meal, food. */
+    private static void farming(Ui6Canvas c, AiStatus s, float y) {
+        AiHudWords.FarmRow row = AiHudWords.farmRow(s, System.currentTimeMillis());
+        if (row == null || !(s.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm farm)) {
+            return;
+        }
+
+        float x = PAD_X + 40.0F;
+        if (row.item() == null) {
+            AiIcon.CLOCK.draw(c, PAD_X, y + 3.0F, 30.0F, 0xFFFFFFFF);
+            HudUx.text(TITLE, x, y + 18.0F - HudUx.height(TITLE) / 2.0F, row.big(), 0xFFFFFFFF);
+            x += HudUx.advance(TITLE, row.big());
+        } else {
+            HudUx.item(AiKit.stack(row.item()), PAD_X, y + 3.0F, 30.0F);
+            HudUx.text(BIG, x, y - 1.0F, row.big(), 0xFFFFFFFF);
+            x += HudUx.advance(BIG, row.big()) + 8.0F;
+            HudUx.text(MID, x, y + 10.0F, row.mid(), HudLook.alpha(0xFFFFFF, 0.6F));
+            x += HudUx.advance(MID, row.mid());
+        }
+
+        int dim = HudLook.alpha(0xFFFFFF, 0.75F);
+        int small = HudUx.height(SMALL);
+        float ly = y + 1.0F;
+        for (String line : new String[]{row.top(), row.bottom()}) {
+            float w = HudUx.width(SMALL, line);
+            if (!line.isEmpty() && W - PAD_X - w > x + 8.0F) { // a long chest name leaves no room: the count matters more
+                HudUx.text(SMALL, W - PAD_X - w, ly, line, dim);
+            }
+
+            ly += small;
+        }
+
+        float ry = y + 36 + 12;
+        float rx = PAD_X;
+        int ink = HudLook.alpha(0xFFFFFF, 0.85F);
+        AiStatus.Supplies sup = s.supplies();
+        if (sup != null) {
+            AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
+            rx = fact(rx + 22.0F, ry, sup.usedSlots() + "/" + sup.totalSlots(), ink);
+        }
+
+        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, s.farming() == null ? null : s.farming().crop());
+        if (seed != null) {
+            HudUx.item(new net.minecraft.world.item.ItemStack(seed), rx, ry, 16.0F);
+            rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.carried(seed)), ink);
+        }
+
+        HudUx.item(AiKit.stack("minecraft:bone_meal"), rx, ry, 16.0F);
+        rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.boneMeal()), ink);
+        if (sup != null && sup.food() != null) {
+            HudUx.item(AiKit.stack(sup.food()), rx, ry, 16.0F);
+            fact(rx + 22.0F, ry, AiWords.num(sup.foodCount()), ink);
         }
     }
 

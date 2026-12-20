@@ -454,6 +454,11 @@ final class SpotlightPainter {
             }
         } else if (art instanceof PaletteItem.Art.Tile tile) {
             this.tile(cx, cy, tile.color(), tile.glyph(), a);
+        } else if (art instanceof PaletteItem.Art.Item of) {
+            this.c.push();
+            this.c.opacity(a);
+            this.c.item(com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.stack(of.id()), cx - 12.0F, cy - 12.0F, 24.0F);
+            this.c.pop();
         }
     }
 

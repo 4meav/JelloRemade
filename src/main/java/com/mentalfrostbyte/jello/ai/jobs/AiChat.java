@@ -1,19 +1,28 @@
 package com.mentalfrostbyte.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.Origin;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.farm.FarmScan;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.waypoint.impl.DimensionMath;
 
+import net.minecraft.core.BlockPos;
+
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Runs one {@code .ai} line ({@link AiGrammar}) on Jello AI and says what happened in chat (board 27). */
@@ -25,7 +34,7 @@ final class AiChat {
     static boolean run(JelloAi ai, AiGrammar grammar, String line, int feetY, Consumer<String> say) {
         List<AiGrammar.Piece> pieces = grammar.parse(line);
         if (pieces.isEmpty()) {
-            say.accept(JelloText.t("ai.cmd.empty", "Say what to do: goto, mine, tunnel, area, follow, explore, pause, resume, stop, queue or engine"));
+            say.accept(JelloText.t("ai.cmd.say", "Say what to do: goto, mine, tunnel, area, farm, follow, explore, pause, resume, stop, queue or engine"));
             return false;
         }
         for (int i = 0; i < pieces.size(); i++) {
@@ -54,6 +63,9 @@ final class AiChat {
                     say.accept(result.outcome() == StartResult.Outcome.QUEUED
                             ? JelloText.t("ai.cmd.queued", "Queued: {0} after this job.", what(job.spec()))
                             : started(job.spec(), result, feetY));
+                    if (job.spec() instanceof JobSpec.Farm) {
+                        ai.addListener(new FarmReply(ai, result.jobId(), say));
+                    }
                     first = false;
                 }
                 case AiGrammar.Travel travel -> {
@@ -174,7 +186,7 @@ final class AiChat {
             case JobSpec.Area a -> JelloText.t("ai.cmd.what.area", "Clear an area of {0}", a.label());
             case JobSpec.Stash s -> JelloText.t("ai.cmd.what.stash", "Stash at {0}", s.label());
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
-            case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", f.label());
+            case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
         };
     }
 
@@ -196,6 +208,51 @@ final class AiChat {
                 case NEAREST_KNOWN, SEEN -> JelloText.t("ai.cmd.mine.nearest", "{0} · the nearest ones first.", what);
             };
         }
+        if (spec instanceof JobSpec.Farm f) {
+            return farm(f, what);
+        }
         return what + ".";
+    }
+
+    /** Board f08: "Farm all crops · 20 blocks around you · 170 ripe. Stores in Farm chest when full." */
+    private static String farm(JobSpec.Farm f, String what) {
+        FarmScan scan = FarmScan.of(f.corner1(), f.corner2());
+        int ripe = 0;
+        for (Map.Entry<JobSpec.Crop, FarmScan.Counts> e : scan.counts().entrySet()) {
+            ripe += f.farms(e.getKey()) ? e.getValue().ripe() : 0;
+        }
+        int r = AiFarmWords.radius(f);
+        String line = what + " · " + (r > 0 ? JelloText.t("ai.cmd.farm.blocks", "{0} blocks around you", r) : f.sizeX() + " × " + f.sizeZ())
+                + " · " + JelloText.t("ai.farming.ripe", "{0} ripe", AiWords.num(ripe))
+                + (f.keep() ? " · " + JelloText.t("ai.detail.farm_keep", "keeps farming") : "") + ".";
+        if (!f.store()) {
+            return line;
+        }
+        BlockPos chest = f.chest() != null ? f.chest() : scan.nearestChest();
+        return line + " " + (chest == null ? JelloText.t("ai.cmd.farm.noChest", "No chest there: it stops when your inventory is full.")
+                : JelloText.t("ai.cmd.farm.stores", "Stores in {0} when full.", AiFarmWords.theChest(chest)));
+    }
+
+    /** "Harvested 170 crops, replanted 138." once a farm job that chat started is done. */
+    private record FarmReply(JelloAi ai, long jobId, Consumer<String> say) implements AiListener {
+        @Override
+        public void statusChanged(AiStatus previous, AiStatus current) {
+            JobRecord r = current.finished();
+            if (current.phase() == AiStatus.Phase.DONE && r != null && r.id() == this.jobId && r.outcome() == JobRecord.Outcome.DONE
+                    && current.farming() != null) {
+                this.ai.removeListener(this);
+                AiStatus.Farming f = current.farming();
+                String why = AiFarmWords.shortReason(r.reason(), f);
+                this.say.accept(JelloText.t("ai.cmd.farm.done", "{0}, replanted {1}.", AiFarmWords.harvested(f.harvested()), AiWords.num(f.replanted()))
+                        + (why == null ? "" : " " + why + "."));
+            }
+        }
+
+        @Override
+        public void jobFinished(JobRecord r) {
+            if (r.id() == this.jobId && r.outcome() != JobRecord.Outcome.DONE) {
+                this.ai.removeListener(this); // stopped or stuck: the HUD says so
+            }
+        }
     }
 }

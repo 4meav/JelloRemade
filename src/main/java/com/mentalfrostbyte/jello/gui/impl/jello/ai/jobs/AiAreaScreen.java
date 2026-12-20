@@ -211,7 +211,7 @@ public final class AiAreaScreen extends AiScreen {
             ui.textMiddle(AiLook.ui(), labels[i], x + 54.0F, ry + 26.0F, 16.0F, AiLook.ink());
             for (int a = 0; a < 3; a++) {
                 float fx = x + 144.0F + a * 88.0F;
-                this.numberField(ui, AiKit.part("corner", i * 3 + a), this.fields[i][a], fx, ry + 8.0F);
+                numberField(ui, AiKit.part("corner", i * 3 + a), this.fields[i][a], fx, ry + 8.0F);
             }
 
             String src = i == 0 ? AiWords.t("ai.area.from_look", "From what I look at") : AiWords.t("ai.area.from_atlas", "From the Atlas");
@@ -266,7 +266,8 @@ public final class AiAreaScreen extends AiScreen {
         AiKit.toggleLocked(ui, "containers", right - 46.0F, y + 548.0F + 8.5F, locked);
     }
 
-    private void numberField(Ui6Context ui, Object id, Ui6TextModel model, float x, float y) {
+    /** A corner's X, Y or Z, 78 by 36. */
+    static void numberField(Ui6Context ui, Object id, Ui6TextModel model, float x, float y) {
         Ui6Canvas c = ui.canvas();
         boolean focused = id.equals(ui.input.focus());
         if (AiLook.six()) {

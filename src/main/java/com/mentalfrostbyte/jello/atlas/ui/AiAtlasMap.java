@@ -2,7 +2,9 @@ package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.render.AiFarmMarks;
 import com.mentalfrostbyte.jello.ai.render.AiRoute;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
@@ -12,12 +14,11 @@ import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Jello AI on the Atlas map (boards 16 and 17): the path it plans or walks, solid where it was planned block by block and
  * dotted past the loaded chunks, the edge of those chunks, blocks to break and to place, the goal pin, the player's
- * label, and the Area panel's box.
+ * label, the Area panel's box, and farms: their area and the crops in line.
  */
 final class AiAtlasMap {
     private AiAtlasMap() {
@@ -33,10 +34,14 @@ final class AiAtlasMap {
             area.drawBox(p, map, x, y, w, h);
         }
 
+        boolean farming = farm(p, map, screen, ai);
+
         RouteView preview = ai.previewRoute();
         AiStatus status = ai.status();
         boolean previewing = here(preview, screen);
-        if (previewing) {
+        if (farming) {
+            // a farm goes from crop to crop: its area and its crops are drawn, not each little walk
+        } else if (previewing) {
             route(p, map, preview, true, x, y, w, h);
         } else if (status.active() && here(ai.route(), screen)) {
             route(p, map, ai.route(), false, x, y, w, h);
@@ -47,11 +52,40 @@ final class AiAtlasMap {
             float px = map.sx(mc.player.getX());
             float py = map.sy(mc.player.getZ());
             if (status.active()) {
-                AiAtlas.tag(p, AiAtlas.t("ai.atlas.you_doing", "You · {0}", AiWords.phase(status).toLowerCase(Locale.ROOT)), px, py + 26);
+                AiAtlas.tag(p, AiAtlas.t("ai.atlas.you_doing", "You · {0}", AiWords.lower(AiWords.phase(status))), px, py + 26);
             } else if (previewing) {
                 AiAtlas.tag(p, AiAtlas.t("ai.atlas.you", "You"), px, py - 26);
             }
         }
+    }
+
+    /**
+     * Farms on this map (board f06): the panel's box, else the area of the previewed or running farm with the crops in
+     * line. Returns whether that takes the route's place; on its way to a chest a farm's path is drawn as any other.
+     */
+    private static boolean farm(Paint p, MapPane map, AtlasScreen screen, JelloAi ai) {
+        AiStatus s = ai.status();
+        boolean preview = ai.previewSpec() instanceof JobSpec.Farm && here(ai.previewRoute(), screen);
+        boolean running = s.active() && s.job() instanceof JobSpec.Farm && here(ai.route(), screen);
+        if (AiAtlas.current(screen) instanceof AiFarmView view) {
+            view.drawBox(p, map);
+        } else if (preview) {
+            AiFarmView.outline(p, map, (JobSpec.Farm) ai.previewSpec());
+        } else if (running) {
+            AiFarmView.outline(p, map, (JobSpec.Farm) s.job());
+        }
+
+        if (!preview && !running || !preview && s.farming() != null && s.farming().chest() != null) {
+            return false;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && !(AiAtlas.current(screen) instanceof AiFarmView)) {
+            AiFarmView.crops(p, map, AiFarmMarks.next(preview ? AiStatus.IDLE : s, preview ? ai.previewRoute() : ai.route(),
+                    mc.player.blockPosition(), 8), AiFarmMarks.CORAL);
+        }
+
+        return true;
     }
 
     /** {@link #draw} draws a route on this map: the preview, or the running job's route, in this dimension. */

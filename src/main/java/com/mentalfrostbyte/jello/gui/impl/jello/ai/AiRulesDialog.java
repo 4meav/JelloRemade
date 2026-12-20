@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai;
 
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -11,36 +12,41 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Board 15's two questions, over whatever Jello AI screen asked (or over the world, from a key or a command):
- * "Let Jello AI walk and mine on this server?" in Jello Legit when the rules don't say, and "This server bans bots" in
+ * "Let Jello AI walk and mine on this server?" ("farm" for a Farm job) in Jello Legit when the rules don't say, and "This server bans bots" in
  * Jello mode. The request that asked runs again once answered.
  */
 public final class AiRulesDialog implements AiScreen.AiDialog {
     private static final float W = 500.0F;
 
     private final boolean warn;
+    private final boolean farm;
     private final Runnable retry;
     private boolean dontAsk;
 
-    private AiRulesDialog(boolean warn, Runnable retry) {
+    private AiRulesDialog(boolean warn, boolean farm, Runnable retry) {
         this.warn = warn;
+        this.farm = farm;
         this.retry = retry;
     }
 
-    /** Shows the question {@code ask} calls for over the screen that is open; anything else just runs nothing. */
-    public static void ask(Permission.@Nullable Value ask, Runnable retry) {
-        ask(ask, retry, Minecraft.getInstance().gui.screen());
+    /**
+     * Shows the question {@code ask} calls for over the screen that is open, in the words for {@code job} (null: walking
+     * and mining); anything else just runs nothing.
+     */
+    public static void ask(Permission.@Nullable Value ask, @Nullable JobSpec job, Runnable retry) {
+        ask(ask, job, retry, Minecraft.getInstance().gui.screen());
     }
 
     /**
      * The same over {@code parent}: on it when it is a Jello AI screen (opened if it is not showing), else on a plain
      * holder that goes back to it.
      */
-    static void ask(Permission.@Nullable Value ask, Runnable retry, @Nullable Screen parent) {
+    static void ask(Permission.@Nullable Value ask, @Nullable JobSpec job, Runnable retry, @Nullable Screen parent) {
         if (ask != Permission.Value.ASK && ask != Permission.Value.WARN) {
             return;
         }
 
-        AiRulesDialog dialog = new AiRulesDialog(ask == Permission.Value.WARN, retry);
+        AiRulesDialog dialog = new AiRulesDialog(ask == Permission.Value.WARN, job instanceof JobSpec.Farm, retry);
         Minecraft mc = Minecraft.getInstance();
         if (parent instanceof AiScreen host) {
             host.showDialog(dialog);
@@ -80,9 +86,11 @@ public final class AiRulesDialog implements AiScreen.AiDialog {
 
         float inner = W - 52.0F;
         String title = this.warn ? AiWords.t("ai.rules.warn_title", "{0} bans bots", serverName())
+                : this.farm ? AiWords.t("ai.rules.ask_farm", "Let Jello AI farm on {0}?", host())
                 : AiWords.t("ai.rules.ask_title", "Let Jello AI walk and mine on {0}?", host());
-        String body = this.warn
-                ? AiWords.t("ai.rules.warn_body", "Its rules ban automatic walking and mining. Jello mode doesn’t lock anything, so it’s your call: accounts get banned for this.")
+        String body = this.warn ? this.farm
+                ? AiWords.t("ai.rules.warn_farm", "Its rules ban automatic farming. Jello mode doesn’t lock anything, so it’s your call: accounts get banned for this.")
+                : AiWords.t("ai.rules.warn_body", "Its rules ban automatic walking and mining. Jello mode doesn’t lock anything, so it’s your call: accounts get banned for this.")
                 : AiWords.t("ai.rules.ask_body", "This server’s rules don’t say. If they ban bots, your account can be banned there. Jello cannot check a server’s rules for you. This applies to this server only.");
         float titleW = this.warn ? inner - 34.0F : inner;
         float titleH = AiKit.paraHeight(ui, title, titleW, AiLook.h2(), 30.0F, 3, AiLook.medium());

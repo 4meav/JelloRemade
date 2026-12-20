@@ -61,7 +61,7 @@ final class ScreenItems {
         }
 
         // B5-AI: the hub is Jello AI's now (same key, so pins and recents carry over)
-        PaletteItem hub = screen("open:hub", JelloText.t("spotlight.screen.ai", "Open Jello AI"), JelloText.t("spotlight.screen.ai.detail", "Go to, mine, queue and settings"), "jello ai hub baritone goto mine pathing",
+        PaletteItem hub = screen("open:hub", JelloText.t("spotlight.screen.ai", "Open Jello AI"), JelloText.t("spotlight.screen.ai.about", "Go to, mine, farm, queue and settings"), "jello ai hub baritone goto mine farm pathing",
                 UxIcons.GO, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens::openHub);
         hub.right = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText::hub;
         hub.rightKeycap = true;

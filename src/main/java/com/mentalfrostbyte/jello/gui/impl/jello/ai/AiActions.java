@@ -26,17 +26,24 @@ public final class AiActions {
 
     /** Starts {@code spec}, or queues it when {@code queue}; true when it was accepted. */
     public static boolean run(JobSpec spec, boolean queue) {
-        return handle(() -> queue ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec));
+        return handle(() -> queue ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec), spec);
     }
 
-    /** Runs a request and answers the result: a toast when refused, the rules dialog when the server's rules ask. */
     public static boolean handle(Supplier<StartResult> request) {
+        return handle(request, null);
+    }
+
+    /**
+     * Runs a request and answers the result: a toast when refused, the rules dialog when the server's rules ask (in the
+     * words for {@code job}, when it is known).
+     */
+    public static boolean handle(Supplier<StartResult> request, @Nullable JobSpec job) {
         StartResult result = request.get();
         switch (result.outcome()) {
             case QUEUED -> toast(AiWords.t("ai.toast.queued", "Added to the queue"), null);
             case GUIDING -> toast(AiWords.t("ai.toast.guiding", "Guide only here"),
                     AiWords.t("ai.toast.guiding_body", "This server's rules ban bots: Jello draws the way and you walk."));
-            case NEEDS_ANSWER -> AiRulesDialog.ask(result.ask(), () -> handle(request));
+            case NEEDS_ANSWER -> AiRulesDialog.ask(result.ask(), job, () -> handle(request, job));
             case REFUSED -> toast(AiWords.t("ai.toast.refused", "Jello AI can't do that"), result.reason());
             default -> {
             }

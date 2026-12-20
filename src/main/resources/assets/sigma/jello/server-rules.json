@@ -270,7 +270,6 @@
     "JelloAiWalk",
     "AutoWalk",
     "TreeBot",
-    "AutoFarm",
     "HighwayBuilder",
     "SchematicBuilder"
    ]
@@ -294,6 +293,13 @@
    "name": "Performance",
    "modules": [
     "EntityCulling"
+   ]
+  },
+  "G25": {
+   "name": "Auto farming",
+   "modules": [
+    "JelloAiFarm",
+    "AutoFarm"
    ]
   }
  },
@@ -412,6 +418,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
     }
    },
    "modules": {
@@ -689,6 +699,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
     }
    },
    "modules": {
@@ -2392,6 +2406,10 @@
     "G24": {
      "v": "allowed",
      "why": "Performance only: it skips drawing what walls already hide"
+    },
+    "G25": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
     }
    },
    "modules": {

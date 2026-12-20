@@ -4,8 +4,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What this server's rules let Jello AI do (plan 4.3, board 15). Groups in {@code server-rules.json}: G21 "Bots and
- * auto walking" (name {@code JelloAiWalk}) and G22 "Auto mining" ({@code JelloAiMine}). Singleplayer and LAN allow
- * everything in both modes.
+ * auto walking" (name {@code JelloAiWalk}), G22 "Auto mining" ({@code JelloAiMine}) and G25 "Auto farming" ({@code
+ * JelloAiFarm}). Singleplayer and LAN allow everything in both modes.
  *
  * @param value  see {@link Value}
  * @param server the server's name from the rules file ("Hypixel"), or its host, or null in singleplayer
@@ -20,7 +20,7 @@ public record Permission(Value value, @Nullable String server, @Nullable String 
         WALK,
         /** Mine and area (G22). */
         MINE,
-        /** Farm (b5-ai-ux's "Auto farming" group, name {@code JelloAiFarm}). */
+        /** Farm (G25). */
         FARM
     }
 

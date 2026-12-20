@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.command.impl;
 
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
@@ -25,14 +26,14 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * {@code .ai}: Jello AI in chat (boards 14 and 27). {@code .ai} alone opens the Hub; anything after it goes to Jello AI's
- * own grammar ({@link JelloAi#execute}: goto, mine, area, follow, explore, pause, resume, stop, queue, engine, "then"),
+ * own grammar ({@link JelloAi#execute}: goto, mine, area, farm, follow, explore, pause, resume, stop, queue, engine, "then"),
  * which replies in chat. Suggestions are whole lines from {@link JelloAi#complete}, with a word of help on the hovered
  * one. {@code .b} still reaches Baritone's own console.
  */
 public class AiCommand extends Command {
     public AiCommand() {
-        super("ai", () -> JelloText.t("command.ai.desc", "Jello AI: go somewhere, mine, clear an area, follow"), "jelloai");
-        this.registerSubCommands("goto", "mine", "area", "follow", "explore", "pause", "resume", "stop", "queue", "engine");
+        super("ai", () -> JelloText.t("command.ai.about", "Jello AI: go somewhere, mine, farm, clear an area, follow"), "jelloai");
+        this.registerSubCommands("goto", "mine", "area", "farm", "follow", "explore", "pause", "resume", "stop", "queue", "engine");
     }
 
     @Override
@@ -75,7 +76,13 @@ public class AiCommand extends Command {
             String whole = !head.isEmpty() && completion.startsWith(head) || completion.contains(" ") ? completion : head + completion;
             if (seen.add(whole)) {
                 String last = whole.substring(whole.lastIndexOf(' ') + 1);
-                String help = help(last);
+                String help = farmHelp(whole);
+                if (help != null) { // a whole farm line: what it does (board f08)
+                    line.suggest(prefix + whole, new LiteralMessage(help));
+                    continue;
+                }
+
+                help = help(last);
                 if (help != null) {
                     line.suggest(prefix + whole, new LiteralMessage(last + " · " + help));
                 } else {
@@ -87,12 +94,27 @@ public class AiCommand extends Command {
         return line.buildFuture();
     }
 
+    /** What a suggested farm line does ("farm here 32"), or null. */
+    static @Nullable String farmHelp(String line) {
+        String farm = line.substring(line.lastIndexOf(" then ") < 0 ? 0 : line.lastIndexOf(" then ") + 6).toLowerCase(Locale.ROOT);
+        return switch (farm) {
+            case "farm" -> AiWords.t("ai.cmd.help.farm", "all crops, {0} blocks around you", AiGrammar.FARM_RADIUS);
+            case "farm here 32" -> AiWords.t("ai.cmd.help.farm_here", "around you, {0} blocks each way", 32);
+            case "farm wheat carrots" -> AiWords.t("ai.cmd.help.farm_crops", "only these crops");
+            case "farm keep" -> AiWords.t("ai.cmd.help.farm_keep", "keep farming as crops grow");
+            default -> farm.startsWith("farm box ") ? AiWords.t("ai.cmd.help.farm_box", "a box, by two corners (X Z)") : null;
+        };
+    }
+
     /** A word of help for the grammar's own words; null for the rest (names, numbers). */
     static @Nullable String help(String word) {
         return switch (word.toLowerCase(Locale.ROOT)) {
             case "goto" -> AiWords.t("ai.cmd.help.goto", "a place, “x z”, “x y z” or “here”");
             case "mine" -> AiWords.t("ai.cmd.help.mine", "blocks, how many, and nearest · branch · strip · tunnel");
             case "area" -> AiWords.t("ai.cmd.help.area", "two corners, or “sel” for the Atlas box");
+            case "keep" -> AiWords.t("ai.cmd.help.farm_keep", "keep farming as crops grow");
+            case "bonemeal" -> AiWords.t("ai.cmd.help.farm_bone_meal", "uses bone meal on young crops");
+            case "nochest" -> AiWords.t("ai.cmd.help.farm_no_chest", "stops when your inventory is full");
             case "follow" -> AiWords.t("ai.cmd.help.follow", "a player, or “mob zombie”");
             case "explore" -> AiWords.t("ai.cmd.help.explore", "a direction, or nothing for outward");
             case "queue" -> AiWords.t("ai.cmd.help.queue", "list · next · clear");

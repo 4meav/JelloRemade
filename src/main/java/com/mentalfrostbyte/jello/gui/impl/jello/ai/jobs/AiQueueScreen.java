@@ -361,7 +361,7 @@ public final class AiQueueScreen extends AiScreen {
         boolean ran = AiKit.button(ui, AiKit.part("again", r.id()), x + 888.0F - 12.0F - aw, y + 15.0F, Btn.GHOST, again, AiIcon.RETRY,
                 true, true);
         if (ran) {
-            AiActions.handle(() -> ai.runAgain(r.id()));
+            AiActions.handle(() -> ai.runAgain(r.id()), r.spec());
         } else if (st.clicked()) {
             BlockPos at = !r.route().isEmpty() ? r.route().getLast() : goal(r.spec());
             if (at != null) {

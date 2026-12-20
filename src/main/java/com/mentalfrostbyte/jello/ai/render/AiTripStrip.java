@@ -160,6 +160,10 @@ public final class AiTripStrip {
 
         JelloAi ai = JelloAi.get();
         RouteView view = ai.route();
+        if (atFarm(ai.status())) {
+            return null;
+        }
+
         BlockPos goal = view.goal() != null ? view.goal() : view.path().isEmpty() ? null : view.path().getLast();
         if (goal == null) {
             return null;
@@ -190,7 +194,7 @@ public final class AiTripStrip {
         JelloAi ai = JelloAi.get();
         AiStatus s = ai.status();
         RouteView view = ai.route();
-        if (view.path().size() >= 2) {
+        if (view.path().size() >= 2 && !atFarm(s)) {
             walk(c, view, player, ai.legit(), centre, top + TIMELINE);
         }
 
@@ -432,11 +436,17 @@ public final class AiTripStrip {
         return lineStrong[i] ? HudLook.strong() : HudLook.text();
     }
 
+    /** A farm working its rows: each step to the next crop is no trip. Its walk to a chest is one. */
+    private static boolean atFarm(AiStatus s) {
+        return s.job() instanceof JobSpec.Farm && !AiFarmMarks.toChest(s);
+    }
+
     /** "Village 412 m · arrive in 2:05 · Walking"; rebuilt only when a figure in it changes. */
     private static void walkLine(AiStatus s, RouteView view, LocalPlayer player) {
         double left = walkLeft(s, view, player);
         double eta = s.etaTicks() >= 0 ? s.etaTicks() : view.etaTicks();
         long key = s.jobId() * 31L + s.phase().ordinal();
+        key = key * 31L + (s.farming() == null ? 0 : AiWords.phase(s).hashCode());
         key = key * 31L + Math.round(left);
         key = key * 31L + Math.round(eta / 20.0);
         if (key == lineKey) {
@@ -447,7 +457,7 @@ public final class AiTripStrip {
         JobSpec job = s.job();
         String place = job == null ? "" : place(job);
         String phase = AiWords.phase(s);
-        if (view.path().size() < 2 && !(job instanceof JobSpec.GoTo)) {
+        if (view.path().size() < 2 && !(job instanceof JobSpec.GoTo) || atFarm(s)) {
             // a job without a route: what it is and what it is doing
             set(new String[]{place, " · " + phase}, new boolean[]{true, false});
             return;
