@@ -28,6 +28,9 @@ import static com.mentalfrostbyte.jello.atlas.ui.AiAtlas.t;
  * the world, Esc closes the panel (and the preview).
  */
 final class AiGoToView extends View {
+    /** The right-click menu's least width. */
+    private static final float MENU_W = 176;
+
     private record Item(String icon, String label, @Nullable String key, boolean primary, boolean divider, Runnable run) {
     }
 
@@ -299,6 +302,24 @@ final class AiGoToView extends View {
         return t("ai.atlas.you", "You");
     }
 
+    /** As wide as its widest row and its head need, {@link #MENU_W} at least, and no wider than the map. */
+    private static float menuWidth(Paint p, List<Item> items, String head, float pw) {
+        float w = Math.max(MENU_W, 12 + p.textWidth(head, 10.5F, Paint.Weight.LIGHT) + 12);
+        for (Item item : items) {
+            float row = 35 + p.textWidth(item.label(), 12.5F, item.primary() ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT);
+            row += item.key() != null ? 14 + p.textWidth(item.key(), 10, Paint.Weight.LIGHT) + 13 : 14;
+            w = Math.max(w, row);
+        }
+
+        return Math.min((float) Math.ceil(w), pw - 16);
+    }
+
+    /** Where the menu starts along one side of the map: from the pin on, or {@code back} before it where that doesn't fit. */
+    static float beside(float at, float size, float from, float room, float back) {
+        float start = at + size + 8 < from + room ? at : at - size - back;
+        return Math.max(from + 8, Math.min(start, from + room - size - 8));
+    }
+
     private void drawMenu(Paint p, float px, float py, float pw, float ph) {
         BlockPos pos = this.pin;
         if (pos == null) {
@@ -334,14 +355,17 @@ final class AiGoToView extends View {
         items.add(new Item("copy", t("ai.atlas.copy", "Copy coordinates"), null, false, false,
                 this.leaving(() -> this.screen.copyCoords(pos))));
 
-        float w = 176;
+        RouteView r = JelloAi.get().previewRoute();
+        Minecraft mc = Minecraft.getInstance();
+        double straight = mc.player == null ? -1 : Math.hypot(pos.getX() - mc.player.getX(), pos.getZ() - mc.player.getZ());
+        String head = AiAtlas.join(t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.coord(pos.getX()), AiWords.coord(pos.getZ())),
+                AiWords.distance(r.state() == RouteView.State.READY ? r.distance() : straight));
+        float w = menuWidth(p, items, head, pw);
         float row = 24;
         float h = 25 + items.size() * row + 9 + 5;
         // beside the pin, toward the side with room
-        float x = this.menuX + w + 8 < px + pw ? this.menuX : this.menuX - w - 14;
-        float y = this.menuY + h + 8 < py + ph ? this.menuY : this.menuY - h - 22;
-        x = Math.max(px + 8, Math.min(x, px + pw - w - 8));
-        y = Math.max(py + 8, Math.min(y, py + ph - h - 8));
+        float x = beside(this.menuX, w, px, pw, 14);
+        float y = beside(this.menuY, h, py, ph, 22);
         float t = this.screen.anim.value(this.menuKey, 0, 1, Spring.SNAPPY);
         // a click beside the menu closes it; a right-click there moves the pin
         this.screen.hits.block("ai-menu-scrim", px, py, pw, ph).click(() -> this.menu = false)
@@ -352,11 +376,6 @@ final class AiGoToView extends View {
         this.screen.hits.block("ai-menu-card", x, y, w, h);
         p.shadow(x, y, w, h, 10, Style.Elevation.POPOVER);
         p.round(x, y, w, h, 10, Style.card(0.97F));
-        RouteView r = JelloAi.get().previewRoute();
-        Minecraft mc = Minecraft.getInstance();
-        double straight = mc.player == null ? -1 : Math.hypot(pos.getX() - mc.player.getX(), pos.getZ() - mc.player.getZ());
-        String head = AiAtlas.join(t("ai.atlas.spot_label", "X {0} · Z {1}", AiWords.coord(pos.getX()), AiWords.coord(pos.getZ())),
-                AiWords.distance(r.state() == RouteView.State.READY ? r.distance() : straight));
         p.mid(head, x + 12, y + 13, 10.5F, Style.ink3(), Paint.Weight.LIGHT);
         float at = y + 25;
         for (Item item : items) {
