@@ -236,6 +236,38 @@ class GrammarTest {
     }
 
     @Test
+    void farmWordsComeInAnyOrder() {
+        JobSpec.Farm a = assertInstanceOf(JobSpec.Farm.class, this.job("farm wheat here 32 keep"));
+        assertEquals(65, a.sizeX());
+        assertEquals(List.of(JobSpec.Crop.WHEAT), a.crops());
+        assertTrue(a.keep());
+        assertEquals(a, this.job("farm keep farming wheat 32"));
+        assertTrue(assertInstanceOf(JobSpec.Farm.class, this.job("farm all crops here")).crops().isEmpty());
+        assertEquals(List.of(JobSpec.Crop.CARROTS, JobSpec.Crop.POTATOES, JobSpec.Crop.NETHER_WART, JobSpec.Crop.SWEET_BERRIES),
+                assertInstanceOf(JobSpec.Farm.class, this.job("farm carrots, potatoes, nether wart and sweet berries")).crops());
+
+        JobSpec.Farm box = assertInstanceOf(JobSpec.Farm.class, this.job("farm cane box 5 10 32 26 bone meal"));
+        assertEquals(28, box.sizeX());
+        assertEquals(17, box.sizeZ());
+        assertTrue(box.corner1().getY() <= 70 && box.corner2().getY() >= 70, "the player's floor");
+        assertTrue(box.boneMeal());
+        assertEquals(new BlockPos(0, 64, 0), assertInstanceOf(JobSpec.Farm.class, this.job("farm keep box 0 64 0 8 66 4")).corner1());
+
+        assertFalse(this.error("farm 5 10 32 26").isEmpty(), "four numbers need the word box");
+        assertFalse(this.error("farm nether").isEmpty());
+        assertEquals(2, this.grammar.parse("farm then goto Home").size());
+    }
+
+    @Test
+    void farmOffersWholeLines() {
+        assertEquals(List.of("farm", "farm here 32", "farm wheat carrots", "farm box 92 92 108 108", "farm keep"), this.grammar.complete("farm"));
+        List<String> next = this.grammar.complete("farm wheat ");
+        assertTrue(next.contains("farm wheat carrots") && next.contains("farm wheat keep") && next.contains("farm wheat then"));
+        assertFalse(next.contains("farm wheat wheat"));
+        assertEquals(List.of("farm wheat potatoes"), this.grammar.complete("farm wheat pot"));
+    }
+
+    @Test
     void thenActionsAndErrors() {
         List<AiGrammar.Piece> pieces = this.grammar.parse("mine iron 64 then goto Home");
         assertEquals(2, pieces.size());

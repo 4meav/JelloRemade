@@ -520,6 +520,7 @@ public final class AiSettingsScreen extends AiScreen {
                 {".ai goto Village", AiWords.t("ai.cmd.goto", "a place, “x z”, “x y z” or “here”")},
                 {".ai mine diamond 32 branch", AiWords.t("ai.cmd.mine", "blocks, how many, and nearest · branch · strip · tunnel")},
                 {".ai area 100 60 -200 112 49 -188", AiWords.t("ai.cmd.area", "two corners, or “sel” for the Atlas box")},
+                {".ai farm wheat carrots keep", AiWords.t("ai.cmd.farm_line", "crops, “here 32” or “box x z x z”, and keep")},
                 {".ai follow KaitoDev", AiWords.t("ai.cmd.follow", "a player, or “mob zombie”")},
                 {".ai explore north", AiWords.t("ai.cmd.explore", "a direction, or nothing for outward")},
                 {".ai pause   .ai resume   .ai stop", ""},
@@ -533,7 +534,7 @@ public final class AiSettingsScreen extends AiScreen {
                 ui.textMiddle(AiLook.ui(), cmd[1], cx, cy + 28.0F, 13.0F, AiLook.muted());
             }
 
-            cy += 50.0F;
+            cy += 46.0F;
         }
 
         float bw = ui.textMiddle(AiLook.medium(), ".b", cx, cy + 16.0F, 13.0F, AiLook.ink());
@@ -1155,12 +1156,14 @@ public final class AiSettingsScreen extends AiScreen {
 
         // your answers
         float ay = top + (inWorld ? 182.0F : 100.0F) + 28.0F;
+        this.legitFarms(ui, x + 600.0F, ay, inWorld, online, host);
+        float aw = 560.0F;
         AiKit.sect(ui, AiWords.t("ai.srv.answers", "Your answers"), x, ay);
         TreeSet<String> hosts = new TreeSet<>(s.serverAnswers().keySet());
         hosts.addAll(s.rulesAcknowledged().keySet());
         float ry = ay + 25.0F;
         if (hosts.isEmpty()) {
-            AiKit.divH(ui, x, ry, w);
+            AiKit.divH(ui, x, ry, aw);
             ui.textMiddle(AiLook.ui(), AiWords.t("ai.srv.no_answers", "None yet. Jello asks on a server whose rules don’t say."),
                     x, ry + 24.0F, 14.0F, AiLook.muted());
             ry += 48.0F;
@@ -1169,16 +1172,18 @@ public final class AiSettingsScreen extends AiScreen {
         int shown = 0;
         for (String h : hosts) {
             if (shown == 6) {
-                AiKit.divH(ui, x, ry, w);
+                AiKit.divH(ui, x, ry, aw);
                 ui.textMiddle(AiLook.ui(), AiWords.t("ai.srv.more", "and {0} more", hosts.size() - shown), x, ry + 24.0F, 14.0F, AiLook.muted());
                 ry += 48.0F;
                 break;
             }
 
-            AiKit.divH(ui, x, ry, w);
-            ui.textMiddle(AiLook.ui(), h, x, ry + 24.0F, 15.0F, AiLook.ink());
-            ui.textMiddle(AiLook.ui(), answerWords(s, h), x + 300.0F, ry + 24.0F, 14.0F, AiLook.muted());
-            if (link(ui, AiKit.part("forget", h), AiWords.t("ai.srv.forget", "Forget"), x + w - 10.0F, ry + 24.0F)) {
+            AiKit.divH(ui, x, ry, aw);
+            String forget = AiWords.t("ai.srv.forget", "Forget");
+            float room = aw - 30.0F - ui.textWidth(AiLook.ui(), forget, 14.0F);
+            ui.textMiddle(AiLook.ui(), c.fit(AiLook.ui(), h, 15.0F, room), x, ry + 16.0F, 15.0F, AiLook.ink());
+            ui.textMiddle(AiLook.ui(), c.fit(AiLook.ui(), answerWords(s, h), 13.0F, room), x, ry + 34.0F, 13.0F, AiLook.muted());
+            if (link(ui, AiKit.part("forget", h), forget, x + aw - 10.0F, ry + 24.0F)) {
                 s.forgetServerAnswer(h);
                 s.forgetRulesAcknowledged(h);
             }
@@ -1190,6 +1195,29 @@ public final class AiSettingsScreen extends AiScreen {
         AiIcon.SHIELD.draw(c, x + 2.0F, ry + 16.0F, 16.0F, AiLook.muted());
         ui.textMiddle(AiLook.ui(), AiWords.t("ai.srv.note", "Singleplayer and LAN have no rules; Jello AI always works there."),
                 x + 26.0F, ry + 24.0F, 13.0F, AiLook.muted());
+    }
+
+    /** Board f07: how Jello Legit farms, and whether it does where the player is. */
+    private void legitFarms(Ui6Context ui, float x, float y, boolean inWorld, boolean online, @Nullable String host) {
+        float w = 560.0F;
+        AiKit.sect(ui, "Jello Legit", x, y);
+        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace. Where the rules ban auto farming, it stays off.");
+        float bh = AiKit.paraHeight(ui, body, w - 44.0F, 14.0F, 20.0F, 4, AiLook.ui());
+        AiKit.tile(ui, x, y + 26.0F, w, 62.0F + bh + (inWorld ? 38.0F : 0.0F));
+        AiIcon.EYE.draw(ui.canvas(), x + 22.0F, y + 42.0F, 22.0F, AiLook.accent());
+        ui.textMiddle(AiLook.medium(), AiWords.t("ai.srv.legit_farm_title", "Farms like you would"), x + 54.0F, y + 53.0F, 17.0F, AiLook.ink());
+        AiKit.para(ui, body, x + 22.0F, y + 74.0F, w - 44.0F, 14.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4, AiLook.ui());
+        if (!inWorld) {
+            return;
+        }
+
+        ServerRules.Verdict verdict = online ? ServerLocks.aiVerdict("JelloAiFarm") : null;
+        Boolean answer = host != null ? JelloAi.get().settings().serverAnswers().get(host) : null;
+        boolean farms = !online || verdict != null && verdict.kind() == ServerRules.Kind.ALLOWED || (verdict == null || !verdict.locks()) && Boolean.TRUE.equals(answer);
+        boolean asks = !farms && (verdict == null || !verdict.locks()) && answer == null;
+        String where = online ? ui.canvas().fit(AiLook.ui(), host, 12.0F, 320.0F) : AiWords.t("ai.srv.single", "Singleplayer");
+        String chip = where + " · " + (farms ? AiWords.t("ai.srv.farms", "farms") : asks ? AiWords.t("ai.srv.farm_asks", "asks first") : AiWords.t("ai.srv.farm_off", "off"));
+        AiKit.chip(ui, chip, farms ? Chip.OK : Chip.WA, true, x + 22.0F, y + 82.0F + bh, 24.0F, 12.0F);
     }
 
     /** One activity on the card: its name, a chip for what the rules say, and what that means here. */

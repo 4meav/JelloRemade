@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The {@code .ai} chat grammar (boards 14 and 27): {@code goto, mine, tunnel, area, follow, explore, pause, resume, stop,
+ * The {@code .ai} chat grammar (boards 14, 27 and f08): {@code goto, mine, tunnel, area, farm, follow, explore, pause, resume, stop,
  * queue, engine}, and {@code then} to queue what follows. {@link #parse} turns a line into pieces without touching the
  * game; {@link #complete} gives whole-line suggestions. The world comes in through {@link World}, so this is testable.
  */
@@ -27,6 +27,8 @@ public final class AiGrammar {
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
+    /** Words that change nothing: "farm all crops here", "farm wheat and carrots", "keep farming". */
+    private static final List<String> FILLERS = List.of("here", "around", "me", "all", "crops", "and", "farming", "my", "the");
     /** "Around me" when no size is given. */
     public static final int FARM_RADIUS = 20;
     static final List<String> PATTERNS = List.of("branch", "strip", "nearest", "tunnel");
@@ -402,56 +404,65 @@ public final class AiGrammar {
     // ---- farm ----
 
     /**
-     * {@code farm [radius | x y z x y z | sel] [crops…] [keep] [bonemeal] [nochest]}: around the player
-     * ({@value #FARM_RADIUS} blocks when no size is given), two corners, or the Atlas box. Crops: every one when none
-     * is named. {@code keep} keeps farming; {@code bonemeal} uses bone meal; {@code nochest} stops when the bag is full
-     * instead of filling the nearest chest in the farm.
+     * {@code farm}, then in any order: where ({@code here}, how many blocks each way, {@code box x z x z}, two corners as
+     * x y z x y z, or {@code sel} for the Atlas box; around the player and {@value #FARM_RADIUS} blocks when none is
+     * given), crops (every one when none is named), {@code keep} to keep farming, {@code bonemeal} to use bone meal and
+     * {@code nochest} to stop when the bag is full instead of filling the nearest chest in the farm.
      */
     private Piece farm(List<String> args) {
         BlockPos feet = this.world.feet();
-        int at = 0;
         BlockPos a = null;
         BlockPos b = null;
-        int radius = FARM_RADIUS;
-        if (args.size() >= 6 && args.subList(0, 6).stream().allMatch(AiGrammar::isCoord)) {
-            a = new BlockPos(coord(args.get(0), feet.getX()), coord(args.get(1), feet.getY()), coord(args.get(2), feet.getZ()));
-            b = new BlockPos(coord(args.get(3), feet.getX()), coord(args.get(4), feet.getY()), coord(args.get(5), feet.getZ()));
-            at = 6;
-        } else if (!args.isEmpty() && args.getFirst().equalsIgnoreCase("sel")) {
-            JobSpec.Area box = this.world.selection();
-            if (box == null) {
-                return new Error(JelloText.t("ai.cmd.area.noSel", "Mark a box in the Atlas or the Area screen first"));
-            }
-            a = box.corner1();
-            b = box.corner2();
-            at = 1;
-        } else if (!args.isEmpty() && args.getFirst().matches("\\d+")) {
-            radius = Math.max(1, Math.min(Integer.parseInt(args.getFirst()), 64));
-            at = 1;
-        }
+        int radius = -1;
         List<JobSpec.Crop> crops = new ArrayList<>();
         boolean keep = false;
         boolean boneMeal = false;
         boolean store = true;
-        for (String word : args.subList(at, args.size())) {
-            String w = word.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < args.size(); i++) {
+            String w = args.get(i).toLowerCase(Locale.ROOT).replaceFirst(",$", "");
+            String after = i + 1 < args.size() ? args.get(i + 1).toLowerCase(Locale.ROOT).replaceFirst(",$", "") : "";
             JobSpec.Crop crop = crop(w);
             if (crop != null) {
                 if (!crops.contains(crop)) {
                     crops.add(crop);
                 }
+            } else if (coords(args, i, 6)) {
+                a = new BlockPos(coord(args.get(i), feet.getX()), coord(args.get(i + 1), feet.getY()), coord(args.get(i + 2), feet.getZ()));
+                b = new BlockPos(coord(args.get(i + 3), feet.getX()), coord(args.get(i + 4), feet.getY()), coord(args.get(i + 5), feet.getZ()));
+                i += 5;
+            } else if (w.equals("box") && coords(args, i + 1, 6)) {
+                continue; // "box" before full corners: read on the next turn
+            } else if (w.equals("box") && coords(args, i + 1, 4)) {
+                // X and Z alone: the player's floor, one block higher than "around me" so it can be told from it
+                a = new BlockPos(coord(args.get(i + 1), feet.getX()), feet.getY() - JobSpec.Farm.AROUND_HEIGHT, coord(args.get(i + 2), feet.getZ()));
+                b = new BlockPos(coord(args.get(i + 3), feet.getX()), feet.getY() + JobSpec.Farm.AROUND_HEIGHT + 1, coord(args.get(i + 4), feet.getZ()));
+                i += 4;
+            } else if (w.equals("sel")) {
+                JobSpec.Area box = this.world.selection();
+                if (box == null) {
+                    return new Error(JelloText.t("ai.cmd.area.noSel", "Mark a box in the Atlas or the Area screen first"));
+                }
+                a = box.corner1();
+                b = box.corner2();
+            } else if (w.matches("\\d{1,6}") && radius < 0) {
+                radius = Math.max(1, Math.min(Integer.parseInt(w), 64));
             } else if (w.equals("keep")) {
                 keep = true;
             } else if (w.equals("once")) {
                 keep = false;
-            } else if (w.equals("bonemeal") || w.equals("bone_meal")) {
+            } else if (w.equals("bonemeal") || w.equals("bone_meal") || w.equals("bone") && after.equals("meal")) {
                 boneMeal = true;
+                i += w.equals("bone") ? 1 : 0;
             } else if (w.equals("nochest")) {
                 store = false;
-            } else {
-                return new Error(JelloText.t("ai.cmd.farm.form",
-                        "Say it as: farm [radius or two corners] [wheat carrots …] [keep] [bonemeal]"));
+            } else if (!FILLERS.contains(w) && !(w.equals("nether") && crop(after) == JobSpec.Crop.NETHER_WART)
+                    && !(w.equals("sweet") && crop(after) == JobSpec.Crop.SWEET_BERRIES)) {
+                return new Error(JelloText.t("ai.cmd.farm.say",
+                        "Say it as: farm [here 32, or box x z x z] [wheat carrots …] [keep] [bonemeal]"));
             }
+        }
+        if (radius < 0) {
+            radius = FARM_RADIUS;
         }
         String what = crops.isEmpty() ? null : String.join(", ", crops.stream().map(AiGrammar::cropWord).toList());
         if (a == null) {
@@ -461,6 +472,11 @@ public final class AiGrammar {
         JobSpec.Farm draft = new JobSpec.Farm(a, b, List.copyOf(crops), store, null, boneMeal, keep, "");
         String label = what != null ? what : draft.sizeX() + "×" + draft.sizeZ();
         return new Job(new JobSpec.Farm(a, b, List.copyOf(crops), store, null, boneMeal, keep, label));
+    }
+
+    /** Whether {@code n} coordinates stand at {@code from}. */
+    private static boolean coords(List<String> args, int from, int n) {
+        return args.size() >= from + n && args.subList(from, from + n).stream().allMatch(AiGrammar::isCoord);
     }
 
     /** The crop a word names ("wheat", "carrot", "wart", "cane", "berries"), or null. */
@@ -598,6 +614,11 @@ public final class AiGrammar {
             return out;
         }
         String lower = word.toLowerCase(Locale.ROOT);
+        if (done.isEmpty() && lower.equals("farm")) { // the lines it can go on to, before a space is typed
+            out.add(before + head + word);
+            this.complete(partial + " ").stream().limit(4).forEach(out::add);
+            return out;
+        }
         for (String option : this.next(done)) {
             if (option.toLowerCase(Locale.ROOT).startsWith(lower)) {
                 out.add(before + head + option);
@@ -668,10 +689,15 @@ public final class AiGrammar {
             }
             case "farm" -> {
                 if (n == 1) {
-                    out.addAll(List.of(String.valueOf(FARM_RADIUS), "sel"));
+                    // whole lines to pick from (board f08), then the words one by one
+                    BlockPos feet = this.world.feet();
+                    out.addAll(List.of("here 32", "wheat carrots", "box " + (feet.getX() - 8) + " " + (feet.getZ() - 8) + " " + (feet.getX() + 8)
+                            + " " + (feet.getZ() + 8), "keep", "sel"));
                 }
-                out.addAll(FARM_WORDS);
-                out.add("then");
+                FARM_WORDS.stream().filter(w -> !out.contains(w) && done.stream().noneMatch(w::equalsIgnoreCase)).forEach(out::add);
+                if (n > 1) {
+                    out.add("then");
+                }
             }
             case "follow" -> {
                 if (n == 1) {
