@@ -1432,6 +1432,30 @@ public final class TerrainStore implements ChunkSource {
         return n;
     }
 
+    /** Told which chunks of one region (32×32 chunks) are explored: 16 words, chunk {@code x + z * 32} of the region. */
+    public interface RegionVisitor {
+        void region(int regionX, int regionZ, long[] explored);
+    }
+
+    /** The explored chunks of a dimension, region by region, as they are now. From memory; any thread. */
+    public void explored(String dimension, RegionVisitor visitor) {
+        Map<Long, Region> map = this.regions.get(dimension);
+        if (map == null) {
+            return;
+        }
+        for (Region r : map.values()) {
+            long[] bits = new long[16];
+            long any = 0;
+            for (int w = 0; w < 16; w++) {
+                bits[w] = r.presence.get(w);
+                any |= bits[w];
+            }
+            if (any != 0) {
+                visitor.region(r.rx, r.rz, bits);
+            }
+        }
+    }
+
     /** Explored area over all dimensions, in km². */
     public double exploredKm2() {
         int chunks = 0;

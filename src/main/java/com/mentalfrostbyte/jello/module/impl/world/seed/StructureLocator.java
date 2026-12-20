@@ -35,6 +35,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -123,6 +124,14 @@ public final class StructureLocator {
         return CompletableFuture.supplyAsync(() -> new Search(dimension, wanted, from).run(count), SeedWorld.EXECUTOR);
     }
 
+    /**
+     * Every start of {@code wanted} in the chunks {@code fromX..toX}, {@code fromZ..toZ} (inclusive), in no order. Computes on
+     * the calling thread: not the game's.
+     */
+    public static List<Found> inArea(SeedWorld.Dimension dimension, List<Holder<Structure>> wanted, int fromX, int fromZ, int toX, int toZ) {
+        return new Search(dimension, wanted, BlockPos.ZERO).area(fromX, fromZ, toX, toZ);
+    }
+
     private static final class Search {
         private final SeedWorld.Dimension dimension;
         private final Set<Holder<Structure>> wanted;
@@ -158,6 +167,31 @@ public final class StructureLocator {
                 this.searchSpread(spread, count, found);
             }
             return found.stream().limit(count).toList();
+        }
+
+        List<Found> area(int fromX, int fromZ, int toX, int toZ) {
+            List<Found> found = new ArrayList<>();
+            for (Map.Entry<StructurePlacement, List<StructureSet>> entry : this.placements.entrySet()) {
+                if (entry.getKey() instanceof ConcentricRingsStructurePlacement rings) {
+                    List<ChunkPos> positions = this.dimension.structureState().getRingPositionsFor(rings);
+                    for (ChunkPos chunk : positions == null ? List.<ChunkPos>of() : positions) {
+                        if (chunk.x() >= fromX && chunk.x() <= toX && chunk.z() >= fromZ && chunk.z() <= toZ) {
+                            this.check(rings, entry.getValue(), chunk, found);
+                        }
+                    }
+                } else if (entry.getKey() instanceof RandomSpreadStructurePlacement spread) {
+                    int spacing = spread.spacing();
+                    for (int x = Math.floorDiv(fromX, spacing) * spacing; x <= toX; x += spacing) {
+                        for (int z = Math.floorDiv(fromZ, spacing) * spacing; z <= toZ; z += spacing) {
+                            ChunkPos chunk = spread.getPotentialStructureChunk(this.dimension.seed(), x, z);
+                            if (chunk.x() >= fromX && chunk.x() <= toX && chunk.z() >= fromZ && chunk.z() <= toZ) {
+                                this.check(spread, entry.getValue(), chunk, found);
+                            }
+                        }
+                    }
+                }
+            }
+            return found;
         }
 
         private void searchRings(ConcentricRingsStructurePlacement rings, List<StructureSet> sets, int count, TreeSet<Found> found) {
@@ -207,7 +241,7 @@ public final class StructureLocator {
         }
 
         /** Whether one of the wanted structures starts at {@code chunk}; adds it to {@code found}. */
-        private boolean check(StructurePlacement placement, List<StructureSet> sets, ChunkPos chunk, Set<Found> found) {
+        private boolean check(StructurePlacement placement, List<StructureSet> sets, ChunkPos chunk, Collection<Found> found) {
             if (!placement.isStructureChunk(this.dimension.structureState(), chunk.x(), chunk.z())) {
                 return false;
             }
