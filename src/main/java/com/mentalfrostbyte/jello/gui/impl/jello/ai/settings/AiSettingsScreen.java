@@ -105,7 +105,7 @@ public final class AiSettingsScreen extends AiScreen {
     /** Words each page holds, for the search field. */
     private static final String[] WORDS = {
             "engine auto jello ai baritone prefer installed farm schematics elytra console",
-            "movement break place blocks parkour jumps drop doors gates trapdoors swim sprint turning human quick",
+            "movement break place blocks parkour jumps drop doors gates trapdoors swim boat sprint turning human quick",
             "safety low health eat hunger lava seal hostile mobs go around fight back pause move damage tool containers",
             "mining rules full stash junk fortune silk torches when done",
             "look path waymarks ribbon world beam break place preview card toasts chat trip strip compass",
@@ -412,6 +412,14 @@ public final class AiSettingsScreen extends AiScreen {
                 AiWords.t("ai.set.swim_sub2", "When it’s quicker than going round"), s.swim());
         if (v != s.swim()) {
             s.setSwim(v);
+        }
+
+        v = toggleRow(ui, "boats", x, ry += 58.0F, w, AiWords.t("ai.set.boats", "Use a boat"), !s.swim()
+                ? AiWords.t("ai.set.boats_swim", "Only with Swim on") : JelloAi.get().legit()
+                ? AiWords.t("ai.set.boats_legit", "Over wide water, with a boat in your hotbar")
+                : AiWords.t("ai.set.boats_sub", "Over wide water, when you carry one"), s.useBoats());
+        if (v != s.useBoats()) {
+            s.setUseBoats(v);
         }
 
         v = toggleRow(ui, "sprint", x, ry += 58.0F, w, AiWords.t("ai.set.sprint", "Sprint"),

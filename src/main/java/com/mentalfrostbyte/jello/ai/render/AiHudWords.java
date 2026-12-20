@@ -105,8 +105,8 @@ public final class AiHudWords {
             case SAFETY_STOP -> t("ai.phase.paused", "Paused");
             case GUIDING -> t("ai.card.guide", "Guide");
             default -> {
-                String mob = mobNote(s);
-                yield mob != null ? mob : AiWords.phase(s);
+                String note = engineNote(s);
+                yield note != null ? note : AiWords.phase(s);
             }
         };
         String title = switch (s.phase()) {
@@ -130,11 +130,11 @@ public final class AiHudWords {
     }
 
     /**
-     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob"), or null. The card shows
-     * it instead of "Mining" or "Walking". The engine's other messages (how long a plan took, a farm's steps) aren't why a
+     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob") or it sits in a boat
+     * ("Crossing by boat"), or null. The card shows it instead of "Mining" or "Walking". The engine's other messages (how long a plan took, a farm's steps) aren't why a
      * job waits, or the card has its own words for them.
      */
-    static @Nullable String mobNote(AiStatus s) {
+    static @Nullable String engineNote(AiStatus s) {
         String said = s.message();
         if (said == null || s.phase() != AiStatus.Phase.RUNNING && s.phase() != AiStatus.Phase.PLANNING) {
             return null;
@@ -143,7 +143,7 @@ public final class AiHudWords {
         // the engine's own texts; a mob's name stands at the line break
         for (String text : new String[]{t("ai.fight.fighting", "Fighting: {0}", "\n"), t("ai.safety.away", "Getting away: {0}", "\n"),
                 t("ai.trip.aroundMob", "Going around a mob"), t("ai.safety.lowHealthAway", "Low health: getting away first"),
-                t("ai.safety.flee", "Creeper: walking away")}) {
+                t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat")}) {
             int name = text.indexOf('\n');
             if (name < 0 ? said.equals(text) : said.startsWith(text.substring(0, name)) && said.endsWith(text.substring(name + 1))) {
                 return said;
@@ -290,7 +290,7 @@ public final class AiHudWords {
                 return t("ai.card.guide_sub", "You walk; Jello AI redraws the line as you go");
             }
             case PLANNING -> {
-                return s.message() != null && mobNote(s) == null ? s.message() : t("ai.card.planning", "Planning the route");
+                return s.message() != null && engineNote(s) == null ? s.message() : t("ai.card.planning", "Planning the route");
             }
             default -> {
             }

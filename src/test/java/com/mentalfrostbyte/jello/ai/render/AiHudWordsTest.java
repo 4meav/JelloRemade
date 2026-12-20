@@ -106,6 +106,12 @@ class AiHudWordsTest {
     }
 
     @Test
+    void aCrossingByBoatTakesTheStatusWordsPlace() {
+        assertEquals("Crossing by boat", AiHudWords.card(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Crossing by boat"), RouteView.NONE, false,
+                Permission.ALLOWED, NOW).status());
+    }
+
+    @Test
     void otherMessagesAndAPausedJobKeepTheStatusWord() {
         for (String said : List.of("Planned 412 m in 0.3 s", "Waiting for crops to grow", "Dropping junk", "Eating")) {
             assertEquals("Mining", AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
