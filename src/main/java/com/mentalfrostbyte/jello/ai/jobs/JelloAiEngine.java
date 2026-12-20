@@ -28,6 +28,7 @@ import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.McProbe;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
+import com.mentalfrostbyte.jello.ai.farm.FarmScan;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
@@ -1305,6 +1306,12 @@ public final class JelloAiEngine implements JelloAi {
                 AreaPattern pattern = new AreaPattern(c1, c2, this.feet(), a.staircase(), a.order() == JobSpec.AreaOrder.COLUMNS);
                 this.previewRoute = RouteBuild.view(RouteView.State.READY, this.dimension(), this.feet(), List.of(), 0, null,
                         null, null, List.of(), pattern, List.of(), List.of(), null, 0, null, null);
+            } else if (spec instanceof JobSpec.Farm f) {
+                // No route: a farm walks to whichever ripe crop is nearest. The nearest ones are marked.
+                LocalPlayer player = Minecraft.getInstance().player;
+                this.previewRoute = new RouteView(RouteView.State.READY, this.dimension(), List.of(), List.of(), 0,
+                        player == null ? List.of() : FarmScan.ripe(f, player.blockPosition(), FarmJob.MARKS), List.of(), null, List.of(),
+                        List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null);
             } else if (spec instanceof JobSpec.Fly f) {
                 // The autopilot draws the flight; Jello AI the walk to a high take-off spot, when there is one.
                 ElytraFlight flight = ElytraFlight.get();
@@ -1565,13 +1572,12 @@ public final class JelloAiEngine implements JelloAi {
         boolean jelloOnly = this.settings.engine() == AiSettings.Engine.JELLO_AI;
         EngineCard.Doer now = switch (capability) {
             case GOTO, MINE, AREA, CONSOLE -> chosen ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
-            case FARM -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY;
+            case FARM -> EngineCard.Doer.JELLO_AI; // a Farm job is always Jello AI's (create)
             case BUILD -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.PRINTER;
             case ELYTRA -> baritone && !jelloOnly ? EngineCard.Doer.BARITONE : EngineCard.Doer.JELLO_AI;
         };
         EngineCard.Doer without = switch (capability) {
-            case GOTO, MINE, AREA, CONSOLE, ELYTRA -> EngineCard.Doer.JELLO_AI;
-            case FARM -> EngineCard.Doer.NOBODY;
+            case GOTO, MINE, AREA, FARM, CONSOLE, ELYTRA -> EngineCard.Doer.JELLO_AI;
             case BUILD -> EngineCard.Doer.PRINTER;
         };
         return new EngineCard.Assignment(now, without);

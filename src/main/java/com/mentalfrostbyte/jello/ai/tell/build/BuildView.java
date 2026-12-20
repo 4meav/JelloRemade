@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.tell.build;
 import com.mentalfrostbyte.jello.ai.tell.TellFailure;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,8 @@ public final class BuildView {
     public int typed;
     public ModuleEngine.@Nullable Check check;
     public long checkAt = NEVER;
+    /** What was wrong with each try's script, first try first: the check's problems, else the tests that failed. */
+    public final List<Integer> tries = new ArrayList<>();
     /** The first check's time: the blocks' setting knobs land then. */
     public long firstCheckAt = NEVER;
     public ModuleEngine.@Nullable TestRun test;
@@ -99,10 +102,12 @@ public final class BuildView {
                     if (v.firstCheckAt == NEVER) {
                         v.firstCheckAt = at;
                     }
+                    v.wrong(c.attempt(), c.check().problems().size());
                 }
                 case BuildRun.Event.Tested t -> {
                     v.test = t.run();
                     v.testAt = at;
+                    v.wrong(v.attempt, t.run().outcomes().size() - t.run().passed());
                 }
                 case BuildRun.Event.Spent s -> {
                     v.spent += s.dollars();
@@ -119,6 +124,20 @@ public final class BuildView {
         }
         v.typed = StepPacer.typed(events, shown, now);
         return v;
+    }
+
+    private void wrong(int attempt, int count) {
+        while (this.tries.size() < attempt) {
+            this.tries.add(0);
+        }
+        if (attempt > 0) {
+            this.tries.set(attempt - 1, count);
+        }
+    }
+
+    /** True once it ended without a module. */
+    public boolean failed() {
+        return this.outcome != null && this.outcome != BuildRun.Outcome.READY;
     }
 
     public BuildRun.Status status(BuildRun.Step step) {

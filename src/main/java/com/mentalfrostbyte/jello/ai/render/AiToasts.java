@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
@@ -54,6 +55,7 @@ public final class AiToasts implements SigmaHudElement {
     private static final int TEXT_W = W - TEXT_X - PAD_RIGHT;
     private static final int LINE = 21;
     private static final int BUTTON_H = 34;
+    private static final int BUTTON_GAP = 6;
     private static final HudUx.Font TITLE = HudUx.LIGHT20;
     private static final HudUx.Font BODY = HudUx.LIGHT14;
     private static final HudUx.Font KEY = new HudUx.Font(15, true);
@@ -200,10 +202,50 @@ public final class AiToasts implements SigmaHudElement {
     static int height(Toast t) {
         int h = PAD_TOP + HudUx.height(TITLE) + 3 + wrap(t.body).size() * LINE;
         if (!t.buttons.isEmpty()) {
-            h += 12 + BUTTON_H;
+            h += 12 + rows(widths(t), TEXT_W) * (BUTTON_H + BUTTON_GAP) - BUTTON_GAP;
         }
 
         return Math.max(h + PAD_TOP, ICON + PAD_TOP * 2);
+    }
+
+    /** Each button's width without its side padding. */
+    private static float[] widths(Toast t) {
+        float[] out = new float[t.buttons.size()];
+        for (int i = 0; i < out.length; i++) {
+            Button b = t.buttons.get(i);
+            out[i] = (b.key().isEmpty() ? 0.0F : HudUx.advance(KEY, b.key()) + 8.0F) + HudUx.advance(BUTTON, b.label());
+        }
+
+        return out;
+    }
+
+    /** The side padding that puts every button on one row: 16 as on the boards, down to 10 for long words. */
+    static float padding(float[] widths, float room) {
+        float all = BUTTON_GAP * (widths.length - 1);
+        for (float w : widths) {
+            all += w;
+        }
+
+        float pad = (room - all) / (2.0F * widths.length);
+        return pad >= 16.0F || pad < 10.0F ? 16.0F : pad;
+    }
+
+    /** How many rows the buttons take: one, or more when even tight padding leaves no room. */
+    static int rows(float[] widths, float room) {
+        float pad = padding(widths, room);
+        int rows = 1;
+        float at = 0.0F;
+        for (float w : widths) {
+            float bw = w + pad * 2.0F;
+            if (at > 0.0F && at + bw > room + 0.5F) {
+                rows++;
+                at = 0.0F;
+            }
+
+            at += bw + BUTTON_GAP;
+        }
+
+        return rows;
     }
 
     private static void draw(Ui6Canvas c, Toast t, float x, float y, float alpha, float[] tf) {
@@ -251,9 +293,17 @@ public final class AiToasts implements SigmaHudElement {
         if (!t.buttons.isEmpty()) {
             float bx = tx;
             float by = ty + 12;
-            for (Button b : t.buttons) {
+            float[] widths = widths(t);
+            float pad = padding(widths, TEXT_W);
+            for (int i = 0; i < widths.length; i++) {
+                Button b = t.buttons.get(i);
                 float kw = b.key().isEmpty() ? 0.0F : HudUx.advance(KEY, b.key()) + 8.0F;
-                float bw = 32.0F + kw + HudUx.advance(BUTTON, b.label());
+                float bw = widths[i] + pad * 2.0F;
+                if (bx > tx && bx + bw > tx + TEXT_W + 0.5F) {
+                    bx = tx;
+                    by += BUTTON_H + BUTTON_GAP;
+                }
+
                 boolean hover = mouseX >= 0 && contains(tf, bx, by, bw, BUTTON_H);
                 int fill = b.primary() ? AiHudCard.ACCENT : HudLook.alpha(0xFFFFFF, hover ? 0.16F : 0.09F);
                 if (b.primary() && hover) {
@@ -261,7 +311,7 @@ public final class AiToasts implements SigmaHudElement {
                 }
 
                 c.rect(bx, by, bw, BUTTON_H, fill);
-                float lx = bx + 16.0F;
+                float lx = bx + pad;
                 float ly = by + (BUTTON_H - 18.0F) / 2.0F;
                 if (!b.key().isEmpty()) {
                     HudUx.text(KEY, lx, ly, b.key(), HudLook.alpha(0xFFFFFF, 0.7F));
@@ -270,7 +320,7 @@ public final class AiToasts implements SigmaHudElement {
 
                 HudUx.text(BUTTON, lx, ly, b.label(), 0xFFFFFFFF);
                 t.hits.add(new float[]{tf[2] + bx * tf[0], tf[3] + by * tf[1], bw * tf[0], BUTTON_H * tf[1]});
-                bx += bw + 6.0F;
+                bx += bw + BUTTON_GAP;
             }
         }
 
@@ -285,6 +335,12 @@ public final class AiToasts implements SigmaHudElement {
 
     /** The body cut into lines that fit, at most three. */
     static List<String> wrap(String text) {
+        List<String> lines = wrap(BODY, text, TEXT_W);
+        return lines.size() > 3 ? lines.subList(0, 3) : lines;
+    }
+
+    /** {@code text} cut into as many lines as it needs at {@code width}. */
+    static List<String> wrap(HudUx.Font font, String text, float width) {
         List<String> lines = new ArrayList<>();
         if (text == null || text.isEmpty()) {
             return lines;
@@ -293,7 +349,7 @@ public final class AiToasts implements SigmaHudElement {
         StringBuilder line = new StringBuilder();
         for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
             String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
-            if (!line.isEmpty() && HudUx.advance(BODY, next) > TEXT_W) {
+            if (!line.isEmpty() && HudUx.advance(font, next) > width) {
                 lines.add(line.toString());
                 line = new StringBuilder(word);
             } else {
@@ -305,7 +361,7 @@ public final class AiToasts implements SigmaHudElement {
             lines.add(line.toString());
         }
 
-        return lines.size() > 3 ? lines.subList(0, 3) : lines;
+        return lines;
     }
 
     // ------------------------------------------------------------------------------------------------ queue
@@ -363,7 +419,9 @@ public final class AiToasts implements SigmaHudElement {
             case GLFW.GLFW_KEY_R -> "R";
             case GLFW.GLFW_KEY_H -> "H";
             case GLFW.GLFW_KEY_G -> "G";
-            case GLFW.GLFW_KEY_B -> "B";
+            case GLFW.GLFW_KEY_C -> "C";
+            case GLFW.GLFW_KEY_L -> "L";
+            case GLFW.GLFW_KEY_K -> "K";
             case GLFW.GLFW_KEY_X -> "X";
             default -> null;
         };
@@ -490,7 +548,7 @@ public final class AiToasts implements SigmaHudElement {
         String id = "done:" + r.id();
         if (AiWords.isMining(spec)) {
             List<Button> buttons = List.of(
-                    new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()))),
+                    new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()), spec)),
                     new Button("", t("ai.toast.open", "Open Jello AI"), false, AiScreens::openHub));
             String item = r.mining() != null && r.mining().target() != null ? r.mining().target() : AiWords.jobIcon(spec);
             show(new Toast(id, AiHudWords.doneTitle(r), AiHudWords.doneBody(r), buttons, AiHudCard.GREEN, Art.ITEM, item, null,
@@ -502,6 +560,23 @@ public final class AiToasts implements SigmaHudElement {
                 : spec instanceof JobSpec.Stash ? AiIcon.BOX : AiIcon.PIN;
         show(new Toast(id, AiHudWords.doneTitle(r), AiHudWords.doneBody(r), List.of(), 0, Art.ICON, null, icon, false, r.id(), null,
                 false));
+    }
+
+    /** A finished farm (board f05): what it cut and planted back, with the harvest's biggest crop. */
+    static void farmed(JobRecord r, AiStatus.@Nullable Farming f) {
+        if (r.outcome() != JobRecord.Outcome.DONE) {
+            return;
+        }
+
+        List<Button> buttons = List.of(
+                new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()), r.spec())),
+                new Button("", t("ai.toast.open", "Open Jello AI"), false, AiScreens::openHub));
+        net.minecraft.core.BlockPos chest = AiFarmWords.storedIn(r.id());
+        List<java.util.Map.Entry<JobSpec.Crop, Integer>> most = f == null ? List.of() : AiFarmWords.most(f.byCrop());
+        show(new Toast("done:" + r.id(), f == null ? AiHudWords.doneTitle(r) : AiFarmWords.harvested(f.harvested()),
+                f == null ? AiHudWords.doneBody(r) : AiHudWords.farmBody(r, f, chest == null ? null : AiFarmWords.theChest(chest)), buttons,
+                AiHudCard.GREEN, Art.ITEM, most.isEmpty() ? AiWords.jobIcon(r.spec()) : AiFarmWords.item(most.getFirst().getKey()), null,
+                false, r.id(), null, true));
     }
 
     // ---- flights (Jello AI's Fly jobs: Go to's Fly there, Spotlight, the Preview bar, the queue) ------------------
@@ -538,7 +613,9 @@ public final class AiToasts implements SigmaHudElement {
 
     /** Jello AI answered by itself (keep farming's Skip them after 30 s stuck): what it chose, and why. */
     static void autoAnswered(long jobId, AiChoice choice, String why) {
-        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), why, List.of(), AiHudCard.ORANGE,
+        // a sentence, as the other toasts' bodies; Chinese and Japanese text stays as it is
+        String body = why.isEmpty() || why.endsWith(".") || why.charAt(why.length() - 1) >= 0x3000 ? why : why + ".";
+        show(new Toast("auto:" + jobId + ":" + System.nanoTime(), AiHudWords.autoTitle(choice), body, List.of(), AiHudCard.ORANGE,
                 Art.ICON, null, AiIcon.TURN_RIGHT, false, jobId, null, false));
     }
 

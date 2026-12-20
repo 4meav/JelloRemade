@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.hub.AiHubScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiAreaScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiFarmScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.settings.AiSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
@@ -60,9 +61,14 @@ public final class AiScreens {
         Minecraft.getInstance().gui.setScreen(new AiAreaScreen(parent, queue));
     }
 
+    /** Farm setup (board f02). */
+    public static void farm(@Nullable Screen parent, boolean queue) {
+        Minecraft.getInstance().gui.setScreen(new AiFarmScreen(parent, queue));
+    }
+
     /**
      * Opens the screen that sets up {@code spec}, filled in from it (Tell Jello's Edit): Go to when its spot is a saved
-     * place, Mine setup, Area. {@code queue}: its main button queues. Returns false, and opens nothing, for the kinds
+     * place, Mine setup, Area, Farm setup. {@code queue}: its main button queues. Returns false, and opens nothing, for the kinds
      * with no screen in beta 5 yet (follow, explore, nearest block, stash) and for a spot that is no saved place.
      */
     public static boolean edit(@Nullable Screen parent, JobSpec spec, boolean queue) {
@@ -73,6 +79,7 @@ public final class AiScreens {
             }
             case JobSpec.Mine m -> new AiMineScreen(parent, queue).fill(m);
             case JobSpec.Area a -> new AiAreaScreen(parent, queue).fill(a);
+            case JobSpec.Farm f -> new AiFarmScreen(parent, queue).fill(f);
             default -> null;
         };
         if (screen == null) {
@@ -90,7 +97,7 @@ public final class AiScreens {
      */
     public static void askRules(@Nullable Screen parent, StartResult result, Runnable retry) {
         if (result.outcome() == StartResult.Outcome.NEEDS_ANSWER) {
-            AiRulesDialog.ask(result.ask(), retry, parent);
+            AiRulesDialog.ask(result.ask(), null, retry, parent);
         }
     }
 

@@ -4,6 +4,8 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.ai.farm.FarmScan;
 import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiPlaces;
@@ -19,21 +21,23 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Jello AI in the Spotlight (board 18). Typed phrases get a "Jello AI" group of jobs to start ("mine 32 diamonds", "go
- * home", "follow Kaito", "stop"); the index gets Jello AI's screens and a few of its switches.
+ * home", "farm wheat", "follow Kaito", "stop"); the index gets Jello AI's screens and a few of its switches.
  */
 public final class AiSpotlight {
     private static final Pattern MINE = Pattern.compile("^(?:mine|dig|get)\\s+(?:(\\d{1,4})\\s+)?([a-z ]+?)$");
     // longest first: "go to village" is "village", not "to village"
     private static final Pattern GO = Pattern.compile("^(?:go to|goto|go|walk to|take me to)\\s+(.+)$");
     private static final Pattern FOLLOW = Pattern.compile("^follow\\s+(\\S+)$");
-    /** "farm", "auto farm", "farm wheat carrots", "harvest here" (b5-ai-engine, CR-B5-AI-FARM). */
-    private static final Pattern FARM = Pattern.compile("^(?:auto ?)?(?:farm|harvest)(?:ing)?(?:\\s+(.+))?$");
+    private static final Pattern FARM = Pattern.compile("^(keep )?(?:auto ?)?(?:farm|harvest)(?:ing)?(?:\\s+(.+))?$");
+    /** Words of a farm phrase that change nothing. */
+    private static final List<String> FILLERS = List.of("here", "around", "me", "all", "crops", "and", "my", "the", "farm", "farming");
     private static final int ACCENT = 0xFF3D99F6;
 
     private AiSpotlight() {
@@ -50,7 +54,7 @@ public final class AiSpotlight {
             return out;
         }
 
-        if (q.equals("stop") && ai.status().active()) {
+        if ((q.equals("stop") || q.equals("stop farming") && ai.status().job() instanceof JobSpec.Farm) && ai.status().active()) {
             out.add(row("stop", t("ai.spot.stop", "Stop Jello AI"), AiWords.jobTitle(ai.status().job(), ai.route()), UxIcons.STOP, null, ai::stop));
         } else if ((q.equals("pause") || q.equals("resume")) && ai.status().active()) {
             out.add(row("pause", ai.isPaused() ? t("ai.spot.resume", "Resume Jello AI") : t("ai.spot.pause", "Pause Jello AI"),
@@ -80,9 +84,9 @@ public final class AiSpotlight {
             }
         }
 
-        Matcher farm = FARM.matcher(q);
-        if (farm.matches()) {
-            farm(out, farm.group(1));
+        Farming farm = farming(q);
+        if (farm != null) {
+            farm(out, farm);
         }
 
         Matcher follow = FOLLOW.matcher(q);
@@ -123,34 +127,75 @@ public final class AiSpotlight {
         return go.matches() ? go.group(1).replaceFirst("^the ", "") : null;
     }
 
-    /**
-     * "Farm wheat around you" (once round) and "Keep farming wheat around you", {@link AiGrammar#FARM_RADIUS} blocks
-     * around the player; crops named after the word, every crop when none. Other words: no rows.
-     */
-    private static void farm(List<PaletteItem> out, @Nullable String rest) {
+    /** The crops a farm phrase names, and whether it goes on. */
+    record Farming(List<JobSpec.Crop> crops, boolean keep) {
+    }
+
+    /** "farm", "auto farm", "farm carrots and potatoes", "keep farming wheat", "harvest here"; null for anything else. */
+    static @Nullable Farming farming(String q) {
+        Matcher m = FARM.matcher(q);
+        if (!m.matches()) {
+            return null;
+        }
+
         List<JobSpec.Crop> crops = new ArrayList<>();
-        if (rest != null) {
-            for (String word : rest.split(" ")) {
-                JobSpec.Crop crop = AiGrammar.crop(word);
-                if (crop != null) {
-                    if (!crops.contains(crop)) {
-                        crops.add(crop);
-                    }
-                } else if (!List.of("here", "around", "me", "crops", "my", "the", "farm").contains(word)) {
-                    return;
+        boolean keep = m.group(1) != null;
+        String[] words = m.group(2) == null ? new String[0] : m.group(2).split("[ ,]+");
+        for (int i = 0; i < words.length; i++) {
+            JobSpec.Crop crop = AiGrammar.crop(words[i]);
+            if (crop != null) {
+                if (!crops.contains(crop)) {
+                    crops.add(crop);
                 }
+            } else if (words[i].equals("keep")) {
+                keep = true;
+            } else if (!FILLERS.contains(words[i]) && !(i + 1 < words.length && (words[i].equals("nether") || words[i].equals("sweet"))
+                    && AiGrammar.crop(words[i + 1]) != null)) {
+                return null;
             }
         }
+
+        return new Farming(List.copyOf(crops), keep);
+    }
+
+    /**
+     * Board f08: "Farm wheat · around you · 20 blocks · 28 ripe" (Tab opens Farm setup on it), "Farm wheat, keep farming",
+     * and every crop there is when some were named.
+     */
+    private static void farm(List<PaletteItem> out, Farming asked) {
         BlockPos feet = Minecraft.getInstance().player.blockPosition();
-        String what = crops.isEmpty() ? t("ai.cmd.farm.around", "around you")
-                : String.join(", ", crops.stream().map(AiGrammar::cropWord).toList());
-        JobSpec.Farm once = JobSpec.Farm.around(feet, AiGrammar.FARM_RADIUS, List.copyOf(crops), true, null, false, false, what);
-        JobSpec.Farm keep = JobSpec.Farm.around(feet, AiGrammar.FARM_RADIUS, List.copyOf(crops), true, null, false, true, what);
-        out.add(row("farm", t("ai.spot.farm", "Farm {0}", what),
-                t("ai.spot.farm_sub", "{0} blocks around you · once round", AiGrammar.FARM_RADIUS), UxIcons.PLAY,
-                t("ai.spot.enter", "Enter"), () -> AiActions.run(once, false)));
-        out.add(row("farm_keep", t("ai.spot.farm_keep", "Keep farming {0}", what),
-                t("ai.spot.farm_keep_sub", "Waits for crops to grow back"), UxIcons.PLAY, null, () -> AiActions.run(keep, false)));
+        FarmScan scan = FarmScan.around(feet, AiGrammar.FARM_RADIUS);
+        String what = AiFarmWords.crops(asked.crops());
+        String item = asked.crops().isEmpty() ? "minecraft:wheat" : AiFarmWords.item(asked.crops().getFirst());
+        JobSpec.Farm once = around(feet, asked.crops(), false);
+        JobSpec.Farm keep = around(feet, asked.crops(), true);
+        int ripe = 0;
+        for (Map.Entry<JobSpec.Crop, FarmScan.Counts> e : scan.counts().entrySet()) {
+            ripe += once.farms(e.getKey()) ? e.getValue().ripe() : 0;
+        }
+
+        String here = t("ai.spot.farm_around", "around you · {0} blocks · {1} ripe", AiGrammar.FARM_RADIUS, AiWords.num(ripe));
+        PaletteItem first = farmRow("farm", t("ai.spot.farm", "Farm {0}", what), here, item, once);
+        PaletteItem second = farmRow("farm_keep", t("ai.spot.farm_on", "Farm {0}, keep farming", what),
+                t("ai.spot.farm_on_sub", "goes round again as it grows"), item, keep);
+        out.add(asked.keep() ? second : first);
+        out.getLast().right = () -> t("ai.spot.enter_tab", "Enter · Tab to set up");
+        out.add(asked.keep() ? first : second);
+        if (!asked.crops().isEmpty()) {
+            out.add(farmRow("farm_all", t("ai.spot.farm_all", "Farm all crops here"), t("ai.spot.farm_all_sub", "{0} ripe within {1} blocks",
+                    AiWords.num(scan.ripe()), AiGrammar.FARM_RADIUS), "minecraft:wheat_seeds", around(feet, List.of(), asked.keep())));
+        }
+    }
+
+    private static JobSpec.Farm around(BlockPos feet, List<JobSpec.Crop> crops, boolean keep) {
+        return JobSpec.Farm.around(feet, AiGrammar.FARM_RADIUS, crops, true, null, false, keep, AiFarmWords.crops(crops));
+    }
+
+    private static PaletteItem farmRow(String key, String title, String sub, String item, JobSpec.Farm farm) {
+        PaletteItem row = row(key, title, sub, UxIcons.PLAY, null, () -> AiActions.run(farm, false));
+        row.art = new PaletteItem.Art.Item(item);
+        row.tab = () -> AiScreens.edit(null, farm, false);
+        return row;
     }
 
     /** "Mine 32 diamonds", "Go to the nearest diamond ore", "Mine diamonds until I stop". */
@@ -229,22 +274,25 @@ public final class AiSpotlight {
     }
 
     /**
-     * Board 18's sections under a mine phrase: the hub and Mine setup, then the Torches switch, taken from the index
-     * so pins and recents work as everywhere else. Empty for any other phrase.
+     * The sections under a mine phrase (board 18): the hub and Mine setup, then the Torches switch; and under a farm phrase
+     * (board f08): Farm setup and the hub, then the server rules on farming. Taken from the index so pins and recents
+     * work as everywhere else. Empty for any other phrase.
      */
     public static List<Section> related(String typed, List<PaletteItem> all) {
         String q = typed.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
         Matcher mine = MINE.matcher(q);
-        if (!JelloAi.get().available() || !mine.matches() || ore(mine.group(2)) == null) {
+        boolean farm = farming(q) != null;
+        if (!JelloAi.get().available() || q.length() < 3 || !farm && (!mine.matches() || ore(mine.group(2)) == null)) {
             return List.of();
         }
 
         List<Section> out = new ArrayList<>();
-        List<PaletteItem> screens = pick(all, "action:open:hub", "action:ai:mine"); // PaletteIndex.screen's keys
+        // PaletteIndex.screen's keys
+        List<PaletteItem> screens = farm ? pick(all, "action:ai:farm", "action:open:hub") : pick(all, "action:open:hub", "action:ai:mine");
         if (!screens.isEmpty()) {
             out.add(new Section(PaletteItem.Kind.SCREEN, screens));
         }
-        List<PaletteItem> settings = pick(all, "action:ai-set:torches");
+        List<PaletteItem> settings = pick(all, farm ? "action:ai-set:farm_rules" : "action:ai-set:torches");
         if (!settings.isEmpty()) {
             out.add(new Section(PaletteItem.Kind.SETTING, settings));
         }
@@ -269,6 +317,10 @@ public final class AiSpotlight {
                 "jello ai walk travel path", parent -> AiScreens.goTo(parent, false)));
         items.add(screen("area", t("ai.spot.area", "Clear an area"), t("ai.spot.area_sub", "Dig out a box, layer by layer"), UxIcons.MAP,
                 "jello ai area excavate quarry", parent -> AiScreens.area(parent, false)));
+        PaletteItem farm = screen("farm", t("ai.spot.farm_setup", "Farm setup"), t("ai.spot.farm_setup_sub", "Area, crops and options"), UxIcons.PLAY,
+                "jello ai farm auto harvest crops wheat", parent -> AiScreens.farm(parent, false));
+        farm.art = new PaletteItem.Art.Item("minecraft:wheat");
+        items.add(farm);
         items.add(screen("queue", t("ai.spot.queue", "Jello AI queue"), t("ai.spot.queue_sub", "Jobs waiting and done"), UxIcons.LIST,
                 "jello ai jobs history", AiScreens::queue));
         items.add(screen("settings", t("ai.spot.settings", "Jello AI settings"), t("ai.spot.settings_sub", "Engine, safety, mining rules, keys"),
@@ -279,6 +331,7 @@ public final class AiSpotlight {
                 () -> ai.settings().mineRules().torches(), on -> ai.settings().setMineRules(torches(ai.settings().mineRules(), on))));
         items.add(toggle("path", t("ai.spot.path", "Show the path"), t("ai.spot.path_sub", "In the world while a job runs"),
                 () -> ai.settings().showPath(), on -> ai.settings().setShowPath(on)));
+        items.add(farmRules(ai));
     }
 
     private static PaletteItem screen(String key, String title, String subtitle, UxIcons icon, String alt,
@@ -297,6 +350,36 @@ public final class AiSpotlight {
         item.tab = () -> set.accept(!get.getAsBoolean());
         item.run = host -> item.tab.run();
         return item;
+    }
+
+    /** "Server rules › Auto farming · Allowed in singleplayer": opens that page of Jello AI's settings. */
+    private static PaletteItem farmRules(JelloAi ai) {
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "action:ai-set:farm_rules", t("ai.srv.farm", "Auto farming"),
+                farmRule(ai.available() && Minecraft.getInstance().player != null ? ai.permission(Permission.Activity.FARM) : null), UxIcons.LOCK);
+        item.path = new String[]{t("ai.set.rules", "Server rules")};
+        item.alt = "jello ai server rules auto farming";
+        item.run = host -> {
+            host.closeQuietly();
+            AiScreens.settings(Minecraft.getInstance().gui.screen(), 7);
+        };
+        return item;
+    }
+
+    /** What the rules where the player is say about farming, in a few words. */
+    static String farmRule(@Nullable Permission p) {
+        if (p == null) {
+            return t("ai.spot.rules_none", "What each server’s rules say");
+        }
+
+        if (p.server() == null || p.server().isEmpty()) {
+            return t("ai.spot.rules_single", "Allowed in singleplayer");
+        }
+
+        return switch (p.value()) {
+            case ALLOWED -> t("ai.spot.rules_allowed", "Allowed on {0}", p.server());
+            case ASK -> t("ai.spot.rules_ask", "{0} doesn’t say", p.server());
+            case GUIDE_ONLY, OFF, WARN, AGAINST_RULES -> t("ai.spot.rules_banned", "Banned on {0}", p.server());
+        };
     }
 
     private static MineRules torches(MineRules r, boolean on) {

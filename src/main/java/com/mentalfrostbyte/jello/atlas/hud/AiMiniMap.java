@@ -1,7 +1,10 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.render.AiFarmMarks;
 import com.mentalfrostbyte.jello.ai.render.AiRoute;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
@@ -34,11 +37,32 @@ final class AiMiniMap {
 
     /** Jello AI has a route to show here: its preview, or the running job's route, in this dimension. */
     static boolean draws() {
-        return route() != null;
+        return route() != null || farm() != null;
+    }
+
+    /** The farm to outline: the running job's or its preview's, in this dimension. */
+    private static JobSpec.@Nullable Farm farm() {
+        Minecraft mc = Minecraft.getInstance();
+        JelloAi ai = JelloAi.get();
+        if (mc.level == null || !ai.available()) {
+            return null;
+        }
+
+        if (ai.previewSpec() instanceof JobSpec.Farm farm && ai.previewRoute().state() == RouteView.State.READY) {
+            return farm;
+        }
+
+        RouteView r = ai.route();
+        return ai.status().active() && ai.status().job() instanceof JobSpec.Farm farm
+                && (r.dimension() == null || r.dimension().equals(mc.level.dimension())) ? farm : null;
     }
 
     /** Jello AI's goal while it {@link #draws}; else {@code pathing}, the pathing service's. */
     static @Nullable Vec3 goal(@Nullable Vec3 pathing) {
+        if (farm() != null && (JelloAi.get().status().farming() == null || JelloAi.get().status().farming().chest() == null)) {
+            return null; // a farm goes from crop to crop: only its walk to a chest has a place to point at
+        }
+
         RouteView r = route();
         if (r == null) {
             return pathing;
@@ -77,7 +101,20 @@ final class AiMiniMap {
     static void draw(HudPainter p, DoubleBinaryOperator sx, DoubleBinaryOperator sy) {
         RouteView r = route();
         Minecraft mc = Minecraft.getInstance();
-        if (r == null || mc.player == null) {
+        if (mc.player == null) {
+            return;
+        }
+
+        JobSpec.Farm farm = farm();
+        if (farm != null) {
+            area(p, farm, sx, sy);
+        }
+
+        if (r == null) {
+            if (farm != null) {
+                crops(p, mc, sx, sy);
+            }
+
             return;
         }
 
@@ -111,7 +148,11 @@ final class AiMiniMap {
             beads(p, m, Ui6Color.withAlpha(accent, 0.85F));
         }
 
-        if (path.size() > 1) {
+        if (farm != null) {
+            crops(p, mc, sx, sy);
+        }
+
+        if (path.size() > 1 && farm == null) {
             AiRoute route = AiRoute.of(r);
             for (AiRoute.Move move : route.moves) {
                 if (!move.kind().work() || move.end() <= index) {
@@ -157,6 +198,45 @@ final class AiMiniMap {
                 p.disc(x, y, 5.5F, HudStyle.surface(0.95F));
                 p.disc(x, y, 4.0F, AiRoute.color(AiRoute.Kind.BREAK));
             }
+        }
+    }
+
+    /** Board f03: the farm's area, the accent at 22% in a white and accent edge. */
+    private static void area(HudPainter p, JobSpec.Farm farm, DoubleBinaryOperator sx, DoubleBinaryOperator sy) {
+        double x0 = Math.min(farm.corner1().getX(), farm.corner2().getX());
+        double z0 = Math.min(farm.corner1().getZ(), farm.corner2().getZ());
+        double x1 = Math.max(farm.corner1().getX(), farm.corner2().getX()) + 1.0;
+        double z1 = Math.max(farm.corner1().getZ(), farm.corner2().getZ()) + 1.0;
+        double[][] corners = {{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}};
+        float[] box = new float[8];
+        for (int i = 0; i < 4; i++) {
+            box[i * 2] = (float) sx.applyAsDouble(corners[i][0], corners[i][1]);
+            box[i * 2 + 1] = (float) sy.applyAsDouble(corners[i][0], corners[i][1]);
+        }
+
+        p.polygon(box, 4, Ui6Color.withAlpha(HudStyle.accent(), 0.22F));
+        p.stroke(box, 4, 3.4F, HudStyle.surface(), true);
+        p.stroke(box, 4, 1.6F, HudStyle.accent(), true);
+    }
+
+    /** The crops a farm cuts next, in coral; the first one, the one it cuts now, has a white edge. */
+    private static void crops(HudPainter p, Minecraft mc, DoubleBinaryOperator sx, DoubleBinaryOperator sy) {
+        JelloAi ai = JelloAi.get();
+        boolean preview = ai.previewSpec() instanceof JobSpec.Farm;
+        List<BlockPos> next = AiFarmMarks.next(preview ? AiStatus.IDLE : ai.status(), preview ? ai.previewRoute() : ai.route(),
+                mc.player.blockPosition(), 8);
+        if (!preview && ai.status().farming() != null && ai.status().farming().chest() != null) {
+            return;
+        }
+
+        for (int i = next.size() - 1; i >= 0; i--) {
+            float x = (float) sx.applyAsDouble(next.get(i).getX() + 0.5, next.get(i).getZ() + 0.5);
+            float y = (float) sy.applyAsDouble(next.get(i).getX() + 0.5, next.get(i).getZ() + 0.5);
+            if (i == 0) {
+                p.disc(x, y, 3.2F, HudStyle.surface());
+            }
+
+            p.disc(x, y, i == 0 ? 2.3F : 1.5F, AiFarmMarks.CORAL);
         }
     }
 

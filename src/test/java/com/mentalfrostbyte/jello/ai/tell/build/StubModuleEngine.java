@@ -96,17 +96,19 @@ public final class StubModuleEngine implements ModuleEngine {
     public Check check(String source) {
         Parsed parsed = parse(source);
         if (!parsed.problems.isEmpty()) {
-            return new Check(parsed.problems, null, -1, null);
+            return new Check(parsed.problems, null, null);
         }
         String blocked = this.blockedAction;
         if (blocked != null) {
             for (int i = 0; i < parsed.blocks.size(); i++) {
                 if (blocked.equals(parsed.blockIds.get(i))) {
-                    return new Check(List.of(), "This server’s rules turn off flying", i, parsed.summary());
+                    return new Check(List.of(), new Blocked("MCC Island", "MCC Island's rules ban flying",
+                            "MCC Island's rules ban flying. Modules you build can't fly for you here.",
+                            "It can run where flying is allowed.", List.of(i)), parsed.summary());
                 }
             }
         }
-        return new Check(List.of(), null, -1, parsed.summary());
+        return new Check(List.of(), null, parsed.summary());
     }
 
     @Override

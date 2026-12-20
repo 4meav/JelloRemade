@@ -389,7 +389,7 @@ public final class JelloAiBackend implements PathingBackend {
 
     /**
      * Without Baritone, its farm runs as Jello AI's (CR-B5-AI-FARM): keep farming every crop around the player,
-     * {@code range} blocks each way (the command's 16 when 0 or less, at most 64), the harvest into the farm's chest when
+     * {@code range} blocks each way (the command's 20 when 0 or less, at most 64), the harvest into the farm's chest when
      * the bag is full.
      */
     @Override

@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -29,6 +30,8 @@ import java.util.List;
 public final class AiTerrainMap implements AutoCloseable {
     private static final double MIN_ZOOM = 0.12;
     private static final double MAX_ZOOM = 8.0;
+    /** How tall the bands are that follow the rounded corners, in pixels. */
+    private static final float CORNER_STEP = 2.0F;
 
     /** A pin: {@code label} in a white tag over it when it is selected or {@code labelled}. */
     public record Pin(BlockPos pos, int color, String label, @Nullable String sub, boolean selected, boolean labelled) {
@@ -110,6 +113,17 @@ public final class AiTerrainMap implements AutoCloseable {
         double midZ = (minZ + maxZ) / 2.0;
         this.cx = midX - (fx + fw / 2.0F - this.x - this.w / 2.0F) / this.zoom;
         this.cz = midZ - (fy + fh / 2.0F - this.y - this.h / 2.0F) / this.zoom;
+        this.placed = true;
+    }
+
+    /**
+     * Fits the box {@code [minX, maxX] × [minZ, maxZ]} into a map {@code w} by {@code h}, however small the box is, with a
+     * little room around it (the farm's map, which isn't moved by hand). Call before {@link #draw}.
+     */
+    public void fit(double minX, double minZ, double maxX, double maxZ, float w, float h) {
+        this.zoom = clamp(Math.min(w / Math.max(1.0, maxX - minX), h / Math.max(1.0, maxZ - minZ)) * 0.94, MIN_ZOOM, MAX_ZOOM);
+        this.cx = (minX + maxX) / 2.0;
+        this.cz = (minZ + maxZ) / 2.0;
         this.placed = true;
     }
 
@@ -258,10 +272,19 @@ public final class AiTerrainMap implements AutoCloseable {
         int tx1 = (int) Math.floor(this.worldX(this.x + this.w) / span);
         int tz0 = (int) Math.floor(this.worldZ(this.y) / span);
         int tz1 = (int) Math.floor(this.worldZ(this.y + this.h) / span);
-        // three bands, so the corners keep the card's rounding
+        // a middle band, and thin ones over and under it that follow the card's rounded corners
         float r = Math.min(radius, Math.min(this.w, this.h) / 2.0F);
-        float[][] bands = {{this.x, this.y + r, this.w, this.h - 2.0F * r}, {this.x + r, this.y, this.w - 2.0F * r, r},
-                {this.x + r, this.y + this.h - r, this.w - 2.0F * r, r}};
+        int steps = Math.round(r / CORNER_STEP);
+        float tall = steps == 0 ? 0.0F : r / steps + 0.5F; // half a pixel over the next band, so no line shows between them
+        List<float[]> bands = new ArrayList<>();
+        bands.add(new float[]{this.x, this.y + r, this.w, this.h - 2.0F * r});
+        for (int i = 0; i < steps; i++) {
+            float at = r * i / steps; // from the card's edge
+            float in = r - (float) Math.sqrt(r * r - (r - at) * (r - at));
+            bands.add(new float[]{this.x + in, this.y + at, this.w - 2.0F * in, tall});
+            bands.add(new float[]{this.x + in, this.y + this.h - at - tall, this.w - 2.0F * in, tall});
+        }
+
         for (float[] band : bands) {
             if (band[2] <= 0.0F || band[3] <= 0.0F) {
                 continue;

@@ -95,6 +95,10 @@ public final class PaletteItem {
         record Picture(String key, Supplier<BufferedImage> load) implements Art {
         }
 
+        /** An item, by its id: a crop to farm. */
+        record Item(String id) implements Art {
+        }
+
         /** A coloured square with a white glyph: a place in its colour, the record button. */
         record Tile(int color, UxIcons glyph) implements Art {
         }

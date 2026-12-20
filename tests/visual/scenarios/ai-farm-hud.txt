@@ -1,0 +1,141 @@
+# Jello AI's Auto farm in game (beta 5, boards f03 to f05): the card's states, the marks on the crops, MiniMap 2 and the
+# toasts, on the dev harness's fake engine over the real farm of ai-farm.txt. The HUD has one look in both styles.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-farm-hud.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world farm normal seed=20261218 creative
+cmd /time set 2500
+cmd /weather clear
+cmd /gamerule randomTickSpeed 0
+cmd /gamerule random_tick_speed 0
+cmd /gamerule doMobSpawning false
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+cmd /tp @s 19.5 140 7.5 0 24
+sleep-real 9000
+cmd /kill @e[type=!player,distance=..40]
+# ground: dirt, a grass top, air above
+cmd /fill ~-16 ~-4 ~-6 ~16 ~-2 ~30 minecraft:dirt
+cmd /fill ~-16 ~-1 ~-6 ~16 ~-1 ~30 minecraft:grass_block
+cmd /fill ~-16 ~0 ~-6 ~16 ~12 ~30 minecraft:air
+# farmland strips and water channels (x -10, -1, 4; sugar cane water at 10)
+cmd /fill ~-9 ~-1 ~4 ~8 ~-1 ~18 minecraft:farmland[moisture=7]
+cmd /fill ~-10 ~-1 ~4 ~-10 ~-1 ~18 minecraft:water
+cmd /fill ~-1 ~-1 ~4 ~-1 ~-1 ~18 minecraft:water
+cmd /fill ~4 ~-1 ~4 ~4 ~-1 ~18 minecraft:water
+cmd /fill ~9 ~-1 ~4 ~9 ~-1 ~16 minecraft:sand
+cmd /fill ~10 ~-1 ~4 ~10 ~-1 ~16 minecraft:water
+# wheat: ripe, a growing back part, a just-replanted front corner
+cmd /fill ~-9 ~0 ~4 ~-6 ~0 ~16 minecraft:wheat[age=7]
+cmd /fill ~-9 ~0 ~13 ~-6 ~0 ~16 minecraft:wheat[age=3]
+cmd /fill ~-9 ~0 ~4 ~-8 ~0 ~7 minecraft:wheat[age=0]
+# carrots ripe; potatoes ripe then growing; beetroot ripe then growing
+cmd /fill ~-5 ~0 ~4 ~-2 ~0 ~16 minecraft:carrots[age=7]
+cmd /fill ~0 ~0 ~4 ~3 ~0 ~10 minecraft:potatoes[age=7]
+cmd /fill ~0 ~0 ~11 ~3 ~0 ~16 minecraft:potatoes[age=4]
+cmd /fill ~5 ~0 ~4 ~8 ~0 ~8 minecraft:beetroots[age=3]
+cmd /fill ~5 ~0 ~9 ~8 ~0 ~16 minecraft:beetroots[age=1]
+# sugar cane, 1 to 3 high
+cmd /fill ~9 ~0 ~4 ~9 ~2 ~9 minecraft:sugar_cane
+cmd /fill ~9 ~0 ~10 ~9 ~0 ~16 minecraft:sugar_cane
+# pumpkins and melons on stems at the back
+cmd /fill ~-9 ~0 ~18 ~-9 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-7 ~0 ~18 ~-7 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-5 ~0 ~18 ~-5 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-3 ~0 ~18 ~-3 ~0 ~18 minecraft:attached_pumpkin_stem[facing=south]
+cmd /fill ~-9 ~0 ~19 ~-9 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-7 ~0 ~19 ~-7 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-5 ~0 ~19 ~-5 ~0 ~19 minecraft:pumpkin
+cmd /fill ~-3 ~0 ~19 ~-3 ~0 ~19 minecraft:pumpkin
+cmd /fill ~0 ~0 ~18 ~0 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~2 ~0 ~18 ~2 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~5 ~0 ~18 ~5 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~7 ~0 ~18 ~7 ~0 ~18 minecraft:attached_melon_stem[facing=south]
+cmd /fill ~0 ~0 ~19 ~0 ~0 ~19 minecraft:melon
+cmd /fill ~2 ~0 ~19 ~2 ~0 ~19 minecraft:melon
+cmd /fill ~5 ~0 ~19 ~5 ~0 ~19 minecraft:melon
+cmd /fill ~7 ~0 ~19 ~7 ~0 ~19 minecraft:melon
+# sweet berries, cocoa on a jungle log, nether wart on soul sand
+cmd /fill ~12 ~0 ~4 ~13 ~0 ~8 minecraft:sweet_berry_bush[age=3]
+cmd /fill ~13 ~0 ~12 ~13 ~3 ~12 minecraft:jungle_log
+cmd /fill ~12 ~1 ~12 ~12 ~2 ~12 minecraft:cocoa[age=2,facing=east]
+cmd /fill ~-14 ~-1 ~9 ~-13 ~-1 ~13 minecraft:soul_sand
+cmd /fill ~-14 ~0 ~9 ~-13 ~0 ~13 minecraft:nether_wart[age=3]
+# the farm's chest by the path, and a raised path to stand on
+cmd /fill ~-12 ~0 ~3 ~-12 ~0 ~3 minecraft:chest[facing=east]
+cmd /fill ~-3 ~0 ~-3 ~3 ~0 ~1 minecraft:grass_block
+cmd /tp @s ~ ~1 ~ 0 24
+sleep-real 4000
+cmd /kill @e[type=item]
+frames 30
+run 2000
+cmd /give @s minecraft:bread 9
+cmd /give @s minecraft:wheat_seeds 41
+cmd /give @s minecraft:carrot 38
+cmd /give @s minecraft:bone_meal 12
+sleep-real 500
+ai fake idle
+ai farmchest
+# a cut row: bare farmland, for the marks of what it replants
+cmd /fill ~-3 ~-1 ~4 ~-3 ~-1 ~7 minecraft:air
+cmd /kill @e[type=item]
+sleep-real 1500
+frames 10
+enable MiniMap
+hide-gui false
+# f03: harvesting, with the marks and the area on MiniMap 2
+ai fake farm
+run 1500
+frames 10
+capture farm_hud_harvesting
+ai look ribbon
+frames 10
+capture farm_hud_harvesting_ribbon
+ai look waymarks
+# f04: the card's other states
+ai fake farm-replant
+run 2500
+frames 10
+capture farm_hud_replanting
+ai fake farm-store
+frames 30
+capture farm_hud_storing
+# keep farming with a picked chest: the trip after every round
+ai fake farm-round
+frames 30
+capture farm_hud_storing_round
+ai fake farm-wait
+frames 30
+capture farm_hud_waiting
+# f05: the toasts
+ai fake farm-done
+frames 40
+capture farm_hud_done
+run 9000
+frames 10
+capture farm_hud_done_after
+ai fake idle
+ai open hub
+frames 20
+ui6 key 41
+frames 10
+ai fake farm-seeds
+frames 40
+capture farm_hud_seeds
+gamekey 76
+frames 20
+capture farm_hud_seeds_answered
+ai fake farm-stuck
+frames 40
+capture farm_hud_stuck
+# keep farming skips them by itself after 30 s
+ai fake idle
+ai toast auto
+frames 40
+capture farm_hud_auto_skipped
+# Preview in world, from Farm setup, on the real engine
+ai fake idle
+ai fake farm-preview
+frames 40
+capture farm_hud_preview
+quit

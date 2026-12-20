@@ -288,11 +288,11 @@ public final class ServerLocks {
         Toasts.serverRules(server, off, unclear, noList(server));
     }
 
-    // ---- B5-AI begin: Jello AI's rule groups (G21 bots and auto walking, G22 auto mining) ----------------------------
+    // ---- B5-AI begin: Jello AI's rule groups (G21 auto walking, G22 auto mining, G25 auto farming) --------------------
 
     /**
-     * What the rules of the server the player is on say about a Jello AI activity ("JelloAiWalk", "JelloAiMine"), in
-     * either client mode: null in singleplayer, on a server not on file, or for a name no group lists. The player's
+     * What the rules of the server the player is on say about a Jello AI activity ("JelloAiWalk", "JelloAiMine",
+     * "JelloAiFarm"), in either client mode: null in singleplayer, on a server not on file, or for a name no group lists. The player's
      * ask-once answers are the engine's ({@code JelloAi.answerServer}, {@code AiSettings.serverAnswers}).
      */
     public static ServerRules.@Nullable Verdict aiVerdict(String name) {

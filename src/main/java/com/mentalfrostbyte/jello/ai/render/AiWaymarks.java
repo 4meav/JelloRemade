@@ -59,7 +59,7 @@ final class AiWaymarks {
             p.w.depth(false);
         }
 
-        if (p.set.showGoalBeam() && p.view.goal() != null) {
+        if (p.goal && p.set.showGoalBeam() && p.view.goal() != null) {
             BlockPos g = p.view.goal();
             p.w.depth(true).lineWidth(2.5F).circle(g.getX() + 0.5 - p.cam.x, g.getY() + 0.03 - p.cam.y, g.getZ() + 0.5 - p.cam.z, 0.8,
                     AiWorld.argb(legit ? 0xFFFFFF : AiRoute.ACCENT, 0.95F));
