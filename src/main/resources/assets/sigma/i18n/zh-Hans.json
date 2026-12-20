@@ -1775,6 +1775,7 @@
   "ai.toast.flight_stopped": "飞往 {0} 的飞行已停止",
   "ai.toast.food": "Jello AI 暂停了任务：你没有食物了。",
   "ai.toast.full": "Jello AI 暂停了任务：你的物品栏已满。",
+  "ai.toast.goto_failed": "未能到达 {0}",
   "ai.toast.guiding": "此处仅引导",
   "ai.toast.guiding_body": "此服务器的规则禁止机器人：Jello 画出路线，由你来走。",
   "ai.toast.guiding_farm": "此服务器的规则禁止机器人：Jello 标出成熟的作物，由你来收获。",

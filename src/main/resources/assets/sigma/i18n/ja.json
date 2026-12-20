@@ -1775,6 +1775,7 @@
   "ai.toast.flight_stopped": "{0} への飛行を停止しました",
   "ai.toast.food": "Jello AI が作業を一時停止しました：食料がありません。",
   "ai.toast.full": "Jello AI が作業を一時停止しました：インベントリがいっぱいです。",
+  "ai.toast.goto_failed": "{0} に到着できませんでした",
   "ai.toast.guiding": "ここではガイドのみ",
   "ai.toast.guiding_body": "このサーバーのルールではボットが禁止されています。Jello が道を表示し、自分で歩きます。",
   "ai.toast.guiding_farm": "このサーバーのルールではボットが禁止されています。Jello が実った作物に印を付け、収穫は自分で行います。",

@@ -1775,6 +1775,7 @@
   "ai.toast.flight_stopped": "Zatrzymano lot do: {0}",
   "ai.toast.food": "Jello AI wstrzymuje zadanie: nie masz jedzenia.",
   "ai.toast.full": "Jello AI wstrzymuje zadanie: Twój ekwipunek jest pełny.",
+  "ai.toast.goto_failed": "Nie udało się dotrzeć do: {0}",
   "ai.toast.guiding": "Tutaj tylko prowadzenie",
   "ai.toast.guiding_body": "Zasady tego serwera zabraniają botów: Jello rysuje drogę, a Ty idziesz.",
   "ai.toast.guiding_farm": "Zasady tego serwera zabraniają botów: Jello oznacza dojrzałe uprawy, a Ty zbierasz.",
