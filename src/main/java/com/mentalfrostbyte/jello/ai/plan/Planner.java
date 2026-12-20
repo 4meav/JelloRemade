@@ -50,14 +50,57 @@ public final class Planner {
     }
 
     public PathResult plan(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled) {
-        PathResult first = this.search(world, start, goal, options, cancelled, false);
+        PathResult swim = this.onFoot(world, start, goal, options, cancelled);
+        Boats.Use use = options.boat();
+        if (use == Boats.Use.NO || !options.swim() || swim.status() == PathResult.Status.CANCELLED) {
+            return swim;
+        }
+        NavReader reader = new NavReader(world);
+        PathResult best = boarded(reader, swim, use);
+        if (best.status() == PathResult.Status.FOUND && best.cost() < Costs.BOAT_IN + Costs.BOAT_OUT
+                || !Boats.worthIt(reader, start, goal)) {
+            return best;
+        }
+        // A quicker way may lie over water the swimmer kept off: look again at a boat's prices.
+        PathResult over = this.search(world, start, goal,
+                options.withBudget(options.maxNodes() / 2, Math.max(1, options.budgetMs() / 2)), cancelled, true, true);
+        if (over.status() == PathResult.Status.CANCELLED) {
+            return over;
+        }
+        if (!over.usable()) {
+            return best;
+        }
+        over = boarded(reader, over, use);
+        boolean better = !best.usable() || ticks(over, goal, start) < ticks(best, goal, start);
+        PathResult result = better ? over : best;
+        return new PathResult(result.status(), start, result.steps(), Boats.cost(result.steps()), swim.nodes() + over.nodes(),
+                swim.micros() + over.micros());
+    }
+
+    /** {@code path} with its crossings by boat, where those pay. */
+    private static PathResult boarded(NavReader reader, PathResult path, Boats.Use use) {
+        if (!path.usable()) {
+            return path;
+        }
+        List<PathStep> steps = Boats.board(reader, path.steps(), use);
+        return new PathResult(path.status(), path.start(), steps, Boats.cost(steps), path.nodes(), path.micros());
+    }
+
+    /** The ticks of a path, and for one that ends early a guess at the rest. */
+    private static double ticks(PathResult path, Goal goal, long start) {
+        long end = path.steps().isEmpty() ? start : path.steps().getLast().to();
+        return Boats.cost(path.steps()) + goal.heuristic(Pos.x(end), Pos.y(end), Pos.z(end)) * Costs.WALK;
+    }
+
+    private PathResult onFoot(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled) {
+        PathResult first = this.search(world, start, goal, options, cancelled, false, false);
         if (!first.usable() || !this.moves.airless(first.steps(), start)) {
             return first;
         }
         // The way found swims a sealed stretch longer than one bar of air (only when nothing cheaper went round it):
         // look again without such stretches. With no way in the budget, refuse rather than swim in and leave it to
         // the safety stop under a ceiling.
-        PathResult strict = this.search(world, start, goal, options, cancelled, true);
+        PathResult strict = this.search(world, start, goal, options, cancelled, true, false);
         if (strict.status() == PathResult.Status.FOUND || strict.status() == PathResult.Status.CANCELLED
                 || first.status() == PathResult.Status.PARTIAL && strict.usable()) {
             return strict;
@@ -67,14 +110,14 @@ public final class Planner {
     }
 
     private PathResult search(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled,
-                              boolean noAirless) {
+                              boolean noAirless, boolean boat) {
         long t0 = System.nanoTime();
         long deadline = t0 + options.budgetMs() * 1_000_000L;
         this.reset();
         NavReader reader = new NavReader(world);
         this.moves = new Moves(reader, options, noAirless);
         this.goal = goal;
-        this.perBlock = this.moves.flatCost();
+        this.perBlock = boat ? Math.min(Costs.BOAT, this.moves.flatCost()) : this.moves.flatCost();
         this.weightScale = 1.0 / FAR_BLOCKS;
 
         int startNode = this.add(start, 0, goal.heuristic(Pos.x(start), Pos.y(start), Pos.z(start)), -1, 0);
@@ -84,7 +127,9 @@ public final class Planner {
         int expanded = 0;
         boolean outOfBudget = false;
         boolean wasCancelled = false;
-        Moves.Sink sink = this::relax;
+        boolean riding = options.boat() == Boats.Use.RIDING;
+        Moves.Sink sink = !boat ? this::relax : (x, y, z, cost, moveKind) -> this.relax(x, y, z,
+                Boats.price(reader, this.pos[this.current], x, y, z, cost, riding), moveKind);
 
         while (this.heapSize > 0) {
             int node = this.pop();

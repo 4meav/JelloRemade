@@ -1166,6 +1166,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **The end says what is left.** With blocks left in the area (put back, unbreakable, or given up), `JobRecord.reason()` is "{0} blocks left" / "1 block left". The done title is then "{area} dug" instead of "{area} cleared", with the reason on the line under it (`AiWords.shortReason` covers areas too). The staircase an area job leaves doesn't count as left.
 - `Mining.gained` of an area job counts each block once, however often it was dug; `Mining.broken` counts every break.
 - Mining, tunnel and branch jobs are as before.
+## CR-B5-AI-BOATS: Jello AI crosses water by boat (lane b5-ai-engine, 2026-12-19; the user: "allow Jello AI to use boats")
+- With a boat or raft in the inventory (Jello Legit: in the hotbar), a plan crosses open water by boat where that is quicker than swimming it, getting in and out included: from about 35 blocks of open water on. It puts the boat on the water, gets in, steers with the player's own keys, gets out at the bank, breaks the boat and picks it up.
+- Open water is three blocks wide or more, at the surface, with air above. Where a boat doesn't fit, it goes around or swims. "Avoid water" trips don't use boats. Boats with a chest are never used. It breaks only a boat it placed itself.
+- If the boat can't be placed, breaks or gets stuck, it says "The boat didn't work, swimming instead" and swims the rest of that trip.
+- **`ai/api`, additive:** `AiSettings.useBoats()`/`setUseBoats` (on by default, saved as `useBoats`) and `RouteDetail.Move.BOAT` for route steps by boat. The message during a crossing is "Crossing by boat".
+- Jello Legit steers with taps at a person's pace.
 ## CR-B5-AI-KEEP-AWAY: after a low-health stop, Jello AI keeps away from mobs (lane b5-ai-engine, 2026-12-19; the user: "Yes, keep away")
 - The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits or shoots the player, Jello AI gets about 20 blocks away from it, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
 - **The player takes over** with any movement key, N, Stop, an answer on the stop's card, or another job. Then it's over until the next low-health stop. Death, a dimension change and leaving the world end it too.

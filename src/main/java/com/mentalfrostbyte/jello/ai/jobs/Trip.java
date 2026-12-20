@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.plan.Boats;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.MobField;
@@ -49,6 +50,9 @@ final class Trip {
     private final boolean avoidWater;
     private boolean guide;
     private boolean noPlacing;
+    /** A boat didn't work out on this trip: it swims. */
+    private boolean noBoat;
+    private boolean boating;
     private boolean sealNext;
 
     private State state = State.PLANNING;
@@ -98,7 +102,7 @@ final class Trip {
         return this;
     }
 
-    private void say(String text) {
+    private void say(@Nullable String text) {
         if (!this.quiet) {
             this.ai.message(text);
         }
@@ -135,7 +139,8 @@ final class Trip {
         }
         if (this.ticket == null) {
             NavWorld world = this.ai.world();
-            Goal segment = CoarsePlanner.segmentGoal(world, this.ai.columns(), feet, goal, FINE_RADIUS);
+            Boats.Use boat = this.boat();
+            Goal segment = CoarsePlanner.segmentGoal(world, this.ai.columns(), feet, goal, FINE_RADIUS, boat != Boats.Use.NO);
             this.planned = segment != null ? segment : goal;
             this.finalSegment = this.planned == goal;
             PlanOptions options = this.ai.planOptions(this.walkOnly, this.avoidWater, this.noPlacing)
@@ -145,7 +150,7 @@ final class Trip {
                 options = options.withSoft(this.soft);
             }
             this.mobs = this.ai.mobsToAvoid();
-            this.ticket = this.ai.planner().plan(world, feet, this.planned, options.withMobs(this.mobs));
+            this.ticket = this.ai.planner().plan(world, feet, this.planned, options.withMobs(this.mobs).withBoat(boat));
             return;
         }
         if (!this.ticket.done()) {
@@ -181,6 +186,9 @@ final class Trip {
             return;
         }
         this.ai.executor().start(this.steps, this.ai.execOptions(this.sealNext));
+        if (this.quiet) {
+            this.ai.executor().leaveBoat();
+        }
         this.sealNext = false;
         this.state = State.WALKING;
         if (this.aroundMob) {
@@ -206,6 +214,13 @@ final class Trip {
             }
         }
         Executor.State s = executor.tick();
+        if (executor.boating()) {
+            this.boating = true;
+            this.say(JelloText.t("ai.trip.boat", "Crossing by boat"));
+        } else if (this.boating) {
+            this.boating = false;
+            this.say(null);
+        }
         switch (s) {
             case DONE -> {
                 if (this.steps.size() >= 3) {
@@ -230,6 +245,12 @@ final class Trip {
                     this.replan();
                     return;
                 }
+                if (executor.problem() == Executor.Problem.BOAT) {
+                    this.noBoat = true;
+                    this.say(JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead"));
+                    this.replan();
+                    return;
+                }
                 this.blockedAt = executor.blockedAt();
                 this.avoid(this.blockedAt);
                 this.climb(switch (executor.problem()) {
@@ -244,6 +265,15 @@ final class Trip {
             default -> {
             }
         }
+    }
+
+    /** The boat a plan may count on. Getting away from a mob leaves no time to put one on the water. */
+    private Boats.Use boat() {
+        if (this.noBoat || this.avoidWater) {
+            return Boats.Use.NO;
+        }
+        Boats.Use boat = this.ai.boat();
+        return this.quiet && boat == Boats.Use.CARRIED ? Boats.Use.NO : boat;
     }
 
     private void guideTick() {

@@ -137,6 +137,8 @@ public final class CaptureRunner {
     private static int ticks;
     private static int waitTicksUntil = -1;
     private static long waitRealUntil;
+    /** {@code sleep-job}: the wait ends with Jello AI's job. */
+    private static boolean waitJob;
     /** {@code fakeplayer}: a fixed UUID (an even hash, Steve in 1.16) and negative ids no server entity uses. */
     private static final UUID FAKE_PLAYER_UUID = new UUID(0L, 2L);
     /** 26.x picks the default skin by {@code floorMod(uuid.hashCode(), 18)}: 15 is the wide Steve. */
@@ -250,7 +252,7 @@ public final class CaptureRunner {
             return;
         }
         if (waitRealUntil > 0) {
-            if (System.currentTimeMillis() < waitRealUntil) {
+            if (System.currentTimeMillis() < waitRealUntil && !(waitJob && jobOver())) {
                 return;
             }
             waitRealUntil = 0;
@@ -618,6 +620,13 @@ public final class CaptureRunner {
             case "sleep-real" -> {
                 // sleep-real <ms>: keep rendering for ms of real time (server work, packets); the capture clock is unchanged
                 waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);
+                waitJob = false;
+                return true;
+            }
+            case "sleep-job" -> {
+                // sleep-job <ms>: like sleep-real, but only until Jello AI's job has ended or asks something; <ms> is the most
+                waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);
+                waitJob = true;
                 return true;
             }
             case "fakeplayer" -> {
@@ -941,6 +950,11 @@ public final class CaptureRunner {
                     .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), theVoid);
             return WorldPresets.createNormalWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(flat));
         }, new TitleScreen());
+    }
+
+    private static boolean jobOver() {
+        var status = com.mentalfrostbyte.jello.ai.api.JelloAi.get().status();
+        return !status.active() || status.asking();
     }
 
     /** Runs a command on the integrated server's thread, with its output suppressed. */

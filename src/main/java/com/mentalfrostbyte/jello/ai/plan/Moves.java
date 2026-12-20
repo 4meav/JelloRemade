@@ -177,6 +177,7 @@ final class Moves {
             case PARKOUR -> this.parkour(x, y, z, dx, dz, Math.max(Math.abs(Pos.x(to) - x), Math.abs(Pos.z(to) - z)) - 1);
             case TOWER -> this.tower(x, y, z);
             case DIG_DOWN -> this.digDown(x, y, z);
+            case BOAT -> throw new IllegalArgumentException("Boats are put in after planning");
         };
         this.record = false;
         return new PathStep(from, to, kind, this.breaks.toArray(), this.places.toArray(), cost);

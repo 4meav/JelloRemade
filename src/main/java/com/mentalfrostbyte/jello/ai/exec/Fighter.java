@@ -231,7 +231,7 @@ public final class Fighter {
     }
 
     /** The hotbar slot that kills soonest; without swords when a sweep would hit somebody; the held slot wins ties. */
-    private static int weapon(LocalPlayer player, float health, int toolFloor, boolean swords) {
+    static int weapon(LocalPlayer player, float health, int toolFloor, boolean swords) {
         Inventory inventory = player.getInventory();
         int selected = inventory.getSelectedSlot();
         int best = -1;
