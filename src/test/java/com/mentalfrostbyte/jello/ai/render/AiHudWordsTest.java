@@ -127,6 +127,12 @@ class AiHudWordsTest {
         AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
         assertEquals("Going around a mob", AiHudWords.note(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Going around a mob"), NOW + 1_000L));
         assertNull(AiHudWords.note(planned, NOW + 2_000L));
+
+        // the same for one that keeps out of water
+        String round = "The boat didn't work, looking for a way round";
+        assertEquals(round, AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, round), NOW));
+        assertEquals(round, AiHudWords.note(planned, NOW + 2_000L));
+        assertNull(AiHudWords.note(planned, NOW + 5_000L));
     }
 
     @Test
@@ -386,6 +392,21 @@ class AiHudWordsTest {
         assertEquals("Arrived at Home", AiHudWords.doneTitle(home));
         assertEquals("Within 2 blocks", AiHudWords.doneBody(home));
         assertEquals("Stashed 1,652 items", AiHudWords.stashTitle(1652));
+    }
+
+    @Test
+    void onlyAGoToThatFailedSaysItDidntGetThere() {
+        JobSpec village = JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Village");
+        assertEquals("Didn't get to Village", AiHudWords.missedTitle(ended(village, JobRecord.Outcome.FAILED)));
+        assertEquals("Didn't get to Iron ore", AiHudWords.missedTitle(ended(new JobSpec.GoToBlock("minecraft:iron_ore", "Iron ore", false),
+                JobRecord.Outcome.FAILED)));
+        assertNull(AiHudWords.missedTitle(ended(village, JobRecord.Outcome.DONE)));
+        assertNull(AiHudWords.missedTitle(ended(village, JobRecord.Outcome.STOPPED)));
+        assertNull(AiHudWords.missedTitle(ended(DIAMONDS, JobRecord.Outcome.FAILED)));
+    }
+
+    private static JobRecord ended(JobSpec spec, JobRecord.Outcome outcome) {
+        return new JobRecord(7, spec, outcome, null, "Jello AI 1.0", NOW - 1000L, NOW, Level.OVERWORLD, 30, Map.of(), null, List.of());
     }
 
     @Test

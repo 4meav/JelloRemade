@@ -30,7 +30,7 @@ import java.util.Map;
  *       stuck, done, guide (Jello Legit where the rules ban bots), guiding (that guide line running, board 26), preview
  *       (a route previewed in the world, board 25), ask / warn (the next start asks the rules question). Paths run from
  *       where the player stands, on the ground.</li>
- *   <li>{@code ai toast stash|arrive}: the engine's stash and "arrived at Home" events (board 24).</li>
+ *   <li>{@code ai toast stash|arrive|missed}: the engine's stash, "arrived at Home" and "didn't get to Village" events (board 24).</li>
  *   <li>{@code ai atlas goto <x> <z> | menu off | area <x1> <z1> <x2> <z2> | leave}: Jello AI on the open Atlas (boards 16 and
  *       17); see {@code AiAtlasDev}.</li>
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
@@ -174,6 +174,8 @@ public final class AiDevHarness {
             case "stash" -> fake.fireStashed(1652, new JobSpec.Place("Storage", new BlockPos(118, 64, -22), AiFakeEngine.OVERWORLD));
             case "arrive" -> fake.fireFinished(fake.record(AiFakeEngine.place("Home", 120, 64, -30), JobRecord.Outcome.DONE, null,
                     now - 95_000L, now, 120, Map.of(), null));
+            case "missed" -> fake.fireFinished(fake.record(AiFakeEngine.place("Village", 412, 64, -180), JobRecord.Outcome.FAILED,
+                    "No way down: stopped 86 blocks above", now - 95_000L, now, 120, Map.of(), null));
             case "auto" -> fake.fireAutoAnswered(AiChoice.SKIP_THEM, com.mentalfrostbyte.jello.i18n.JelloText.t("ai.farm.autoSkipped",
                     "Stuck for 30 s, so it skips the crops it can't reach until the next round"));
             default -> throw new UnsupportedOperationException("ai toast " + what);
@@ -370,7 +372,7 @@ public final class AiDevHarness {
     /**
      * What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans;
      * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed,
-     * "ai mob back|stash|retry" blocks that came back, a trip to the chest and another try.
+     * "ai mob noboatround" one that failed where it keeps out of water, "ai mob back|stash|retry" blocks that came back, a trip to the chest and another try.
      */
     private static void mob(Minecraft mc, String what, boolean planning) {
         AiFakeEngine f = engine0(mc);
@@ -387,6 +389,8 @@ public final class AiDevHarness {
             case "retry" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.retry", "{0}: trying again",
                     com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.comesBack", "A block keeps coming back"));
             case "noboat" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead");
+            case "noboatround" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.noBoatRound",
+                    "The boat didn't work, looking for a way round");
             default -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.fight.fighting", "Fighting: {0}", name);
         };
         boolean keep = what.equals("keep");

@@ -159,6 +159,7 @@ public final class AiHudWords {
     /** Why it goes on another way: the next plan's message takes its place a moment later, so the card holds on to it. */
     private static String[] saidOnce() {
         return new String[]{t("ai.trip.noBoat", "The boat didn't work, swimming instead"),
+                t("ai.trip.noBoatRound", "The boat didn't work, looking for a way round"),
                 t("ai.area.cameBack", "Some blocks came back: digging them again"), t("ai.mine.noBlocks", "Out of blocks to place"),
                 t("ai.mine.stashTrip", "Inventory full: taking it to {0}", "\n"), t("ai.stash.failed", "Stash failed"),
                 t("ai.stash.cantReach", "Can't reach the stash"), t("ai.stash.didntOpen", "The stash didn't open"),
@@ -608,6 +609,12 @@ public final class AiHudWords {
     /** A finished job's toast title (board 24): "32 diamonds mined", "Arrived at Home". */
     public static String doneTitle(JobRecord r) {
         return AiWords.recordTitle(r);
+    }
+
+    /** The toast title of a Go to that ended without getting there ("Didn't get to Village"), or null for any other job. */
+    static @Nullable String missedTitle(JobRecord r) {
+        String label = r.spec() instanceof JobSpec.GoTo g ? g.label() : r.spec() instanceof JobSpec.GoToBlock b ? b.label() : null;
+        return label != null && r.outcome() == JobRecord.Outcome.FAILED ? t("ai.toast.goto_failed", "Didn't get to {0}", label) : null;
     }
 
     /** A finished job's toast body (board 24). */
