@@ -179,6 +179,20 @@ class BuildSessionTest {
     }
 
     @Test
+    void theCategoryItWasOpenedForCoversEveryNewModuleHere() {
+        ModuleWriterTest.FakeModel model = new ModuleWriterTest.FakeModel().then(TellFailure.timeout("Anthropic"))
+                .then(autoApplePlan()).then(AUTO_APPLE).then(autoApplePlan()).then(AUTO_APPLE.replace("in Player", "in Combat"));
+        BuildSession session = this.session(model, Runnable::run);
+        session.category("Combat");
+        session.send("eat a golden apple when my health is low");
+        session.send("eat a golden apple when my health is low"); // the model answers this time
+        assertTrue(session.script().startsWith("module \"Auto Apple\" in Combat\n"));
+        session.send("Make it 4 hearts");
+        assertTrue(session.change());
+        assertFalse(model.calls.get(3).turns().get(0).text().contains("Its category is"), "it has its place already");
+    }
+
+    @Test
     void notNowKeepsItSavedButStartsAfresh() {
         BuildSession session = this.session(new ModuleWriterTest.FakeModel().then(autoApplePlan()).then(AUTO_APPLE), Runnable::run);
         session.send("eat a golden apple when my health is low");

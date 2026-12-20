@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ui.ServerRulesScreen;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
@@ -28,6 +29,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -109,6 +111,28 @@ public final class BuildScreen extends AiScreen {
     /** Opens it over the screen showing now. */
     public static void open(@Nullable String send) {
         open(Minecraft.getInstance().gui.screen(), send);
+    }
+
+    /**
+     * Opens it from a Click GUI category's "+", for a new module that goes in {@code category}. A build still running is
+     * shown instead; words waiting for a model go on waiting. Closing it opens the Click GUI afresh, with the new module
+     * in its list.
+     */
+    static void openIn(String category) {
+        BuildSession last = current;
+        boolean running = last != null && last.building();
+        String waiting = last == null ? null : last.waiting();
+        if (!running) {
+            forget();
+        }
+        BuildScreen screen = new BuildScreen(new ClickGuiHolder(Component.literal("Click GUI")));
+        if (!running) {
+            screen.session.category(category);
+            if (waiting != null) {
+                screen.session.hold(waiting);
+            }
+        }
+        Minecraft.getInstance().gui.setScreen(screen);
     }
 
     /** Forgets the last build, so the next opening starts empty. */

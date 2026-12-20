@@ -271,6 +271,29 @@ class ModuleWriterTest {
     }
 
     @Test
+    void aNewModuleGoesInTheCategoryItWasOpenedFor() {
+        FakeModel model = new FakeModel().then(autoApplePlan()).then(BROKEN).then(AUTO_APPLE);
+        BuildRun run = run();
+        ModuleWriter.Result result = writer(model, new StubModuleEngine()).build(run, REQUEST, null, "Combat");
+
+        assertEquals(BuildRun.Outcome.READY, run.outcome());
+        assertTrue(model.calls.get(0).turns().get(0).text().endsWith("\nIts category is Combat."));
+        assertTrue(model.calls.get(1).turns().get(0).text().contains("Category: Combat"), "the plan said Player");
+        assertEquals("Combat", result.plan().category());
+        assertEquals(AUTO_APPLE.replace("in Player", "in Combat"), result.script(), "only the header changes");
+    }
+
+    @Test
+    void aChangeLeavesTheModuleInItsCategory() {
+        FakeModel model = new FakeModel().then(autoApplePlan()).then(AUTO_APPLE);
+        ModulePlan before = ModuleWriter.plan(autoApplePlan());
+        ModuleWriter.Result result = writer(model, new StubModuleEngine()).build(run(), "Make it 4 hearts",
+                new ModuleWriter.Previous(AUTO_APPLE, before), "Combat");
+        assertFalse(model.calls.get(0).turns().get(0).text().contains("Its category is"));
+        assertEquals(AUTO_APPLE, result.script());
+    }
+
+    @Test
     void aCancelledBuildStopsWithoutEndingTheRun() {
         BuildRun run = run();
         FakeModel model = new FakeModel() {

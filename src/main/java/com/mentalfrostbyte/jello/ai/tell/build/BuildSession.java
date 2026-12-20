@@ -21,6 +21,8 @@ public final class BuildSession {
 
     private String request = "";
     private @Nullable String waiting;
+    /** The Click GUI category new modules here go in, or null when the model picks one. */
+    private @Nullable String category;
     private boolean change;
     private long sentAt = BuildView.NEVER;
     private @Nullable BuildRun run;
@@ -54,6 +56,11 @@ public final class BuildSession {
         }
         this.start(words, this.base());
         return true;
+    }
+
+    /** New modules here go in {@code category} ("Player"), as the player opened it from that Click GUI panel's "+". */
+    public synchronized void category(@Nullable String category) {
+        this.category = category;
     }
 
     /** The module the next request changes: the ready one, or the one a change that failed was for; else null. */
@@ -150,8 +157,9 @@ public final class BuildSession {
         this.run = next;
         ModuleWriter.Previous before = this.previous;
         String oldName = this.moduleName;
+        String goesIn = this.category;
         this.worker.execute(() -> {
-            ModuleWriter.Result made = this.writer.build(next, words, before);
+            ModuleWriter.Result made = this.writer.build(next, words, before, goesIn);
             synchronized (this) {
                 if (this.run != next) {
                     return;

@@ -31,7 +31,7 @@ class ModulePromptTest {
 
     @Test
     void planSendsOnlyTheRequestWithThePlanTool() {
-        ModelCall call = ModulePrompt.plan("sys", "eat a golden apple\nwhen low", null, JelloLanguage.ENGLISH);
+        ModelCall call = ModulePrompt.plan("sys", "eat a golden apple\nwhen low", null, null, JelloLanguage.ENGLISH);
         assertEquals(1, call.turns().size());
         assertEquals("Plan this module.\n<request>eat a golden apple when low</request>", call.turns().get(0).text());
         assertEquals(List.of(ModulePrompt.PLAN_TOOL), call.tools().stream().map(ModelCall.Tool::name).toList());
@@ -51,7 +51,7 @@ class ModulePromptTest {
 
     @Test
     void outsideEnglishThePlanAsksForThePlayersLanguageButAnEnglishName() {
-        ModelCall call = ModulePrompt.plan("sys", "iss einen goldenen Apfel", null, JelloLanguage.GERMAN);
+        ModelCall call = ModulePrompt.plan("sys", "iss einen goldenen Apfel", null, null, JelloLanguage.GERMAN);
         assertEquals("Plan this module.\n<request>iss einen goldenen Apfel</request>\n"
                 + "Answer in German, except the name (English) and words (as typed).", call.turns().get(0).text());
     }
@@ -131,6 +131,13 @@ class ModulePromptTest {
         assertEquals("function", tool.get("type").getAsString());
         assertEquals("plan_module", tool.getAsJsonObject("function").get("name").getAsString());
         assertFalse(body.get("stream").getAsBoolean());
+    }
+
+    @Test
+    void onlyTheFirstLinesCategoryIsRewritten() {
+        assertEquals("module \"Put in Player\" in World\n\non tick {\n  toast(\"module in Player\")\n}",
+                ModulePrompt.inCategory("module \"Put in Player\" in Player\n\non tick {\n  toast(\"module in Player\")\n}", "World"));
+        assertEquals("module \"Auto App", ModulePrompt.inCategory("module \"Auto App", "World"), "still streaming");
     }
 
     @Test

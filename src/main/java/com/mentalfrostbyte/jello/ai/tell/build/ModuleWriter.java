@@ -51,7 +51,15 @@ public final class ModuleWriter {
 
     /** Builds {@code request} into {@code run}; {@code previous} when it changes an earlier module. */
     public Result build(BuildRun run, String request, @Nullable Previous previous) {
-        Attempt a = new Attempt(run);
+        return this.build(run, request, previous, null);
+    }
+
+    /**
+     * The same, for a module that goes in {@code category} whatever the model picks; null leaves it to the model. A
+     * change leaves the module where it is.
+     */
+    public Result build(BuildRun run, String request, @Nullable Previous previous, @Nullable String category) {
+        Attempt a = new Attempt(run, previous == null ? category : null);
         try {
             this.steps(a, request, previous);
         } catch (TellFailure failure) {
@@ -77,10 +85,14 @@ public final class ModuleWriter {
 
         // 1 · Understanding your idea
         a.step(BuildRun.Step.UNDERSTAND, "");
-        TellJello.Called planned = this.call(a, ModulePrompt.plan(system, request, previous == null ? null : previous.script()));
+        TellJello.Called planned = this.call(a, ModulePrompt.plan(system, request,
+                previous == null ? null : previous.script(), a.category));
         ModulePlan plan = plan(planned.reply());
         if (plan == null) {
             throw TellFailure.unreadable();
+        }
+        if (a.category != null) {
+            plan = plan.in(a.category);
         }
         a.plan = plan;
         run.plan(plan);
@@ -206,10 +218,10 @@ public final class ModuleWriter {
     private String write(Attempt a, String system, List<ModelCall.Turn> turns, int attempt) throws TellFailure, InterruptedException {
         TellJello.Called written = this.call(a, ModulePrompt.write(system, turns, text -> {
             if (!a.run.cancelled() && a.run.outcome() == null) {
-                a.run.script(ModulePrompt.script(text), attempt);
+                a.run.script(a.placed(ModulePrompt.script(text)), attempt);
             }
         }));
-        String script = ModulePrompt.script(written.reply().text());
+        String script = a.placed(ModulePrompt.script(written.reply().text()));
         if (script.isBlank()) {
             throw TellFailure.unreadable();
         }
@@ -276,13 +288,20 @@ public final class ModuleWriter {
     /** One build's progress, and where it stopped. */
     private static final class Attempt {
         final BuildRun run;
+        /** Where a new module goes whatever the model says, or null when the model picks. */
+        final @Nullable String category;
         @Nullable ModulePlan plan;
         @Nullable String script;
         ModuleEngine.@Nullable Summary summary;
         ModuleEngine.@Nullable TestRun test;
 
-        Attempt(BuildRun run) {
+        Attempt(BuildRun run, @Nullable String category) {
             this.run = run;
+            this.category = category;
+        }
+
+        String placed(String script) {
+            return this.category == null ? script : ModulePrompt.inCategory(script, this.category);
         }
 
         void step(BuildRun.Step step, String detail) {

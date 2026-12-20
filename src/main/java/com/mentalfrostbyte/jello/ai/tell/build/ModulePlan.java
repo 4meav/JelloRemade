@@ -142,6 +142,11 @@ public record ModulePlan(String name, String category, List<String> words, List<
                 without(labels(input, "do"), missing), missing, tests);
     }
 
+    /** This plan for a module that goes in {@code category}. */
+    ModulePlan in(String category) {
+        return new ModulePlan(this.name, category, this.words, this.hooks, this.when, this.rules, this.does, this.missing, this.tests);
+    }
+
     /** The plan as the writer's next turn sees it: the blocks in order, without the tests. */
     String forScript() {
         StringBuilder out = new StringBuilder();

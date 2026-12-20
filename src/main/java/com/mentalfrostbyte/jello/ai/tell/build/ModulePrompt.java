@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * What Build a module sends: one system prompt built from the engine's catalogue, a {@code plan_module} call to
@@ -25,6 +26,9 @@ public final class ModulePrompt {
     static final int WRITE_TOKENS = 4096;
     /** Scripts longer than this many lines are cut. */
     static final int MAX_LINES = 200;
+
+    /** {@code module "Auto Apple" in Player}, up to its category. */
+    private static final Pattern HEADER = Pattern.compile("(?m)^(\\s*module\\s+\"[^\"\\n]*\"\\s+in\\s+)\\w+");
 
     private ModulePrompt() {
     }
@@ -116,9 +120,12 @@ public final class ModulePrompt {
         return TellText.cut(typed, MAX_REQUEST);
     }
 
-    /** Plan: the request, and for a change, the script it changes; in Jello's language. */
-    public static ModelCall plan(String system, String request, @Nullable String current) {
-        return plan(system, request, current, JelloText.language());
+    /**
+     * Plan: the request, and for a change, the script it changes; in Jello's language. {@code category} is where the
+     * player wants it ("Player"), or null when the model picks.
+     */
+    public static ModelCall plan(String system, String request, @Nullable String current, @Nullable String category) {
+        return plan(system, request, current, category, JelloText.language());
     }
 
     /**
@@ -126,11 +133,15 @@ public final class ModulePrompt {
      * like every Jello module's, and the key words stay as typed. One short line, and none in English: it costs on every
      * build.
      */
-    public static ModelCall plan(String system, String request, @Nullable String current, JelloLanguage language) {
+    public static ModelCall plan(String system, String request, @Nullable String current, @Nullable String category,
+                                 JelloLanguage language) {
         String text = current == null
                 ? "Plan this module.\n<request>" + clean(request) + "</request>"
                 : "Plan this change to the module.\n<script>\n" + current.strip() + "\n</script>\n<change>"
                 + clean(request) + "</change>";
+        if (category != null) {
+            text += "\nIts category is " + category + ".";
+        }
         if (language != JelloLanguage.ENGLISH) {
             text += "\nAnswer in " + language.englishName() + ", except the name (English) and words (as typed).";
         }
@@ -197,6 +208,11 @@ public final class ModulePrompt {
             lines = lines.subList(0, MAX_LINES);
         }
         return String.join("\n", lines);
+    }
+
+    /** {@code script} with its first line putting the module in {@code category}; as it is while that line isn't there. */
+    static String inCategory(String script, String category) {
+        return HEADER.matcher(script).replaceFirst("$1" + category);
     }
 
     private static JsonObject str(String description) {
