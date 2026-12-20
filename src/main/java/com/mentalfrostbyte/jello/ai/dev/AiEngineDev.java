@@ -24,6 +24,9 @@ import java.util.List;
  *   <li>{@code b <line>}: a {@code .b} line, through the pathing service's router</li>
  *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
  *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
+ *   <li>{@code farm x y z x y z cx cy cz}: keep farming with a chosen chest; {@code pathfarm r}: the pathing service's farm</li>
+ *   <li>{@code window lost|back}: the window loses or gets back the focus, with Pause on Lost Focus on</li>
+ *   <li>{@code hold forward|back|left|right|jump|sneak ...}, {@code hold none}: the keyboard says the player holds those</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
  *   <li>{@code blocks x y z x y z}: each block state in a box (but air) counted, the player's items and what the
  *   containers in the box hold</li>
@@ -68,6 +71,39 @@ public final class AiEngineDev {
                 var spec = new JobSpec.GoTo(pos, mc.level.dimension(), false, "dev walk", JobSpec.Precision.NEAR, 2, false, false);
                 var result = rest.contains("queue") ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec);
                 LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
+            }
+            case "farm" -> {
+                // farm x y z x y z cx cy cz: keep farming the box with the chest at cx cy cz chosen (no command picks one).
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos[] at = new BlockPos[3];
+                for (int i = 0; i < 3; i++) {
+                    at[i] = new BlockPos(coord(c[i * 3], feet.getX()), coord(c[i * 3 + 1], feet.getY()), coord(c[i * 3 + 2], feet.getZ()));
+                }
+                var result = JelloAi.get().start(new JobSpec.Farm(at[0], at[1], java.util.List.of(), true, at[2], false, true, "dev farm"));
+                LOGGER.info("farm chest={} -> {} reason={}", at[2], result.outcome(), result.reason());
+            }
+            // pathfarm r: the pathing service's farm (Auto Farm's path), Jello AI's when Baritone isn't there.
+            case "pathfarm" -> LOGGER.info("pathfarm {} -> {} active={}", rest, PathingService.get().farm(Integer.parseInt(rest.trim())),
+                    JelloAi.get().status().job());
+            // window lost|back: the focus event the system sends the game's window, with Pause on Lost Focus on.
+            case "window" -> {
+                mc.options.pauseOnLostFocus = true;
+                try (org.lwjgl.sdl.SDL_Event event = org.lwjgl.sdl.SDL_Event.calloc()) {
+                    event.window().type(rest.trim().equals("lost") ? org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_LOST
+                            : org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED)
+                            .windowID(org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(mc.getWindow().handle()));
+                    LOGGER.info("window {} -> {}", rest.trim(), org.lwjgl.sdl.SDLEvents.SDL_PushEvent(event));
+                }
+            }
+            // hold wasd|jump|sneak ..., or hold none: the keyboard's own state, as if the player held those keys.
+            case "hold" -> {
+                var state = org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState();
+                var o = mc.options;
+                for (var key : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift)) {
+                    state.put(((com.mentalfrostbyte.mixin.combat.KeyMappingAccessor) key).sigmaCombat$getKey().getValue(),
+                            (byte) (List.of(rest.split("\\s+")).contains(key.getName().replace("key.", "")) ? 1 : 0));
+                }
             }
             case "status" -> status(mc);
             case "choose" -> {
@@ -133,6 +169,15 @@ public final class AiEngineDev {
         LOGGER.info("jello: phase={} job={} msg={} step={}/{} eta={} left={} safety={} stuck={} engine={}", s.phase(),
                 s.job() == null ? null : s.job().label(), s.message(), s.step(), s.steps(), Math.round(s.etaTicks()),
                 Math.round(s.distanceLeft()), s.safetyStop(), s.stuck() == null ? null : s.stuck().reason(), s.engine());
+        if (mc.player != null) {
+            LOGGER.info("world: paused={} focused={} screen={} menu={} pos={} food={} held={}", mc.isPaused(), mc.getWindow().isFocused(),
+                    mc.gui.screen() == null ? null : mc.gui.screen().getClass().getSimpleName(), mc.player.containerMenu.containerId,
+                    mc.player.blockPosition().toShortString(), mc.player.getFoodData().getFoodLevel(), mc.player.getMainHandItem());
+        }
+        if (com.mentalfrostbyte.jello.visuals.VisualsHooks.camera != null) {
+            LOGGER.info("camera: {} captures={}", com.mentalfrostbyte.jello.visuals.VisualsHooks.camera.position(1),
+                    com.mentalfrostbyte.jello.visuals.VisualsHooks.camera.capturesMovement());
+        }
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
         }

@@ -79,7 +79,7 @@ class ModuleTextKeysTest {
         }
         if (!missing.isEmpty() || !changed.isEmpty()) {
             System.out.println("en.json is behind the modules: " + missing.size() + " keys missing " + missing.subList(0, Math.min(20, missing.size()))
-                    + ", " + changed.size() + " changed " + changed + ". Run JELLO_I18N_MODULES_WRITE=1 gradlew test --tests *ModuleTextKeysTest");
+                    + ", " + changed.size() + " changed " + changed + ". Run JELLO_I18N_MODULES_WRITE=1 gradlew test --rerun --tests *ModuleTextKeysTest");
         }
     }
 

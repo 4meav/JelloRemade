@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 /**
  * The timeline: where you were (a point every 2 s, sparser while you stand still) and pinned events, per world and
  * dimension, for the last few hours (1–72, default 24). Kept in memory for the current world and dimension and
- * appended to {@code sigma5/timeline/<world>/<dimension>.jsonl} on the I/O thread every 10 s; older lines are
+ * appended to {@code jello/timeline/<world>/<dimension>.jsonl} on the I/O thread every 10 s; older lines are
  * compacted away on load and every 10 minutes. Client thread only; nothing runs per frame.
  * <p>Other players are never tracked: meeting one pins "Met X" at <em>your</em> position, once per 10 minutes.
  * The Timeline module turns it on; a world can be switched off ({@link #setWorldOff}).

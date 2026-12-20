@@ -341,6 +341,12 @@ public final class AiHudWords {
         };
     }
 
+    /** The toast title when Jello AI answered by itself. */
+    public static String autoTitle(AiChoice choice) {
+        return choice == AiChoice.SKIP_THEM ? t("ai.toast.auto_skip", "Skipped crops it can't reach")
+                : t("ai.toast.auto", "Jello AI chose: {0}", choiceLabel(choice, AiStatus.IDLE));
+    }
+
     /** A toast button's words: shorter than the Hub's rows. */
     static String choiceLabel(AiChoice choice, AiStatus s) {
         return switch (choice) {
@@ -414,27 +420,6 @@ public final class AiHudWords {
 
     public static String stashBody(JobSpec.Place place) {
         return t("ai.toast.stash_body", "{0} chest · kept tools, food and torches", place.name());
-    }
-
-    // ------------------------------------------------------------------------------------------------ guide
-
-    /** Words for the guide box's turn (board 26), {@code relative} degrees clockwise from where the camera faces. */
-    public static String turn(float relative) {
-        float a = Math.abs(relative);
-        if (a < 20.0F) {
-            return t("ai.guide.ahead", "Straight on");
-        }
-
-        boolean right = relative > 0;
-        if (a < 60.0F) {
-            return right ? t("ai.guide.bear_right", "Bear right") : t("ai.guide.bear_left", "Bear left");
-        }
-
-        if (a < 140.0F) {
-            return right ? t("ai.guide.turn_right", "Turn right") : t("ai.guide.turn_left", "Turn left");
-        }
-
-        return t("ai.guide.around", "Turn around");
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

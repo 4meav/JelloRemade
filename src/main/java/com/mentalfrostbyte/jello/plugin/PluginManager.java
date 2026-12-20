@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.plugin;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -67,7 +68,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * "settings": [{"name": ..., "value": ...}]}}. Module state and keybinds of plugin modules are saved with Jello's own
  * modules.
  * <p>
- * For the launcher: {@code sigma5/plugins-state.json} says how each plugin is doing ({@link PluginStateFile}), and
+ * For the launcher: {@code jello/plugins-state.json} says how each plugin is doing ({@link PluginStateFile}), and
  * {@code -Djello.plugins.off} turns plugins off before a profile's first run ({@link #OFF_PROPERTY}).
  */
 public final class PluginManager {
@@ -693,7 +694,7 @@ public final class PluginManager {
         return true;
     }
 
-    /** Writes {@code sigma5/plugins-state.json} for the launcher (see {@link PluginStateFile}). */
+    /** Writes {@code jello/plugins-state.json} for the launcher (see {@link PluginStateFile}). */
     private static void writeState() {
         List<PluginStateFile.Entry> entries = new ArrayList<>();
         List<String> summary = new ArrayList<>();
@@ -712,7 +713,7 @@ public final class PluginManager {
             summary.add(plugin.info.id() + " " + name);
         }
         try {
-            Path file = FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve(PluginStateFile.FILE_NAME);
+            Path file = JelloFolder.dir().resolve(PluginStateFile.FILE_NAME);
             if (PluginStateFile.write(file, PluginStateFile.toJson(JelloPluginApi.VERSION, entries)) && !summary.isEmpty()) {
                 LOGGER.info("Plugin states for the launcher: {}", String.join(", ", summary));
             }

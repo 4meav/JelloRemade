@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.b5screens;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -12,7 +13,6 @@ import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -48,7 +48,7 @@ import java.util.UUID;
 
 /**
  * What Trade Finder remembers: the trades of every villager whose screen was opened while it was on, per server or
- * world (as Chest Contents keys its chests), in {@code sigma5/trades/<server or world>.json}.
+ * world (as Chest Contents keys its chests), in {@code jello/trades/<server or world>.json}.
  * <p>A villager is written when its trade screen sends its offers (the game's own packet), and again after each trade. Every
  * five seconds, and only while Trade Finder is on, the villagers the player is near are looked up once: one that moved
  * has its place updated, and one missing three times in a row where it should be loaded is forgotten. Client thread only.
@@ -250,7 +250,7 @@ public final class TradeMemory {
     }
 
     public static Path directory() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("trades");
+        return JelloFolder.dir().resolve("trades");
     }
 
     private static @Nullable Map<UUID, Seen> current() {

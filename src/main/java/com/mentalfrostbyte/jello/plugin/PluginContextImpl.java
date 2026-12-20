@@ -1,12 +1,12 @@
 package com.mentalfrostbyte.jello.plugin;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.plugin.api.PluginContext;
 import com.mentalfrostbyte.jello.plugin.api.PluginInfo;
 import com.mentalfrostbyte.jello.plugin.api.PluginModule;
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
@@ -91,7 +91,7 @@ final class PluginContextImpl implements PluginContext {
 
     @Override
     public Path dataDir() {
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("jello").resolve("plugins").resolve(this.plugin.info.id());
+        Path dir = JelloFolder.home().resolve("plugins").resolve(this.plugin.info.id());
         try {
             Files.createDirectories(dir);
         } catch (IOException exception) {

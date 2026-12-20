@@ -1,15 +1,14 @@
 package com.mentalfrostbyte.jello.ui6.dev;
 
+import com.mentalfrostbyte.jello.gui.host.DevKeys;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 
 /**
- * Dev keys of Jello UI 6, active in a development launch or with {@code -Dsigma.devKeys=true} (the same switch as
- * {@code DevKeys}):
+ * Dev keys of Jello UI 6, active in a developer's launch ({@link DevKeys#enabled()}):
  * <ul>
  *     <li>{@code F9}: toggles the UI 6 HUD proof (watermark and coordinates).</li>
  *     <li>{@code F10}: opens the sample screen, or closes it when it is open; with Shift, the widget gallery.</li>
@@ -17,14 +16,12 @@ import net.minecraft.client.input.KeyEvent;
  * Called first from {@code DevKeys.onKey}, which the keyboard mixin runs at the head of {@code KeyboardHandler.keyPress}.
  */
 public final class Ui6Dev {
-    private static final boolean ENABLED = FabricLoader.getInstance().isDevelopmentEnvironment() || Boolean.getBoolean("sigma.devKeys");
-
     private Ui6Dev() {
     }
 
     /** @return true when the key was used here and vanilla should not see it */
     public static boolean onKey(long handle, int action, KeyEvent event) {
-        if (!ENABLED || action != InputConstants.PRESS) {
+        if (!DevKeys.enabled() || action != InputConstants.PRESS) {
             return false;
         }
 

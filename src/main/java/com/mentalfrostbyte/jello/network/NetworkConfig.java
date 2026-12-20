@@ -81,7 +81,7 @@ public final class NetworkConfig {
     }
 
     /**
-     * {@code -Djello.network.file}, which the launcher passes, else {@code <game dir>/sigma5/network.json} for a game it did
+     * {@code -Djello.network.file}, which the launcher passes, else {@code <game dir>/jello/network.json} for a game it did
      * not start.
      */
     private static Path resolve() {

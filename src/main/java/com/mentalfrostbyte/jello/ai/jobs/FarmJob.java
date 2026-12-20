@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -43,8 +44,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 /**
  * Farming ({@link JobSpec.Farm}, CR-B5-AI-FARM): scans the box for crops that are fully grown ({@link FarmCrops}),
@@ -147,6 +150,10 @@ final class FarmJob extends WalkJobs.TripJob {
     private boolean skipUnreachable;
     /** Fetching seeds from the chest. */
     private @Nullable ChestTrip take;
+    /** Keep farming with a chosen chest: this round's harvest has gone in (or there was none to put in). */
+    private boolean storedThisRound;
+    /** The store under way is the round's end one, not a full bag's: an empty or full chest doesn't end the job. */
+    private boolean storeAtRoundEnd;
 
     private Step step = Step.SCAN;
     private int scanX;
@@ -291,6 +298,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 this.roundRipe.clear();
                 this.roundSkipped.clear();
                 this.skipUnreachable = false;
+                this.storedThisRound = false;
                 this.waitingRound = false;
             }
             for (FarmCrops.Harvest h : this.ripe) {
@@ -326,7 +334,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 it.remove();
                 continue;
             }
-            if (this.skipped.contains(r.pos()) || this.unseen.contains(r.pos()) || this.slotOf(inventory, r.item()) < 0) {
+            if (this.skipped.contains(r.pos()) || this.unseen.contains(r.pos()) || seedSlot(i -> inventory.getItem(i).getItem(), r.item()) < 0) {
                 continue;
             }
             double d = dist(feet, r.pos());
@@ -398,13 +406,20 @@ final class FarmJob extends WalkJobs.TripJob {
         // crop, unless the player said to leave that crop bare.
         for (FarmCrops.Replant r : this.replants.values()) {
             if (!this.bare.contains(r.crop()) && !this.skipped.contains(r.pos()) && !this.unseen.contains(r.pos())
-                    && this.slotOf(inventory, r.item()) < 0) {
+                    && seedSlot(i -> inventory.getItem(i).getItem(), r.item()) < 0) {
                 this.seedsOut = r.crop();
                 return Tick.ask(AiStatus.SafetyStop.Reason.NO_SEEDS);
             }
         }
-        this.seedsShort = this.replants.values().stream().anyMatch(r -> this.slotOf(inventory, r.item()) < 0);
+        this.seedsShort = this.replants.values().stream().anyMatch(r -> seedSlot(i -> inventory.getItem(i).getItem(), r.item()) < 0);
         if (this.farm.keep()) {
+            // Keep farming with a chosen chest: the round's harvest goes in before the wait, not only when the bag is full.
+            if (storesAtRoundEnd(this.farm, this.storedThisRound, this.hasHarvest(inventory))) {
+                this.storedThisRound = true;
+                this.startStore(Objects.requireNonNull(this.farm.chest()), inventory,
+                        JelloText.t("ai.farm.storingRound", "Round done: putting the harvest away"), true);
+                return Tick.RUNNING;
+            }
             this.step = Step.WAIT;
             this.waited = 0;
             this.waitingRound = true;
@@ -608,7 +623,7 @@ final class FarmJob extends WalkJobs.TripJob {
         }
         if (w.kind() == Kind.HARVEST && w.harvest() != null && w.harvest().act() == FarmCrops.Act.BREAK) {
             // Only while it's still a grown crop (checked above) and under the crosshair.
-            if (this.breaking) {
+            if (this.breaking && mc.gameMode.isDestroying()) {
                 mc.gameMode.continueDestroyBlock(b, on.getDirection());
             } else {
                 mc.gameMode.startDestroyBlock(b, on.getDirection());
@@ -725,12 +740,50 @@ final class FarmJob extends WalkJobs.TripJob {
             }
             return true;
         }
-        int slot = this.slotOf(inventory, item);
+        // Seeds come from anywhere in the bag; in Jello Legit bone meal is hotbar only.
+        int slot = w.kind() == Kind.REPLANT ? seedSlot(i -> inventory.getItem(i).getItem(), item) : this.slotOf(inventory, item);
         if (slot < 0) {
             this.giveUp(w);
             return false;
         }
+        if (slot >= Inventory.getSelectionSize() && this.ai.legit()
+                && !standingStill(inventory.player.getDeltaMovement(), inventory.player.onGround())) {
+            // Jello Legit opens the inventory for the swap only once the player has stopped, as a person would.
+            this.ai.executor().input().release();
+            return false;
+        }
         return this.select(inventory, slot);
+    }
+
+    /** Where a seed is: the hotbar first, then the main inventory (Jello Legit too: it swaps it in), or -1. */
+    static int seedSlot(IntFunction<Item> bag, Item item) {
+        for (int i = 0; i < Bag.SLOTS; i++) {
+            if (bag.apply(i) == item) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** On the ground and stopped (under 0.01 of a block a tick across): the moment Jello Legit opens the inventory. */
+    static boolean standingStill(Vec3 motion, boolean onGround) {
+        return onGround && motion.horizontalDistanceSqr() < 1.0E-4;
+    }
+
+    /** Keep farming with a chosen chest, at a round's end: put the harvest in, once a round, when there is some. */
+    static boolean storesAtRoundEnd(JobSpec.Farm farm, boolean storedThisRound, boolean hasHarvest) {
+        return farm.keep() && farm.store() && farm.chest() != null && !storedThisRound && hasHarvest;
+    }
+
+    /** The bag holds something the store would put in: a yield beyond the first stack of each seed planted back. */
+    private boolean hasHarvest(Inventory inventory) {
+        for (int i = 0; i < Bag.SLOTS; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty() && FarmCrops.yield(stack) && !this.keptSeed(inventory, stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Where {@code item} is (hotbar only in Jello Legit), or -1. */
@@ -795,16 +848,21 @@ final class FarmJob extends WalkJobs.TripJob {
         if (chest == null) {
             return Tick.done(JelloText.t("ai.farm.noChest", "Inventory full and no chest in the farm"));
         }
-        // Everything the farm yields goes in but one stack of each seed it plants back.
+        this.startStore(chest, inventory, JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"), false);
+        return null;
+    }
+
+    /** To the chest with the harvest: everything the farm yields goes in but one stack of each seed it plants back. */
+    private void startStore(BlockPos chest, Inventory inventory, String message, boolean roundEnd) {
         ResourceKey<Level> dim = this.ai.dimension();
         this.store = new ChestTrip(this.ai, new JobSpec.Place("chest", chest, dim != null ? dim : Level.OVERWORLD),
                 stack -> !FarmCrops.yield(stack) || this.keptSeed(inventory, stack));
         this.store.trip().soft(this.soft::contains);
-        this.ai.message(JelloText.t("ai.farm.storing", "Inventory full: putting the harvest away"));
+        this.ai.message(message);
         this.storeChest = chest;
+        this.storeAtRoundEnd = roundEnd;
         this.step = Step.STORE;
         this.waitingRound = false;
-        return null;
     }
 
     /**
@@ -850,7 +908,7 @@ final class FarmJob extends WalkJobs.TripJob {
                 this.store = null;
                 this.storeChest = null;
                 this.lookedSinceWork = false;
-                if (store.moved() == 0) {
+                if (store.moved() == 0 && !this.storeAtRoundEnd) {
                     // Nothing went in: the chest is full, or the bag is full of what the farm keeps or doesn't grow.
                     yield Tick.done((store.full() ? JelloText.t("ai.farm.chestFull", "The chest is full")
                             : JelloText.t("ai.farm.full", "Inventory full")) + " · " + this.summary());
@@ -862,6 +920,12 @@ final class FarmJob extends WalkJobs.TripJob {
                 String why = store.failure();
                 this.store = null;
                 this.storeChest = null;
+                if (this.storeAtRoundEnd) {
+                    // The round's end store didn't make it: keep farming goes on, and a full bag tries again.
+                    this.lookedSinceWork = false;
+                    this.step = Step.NEXT;
+                    yield Tick.RUNNING;
+                }
                 yield Tick.failed(why != null ? why : JelloText.t("ai.stash.closed", "The stash closed"));
             }
             default -> Tick.RUNNING;
@@ -895,7 +959,7 @@ final class FarmJob extends WalkJobs.TripJob {
         // offered for this crop again, and the next round end asks Leave bare or Stop.
         LocalPlayer player = Minecraft.getInstance().player;
         JobSpec.Crop crop = this.seedsOut;
-        if (crop != null && (take.moved() == 0 || player == null || this.slotOf(player.getInventory(), FarmCrops.seed(crop)) < 0)) {
+        if (crop != null && (take.moved() == 0 || player == null || seedSlot(i -> player.getInventory().getItem(i).getItem(), FarmCrops.seed(crop)) < 0)) {
             this.chestTried.add(crop);
         }
         this.take = null;
@@ -919,6 +983,21 @@ final class FarmJob extends WalkJobs.TripJob {
     @Override
     List<AiChoice> stuckChoices() {
         return List.of(AiChoice.SKIP_THEM, AiChoice.RETRY, AiChoice.STOP);
+    }
+
+    @Override
+    boolean breaking() {
+        return this.breaking;
+    }
+
+    @Override
+    AiChoice autoAnswer() {
+        return autoAnswer(this.farm);
+    }
+
+    /** Keep farming answers Skip them by itself after a while stuck, so a farm left alone keeps going. */
+    static @Nullable AiChoice autoAnswer(JobSpec.Farm farm) {
+        return farm.keep() ? AiChoice.SKIP_THEM : null;
     }
 
     @Override

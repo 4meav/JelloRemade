@@ -119,6 +119,11 @@ class AiHudWordsTest {
     }
 
     @Test
+    void skippingByItselfSaysSo() {
+        assertEquals("Skipped crops it can't reach", AiHudWords.autoTitle(AiChoice.SKIP_THEM));
+    }
+
+    @Test
     void stuckOnAWalkOnlyTrip() {
         JobSpec.GoTo oldMine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), Level.OVERWORLD, true, "Old Mine", JobSpec.Precision.NEAR, 2,
                 true, false);
@@ -187,9 +192,5 @@ class AiHudWordsTest {
     void helpers() {
         assertEquals("Crosses the river at the ford", AiHudWords.firstClause("Crosses the river at the ford; no drops over 3."));
         assertEquals("a · c", AiHudWords.join("a", "", "c"));
-        assertEquals("Straight on", AiHudWords.turn(5.0F));
-        assertEquals("Bear right", AiHudWords.turn(35.0F));
-        assertEquals("Turn left", AiHudWords.turn(-90.0F));
-        assertEquals("Turn around", AiHudWords.turn(170.0F));
     }
 }

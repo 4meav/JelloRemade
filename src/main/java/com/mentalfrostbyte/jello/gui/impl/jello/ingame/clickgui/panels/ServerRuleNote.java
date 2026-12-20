@@ -60,7 +60,8 @@ public final class ServerRuleNote {
     /** Draws the note while a marked row is under the pointer; {@code alpha} is the ClickGUI's fade. */
     public static void draw(float alpha) {
         long now = Util.getMillis();
-        ServerRules.Server server = ServerLocks.here();
+        boolean script = module instanceof ServerLocks.Ruled;
+        ServerRules.Server server = script ? ServerLocks.joined() : ServerLocks.here();
         if (module == null || server == null || now - seen > 100L || now - since < DELAY_MS) {
             return;
         }
@@ -71,7 +72,8 @@ public final class ServerRuleNote {
                 : verdict.stale() ? JelloText.t("clickgui.rules.mayHaveChanged", "{0}'s rules may have changed", server.name())
                 : JelloText.t("clickgui.rules.dontSay", "{0}'s rules don't say", server.name());
         String checked = server.checked().format(DATE);
-        String foot = locked ? JelloText.t("clickgui.rules.comesBack", "Comes back on when you leave. Rules checked {0}.", checked)
+        String foot = locked && script && !ServerLocks.wanted(module) ? JelloText.t("clickgui.rules.checked", "Rules checked {0}.", checked)
+                : locked ? JelloText.t("clickgui.rules.comesBack", "Comes back on when you leave. Rules checked {0}.", checked)
                 : verdict.stale() ? JelloText.t("clickgui.rules.lastChecked", "Last checked {0}. It stays on: your call.", checked)
                 : JelloText.t("clickgui.rules.yourCall", "It stays on: your call.");
         int icon = 16;

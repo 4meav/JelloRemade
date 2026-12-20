@@ -9,8 +9,8 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 public enum AiIcon {
     NAV, PAUSE, PLAY, STOP, CHECK, WARN, X, PIN, SEARCH, PLUS, DRAG, CHEVRON, LOCK, CROSSHAIR, KEYBOARD, LIST, GEAR, SHIELD,
     EYE, CLOCK, HOME, BOX, RETRY, MAP, ROUTE,
-    // round 2 path looks: the next move (turns worked out from the path, jobs from its parts) and the card states
-    STRAIGHT, BEAR_LEFT, BEAR_RIGHT, TURN_LEFT, TURN_RIGHT, U_TURN, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK,
+    // round 2 path looks: the jobs on the way and the card states
+    STRAIGHT, TURN_RIGHT, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK,
     // round 2 settings: the Elytra row (r2-s3)
     WING;
 
@@ -172,21 +172,9 @@ public enum AiIcon {
                 path(c, k, 2.6F, 12.0F, 21.0F, 12.0F, 8.0F);
                 c.triangle(12.0F, 2.5F, 18.0F, 10.0F, 6.0F, 10.0F, 0.0F, k);
             }
-            case BEAR_LEFT, BEAR_RIGHT -> {
-                boolean m = this == BEAR_RIGHT;
-                path(c, k, 2.6F, mx(m, 14.0F), 21.0F, mx(m, 14.0F), 13.0F, mx(m, 8.5F), 7.5F);
-                c.triangle(mx(m, 4.5F), 3.5F, mx(m, 13.0F), 4.5F, mx(m, 5.5F), 12.0F, 0.0F, k);
-            }
-            case TURN_LEFT, TURN_RIGHT -> {
-                boolean m = this == TURN_RIGHT;
-                path(c, k, 2.6F, mx(m, 16.0F), 21.0F, mx(m, 16.0F), 10.0F, mx(m, 8.0F), 10.0F);
-                c.triangle(mx(m, 2.5F), 10.0F, mx(m, 9.0F), 4.0F, mx(m, 9.0F), 16.0F, 0.0F, k);
-            }
-            case U_TURN -> {
-                path(c, k, 2.6F, 16.0F, 21.0F, 16.0F, 10.0F);
-                c.polyline(curve(16.0F, 10.0F, 16.0F, 4.5F, 8.0F, 4.5F, 8.0F, 10.0F, 8), 2.6F, 0.0F, 0.0F, k);
-                path(c, k, 2.6F, 8.0F, 10.0F, 8.0F, 13.5F);
-                c.triangle(8.0F, 20.5F, 3.0F, 13.0F, 13.0F, 13.0F, 0.0F, k);
+            case TURN_RIGHT -> {
+                path(c, k, 2.6F, 8.0F, 21.0F, 8.0F, 10.0F, 16.0F, 10.0F);
+                c.triangle(21.5F, 10.0F, 15.0F, 4.0F, 15.0F, 16.0F, 0.0F, k);
             }
             case BRIDGE -> {
                 c.roundRect(3.0F, 12.0F, 18.0F, 8.0F, 1.5F, 0, W, k);
@@ -232,25 +220,5 @@ public enum AiIcon {
                 path(c, k, W, 11.0F, 20.5F, 12.0F, 8.0F, 13.0F, 20.5F);
             }
         }
-    }
-
-    /** {@code x} mirrored about the grid's middle when {@code mirror} (the right-hand turn glyphs). */
-    private static float mx(boolean mirror, float x) {
-        return mirror ? 24.0F - x : x;
-    }
-
-    /** The glyph of a turn by its signed angle in degrees (positive: right), as {@code AiRoute} names turns. */
-    public static AiIcon turn(float degrees) {
-        float a = Math.abs(degrees);
-        boolean right = degrees > 0;
-        if (a < 28.0F) {
-            return STRAIGHT;
-        }
-
-        if (a < 65.0F) {
-            return right ? BEAR_RIGHT : BEAR_LEFT;
-        }
-
-        return a < 140.0F ? right ? TURN_RIGHT : TURN_LEFT : U_TURN;
     }
 }

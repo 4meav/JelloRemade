@@ -14,17 +14,16 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
 
 /**
  * A route worked out once for the round 2 path looks (Waymarks and Ribbon in the world, the HUD card, the Atlas route):
- * the path's points and the distance walked to each, its moves in order (turns worked out from the path's corners, jobs
- * from the engine's parts) with the numbers the world signs, the Atlas and Go to share, and the smoothed line the Ribbon
- * is drawn along.
+ * the path's points and the distance walked to each, its moves in order (the jobs on the way, from the engine's parts) with
+ * the numbers the world signs, the Atlas and Go to share, and the smoothed line the Ribbon is drawn along. Turns are not
+ * moves: the marks on the path show the way (user, 2026-12-19).
  *
  * <p>Built once per {@link RouteView} (the engine makes a new one per plan) and kept for the two routes on screen, the
  * job's and the preview's, so a frame only reads arrays.
  */
 public final class AiRoute {
-    /** What a move is. Turns come from the path's corners; the rest are jobs on the way. */
+    /** What a move is: a job on the way. */
     public enum Kind {
-        BEAR, TURN, U_TURN,
         /** Placing blocks to get across (mint). */
         BRIDGE,
         /** Breaking blocks to get through (coral). */
@@ -36,33 +35,23 @@ public final class AiRoute {
         /** A long way up on foot (violet). */
         HILL;
 
-        public boolean job() {
-            return this.ordinal() >= BRIDGE.ordinal();
-        }
-
         /** Work on the way (bridge, break, swim, climb): what the world's job signs and the map's diamonds show. */
         public boolean work() {
-            return this.job() && this != HILL;
+            return this != HILL;
         }
     }
 
     /**
      * One move.
      *
-     * @param node   the path node it starts at (a turn: its corner)
-     * @param end    the node a job ends at (a turn: {@code node})
-     * @param angle  a turn's signed angle in degrees, positive to the right; 0 for a job
-     * @param size   a job's blocks: placed, broken, swum or climbed
+     * @param node   the path node it starts at
+     * @param end    the node it ends at
+     * @param size   its blocks: placed, broken, swum or climbed
      * @param number 1-based, in route order
      */
-    public record Move(Kind kind, int node, int end, float angle, int size, int number) {
-        public boolean right() {
-            return this.angle > 0;
-        }
-
+    public record Move(Kind kind, int node, int end, int size, int number) {
         public AiIcon icon() {
             return switch (this.kind) {
-                case BEAR, TURN, U_TURN -> AiIcon.turn(this.angle);
                 case BRIDGE -> AiIcon.BRIDGE;
                 case BREAK -> AiIcon.BREAK;
                 case SWIM -> AiIcon.SWIM;
@@ -71,17 +60,14 @@ public final class AiRoute {
             };
         }
 
-        /** The colour of a job (mint, coral, amber, violet); the accent blue for a turn. */
+        /** Its colour: mint, coral, amber or violet. */
         public int color() {
             return AiRoute.color(this.kind);
         }
 
-        /** "Bear left", "Bridge · 7 blocks", "Up the hill". */
+        /** "Bridge · 7 blocks", "Up the hill". */
         public String words() {
             return switch (this.kind) {
-                case BEAR -> this.right() ? t("ai.move.bear_right", "Bear right") : t("ai.move.bear_left", "Bear left");
-                case TURN -> this.right() ? t("ai.move.turn_right", "Turn right") : t("ai.move.turn_left", "Turn left");
-                case U_TURN -> t("ai.move.around", "Turn around");
                 case BRIDGE -> t("ai.move.bridge", "Bridge · {0} blocks", this.size);
                 case BREAK -> this.size == 1 ? t("ai.move.break_one", "Break a block") : t("ai.move.break", "Break {0} blocks", this.size);
                 case SWIM -> t("ai.move.swim", "Swim {0}", com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size));
@@ -90,7 +76,7 @@ public final class AiRoute {
             };
         }
 
-        /** The job's name alone, for a signpost's first line ("Bridge"), or the turn's words. */
+        /** The job's name alone, for a signpost's first line ("Bridge"). */
         public String name() {
             return switch (this.kind) {
                 case BRIDGE -> t("ai.move.bridge_name", "Bridge");
@@ -98,17 +84,15 @@ public final class AiRoute {
                 case SWIM -> t("ai.move.swim_name", "Swim");
                 case CLIMB -> t("ai.move.climb_name", "Climb");
                 case HILL -> t("ai.move.hill", "Up the hill");
-                default -> this.words();
             };
         }
 
-        /** A job's size for a signpost's second line ("7 blocks", "30 blocks up"); "" for a turn. */
+        /** Its size for a signpost's second line ("7 blocks", "30 blocks up"). */
         public String sizeWords() {
             return switch (this.kind) {
                 case BRIDGE, BREAK -> t("ai.move.blocks", "{0} blocks", this.size);
                 case SWIM -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.distance(this.size);
                 case CLIMB, HILL -> t("ai.move.up", "{0} blocks up", this.size);
-                default -> "";
             };
         }
     }
@@ -125,16 +109,9 @@ public final class AiRoute {
             case BREAK -> CORAL;
             case SWIM -> AMBER;
             case CLIMB, HILL -> VIOLET;
-            default -> ACCENT;
         };
     }
 
-    /** Blocks of path each side of a corner whose heading it compares. */
-    static final double ARM = 4.0;
-    /** Smaller changes of heading are not turns. */
-    static final float MIN_TURN = 28.0F;
-    /** Corners closer than this are one turn. */
-    static final double MERGE = 6.0;
     /** A climb on foot this high within {@link #HILL_RUN} blocks of path is "Up the hill". */
     static final int HILL_RISE = 8;
     static final double HILL_RUN = 32.0;
@@ -181,13 +158,12 @@ public final class AiRoute {
             }
         }
 
-        List<Move> found = new ArrayList<>(this.turns());
-        found.addAll(this.jobs(view, path));
-        found.sort(Comparator.comparingInt(Move::node).thenComparing(m -> m.kind().job()));
+        List<Move> found = this.jobs(view, path);
+        found.sort(Comparator.comparingInt(Move::node));
         List<Move> numbered = new ArrayList<>(found.size());
         for (int i = 0; i < found.size(); i++) {
             Move m = found.get(i);
-            numbered.add(new Move(m.kind(), m.node(), m.end(), m.angle(), m.size(), i + 1));
+            numbered.add(new Move(m.kind(), m.node(), m.end(), m.size(), i + 1));
         }
 
         this.moves = List.copyOf(numbered);
@@ -276,10 +252,10 @@ public final class AiRoute {
         return this.n == 0 ? 0 : this.along[Math.max(0, Math.min(this.n - 1, i))];
     }
 
-    /** The first move still ahead of node {@code index}: a job the player is in counts until its end. */
+    /** The first move still ahead of node {@code index}: one the player is in counts until its end. */
     public @Nullable Move next(int index) {
         for (Move m : this.moves) {
-            if (m.kind().job() ? m.end() > index : m.node() > index) {
+            if (m.end() > index) {
                 return m;
             }
         }
@@ -296,7 +272,7 @@ public final class AiRoute {
     /** The job the player is in at node {@code index}, or null. */
     public @Nullable Move jobAt(int index) {
         for (Move m : this.moves) {
-            if (m.kind().job() && m.node() <= index && index < m.end()) {
+            if (m.node() <= index && index < m.end()) {
                 return m;
             }
         }
@@ -398,87 +374,6 @@ public final class AiRoute {
 
     // ------------------------------------------------------------------------------------------------ building
 
-    /** Signed change of heading at {@code d} along the path, over {@code arm} blocks each way; positive turns right. */
-    float bend(double d, double arm) {
-        double ax = this.xAt(d) - this.xAt(d - arm);
-        double az = this.zAt(d) - this.zAt(d - arm);
-        double bx = this.xAt(d + arm) - this.xAt(d);
-        double bz = this.zAt(d + arm) - this.zAt(d);
-        if (ax * ax + az * az < 1.0E-6 || bx * bx + bz * bz < 1.0E-6) {
-            return 0.0F;
-        }
-
-        // x east, z south: a right turn (clockwise from above) has a positive cross product
-        double cross = ax * bz - az * bx;
-        double dot = ax * bx + az * bz;
-        return (float) Math.toDegrees(Math.atan2(cross, dot));
-    }
-
-    /** Corners where the heading changes by {@link #MIN_TURN} or more; a staircase of steps is a straight line. */
-    private List<Move> turns() {
-        List<Move> out = new ArrayList<>();
-        if (this.n < 3) {
-            return out;
-        }
-
-        double total = this.length();
-        int best = -1;
-        float bestBend = 0.0F;
-        for (int i = 1; i < this.n - 1; i++) {
-            double d = this.along[i];
-            // a full arm each way: at the path's ends there is no way in (or out) to turn from
-            boolean inside = d >= ARM && d <= total - ARM;
-            float b = inside ? this.bend(d, ARM) : 0.0F;
-            if (Math.abs(b) >= MIN_TURN) {
-                if (best < 0 || Math.abs(b) > Math.abs(bestBend)) {
-                    best = i;
-                    bestBend = b;
-                }
-
-                continue;
-            }
-
-            if (best >= 0) {
-                this.addTurn(out, best);
-                best = -1;
-            }
-        }
-
-        if (best >= 0) {
-            this.addTurn(out, best);
-        }
-
-        return out;
-    }
-
-    private void addTurn(List<Move> out, int node) {
-        // the whole turn, over longer arms, says what kind it is
-        float angle = this.bend(this.along[node], ARM * 1.5);
-        if (Math.abs(angle) < MIN_TURN) {
-            angle = this.bend(this.along[node], ARM);
-        }
-
-        if (!out.isEmpty()) {
-            Move last = out.getLast();
-            if (this.along[node] - this.along[last.node()] < MERGE) {
-                float sum = last.angle() + angle;
-                out.removeLast();
-                if (Math.abs(sum) >= MIN_TURN) {
-                    out.add(new Move(kind(sum), last.node(), last.node(), sum, 0, 0));
-                }
-
-                return;
-            }
-        }
-
-        out.add(new Move(kind(angle), node, node, angle, 0, 0));
-    }
-
-    static Kind kind(float angle) {
-        float a = Math.abs(angle);
-        return a < 65.0F ? Kind.BEAR : a < 140.0F ? Kind.TURN : Kind.U_TURN;
-    }
-
     /** Jobs on the way: the engine's parts when it gives them, else the blocks to place and break along the path. */
     private List<Move> jobs(RouteView view, List<BlockPos> path) {
         List<Move> out = new ArrayList<>();
@@ -488,10 +383,10 @@ public final class AiRoute {
                 int from = p.from();
                 int to = Math.min(this.n - 1, p.to());
                 switch (p.move()) {
-                    case PLACE -> out.add(new Move(Kind.BRIDGE, from, to, 0.0F, Math.max(1, near(view.toPlace(), from, to)), 0));
-                    case DIG -> out.add(new Move(Kind.BREAK, from, to, 0.0F, Math.max(1, near(view.toBreak(), from, to)), 0));
-                    case SWIM -> out.add(new Move(Kind.SWIM, from, to, 0.0F, (int) Math.round(this.along[to] - this.along[from]), 0));
-                    case CLIMB -> out.add(new Move(Kind.CLIMB, from, to, 0.0F, (int) Math.abs(this.y[to] - this.y[from]), 0));
+                    case PLACE -> out.add(new Move(Kind.BRIDGE, from, to, Math.max(1, near(view.toPlace(), from, to)), 0));
+                    case DIG -> out.add(new Move(Kind.BREAK, from, to, Math.max(1, near(view.toBreak(), from, to)), 0));
+                    case SWIM -> out.add(new Move(Kind.SWIM, from, to, (int) Math.round(this.along[to] - this.along[from]), 0));
+                    case CLIMB -> out.add(new Move(Kind.CLIMB, from, to, (int) Math.abs(this.y[to] - this.y[from]), 0));
                     default -> {
                     }
                 }
@@ -559,7 +454,7 @@ public final class AiRoute {
                 size++;
             }
 
-            out.add(new Move(kind, start, Math.min(this.n - 1, Math.max(end, start + 1)), 0.0F, size, 0));
+            out.add(new Move(kind, start, Math.min(this.n - 1, Math.max(end, start + 1)), size, 0));
             i++;
         }
     }
@@ -596,7 +491,7 @@ public final class AiRoute {
             }
 
             if (rise >= HILL_RISE && !overlaps(out, i, top)) {
-                out.add(new Move(Kind.HILL, i, top, 0.0F, rise, 0));
+                out.add(new Move(Kind.HILL, i, top, rise, 0));
                 i = top + 1;
             } else {
                 i++;
@@ -606,7 +501,7 @@ public final class AiRoute {
 
     private static boolean overlaps(List<Move> moves, int from, int to) {
         for (Move m : moves) {
-            if (m.kind().job() && m.node() <= to && from <= m.end()) {
+            if (m.node() <= to && from <= m.end()) {
                 return true;
             }
         }

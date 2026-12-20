@@ -14,7 +14,7 @@ import java.util.Map;
  * from these colours: {@code light} and {@code dark} are the two ends of its gradient (top to bottom of a cape, root
  * to tip of a wing), {@code accent} a detail colour (a hat band, a crown's gems, a bee's stripes).
  *
- * @param id    stable key saved in {@code sigma5/cosmetics.json}
+ * @param id    stable key saved in {@code jello/cosmetics.json}
  * @param model which shape draws it, within its category
  */
 public record Cosmetic(String id, String name, CosmeticCategory category, String model, int light, int dark, int accent) {

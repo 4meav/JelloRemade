@@ -2,19 +2,18 @@ package com.mentalfrostbyte.jello.ai.jobs;
 
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.exec.Aim;
+import com.mentalfrostbyte.jello.ai.exec.AiMenu;
 import com.mentalfrostbyte.jello.ai.exec.Intent;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,6 +33,8 @@ final class ChestTrip {
     }
 
     static final int OPEN_TICKS = 60;
+    /** Times the chest is opened again after the player closed it. */
+    static final int REOPEN = 3;
 
     private final JelloAiEngine ai;
     private final BlockPos chest;
@@ -48,6 +49,7 @@ final class ChestTrip {
     private int wait;
     private int opening;
     private boolean clicked;
+    private int closed;
     private int moved;
     /** A stack would not go in: the chest is full. */
     private boolean full;
@@ -101,7 +103,12 @@ final class ChestTrip {
             this.fail(JelloText.t("ai.stash.didntOpen", "The stash didn't open"));
             return;
         }
-        if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen && !(screen.getMenu() instanceof InventoryMenu)) {
+        if (!this.clicked && AiMenu.playersOwn(player)) {
+            // Only one container can be open: the player's (a chest, a server's menu) first.
+            this.ai.executor().input().release();
+            return;
+        }
+        if (this.clicked && AiMenu.opened(player) != null) {
             this.ai.executor().input().release();
             this.state = State.MOVING;
             this.wait = this.pace();
@@ -125,6 +132,7 @@ final class ChestTrip {
         HitResult hit = mc.hitResult;
         if (!this.clicked && hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
                 && block.getBlockPos().equals(this.chest)) {
+            AiMenu.expect(true);
             if (mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, block).consumesAction()) {
                 player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
             }
@@ -133,10 +141,17 @@ final class ChestTrip {
     }
 
     private void moving() {
-        Minecraft mc = Minecraft.getInstance();
-        LocalPlayer player = mc.player;
-        if (player == null || !(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)
-                || screen.getMenu() instanceof InventoryMenu) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        AbstractContainerMenu menu = player == null ? null : AiMenu.opened(player);
+        if (player == null || menu == null) {
+            if (player != null && ++this.closed <= REOPEN) {
+                // The player closed it (Esc, or their own inventory): open it again and go on.
+                this.state = State.OPENING;
+                this.opening = 0;
+                this.clicked = false;
+                this.lastSlot = -1;
+                return;
+            }
             this.state = this.moved > 0 ? State.DONE : State.FAILED;
             if (this.failure == null && this.state == State.FAILED) {
                 this.failure = JelloText.t("ai.stash.closed", "The stash closed");
@@ -147,7 +162,6 @@ final class ChestTrip {
             this.wait--;
             return;
         }
-        AbstractContainerMenu menu = screen.getMenu();
         if (this.lastSlot >= 0) {
             Slot last = menu.slots.get(this.lastSlot);
             int now = last.hasItem() ? last.getItem().getCount() : 0;
@@ -188,16 +202,17 @@ final class ChestTrip {
     private void fail(String why) {
         this.failure = why;
         this.state = State.FAILED;
+        AiMenu.expect(false);
         this.ai.executor().input().release();
     }
 
     void stop() {
         this.trip.stop();
         this.ai.executor().input().release();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.gui.screen() instanceof AbstractContainerScreen<?> screen
-                && !(screen.getMenu() instanceof InventoryMenu) && this.state == State.MOVING) {
-            mc.player.closeContainer();
+        AiMenu.expect(false);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && this.state == State.MOVING && AiMenu.opened(player) != null) {
+            player.closeContainer();
         }
     }
 

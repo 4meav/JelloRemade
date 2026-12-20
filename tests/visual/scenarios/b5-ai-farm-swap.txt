@@ -1,0 +1,90 @@
+# Jello AI in Jello Legit takes seeds out of the main inventory (b5-ai-engine, the farm picks): nine ripe wheat, blocks
+# drop nothing, a hotbar of dirt and 16 wheat seeds in the main inventory only. It harvests, stands still, opens the
+# inventory, swaps the seeds into the hotbar and plants all nine; it doesn't ask for seeds.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-swap.txt 1920 1080 2 <out>
+mode legit
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /gamerule block_drops false
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.1 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.2 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.3 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.4 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.5 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.6 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.7 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.8 with minecraft:dirt 64
+cmd /item replace entity @s inventory.11 with minecraft:wheat_seeds 16
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 farm
+ai engine exec farm 0 149 0 18 153 18
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine blocks 0 149 0 18 153 18
+log step end
+quit

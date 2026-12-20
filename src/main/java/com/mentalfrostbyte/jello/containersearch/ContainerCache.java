@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.containersearch;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -16,7 +17,6 @@ import net.minecraft.world.InteractionResult;
 import com.mentalfrostbyte.jello.preview.EnderChestCache;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -52,7 +52,7 @@ import java.util.Objects;
 
 /**
  * ContainerSearch's memory of the containers the user opened, client-side and per server or world:
- * {@code <gameDir>/sigma5/containers/<key>.json}, the key being InventoryPreview's ender chest key ({@code mp_<address>}
+ * {@code <gameDir>/jello/containers/<key>.json}, the key being InventoryPreview's ender chest key ({@code mp_<address>}
  * or {@code sp_<save folder>}). Each entry is one block container (a double chest is one entry with its other half),
  * with the non-empty stacks as last seen. An entry is written when its screen opens, updated while it is open and the
  * contents change, saved when the screen closes, and dropped once its chunk is loaded and the block is no longer a
@@ -130,7 +130,7 @@ public final class ContainerCache {
     }
 
     public static Path directory() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("containers");
+        return JelloFolder.dir().resolve("containers");
     }
 
     /** Fabric's use-block callback: the block a container screen may be about to open for. */

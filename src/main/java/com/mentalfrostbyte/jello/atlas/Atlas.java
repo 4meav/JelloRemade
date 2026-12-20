@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.Snapshots;
@@ -89,7 +90,7 @@ public final class Atlas {
     }
 
     public static Path directory() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("atlas");
+        return JelloFolder.dir().resolve("atlas");
     }
 
     public RouteSession route() {

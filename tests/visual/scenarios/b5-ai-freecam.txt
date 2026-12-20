@@ -1,0 +1,57 @@
+# Freecam with Jello AI (b5-ai-engine, CR-B5-AI-FREECAM). Jello AI walks the player east while the player's own keys fly the
+# camera up and west. Each status line has both positions: pos goes east, camera goes up and west, phase stays RUNNING.
+# Then with the keys up the camera hovers and the walk goes on. Then Freecam ends with a key still held: no "You moved".
+# Last, let go and pressed again, the same key pauses the job. "hold" sets the keyboard's own state, which Freecam alone
+# doesn't read (it reads the key mappings), so Freecam with no job isn't covered here.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-freecam.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 110 156 6 air
+cmd /fill 0 149 0 110 149 6 stone
+cmd /fill 40 150 2 42 151 4 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 2 150 3 -90 10
+sleep-real 2000
+log step 1 Freecam on
+enable Freecam
+ai engine hold none
+sleep-real 500
+ai engine status
+log step 2 Jello AI walks, the player's keys fly the camera up and back
+ai engine walk 105 150 3
+ai engine hold back jump
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture freecam_01_flying
+log step 3 keys up: the camera hovers, the walk goes on
+ai engine hold none
+sleep-real 1000
+ai engine status
+sleep-real 2000
+ai engine status
+log step 4 Freecam off with a key held
+ai engine hold left
+sleep-real 500
+disable Freecam
+sleep-real 1500
+ai engine status
+log step 5 pressed again: that pauses
+ai engine hold none
+sleep-real 500
+ai engine hold left
+sleep-real 500
+ai engine status
+ai engine hold none
+log step end
+quit

@@ -19,6 +19,7 @@ import java.util.Locale;
  * <ul>
  *   <li>{@code spotify demo}: the demo account, signed in, and the player switched to Spotify</li>
  *   <li>{@code spotify source jello|spotify}: switches the player</li>
+ *   <li>{@code spotify switch on|off}: Jello's Spotify switch (the built-in feature)</li>
  *   <li>{@code spotify paused}, {@code spotify device <name>}, {@code spotify podcast}, {@code spotify nothing [off]}:
  *       what the demo account plays</li>
  *   <li>{@code spotify premium off}: a Free account (view only); {@code spotify premium on} undoes it</li>
@@ -49,6 +50,7 @@ final class SpotifyCaptures {
                 MusicSources.use(MusicSources.SPOTIFY);
             }
             case "source" -> MusicSources.use(rest);
+            case "switch" -> com.mentalfrostbyte.jello.features.BuiltInFeature.SPOTIFY.setEnabled(rest.equals("on"));
             case "paused" -> api().pausedAt(84_000);
             case "device" -> api().playOn(rest);
             case "podcast" -> api().podcast(!rest.equals("off"));

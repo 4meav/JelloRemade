@@ -14,11 +14,16 @@ import net.minecraft.world.entity.player.Inventory;
 public final class Eater {
     /** Longest an eat may take (food takes 32 ticks). */
     static final int MAX_TICKS = 60;
+    /** Times an eat that was cut short is started. */
+    static final int MAX_TRIES = 4;
 
     private int slot = -1;
     private int previous = -1;
     private int ticks;
     private boolean started;
+    /** How many of the food there were, and how often eating it was started. */
+    private int count;
+    private int tries;
 
     public boolean busy() {
         return this.slot >= 0;
@@ -40,6 +45,7 @@ public final class Eater {
         this.slot = food;
         this.ticks = 0;
         this.started = false;
+        this.tries = 0;
         return true;
     }
 
@@ -53,7 +59,7 @@ public final class Eater {
             return true;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.screen() != null || mc.gameMode == null) {
+        if (mc.gameMode == null) {
             return true;
         }
         Inventory inventory = player.getInventory();
@@ -62,11 +68,22 @@ public final class Eater {
         }
         if (!this.started) {
             this.started = true;
+            this.ticks = 0;
+            this.tries++;
+            this.count = player.getMainHandItem().getCount();
             mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             input.use(true);
             return true;
         }
-        if (++this.ticks > MAX_TICKS || this.ticks > 2 && !player.isUsingItem()) {
+        // Every tick: a screen that opens lets go of the keys.
+        input.use(true);
+        boolean stopped = ++this.ticks > 2 && !player.isUsingItem();
+        if (stopped && this.tries < MAX_TRIES && player.getMainHandItem().getCount() == this.count) {
+            // Cut short (the game menu does that): start again.
+            this.started = false;
+            return true;
+        }
+        if (stopped || this.ticks > MAX_TICKS) {
             this.stop(player, input);
             return false;
         }

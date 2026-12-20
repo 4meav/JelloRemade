@@ -353,6 +353,11 @@ public final class StudioProject {
 		if (project == null) {
 			throw new IllegalArgumentException("empty project");
 		}
+		for (Clip clip : project.clips) {
+			if (clip.replay != null) {
+				clip.replay = Library.current(clip.replay);
+			}
+		}
 		return project;
 	}
 

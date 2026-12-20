@@ -34,7 +34,7 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 ```
 
 - Agreed with launcher-j6. Path: the launcher passes `-Djello.network.file=<absolute path>` (its own `network.json`,
-  outside any profile). A game it did not start uses `<gameDir>/sigma5/network.json`.
+  outside any profile). A game it did not start uses `<gameDir>/jello/network.json`.
 - The launcher also passes `-Djello.network.device=<uuid>`, one id per PC; without it the game makes its own.
 - The game re-reads it when it changes. It writes `appearOffline` and `showCosmetics`, and, when the player presses
   Join in the welcome tour, the account's `name`, `joined`, `joinedAt` and the four privacy switches
@@ -43,7 +43,7 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
   or http to this computer.
 - No file, no account entry or `joined: false` means nothing is sent at all.
 - The launcher's refresh token is never in this file. The game signs in itself (its own Mojang `join`) and keeps its
-  own refresh token in `<gameDir>/sigma5/network-session.json`. Tokens are never logged.
+  own refresh token in `<gameDir>/jello/network-session.json`. Tokens are never logged.
 
 ## What the game sends
 
@@ -59,7 +59,7 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 
 One switch per server, "Party positions here", covers both ways: the player's position, shared pins and pings, and
 seeing the party's (Atlas markers, compass, MiniMap 2, in-world tags, the list's distances). Off until allowed.
-`network/LegitServers` keeps it in `sigma5/config.json` as `"legitPartyServers"` (host to `allowed`, `at`, `how`),
+`network/LegitServers` keeps it in `jello/config.json` as `"legitPartyServers"` (host to `allowed`, `at`, `how`),
 apart from Jello's `"networkPositionServers"`, plus `"legitPartyAsk"`.
 
 - Servers in `ServerRules`' list stay off in Legit with no override, and say why.
