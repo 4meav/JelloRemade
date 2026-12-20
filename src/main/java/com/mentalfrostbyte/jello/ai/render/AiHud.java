@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.EventBus;
@@ -35,7 +36,18 @@ public final class AiHud {
     private static final AiListener LISTENER = new AiListener() {
         @Override
         public void jobFinished(JobRecord record) {
-            done(record);
+            if (!(record.spec() instanceof JobSpec.Farm)) {
+                done(record, null);
+            }
+        }
+
+        /** A farm's numbers come with its DONE status, right after the record; the next job may start in the same tick. */
+        @Override
+        public void statusChanged(AiStatus previous, AiStatus current) {
+            if (current.phase() == AiStatus.Phase.DONE && current.finished() != null && current.finished().spec() instanceof JobSpec.Farm) {
+                AiFarmWords.follow(current);
+                done(current.finished(), current.farming());
+            }
         }
 
         @Override
@@ -66,10 +78,14 @@ public final class AiHud {
         EventBus.register(new Events());
     }
 
-    private static void done(JobRecord record) {
+    private static void done(JobRecord record, AiStatus.@Nullable Farming farming) {
         if (record.id() != lastDoneId) {
             lastDoneId = record.id();
-            AiToasts.done(record);
+            if (record.spec() instanceof JobSpec.Farm) {
+                AiToasts.farmed(record, farming);
+            } else {
+                AiToasts.done(record);
+            }
         }
     }
 
@@ -87,6 +103,7 @@ public final class AiHud {
         }
 
         AiStatus now = ai.status();
+        AiFarmWords.follow(now);
         if (now != last) {
             changed(last, now);
             last = now;
@@ -113,7 +130,7 @@ public final class AiHud {
             }
             case DONE -> {
                 if (now.finished() != null && !Objects.equals(before.finished(), now.finished())) {
-                    done(now.finished());
+                    done(now.finished(), now.farming());
                 }
             }
             default -> {

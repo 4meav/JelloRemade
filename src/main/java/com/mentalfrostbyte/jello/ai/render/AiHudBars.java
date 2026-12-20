@@ -165,6 +165,8 @@ public final class AiHudBars {
     public static final class Preview implements SigmaHudElement {
         private static final int W = 800;
         private static final int H = 62;
+        private static final com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiFarmField FIELD =
+                new com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiFarmField();
 
         @Override
         public String id() {
@@ -200,6 +202,11 @@ public final class AiHudBars {
         public void render(float partialTicks) {
             if (JelloAi.get().previewSpec() instanceof JobSpec.Fly fly) {
                 this.renderFlight(fly, JelloAi.get().previewRoute());
+                return;
+            }
+
+            if (JelloAi.get().previewSpec() instanceof JobSpec.Farm farm) {
+                this.renderFarm(farm);
                 return;
             }
 
@@ -273,6 +280,43 @@ public final class AiHudBars {
                         : List.<String[]>of(new String[]{"Esc", t("ai.preview.cancel", "Cancel")});
                 float kw = keysWidth(keys);
                 float kx = W - 18.0F - kw;
+                for (String[] k : keys) {
+                    kx += AiHudCard.keycap(c, kx, (H - 22) / 2.0F, k[0]) + 6.0F;
+                    HudUx.text(font, kx, ty, k[1], 0xFFFFFFFF);
+                    kx += HudUx.advance(font, k[1]) + 12.0F;
+                }
+            });
+        }
+
+        /** "Preview · Farm all crops · 156 ripe · 87 growing", Enter Start farming, Shift Enter Queue, Esc Cancel. */
+        private void renderFarm(JobSpec.Farm farm) {
+            com.mentalfrostbyte.jello.ai.farm.FarmScan scan = FIELD.look(farm.corner1(), farm.corner2()).scan();
+            int ripe = 0;
+            int growing = 0;
+            for (java.util.Map.Entry<JobSpec.Crop, com.mentalfrostbyte.jello.ai.farm.FarmScan.Counts> e : scan.counts().entrySet()) {
+                if (farm.farms(e.getKey())) {
+                    ripe += e.getValue().ripe();
+                    growing += e.getValue().growing();
+                }
+            }
+
+            String counts = t("ai.farming.ripe", "{0} ripe", AiWords.num(ripe)) + " · " + t("ai.farming.n_growing", "{0} growing", AiWords.num(growing));
+            HudUx.frame(() -> {
+                Ui6Canvas c = HudUx.canvas();
+                HudLook.softShadow(c, 0.0F, 0.0F, W, H, 12.0F, 0.8F);
+                c.rect(0.0F, 0.0F, W, H, 0xED242424);
+                HudUx.Font font = HudUx.LIGHT18;
+                float ty = (H - HudUx.height(font)) / 2.0F;
+                List<String[]> keys = List.<String[]>of(new String[]{"Enter", t("ai.farming.start", "Start farming")},
+                        new String[]{"Shift Enter", t("ai.preview.queue", "Queue")}, new String[]{"Esc", t("ai.preview.cancel", "Cancel")});
+                float kx = W - 18.0F - keysWidth(keys);
+                float x = piece(font, 18.0F, ty, t("ai.preview.title", "Preview"), 0xFFFFFFFF);
+                String name = AiWords.jobName(farm);
+                if (x + HudUx.advance(font, name + " ·") + 14.0F + HudUx.advance(font, counts) + 14.0F <= kx) { // else the counts alone
+                    x = piece(font, x, ty, name + " ·", 0xFFFFFFFF);
+                }
+
+                piece(font, x, ty, counts, HudLook.alpha(0xFFFFFF, 0.65F));
                 for (String[] k : keys) {
                     kx += AiHudCard.keycap(c, kx, (H - 22) / 2.0F, k[0]) + 6.0F;
                     HudUx.text(font, kx, ty, k[1], 0xFFFFFFFF);

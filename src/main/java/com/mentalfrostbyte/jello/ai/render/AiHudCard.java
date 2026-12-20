@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.render;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
@@ -86,7 +87,7 @@ public final class AiHudCard {
             h += 12 + 3;
         }
 
-        if (c.miningBlock()) {
+        if (c.miningBlock() || c.farmBlock()) {
             h += 12 + 36 + 12 + 16;
         } else if (!c.facts().isEmpty()) {
             h += 10 + small;
@@ -145,9 +146,14 @@ public final class AiHudCard {
             y += 3;
         }
 
-        if (card.miningBlock()) {
+        if (card.miningBlock() || card.farmBlock()) {
             y += 12;
-            mining(c, status, y);
+            if (card.farmBlock()) {
+                farming(c, status, y);
+            } else {
+                mining(c, status, y);
+            }
+
             y += 36 + 12 + 16;
         } else if (!card.facts().isEmpty()) {
             y += 10;
@@ -229,6 +235,61 @@ public final class AiHudCard {
         } else {
             AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
             fact(rx + 22.0F, ry, t("ai.card.broken", "{0} blocks broken", AiWords.num(m.blocksBroken())), ink);
+        }
+    }
+
+    /** Boards f03 and f04: the crop and how many of how many (or the chest, or the wait), then slots, seeds, bone meal, food. */
+    private static void farming(Ui6Canvas c, AiStatus s, float y) {
+        AiHudWords.FarmRow row = AiHudWords.farmRow(s, System.currentTimeMillis());
+        if (row == null || !(s.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm farm)) {
+            return;
+        }
+
+        float x = PAD_X + 40.0F;
+        if (row.item() == null) {
+            AiIcon.CLOCK.draw(c, PAD_X, y + 3.0F, 30.0F, 0xFFFFFFFF);
+            HudUx.text(TITLE, x, y + 18.0F - HudUx.height(TITLE) / 2.0F, row.big(), 0xFFFFFFFF);
+            x += HudUx.advance(TITLE, row.big());
+        } else {
+            HudUx.item(AiKit.stack(row.item()), PAD_X, y + 3.0F, 30.0F);
+            HudUx.text(BIG, x, y - 1.0F, row.big(), 0xFFFFFFFF);
+            x += HudUx.advance(BIG, row.big()) + 8.0F;
+            HudUx.text(MID, x, y + 10.0F, row.mid(), HudLook.alpha(0xFFFFFF, 0.6F));
+            x += HudUx.advance(MID, row.mid());
+        }
+
+        int dim = HudLook.alpha(0xFFFFFF, 0.75F);
+        int small = HudUx.height(SMALL);
+        float ly = y + 1.0F;
+        for (String line : new String[]{row.top(), row.bottom()}) {
+            float w = HudUx.width(SMALL, line);
+            if (!line.isEmpty() && W - PAD_X - w > x + 8.0F) { // a long chest name leaves no room: the count matters more
+                HudUx.text(SMALL, W - PAD_X - w, ly, line, dim);
+            }
+
+            ly += small;
+        }
+
+        float ry = y + 36 + 12;
+        float rx = PAD_X;
+        int ink = HudLook.alpha(0xFFFFFF, 0.85F);
+        AiStatus.Supplies sup = s.supplies();
+        if (sup != null) {
+            AiIcon.BOX.draw(c, rx, ry, 16.0F, ink);
+            rx = fact(rx + 22.0F, ry, sup.usedSlots() + "/" + sup.totalSlots(), ink);
+        }
+
+        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, s.farming() == null ? null : s.farming().crop());
+        if (seed != null) {
+            HudUx.item(new net.minecraft.world.item.ItemStack(seed), rx, ry, 16.0F);
+            rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.carried(seed)), ink);
+        }
+
+        HudUx.item(AiKit.stack("minecraft:bone_meal"), rx, ry, 16.0F);
+        rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.boneMeal()), ink);
+        if (sup != null && sup.food() != null) {
+            HudUx.item(AiKit.stack(sup.food()), rx, ry, 16.0F);
+            fact(rx + 22.0F, ry, AiWords.num(sup.foodCount()), ink);
         }
     }
 

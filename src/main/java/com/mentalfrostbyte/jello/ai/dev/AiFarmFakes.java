@@ -61,6 +61,7 @@ final class AiFarmFakes {
                         chest, chest == null ? -1 : 13, cut, null, 0);
             }
             case "farm-wait" -> {
+                phase = AiStatus.Phase.PLANNING; // as the engine has it while nothing is ripe
                 message = "Waiting for crops to grow";
                 all(cut);
                 farming = new AiStatus.Farming(AiStatus.Farming.Stage.WAITING, 170, 138, 0, 0, null, 1, 4800, JobSpec.Crop.WHEAT, null, -1,

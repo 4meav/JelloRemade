@@ -354,7 +354,11 @@ public final class AiFakeEngine implements JelloAi {
         if (spec instanceof JobSpec.GoTo g) {
             this.preview = this.previewTo(g);
         } else {
-            this.preview = RouteView.NONE;
+            // a farm's preview is its nearest ripe crops, as the engine gives it
+            this.preview = spec instanceof JobSpec.Farm f && net.minecraft.client.Minecraft.getInstance().player != null
+                    ? new RouteView(RouteView.State.READY, OVERWORLD, List.of(), List.of(), 0,
+                    com.mentalfrostbyte.jello.ai.farm.FarmScan.ripe(f, net.minecraft.client.Minecraft.getInstance().player.blockPosition(), 32),
+                    List.of(), null, List.of(), List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null) : RouteView.NONE;
         }
 
         this.listeners.forEach(l -> l.previewChanged(this.preview));

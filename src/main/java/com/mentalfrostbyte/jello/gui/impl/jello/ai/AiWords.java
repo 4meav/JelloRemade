@@ -299,9 +299,9 @@ public final class AiWords {
     public static String phase(AiStatus status) {
         return switch (status.phase()) {
             case IDLE -> t("ai.phase.idle", "Idle");
-            case PLANNING -> t("ai.phase.planning", "Planning");
+            case PLANNING -> AiFarmWords.waiting(status) ? AiFarmWords.stage(AiStatus.Farming.Stage.WAITING) : t("ai.phase.planning", "Planning");
             case RUNNING -> isMining(status.job()) ? t("ai.phase.mining", "Mining")
-                    : status.farming() != null ? AiFarmWords.stage(status.farming().stage())
+                    : status.farming() != null ? AiFarmWords.stage(AiFarmWords.stage(status))
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
                     : status.job() instanceof JobSpec.Fly && ElytraFlight.get().flying() ? t("ai.phase.flying", "Flying")
@@ -345,7 +345,7 @@ public final class AiWords {
             case TOOL_WORN -> t("ai.safety.tool", "Tool almost broken");
             case INVENTORY_FULL -> t("ai.safety.full", "Inventory full");
             case NO_FOOD -> t("ai.safety.food", "Out of food");
-            case NO_SEEDS -> t("ai.safety.seeds", "No seeds left");
+            case NO_SEEDS -> t("ai.safety.no_seeds", "No seeds to replant");
         };
     }
 

@@ -113,9 +113,96 @@ class AiHudWordsTest {
         AiStatus s = status(AiStatus.Phase.SAFETY_STOP, farm, -1, -1, 0, null, stop, null,
                 List.of(AiChoice.TAKE_FROM_CHEST, AiChoice.LEAVE_BARE, AiChoice.STOP));
         List<AiHudWords.Action> actions = AiHudWords.actions(s);
-        assertEquals(List.of("R", "B", "X"), actions.stream().map(AiHudWords.Action::key).toList());
+        assertEquals(List.of("C", "L", "X"), actions.stream().map(AiHudWords.Action::key).toList());
         assertEquals(List.of("Take from chest", "Leave bare", "Stop"), actions.stream().map(AiHudWords.Action::label).toList());
         assertEquals("Jello AI paused the farm: no seeds left to plant back.", AiHudWords.safetyBody(s));
+    }
+
+    // ---- farms (boards f03 to f05)
+
+    private static AiStatus farm(AiStatus.Phase phase, long job, AiStatus.Farming farming, AiStatus.Supplies supplies, boolean keep) {
+        JobSpec.Farm farm = JobSpec.Farm.around(BlockPos.ZERO, 20, List.of(), true, null, false, keep, "all crops");
+        return new AiStatus(phase, job, farm, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 128_000L, null, null,
+                supplies, null, null, null, false, List.of(), farming);
+    }
+
+    private static AiStatus.Farming farming(AiStatus.Farming.Stage stage, int harvested, int replanted, int ripe, int left, JobSpec.Crop crop,
+                                            BlockPos chest, double away) {
+        return new AiStatus.Farming(stage, harvested, replanted, ripe, left, crop, 1, 4800, JobSpec.Crop.WHEAT, chest, away,
+                Map.of(JobSpec.Crop.CARROTS, 52, JobSpec.Crop.WHEAT, 28), null, 0);
+    }
+
+    private static AiHudWords.Card card(AiStatus s) {
+        return AiHudWords.card(s, RouteView.NONE, false, Permission.ALLOWED, NOW);
+    }
+
+    @Test
+    void harvestingCountsTheRipeCrops() {
+        AiStatus s = farm(AiStatus.Phase.RUNNING, 8001, farming(AiStatus.Farming.Stage.HARVESTING, 62, 44, 170, 4, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        AiHudWords.Card card = card(s);
+        assertEquals("Farm all crops", card.title());
+        assertEquals("Harvesting", card.status());
+        assertEquals("Around you · 20 blocks · once", card.sub());
+        assertEquals(62 / 170.0F, card.fraction(), 1.0E-4);
+        assertTrue(card.farmBlock());
+        assertEquals(new AiHudWords.FarmRow("minecraft:carrot", "62", "/ 170 ripe", "carrots", "2:08"), AiHudWords.farmRow(s, NOW));
+    }
+
+    @Test
+    void replantingStoringAndWaiting() {
+        AiStatus plant = farm(AiStatus.Phase.RUNNING, 8002, farming(AiStatus.Farming.Stage.REPLANTING, 80, 18, 170, 6, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        assertEquals("Replanting", card(plant).status());
+        assertEquals("Planting what it cut · mint marks show where", card(plant).sub());
+        assertEquals(0.75F, card(plant).fraction(), 1.0E-4);
+        assertEquals(new AiHudWords.FarmRow("minecraft:carrot", "18", "/ 24 replanted", "carrots", "6 left"), AiHudWords.farmRow(plant, NOW));
+
+        AiStatus.Supplies full = new AiStatus.Supplies(35, 36, null, -1, -1, null, 0, "minecraft:bread", 9, null, 0);
+        AiStatus store = farm(AiStatus.Phase.RUNNING, 8003, farming(AiStatus.Farming.Stage.STORING, 104, 98, 170, 0, null, new BlockPos(5, 64, 5), 13),
+                full, false);
+        assertEquals("Inventory full · taking the harvest to the chest", card(store).sub());
+        assertEquals(new AiHudWords.FarmRow("minecraft:chest", "13 m", "to the chest", "then farms on", "2:08"), AiHudWords.farmRow(store, NOW));
+
+        // the engine's phase is PLANNING while nothing is ripe
+        AiStatus wait = farm(AiStatus.Phase.PLANNING, 8004, farming(AiStatus.Farming.Stage.WAITING, 170, 138, 0, 0, null, null, -1), null, true);
+        assertEquals("Waiting", card(wait).status());
+        assertEquals("Nothing ripe yet · round 1 done · keeps farming", card(wait).sub());
+        assertEquals(new AiHudWords.FarmRow(null, "about 4 min", "", "Next: wheat", "170 harvested"), AiHudWords.farmRow(wait, NOW));
+        AiStatus look = farm(AiStatus.Phase.PLANNING, 8005, farming(AiStatus.Farming.Stage.HARVESTING, 0, 0, 0, 0, null, null, -1), null, true);
+        assertEquals("Looking over the farm", card(look).sub());
+        assertFalse(card(look).farmBlock());
+    }
+
+    @Test
+    void aFinishedFarmSaysWhatItBroughtInThenLeaves() {
+        JobSpec.Farm farm = JobSpec.Farm.around(BlockPos.ZERO, 20, List.of(), true, null, false, false, "all crops");
+        JobRecord r = new JobRecord(8006, farm, JobRecord.Outcome.DONE, "Harvested 80, replanted 62", "Jello AI 1.0", NOW - 372_000L, NOW, Level.OVERWORLD,
+                640, Map.of(), null, List.of());
+        AiStatus.Farming f = farming(AiStatus.Farming.Stage.HARVESTING, 80, 62, 80, 0, null, null, -1);
+        AiStatus done = new AiStatus(AiStatus.Phase.DONE, 8006, farm, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 372_000L,
+                null, null, null, null, null, r, false, List.of(), f);
+        AiHudWords.Card card = card(done);
+        assertEquals("Harvested 80 crops", card.title());
+        assertEquals("Replanted 62 · 1 round · 6:12", card.sub());
+        assertEquals("52 carrots · 28 wheat", card.facts());
+        assertEquals(AiHudWords.Tone.GOOD, card.tone());
+        assertFalse(card.keys());
+        assertEquals("Nothing running", AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW + AiHudWords.FARM_DONE_MS).title());
+
+        assertEquals("Replanted 62 · 52 carrots and 28 wheat · some are in Farm chest.", AiHudWords.farmBody(r, f, "Farm chest"));
+        JobRecord cut = new JobRecord(8007, farm, JobRecord.Outcome.DONE, "The chest is full · Harvested 80, replanted 62", "Jello AI 1.0",
+                NOW - 372_000L, NOW, Level.OVERWORLD, 640, Map.of(), null, List.of());
+        assertEquals("The chest is full · Replanted 62 · 52 carrots and 28 wheat.", AiHudWords.farmBody(cut, f, null));
+    }
+
+    @Test
+    void aStuckFarmCanSkipTryAgainOrStop() {
+        AiStatus s = status(AiStatus.Phase.STUCK, JobSpec.Farm.around(BlockPos.ZERO, 16, List.of(), true, null, false, true, "all crops"), -1, -1, 0,
+                null, null, new AiStatus.Stuck("A fence closes off the last row.", false, List.of(), null, 8),
+                List.of(AiChoice.SKIP_THEM, AiChoice.RETRY, AiChoice.STOP));
+        assertEquals(List.of("K", "R", "X"), AiHudWords.actions(s).stream().map(AiHudWords.Action::key).toList());
+        assertEquals("Skip them", AiHudWords.actions(s).getFirst().label());
     }
 
     @Test

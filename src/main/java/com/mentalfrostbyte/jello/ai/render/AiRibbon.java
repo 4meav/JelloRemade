@@ -64,7 +64,7 @@ final class AiRibbon {
             p.w.depth(false);
         }
 
-        if (p.set.showGoalBeam() && p.view.goal() != null) {
+        if (p.goal && p.set.showGoalBeam() && p.view.goal() != null) {
             AiWorld.goalColumn(p.w, p.cam, p.view.goal(), legit ? 0xFFFFFF : AiRoute.ACCENT);
         }
 

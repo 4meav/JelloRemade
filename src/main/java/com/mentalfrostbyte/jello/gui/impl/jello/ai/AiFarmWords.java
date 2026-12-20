@@ -157,16 +157,146 @@ public final class AiFarmWords {
         };
     }
 
+    /** The stages that take turns every second or so: Jello plants each crop back right after cutting it. */
+    private static final long HOLD_MS = 1_200L;
+    private static long followed = Long.MIN_VALUE;
+    private static AiStatus.Farming.@Nullable Stage held;
+    private static long changingSince;
+    private static int waitRound;
+    private static double longestWait;
+    private static @Nullable BlockPos storedIn;
+
+    /**
+     * Once a tick, for what the engine's numbers leave out: where the round's count starts, how long the wait for the
+     * next crop was at first, the chest the harvest went into, and a stage word that doesn't flicker.
+     */
+    public static void follow(AiStatus status) {
+        follow(status, System.currentTimeMillis());
+    }
+
+    static void follow(AiStatus status, long now) {
+        AiStatus.Farming f = status.farming();
+        if (f == null) {
+            return;
+        }
+
+        if (status.jobId() != followed) {
+            followed = status.jobId();
+            held = null;
+            changingSince = 0L;
+            waitRound = -1;
+            storedIn = null;
+        }
+
+        inRound(status);
+        AiStatus.Farming.Stage stage = f.stage();
+        if (held == null || stage == held || !takesTurns(stage) || !takesTurns(held)) {
+            held = stage;
+            changingSince = 0L;
+        } else if (changingSince == 0L) {
+            changingSince = now;
+        } else if (now - changingSince >= HOLD_MS) {
+            held = stage;
+            changingSince = 0L;
+        }
+
+        if (stage == AiStatus.Farming.Stage.STORING && f.chest() != null) {
+            storedIn = f.chest();
+        }
+
+        if (stage == AiStatus.Farming.Stage.WAITING) {
+            longestWait = Math.max(waitRound == f.round() ? longestWait : 0.0, f.waitTicks());
+            waitRound = f.round();
+        }
+    }
+
+    private static boolean takesTurns(AiStatus.Farming.Stage stage) {
+        return stage == AiStatus.Farming.Stage.HARVESTING || stage == AiStatus.Farming.Stage.REPLANTING;
+    }
+
+    /** The stage to show: the engine's, but harvesting and replanting change only once one of them lasts. */
+    public static AiStatus.Farming.@Nullable Stage stage(AiStatus status) {
+        AiStatus.Farming f = status.farming();
+        if (f == null) {
+            return null;
+        }
+
+        return status.jobId() == followed && held != null && takesTurns(f.stage()) && takesTurns(held) ? held : f.stage();
+    }
+
+    /** Keep farming's wait for regrowth: the engine's phase is PLANNING then, as it has nothing to do yet. */
+    public static boolean waiting(AiStatus status) {
+        return status.farming() != null && status.farming().stage() == AiStatus.Farming.Stage.WAITING
+                && (status.phase() == AiStatus.Phase.PLANNING || status.phase() == AiStatus.Phase.RUNNING);
+    }
+
+    /** How much of the wait for the next crop is over, 0 to 1, or -1 when that isn't known. */
+    public static float waited(AiStatus status) {
+        AiStatus.Farming f = status.farming();
+        if (f == null || f.waitTicks() < 0 || status.jobId() != followed || waitRound != f.round() || longestWait <= 0.0) {
+            return -1.0F;
+        }
+
+        return (float) Math.max(0.0, Math.min(1.0, 1.0 - f.waitTicks() / longestWait));
+    }
+
+    /** The chest this job put some of its harvest in, or null when it stored nothing. */
+    public static @Nullable BlockPos storedIn(long jobId) {
+        return jobId == followed ? storedIn : null;
+    }
+
+    /** "1 round", "3 rounds". */
+    public static String rounds(int n) {
+        return n == 1 ? t("ai.farming.round_1", "1 round") : t("ai.farming.rounds_n", "{0} rounds", AiWords.num(n));
+    }
+
+    /** Why a farm ended before its time ("The chest is full"), or what it left ("No seeds left for some crops"); else null. */
+    public static @Nullable String shortReason(@Nullable String reason, AiStatus.Farming f) {
+        if (reason == null || reason.isBlank()) {
+            return null;
+        }
+
+        // the engine ends every farm with its own count line, and puts the rest before or after it
+        String summary = com.mentalfrostbyte.jello.i18n.JelloText.t("ai.farm.summary", "Harvested {0}, replanted {1}", f.harvested(), f.replanted());
+        StringBuilder out = new StringBuilder();
+        for (String part : reason.split(" · ")) {
+            if (!part.equals(summary)) {
+                out.append(out.isEmpty() ? "" : " · ").append(part);
+            }
+        }
+
+        return out.isEmpty() ? null : out.toString();
+    }
+
     /** "Harvested 170 crops". */
     public static String harvested(int n) {
-        return n == 1 ? t("ai.farming.harvested_one", "Harvested 1 crop") : t("ai.farming.harvested", "Harvested {0} crops", AiWords.num(n));
+        return n == 0 ? t("ai.farming.harvested_none", "Nothing was ripe") : n == 1 ? t("ai.farming.harvested_one", "Harvested 1 crop") : t("ai.farming.harvested", "Harvested {0} crops", AiWords.num(n));
+    }
+
+    /** "wheat seeds": what plants a crop back. */
+    private static String seeds(JobSpec.@Nullable Crop crop) {
+        Item seed = crop == null ? null : FarmCrops.seed(crop);
+        return seed == null ? t("ai.farming.seeds", "seeds")
+                : AiKit.itemName(BuiltInRegistries.ITEM.getKey(seed).toString()).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** The farm's chest and the seeds it has: "Farm chest has 128 wheat seeds.", or "" when that isn't known. */
+    public static String chestSeeds(JobSpec.Farm farm, AiStatus.Farming f) {
+        BlockPos chest = f.chest() != null ? f.chest() : farm.chest() != null ? farm.chest() : storedIn;
+        Item seed = f.seedsOut() == null ? null : FarmCrops.seed(f.seedsOut());
+        int n = chest == null || seed == null ? 0 : inChest(chest, seed);
+        if (n == 0) {
+            return "";
+        }
+
+        String name = chestName(chest);
+        return name != null ? t("ai.farming.chest_has", "{0} has {1} {2}.", name, AiWords.num(n), seeds(f.seedsOut()))
+                : t("ai.farming.the_chest_has", "The chest has {0} {1}.", AiWords.num(n), seeds(f.seedsOut()));
     }
 
     /** "Out of wheat seeds: 12 spots are left bare." */
     public static String noSeeds(AiStatus.Farming f) {
-        Item seed = f.seedsOut() == null ? null : FarmCrops.seed(f.seedsOut());
-        String what = seed == null ? t("ai.farming.seeds", "seeds")
-                : AiKit.itemName(BuiltInRegistries.ITEM.getKey(seed).toString()).toLowerCase(java.util.Locale.ROOT);
+        String what = seeds(f.seedsOut());
         return f.replantsLeft() == 1 ? t("ai.farming.no_seeds_one", "Out of {0}: 1 spot is left bare.", what)
                 : t("ai.farming.no_seeds_n", "Out of {0}: {1} spots are left bare.", what, AiWords.num(f.replantsLeft()));
     }
@@ -214,7 +344,7 @@ public final class AiFarmWords {
 
     /** The waypoint on or beside a chest gives it its name ("Farm chest"), or null. */
     public static @Nullable String chestName(@Nullable BlockPos chest) {
-        if (chest == null || !W2Services.inWorld()) {
+        if (chest == null || Minecraft.getInstance() == null || !W2Services.inWorld()) {
             return null;
         }
 
@@ -249,6 +379,18 @@ public final class AiFarmWords {
         int free = freeSlots(chest);
         return free < 0 ? away : away + " · " + (free == 1 ? t("ai.farming.slot_free", "1 slot free")
                 : t("ai.farming.slots_free", "{0} slots free", free));
+    }
+
+    /** {@link #theChest} where there is little room: a long name is "the chest". */
+    public static String shortChest(@Nullable BlockPos chest) {
+        String name = theChest(chest);
+        return name.length() <= 14 ? name : t("ai.farming.the_chest", "the chest");
+    }
+
+    /** How many of an item are in a chest the player opened since joining; 0 when that isn't known. */
+    public static int inChest(BlockPos chest, Item item) {
+        ContainerMemory.Entry entry = W2Services.inWorld() ? ContainerMemory.get(GlobalPos.of(W2Services.playerDimension(), chest)) : null;
+        return entry == null ? 0 : entry.slots().stream().filter(s -> s.is(item)).mapToInt(ItemStack::getCount).sum();
     }
 
     /** Empty slots of a chest the player opened since joining, or -1. */

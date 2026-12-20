@@ -463,6 +463,7 @@ public final class AiDevHarness {
                 f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
                         0, 0, rec.startedAtMs(), null, m, null, null, null, rec, false, List.of());
             }
+            case "farm-preview" -> f.preview(JobSpec.Farm.around(f.origin, 20, List.of(), true, null, false, false, "all crops"));
             case "farm", "farm-replant", "farm-store", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
             case "guide" -> {
                 f.legit = true;

@@ -68,6 +68,49 @@ class AiFarmWordsTest {
         assertEquals("", AiFarmWords.byCrop(Map.of(), 3));
     }
 
+    private static AiStatus.Farming at(AiStatus.Farming.Stage stage, double wait, BlockPos chest) {
+        return new AiStatus.Farming(stage, 5, 4, 40, 1, null, 2, wait, null, chest, -1, Map.of(), null, 0);
+    }
+
+    @Test
+    void theStageWordHoldsWhileCuttingAndPlantingTakeTurns() {
+        AiStatus cut = running(7101, at(AiStatus.Farming.Stage.HARVESTING, -1, null));
+        AiStatus plant = running(7101, at(AiStatus.Farming.Stage.REPLANTING, -1, null));
+        AiFarmWords.follow(cut, 1_000L);
+        AiFarmWords.follow(plant, 1_500L);
+        assertEquals(AiStatus.Farming.Stage.HARVESTING, AiFarmWords.stage(plant));
+        AiFarmWords.follow(cut, 2_000L);
+        AiFarmWords.follow(plant, 2_500L);
+        AiFarmWords.follow(plant, 3_600L);
+        assertEquals(AiStatus.Farming.Stage.HARVESTING, AiFarmWords.stage(plant));
+        AiFarmWords.follow(plant, 3_700L);
+        assertEquals(AiStatus.Farming.Stage.REPLANTING, AiFarmWords.stage(plant));
+        // storing and waiting show at once
+        AiStatus store = running(7101, at(AiStatus.Farming.Stage.STORING, -1, new BlockPos(1, 2, 3)));
+        AiFarmWords.follow(store, 3_750L);
+        assertEquals(AiStatus.Farming.Stage.STORING, AiFarmWords.stage(store));
+        assertEquals(new BlockPos(1, 2, 3), AiFarmWords.storedIn(7101));
+        assertEquals(null, AiFarmWords.storedIn(7100));
+    }
+
+    @Test
+    void theWaitFillsTheBar() {
+        AiFarmWords.follow(running(7201, at(AiStatus.Farming.Stage.WAITING, 4800, null)), 1_000L);
+        AiStatus later = running(7201, at(AiStatus.Farming.Stage.WAITING, 1200, null));
+        AiFarmWords.follow(later, 2_000L);
+        assertEquals(0.75F, AiFarmWords.waited(later), 1.0E-4F);
+        assertEquals(-1.0F, AiFarmWords.waited(running(7202, at(AiStatus.Farming.Stage.WAITING, 1200, null))));
+    }
+
+    @Test
+    void whyAFarmEndedShort() {
+        AiStatus.Farming f = at(AiStatus.Farming.Stage.HARVESTING, -1, null);
+        assertEquals(null, AiFarmWords.shortReason("Harvested 5, replanted 4", f));
+        assertEquals("The chest is full", AiFarmWords.shortReason("The chest is full · Harvested 5, replanted 4", f));
+        assertEquals("No seeds left for some crops", AiFarmWords.shortReason("Harvested 5, replanted 4 · No seeds left for some crops", f));
+        assertEquals("Inventory full and no chest in the farm", AiFarmWords.shortReason("Inventory full and no chest in the farm", f));
+    }
+
     @Test
     void aRoundCountsFromItsStart() {
         assertEquals(62, AiFarmWords.inRound(running(7001, farming(62, 170, 1))));

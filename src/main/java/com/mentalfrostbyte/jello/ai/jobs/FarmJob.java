@@ -1107,7 +1107,7 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     /** At most this many crops and spots are marked in the world. */
-    private static final int MARKS = 32;
+    static final int MARKS = 32;
 
     /**
      * The trip's route, with the farm's marks for the world (CR-B5-AI-FARM): {@code toBreak} the grown crops next in
