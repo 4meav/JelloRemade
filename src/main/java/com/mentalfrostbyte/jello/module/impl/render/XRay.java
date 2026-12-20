@@ -20,7 +20,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Changes from 1.16: the kept blocks are a "Blocks" list (default: every ore, ancient debris and netherite block;
  * the old {@code instanceof OreBlock} test no longer exists and missed ancient debris). {@code loadRenderers()} is
  * {@code levelExtractor.allChanged()} on 26.3. While it is on, {@code CameraMixin} has the game draw the chunk sections
- * behind solid ones too. Fullbright is still forced on, as before.
+ * behind solid ones too. Fullbright is still forced on, as before. The listed blocks draw at full light, without the
+ * ambient occlusion and face shading that chunk meshes have baked in ({@link #drawsBright}).
  */
 public class XRay extends Module {
     public static XRay instance;
@@ -76,6 +77,12 @@ public class XRay extends Module {
         if (mc.level != null) {
             mc.levelExtractor.allChanged();
         }
+    }
+
+    /** Chunk-build worker threads: true for the listed blocks while XRay is on, which draw at full light, unshaded. */
+    public static boolean drawsBright(BlockState state) {
+        XRay xray = active;
+        return xray != null && xray.blocks.contains(state.getBlock());
     }
 
     /** Fired per block face while chunk meshes are built (render or worker threads): read-only, no allocation. */
