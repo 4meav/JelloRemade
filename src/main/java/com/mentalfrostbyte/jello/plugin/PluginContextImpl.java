@@ -1,12 +1,22 @@
 package com.mentalfrostbyte.jello.plugin;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
 import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.plugin.api.PluginContext;
 import com.mentalfrostbyte.jello.plugin.api.PluginInfo;
+import com.mentalfrostbyte.jello.plugin.api.PluginMap;
 import com.mentalfrostbyte.jello.plugin.api.PluginModule;
+import com.mentalfrostbyte.jello.plugin.api.PluginScreen;
+import com.mentalfrostbyte.jello.plugin.api.PluginSecrets;
+import com.mentalfrostbyte.jello.plugin.api.PluginSeeds;
+import com.mentalfrostbyte.jello.plugin.api.PluginTasks;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
@@ -22,10 +32,20 @@ import java.util.function.Supplier;
 final class PluginContextImpl implements PluginContext {
     private final LoadedPlugin plugin;
     private final Logger logger;
+    final PluginTasksImpl tasks;
+    private final PluginTexts texts;
+    final PluginMapImpl map;
+    private final PluginSeedsImpl seeds;
+    private PluginSecrets secrets;
 
     PluginContextImpl(LoadedPlugin plugin) {
         this.plugin = plugin;
         this.logger = LoggerFactory.getLogger("Jello/Plugin/" + plugin.info.id());
+        this.tasks = new PluginTasksImpl(plugin.info.id(), PluginManager::onClientThread,
+                (what, exception) -> PluginManager.fail(plugin, "running " + what, exception));
+        this.texts = new PluginTexts(plugin.info.id(), plugin.entrypoint.getProvider()::findPath);
+        this.map = new PluginMapImpl(plugin);
+        this.seeds = new PluginSeedsImpl(this.logger);
     }
 
     @Override
@@ -98,5 +118,73 @@ final class PluginContextImpl implements PluginContext {
             throw new UncheckedIOException(exception);
         }
         return dir;
+    }
+
+    @Override
+    public void registerScreen(String key, String title, String subtitle, Supplier<? extends PluginScreen> factory) {
+        PluginManager.addScreen(this.plugin, Objects.requireNonNull(key, "key"), Objects.requireNonNull(title, "title"),
+                subtitle == null ? "" : subtitle, Objects.requireNonNull(factory, "factory"));
+    }
+
+    @Override
+    public void openScreen(String key) {
+        PluginManager.openScreen(this.plugin, Objects.requireNonNull(key, "key"));
+    }
+
+    @Override
+    public void openScreen(PluginScreen screen) {
+        PluginManager.openScreen(this.plugin, Objects.requireNonNull(screen, "screen"));
+    }
+
+    @Override
+    public void toast(Ui6Toast toast) {
+        Objects.requireNonNull(toast, "toast");
+        PluginManager.onClientThread(PluginManager.guarded(this.plugin, "showing a notification", () -> {
+            toast.wrapCallbacks(body -> PluginManager.guarded(this.plugin, "a notification", body));
+            Ui6Toasts.show(toast);
+        }));
+    }
+
+    @Override
+    public PluginTasks tasks() {
+        return this.tasks;
+    }
+
+    @Override
+    public synchronized PluginSecrets secrets() {
+        if (this.secrets == null) {
+            String name = this.plugin.info.name();
+            this.secrets = new PluginSecretsImpl(this.plugin.info.id(), TokenVault.open("Jello plugin " + name, "Jello plugin: " + name));
+        }
+        return this.secrets;
+    }
+
+    @Override
+    public String text(String key, String english, Object... args) {
+        return JelloText.showKeys() ? key : this.texts.text(JelloText.language(), key, english, args);
+    }
+
+    @Override
+    public PluginMap map() {
+        return this.map;
+    }
+
+    @Override
+    public PluginSeeds seeds() {
+        return this.seeds;
+    }
+
+    @Override
+    public void openSettings() {
+        if (this.plugin.running) {
+            JelloSettingsScreen.openPlugin(this.plugin.info.id());
+        }
+    }
+
+    /** The plugin stopped. */
+    void close() {
+        this.tasks.close();
+        this.map.close();
+        this.seeds.close();
     }
 }

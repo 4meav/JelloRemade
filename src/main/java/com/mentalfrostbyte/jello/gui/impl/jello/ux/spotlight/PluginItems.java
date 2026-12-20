@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
 import com.mentalfrostbyte.jello.i18n.JelloText;
-import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -24,7 +23,7 @@ final class PluginItems {
             String id = plugin.info().id();
             String name = plugin.info().name();
             PaletteItem screen = PaletteIndex.screen("plugin:" + id, JelloText.t("spotlight.plugin.settings", "{0} settings", name), JelloText.t("spotlight.plugin.page", "Plugin page in Jello Settings"), UxIcons.PUZZLE,
-                    () -> open(id));
+                    () -> JelloSettingsScreen.openPlugin(id));
             screen.alt = "plugin plugins addon " + id;
             screen.english(name + " settings");
             items.add(screen);
@@ -52,15 +51,9 @@ final class PluginItems {
         }
         item.run = host -> {
             host.closeQuietly();
-            open(id);
+            JelloSettingsScreen.openPlugin(id);
         };
         item.more.add(PaletteIndex.pin(item));
         return item;
-    }
-
-    private static void open(String id) {
-        JelloSettingsScreen settings = new JelloSettingsScreen();
-        settings.showPlugin(id);
-        SigmaScreenHost.open(settings);
     }
 }

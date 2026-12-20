@@ -84,7 +84,7 @@
 	},
 	"custom": {
 		"jello:pluginApi": {
-			"version": 1,
+			"version": 2,
 			"minSupported": 1
 		},
 		"lithium:options": {

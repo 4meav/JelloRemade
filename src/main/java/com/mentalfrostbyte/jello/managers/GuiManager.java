@@ -30,6 +30,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import com.mentalfrostbyte.jello.hud.Watermark;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -44,7 +45,9 @@ import net.minecraft.network.chat.Component;
 import team.sdhq.eventBus.EventBus;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Supplier;
@@ -531,6 +534,13 @@ public class GuiManager {
         vanillaTitleScreen = keepVanilla;
     }
 
+    /** Every screen a key can be bound to: Jello's own and the running plugins'. */
+    public static List<String> bindableScreenNames() {
+        List<String> names = new ArrayList<>(screenToScreenName.values());
+        names.addAll(PluginManager.screenNames());
+        return names;
+    }
+
     public Class<? extends net.minecraft.client.gui.screens.Screen> method33477(String var1) {
         for (Entry<Class<? extends net.minecraft.client.gui.screens.Screen>, String> var5 : screenToScreenName.entrySet()) {
             if (var1.equals(var5.getValue())) {
@@ -548,7 +558,7 @@ public class GuiManager {
     public boolean openScreenByName(String name) {
         Class<? extends net.minecraft.client.gui.screens.Screen> holder = name == null ? null : this.method33477(name);
         if (holder == null) {
-            return false;
+            return PluginManager.openScreenByName(name);
         }
 
         try {

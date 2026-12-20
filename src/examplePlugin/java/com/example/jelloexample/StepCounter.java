@@ -12,6 +12,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 public final class StepCounter extends PluginModule {
     private static volatile double blocks;
     private static volatile boolean active;
+    private static volatile long every = 100L;
 
     private double lastX;
     private double lastZ;
@@ -51,6 +52,7 @@ public final class StepCounter extends PluginModule {
             double moved = Math.sqrt(dx * dx + dz * dz);
             if (moved < ExamplePlugin.teleportLimit.getCurrentValue()) { // more is a teleport, not a step
                 float milestone = Math.max(1.0F, this.getNumberValueBySettingName("Milestone"));
+                every = (long) milestone;
                 long before = (long) (blocks / milestone);
                 blocks += moved;
                 long after = (long) (blocks / milestone);
@@ -66,6 +68,11 @@ public final class StepCounter extends PluginModule {
 
     static long blocks() {
         return (long) blocks;
+    }
+
+    /** Blocks between milestones, as the module last used it. */
+    static long milestone() {
+        return every;
     }
 
     static void set(double value) {

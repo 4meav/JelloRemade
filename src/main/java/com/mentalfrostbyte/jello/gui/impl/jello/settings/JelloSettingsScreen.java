@@ -759,6 +759,13 @@ public class JelloSettingsScreen extends Screen {
         this.restartAlert.method13603(true);
     }
 
+    /** Opens Jello Settings on the page of the plugin {@code id}. */
+    public static void openPlugin(String id) {
+        JelloSettingsScreen settings = new JelloSettingsScreen();
+        settings.showPlugin(id);
+        SigmaScreenHost.open(settings);
+    }
+
     /** Shows the Plugins category with {@code id}'s page open (the Spotlight's "<name> settings"); false without it. */
     public boolean showPlugin(String id) {
         LoadedPlugin plugin = PluginManager.byId(id);

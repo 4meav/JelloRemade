@@ -101,6 +101,19 @@ public final class WorldLabels {
      * {@code blocksPerUnit} blocks there. Does nothing for a point behind the camera.
      */
     public void billboard(double x, double y, double z, float blocksPerUnit, Look look, Runnable painter) {
+        this.place(x, y, z, blocksPerUnit, look, painter);
+    }
+
+    /**
+     * Runs {@code painter} as a label of {@code look} that is the same size at any distance, with the origin on the world
+     * point (x, y, z). Does nothing for a point behind the camera.
+     */
+    public void pinned(double x, double y, double z, Look look, Runnable painter) {
+        this.place(x, y, z, 0.0F, look, painter);
+    }
+
+    /** @param blocksPerUnit 0: the label keeps its size */
+    private void place(double x, double y, double z, float blocksPerUnit, Look look, Runnable painter) {
         this.clip.set((float) (x - this.eye.x), (float) (y - this.eye.y), (float) (z - this.eye.z), 1.0F);
         this.matrix.transform(this.clip);
         if (this.clip.w < NEAR) {
@@ -110,10 +123,14 @@ public final class WorldLabels {
         float unit = SigmaFrame.scaleFactor;
         float screenX = (this.clip.x / this.clip.w * 0.5F + 0.5F) * this.width / unit;
         float screenY = (0.5F - this.clip.y / this.clip.w * 0.5F) * this.height / unit;
-        float scale = blocksPerUnit * this.focal / this.clip.w / unit;
         GL11.glPushMatrix();
-        GL11.glTranslatef(screenX, screenY, 0.0F);
-        GL11.glScalef(scale, scale, 1.0F);
+        if (blocksPerUnit > 0.0F) {
+            float scale = blocksPerUnit * this.focal / this.clip.w / unit;
+            GL11.glTranslatef(screenX, screenY, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+        } else {
+            GL11.glTranslatef(Math.round(screenX * unit) / unit, Math.round(screenY * unit) / unit, 0.0F);
+        }
         paint(look, painter);
         GL11.glPopMatrix();
     }

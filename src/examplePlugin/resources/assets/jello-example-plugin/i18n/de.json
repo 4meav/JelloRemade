@@ -1,0 +1,18 @@
+{
+  "steps.ask.body": "Du bist bisher {0} Blöcke gelaufen.",
+  "steps.ask.keep": "Behalten",
+  "steps.ask.title": "Wieder bei 0 anfangen?",
+  "steps.blocks": "Blöcke",
+  "steps.chat": "Meilensteine im Chat",
+  "steps.counting": "Zählt gerade",
+  "steps.next": "Noch {0} bis zum nächsten Meilenstein",
+  "steps.off": "Step Counter ist aus",
+  "steps.reset": "Zurücksetzen",
+  "steps.title": "Schritte",
+  "steps.toast": "Schrittzähler zurückgesetzt",
+  "steps.toast.body": "Es waren {0} Blöcke.",
+  "steps.toast.undo": "Rückgängig",
+  "steps.units": "Einheit",
+  "steps.units.blocks": "Blöcke",
+  "steps.units.km": "Kilometer"
+}

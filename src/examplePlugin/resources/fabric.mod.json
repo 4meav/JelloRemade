@@ -15,7 +15,7 @@
   },
   "custom": {
     "jello:plugin": {
-      "api": 1,
+      "api": 2,
       "legitSafe": true,
       "needsRestart": false,
       "minJello": "6.0.0"

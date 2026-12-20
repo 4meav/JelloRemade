@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.atlas.seed;
 
+import com.mentalfrostbyte.jello.plugin.api.PluginContext;
+import com.mentalfrostbyte.jello.plugin.api.PluginMap;
+import com.mentalfrostbyte.jello.plugin.api.PluginSeeds;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -9,11 +12,13 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.classfile.constantpool.MemberRefEntry;
 import java.lang.classfile.constantpool.PoolEntry;
+import java.lang.reflect.Method;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -94,7 +99,8 @@ class SeedIsolationTest {
                 JELLO + "atlas/ui/LayersView",
                 JELLO + "atlas/ui/SeedDev",
                 JELLO + "atlas/ui/SeedLayer",
-                JELLO + "atlas/ui/SeedView")), users);
+                JELLO + "atlas/ui/SeedView",
+                JELLO + "plugin/PluginSeedsImpl")), users); // compares a seed a plugin found with the map
         Set<String> calls = new TreeSet<>();
         CLASSES.get(JELLO + "atlas/Atlas").members.stream().filter(m -> m.startsWith(SEED)).forEach(calls::add);
         assertEquals(Set.of(SEED + "SeedMap.get", SEED + "SeedMap.close"), calls);
@@ -160,6 +166,12 @@ class SeedIsolationTest {
     void theSeedGoesNowhere() {
         Set<String> users = usersOf(name -> name.equals(JELLO + "module/impl/world/seed/SeedStore"));
         users.removeIf(name -> name.startsWith(JELLO + "module/") || name.startsWith(JELLO + "command/"));
-        assertEquals(new TreeSet<>(List.of(SEED + "SeedMap", JELLO + "atlas/ui/SeedView")), users);
+        assertEquals(new TreeSet<>(List.of(SEED + "SeedMap", JELLO + "atlas/ui/SeedView",
+                JELLO + "plugin/PluginSeedsImpl")), users); // a plugin may hand a seed in; none gets one out
+        for (Class<?> api : List.of(PluginContext.class, PluginSeeds.class, PluginMap.class)) {
+            for (Method method : api.getMethods()) {
+                assertFalse(Set.of(long.class, Long.class, OptionalLong.class).contains(method.getReturnType()), method + " could give a plugin the seed");
+            }
+        }
     }
 }

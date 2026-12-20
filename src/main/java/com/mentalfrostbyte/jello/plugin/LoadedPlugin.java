@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.plugin.api.JelloPlugin;
 import com.mentalfrostbyte.jello.plugin.api.PluginInfo;
 import com.mentalfrostbyte.jello.plugin.api.PluginModule;
+import com.mentalfrostbyte.jello.plugin.api.PluginScreen;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 
 import java.nio.file.Path;
@@ -59,10 +60,15 @@ public final class LoadedPlugin {
     final List<SigmaHudElement> hudElements = new ArrayList<>();
     final List<Command> commands = new ArrayList<>();
     final List<String> spotlightActions = new ArrayList<>();
+    final List<NamedScreen> screens = new ArrayList<>();
     final List<Setting<?>> settings = new ArrayList<>();
     final List<Object> listeners = new ArrayList<>();
     /** Names of the modules it added the last time the module list was built. */
     final List<String> moduleNames = new ArrayList<>();
+
+    /** A screen the plugin registered; {@code name} is what the Keybind Manager lists and saves. */
+    record NamedScreen(String key, String title, String name, Supplier<? extends PluginScreen> factory) {
+    }
 
     LoadedPlugin(PluginInfo info, EntrypointContainer<JelloPlugin> entrypoint, List<Path> origins, String incompatibility) {
         this.info = info;
@@ -133,6 +139,15 @@ public final class LoadedPlugin {
         return this.spotlightActions.size();
     }
 
+    public int screenCount() {
+        return this.screens.size();
+    }
+
+    /** Titles of its screens. */
+    public List<String> screenTitles() {
+        return this.screens.stream().map(NamedScreen::title).toList();
+    }
+
     /** Titles of its Spotlight actions. */
     public List<String> spotlightTitles() {
         return List.copyOf(this.spotlightActions);
@@ -173,6 +188,8 @@ public final class LoadedPlugin {
         count(parts, modules, JelloText.t("plugin.adds.module.one", "1 module"), JelloText.t("plugin.adds.module.many", "{0} modules", modules));
         int huds = this.hudElementCount();
         count(parts, huds, JelloText.t("plugin.adds.hud.one", "1 HUD element"), JelloText.t("plugin.adds.hud.many", "{0} HUD elements", huds));
+        int screens = this.screenCount();
+        count(parts, screens, JelloText.t("plugin.adds.screen.one", "1 screen"), JelloText.t("plugin.adds.screen.many", "{0} screens", screens));
         int commands = this.commandCount();
         count(parts, commands, JelloText.t("plugin.adds.command.one", "1 command"), JelloText.t("plugin.adds.command.many", "{0} commands", commands));
         int spotlight = this.spotlightCount();

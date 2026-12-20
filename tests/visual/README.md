@@ -105,6 +105,7 @@ One command per line; `#` starts a comment.
 | `mouse <x> <y>` | Pin the mouse. Values are window pixels (= Sigma coordinates) or `w`/`h`/`cx`/`cy` with an optional ±offset |
 | `point <text or name> [\| fx fy]` | Mouse to the visible Sigma element whose text (first) or name matches, at fraction fx, fy of its box (default centre) |
 | `click [right]` | Press now, release next frame. The new client first lets one frame pass if the pointer just moved (Sigma hit-tests with the last frame's hover state; 1.16 got that frame from its tick-time input drain) |
+| `bindscreen <key name> <screen name>`, `press <key name>` | Binds a key to a screen for this run; a press as the input hook reports it (runs binds) |
 | `key <glfw code\|escape\|enter>`, `type <text>`, `scroll <dy>` | Injected input |
 | `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
 | `ticks <n>` | Wait for n client ticks (real time; under `tick-clock true`: run the clock n × 50 ms) |
@@ -117,7 +118,7 @@ One command per line; `#` starts a comment.
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |
 | `loading <0..1>\|off` | Sigma loading overlay at a fixed progress |
-| `world <name>` | Create or load the void spectator world and wait until it is ready |
+| `world <name>` | Create or load the void spectator world and wait until it is ready; `world <name> normal [structures] [seed=<n>] [creative]` makes a generated one |
 | `cmd </command>` | Chat command (`/tp`, `/time`) |
 | `hide-gui true\|false`, `backdrop true\|false` | F1 state, photo backdrop |
 | `clear-frames true\|false` | Old client: clear the framebuffer every frame while there is no world (1.16 does not; the new client always does) |

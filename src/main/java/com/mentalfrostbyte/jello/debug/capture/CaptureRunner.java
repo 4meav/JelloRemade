@@ -771,6 +771,17 @@ public final class CaptureRunner {
                 host(mc).enqueueScroll(Double.parseDouble(arg));
                 return false;
             }
+            case "bindscreen" -> {
+                // bindscreen <key name> <screen name>: as if picked in the Keybind Manager, for this run
+                String[] bind = arg.split("\\s+", 2);
+                com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().bindScreen(bind[0], bind[1]);
+                return false;
+            }
+            case "press" -> {
+                // press <key name>: a key press as the input hook reports it, for binds
+                com.mentalfrostbyte.jello.gui.impl.jello.KeyManager.dispatchPress(arg);
+                return false;
+            }
             case "log" -> {
                 LOGGER.info("[capture] {}", arg);
                 return false;
@@ -936,17 +947,20 @@ public final class CaptureRunner {
 
     /** Opens saves/<name>, or creates the old fork's capture world there. */
     private static void enterWorld(Minecraft mc, String spec) {
-        // world <name> [normal] [seed=<n>] [creative]: "normal" is the default overworld generator instead of the void
+        // world <name> [normal [structures]] [seed=<n>] [creative]: "normal" is the default overworld generator instead of the void
         String[] w = spec.split("\\s+");
         String name = w[0];
         boolean normal = false;
         boolean creative = false;
+        boolean structures = false;
         long seed = WORLD_SEED;
         for (int i = 1; i < w.length; i++) {
             if (w[i].equals("normal")) {
                 normal = true;
             } else if (w[i].equals("creative")) {
                 creative = true;
+            } else if (w[i].equals("structures")) {
+                structures = true;
             } else if (w[i].startsWith("seed=")) {
                 seed = Long.parseLong(w[i].substring(5));
             }
@@ -958,7 +972,7 @@ public final class CaptureRunner {
         LevelSettings settings = new LevelSettings(name, creative ? GameType.CREATIVE : GameType.SPECTATOR,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         if (normal) {
-            mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(seed, false, false),
+            mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(seed, structures, false),
                     WorldPresets::createNormalWorldDimensions, new TitleScreen());
             return;
         }

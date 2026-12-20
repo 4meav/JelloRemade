@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.plugin.api;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -58,4 +59,45 @@ public interface PluginContext {
 
     /** A folder for the plugin's own files ({@code <game dir>/jello/plugins/<id>/}), created on first call. */
     Path dataDir();
+
+    /* Since API 2 */
+
+    /**
+     * Gives one of the plugin's screens a name the player can open it by: an entry in Spotlight, and a row in the Keybind
+     * Manager, where a key can be bound to it. {@code key} is unique within the plugin; {@code title} is the screen's name
+     * (English, like a module's name) and {@code subtitle} says what it is for and may be empty. Jello calls {@code factory}
+     * each time the screen is opened.
+     */
+    void registerScreen(String key, String title, String subtitle, Supplier<? extends PluginScreen> factory);
+
+    /** Opens the screen registered under {@code key}. Does nothing while the plugin is not running. */
+    void openScreen(String key);
+
+    /** Shows {@code screen} in place of the one that is open. Does nothing while the plugin is not running. */
+    void openScreen(PluginScreen screen);
+
+    /** Shows a notification card. Errors from its buttons and its art are pinned on the plugin. */
+    void toast(Ui6Toast toast);
+
+    /** Background threads and timers that stop with the plugin. */
+    PluginTasks tasks();
+
+    /** The system's password store, for sign-in tokens and keys. */
+    PluginSecrets secrets();
+
+    /**
+     * The plugin's text for {@code key} in the player's language, from {@code assets/<plugin id>/i18n/<language>.json} in
+     * its jar (flat keys to text; the languages are Jello's, such as {@code de} or {@code zh-Hans}), or {@code english} when it
+     * has no translation. {@code {0}}, {@code {1}} in the text are replaced by {@code args}.
+     */
+    String text(String key, String english, Object... args);
+
+    /** The land the player explored, to draw on your screens. */
+    PluginMap map();
+
+    /** For plugins that work out the world's seed. */
+    PluginSeeds seeds();
+
+    /** Opens the plugin's own page in Jello Settings. */
+    void openSettings();
 }
