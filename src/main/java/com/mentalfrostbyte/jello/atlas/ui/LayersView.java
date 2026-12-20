@@ -5,12 +5,14 @@ import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
+import com.mentalfrostbyte.jello.atlas.seed.SeedMap;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.impl.DimensionMath;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -36,7 +38,7 @@ final class LayersView extends View {
     @Override
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
-        SideParts.title(p, x, y, JelloText.t("atlas.layers.title", "Layers"), JelloText.t("atlas.layers.on", "{0} on", settings.layersOn()));
+        SideParts.title(p, x, y, JelloText.t("atlas.layers.title", "Layers"), JelloText.t("atlas.layers.on", "{0} on", settings.layersOn() + (SeedMap.get().on() ? 1 : 0)));
         p.mid(JelloText.t("atlas.layers.showOnMap", "Show on the map"), x + 20, y + 72, 13, Style.ink3(), Paint.Weight.LIGHT);
         float at = y + 81;
         at = this.row(p, "waypoints", x, at, w, "pinline", Style.accent(), JelloText.t("atlas.layers.waypoints", "Waypoints"), false,
@@ -50,40 +52,52 @@ final class LayersView extends View {
                 settings.logouts, () -> settings.logouts = !settings.logouts);
         at = this.row(p, "players", x, at, w, "users", Style.success(), JelloText.t("atlas.layers.players", "Players"), false, Integer.toString(this.playerCount()),
                 settings.players, () -> settings.players = !settings.players);
-        at = this.row(p, "routes", x, at, w, "route", Style.accent(), JelloText.t("atlas.layers.routes", "Routes"), true,
+        at = this.row(p, "routes", x, at, w, "route", Style.accent(), JelloText.t("atlas.layers.routes", "Routes"), false,
                 this.screen.atlas.route().isEmpty() ? "0" : "1", settings.routes, () -> settings.routes = !settings.routes);
-        at = this.row(p, "biomes", x, at, w, "mapfold", Style.warning(), JelloText.t("atlas.layers.biomes", "Biomes"), true, Integer.toString(this.biomes()), settings.biomes,
+        at = this.row(p, "biomes", x, at, w, "mapfold", Style.warning(), JelloText.t("atlas.layers.biomes", "Biomes"), false, Integer.toString(this.biomes()), settings.biomes,
                 () -> settings.biomes = !settings.biomes);
-        at = this.row(p, "grid", x, at, w, "grid", Style.ink2(), JelloText.t("atlas.layers.grid", "Grid"), true, "50 m", settings.grid, () -> settings.grid = !settings.grid);
-        at = this.row(p, "light", x, at, w, "sun", Style.yellow(), JelloText.t("atlas.layers.light", "Light level"), true, "", settings.light,
+        at = this.row(p, "grid", x, at, w, "grid", Style.ink2(), JelloText.t("atlas.layers.grid", "Grid"), false, "50 m", settings.grid, () -> settings.grid = !settings.grid);
+        at = this.row(p, "light", x, at, w, "sun", Style.yellow(), JelloText.t("atlas.layers.light", "Light level"), false, "", settings.light,
                 () -> settings.light = !settings.light);
 
-        // the note about slices
-        float boxTop = at + 9;
-        if (boxTop + 73 < y + h - 55) {
-            p.round(x + 20, boxTop, w - 40, 73, 12, Style.accent(0.1F));
-            float lead = p.mid(JelloText.t("atlas.layers.sliceLead", "Underground slice."), x + 33, boxTop + 19, 12.5F, Style.ink(), Paint.Weight.MEDIUM);
-            p.mid(JelloText.t("atlas.layers.sliceNote1", " Drag the Y slider to read"), x + 33 + lead, boxTop + 19, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
-            p.mid(JelloText.t("atlas.layers.sliceNote2", "the map at any height. Caves show as open"), x + 33, boxTop + 36, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
-            p.mid(JelloText.t("atlas.layers.sliceNote3", "space only. There is no ore highlighting."), x + 33, boxTop + 53, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
+        at = this.row(p, "seed", x, at, w, "sprout", Style.success(), JelloText.t("atlas.seed.land", "Predicted land"), true, "",
+                SeedMap.get().on(), () -> SeedView.of(this.screen).flipLand(), () -> this.screen.show(AtlasScreen.Board.SEED));
+        float line = at + 14;
+        for (String text : StorageView.wrap(p, JelloText.t("atlas.seed.layerNote", "From the world seed. Click it to set the seed and the version."),
+                11, Paint.Weight.LIGHT, w - 40)) {
+            if (line < y + h - 55) {
+                p.mid(text, x + 20, line, 11, Style.ink3(), Paint.Weight.LIGHT);
+            }
+            line += 14.7F;
         }
         SideParts.footer(this.screen, p, x, y, w, h);
     }
 
     private float row(Paint p, String key, float x, float y, float w, String icon, int color, String name, boolean isNew,
                       String count, boolean on, Runnable flip) {
+        return this.row(p, key, x, y, w, icon, color, name, isNew, count, on, flip, null);
+    }
+
+    /** With {@code open}, the row has a chevron and opens something; only its switch flips. */
+    private float row(Paint p, String key, float x, float y, float w, String icon, int color, String name, boolean isNew,
+                      String count, boolean on, Runnable flip, @Nullable Runnable open) {
         String id = "layer:" + key;
         SideParts.rowBackground(this.screen, p, id, x, y, w, 37, false);
         p.icon(icon, x + 23, y + 10, 17, color);
         float nw = p.mid(name, x + 54, y + 18.5F, 15, Style.ink(), Paint.Weight.LIGHT);
+        float end = x + 61 + nw;
         if (isNew) {
             String newText = JelloText.t("atlas.layers.new", "New");
             float cw = p.textWidth(newText, 10, Paint.Weight.MEDIUM) + 12;
             p.round(x + 61 + nw, y + 10.5F, cw, 16, 8, Style.accent(0.14F));
             p.mid(newText, x + 61 + nw + cw / 2, y + 18.5F, 10, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            end += cw + 4;
+        }
+        if (open != null) {
+            p.icon("chev", end, y + 12.5F, 12, this.screen.hits.hover(id) ? Style.ink() : Style.ink3(), 2);
         }
         p.mid(count, x + w - 64, y + 18.5F, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
-        this.screen.hits.add(id, x, y, w, 37).click(flip);
+        this.screen.hits.add(id, x, y, w, 37).click(open == null ? flip : open);
         this.screen.widgets.toggle(p, id, x + w - 18, y + 18.5F, on, flip);
         return y + 37;
     }
@@ -158,6 +172,7 @@ final class LayersView extends View {
     void pane(Paint p, float x, float y, float w, float h) {
         MapPane.Options options = new MapPane.Options();
         Integer slice = this.screen.sliceY;
+        options.buttons = true;
         options.coords = false;
         options.callout = false; // the card would cover the height slider
         this.screen.map.draw(p, x, y, w, h, options);
@@ -171,6 +186,7 @@ final class LayersView extends View {
         float nw = p.textWidth(name, 13, Paint.Weight.MEDIUM);
         float total = nw + p.textWidth(note, 13, Paint.Weight.LIGHT) + 34;
         this.screen.widgets.pill(p, x + 68, y + 16, total, 30);
+        this.screen.map.seed.besideLayers(x + 68 + total + 8);
         p.mid(name, x + 81, y + 31, 13, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(note, x + 89 + nw, y + 31, 13, Style.ink2(), Paint.Weight.LIGHT);
 
