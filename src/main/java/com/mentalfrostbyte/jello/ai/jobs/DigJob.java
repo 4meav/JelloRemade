@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.ai.mine.BranchPattern;
 import com.mentalfrostbyte.jello.ai.mine.DigLeg;
 import com.mentalfrostbyte.jello.ai.mine.DigPattern;
 import com.mentalfrostbyte.jello.ai.mine.Drops;
+import com.mentalfrostbyte.jello.ai.mine.Recheck;
 import com.mentalfrostbyte.jello.ai.mine.Targets;
 import com.mentalfrostbyte.jello.ai.mine.TunnelPattern;
 import com.mentalfrostbyte.jello.ai.mine.Veins;
@@ -18,6 +19,8 @@ import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.world.Nav;
+import com.mentalfrostbyte.jello.ai.world.NavBlocks;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -45,7 +48,7 @@ import java.util.Set;
  */
 final class DigJob extends Job {
     private enum Step {
-        START, NEXT, TO_LEG, LEG, TO_ORE, AT_ORE, DROPPING, STASH, BACK
+        START, NEXT, TO_LEG, LEG, TO_ORE, AT_ORE, DROPPING, STASH, BACK, LOOK
     }
 
     /** Ticks between scans for known targets. */
@@ -54,6 +57,8 @@ final class DigJob extends Job {
     static final int FIRST_SCAN_TICKS = 600;
     /** Tries of one leg (changed world, pushed off) before giving it up. */
     static final int LEG_TRIES = 5;
+    /** An area is looked at again this long after its last block broke: 1 s, for the server to put back what it will. */
+    static final int RECHECK_TICKS = 20;
 
     private final JobSpec.@Nullable Mine mine;
     private final JobSpec.@Nullable Area area;
@@ -81,6 +86,11 @@ final class DigJob extends Job {
     private int trips;
     private boolean sealNext;
     private @Nullable String endReason;
+    /** Area jobs: what they broke, looked at again at the end (CR-B5-AI-RECHECK). */
+    private final Recheck recheck = new Recheck();
+    private long lastBroken;
+    /** Nothing stays gone in this area: it ends and says what is left. */
+    private boolean areaProtected;
 
     DigJob(JelloAiEngine ai, JobSpec.Mine mine) {
         super(ai, mine);
@@ -172,6 +182,7 @@ final class DigJob extends Job {
             case DROPPING -> this.dropping();
             case STASH -> this.stashing(inventory);
             case BACK -> this.back();
+            case LOOK -> this.look();
         };
     }
 
@@ -212,9 +223,19 @@ final class DigJob extends Job {
             this.goToOre(next[0], false);
             return Tick.RUNNING;
         }
+        long back = this.recheck.next(feet);
+        if (back != Long.MIN_VALUE) {
+            // From beside and once a round: a block the server keeps putting back must not hold the job up.
+            this.goToOre(back, true);
+            return Tick.RUNNING;
+        }
         if (this.pattern != null) {
-            DigLeg leg = this.pattern.next();
+            DigLeg leg = this.areaProtected ? null : this.pattern.next();
             if (leg == null) {
+                if (this.area != null) {
+                    this.step = Step.LOOK;
+                    return Tick.RUNNING;
+                }
                 return Tick.DONE;
             }
             this.startLeg(leg);
@@ -225,6 +246,69 @@ final class DigJob extends Job {
             return Tick.RUNNING;
         }
         return this.noMore();
+    }
+
+    /** The area is dug: a second after its last block, digs what came back, or ends and says what is left. */
+    private Tick look() {
+        if (this.ai.ticks() - this.lastBroken < RECHECK_TICKS) {
+            return Tick.RUNNING;
+        }
+        this.stairsToClear();
+        if (!this.areaProtected && this.recheck.look(this::solid)) {
+            if (this.recheck.cameBack()) {
+                this.ai.message(JelloText.t("ai.area.cameBack", "Some blocks came back: digging them again"));
+            }
+            this.ai.executor().forgetBreaks();
+            this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        int left = this.left();
+        return left == 0 ? Tick.DONE : Tick.done(left == 1 ? JelloText.t("ai.area.left_one", "1 block left")
+                : JelloText.t("ai.area.left", "{0} blocks left", left));
+    }
+
+    /** What still lies on the staircase's steps is for this look too. */
+    private void stairsToClear() {
+        if (this.area == null || !(this.pattern instanceof AreaPattern stairs)) {
+            return;
+        }
+        for (BlockPos p : BlockPos.betweenClosed(this.area.corner1(), this.area.corner2())) {
+            long pos = Pos.pack(p.getX(), p.getY(), p.getZ());
+            if (stairs.onStair(pos)) {
+                this.skipped(pos);
+            }
+        }
+    }
+
+    /** Blocks still in the area, but for the staircase. */
+    private int left() {
+        if (this.area == null) {
+            return 0;
+        }
+        int left = 0;
+        for (BlockPos p : BlockPos.betweenClosed(this.area.corner1(), this.area.corner2())) {
+            long pos = Pos.pack(p.getX(), p.getY(), p.getZ());
+            if (this.solid(pos) && (this.pattern == null || !this.pattern.keep(pos))) {
+                left++;
+            }
+        }
+        return left;
+    }
+
+    /** Something to dig: not air, water or lava. */
+    private boolean solid(long pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return false;
+        }
+        BlockState state = mc.level.getBlockState(RouteBuild.pos(pos));
+        return !state.isAir() && !(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock);
+    }
+
+    /** Done with the block it went for, broken or not. */
+    private void dropOre() {
+        this.targets.drop(this.ore);
+        this.recheck.drop(this.ore);
     }
 
     private Tick noMore() {
@@ -252,6 +336,7 @@ final class DigJob extends Job {
         }
         this.trip = new Trip(this.ai, (radius, column) -> Goals.block(Pos.x(stand), Pos.y(stand), Pos.z(stand)),
                 false, false, false, false);
+        this.aroundStubborn(this.trip, stand);
         this.step = Step.TO_LEG;
     }
 
@@ -273,12 +358,21 @@ final class DigJob extends Job {
             this.step = Step.NEXT;
             return Tick.RUNNING;
         }
-        return switch (trip.tick()) {
+        Trip.State state = trip.tick();
+        if (this.cameBackOnTheWay()) {
+            // Dug on the way there: another way or another try won't keep it gone.
+            this.cameBack(leg, this.ai.executor().blockedAt());
+            trip.stop();
+            this.giveUpLeg(leg.stand());
+            return Tick.RUNNING;
+        }
+        return switch (state) {
             case ARRIVED -> {
                 this.runLeg(leg);
                 yield Tick.RUNNING;
             }
             case FAILED -> {
+                this.skipped(leg);
                 this.giveUpLeg(leg.stand());
                 yield Tick.RUNNING;
             }
@@ -306,7 +400,10 @@ final class DigJob extends Job {
             case STUCK -> {
                 if (executor.problem() == Executor.Problem.NO_BLOCKS) {
                     this.ai.message(JelloText.t("ai.mine.noBlocks", "Out of blocks to place"));
+                } else if (executor.problem() == Executor.Problem.COMES_BACK) {
+                    this.cameBack(leg, executor.blockedAt());
                 }
+                this.skipped(leg);
                 this.giveUpLeg(executor.blockedAt());
                 yield Tick.RUNNING;
             }
@@ -315,9 +412,66 @@ final class DigJob extends Job {
         };
     }
 
+    /** A walk of this area job just gave up on a block that keeps coming back; says so once. */
+    private boolean cameBackOnTheWay() {
+        Executor executor = this.ai.executor();
+        if (this.area == null || executor.problem() != Executor.Problem.COMES_BACK) {
+            return false;
+        }
+        executor.forgetProblem();
+        return true;
+    }
+
+    /** {@code leg} is given up: what it didn't dig, its first column included, gets a try at the end. */
+    private void skipped(DigLeg leg) {
+        if (!(this.pattern instanceof AreaPattern box)) {
+            return;
+        }
+        for (int dy = 0; dy <= 1; dy++) {
+            long p = Pos.offset(leg.stand(), 0, dy, 0);
+            if (box.inside(p) && !box.keep(p)) {
+                this.skipped(p);
+            }
+        }
+        for (PathStep step : leg.steps()) {
+            for (long p : step.breaks()) {
+                this.skipped(p);
+            }
+        }
+    }
+
+    private void skipped(long pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && Nav.breakable(NavBlocks.TABLE.entry(NavBlocks.id(mc.level.getBlockState(RouteBuild.pos(pos)))))) {
+            this.recheck.skipped(pos);
+        }
+    }
+
+    /** {@code at} came back each time: the job goes on past it, or ends when the whole area is protected. */
+    private void cameBack(DigLeg leg, long at) {
+        if (this.area == null) {
+            return;
+        }
+        this.recheck.stubborn(at);
+        this.skipped(leg);
+        this.areaProtected = this.recheck.hopeless(this::solid);
+    }
+
+    /** Blocks that keep coming back are no way through, but for where the walk itself ends. */
+    private void aroundStubborn(Trip trip, long end) {
+        for (long p : this.recheck.stubborn()) {
+            if (p != end && Pos.offset(p, 0, -1, 0) != end) {
+                trip.avoid(p);
+            }
+        }
+    }
+
     private void retryLeg(long at) {
         DigLeg again = this.pattern != null ? this.pattern.again() : null;
         if (again == null || ++this.legTries > LEG_TRIES) {
+            if (this.leg != null) {
+                this.skipped(this.leg);
+            }
             this.giveUpLeg(at);
             return;
         }
@@ -343,6 +497,7 @@ final class DigJob extends Job {
         // Into the ore's own space (it is broken on the way and its drop picked up), else within reach of it.
         this.trip = new Trip(this.ai, (radius, column) -> fromBeside ? Goals.reach(x, y, z, 4.0) : Goals.block(x, y, z),
                 false, false, false, false);
+        this.aroundStubborn(this.trip, Long.MIN_VALUE);
         this.step = Step.TO_ORE;
     }
 
@@ -355,12 +510,26 @@ final class DigJob extends Job {
         if (!this.isTarget(this.ore)) {
             // Already gone (broken on the way, or by someone else).
             trip.stop();
-            this.targets.drop(this.ore);
+            this.dropOre();
             this.trip = null;
             this.step = Step.NEXT;
             return Tick.RUNNING;
         }
-        return switch (trip.tick()) {
+        Trip.State state = trip.tick();
+        if (this.cameBackOnTheWay()) {
+            trip.stop();
+            long at = this.ai.executor().blockedAt();
+            if (this.recheck.stubborn(at) && at != this.ore) {
+                // Another way to it, around that block.
+                this.goToOre(this.ore, this.oreFromBeside);
+                return Tick.RUNNING;
+            }
+            this.dropOre();
+            this.trip = null;
+            this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        return switch (state) {
             case ARRIVED -> {
                 this.trip = null;
                 long feet = this.ai.feet();
@@ -374,7 +543,7 @@ final class DigJob extends Job {
                 if (!this.oreFromBeside) {
                     this.goToOre(this.ore, true);
                 } else {
-                    this.targets.drop(this.ore);
+                    this.dropOre();
                     this.trip = null;
                     this.step = Step.NEXT;
                 }
@@ -389,7 +558,7 @@ final class DigJob extends Job {
         Executor executor = this.ai.executor();
         return switch (executor.tick()) {
             case DONE, IDLE, CHANGED, OFF_PATH, STUCK -> {
-                this.targets.drop(this.ore);
+                this.dropOre();
                 this.step = Step.NEXT;
                 yield Tick.RUNNING;
             }
@@ -407,6 +576,12 @@ final class DigJob extends Job {
         this.broken += gone.length;
         for (long p : gone) {
             this.targets.drop(p);
+        }
+        if (this.area != null) {
+            this.lastBroken = this.ai.ticks();
+            for (long p : gone) {
+                this.recheck.dug(p);
+            }
         }
         if (this.mine == null) {
             return;
@@ -602,7 +777,7 @@ final class DigJob extends Job {
         switch (this.step) {
             case LEG -> this.giveUpLeg(at);
             case TO_ORE, AT_ORE -> {
-                this.targets.drop(this.ore);
+                this.dropOre();
                 this.trip = null;
                 this.step = Step.NEXT;
             }
@@ -679,7 +854,7 @@ final class DigJob extends Job {
     @Override
     AiStatus.@Nullable Mining mining() {
         Bag.Tally tally = this.tally;
-        int gained = this.area != null ? this.broken : tally != null ? tally.gained() : 0;
+        int gained = this.area != null ? this.recheck.count() : tally != null ? tally.gained() : 0;
         long wanted = this.area != null && this.pattern instanceof AreaPattern a ? a.blocks()
                 : this.mine != null ? this.mine.quantity() : 0;
         return new AiStatus.Mining(this.area != null ? null : this.target, gained, (int) Math.min(Integer.MAX_VALUE, wanted),
@@ -739,6 +914,9 @@ final class DigJob extends Job {
     // ---- blocks ----
 
     private boolean isTarget(long pos) {
+        if (this.area != null) {
+            return this.solid(pos);
+        }
         return this.blockSet.contains(this.ai.blockId(pos));
     }
 

@@ -451,6 +451,11 @@ public final class AiWords {
                 return t("ai.done.mine_of", "{0} of {1}", mined.gained(), m.label());
             }
 
+            if (spec instanceof JobSpec.Area a && record.reason() != null) {
+                // blocks are left (the server put them back, or nothing breaks them): not "cleared"
+                return t("ai.done.area_short", "{0} dug", a.label());
+            }
+
             return switch (spec) {
                 case JobSpec.GoTo g -> t("ai.done.goto", "Arrived at {0}", g.label());
                 case JobSpec.GoToBlock g -> t("ai.done.goto", "Arrived at {0}", g.label());
@@ -467,9 +472,12 @@ public final class AiWords {
         return jobName(spec);
     }
 
-    /** Why a mining job that got its count short ended ("No more known iron ore nearby"), or null. */
+    /** Why a mining or area job ended short ("No more known iron ore nearby", "3 blocks left"), or null. */
     public static @Nullable String shortReason(JobRecord record) {
         AiStatus.Mining mined = record.mining();
+        if (record.outcome() == JobRecord.Outcome.DONE && record.spec() instanceof JobSpec.Area) {
+            return record.reason(); // "3 blocks left"
+        }
         return record.outcome() == JobRecord.Outcome.DONE && record.spec() instanceof JobSpec.Mine && mined != null && mined.wanted() > 0
                 && mined.gained() < mined.wanted() ? record.reason() : null;
     }

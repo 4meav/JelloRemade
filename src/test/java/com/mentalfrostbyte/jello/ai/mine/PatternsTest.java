@@ -199,6 +199,10 @@ class PatternsTest {
         AreaPattern area = new AreaPattern(p(0, 10, 0), p(4, 14, 4), p(-2, 15, 2), true, false);
         // Nearest side is x = 0, starting at z = 0: blocks below 14 - t stay at (0, z = t).
         assertTrue(area.keep(p(0, 10, 0)));
+        assertTrue(area.onStair(p(0, 14, 0)), "on the top stair");
+        assertTrue(area.onStair(p(0, 13, 1)), "on the next one");
+        assertFalse(area.onStair(p(0, 13, 0)), "the stair itself");
+        assertFalse(area.onStair(p(1, 14, 0)), "beside the stairs");
         assertTrue(area.keep(p(0, 13, 0)));
         assertFalse(area.keep(p(0, 14, 0)));
         assertTrue(area.keep(p(0, 12, 1)));
