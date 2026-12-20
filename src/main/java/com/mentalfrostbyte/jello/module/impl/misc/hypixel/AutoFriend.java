@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -21,16 +22,24 @@ public class AutoFriend extends Module {
 	private String pending;
 	private int pendingTicks;
 
+	static {
+		// One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+		ChatFeed.listen(AutoFriend::onChat);
+	}
+
 	public AutoFriend() {
 		super(ModuleCategory.MISC, "AutoFriend", "Accept incoming Hypixel friend requests");
 		this.registerSetting(new NumberSetting<Float>("Delay", "Seconds to wait before accepting", 1.0F, 0.0F, 5.0F, 0.5F));
-		ChatFeed.listen(this::onChat);
 	}
 
-	private void onChat(Component message) {
-		if (!this.isEnabled() || !Hypixel.isOnHypixel() || this.pending != null) {
-			return;
+	private static void onChat(Component message) {
+		AutoFriend module = Client.getInstance().getModule(AutoFriend.class);
+		if (module != null && module.isEnabled() && Hypixel.isOnHypixel() && module.pending == null) {
+			module.heard(message);
 		}
+	}
+
+	private void heard(Component message) {
 		String text = Hypixel.plain(message);
 		if (!text.contains("Friend request from") || !text.contains("[ACCEPT]")) {
 			return;

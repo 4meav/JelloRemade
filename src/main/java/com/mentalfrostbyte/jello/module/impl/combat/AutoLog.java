@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -40,13 +41,17 @@ public class AutoLog extends Module {
     /** True after "One Time Use" turned the module off; "Smart Enable" only turns it back on then. */
     private boolean disabledBySelf;
 
+    static {
+        // One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+        EventBus.register(new SmartEnable());
+    }
+
     public AutoLog() {
         super(ModuleCategory.COMBAT, "AutoLog", "Automatically logs out");
         this.registerSetting(new NumberSetting<>("Min Health", "Minimum health before it logs you out", 2.5F, 0.0F, 10.0F, 0.01F));
         this.registerSetting(new BooleanSetting("No Totems", "Logs out when you have no totems in inventory", false));
         this.registerSetting(new BooleanSetting("One Time Use", "Disables the mod every time it saves you.", true));
         this.registerSetting(new BooleanSetting("Smart Enable", "Re enables the mod when you get enough health.", false));
-        EventBus.register(new SmartEnable());
     }
 
     @Override
@@ -105,11 +110,11 @@ public class AutoLog extends Module {
     }
 
     /** Registered for the client's lifetime: the module's own handlers are off the bus while it is disabled. */
-    private final class SmartEnable {
+    private static final class SmartEnable {
         @EventTarget
         public void onTick(EventUpdate event) {
-            AutoLog autoLog = AutoLog.this;
-            if (autoLog.isEnabled() || !autoLog.disabledBySelf || !autoLog.getBooleanValueFromSettingName("Smart Enable")) {
+            AutoLog autoLog = Client.getInstance().getModule(AutoLog.class);
+            if (autoLog == null || autoLog.isEnabled() || !autoLog.disabledBySelf || !autoLog.getBooleanValueFromSettingName("Smart Enable")) {
                 return;
             }
             if (inMultiplayer() && !autoLog.shouldLogOut(mc.player)) {
