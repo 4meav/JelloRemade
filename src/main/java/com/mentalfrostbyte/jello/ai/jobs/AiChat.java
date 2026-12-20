@@ -193,6 +193,9 @@ final class AiChat {
     /** Board 27: "Mine 32 diamonds · branch mine at Y −58. Digging a staircase down first." */
     private static String started(JobSpec spec, StartResult result, int feetY) {
         String what = what(spec);
+        if (result.outcome() == StartResult.Outcome.GUIDING && spec instanceof JobSpec.Farm) {
+            return JelloText.t("ai.cmd.guiding_farm", "{0}: this server's rules ban bots, so Jello AI marks the ripe crops and you harvest.", what);
+        }
         if (result.outcome() == StartResult.Outcome.GUIDING) {
             return JelloText.t("ai.cmd.guiding", "{0}: this server's rules ban bots, so follow the line.", what);
         }

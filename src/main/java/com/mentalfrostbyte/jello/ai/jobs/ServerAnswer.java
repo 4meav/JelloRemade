@@ -33,6 +33,6 @@ final class ServerAnswer {
         if (Boolean.TRUE.equals(answer) && (verdict == null || !verdict.locks())) {
             return new Permission(Permission.Value.ALLOWED, server, why);
         }
-        return new Permission(activity == Permission.Activity.WALK ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, server, why);
+        return new Permission(activity == Permission.Activity.MINE ? Permission.Value.OFF : Permission.Value.GUIDE_ONLY, server, why);
     }
 }
