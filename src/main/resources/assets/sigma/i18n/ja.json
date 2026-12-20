@@ -686,7 +686,7 @@
   "ai.farming.stores_nearest": "空きが 1 になると最寄りのチェストにしまいます",
   "ai.farming.stores_rounds": "1 周ごとに{0}にしまいます",
   "ai.farming.storing": "収納中",
-  "ai.farming.taking_to": "収穫物を{0}へ運搬中",
+  "ai.farming.taking_to": "収穫物を {0} へ運搬中",
   "ai.farming.the_chest": "チェスト",
   "ai.farming.the_chest_has": "チェストに{1}が {0} 個あります。",
   "ai.farming.then_crop": "次に{0}",
