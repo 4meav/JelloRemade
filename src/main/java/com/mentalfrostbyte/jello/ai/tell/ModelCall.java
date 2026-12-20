@@ -18,14 +18,40 @@ import java.util.function.Consumer;
  * @param maxTokens the longest answer
  * @param onText    gets the answer's text so far while it streams (the code panel), or null; client code must hop
  *                  threads itself
+ * @param onSent    told each time this really goes out ("What was sent"), or null
  */
-public record ModelCall(String system, List<Tool> tools, List<Turn> turns, int maxTokens, @Nullable Consumer<String> onText) {
+public record ModelCall(String system, List<Tool> tools, List<Turn> turns, int maxTokens, @Nullable Consumer<String> onText,
+                        @Nullable OnSent onSent) {
     public ModelCall {
         tools = List.copyOf(tools);
         turns = List.copyOf(turns);
         if (turns.isEmpty() || !turns.get(0).user() || !turns.get(turns.size() - 1).user()) {
             throw new IllegalArgumentException("A call starts and ends with the player's turn");
         }
+    }
+
+    public ModelCall(String system, List<Tool> tools, List<Turn> turns, int maxTokens, @Nullable Consumer<String> onText) {
+        this(system, tools, turns, maxTokens, onText, null);
+    }
+
+    /**
+     * Hears of a request once it has left: to whom ("Anthropic") and which model was asked ("Opus 5.5"). Once more when
+     * a busy service gets the same request again; never for one that was refused before it went out or found no
+     * connection.
+     */
+    @FunctionalInterface
+    public interface OnSent {
+        void sent(String service, String model);
+    }
+
+    /** The same call, telling {@code listener} each time it goes out. */
+    public ModelCall onSent(OnSent listener) {
+        return new ModelCall(this.system, this.tools, this.turns, this.maxTokens, this.onText, listener);
+    }
+
+    /** {@code transport} for this call: {@link #onSent} hears of every request that leaves through it. */
+    Transport noting(Transport transport, String service, String model) {
+        return this.onSent == null ? transport : Transport.noting(transport, () -> this.onSent.sent(service, model));
     }
 
     /** One tool: its name, what it is for, and its arguments as JSON Schema. */

@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Tell Jello: typed words to Jello AI jobs through the player's own model: Anthropic, an OpenAI-compatible service or
@@ -506,6 +508,24 @@ public final class TellJello {
         if (target != null) {
             this.secrets.delete(target);
         }
+    }
+
+    /** Takes every saved key, and anything that looks like one, out of a text: what a page may show of a request. */
+    public UnaryOperator<String> keyHider() {
+        List<String> keys = new ArrayList<>();
+        for (TellProvider provider : TellProvider.values()) {
+            String key = this.key(provider);
+            if (key != null) {
+                keys.add(key);
+            }
+        }
+        return text -> {
+            String out = text;
+            for (String key : keys) {
+                out = out.replace(key, "…");
+            }
+            return TellKey.redact(out);
+        };
     }
 
     private @Nullable String key(TellProvider provider) {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.build;
 
+import com.mentalfrostbyte.jello.ai.tell.ModelCall;
 import com.mentalfrostbyte.jello.ai.tell.TellFailure;
 import org.jspecify.annotations.Nullable;
 
@@ -48,6 +49,13 @@ public final class BuildRun {
         NOT_SAVED
     }
 
+    /** What a request asks the model for. */
+    public enum Ask {
+        PLAN, SCRIPT,
+        /** The script again, with the check's problems or the tests that failed. */
+        FIX
+    }
+
     /** Something that happened, in order. */
     public sealed interface Event {
         /** A step's new status and its detail line. */
@@ -67,6 +75,13 @@ public final class BuildRun {
         }
 
         record Tested(ModuleEngine.TestRun run) implements Event {
+        }
+
+        /**
+         * A request that went out, its text turn by turn as it was sent: the player's words, the plan and what to fix
+         * from Jello's side, the model's own earlier scripts from the model's.
+         */
+        record Sent(Ask ask, List<ModelCall.Turn> turns, String service, String model) implements Event {
         }
 
         /** One request's cost; {@code known} false when the service has no prices. */
@@ -175,6 +190,11 @@ public final class BuildRun {
     public synchronized void tested(ModuleEngine.TestRun run) {
         this.open();
         this.add(new Event.Tested(run));
+    }
+
+    /** Keeps a request that went out to {@code service}'s {@code model}, for "What was sent". */
+    public synchronized void sent(Ask ask, List<ModelCall.Turn> turns, String service, String model) {
+        this.add(new Event.Sent(ask, List.copyOf(turns), service, model));
     }
 
     /** Counts a request's cost; allowed after the end too (the answer that ended it). */

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.tell;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,7 +31,7 @@ public final class HttpTransport implements Transport {
     public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout)
             throws IOException, InterruptedException {
         if (!TellAddress.allowed(uri)) {
-            throw new IOException("Address not allowed");
+            throw new ConnectException("Address not allowed");
         }
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout);
         headers.forEach(request::header);
@@ -51,7 +52,7 @@ public final class HttpTransport implements Transport {
     public Response stream(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout,
                            java.util.function.Consumer<String> lines) throws IOException, InterruptedException {
         if (!TellAddress.allowed(uri)) {
-            throw new IOException("Address not allowed");
+            throw new ConnectException("Address not allowed");
         }
         HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout);
         headers.forEach(request::header);
