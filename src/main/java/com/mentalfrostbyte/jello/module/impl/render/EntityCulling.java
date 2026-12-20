@@ -61,8 +61,11 @@ public class EntityCulling extends Module {
     private static @Nullable Future<CullingWorker.Result> running;
     private static CullingWorker.@Nullable Result current;
     private static CullingWorker.@Nullable Result previous;
-    /** True during an extraction from another camera (RearView): then nothing is hidden or asked about. */
-    private static boolean otherCamera;
+    /**
+     * True during an extraction from another camera (RearView), or while the game draws what is behind walls (XRay,
+     * Freecam underground, a spectator in a block): then nothing is hidden or asked about.
+     */
+    private static boolean idle;
     private static double camX;
     private static double camY;
     private static double camZ;
@@ -137,8 +140,19 @@ public class EntityCulling extends Module {
     public static void beginFrame(Camera camera) {
         EntityCulling module = active;
         Minecraft mc = Minecraft.getInstance();
-        otherCamera = camera != mc.gameRenderer.mainCamera();
+        boolean otherCamera = camera != mc.gameRenderer.mainCamera();
+        boolean seesThroughWalls = !mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.smartCull;
+        idle = otherCamera || seesThroughWalls;
         if (module == null || otherCamera) {
+            return;
+        }
+        if (seesThroughWalls) {
+            // What an old pass found hidden may be in view by the time walls hide things again.
+            current = null;
+            previous = null;
+            collecting.clear();
+            lastHiddenEntities = 0;
+            lastHiddenBlockEntities = 0;
             return;
         }
         lastHiddenEntities = hiddenEntitiesFrame;
@@ -191,7 +205,7 @@ public class EntityCulling extends Module {
     /** {@code EntityRenderDispatcher.shouldRender}, for an entity the game would draw: true to skip it this frame. */
     public static boolean hides(Entity entity) {
         EntityCulling module = active;
-        if (module == null || otherCamera || frameLevel == null) {
+        if (module == null || idle || frameLevel == null) {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -216,7 +230,7 @@ public class EntityCulling extends Module {
     /** {@code BlockEntityRenderDispatcher.tryExtractRenderState}, for a block entity in a drawn section: true to skip it. */
     public static boolean hidesBlockEntity(BlockEntity blockEntity) {
         EntityCulling module = active;
-        if (module == null || otherCamera || frameLevel == null || !module.blockEntities.getCurrentValue()) {
+        if (module == null || idle || frameLevel == null || !module.blockEntities.getCurrentValue()) {
             return false;
         }
         BlockPos pos = blockEntity.getBlockPos();

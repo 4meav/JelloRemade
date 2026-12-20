@@ -463,6 +463,7 @@ public final class GuiUx {
             map.put(ResourceRegistry.JelloLightFont18, new Face(LIGHT, 18));
             map.put(ResourceRegistry.JelloLightFont18_1, new Face(LIGHT, 18));
             map.put(ResourceRegistry.JelloLightFont20, new Face(LIGHT, 20));
+            map.put(ResourceRegistry.JelloLightFont22, new Face(LIGHT, 22));
             map.put(ResourceRegistry.JelloLightFont24, new Face(LIGHT, 24));
             map.put(ResourceRegistry.JelloLightFont25, new Face(LIGHT, 25));
             map.put(ResourceRegistry.JelloLightFont28, new Face(LIGHT, 28));

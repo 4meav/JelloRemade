@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.ai.tell.ui;
 
 import com.mentalfrostbyte.jello.ai.tell.build.BuildRun;
+import com.mentalfrostbyte.jello.ai.tell.build.BuildSession;
 import com.mentalfrostbyte.jello.ai.tell.build.BuildView;
 import com.mentalfrostbyte.jello.ai.tell.build.ModuleEngine;
 import com.mentalfrostbyte.jello.ai.tell.build.ModulePlan;
@@ -33,8 +34,9 @@ import static com.mentalfrostbyte.jello.ai.tell.ui.BuildAnim.tween;
 /**
  * Build a module's stage (board mb01's right pane, 860 x 780): the words Jello AI understood, the blocks that build
  * from the plan and the engine's summary (WHEN blue, IF amber, DO green, SETTING violet), the script typing, the safety
- * sweep, the test run, the blocks merging into the module, and the card. Everything is timed from the paced
- * {@link BuildView}; nothing here knows any one module.
+ * sweep, the test run, the blocks merging into the module, and the card; or, when a build stops without a module, the
+ * blocks moved aside with what was wrong on each ({@link BuildEndings} has the panel, board mb02). Everything is timed
+ * from the paced {@link BuildView}; nothing here knows any one module.
  */
 final class BuildStage {
     static final float W = 860.0F;
@@ -54,67 +56,123 @@ final class BuildStage {
     private static final int[] GREEN = {0xFF7EE29A, 0xFF34C759, 0xFF24A447};
     private static final int[] VIOLET = {0xFFC3B5FF, 0xFF8E7CF8, 0xFF6F5CE0};
     private static final int[] PLATE = {0xFFFFFFFF, 0xFFE3E8EE, 0xFFD3D9E2};
+    /** The stage behind the blocks: what they fade towards when a build stops half way. */
+    private static final int BACK = 0xFFF5F7F9;
+    private static final int DASH = 0xFFE0A43A;
     private static final int CODE_INK = 0xFF1B1E23;
     private static final Pattern TOKEN = Pattern.compile(
             "(\"[^\"]*\"?)|\\b(module|setting|on|if|in|stop|and|or|not|else)\\b|\\b(\\d+(?:\\.\\d+)?)\\b|([A-Za-z_]\\w*)(?=\\()");
 
-    /** What the card's buttons asked for this frame. */
+    /** What the card's or an ending's buttons asked for this frame. */
     enum Action {
-        NONE, SHOW_SCRIPT, CHANGE, NOT_NOW, SWITCH_ON, COPY, DONE
+        NONE, SHOW_SCRIPT, CHANGE, NOT_NOW, SWITCH_ON, COPY, DONE, BUILD_REST, TRY_AGAIN, KEEP_OFF, SEE_RULES
     }
 
-    private record Layer(ModuleEngine.Kind kind, String label, long at) {
+    /** What a block's label ends in once a build stopped: Jello can do it, can't yet, or this server bans it. */
+    private enum Mark {
+        OK, SHORT, LOCK
+    }
+
+    private record Layer(ModuleEngine.Kind kind, String label, long at, Mark mark) {
+    }
+
+    /** A block's words before its time is known. */
+    private record Seed(String label, Mark mark) {
     }
 
     private final Object id;
+    private final BuildEndings endings;
 
     BuildStage(Object id) {
         this.id = id;
+        this.endings = new BuildEndings(id);
     }
 
     // ---- Timing ------------------------------------------------------------------------------------------------
 
-    /** The blocks to build so far: from the engine's summary once it read the script, else from the plan. */
+    /**
+     * The blocks to build so far: from the engine's summary once it read the script, else from the plan. A part Jello
+     * can't do joins them, marked, when the build stops for it, with what else was planned.
+     */
     private static List<Layer> layers(BuildView v) {
         List<Layer> out = new ArrayList<>();
         ModuleEngine.Summary sum = v.summary();
         ModulePlan plan = v.plan;
-        List<String> when = new ArrayList<>();
-        List<String> rules = new ArrayList<>();
-        List<String> does = new ArrayList<>();
+        List<Seed> when = new ArrayList<>();
+        List<Seed> rules = new ArrayList<>();
+        List<Seed> does = new ArrayList<>();
+        ModulePlan.Missing missing = plan == null ? null : plan.missing();
         if (sum != null && !sum.blocks().isEmpty()) {
-            for (ModuleEngine.Block b : sum.blocks()) {
+            ModuleEngine.Blocked blocked = v.check == null ? null : v.check.blocked();
+            for (int i = 0; i < sum.blocks().size(); i++) {
+                ModuleEngine.Block b = sum.blocks().get(i);
+                Seed seed = new Seed(b.label(), blocked != null && blocked.blocks().contains(i) ? Mark.LOCK : Mark.OK);
                 switch (b.kind()) {
-                    case WHEN -> when.add(b.label());
-                    case IF -> rules.add(b.label());
-                    case DO -> does.add(b.label());
+                    case WHEN -> when.add(seed);
+                    case IF -> rules.add(seed);
+                    case DO -> does.add(seed);
                     case SETTING -> {
                     }
                 }
             }
         } else if (plan != null) {
-            when.addAll(plan.when());
-            rules.addAll(plan.rules());
-            does.addAll(plan.does());
+            plan.when().forEach(label -> when.add(new Seed(label, Mark.OK)));
+            plan.rules().forEach(label -> rules.add(new Seed(label, Mark.OK)));
+            plan.does().forEach(label -> does.add(new Seed(label, Mark.OK)));
+            if (missing != null) {
+                (switch (missing.kind()) {
+                    case WHEN -> when;
+                    case IF -> rules;
+                    default -> does;
+                }).add(new Seed(missing.part(), Mark.SHORT));
+            }
         }
         long hooks = v.activeAt(BuildRun.Step.HOOKS);
+        long stop = v.outcome == BuildRun.Outcome.CANT_BUILD ? plus(v.endedAt, 0.45F) : BuildView.NEVER;
+        int late = 0;
         for (int j = 0; j < when.size(); j++) {
-            out.add(new Layer(ModuleEngine.Kind.WHEN, when.get(j), plus(hooks, 0.6F + j * 0.7F)));
+            Seed s = when.get(j);
+            out.add(new Layer(ModuleEngine.Kind.WHEN, s.label, s.mark == Mark.SHORT ? plus(stop, 0.18F * late++)
+                    : plus(hooks, 0.6F + j * 0.7F), s.mark));
+        }
+        if (missing != null && sum == null) {
+            for (Seed s : rules) {
+                out.add(new Layer(ModuleEngine.Kind.IF, s.label, plus(stop, 0.18F * late++), s.mark));
+            }
+            for (Seed s : does) {
+                out.add(new Layer(ModuleEngine.Kind.DO, s.label, plus(stop, 0.18F * late++), s.mark));
+            }
+            return trim(out);
         }
         long rulesAt = v.activeAt(BuildRun.Step.RULES);
         float gap = rules.isEmpty() ? 0.0F : Math.min(1.1F, 1.6F / rules.size());
         for (int j = 0; j < rules.size(); j++) {
-            out.add(new Layer(ModuleEngine.Kind.IF, rules.get(j), plus(rulesAt, 0.4F + j * gap)));
+            out.add(new Layer(ModuleEngine.Kind.IF, rules.get(j).label, plus(rulesAt, 0.4F + j * gap), rules.get(j).mark));
         }
         long doAt = BuildView.NEVER;
-        if (v.scriptFrom != BuildView.NEVER && v.typeEndAt != BuildView.NEVER) {
+        if (v.scriptFrom != BuildView.NEVER && v.typeEndAt != BuildView.NEVER && v.status(BuildRun.Step.WRITE) != BuildRun.Status.FAILED) {
             long first = v.activeAt(BuildRun.Step.WRITE);
             doAt = Math.max(plus(first, 0.9F), v.scriptFrom + Math.round((v.typeEndAt - v.scriptFrom) * 0.75));
         }
         for (int j = 0; j < does.size(); j++) {
-            out.add(new Layer(ModuleEngine.Kind.DO, does.get(j), plus(doAt, j * 0.5F)));
+            out.add(new Layer(ModuleEngine.Kind.DO, does.get(j).label, plus(doAt, j * 0.5F), does.get(j).mark));
         }
-        return out.size() > MAX_LAYERS ? out.subList(0, MAX_LAYERS) : out;
+        return trim(out);
+    }
+
+    /** At most {@link #MAX_LAYERS} blocks, never dropping one that says what was wrong while another can go. */
+    private static List<Layer> trim(List<Layer> layers) {
+        while (layers.size() > MAX_LAYERS) {
+            int drop = layers.size() - 1;
+            for (int i = layers.size() - 1; i >= 0; i--) {
+                if (layers.get(i).mark == Mark.OK) {
+                    drop = i;
+                    break;
+                }
+            }
+            layers.remove(drop);
+        }
+        return layers;
     }
 
     private static int[] colors(ModuleEngine.Kind kind) {
@@ -136,7 +194,9 @@ final class BuildStage {
         if (v.attempt > 1 && v.scriptFrom != BuildView.NEVER) {
             return new long[]{v.scriptFrom, v.typeEndAt == BuildView.NEVER ? BuildView.NEVER : v.typeEndAt + 900L};
         }
-        return new long[]{v.activeAt(BuildRun.Step.WRITE), v.endAt(BuildRun.Step.WRITE)};
+        // A model that failed while writing leaves the panel open: it becomes the one that says what happened.
+        boolean stopped = v.status(BuildRun.Step.WRITE) == BuildRun.Status.FAILED;
+        return new long[]{v.activeAt(BuildRun.Step.WRITE), stopped ? BuildView.NEVER : v.endAt(BuildRun.Step.WRITE)};
     }
 
     private static long testOpen(BuildView v) {
@@ -150,10 +210,18 @@ final class BuildStage {
 
     // ---- Drawing -----------------------------------------------------------------------------------------------
 
-    /** Draws the pane at (x, y); returns what the card asked for. */
-    Action draw(Ui6Context ui, float x, float y, BuildView v, long now, long sentAt, boolean on, long onAt, boolean showScript,
-                @Nullable String script) {
+    /**
+     * Draws the pane at (x, y); returns what the card or an ending asked for.
+     *
+     * @param chat the chat column's lines ({@code top, bottom, right edge}): a stopped build's labels reach into the
+     *             column, but never over them
+     */
+    Action draw(Ui6Context ui, float x, float y, BuildView v, long now, BuildSession session, boolean showScript, List<float[]> chat) {
         Ui6Canvas c = ui.canvas();
+        long sentAt = session.waiting() == null ? session.sentAt() : BuildView.NEVER;
+        boolean on = session.on();
+        long onAt = session.onAt();
+        String script = session.script();
         boolean ready = v.outcome == BuildRun.Outcome.READY;
         long readyAt = v.activeAt(BuildRun.Step.READY);
         long readyEnd = ready ? v.endAt(BuildRun.Step.READY) : BuildView.NEVER;
@@ -172,23 +240,37 @@ final class BuildStage {
         long[] code = codeWindow(v);
         float codeFrac = panel(now, code[0], code[1]);
         float testFrac = panel(now, testOpen(v), testClose(v));
-        float shift = Math.max(codeFrac, testFrac);
+        // Stopped: the blocks stay aside for the panel that says why, or make room for the failed script.
+        boolean failed = v.failed();
+        boolean scriptFailed = v.outcome == BuildRun.Outcome.CHECK_FAILED;
+        float stop = failed ? progress(now, plus(v.endedAt, 0.2F), 0.4F) : 0.0F;
+        float aside = failed && !scriptFailed ? INOUT.at(progress(now, plus(v.endedAt, 0.1F), 0.8F)) : 0.0F;
+        boolean halfWay = v.outcome == BuildRun.Outcome.MODEL_FAILED || v.outcome == BuildRun.Outcome.NOT_SAVED;
+        float shift = Math.max(aside, Math.max(codeFrac, testFrac));
         List<Layer> layers = layers(v);
         float fit = Math.min(1.0F, 4.4F / (layers.size() + 0.4F));
         float ws = fit * (1.0F - 0.14F * shift);
         float offset = 205.0F * shift;
         // The stage's left and right edges, 16 px in, in the world's coordinates: the labels' pills stay inside them.
         float[] room = {OX + (16.0F + offset - OX) / ws, OX + (W - 16.0F + offset - OX) / ws};
-        c.push();
-        c.translate(x - offset, y);
-        c.scaleAbout(ws, OX, OY);
-        this.world(ui, v, now, sentAt, layers, readyAt, ready, codeFrac, testFrac, room);
-        c.pop();
+        if (!scriptFailed || stop < 1.0F) {
+            c.push();
+            c.opacity(scriptFailed ? 1.0F - stop : 1.0F);
+            c.translate(x - offset, y);
+            c.scaleAbout(ws, OX, OY);
+            this.world(ui, v, now, sentAt, layers, readyAt, ready, Math.max(codeFrac, stop), testFrac, room, halfWay ? 0.45F * stop : 0.0F);
+            c.pop();
+        }
 
         this.words(ui, x, y, v, now);
         this.scan(ui, x, y, v, now);
-        this.codePanel(ui, x, y, v, now, code);
-        this.testPanel(ui, x, y, v, now);
+        if (stop < 1.0F) {
+            c.push();
+            c.opacity(1.0F - stop);
+            this.codePanel(ui, x, y, v, now, code);
+            this.testPanel(ui, x, y, v, now);
+            c.pop();
+        }
         this.tile(ui, x, y, now, readyAt, readyEnd);
         Action action = Action.NONE;
         if (ready && after(now, cardAt)) {
@@ -199,8 +281,42 @@ final class BuildStage {
                 action = this.card(ui, x, y, v, sum, now, cardAt, on, onAt);
             }
         }
+        if (failed) {
+            action = this.endings.draw(ui, x, y, v, progress(now, plus(v.endedAt, 0.3F), 0.45F), session.rest());
+        }
         c.pop();
+        if (v.outcome == BuildRun.Outcome.CANT_BUILD || v.outcome == BuildRun.Outcome.NOT_ALLOWED) {
+            this.marked(ui, x, y, v, now, layers, ws, offset, chat);
+        }
         return action;
+    }
+
+    /** A stopped build's labels, all left of the blocks and over the pane's edge, each with its mark. */
+    private void marked(Ui6Context ui, float x, float y, BuildView v, long now, List<Layer> layers, float ws, float offset,
+                        List<float[]> chat) {
+        Ui6Canvas c = ui.canvas();
+        c.push();
+        c.translate(x - offset, y);
+        c.scaleAbout(ws, OX, OY);
+        for (int z = 0; z < layers.size(); z++) {
+            Layer layer = layers.get(z);
+            float cy = OY + 3.0F * HH - (z + 0.5F) * HZ;
+            float mid = y + OY + (cy - OY) * ws;
+            float edge = x + 16.0F;
+            if (!chat.isEmpty()) {
+                edge = x - 300.0F;
+                for (float[] line : chat) {
+                    if (line[0] < mid + 16.0F && line[1] > mid - 16.0F) {
+                        edge = Math.max(edge, line[2] + 14.0F);
+                    }
+                }
+            }
+            float left = OX + (edge - x + offset - OX) / ws;
+            long at = Math.max(plus(v.endedAt, 0.55F + 0.08F * z), layer.at == BuildView.NEVER ? 0L : plus(layer.at, 0.45F));
+            this.label(ui, layer.kind, layer.label, -1, cy, now, layer.at == BuildView.NEVER ? BuildView.NEVER : at, BuildView.NEVER, 1.0F,
+                    new float[]{left, OX}, layer.mark);
+        }
+        c.pop();
     }
 
     /** "Your module takes shape here", until the first request. */
@@ -246,16 +362,17 @@ final class BuildStage {
 
         Chip chip = chip(v);
         if (chip != null) {
-            float w = AiKit.chipWidth(ui, chip.text, true, 13.0F);
+            BuildKit.Lead lead = v.outcome == BuildRun.Outcome.NOT_ALLOWED ? BuildKit.Lead.LOCK : BuildKit.Lead.DOT;
+            float w = BuildKit.chipWidth(ui, chip.text, lead);
             c.push();
             c.opacity(progress(now, chip.since, 0.3F));
             float cx = x + W - 36.0F - w;
-            AiKit.chip(ui, chip.text, chip.kind, true, cx, y + 34.0F);
+            BuildKit.chip(ui, chip.text, chip.kind, lead, cx, y + 34.0F);
             if (chip.pulse) {
                 // A ring that grows from the dot and fades, once a second and a bit, while the work goes on.
                 float phase = (float) ((now % 1300L) / 1300.0);
                 c.ring(cx + 14.5F, y + 47.0F, 3.5F + 5.0F * OUT.at(phase), 1.5F,
-                        Ui6Color.mulAlpha(chipInk(chip.kind), 0.45F * (1.0F - phase)));
+                        Ui6Color.mulAlpha(BuildKit.chipInk(chip.kind), 0.45F * (1.0F - phase)));
             }
             c.pop();
         }
@@ -264,27 +381,11 @@ final class BuildStage {
     private record Chip(String text, AiKit.Chip kind, boolean pulse, long since) {
     }
 
-    private static int chipInk(AiKit.Chip kind) {
-        return switch (kind) {
-            case AC -> AiLook.accent();
-            case OK -> AiLook.successInk();
-            case WA -> AiLook.warnInk();
-            case BAD -> AiLook.danger();
-            default -> AiLook.muted();
-        };
-    }
-
     /** Building, Checking, Testing, Ready, or how it ended. */
     private static @Nullable Chip chip(BuildView v) {
-        if (v.outcome != null && v.outcome != BuildRun.Outcome.READY) {
-            String text = switch (v.outcome) {
-                case CANT_BUILD -> JelloText.t("ai.build.chip.cantBuild", "Can't build yet");
-                case NOT_ALLOWED -> JelloText.t("ai.build.chip.notAllowed", "Not allowed here");
-                case CHECK_FAILED -> JelloText.t("ai.build.chip.checkFailed", "Didn't pass");
-                case NOT_SAVED -> JelloText.t("ai.build.chip.notSaved", "Not saved");
-                default -> JelloText.t("ai.build.chip.stopped", "Stopped");
-            };
-            return new Chip(text, v.outcome == BuildRun.Outcome.CANT_BUILD ? AiKit.Chip.WA : AiKit.Chip.BAD, false, v.endedAt);
+        if (v.failed()) {
+            return new Chip(BuildEndings.chipText(v), v.outcome == BuildRun.Outcome.CANT_BUILD ? AiKit.Chip.WA : AiKit.Chip.BAD, false,
+                    v.endedAt);
         }
         BuildRun.Step latest = null;
         for (BuildRun.Step step : BuildRun.Step.values()) {
@@ -310,9 +411,12 @@ final class BuildStage {
         return new float[]{OX + (x - y) * HW, OY + (x + y) * HH - z * HZ};
     }
 
-    /** The plate, the layers falling in, their labels, the setting knob, the merge. Drawn in the world's coordinates. */
+    /**
+     * The plate, the layers falling in, their labels, the setting knob, the merge. Drawn in the world's coordinates;
+     * {@code dim} fades the blocks towards the stage (by colour: a faded block would show the ones behind it).
+     */
     private void world(Ui6Context ui, BuildView v, long now, long sentAt, List<Layer> layers, long readyAt, boolean ready,
-                       float codeFrac, float testFrac, float[] room) {
+                       float codeFrac, float testFrac, float[] room, float dim) {
         Ui6Canvas c = ui.canvas();
         long plateAt = plus(sentAt, 1.0F);
         long mergeAt = ready ? plus(readyAt, 0.45F) : BuildView.NEVER;
@@ -335,7 +439,7 @@ final class BuildStage {
         c.push();
         c.opacity(plateA);
         c.translate(0.0F, tween(now, plateAt, 1.0F, 34.0F, 0.0F, SPRING));
-        cube(c, 0.0F, 0.0F, -0.24F, 3.0F, 3.0F, 0.24F, PLATE, 0.0F, 0.0F);
+        cube(c, 0.0F, 0.0F, -0.24F, 3.0F, 3.0F, 0.24F, dim(PLATE, dim), 0.0F, 0.0F);
         for (int i = 1; i < 3; i++) {
             float[] a = p(i, 0, 0);
             float[] b = p(i, 3, 0);
@@ -356,22 +460,30 @@ final class BuildStage {
                 long t0 = plus(layer.at, j * 0.085F);
                 long merge = plus(mergeAt, (total - 1 - order) * 0.025F);
                 order++;
-                this.drop(c, now, t0, merge, FOOT[j][0], FOOT[j][1], z, 1.0F, 1.0F, 1.0F, colors(layer.kind), 0.035F,
-                        glow(now, pulseAt, z), conv);
+                this.drop(c, now, t0, merge, FOOT[j][0], FOOT[j][1], z, 1.0F, 1.0F, 1.0F,
+                        layer.mark == Mark.SHORT ? null : dim(colors(layer.kind), dim), 0.035F, glow(now, pulseAt, z), conv);
             }
         }
         ModuleEngine.Summary sum = v.summary();
         long knobAt = sum != null && !sum.settings().isEmpty() ? plus(v.firstCheckAt, 0.2F) : BuildView.NEVER;
         int top = layers.size();
-        this.drop(c, now, knobAt, plus(mergeAt, 0.0F), 1.25F, 1.25F, top, 0.5F, 0.5F, 0.34F, VIOLET, 0.02F,
+        this.drop(c, now, knobAt, plus(mergeAt, 0.0F), 1.25F, 1.25F, top, 0.5F, 0.5F, 0.34F, dim(VIOLET, dim), 0.02F,
                 glow(now, pulseAt, top), conv);
 
         this.labels(ui, v, now, layers, knobAt, codeFrac, testFrac, mergeAt, room);
     }
 
-    /** One block falling in at {@code t0}, glowing by {@code glow}, and merging into the tile from {@code merge}. */
+    private static int[] dim(int[] colors, float by) {
+        return by <= 0.0F ? colors : new int[]{Ui6Color.lerp(colors[0], BACK, by), Ui6Color.lerp(colors[1], BACK, by),
+                Ui6Color.lerp(colors[2], BACK, by)};
+    }
+
+    /**
+     * One block falling in at {@code t0}, glowing by {@code glow}, and merging into the tile from {@code merge}; only a
+     * dashed outline without {@code colors} (a part Jello can't do).
+     */
     private void drop(Ui6Canvas c, long now, long t0, long merge, float x, float y, float z, float dx, float dy, float dz,
-                      int[] colors, float gap, float glow, float[] conv) {
+                      int @Nullable [] colors, float gap, float glow, float[] conv) {
         if (!after(now, t0)) {
             return;
         }
@@ -385,8 +497,29 @@ final class BuildStage {
         c.opacity(a);
         c.translate((conv[0] - center[0]) * m, tween(now, t0, 0.8F, -240.0F, 0.0F, OUT5) + (conv[1] - center[1]) * m);
         c.scaleAbout(1.0F - 0.75F * m, center[0], center[1]);
-        cube(c, x, y, z, dx, dy, dz, colors, gap, glow);
+        if (colors == null) {
+            outline(c, x, y, z, dx, dy, dz, gap);
+        } else {
+            cube(c, x, y, z, dx, dy, dz, colors, gap, glow);
+        }
         c.pop();
+    }
+
+    /** An iso box that isn't there: its three faces faintly white, their edges dashed amber. */
+    private static void outline(Ui6Canvas c, float x0, float y0, float z, float dx, float dy, float dz, float gap) {
+        float x = x0 + gap;
+        float y = y0 + gap;
+        float xx = x0 + dx - gap;
+        float yy = y0 + dy - gap;
+        float zz = z + dz - 0.03F;
+        float[][][] faces = {{p(x, yy, zz), p(xx, yy, zz), p(xx, yy, z), p(x, yy, z)},
+                {p(xx, y, zz), p(xx, yy, zz), p(xx, yy, z), p(xx, y, z)}, {p(x, y, zz), p(xx, y, zz), p(xx, yy, zz), p(x, yy, zz)}};
+        for (float[][] f : faces) {
+            c.triangle(f[0][0], f[0][1], f[1][0], f[1][1], f[2][0], f[2][1], 0.0F, 0x59FFFFFF);
+            c.triangle(f[0][0], f[0][1], f[2][0], f[2][1], f[3][0], f[3][1], 0.0F, 0x59FFFFFF);
+            c.polyline(new float[]{f[0][0], f[0][1], f[1][0], f[1][1], f[2][0], f[2][1], f[3][0], f[3][1], f[0][0], f[0][1]}, 1.6F, 5.0F,
+                    4.0F, DASH);
+        }
     }
 
     /** The first passing test's tick: the blocks light up from the bottom then. */
@@ -452,7 +585,7 @@ final class BuildStage {
             boolean right = z % 2 == 0;
             long showAt = plus(layer.at, 0.75F);
             long tick = passed ? plus(checkAt, 0.4F + Math.max(0.0F, (py - 227.0F) / 485.0F) * 1.8F) : BuildView.NEVER;
-            this.label(ui, layer.kind, layer.label, right ? 1 : -1, py, now, showAt, tick, hidden, room);
+            this.label(ui, layer.kind, layer.label, right ? 1 : -1, py, now, showAt, tick, hidden, room, null);
         }
         ModuleEngine.Summary sum = v.summary();
         if (sum != null && knobAt != BuildView.NEVER) {
@@ -467,17 +600,18 @@ final class BuildStage {
                 float knobTop = p(1.5F, 1.5F, layers.size() + 0.34F)[1];
                 long tick = passed ? plus(checkAt, 0.4F) : BuildView.NEVER;
                 this.label(ui, ModuleEngine.Kind.SETTING, text, 0, knobTop - 57.0F, now, plus(knobAt, 0.75F), tick, hidden,
-                        room);
+                        room, null);
             }
         }
     }
 
     /**
      * One {@code .lb}: side 1 right of the tower, -1 left of it, 0 above it; {@code cy} its middle. The whole pill, tag
-     * and tick included, stays between {@code room}'s edges: a long text ends in "…" (the card keeps it whole).
+     * and tick included, stays between {@code room}'s edges: a long text ends in "…" (the card keeps it whole). With a
+     * {@code mark} it ends in that, and has no lead to the tower (board mb02).
      */
     private void label(Ui6Context ui, ModuleEngine.Kind kind, String text, int side, float cy, long now, long showAt, long tick,
-                       float alpha, float[] room) {
+                       float alpha, float[] room, @Nullable Mark mark) {
         float a = progress(now, showAt, 0.35F) * alpha;
         if (a <= 0.0F) {
             return;
@@ -489,11 +623,12 @@ final class BuildStage {
                 : side < 0 ? OX - 2.0F * HW - 22.0F - room[0]
                 : 2.0F * Math.min(OX - room[0], room[1] - OX);
         // The tick's place is kept from the start, so the text doesn't shorten again when it lands.
-        float textRoom = space - (10.0F + 10.0F + 8.0F + kindW + 8.0F + 14.0F + 18.0F);
-        String fitted = c.fit(AiLook.light(), text, 14.0F, Math.max(40.0F, Math.min(260.0F, textRoom)));
+        float textRoom = space - (10.0F + 10.0F + 8.0F + kindW + 8.0F + (mark != null ? 40.0F : 14.0F + 18.0F));
+        String fitted = mark != null && textRoom < 30.0F ? ""
+                : c.fit(AiLook.light(), text, 14.0F, Math.max(40.0F, Math.min(260.0F, textRoom)));
         float textW = ui.textWidth(AiLook.light(), fitted, 14.0F);
         float tickP = progress(now, tick, 0.2F);
-        float w = 10.0F + 10.0F + 8.0F + kindW + 8.0F + textW + 14.0F + (after(now, tick) ? 18.0F : 0.0F);
+        float w = 10.0F + 10.0F + 8.0F + kindW + 8.0F + textW + (mark != null ? 40.0F : 14.0F + (after(now, tick) ? 18.0F : 0.0F));
         float slide = side == 0 ? 0.0F : tween(now, showAt, 0.5F, side > 0 ? -8.0F : 8.0F, 0.0F, OUT5);
         float lift = side == 0 ? tween(now, showAt, 0.5F, -8.0F, 0.0F, OUT5) : 0.0F;
         float x;
@@ -510,7 +645,16 @@ final class BuildStage {
         c.opacity(a);
         // The lead to the tower: a short line and a dot.
         int lead = 0x381B1E23;
-        if (side > 0) {
+        if (mark != null) {
+            float mx = x + w - 14.0F - 8.0F;
+            c.shadow(x, y, w, 32.0F, 16.0F, new ShadowStyle(0.0F, 4.0F, 14.0F, 0.0F, 0x1A001630));
+            c.roundRect(x, y, w, 32.0F, 16.0F, 0xFFFFFFFF, 1.0F, 0x0A000000);
+            switch (mark) {
+                case OK -> BuildKit.tick(c, mx, cy, 8.0F);
+                case SHORT -> BuildKit.bang(c, mx, cy, 8.0F);
+                case LOCK -> BuildKit.lock(c, mx, cy, 8.0F);
+            }
+        } else if (side > 0) {
             c.line(x - 18.0F, cy, x - 2.0F, cy, 1.5F, lead);
             c.circle(x - 19.0F, cy, 3.0F, 0x471B1E23);
         } else if (side < 0) {
@@ -521,12 +665,14 @@ final class BuildStage {
             c.line(mx, y + 32.0F, mx, y + 52.0F, 1.5F, lead);
             c.circle(mx, y + 53.0F, 3.0F, 0x471B1E23);
         }
-        c.shadow(x, y, w, 32.0F, 16.0F, new ShadowStyle(0.0F, 4.0F, 14.0F, 0.0F, 0x1A001630));
-        c.roundRect(x, y, w, 32.0F, 16.0F, 0xFFFFFFFF, 1.0F, 0x0A000000);
+        if (mark == null) {
+            c.shadow(x, y, w, 32.0F, 16.0F, new ShadowStyle(0.0F, 4.0F, 14.0F, 0.0F, 0x1A001630));
+            c.roundRect(x, y, w, 32.0F, 16.0F, 0xFFFFFFFF, 1.0F, 0x0A000000);
+        }
         float at = x + 10.0F;
         c.roundRect(at, cy - 5.0F, 10.0F, 10.0F, 3.0F, colors(kind)[1]);
         at += 18.0F;
-        at += kindLetters(ui, kindText, at, cy) + 8.0F;
+        at += kindLetters(ui, kindText, at, cy, AiLook.muted()) + 8.0F;
         ui.textMiddle(AiLook.light(), fitted, at, cy, 14.0F, AiLook.ink());
         if (after(now, tick)) {
             float k = tween(now, tick, 0.5F, 0.3F, 1.0F, SPRING);
@@ -550,7 +696,16 @@ final class BuildStage {
         };
     }
 
-    private static float kindWidth(Ui6Context ui, String word) {
+    /** A kind's word on the card and the endings: its block's colour, dark enough to read. */
+    static int kindInk(ModuleEngine.Kind kind) {
+        return switch (kind) {
+            case WHEN -> 0xFF2B7FD6;
+            case IF -> 0xFFA86400;
+            default -> 0xFF1F8F43;
+        };
+    }
+
+    static float kindWidth(Ui6Context ui, String word) {
         float w = 0.0F;
         for (int i = 0; i < word.length(); i++) {
             w += ui.textWidth(AiLook.medium(), String.valueOf(word.charAt(i)), 11.0F) + 0.77F;
@@ -559,10 +714,10 @@ final class BuildStage {
     }
 
     /** The kind word in 11 px letter-spaced capitals; returns its width. */
-    private static float kindLetters(Ui6Context ui, String word, float x, float cy) {
+    static float kindLetters(Ui6Context ui, String word, float x, float cy, int color) {
         float at = x;
         for (int i = 0; i < word.length(); i++) {
-            at += ui.textMiddle(AiLook.medium(), String.valueOf(word.charAt(i)), at, cy, 11.0F, AiLook.muted()) + 0.77F;
+            at += ui.textMiddle(AiLook.medium(), String.valueOf(word.charAt(i)), at, cy, 11.0F, color) + 0.77F;
         }
         return at - x;
     }
@@ -661,7 +816,7 @@ final class BuildStage {
     }
 
     /** The white glass panel the script and the test run sit on. */
-    private static void glassPanel(Ui6Canvas c, float x, float y, float w, float h) {
+    static void glassPanel(Ui6Canvas c, float x, float y, float w, float h) {
         c.shadow(x, y, w, h, 18.0F, new ShadowStyle(0.0F, 18.0F, 44.0F, 0.0F, 0x29001630));
         c.roundRect(x, y, w, h, 18.0F, 0xEBFFFFFF, 1.0F, 0x0A000000);
     }
@@ -680,9 +835,7 @@ final class BuildStage {
         c.push();
         c.opacity(a);
         glassPanel(c, px, py, 384.0F, 316.0F);
-        float iy = py + 18.0F;
-        c.polyline(new float[]{px + 22, iy + 1, px + 29, iy + 1, px + 32, iy + 4, px + 32, iy + 15, px + 22, iy + 15, px + 22, iy + 1},
-                1.5F, 0.0F, 0.0F, AiLook.faint());
+        BuildKit.fileIcon(c, px + 22.0F, py + 19.0F);
         String name = v.plan == null ? "module" : v.plan.name();
         ui.textMiddle(codeFont(), fileName(name), px + 42.0F, py + 26.0F, 13.0F, AiLook.muted());
         String chip = JelloText.t("ai.build.code.chip", "Jello script");
@@ -935,11 +1088,7 @@ final class BuildStage {
             float mid = rowTop + 23.0F + 8.0F * (1.0F - a);
             miniCube(c, cx + 36.0F, mid - 15.0F, colors(kind));
             float kx = cx + 36.0F + 44.0F;
-            int kc = switch (kind) {
-                case WHEN -> 0xFF2B7FD6;
-                case IF -> 0xFFA86400;
-                default -> 0xFF1F8F43;
-            };
+            int kc = kindInk(kind);
             String word = kindWord(kind);
             float at = kx;
             for (int ch = 0; ch < word.length(); ch++) {
@@ -1053,14 +1202,19 @@ final class BuildStage {
 
     /** One row's words: the blocks of a kind joined ("Health is below 6 and no menu is open"). */
     static String sentence(ModuleEngine.Kind kind, List<ModuleEngine.Block> blocks) {
+        return joined(kind, blocks.stream().map(ModuleEngine.Block::text).toList());
+    }
+
+    /** Blocks' words of one kind in one sentence: "or" between events, "and" between conditions, ", then" between actions. */
+    static String joined(ModuleEngine.Kind kind, List<String> texts) {
         StringBuilder out = new StringBuilder();
         String joint = switch (kind) {
             case WHEN -> JelloText.t("ai.build.card.or", " or ");
             case DO -> JelloText.t("ai.build.card.then", ", then ");
             default -> JelloText.t("ai.build.card.and", " and ");
         };
-        for (int i = 0; i < blocks.size(); i++) {
-            String text = blocks.get(i).text();
+        for (int i = 0; i < texts.size(); i++) {
+            String text = texts.get(i);
             if (i > 0) {
                 out.append(joint);
                 if (text.length() > 1 && Character.isUpperCase(text.charAt(0)) && !Character.isUpperCase(text.charAt(1))) {
@@ -1165,13 +1319,14 @@ final class BuildStage {
         String name = v.installed != null ? v.installed.name() : v.plan != null ? v.plan.name() : "";
         ui.textMiddle(AiLook.medium(), JelloText.t("ai.build.script.title", "{0} script", name), px + 64.0F, iy, 24.0F, AiLook.ink());
         String chip = JelloText.t("ai.build.script.readOnly", "Read only");
-        AiKit.chip(ui, chip, AiKit.Chip.NEU, false, px + w - 36.0F - AiKit.chipWidth(ui, chip, false, 13.0F), py + 38.0F);
+        BuildKit.chip(ui, chip, AiKit.Chip.NEU, BuildKit.Lead.LOCK, px + w - 36.0F - BuildKit.chipWidth(ui, chip, BuildKit.Lead.LOCK),
+                py + 38.0F);
         String[] lines = script.split("\n", -1);
         ui.textMiddle(AiLook.light(), JelloText.t("ai.build.script.sub", "{0} · {1} lines · written by Jello AI · read only",
                 fileName(name), lines.length), px + 36.0F, py + 81.0F, 14.0F, AiLook.muted());
         c.rect(px + 36.0F, py + 112.0F, w - 72.0F, 1.0F, AiLook.divider());
-        float areaTop = py + 122.0F;
-        float areaH = 270.0F;
+        float areaTop = py + 130.0F;
+        float areaH = 262.0F;
         int fits = (int) (areaH / 25.0F);
         float wheel = ui.input.scroll(AiKit.part(this.id, "code"), px, areaTop, w, areaH);
         this.scriptTop = Math.max(0, Math.min(Math.max(0, lines.length - fits), this.scriptTop - Math.round(wheel * 3.0F)));
@@ -1188,14 +1343,14 @@ final class BuildStage {
                         "To change it, tell Jello AI what to change. Jello checks and tests every change before it's saved."),
                 px + 36.0F, py + 420.0F, w - 72.0F, 13.0F, 19.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2);
         Action action = Action.NONE;
-        float by = py + 644.0F;
-        if (AiKit.button(ui, AiKit.part(this.id, "copy"), px + 36.0F, by, AiKit.Btn.SEC,
-                JelloText.t("ai.build.script.copy", "Copy"), null, false, true)) {
+        float by = py + 642.0F;
+        if (BuildKit.button(ui, AiKit.part(this.id, "copy"), px + 36.0F, by, AiKit.Btn.SEC,
+                JelloText.t("ai.build.script.copy", "Copy"), BuildKit::copyIcon, true)) {
             action = Action.COPY;
         }
         String done = JelloText.t("ai.build.script.done", "Done");
-        float dw = AiKit.buttonWidth(ui, AiKit.Btn.PRI, done, null, false);
-        if (AiKit.button(ui, AiKit.part(this.id, "done"), px + w - 36.0F - dw, by, AiKit.Btn.PRI, done, null, false, true)) {
+        float dw = BuildKit.buttonWidth(ui, AiKit.Btn.PRI, done, null);
+        if (BuildKit.button(ui, AiKit.part(this.id, "done"), px + w - 36.0F - dw, by, AiKit.Btn.PRI, done, null, true)) {
             action = Action.DONE;
         }
         return action;

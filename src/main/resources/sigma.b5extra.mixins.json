@@ -5,6 +5,7 @@
 	"client": [
 		"BlockEntityRenderDispatcherCullingMixin",
 		"EntityRenderDispatcherCullingMixin",
+		"IndigoXRayMixin",
 		"LevelExtractorCullingMixin",
 		"MinecraftCullingBenchMixin"
 	],

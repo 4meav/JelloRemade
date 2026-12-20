@@ -51,7 +51,15 @@ public final class ModuleWriter {
 
     /** Builds {@code request} into {@code run}; {@code previous} when it changes an earlier module. */
     public Result build(BuildRun run, String request, @Nullable Previous previous) {
-        Attempt a = new Attempt(run);
+        return this.build(run, request, previous, null);
+    }
+
+    /**
+     * The same, for a module that goes in {@code category} whatever the model picks; null leaves it to the model. A
+     * change leaves the module where it is.
+     */
+    public Result build(BuildRun run, String request, @Nullable Previous previous, @Nullable String category) {
+        Attempt a = new Attempt(run, previous == null ? category : null);
         try {
             this.steps(a, request, previous);
         } catch (TellFailure failure) {
@@ -77,10 +85,14 @@ public final class ModuleWriter {
 
         // 1 · Understanding your idea
         a.step(BuildRun.Step.UNDERSTAND, "");
-        TellJello.Called planned = this.call(a, ModulePrompt.plan(system, request, previous == null ? null : previous.script()));
+        TellJello.Called planned = this.call(a, ModulePrompt.plan(system, request,
+                previous == null ? null : previous.script(), a.category));
         ModulePlan plan = plan(planned.reply());
         if (plan == null) {
             throw TellFailure.unreadable();
+        }
+        if (a.category != null) {
+            plan = plan.in(a.category);
         }
         a.plan = plan;
         run.plan(plan);
@@ -90,8 +102,8 @@ public final class ModuleWriter {
         a.step(BuildRun.Step.HOOKS, "");
         if (plan.missing() != null) {
             String found = join(plan.hooks());
-            run.fail(BuildRun.Step.HOOKS, BuildRun.Status.SHORT,
-                    found.isEmpty() ? plan.missing().reason() : found + " · " + plan.missing().reason(),
+            String gap = plan.missing().gap().isEmpty() ? plan.missing().reason() : plan.missing().gap();
+            run.fail(BuildRun.Step.HOOKS, BuildRun.Status.SHORT, found.isEmpty() ? gap : found + " · " + gap,
                     BuildRun.Outcome.CANT_BUILD, null);
             return;
         }
@@ -107,7 +119,7 @@ public final class ModuleWriter {
         List<ModelCall.Turn> turns = new ArrayList<>();
         turns.add(ModelCall.Turn.user(ModulePrompt.writeTurn(request, plan, previous == null ? null : previous.script())));
         String script = this.write(a, system, turns, 1);
-        run.done(BuildRun.Step.WRITE, JelloText.t("ai.build.step.lines", "Jello script · {0} lines", lines(script)));
+        run.done(BuildRun.Step.WRITE, written(script));
 
         // 5 · Checking safety: problems go back to the model.
         a.step(BuildRun.Step.CHECK, JelloText.t("ai.build.step.checking", "Jello hooks only…"));
@@ -117,8 +129,9 @@ public final class ModuleWriter {
             check = this.engine.check(script);
             run.checked(check, attempt);
             a.summary = check.summary();
-            if (check.notAllowed() != null) {
-                run.fail(BuildRun.Step.CHECK, BuildRun.Status.LOCKED, check.notAllowed(), BuildRun.Outcome.NOT_ALLOWED, null);
+            // A script with problems is fixed first: "Keep it, off" saves the script, so it must check.
+            if (check.blocked() != null && check.problems().isEmpty()) {
+                run.fail(BuildRun.Step.CHECK, BuildRun.Status.LOCKED, check.blocked().rule(), BuildRun.Outcome.NOT_ALLOWED, null);
                 return;
             }
             if (check.passed()) {
@@ -167,8 +180,8 @@ public final class ModuleWriter {
             check = this.engine.check(script);
             run.checked(check, attempt);
             a.summary = check.summary();
-            if (check.notAllowed() != null) {
-                run.fail(BuildRun.Step.TEST, BuildRun.Status.LOCKED, check.notAllowed(), BuildRun.Outcome.NOT_ALLOWED, null);
+            if (check.blocked() != null && check.problems().isEmpty()) {
+                run.fail(BuildRun.Step.TEST, BuildRun.Status.LOCKED, check.blocked().rule(), BuildRun.Outcome.NOT_ALLOWED, null);
                 return;
             }
             if (!check.passed()) {
@@ -205,10 +218,10 @@ public final class ModuleWriter {
     private String write(Attempt a, String system, List<ModelCall.Turn> turns, int attempt) throws TellFailure, InterruptedException {
         TellJello.Called written = this.call(a, ModulePrompt.write(system, turns, text -> {
             if (!a.run.cancelled() && a.run.outcome() == null) {
-                a.run.script(ModulePrompt.script(text), attempt);
+                a.run.script(a.placed(ModulePrompt.script(text)), attempt);
             }
         }));
-        String script = ModulePrompt.script(written.reply().text());
+        String script = a.placed(ModulePrompt.script(written.reply().text()));
         if (script.isBlank()) {
             throw TellFailure.unreadable();
         }
@@ -245,6 +258,17 @@ public final class ModuleWriter {
         return (int) script.lines().count();
     }
 
+    /** "Jello script · 9 lines · 1 setting". */
+    private static String written(String script) {
+        String text = JelloText.t("ai.build.step.lines", "Jello script · {0} lines", lines(script));
+        long settings = script.lines().filter(l -> l.startsWith("setting ")).count();
+        if (settings == 0) {
+            return text;
+        }
+        return text + " · " + (settings == 1 ? JelloText.t("ai.build.step.oneSetting", "1 setting")
+                : JelloText.t("ai.build.step.settings", "{0} settings", settings));
+    }
+
     private static String join(List<String> parts) {
         return String.join(" · ", parts);
     }
@@ -264,13 +288,20 @@ public final class ModuleWriter {
     /** One build's progress, and where it stopped. */
     private static final class Attempt {
         final BuildRun run;
+        /** Where a new module goes whatever the model says, or null when the model picks. */
+        final @Nullable String category;
         @Nullable ModulePlan plan;
         @Nullable String script;
         ModuleEngine.@Nullable Summary summary;
         ModuleEngine.@Nullable TestRun test;
 
-        Attempt(BuildRun run) {
+        Attempt(BuildRun run, @Nullable String category) {
             this.run = run;
+            this.category = category;
+        }
+
+        String placed(String script) {
+            return this.category == null ? script : ModulePrompt.inCategory(script, this.category);
         }
 
         void step(BuildRun.Step step, String detail) {

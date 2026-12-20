@@ -55,18 +55,18 @@ class ServerRulesTest {
         assertTrue(missing.isEmpty(), "Add these to a group in server-rules.json: " + missing);
     }
 
-    /** Jello AI's three rule groups (beta 5): names, not modules; banned where a server bans any automation. */
+    /** Jello AI's rule groups (beta 5): names, not modules; banned where a server bans any automation. */
     @Test
     void jelloAiGroups() {
         assertEquals("G21", book().groupOf.get("JelloAiWalk"));
         assertEquals("G22", book().groupOf.get("JelloAiMine"));
         assertEquals("G21", book().groupOf.get("AutoWalk"));
         assertEquals("G22", book().groupOf.get("Tunneler"));
-        assertEquals("G25", book().groupOf.get("JelloAiFarm"));
-        assertEquals("G25", book().groupOf.get("AutoFarm"));
         // hitting mobs on the way is combat automation (CR-B5-AI-MOBS)
         assertEquals("G19", book().groupOf.get("JelloAiFight"));
         assertTrue(on("mc.hypixel.net", "JelloAiFight").locks());
+        assertEquals("G25", book().groupOf.get("JelloAiFarm"));
+        assertEquals("G25", book().groupOf.get("AutoFarm"));
         for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
             assertTrue(on(host, "JelloAiWalk").locks(), host);
             assertTrue(on(host, "JelloAiMine").locks(), host);
