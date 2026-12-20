@@ -1,0 +1,530 @@
+# The Jello Legit notifications about a server's rules in every language (lane b5-l-i18n): not checked, mods off until you leave, one
+# mod off, a server that may judge the whole client, mods its rules don't cover, and everything allowed. "No mod list" isn't here: no
+# server in the rules file gets it. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-rule-toasts.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world rule-toasts normal seed=4242 creative
+sleep-real 8000
+frames 30
+rules off
+language cuts start
+# ---- en
+language en
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture en-rules-a
+language cuts en-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture en-rules-b
+language cuts en-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture en-rules-c
+language cuts en-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- de
+language de
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture de-rules-a
+language cuts de-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture de-rules-b
+language cuts de-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture de-rules-c
+language cuts de-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- es
+language es
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture es-rules-a
+language cuts es-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture es-rules-b
+language cuts es-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture es-rules-c
+language cuts es-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- fr
+language fr
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture fr-rules-a
+language cuts fr-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture fr-rules-b
+language cuts fr-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture fr-rules-c
+language cuts fr-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- pt-BR
+language pt-BR
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture pt-BR-rules-a
+language cuts pt-BR-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture pt-BR-rules-b
+language cuts pt-BR-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture pt-BR-rules-c
+language cuts pt-BR-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- pl
+language pl
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture pl-rules-a
+language cuts pl-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture pl-rules-b
+language cuts pl-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture pl-rules-c
+language cuts pl-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- ru
+language ru
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture ru-rules-a
+language cuts ru-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture ru-rules-b
+language cuts ru-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture ru-rules-c
+language cuts ru-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- zh-Hans
+language zh-Hans
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture zh-Hans-rules-a
+language cuts zh-Hans-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture zh-Hans-rules-b
+language cuts zh-Hans-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture zh-Hans-rules-c
+language cuts zh-Hans-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+# ---- ja
+language ja
+run 300
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture ja-rules-a
+language cuts ja-rules-a
+rules off
+run 200
+disable AFK Camera
+enable Fullbright
+rules jartexnetwork.com
+run 250
+frames 3
+rules hypixel.net
+run 250
+frames 3
+run 900
+frames 3
+capture ja-rules-b
+language cuts ja-rules-b
+rules off
+run 200
+disable MiniMap
+disable Fullbright
+rules wynncraft.com
+run 250
+frames 3
+rules off
+run 200
+enable Fullbright
+enable Zoom
+rules jartexnetwork.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture ja-rules-c
+language cuts ja-rules-c
+rules off
+run 200
+disable Fullbright
+disable Zoom
+rules off
+language en
+quit
