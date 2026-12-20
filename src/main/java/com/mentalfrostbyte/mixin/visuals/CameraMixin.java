@@ -2,6 +2,7 @@ package com.mentalfrostbyte.mixin.visuals;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mentalfrostbyte.jello.module.impl.render.XRay;
 import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.RearViewRenderer;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
@@ -9,10 +10,12 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -52,6 +55,23 @@ public abstract class CameraMixin {
     /** RearView's second camera ({@link RearViewRenderer}), which ignores Freecam, FreeLook, Zoom and custom FOV. */
     private boolean sigma$isRearView() {
         return (Object) this == RearViewRenderer.camera();
+    }
+
+    /**
+     * Freecam below the ground: solid blocks hide nothing from a camera that can be inside them, so the game must draw
+     * every chunk section there. (Vanilla does this only for a spectator inside a solid block.) Going by the ground
+     * level rather than the block the camera is in keeps it steady while the camera flies in and out of caves. Set per
+     * frame in the camera state, which vanilla, Sodium and EntityCulling read, so XRay and Freecam can't undo each other.
+     */
+    private boolean sigma$isUnderground() {
+        CameraController camera = VisualsHooks.camera;
+        Camera self = (Camera) (Object) this;
+        if (camera == null || !camera.ownsPosition() || this.minecraft.level == null || this.sigma$isRearView()) {
+            return false;
+        }
+
+        BlockPos at = self.blockPosition();
+        return at.getY() < this.minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
     }
 
     /** FreeLook/Freecam: the camera looks where the controller looks, not where the player looks. */
@@ -164,6 +184,10 @@ public abstract class CameraMixin {
             && this.entity instanceof LivingEntity living) {
             cameraState.entityRenderState.doesMobEffectBlockSky = living.hasEffect(MobEffects.BLINDNESS) && !VisualsHooks.noBlindness
                 || living.hasEffect(MobEffects.DARKNESS) && !VisualsHooks.noDarkness;
+        }
+
+        if (XRay.active != null || this.sigma$isUnderground()) {
+            cameraState.smartCull = false;
         }
 
         if (this.sigma$isRearView()) {
