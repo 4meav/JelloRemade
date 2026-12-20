@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -7,10 +8,8 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 import org.newdawn.slick.TrueTypeFont;
@@ -23,7 +22,6 @@ import org.newdawn.slick.TrueTypeFont;
 public final class ServerRuleNote {
     public static final int RED = 0xFFE5484D;
     public static final int AMBER = 0xFFF5A524;
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
     private static final long DELAY_MS = 350L;
     private static final long FADE_MS = 120L;
     private static final int MAX_W = 380;
@@ -71,7 +69,7 @@ public final class ServerRuleNote {
         String title = locked ? JelloText.t("clickgui.rules.offOn", "Off on {0}", server.name())
                 : verdict.stale() ? JelloText.t("clickgui.rules.mayHaveChanged", "{0}'s rules may have changed", server.name())
                 : JelloText.t("clickgui.rules.dontSay", "{0}'s rules don't say", server.name());
-        String checked = server.checked().format(DATE);
+        String checked = JelloNumbers.date(server.checked());
         String foot = locked && script && !ServerLocks.wanted(module) ? JelloText.t("clickgui.rules.checked", "Rules checked {0}.", checked)
                 : locked ? JelloText.t("clickgui.rules.comesBack", "Comes back on when you leave. Rules checked {0}.", checked)
                 : verdict.stale() ? JelloText.t("clickgui.rules.lastChecked", "Last checked {0}. It stays on: your call.", checked)

@@ -9766,7 +9766,7 @@
   "settings.music.jello.line": "Needs yt-dlp · plays on this PC · live visualizer",
   "settings.music.open": "Open",
   "settings.music.poll": "Check Spotify every",
-  "settings.music.poll.detail": "How quickly a change made in the Spotify app shows up here. Slower uses less of your app's quota",
+  "settings.music.poll.detail": "How quickly changes made in Spotify show up here. Slower uses less of your app's quota",
   "settings.music.privacy": "Privacy",
   "settings.music.privacy.memory": "Jello keeps your Spotify sign-in in memory only, so you sign in again each time Jello starts, and asks Spotify only for what is playing, your devices, playlists and Liked Songs. Disconnect deletes all of it.",
   "settings.music.privacy.saved": "Jello keeps your Spotify sign-in in {0}, not in its own files, and asks Spotify only for what is playing, your devices, playlists and Liked Songs. Disconnect deletes all of it from this PC.",

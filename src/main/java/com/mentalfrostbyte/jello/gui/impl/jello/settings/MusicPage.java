@@ -223,7 +223,7 @@ public final class MusicPage implements SettingsPage {
 
         int segW = this.segments(r, right, y, alpha, mouseX, mouseY, hover);
         this.rowText(x, y, right - segW - this.gap, JelloText.t("settings.music.poll", "Check Spotify every"),
-                JelloText.t("settings.music.poll.detail", "How quickly a change made in the Spotify app shows up here. Slower uses less of your app's quota"),
+                JelloText.t("settings.music.poll.detail", "How quickly changes made in Spotify show up here. Slower uses less of your app's quota"),
                 alpha);
         y += this.rowH;
 
