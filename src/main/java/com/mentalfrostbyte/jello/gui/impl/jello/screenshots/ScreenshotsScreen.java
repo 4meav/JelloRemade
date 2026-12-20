@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.screenshots;
 
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -53,8 +54,6 @@ public class ScreenshotsScreen extends Screen {
     private static final int PLACEHOLDER = 0xFFE8EAED;
     private static final int GOLD = 0xFFF5B301;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
-    private static final DateTimeFormatter DAY_THIS_YEAR = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
-    private static final DateTimeFormatter DAY_OTHER_YEAR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     public enum Filter {
         ALL, UPLOADED, FAVOURITES;
@@ -186,7 +185,7 @@ public class ScreenshotsScreen extends Screen {
         if (day.equals(today.minusDays(1))) {
             return JelloText.t("screenshots.day.yesterday", "Yesterday");
         }
-        return (day.getYear() == today.getYear() ? DAY_THIS_YEAR : DAY_OTHER_YEAR).format(day);
+        return day.getYear() == today.getYear() ? JelloNumbers.weekdayDate(day) : JelloNumbers.longDate(day);
     }
 
     private List<ShotLibrary.Shot> selectedShots() {

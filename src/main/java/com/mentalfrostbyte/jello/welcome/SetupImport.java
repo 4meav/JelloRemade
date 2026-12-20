@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DevRuns;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.loader.api.FabricLoader;
@@ -25,11 +26,9 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -390,7 +389,7 @@ final class SetupImport {
     private static String lastUsed(Path file) {
         try {
             Instant at = Files.getLastModifiedTime(file).toInstant();
-            return DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(at.atZone(ZoneId.systemDefault()));
+            return JelloNumbers.dayMonth(at.atZone(ZoneId.systemDefault()));
         } catch (IOException e) {
             return "";
         }

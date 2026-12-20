@@ -120,7 +120,7 @@ public final class StudioItems {
     private static PaletteItem entry(Library.Item found, int position) {
         String kind = found.kind.name().charAt(0) + found.kind.name().substring(1).toLowerCase(Locale.ROOT);
         String subtitle = (found.server.isEmpty() ? kind : kind + "  ·  " + found.server) + "  ·  "
-                + Describe.day(found.createdAt).toLowerCase(Locale.ROOT);
+                + Describe.dayInText(found.createdAt);
         PaletteItem item = new PaletteItem(PaletteItem.Kind.STUDIO, "studio:" + found.id, found.title, subtitle, UxIcons.PLAY);
         item.art = new PaletteItem.Art.Poster(poster(found));
         item.alt = "studio " + kind + " " + found.server + " " + String.join(" ", found.tags);
