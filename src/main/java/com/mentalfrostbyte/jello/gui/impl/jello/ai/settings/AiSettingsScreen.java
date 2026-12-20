@@ -106,7 +106,7 @@ public final class AiSettingsScreen extends AiScreen {
     private static final String[] WORDS = {
             "engine auto jello ai baritone prefer installed farm schematics elytra console",
             "movement break place blocks parkour jumps drop doors gates trapdoors swim sprint turning human quick",
-            "safety low health eat hunger lava seal hostile mobs pause move damage tool containers",
+            "safety low health eat hunger lava seal hostile mobs go around fight back pause move damage tool containers",
             "mining rules full stash junk fortune silk torches when done",
             "look path waymarks ribbon world beam break place preview card toasts chat trip strip compass",
             "elytra autopilot fly flying cruise height nether roof rockets fireworks spare swap land",
@@ -427,7 +427,7 @@ public final class AiSettingsScreen extends AiScreen {
             s.setTurning(AiSettings.Turning.values()[turn]);
         }
 
-        AiKit.divV(ui, x + 592.0F, y + 76.0F, 560.0F);
+        AiKit.divV(ui, x + 592.0F, y + 76.0F, 588.0F);
         float rx = x + 624.0F;
         w = 540.0F;
         AiKit.sect(ui, AiWords.t("ai.set.stops", "Safety stops"), rx, y + 76.0F);
@@ -460,6 +460,14 @@ public final class AiSettingsScreen extends AiScreen {
             s.setHostiles(AiSettings.HostileAction.values()[m]);
         }
 
+        v = toggleRow(ui, "around_mobs", rx, ry += 58.0F, w, AiWords.t("ai.set.around_mobs", "Go around mobs"),
+                AiWords.t("ai.set.around_mobs_sub", "Keeps its distance from dangerous ones on the way"), s.goAroundMobs());
+        if (v != s.goAroundMobs()) {
+            s.setGoAroundMobs(v);
+        }
+
+        this.fightRow(ui, s, rx, ry += 58.0F, w);
+
         v = toggleRow(ui, "on_move", rx, ry += 58.0F, w, AiWords.t("ai.set.on_move", "Pause when I move"),
                 AiWords.t("ai.set.on_move_sub", "WASD, jump or sneak pauses; {0} resumes", AiKeysText.pause()), s.pauseOnInput());
         if (v != s.pauseOnInput()) {
@@ -467,7 +475,7 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         v = toggleRow(ui, "on_damage", rx, ry += 58.0F, w, AiWords.t("ai.set.on_damage", "Pause when I take damage"),
-                AiWords.t("ai.set.on_damage_sub", "Not for a fall Jello planned"), s.pauseOnDamage());
+                AiWords.t("ai.set.on_damage_sub_mobs", "Not for a hit from a mob, or a fall Jello planned"), s.pauseOnDamage());
         if (v != s.pauseOnDamage()) {
             s.setPauseOnDamage(v);
         }
@@ -483,6 +491,27 @@ public final class AiSettingsScreen extends AiScreen {
                 AiWords.t("ai.set.containers_sub", "Chests, shulkers, beds, spawners, signs"));
         AiIcon.LOCK.draw(ui.canvas(), rx + w - 46.0F - 24.0F, ry + 14.0F, 16.0F, AiLook.faint());
         AiKit.toggleLocked(ui, "containers", rx + w - 46.0F, ry + 8.5F, s.neverMineContainers());
+    }
+
+    /** Fighting back: locked off in Jello Legit and where the server bans combat automation, as the engine has it. */
+    private void fightRow(Ui6Context ui, AiSettings s, float x, float y, float w) {
+        String title = AiWords.t("ai.set.fight_mobs", "Fight back");
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict("JelloAiFight");
+        String off = JelloAi.get().legit() ? AiWords.t("ai.set.fight_legit", "Off in Jello Legit: it gets away from them instead")
+                : verdict != null && verdict.kind() == ServerRules.Kind.BANNED
+                ? AiWords.t("ai.set.fight_banned", "Off here: this server bans combat automation") : null;
+        if (off != null) {
+            row(ui, x, y, w, title, off);
+            AiIcon.LOCK.draw(ui.canvas(), x + w - 46.0F - 24.0F, y + 14.0F, 16.0F, AiLook.faint());
+            AiKit.toggleLocked(ui, "fight_mobs", x + w - 46.0F, y + 8.5F, false);
+            return;
+        }
+
+        boolean v = toggleRow(ui, "fight_mobs", x, y, w, title,
+                AiWords.t("ai.set.fight_mobs_sub", "When a mob hits you or stands in the only way"), s.fightMobs());
+        if (v != s.fightMobs()) {
+            s.setFightMobs(v);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ Keys and commands (board 14)
