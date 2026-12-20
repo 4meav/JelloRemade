@@ -277,7 +277,7 @@ public final class AiFarmWords {
     private static String seeds(JobSpec.@Nullable Crop crop) {
         Item seed = crop == null ? null : FarmCrops.seed(crop);
         return seed == null ? t("ai.farming.seeds", "seeds")
-                : AiKit.itemName(BuiltInRegistries.ITEM.getKey(seed).toString()).toLowerCase(java.util.Locale.ROOT);
+                : AiWords.lowerName(AiKit.itemName(BuiltInRegistries.ITEM.getKey(seed).toString()));
     }
 
     /** The farm's chest and the seeds it has: "Farm chest has 128 wheat seeds.", or "" when that isn't known. */

@@ -37,7 +37,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
 
@@ -1173,7 +1172,7 @@ public final class AiWorld {
 
     /** "minecraft:deepslate_diamond_ore" → "deepslate diamond". */
     static String oreName(String id) {
-        String name = AiKit.itemName(id).toLowerCase(Locale.ROOT);
+        String name = AiWords.lowerName(AiKit.itemName(id));
         return name.endsWith(" ore") ? name.substring(0, name.length() - 4) : name;
     }
 }

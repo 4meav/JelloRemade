@@ -247,7 +247,7 @@ public final class AiHudWords {
             case SAFETY_STOP -> {
                 AiStatus.SafetyStop stop = s.safetyStop();
                 String what = stop == null ? "" : stop.detail() != null ? AiWords.lowerFirst(stop.detail())
-                        : AiWords.safetyTitle(stop.reason()).toLowerCase(Locale.ROOT);
+                        : AiWords.lower(AiWords.safetyTitle(stop.reason()));
                 return join(t("ai.phase.safety", "Safety stop"), what);
             }
             case STUCK -> {
@@ -304,7 +304,7 @@ public final class AiHudWords {
     static String shortName(String id) {
         String name;
         try {
-            name = AiKit.itemName(id).toLowerCase(Locale.ROOT);
+            name = AiWords.lowerName(AiKit.itemName(id));
         } catch (RuntimeException e) {
             // item components not bound yet (unit tests, very early start): the id's own words
             name = id.substring(id.indexOf(':') + 1).replace('_', ' ');
@@ -441,7 +441,7 @@ public final class AiHudWords {
         }
         if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {
             AiStatus.Supplies supplies = s.supplies();
-            String with = supplies != null && supplies.throwaway() != null ? AiKit.itemName(supplies.throwaway()).toLowerCase(Locale.ROOT)
+            String with = supplies != null && supplies.throwaway() != null ? AiWords.lowerName(AiKit.itemName(supplies.throwaway()))
                     : t("ai.toast.a_block", "a block");
             what += " " + t("ai.toast.seal_q", "Seal it with {0} and carry on?", with);
         }

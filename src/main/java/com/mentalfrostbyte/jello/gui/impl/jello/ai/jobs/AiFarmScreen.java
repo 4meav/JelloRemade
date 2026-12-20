@@ -37,7 +37,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -603,7 +602,7 @@ public final class AiFarmScreen extends AiScreen {
             for (int i = 0; i < inventory.getContainerSize(); i++) {
                 ItemStack stack = inventory.getItem(i);
                 if (stack.has(DataComponents.FOOD)) {
-                    String name = AiKit.itemName(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()).toLowerCase(Locale.ROOT);
+                    String name = AiWords.lowerName(AiKit.itemName(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
                     return AiWords.t("ai.farming.eat_sub", "Below {0} hunger · {1} {2} · in every job", below,
                             AiWords.num(AiFarmWords.carried(stack.getItem())), name);
                 }

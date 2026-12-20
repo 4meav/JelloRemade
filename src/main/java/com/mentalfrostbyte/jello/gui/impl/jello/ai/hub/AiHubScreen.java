@@ -344,7 +344,7 @@ public final class AiHubScreen extends AiScreen {
             ry += 66.0F;
             if (sup.tool() != null) {
                 String sub = sup.nextTool() != null && rules != null && rules.neverBreakTool()
-                        ? AiWords.t("ai.hub.swaps", "Swaps to the {0} at {1}", AiKit.itemName(sup.nextTool()).toLowerCase(java.util.Locale.ROOT), rules.toolFloor())
+                        ? AiWords.t("ai.hub.swaps", "Swaps to the {0} at {1}", AiWords.lowerName(AiKit.itemName(sup.nextTool())), rules.toolFloor())
                         : null;
                 String val = sup.toolMaxUses() > 0 ? AiWords.t("ai.hub.of_n", "{0} of {1}", AiWords.num(sup.toolUsesLeft()), AiWords.num(sup.toolMaxUses())) : "";
                 supply(ui, x, ry, sup.tool(), AiKit.itemName(sup.tool()), val,
@@ -360,7 +360,7 @@ public final class AiHubScreen extends AiScreen {
 
             if (sup.food() != null && ry < y + 540.0F) {
                 supply(ui, x, ry, sup.food(), AiWords.t("ai.hub.food", "Food"),
-                        sup.foodCount() + " " + AiKit.itemName(sup.food()).toLowerCase(java.util.Locale.ROOT), sup.foodCount() / 16.0F,
+                        sup.foodCount() + " " + AiWords.lowerName(AiKit.itemName(sup.food())), sup.foodCount() / 16.0F,
                         rules != null && rules.eat() ? AiWords.t("ai.hub.eat_rule", "Eats below {0} hunger", rules.eatBelow()) : null,
                         AiLook.muted());
             }
@@ -459,7 +459,7 @@ public final class AiHubScreen extends AiScreen {
         if (sup != null && sup.food() != null) {
             AiSettings set = ai.settings();
             supply(ui, x, ry, sup.food(), AiWords.t("ai.hub.food", "Food"),
-                    sup.foodCount() + " " + AiKit.itemName(sup.food()).toLowerCase(java.util.Locale.ROOT), sup.foodCount() / 16.0F,
+                    sup.foodCount() + " " + AiWords.lowerName(AiKit.itemName(sup.food())), sup.foodCount() / 16.0F,
                     set.eat() ? AiWords.t("ai.hub.eat_rule", "Eats below {0} hunger", set.eatBelow()) : null, AiLook.muted());
         }
 

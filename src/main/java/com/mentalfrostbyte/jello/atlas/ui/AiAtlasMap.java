@@ -14,7 +14,6 @@ import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Jello AI on the Atlas map (boards 16 and 17): the path it plans or walks, solid where it was planned block by block and
@@ -53,7 +52,7 @@ final class AiAtlasMap {
             float px = map.sx(mc.player.getX());
             float py = map.sy(mc.player.getZ());
             if (status.active()) {
-                AiAtlas.tag(p, AiAtlas.t("ai.atlas.you_doing", "You · {0}", AiWords.phase(status).toLowerCase(Locale.ROOT)), px, py + 26);
+                AiAtlas.tag(p, AiAtlas.t("ai.atlas.you_doing", "You · {0}", AiWords.lower(AiWords.phase(status))), px, py + 26);
             } else if (previewing) {
                 AiAtlas.tag(p, AiAtlas.t("ai.atlas.you", "You"), px, py - 26);
             }

@@ -686,7 +686,7 @@ public final class AiSettingsScreen extends AiScreen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && mc.level.dimension().equals(stash.dimension()) && mc.level.isLoaded(stash.pos())
                 && mc.level.getBlockEntity(stash.pos()) instanceof net.minecraft.world.Container) {
-            return mc.level.getBlockState(stash.pos()).getBlock().getName().getString().toLowerCase(Locale.ROOT) + " · " + dist;
+            return AiWords.lowerName(mc.level.getBlockState(stash.pos()).getBlock().getName().getString()) + " · " + dist;
         }
 
         return dist;
@@ -703,7 +703,7 @@ public final class AiSettingsScreen extends AiScreen {
                 out.append(", ");
             }
 
-            out.append(AiKit.itemName(id).toLowerCase(Locale.ROOT));
+            out.append(AiWords.lowerName(AiKit.itemName(id)));
         }
 
         return out.toString();
