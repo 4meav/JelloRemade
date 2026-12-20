@@ -2,7 +2,7 @@ package com.mentalfrostbyte.mixin.b5extra;
 
 import com.mentalfrostbyte.jello.module.impl.render.XRay;
 import com.mojang.blaze3d.vertex.QuadInstance;
-import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
+import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -40,7 +39,7 @@ public abstract class IndigoXRayMixin {
     }
 
     @Inject(method = "fillQuadInstance", at = @At("TAIL"))
-    private void sigmaB5extra$xrayLight(@Coerce MutableQuadView quad, boolean ao, boolean emissive, boolean vanillaShade, CallbackInfo ci) {
+    private void sigmaB5extra$xrayLight(MutableQuadViewImpl quad, boolean ao, boolean emissive, boolean vanillaShade, CallbackInfo ci) {
         if (this.sigmaB5extra$bright) {
             int full = LightCoordsUtil.FULL_BRIGHT;
             quad.lightmap(full, full, full, full);
