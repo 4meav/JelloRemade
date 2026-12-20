@@ -1,14 +1,14 @@
 # One real farm from start to finish (beta 5): the real engine, started with the Start farming button in Farm setup, over the
-# farm of ai-farm.txt. Twenty-four slots hold dirt, so the bag fills up and the harvest goes into the farm's chest on the way.
+# farm of ai-farm.txt. Thirty slots hold dirt, so the bag fills up soon and the harvest goes into the farm's chest on the way.
 # "ai engine blocks" counts the farm, the player's items and the chest before and after: every ripe crop cut and planted
 # back, nothing trampled, the growing ones left alone.
+# With 28 slots of dirt (without inventory.20 and 21) it cuts all 164. With 30 it ends early: one stack of each of the six
+# kinds of seed stays in the bag, and five free slots don't hold them all (2026-12-20, told b5-ai-engine).
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-farm-real.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
 mouse 0 0
-world farmreal normal seed=20261218 creative
-# a world kept from an earlier run has the player in survival: the fall below would kill them
-cmd /gamemode creative
+world capture normal seed=20261218 creative
 cmd /time set 2500
 cmd /weather clear
 cmd /gamerule randomTickSpeed 0
@@ -63,8 +63,8 @@ cmd /fill ~0 ~0 ~18 ~0 ~0 ~18 minecraft:attached_melon_stem[facing=south]
 cmd /fill ~2 ~0 ~18 ~2 ~0 ~18 minecraft:attached_melon_stem[facing=south]
 cmd /fill ~5 ~0 ~18 ~5 ~0 ~18 minecraft:attached_melon_stem[facing=south]
 cmd /fill ~7 ~0 ~18 ~7 ~0 ~18 minecraft:attached_melon_stem[facing=south]
-# cocoa on a jungle log, nether wart on soul sand. No sweet berries: brushing a bush hurts, and "Pause when I take damage"
-# then stops the farm (2026-12-19, with b5-ai-engine)
+# cocoa on a jungle log, nether wart on soul sand, sweet berries (their pricks don't stop a farm)
+cmd /fill ~12 ~0 ~4 ~13 ~0 ~8 minecraft:sweet_berry_bush[age=3]
 cmd /fill ~13 ~0 ~12 ~13 ~3 ~12 minecraft:jungle_log
 cmd /fill ~12 ~1 ~12 ~12 ~2 ~12 minecraft:cocoa[age=2,facing=east]
 cmd /fill ~-14 ~-1 ~9 ~-13 ~-1 ~13 minecraft:soul_sand
@@ -103,6 +103,12 @@ cmd /item replace entity @s inventory.12 with minecraft:dirt 64
 cmd /item replace entity @s inventory.13 with minecraft:dirt 64
 cmd /item replace entity @s inventory.14 with minecraft:dirt 64
 cmd /item replace entity @s inventory.15 with minecraft:dirt 64
+cmd /item replace entity @s inventory.16 with minecraft:dirt 64
+cmd /item replace entity @s inventory.17 with minecraft:dirt 64
+cmd /item replace entity @s inventory.18 with minecraft:dirt 64
+cmd /item replace entity @s inventory.19 with minecraft:dirt 64
+cmd /item replace entity @s inventory.20 with minecraft:dirt 64
+cmd /item replace entity @s inventory.21 with minecraft:dirt 64
 cmd /give @s minecraft:bread 9
 sleep-real 1000
 ai farmchest
@@ -124,8 +130,6 @@ ai-until harvesting 20000
 sleep-real 1500
 ai engine status
 capture real_02_harvesting
-# MiniMap 2 lies over the card at these sizes; off, so the card can be read
-disable MiniMap
 ai-until replanting 120000
 ai engine status
 capture real_03_replanting

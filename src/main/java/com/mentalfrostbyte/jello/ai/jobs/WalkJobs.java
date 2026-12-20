@@ -79,8 +79,12 @@ final class WalkJobs {
             super(ai, go);
             this.go = go;
             this.target = Pos.pack(go.pos().getX(), go.pos().getY(), go.pos().getZ());
-            boolean column = !go.yKnown() || go.precision() == JobSpec.Precision.COLUMN;
-            this.trip = new Trip(ai, this::goalFor, go.walkOnly(), go.avoidWater(), true, !column);
+            this.trip = new Trip(ai, this::goalFor, go.walkOnly(), go.avoidWater(), true, !this.column());
+        }
+
+        /** Any height was asked for. */
+        private boolean column() {
+            return !this.go.yKnown() || this.go.precision() == JobSpec.Precision.COLUMN;
         }
 
         private Goal goalFor(int radius, boolean column) {
@@ -93,7 +97,7 @@ final class WalkJobs {
                 case COLUMN -> Math.max(0, this.go.radius());
             };
             r = Math.max(r, radius);
-            if (column || !this.go.yKnown() || this.go.precision() == JobSpec.Precision.COLUMN) {
+            if (column || this.column()) {
                 return r == 0 ? Goals.column(x, z) : Goals.columnNear(x, z, r);
             }
             return r == 0 ? Goals.block(x, y, z) : Goals.near(x, y, z, r);
@@ -105,7 +109,33 @@ final class WalkJobs {
                 return Tick.failed(JelloText.t("ai.goto.otherDimension", "That place is in another dimension"));
             }
             Tick walk = this.walk();
-            return walk != null ? walk : Tick.DONE;
+            if (walk != null) {
+                return walk;
+            }
+            long feet = this.ai.feet();
+            int off = this.column() || this.goalFor(0, false).isAt(Pos.x(feet), Pos.y(feet), Pos.z(feet)) ? 0
+                    : off(this.trip.anyHeight(), Pos.y(feet) - this.go.pos().getY(), Pos.distXZ(feet, this.target));
+            return off == 0 ? Tick.DONE : Tick.failed(offReason(off));
+        }
+
+        /**
+         * How far above (+) or below (−) the place a trip ended that only came near it, or 0 when that counts as there:
+         * beside it, at its height or one block off as the ground goes.
+         *
+         * @param anyHeight it took any height to find a way
+         * @param across    blocks from the place, on the level
+         */
+        static int off(boolean anyHeight, int up, double across) {
+            return anyHeight || Math.abs(up) > 1 || across <= 1 ? up : 0;
+        }
+
+        static String offReason(int off) {
+            return switch (off) {
+                case 1 -> JelloText.t("ai.goto.above_one", "No way down: stopped 1 block above");
+                case -1 -> JelloText.t("ai.goto.below_one", "No way up: stopped 1 block below");
+                default -> off > 0 ? JelloText.t("ai.goto.above", "No way down: stopped {0} blocks above", off)
+                        : JelloText.t("ai.goto.below", "No way up: stopped {0} blocks below", -off);
+            };
         }
 
         @Override

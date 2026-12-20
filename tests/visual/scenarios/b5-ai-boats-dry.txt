@@ -1,0 +1,91 @@
+# "Keep out of water" takes a boat, and never swims by choice (b5-ai-engine, CR-B5-AI-BOATS).
+# The lake of b5-ai-boats (91 blocks), its side walls bedrock, so nothing leads along them, and no ice on it. Read "boat:" (in=, the message) and "jello last:".
+#  1 a boat in the hotbar: crosses by boat.
+#  2 "Use a boat" off: no boat; the water is the only way, so it swims, as before.
+#  3 the boat breaks and there is no way round: to the nearest bank, then Stuck "The boat didn't work and there is no
+#    way round the water". Retry with another boat in the hotbar: crosses.
+#  4 the boat breaks and a causeway leads round: to the nearest bank, then over the causeway.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-boats-dry.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 4 150 15
+cmd /tp @s 55 160 15
+sleep-real 8000
+cmd /fill 0 150 0 115 156 30 air
+cmd /fill 0 147 0 115 149 30 stone
+cmd /fill 10 148 1 100 149 29 water
+cmd /fill 10 147 0 100 153 0 bedrock
+cmd /fill 10 147 30 100 153 30 bedrock
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s inventory.4 with oak_boat
+cmd /item replace entity @s hotbar.0 with iron_sword
+log step 1 by boat
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15 dry
+ai engine boat 40
+sleep-job 45000
+ai engine status
+log step 2 no boats
+ai engine set boats off
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15 dry
+ai engine boat 30
+sleep-job 60000
+ai engine status
+ai engine set boats on
+log step 3 the boat breaks, no way round
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15 dry
+ai engine boat 120
+sleep-real 5500
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+frames 2
+capture dry_01_round
+sleep-job 60000
+ai engine status
+frames 2
+capture dry_02_stuck
+cmd /item replace entity @s hotbar.3 with oak_boat
+sleep-real 800
+ai engine choose retry
+ai engine boat 40
+sleep-job 45000
+ai engine status
+log step 4 the boat breaks, a causeway
+cmd /fill 0 150 31 115 154 62 air
+cmd /fill 0 149 31 9 149 62 stone
+cmd /fill 101 149 31 115 149 62 stone
+cmd /fill 10 149 60 100 149 62 stone
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15 dry
+ai engine boat 120
+sleep-real 5500
+cmd /kill @e[type=oak_boat]
+sleep-job 90000
+ai engine status
+log step end
+quit

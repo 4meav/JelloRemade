@@ -29,13 +29,17 @@ public class AutoGG extends Module {
 	private long lastSent;
 	private boolean sentThisGame;
 
+	static {
+		// One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+		ChatFeed.listen(AutoGG::onChat);
+		ChatFeed.filter(AutoGG::allow);
+	}
+
 	public AutoGG() {
 		super(ModuleCategory.MISC, "AutoGG", "Say gg when a Hypixel game ends");
 		this.registerSetting(new InputSetting("Message", "What to say (a leading / sends a command, e.g. /ac gg)", "gg"));
 		this.registerSetting(new NumberSetting<Float>("Delay", "Seconds to wait after the game ends", 1.0F, 0.0F, 5.0F, 0.5F));
 		this.registerSetting(new BooleanSetting("Anti GG", "Hide other players' gg messages", false));
-		ChatFeed.listen(this::onChat);
-		ChatFeed.filter(AutoGG::allow);
 	}
 
 	private static @Nullable AutoGG active() {
@@ -56,10 +60,14 @@ public class AutoGG extends Module {
 		return mc.getUser() != null && matcher.group(1).equalsIgnoreCase(mc.getUser().getName());
 	}
 
-	private void onChat(Component message) {
-		if (!this.isEnabled() || !Hypixel.isOnHypixel() || this.sentThisGame) {
-			return;
+	private static void onChat(Component message) {
+		AutoGG module = active();
+		if (module != null && !module.sentThisGame) {
+			module.heard(message);
 		}
+	}
+
+	private void heard(Component message) {
 		String text = Hypixel.plain(message);
 		boolean ended = text.contains("Want to play again? Click here!") || text.contains("coins! (Win)") || text.contains("Reward Summary");
 		if (ended && System.currentTimeMillis() - this.lastSent > COOLDOWN_MS) {

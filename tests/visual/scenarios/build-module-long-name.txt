@@ -1,0 +1,47 @@
+# Build a module with a long module name: "… is ready. Switch it on, …" takes two rows, and the cost and "What was sent"
+# stay under it, clear of the words and the text box; a short name takes one row and nothing moves. Then switched on, and
+# a long request with it in German. Tell Jello's canned model (no network, no real key) and the script engine.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-long-name.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 26000
+capture long_0_short_name_en
+tell build new
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open. Call it Auto Golden Apple Eater Plus.
+run 26000
+capture long_1_ready_en
+tell build on
+run 2500
+capture long_2_on_en
+language de
+tell build new
+tell build
+run 900
+tell build say Wenn meine Gesundheit unter 6 fällt, iss einen goldenen Apfel. Nicht, wenn ein Menü offen ist. Nenn es Auto Golden Apple Eater.
+run 26000
+capture long_3_ready_de
+tell build on
+run 2500
+capture long_4_on_de
+tell build new
+tell build
+run 900
+tell build say Wenn meine Gesundheit unter 6 fällt, iss bitte sofort einen goldenen Apfel aus meiner Leiste oder meinem Inventar. Aber nicht, wenn ein Menü offen ist, und auch nicht beim Schwimmen. Nenn es Auto Golden Apple Eater.
+run 26000
+capture long_5_long_request_de
+language en
+quit

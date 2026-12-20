@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.plan.Boats;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.MobField;
+import com.mentalfrostbyte.jello.ai.plan.NavReader;
 import com.mentalfrostbyte.jello.ai.plan.PathResult;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
@@ -50,7 +51,7 @@ final class Trip {
     private final boolean avoidWater;
     private boolean guide;
     private boolean noPlacing;
-    /** A boat didn't work out on this trip: it swims. */
+    /** A boat didn't work out on this trip: it swims, or with "Keep out of water" goes round ({@link #round}). */
     private boolean noBoat;
     private boolean boating;
     private boolean sealNext;
@@ -74,8 +75,8 @@ final class Trip {
     /** The mobs the current plan knew of. */
     private MobField mobs = MobField.NONE;
     private long nextMobCheck;
-    /** The next plan goes around a mob: that message stays, not how long the plan took. */
-    private boolean aroundMob;
+    /** Why it plans again (a mob to go around, a boat that didn't work) stays on screen, not how long the plan took. */
+    private boolean keepMessage;
     private boolean quiet;
 
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
@@ -140,7 +141,14 @@ final class Trip {
         if (this.ticket == null) {
             NavWorld world = this.ai.world();
             Boats.Use boat = this.boat();
-            Goal segment = CoarsePlanner.segmentGoal(world, this.ai.columns(), feet, goal, FINE_RADIUS, boat != Boats.Use.NO);
+            // The boat may have left the player in the middle of the lake: to the nearest bank first.
+            long shore = this.round() ? Boats.shore(new NavReader(world), feet, FINE_RADIUS) : feet;
+            if (shore == Long.MIN_VALUE) {
+                this.fail(noWayRound());
+                return;
+            }
+            Goal segment = shore != feet ? at(shore) : CoarsePlanner.segmentGoal(world, this.ai.columns(), feet, goal, FINE_RADIUS,
+                    boat != Boats.Use.NO ? CoarsePlanner.BOAT : this.round() ? CoarsePlanner.ROUND : CoarsePlanner.SWIM);
             this.planned = segment != null ? segment : goal;
             this.finalSegment = this.planned == goal;
             PlanOptions options = this.ai.planOptions(this.walkOnly, this.avoidWater, this.noPlacing)
@@ -148,6 +156,9 @@ final class Trip {
                             this.noBreak.isEmpty() ? null : this.noBreak::contains);
             if (this.soft != null) {
                 options = options.withSoft(this.soft);
+            }
+            if (this.round() && shore == feet) {
+                options = options.withoutSwimming();
             }
             this.mobs = this.ai.mobsToAvoid();
             this.ticket = this.ai.planner().plan(world, feet, this.planned, options.withMobs(this.mobs).withBoat(boat));
@@ -173,7 +184,7 @@ final class Trip {
         }
         if (!path.usable() || path.steps().isEmpty()) {
             this.climb(path.status() == PathResult.Status.NO_PATH
-                    ? (this.walkOnly
+                    ? this.round() ? noWayRound() : (this.walkOnly
                     ? JelloText.t("ai.trip.noWayWalking", "There is no way in without breaking blocks")
                     : JelloText.t("ai.trip.noWay", "There is no way there"))
                     : JelloText.t("ai.trip.tooFar", "No way found in time"));
@@ -194,8 +205,8 @@ final class Trip {
         }
         this.sealNext = false;
         this.state = State.WALKING;
-        if (this.aroundMob) {
-            this.aroundMob = false;
+        if (this.keepMessage) {
+            this.keepMessage = false;
             return;
         }
         this.say(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
@@ -212,7 +223,7 @@ final class Trip {
                 this.nextMobCheck = this.ai.ticks() + MOB_REPLAN;
                 this.say(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
                 this.replan();
-                this.aroundMob = true;
+                this.keepMessage = true;
                 return;
             }
         }
@@ -250,8 +261,11 @@ final class Trip {
                 }
                 if (executor.problem() == Executor.Problem.BOAT) {
                     this.noBoat = true;
-                    this.say(JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead"));
+                    this.say(this.avoidWater
+                            ? JelloText.t("ai.trip.noBoatRound", "The boat didn't work, looking for a way round")
+                            : JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead"));
                     this.replan();
+                    this.keepMessage = true;
                     return;
                 }
                 this.blockedAt = executor.blockedAt();
@@ -272,11 +286,24 @@ final class Trip {
 
     /** The boat a plan may count on. Getting away from a mob leaves no time to put one on the water. */
     private Boats.Use boat() {
-        if (this.noBoat || this.avoidWater) {
+        if (this.noBoat) {
             return Boats.Use.NO;
         }
         Boats.Use boat = this.ai.boat();
         return this.quiet && boat == Boats.Use.CARRIED ? Boats.Use.NO : boat;
+    }
+
+    /** "Keep out of water" and the boat failed: it goes round the water from here on, and doesn't swim. */
+    private boolean round() {
+        return this.noBoat && this.avoidWater;
+    }
+
+    private static Goal at(long pos) {
+        return com.mentalfrostbyte.jello.ai.plan.Goals.block(Pos.x(pos), Pos.y(pos), Pos.z(pos));
+    }
+
+    private static String noWayRound() {
+        return JelloText.t("ai.trip.noWayRound", "The boat didn't work and there is no way round the water");
     }
 
     private void guideTick() {
@@ -317,6 +344,9 @@ final class Trip {
         this.ladder.reset();
         this.replans = 0;
         this.failure = null;
+        if (this.round()) {
+            this.noBoat = false; // only another go with a boat can change anything
+        }
         this.state = State.PLANNING;
         this.replan();
     }
@@ -399,6 +429,11 @@ final class Trip {
     AiStatus.Stuck stuck(double remaining) {
         return new AiStatus.Stuck(this.failure != null ? this.failure : "", this.walkOnly, this.ladder.tried(),
                 this.blockedAt != Long.MIN_VALUE ? RouteBuild.pos(this.blockedAt) : null, remaining);
+    }
+
+    /** Every way to the goal's own height failed, so any height was good enough. */
+    boolean anyHeight() {
+        return this.ladder.triedColumn();
     }
 
     @Nullable String failure() {

@@ -92,6 +92,14 @@ class JobsTest {
     }
 
     @Test
+    void aDeathIsSeenEvenWhenTheRespawnComesAtOnce() {
+        assertTrue(JelloAiEngine.died(true, false, true), "on the death screen");
+        assertTrue(JelloAiEngine.died(false, true, true), "back already, no tick in between");
+        assertFalse(JelloAiEngine.died(false, true, false), "another dimension or server");
+        assertFalse(JelloAiEngine.died(false, false, true));
+    }
+
+    @Test
     void onlyAWorkingJobKeepsTheWorldRunningBehindScreens() {
         for (AiStatus.Phase phase : AiStatus.Phase.values()) {
             boolean works = phase == AiStatus.Phase.PLANNING || phase == AiStatus.Phase.RUNNING;
@@ -156,6 +164,20 @@ class JobsTest {
         assertEquals(0, ladder.radius());
         assertTrue(ladder.tried().isEmpty());
         assertEquals(Attempt.Kind.AGAIN, ladder.next().kind());
+    }
+
+    @Test
+    void aWalkThatEndsAboveOrBelowThePlaceSaysSo() {
+        assertEquals(86, WalkJobs.GoTo.off(true, 86, 5));
+        assertEquals(-1, WalkJobs.GoTo.off(true, -1, 8));
+        assertEquals(3, WalkJobs.GoTo.off(false, 3, 2.6), "a floor over the place");
+        assertEquals(1, WalkJobs.GoTo.off(false, 1, 0));
+        assertEquals(0, WalkJobs.GoTo.off(false, 1, 4), "beside it, as the ground goes: there");
+        assertEquals(0, WalkJobs.GoTo.off(false, 0, 4));
+        assertEquals("No way down: stopped 86 blocks above", WalkJobs.GoTo.offReason(86));
+        assertEquals("No way down: stopped 1 block above", WalkJobs.GoTo.offReason(1));
+        assertEquals("No way up: stopped 12 blocks below", WalkJobs.GoTo.offReason(-12));
+        assertEquals("No way up: stopped 1 block below", WalkJobs.GoTo.offReason(-1));
     }
 
     @Test

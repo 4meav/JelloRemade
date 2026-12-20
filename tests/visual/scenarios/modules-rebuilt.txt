@@ -1,0 +1,51 @@
+# Two modules built by Build a module and a mode switch there and back make all modules again. Then one totem pops: one line
+# in chat, one toast and one ghost, so no old copy still listens. Tell Jello's canned model (no network, no real key).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/modules-rebuilt.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build fault none
+tell build new
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open. Call it First Eater.
+run 26000
+capture rebuilt_0_first
+tell build new
+tell build
+run 900
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open. Call it Second Eater.
+run 26000
+capture rebuilt_1_second
+open none
+mode legit
+run 500
+mode jello
+run 500
+open none
+enable TotemPopNotify
+enable TotemPopGhosts
+setting TotemPopNotify|Chat|true
+setting TotemPopGhosts|Self|true
+setting TotemPopGhosts|Duration|5
+cmd /gamemode survival
+cmd /item replace entity @s weapon.offhand with minecraft:totem_of_undying
+sleep-real 1500
+clear-chat
+cmd /damage @s 100 minecraft:generic
+sleep-real 300
+cmd /tp @s ^ ^ ^-4
+sleep-real 900
+# the toast slides in on the capture's clock
+run 600
+capture rebuilt_2_pop
+sleep-real 1200
+frames 3
+capture rebuilt_3_after
+quit

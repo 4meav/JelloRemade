@@ -46,13 +46,22 @@ public class TotemPopGhosts extends Module implements TotemPops.Listener {
                         boolean crouching, long bornNanos) {
     }
 
+    static {
+        // One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+        TotemPops.addListener(pop -> {
+            TotemPopGhosts module = Client.getInstance().getModule(TotemPopGhosts.class);
+            if (module != null) {
+                module.onPop(pop);
+            }
+        });
+    }
+
     public TotemPopGhosts() {
         super(ModuleCategory.RENDER, "TotemPopGhosts", "Shows a fading ghost where a player popped a totem");
         this.registerSetting(this.duration = new NumberSetting<>("Duration", "Seconds the ghost stays", 1.5F, 0.5F, 5.0F, 0.1F));
         this.registerSetting(this.color = new ColorSetting("Color", "Ghost color", 0xFFFFFFFF));
         this.registerSetting(this.self = new BooleanSetting("Self", "Also show your own pops", false));
         this.registerSetting(this.throughWalls = new BooleanSetting("Through walls", "Draw ghosts through blocks", false));
-        TotemPops.addListener(this);
     }
 
     @Override
@@ -67,8 +76,7 @@ public class TotemPopGhosts extends Module implements TotemPops.Listener {
 
     @Override
     public void onPop(TotemPops.Pop pop) {
-        if (!this.isEnabled() || Client.getInstance().getModule(TotemPopGhosts.class) != this
-                || (pop.self() && !this.self.getCurrentValue())) {
+        if (!this.isEnabled() || (pop.self() && !this.self.getCurrentValue())) {
             return;
         }
         Avatar entity = pop.entity();

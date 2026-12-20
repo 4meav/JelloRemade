@@ -22,11 +22,15 @@ public class Quickplay extends Module {
 	private static final String REQUEUE_KEY = "Requeue key";
 	private static @Nullable String lastCommand;
 
+	static {
+		// One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+		ChatFeed.listen(Quickplay::onChat);
+	}
+
 	public Quickplay() {
 		super(ModuleCategory.GUI, "Quickplay", "Hypixel game menu and requeue key");
 		this.registerSetting(new KeybindSetting(MENU_KEY, "Opens the game menu", "key.keyboard.k"));
 		this.registerSetting(new KeybindSetting(REQUEUE_KEY, "Joins the last game again"));
-		ChatFeed.listen(Quickplay::onChat);
 	}
 
 	private static void onChat(Component message) {
