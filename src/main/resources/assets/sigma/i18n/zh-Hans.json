@@ -9539,7 +9539,7 @@
   "settings.music.computerSound": "电脑声音",
   "settings.music.computerSound.barsOff": "音乐条已关闭：请在 Click GUI 的音乐面板中开启",
   "settings.music.computerSound.detail": "音乐条跟随此电脑播放的声音，不含 Minecraft。不会保存任何内容",
-  "settings.music.computerSound.whole": "在此版本的 Windows 上，音乐条跟随所有声音，包括 Minecraft。不会保存任何内容",
+  "settings.music.computerSound.whole": "在此 Windows 上，音乐条跟随所有声音，包括 Minecraft。不会保存任何内容",
   "settings.music.computerSound.windowsOnly": "目前仅支持 Windows",
   "settings.music.connected": "已连接",
   "settings.music.detail": "Jello 音乐播放器从哪里获取歌曲，以及显示哪些内容。",
