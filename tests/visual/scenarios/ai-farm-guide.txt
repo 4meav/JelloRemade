@@ -1,0 +1,72 @@
+# What a player sees of a farm where the rules ban bots, in Jello Legit (beta 5, board f07): Farm setup's banner, the toast,
+# the card, the marks and the Hub, on the real engine. Commands stand in for the player's hands.
+# The engine's own check of the same job is b5-ai-farm-guide.txt.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-farm-guide.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+cmd /fill 2 150 4 10 150 4 wheat[age=2]
+sleep-real 2000
+cmd /tp @s 5 150 8 180 35
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:iron_hoe 1
+cmd /item replace entity @s hotbar.1 with minecraft:wheat_seeds 16
+cmd /item replace entity @s hotbar.2 with minecraft:carrot 16
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+clear-chat
+ai look waymarks
+ai engine banned on
+ai open farm
+sleep-real 1500
+run 800
+capture guide_setup
+mouse 1700 905
+frames 5
+ui6 click
+mouse 0 0
+unpin
+sleep-real 1200
+frames 4
+capture guide_toast
+cmd /setblock 2 150 3 air
+cmd /setblock 3 150 3 air
+cmd /setblock 4 150 3 air
+clear-chat
+sleep-real 4500
+ai engine status
+frames 4
+capture guide_cut
+cmd /fill 2 150 2 10 150 3 air
+clear-chat
+sleep-real 2500
+frames 4
+capture guide_plant
+ai open hub
+sleep-real 800
+frames 20
+capture guide_hub_j6
+ui6 style 5
+frames 20
+capture guide_hub_j5
+ai open settings 7
+frames 20
+capture guide_rules_j5
+ui6 style 6
+ai engine exec stop
+ai engine banned off
+quit

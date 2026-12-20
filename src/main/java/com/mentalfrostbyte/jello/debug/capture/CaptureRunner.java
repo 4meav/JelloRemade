@@ -137,6 +137,8 @@ public final class CaptureRunner {
     private static int ticks;
     private static int waitTicksUntil = -1;
     private static long waitRealUntil;
+    /** The Jello AI stage or phase {@code ai-until} waits for, at most until {@link #waitRealUntil}; null for a plain sleep. */
+    private static String waitAi;
     /** {@code sleep-job}: the wait ends with Jello AI's job. */
     private static boolean waitJob;
     private static int waitRound;
@@ -253,8 +255,15 @@ public final class CaptureRunner {
             return;
         }
         if (waitRealUntil > 0) {
-            if (System.currentTimeMillis() < waitRealUntil && !(waitJob && jobOver())) {
+            boolean late = System.currentTimeMillis() >= waitRealUntil;
+            boolean there = waitAi != null && com.mentalfrostbyte.jello.ai.dev.AiDevHarness.at(waitAi);
+            boolean over = waitAi != null && !com.mentalfrostbyte.jello.ai.api.JelloAi.get().status().active();
+            if (!late && !there && !over && !(waitJob && jobOver())) {
                 return;
+            }
+            if (waitAi != null) {
+                LOGGER.info("[capture] ai-until {}: {}", waitAi, there ? "reached" : over ? "THE JOB ENDED FIRST" : "TIMED OUT");
+                waitAi = null;
             }
             waitRealUntil = 0;
         }
@@ -850,6 +859,12 @@ public final class CaptureRunner {
             }
             case "ai" -> { // B5-AI-UX: Jello AI dev harness (fake engine states, open screens)
                 com.mentalfrostbyte.jello.ai.dev.AiDevHarness.run(mc, arg);
+                return true;
+            }
+            case "ai-until" -> { // ai-until <stage or phase> <max ms>: waits until Jello AI's job is there (farm: harvesting, storing…) or over
+                String[] u = arg.split("\\s+");
+                waitAi = u[0];
+                waitRealUntil = System.currentTimeMillis() + Long.parseLong(u[1]);
                 return true;
             }
             case "elytra" -> { // B5-ELYTRA: Fly there's take-off choice and preview, as Go to calls them

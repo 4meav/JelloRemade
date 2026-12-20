@@ -104,20 +104,20 @@ final class GoToTrip {
         return switch (move) {
             case PLACE -> MINT;
             case DIG -> CORAL;
-            case SWIM -> AMBER;
+            case SWIM, BOAT -> AMBER;
             case CLIMB -> VIOLET;
-            default -> WALK;
+            case WALK, JUMP, FALL, DOOR -> WALK;
         };
     }
 
-    /** Metres swum on the route. */
-    static int swimMetres(RouteView r) {
+    /** Metres of the route swum ({@code SWIM}) or rowed ({@code BOAT}). */
+    static int metres(RouteView r, RouteDetail.Move how) {
         RouteDetail d = r.detail();
         List<BlockPos> path = r.path();
         double total = 0.0;
         if (!d.isEmpty() && d.size() == path.size()) {
             for (RouteDetail.Part part : d.parts()) {
-                if (part.move() == RouteDetail.Move.SWIM) {
+                if (part.move() == how) {
                     for (int i = part.from() + 1; i <= part.to(); i++) {
                         total += Math.sqrt(path.get(i).distSqr(path.get(i - 1)));
                     }
@@ -126,7 +126,7 @@ final class GoToTrip {
         } else if (path.size() > 1) {
             AiRoute route = AiRoute.of(r);
             for (AiRoute.Move m : route.moves) {
-                if (m.kind() == AiRoute.Kind.SWIM) {
+                if (m.kind() == (how == RouteDetail.Move.BOAT ? AiRoute.Kind.BOAT : AiRoute.Kind.SWIM)) {
                     total += route.along(m.end()) - route.along(m.node());
                 }
             }

@@ -53,8 +53,9 @@ public final class AiHudCard {
 
         JelloAi ai = JelloAi.get();
         boolean legit = ai.legit();
-        return AiHudWords.card(ai.status(), ai.route(), legit, legit ? ai.permission(Permission.Activity.WALK) : Permission.ALLOWED,
-                System.currentTimeMillis());
+        AiStatus status = ai.status();
+        Permission.Activity does = status.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
+        return AiHudWords.card(status, ai.route(), legit, legit ? ai.permission(does) : Permission.ALLOWED, System.currentTimeMillis());
     }
 
     /** Fades the "Nothing running" card out over its last half second. */
@@ -76,17 +77,29 @@ public final class AiHudCard {
         };
     }
 
-    /** The line under the title. A farm's takes a second row when it is too long for one, as in longer languages. */
+    /** The line under the title; a long one (a mob's name in it, a longer language) takes a second row. */
     private static List<String> sub(AiHudWords.Card c) {
-        int inner = W - PAD_X * 2;
-        if (!c.farmBlock() || HudUx.width(SMALL, c.sub()) <= inner) {
-            return List.of(c.sub());
+        return rows(SMALL, c.sub(), W - PAD_X * 2, 2);
+    }
+
+    /**
+     * {@code text} as one row, or as up to {@code most} when it is longer than {@code room}; only what is left after those
+     * is cut where it is drawn. A dot between two parts isn't kept at a row's end or start.
+     */
+    static List<String> rows(HudUx.Font font, String text, int room, int most) {
+        if (HudUx.width(font, text) <= room) {
+            return List.of(text);
         }
 
-        List<String> lines = AiToasts.wrap(SMALL, c.sub(), inner);
-        String first = lines.getFirst();
-        String rest = String.join(" ", lines.subList(1, lines.size()));
-        return List.of(first.endsWith(" ·") ? first.substring(0, first.length() - 2) : first, rest.startsWith("· ") ? rest.substring(2) : rest);
+        List<String> lines = AiToasts.wrap(font, text, room);
+        List<String> out = new ArrayList<>(most);
+        for (int i = 0; i < lines.size() && i < most; i++) {
+            String row = i == most - 1 ? String.join(" ", lines.subList(i, lines.size())) : lines.get(i);
+            row = i > 0 && row.startsWith("· ") ? row.substring(2) : row;
+            out.add(row.endsWith(" ·") ? row.substring(0, row.length() - 2) : row);
+        }
+
+        return out;
     }
 
     public static int height(AiHudWords.Card c) {
@@ -95,7 +108,7 @@ public final class AiHudCard {
         }
 
         int small = HudUx.height(SMALL);
-        int h = PAD_Y + small + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
+        int h = PAD_Y + headerHeight(c.status()) + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
         if (c.fraction() >= 0) {
             h += 12 + 3;
         }
@@ -127,6 +140,40 @@ public final class AiHudCard {
         }
     }
 
+    /** The room a status has when it takes the top row: all but the dot's. */
+    private static final int STATUS_ROOM = W - PAD_X * 2 - 16;
+
+    /** How high {@link #header} is with this status: one row, or two for one longer than the row. */
+    static int headerHeight(String status) {
+        return HudUx.height(SMALL) * rows(SMALL, status, STATUS_ROOM, 2).size();
+    }
+
+    /**
+     * The top row: the dot, "Jello AI" and the status at the right. A status too long to stand beside the name takes the
+     * row, and one longer than that a second row.
+     */
+    static void header(float y, int dot, String status, int ink) {
+        int small = HudUx.height(SMALL);
+        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, dot);
+        List<String> rows = rows(SMALL, status, STATUS_ROOM, 2);
+        if (rows.size() > 1) {
+            for (String row : rows) {
+                HudUx.textFit(SMALL, PAD_X + 16.0F, y, row, STATUS_ROOM, ink);
+                y += small;
+            }
+
+            return;
+        }
+
+        String name = t("ai.card.name", "Jello AI");
+        int w = HudUx.width(SMALL, status);
+        if (HudUx.width(SMALL, name) + 12 + w <= STATUS_ROOM) {
+            HudUx.text(SMALL, PAD_X + 16.0F, y, name, HudLook.alpha(0xFFFFFF, 0.75F));
+        }
+
+        HudUx.text(SMALL, W - PAD_X - w, y, status, ink);
+    }
+
     /** Draws the card at the origin; call inside {@link HudUx#frame}. */
     public static void draw(AiHudWords.Card card, AiStatus status, float alpha) {
         if (card.route()) {
@@ -144,10 +191,8 @@ public final class AiHudCard {
         backdrop(c, 0.0F, 0.0F, W, h);
 
         float y = PAD_Y;
-        HudUx.circle(PAD_X + 4.0F, y + small / 2.0F, 4.0F, color);
-        HudUx.text(SMALL, PAD_X + 16.0F, y, t("ai.card.name", "Jello AI"), HudLook.alpha(0xFFFFFF, 0.75F));
-        HudUx.text(SMALL, W - PAD_X - HudUx.width(SMALL, card.status()), y, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
-        y += small + 6;
+        header(y, color, card.status(), HudLook.alpha(0xFFFFFF, 0.75F));
+        y += headerHeight(card.status()) + 6;
         HudUx.textFit(TITLE, PAD_X, y, card.title(), (int) inner, 0xFFFFFFFF);
         y += HudUx.height(TITLE) + 2;
         for (String line : sub(card)) {
@@ -295,7 +340,7 @@ public final class AiHudCard {
             rx = fact(rx + 22.0F, ry, sup.usedSlots() + "/" + sup.totalSlots(), ink);
         }
 
-        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, s.farming() == null ? null : s.farming().crop());
+        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, AiFarmWords.seedCrop(s.farming()));
         if (seed != null) {
             HudUx.item(new net.minecraft.world.item.ItemStack(seed), rx, ry, 16.0F);
             rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.carried(seed)), ink);
