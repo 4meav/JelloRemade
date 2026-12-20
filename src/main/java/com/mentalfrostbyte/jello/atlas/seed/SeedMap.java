@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +63,7 @@ public final class SeedMap {
     private static final long LEGIT_AGAIN_MS = 1000;
     private static final SeedMap INSTANCE = new SeedMap();
 
-    private record World(String key, TerrainStore store, long seed, SeedVersion version) {
+    private record World(String key, TerrainStore store, long seed, SeedVersion version, boolean structures) {
     }
 
     /** A server to stand in for, with the version it says and the seed given for it (screenshot scenarios). */
@@ -126,6 +127,12 @@ public final class SeedMap {
     /** Whether this is the player's own world, whose seed the game knows. */
     public boolean ownWorld() {
         return this.pretend == null && SeedStore.isSingleplayer();
+    }
+
+    /** Whether structures can be worked out: for the version's placement, and not in an own world made without them. */
+    public boolean hasStructures() {
+        IntegratedServer server = this.ownWorld() ? Minecraft.getInstance().getSingleplayerServer() : null;
+        return this.version().structures() && (server == null || server.getWorldGenSettings().options().generateStructures());
     }
 
     /** Acts as if the world being played were a server (screenshot scenarios), or no longer with null. */
@@ -225,7 +232,7 @@ public final class SeedMap {
         TerrainStore store = atlas.store();
         OptionalLong seed = this.seed();
         SeedVersion version = seed.isEmpty() || store == null ? null : this.version();
-        World now = version == null ? null : new World(atlas.worldKey(), store, seed.getAsLong(), version);
+        World now = version == null ? null : new World(atlas.worldKey(), store, seed.getAsLong(), version, this.hasStructures());
         if (now == null || !now.equals(this.world)) {
             this.close();
             this.world = now;
@@ -264,7 +271,7 @@ public final class SeedMap {
         LandPredictor land = place.land;
         if (land != null && place.tiles == null && world != null) {
             place.tiles = new SeedTiles(land, world.store(), place.id, POOL);
-            if (world.version().structures()) {
+            if (world.structures()) {
                 place.structures = new SeedStructures(land.dimension(), POOL);
             }
         }

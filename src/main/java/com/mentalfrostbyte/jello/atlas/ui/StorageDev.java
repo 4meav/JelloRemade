@@ -27,6 +27,8 @@ import java.util.zip.DeflaterOutputStream;
  * Storage panel to show, and its pages and sheets. Development only.
  */
 final class StorageDev {
+    /** Where {@link ChunkData#write} puts the biomes: after heights, colours, depth, light and flags. */
+    private static final int BIOMES_AT = 256 * (2 + 3 + 1 + 1 + 1);
     private static volatile boolean busy;
     /** A marker write: null when none is queued, then false until the writer reaches it. */
     private static volatile @org.jspecify.annotations.Nullable Boolean flushed;
@@ -227,6 +229,12 @@ final class StorageDev {
                         java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
                         DataOutputStream data = new DataOutputStream(bytes);
                         c.write(data);
+                        data.flush();
+                        byte[] plain = bytes.toByteArray();
+                        // a store numbers the biomes as it meets them, so after reopening the same biome can have another number
+                        java.util.Arrays.fill(plain, BIOMES_AT, BIOMES_AT + c.biome.length * 2, (byte) 0);
+                        bytes.reset();
+                        data.write(plain);
                         for (short biome : c.biome) {
                             data.writeUTF(store.biomeName(biome));
                         }

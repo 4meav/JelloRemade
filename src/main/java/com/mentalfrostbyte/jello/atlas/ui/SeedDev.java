@@ -2,8 +2,14 @@ package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.jello.atlas.seed.SeedFit;
 import com.mentalfrostbyte.jello.atlas.seed.SeedMap;
+import com.mentalfrostbyte.jello.atlas.seed.SeedStructures;
 import com.mentalfrostbyte.jello.atlas.seed.SeedVersion;
+import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.apache.logging.log4j.LogManager;
 
 import java.util.Arrays;
@@ -41,8 +47,19 @@ final class SeedDev {
                 }
             }
             case "type" -> SeedView.of(screen).type(a[2]);
-            case "dimension" -> screen.showDimension(a[2].equals("nether") ? net.minecraft.world.level.Level.NETHER
-                    : a[2].equals("end") ? net.minecraft.world.level.Level.END : net.minecraft.world.level.Level.OVERWORLD);
+            // atlas seed dimension overworld|nether|end|<any other id>
+            case "dimension" -> screen.showDimension(switch (a[2]) {
+                case "nether" -> Level.NETHER;
+                case "end" -> Level.END;
+                case "overworld" -> Level.OVERWORLD;
+                default -> ResourceKey.create(Registries.DIMENSION, Identifier.parse(a[2]));
+            });
+            // atlas seed sites <radius> <label>: logs the structures worked out around the middle of the map
+            case "sites" -> {
+                SeedStructures structures = seed.structures(screen.dim);
+                double r = Double.parseDouble(a[2]);
+                log("sites {}: {}", a[3], structures == null ? null : structures.between(screen.camera.x - r, screen.camera.z - r, screen.camera.x + r, screen.camera.z + r));
+            }
             case "wait" -> {
                 // until everything in view is worked out (at most 90 s); logs how long it took
                 long now = System.nanoTime();
@@ -63,6 +80,12 @@ final class SeedDev {
                         seed.version(), fit.verdict(), fit.matched(), fit.checked(), bytes[0] >> 10, bytes[1] >> 10, heap());
             }
             case "gc" -> System.gc();
+            case "uncap" -> {
+                // as fast as it goes, also after a minute without input: the frame times then say what a frame costs
+                mc.options.framerateLimit().set(260);
+                mc.options.enableVsync().set(false);
+                mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+            }
             case "pan" -> {
                 // atlas seed pan <x0> <z0> <x1> <z1> <ms> <label>: glides over the map and logs the frame times
                 return pan(screen, a);

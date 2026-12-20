@@ -185,9 +185,8 @@ final class SeedView extends View {
         p.mid(seed.version().label(), left + inset(), y + 221, 13.5F, Style.ink(), Paint.Weight.LIGHT);
         p.icon("down", left + width - 24, y + 213, 14, hover ? Style.ink() : Style.ink3(), 2);
         this.screen.hits.add("seed-version", left, y + 205, width, FIELD_H).click(() -> this.page = Page.VERSIONS);
-        text(p, this.runs(), left, y + 249, 10.5F, Style.ink3(), width, 14);
+        float at = text(p, this.runs(), left, y + 249, 10.5F, Style.ink3(), width, 14) - 3;
 
-        float at = y + 260;
         SeedFit.Result fit = choices.land ? seed.fit(this.screen.dim) : null;
         float bottom = y + h - 55;
         switch (state) {
@@ -213,7 +212,7 @@ final class SeedView extends View {
             case NONE -> {
                 at = this.note(p, left, at, width, Look.INFO, JelloText.t("atlas.seed.none.title", "Not in this dimension"),
                         JelloText.t("atlas.seed.none.body", "Jello predicts the Overworld, the Nether and the End."), null, null) + 6;
-                this.switches(p, left, at, width, choices, seed.version());
+                this.switches(p, left, at, width, choices);
             }
             case NO_SEED, OFF, STARTING, SHOWN -> {
                 SeedFit.Verdict verdict = fit == null ? null : fit.verdict();
@@ -227,10 +226,10 @@ final class SeedView extends View {
                                     "{0} of the {1} chunks Jello checked match. The rest may be older land, or changed by players. Predicted land is shown, but some of it could be wrong.",
                                     fit.matched(), fit.checked()), JelloText.t("atlas.seed.changeVersion", "Change version"), this::showVersions) + 6;
                 } else {
-                    p.rect(left, y + 269, width, 1, Style.divider());
-                    at = y + 276;
+                    p.rect(left, at + 9, width, 1, Style.divider());
+                    at += 16;
                 }
-                at = this.switches(p, left, at, width, choices, seed.version()) + 10;
+                at = this.switches(p, left, at, width, choices) + 10;
                 if (state == SeedMap.State.SHOWN && verdict == SeedFit.Verdict.FITS) {
                     at = this.note(p, left, at, width, Look.SUCCESS, JelloText.t("atlas.seed.fits.title", "Fits your map"),
                             JelloText.t("atlas.seed.fits.body", "The seed matches {0} of the {1} chunks Jello checked.", fit.matched(), fit.checked()), null, null) + 10;
@@ -262,7 +261,7 @@ final class SeedView extends View {
     }
 
     /** The two switches; returns the bottom. */
-    private float switches(Paint p, float left, float top, float width, AtlasSettings.Predicted choices, SeedVersion version) {
+    private float switches(Paint p, float left, float top, float width, AtlasSettings.Predicted choices) {
         float at = top;
         this.toggle(p, "seed-land", left, at, width, JelloText.t("atlas.seed.land", "Predicted land"),
                 JelloText.t("atlas.seed.landSub", "Land, water and height. No trees or buildings."), choices.land, () -> {
@@ -270,7 +269,7 @@ final class SeedView extends View {
                     this.screen.atlas.saveSettings();
                 });
         at += ROW;
-        if (version.structures()) {
+        if (SeedMap.get().hasStructures()) {
             p.push();
             p.alpha(choices.land ? 1 : 0.45F); // they are drawn on predicted land
             this.toggle(p, "seed-structures", left, at, width, JelloText.t("atlas.seed.structures", "Predicted structures"),

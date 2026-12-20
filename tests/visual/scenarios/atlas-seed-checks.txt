@@ -1,6 +1,6 @@
-# Checks of the Atlas's seed map (lane b5-mapstore), read from client.log: frame rate and memory while land is worked out,
-# against the same glide without it; the seed changed while squares are worked out; another world joined; and the saved map,
-# its files and the poster the same with predicted land on as without ("storage checksum", atlas-poster-off/-on).
+# Checks of the Atlas's seed map (lane b5-mapstore), read from client.log: the saved map, its files and the poster the same
+# with predicted land on as without ("storage checksum", seed-poster-off/-on); memory; the seed changed while squares are
+# worked out; another world joined. Frame times are in atlas-seed-speed.txt.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/atlas-seed-checks.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
@@ -33,9 +33,6 @@ atlas board home
 atlas zoom 1
 run 800
 atlas seed gc
-atlas seed pan 0 0 6000 0 8000 off-zoom1
-atlas zoom 0.3
-atlas seed pan 0 0 12000 0 8000 off-zoom0.3
 # on
 atlas center 6 -8
 atlas zoom 1
@@ -62,10 +59,6 @@ atlas zoom 0.3
 atlas seed pan 0 0 12000 0 8000 on-zoom0.3
 atlas seed wait after-pan0.3
 atlas zoom 0.2
-atlas seed pan 0 0 40000 0 12000 on-zoom0.2
-atlas center 0 0
-atlas zoom-sweep 4 0.2 6000 on-sweep-out
-atlas zoom-sweep 0.2 4 6000 on-sweep-in
 atlas seed gc
 atlas seed stats after-pans
 # the poster and the saved map are as they were
@@ -113,6 +106,7 @@ atlas close
 atlas seed server off
 # another world, left while squares are worked out
 quit-world
+atlas storage hold-sampling off
 world seed-other normal seed=777 creative
 atlas hold-snapshots
 sleep-real 8000

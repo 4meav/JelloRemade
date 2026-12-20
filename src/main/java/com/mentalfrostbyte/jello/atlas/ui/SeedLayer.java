@@ -255,15 +255,17 @@ final class SeedLayer {
                 hovered = pin;
             }
         }
+        int own = this.controlAreas().size() - 1;
         for (Pin pin : pins) {
+            own++; // this pin's box in taken
             if (pin.x() < this.x || pin.x() > this.x + this.w || pin.y() < this.y || pin.y() > this.y + this.h) {
                 continue;
             }
             float width = p.textWidth(pin.site().kind().label(), 12, Paint.Weight.MEDIUM) + restW + 18;
             float left = pin.x() + r + 5.5F;
-            if (!this.free(taken, left, width, pin)) {
+            if (!this.free(taken, left, width, pin.y(), own)) {
                 left = pin.x() - r - 5.5F - width;
-                if (!this.free(taken, left, width, pin)) {
+                if (!this.free(taken, left, width, pin.y(), own)) {
                     continue; // its name shows when it is pointed at
                 }
             }
@@ -309,15 +311,15 @@ final class SeedLayer {
                 new float[] {right - 220, bottom - 44, right, bottom});
     }
 
-    /** Whether a label beside {@code own} is on the map and lies over no other pin, label or button. */
-    private boolean free(List<float[]> taken, float left, float width, Pin own) {
-        float top = own.y() - 11;
+    /** Whether a label at {@code cy} is on the map and lies over none of {@code taken} but its own pin. */
+    private boolean free(List<float[]> taken, float left, float width, float cy, int own) {
+        float top = cy - 11;
         if (left < this.x + 4 || left + width > this.x + this.w - 4 || top < this.y + 2 || top + 22 > this.y + this.h - 2) {
             return false;
         }
-        for (float[] box : taken) {
-            boolean self = box[0] < own.x() && own.x() < box[2] && box[1] < own.y() && own.y() < box[3];
-            if (!self && left < box[2] && box[0] < left + width && top < box[3] && box[1] < top + 22) {
+        for (int i = 0; i < taken.size(); i++) {
+            float[] box = taken.get(i);
+            if (i != own && left < box[2] && box[0] < left + width && top < box[3] && box[1] < top + 22) {
                 return false;
             }
         }
