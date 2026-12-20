@@ -9539,7 +9539,7 @@
   "settings.music.computerSound": "Som do computador",
   "settings.music.computerSound.barsOff": "As barras estão desligadas: ligue no painel de música da Click GUI",
   "settings.music.computerSound.detail": "As barras seguem o que este computador toca, não o Minecraft. Nada é salvo",
-  "settings.music.computerSound.whole": "Neste Windows as barras seguem todo o som, inclusive o do Minecraft. Nada é salvo",
+  "settings.music.computerSound.whole": "Neste Windows elas seguem todo o som, até o do Minecraft. Nada é salvo",
   "settings.music.computerSound.windowsOnly": "Só no Windows por enquanto",
   "settings.music.connected": "Conectado",
   "settings.music.detail": "De onde o player de música do Jello tira as músicas e o que ele mostra.",
