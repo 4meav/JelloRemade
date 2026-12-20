@@ -1,0 +1,30 @@
+# Look Info and the status pill hide while the player list (Tab) shows, as the compass does (user, 2026-12-19). The list
+# objective makes the list show in singleplayer. Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /setblock 0 81 3 minecraft:obsidian
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode survival
+cmd /scoreboard objectives add look dummy
+cmd /scoreboard objectives setdisplay list look
+frames 20
+enable Compass
+enable Look Info
+gamehold attack on
+run 3000
+pill Village|Saved
+run 600
+frames 2
+capture look-info
+gamehold playerlist on
+run 300
+frames 2
+capture look-info-tab
+gamehold playerlist off
+run 300
+frames 2
+capture look-info-back
+quit

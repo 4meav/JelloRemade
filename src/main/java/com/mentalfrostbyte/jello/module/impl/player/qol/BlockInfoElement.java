@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -10,7 +11,10 @@ import net.minecraft.world.item.Items;
 
 import java.util.List;
 
-/** {@link BlockInfo}'s panel: icon, name and detail lines on a teal Jello tile. Hidden while nothing is targeted. */
+/**
+ * {@link BlockInfo}'s panel: icon, name and detail lines on a teal Jello tile. Hidden while nothing is targeted and while
+ * the player list (Tab) shows.
+ */
 public final class BlockInfoElement implements SigmaHudElement {
     public static final String ID = "sigma.blockinfo";
     private static final int PAD = 8;
@@ -57,7 +61,7 @@ public final class BlockInfoElement implements SigmaHudElement {
     @Override
     public void render(float partialTicks) {
         BlockInfo.Info info = this.module.describe();
-        if (info != null) {
+        if (info != null && !HudState.isPlayerListShown()) {
             draw(info);
         }
     }
