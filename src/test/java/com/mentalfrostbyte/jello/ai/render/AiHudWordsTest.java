@@ -205,6 +205,29 @@ class AiHudWordsTest {
         assertEquals(new AiHudWords.FarmRow("minecraft:carrot", "62", "/ 170 ripe", "carrots", "2:08"), AiHudWords.farmRow(s, NOW));
     }
 
+    /** Where the rules ban bots, Jello Legit marks the crops and the player does the work (board f07). */
+    @Test
+    void aGuidedFarmSaysWhoHarvests() {
+        Permission ban = new Permission(Permission.Value.GUIDE_ONLY, "hypixel.net", null);
+        AiStatus cut = farm(AiStatus.Phase.GUIDING, 8010, farming(AiStatus.Farming.Stage.HARVESTING, 3, 0, 18, 3, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        AiHudWords.Card card = AiHudWords.card(cut, RouteView.NONE, true, ban, NOW);
+        assertEquals("Guide", card.status());
+        assertEquals("Farm all crops", card.title());
+        assertEquals("You harvest · Jello AI marks the ripe crops", card.sub());
+        assertEquals(3 / 18.0F, card.fraction(), 1.0E-4);
+        assertTrue(card.farmBlock());
+        assertEquals("Jello Legit · this server bans bots", card.footnote());
+
+        AiStatus plant = farm(AiStatus.Phase.GUIDING, 8011, farming(AiStatus.Farming.Stage.REPLANTING, 18, 12, 18, 6, JobSpec.Crop.CARROTS, null, -1),
+                null, false);
+        assertEquals("You plant · mint marks show where", AiHudWords.card(plant, RouteView.NONE, true, ban, NOW).sub());
+        assertEquals(12 / 18.0F, AiHudWords.card(plant, RouteView.NONE, true, ban, NOW).fraction(), 1.0E-4);
+
+        AiStatus wait = farm(AiStatus.Phase.GUIDING, 8012, farming(AiStatus.Farming.Stage.WAITING, 18, 18, 0, 0, null, null, -1), null, true);
+        assertEquals("Nothing ripe yet · round 1 done · keeps farming", AiHudWords.card(wait, RouteView.NONE, true, ban, NOW).sub());
+    }
+
     @Test
     void replantingStoringAndWaiting() {
         AiStatus plant = farm(AiStatus.Phase.RUNNING, 8002, farming(AiStatus.Farming.Stage.REPLANTING, 80, 18, 170, 6, JobSpec.Crop.CARROTS, null, -1),

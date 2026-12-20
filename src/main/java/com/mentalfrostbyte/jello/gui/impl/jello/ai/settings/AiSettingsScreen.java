@@ -1239,13 +1239,9 @@ public final class AiSettingsScreen extends AiScreen {
         float w = 560.0F;
         AiKit.sect(ui, "Jello Legit", x, y);
         Permission.Value here = legitFarm(online, host);
-        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace.");
-        if (here == Permission.Value.GUIDE_ONLY) {
-            body += " " + AiWords.t("ai.srv.legit_farm_guide",
-                    "Where the rules ban auto farming, or you answer Guide only, it marks the ripe crops and the row to take, and you harvest.");
-        } else if (here == Permission.Value.OFF) {
-            body += " " + AiWords.t("ai.srv.legit_farm_off", "Where the rules ban auto farming, or you answer Guide only, it stays off.");
-        }
+        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace.") + " "
+                + AiWords.t("ai.srv.legit_farm_guide",
+                "Where the rules ban auto farming, or you answer Guide only, it marks the ripe crops and the row to take, and you harvest.");
 
         float bh = AiKit.paraHeight(ui, body, w - 44.0F, 14.0F, 20.0F, 4, AiLook.ui());
         AiKit.tile(ui, x, y + 26.0F, w, 62.0F + bh + (inWorld ? 38.0F : 0.0F));
@@ -1308,8 +1304,7 @@ public final class AiSettingsScreen extends AiScreen {
             chip = AiWords.t("ai.srv.banned", "Banned");
             kind = Chip.BAD;
             words = activity == Permission.Activity.WALK ? AiWords.t("ai.srv.banned_walk", "Jello Legit: guide only · Jello mode: warns")
-                    : activity == Permission.Activity.FARM && legitFarm(true, host) == Permission.Value.GUIDE_ONLY
-                    ? AiWords.t("ai.srv.banned_farm", "Jello Legit: shows ripe crops, you harvest · Jello mode: warns")
+                    : activity == Permission.Activity.FARM ? AiWords.t("ai.srv.banned_farm", "Jello Legit: shows ripe crops, you harvest · Jello mode: warns")
                     : AiWords.t("ai.srv.banned_mine", "Jello Legit: off · Jello mode: warns");
             if (host != null && s.rulesAcknowledged().containsKey(host)) {
                 words += AiWords.t("ai.srv.read", " · you read the rules");

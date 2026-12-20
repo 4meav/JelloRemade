@@ -68,8 +68,8 @@ public final class AiHudBars {
         private static @Nullable BlockPos target() {
             JelloAi ai = JelloAi.get();
             AiStatus s = ai.status();
-            if (s.phase() != AiStatus.Phase.GUIDING) {
-                return null;
+            if (s.phase() != AiStatus.Phase.GUIDING || s.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm) {
+                return null; // a guided farm is all marks: there is no place to walk to
             }
 
             RouteView route = ai.route();

@@ -53,8 +53,9 @@ public final class AiHudCard {
 
         JelloAi ai = JelloAi.get();
         boolean legit = ai.legit();
-        return AiHudWords.card(ai.status(), ai.route(), legit, legit ? ai.permission(Permission.Activity.WALK) : Permission.ALLOWED,
-                System.currentTimeMillis());
+        AiStatus status = ai.status();
+        Permission.Activity does = status.job() instanceof com.mentalfrostbyte.jello.ai.api.JobSpec.Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
+        return AiHudWords.card(status, ai.route(), legit, legit ? ai.permission(does) : Permission.ALLOWED, System.currentTimeMillis());
     }
 
     /** Fades the "Nothing running" card out over its last half second. */

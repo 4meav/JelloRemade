@@ -500,10 +500,9 @@ public final class AiDevHarness {
             }
             case "farm-preview" -> f.preview(JobSpec.Farm.around(f.origin, 20, List.of(), true, null, false, false, "all crops"));
             case "farm", "farm-replant", "farm-store", "farm-round", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
-            case "guide", "guide-farm" -> { // guide-farm: as if the engine could guide a farm too (board f07)
+            case "guide" -> {
                 f.legit = true;
-                f.farm = new Permission(state.equals("guide") ? Permission.Value.OFF : Permission.Value.GUIDE_ONLY, "Hypixel",
-                        "Bots are not allowed");
+                f.farm = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.walk = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.mine = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
             }

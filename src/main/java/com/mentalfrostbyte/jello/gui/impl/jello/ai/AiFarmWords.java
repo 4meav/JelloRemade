@@ -224,10 +224,10 @@ public final class AiFarmWords {
         return status.jobId() == followed && held != null && takesTurns(f.stage()) && takesTurns(held) ? held : f.stage();
     }
 
-    /** Keep farming's wait for regrowth: the engine's phase is PLANNING then, as it has nothing to do yet. */
+    /** Keep farming's wait for regrowth: the engine's phase is PLANNING then, as it has nothing to do yet, or GUIDING. */
     public static boolean waiting(AiStatus status) {
         return status.farming() != null && status.farming().stage() == AiStatus.Farming.Stage.WAITING
-                && (status.phase() == AiStatus.Phase.PLANNING || status.phase() == AiStatus.Phase.RUNNING);
+                && (status.phase() == AiStatus.Phase.PLANNING || status.phase() == AiStatus.Phase.RUNNING || status.phase() == AiStatus.Phase.GUIDING);
     }
 
     /** How much of the wait for the next crop is over, 0 to 1, or -1 when that isn't known. */

@@ -117,7 +117,8 @@ public final class AiHudWords {
         boolean mining = AiWords.isMining(job) && s.mining() != null;
         boolean block = mining && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED);
         boolean farmBlock = job instanceof JobSpec.Farm && s.farming() != null
-                && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED || AiFarmWords.waiting(s));
+                && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED || s.phase() == AiStatus.Phase.GUIDING
+                || AiFarmWords.waiting(s));
         String footnote = null;
         if (s.againstRules()) {
             footnote = t("ai.card.against", "Against this server’s rules");
@@ -222,9 +223,10 @@ public final class AiHudWords {
             return t("ai.farming.fetching", "Fetching seeds from {0}", AiFarmWords.shortChest(f.chest()));
         }
 
+        boolean guide = s.phase() == AiStatus.Phase.GUIDING; // the player does the work (board f07)
         return switch (stage) {
-            case HARVESTING -> where;
-            case REPLANTING -> t("ai.farming.planting", "Planting what it cut · mint marks show where");
+            case HARVESTING -> guide ? t("ai.farming.guide_cut", "You harvest · Jello AI marks the ripe crops") : where;
+            case REPLANTING -> guide ? t("ai.farming.guide_plant", "You plant · mint marks show where") : t("ai.farming.planting", "Planting what it cut · mint marks show where");
             case STORING -> {
                 AiStatus.Supplies sup = s.supplies();
                 boolean full = sup != null && sup.usedSlots() >= sup.totalSlots() - 1;
@@ -294,7 +296,7 @@ public final class AiHudWords {
                 case PLANNING -> {
                     return AiFarmWords.waiting(s) ? farmSub(s, farm) : t("ai.farming.looking", "Looking over the farm");
                 }
-                case RUNNING, PAUSED -> {
+                case RUNNING, PAUSED, GUIDING -> {
                     return farmSub(s, farm);
                 }
                 default -> {
@@ -384,7 +386,8 @@ public final class AiHudWords {
                 return -1.0F;
             }
 
-            if (AiFarmWords.stage(s) == AiStatus.Farming.Stage.REPLANTING && s.phase() == AiStatus.Phase.RUNNING && f.chest() == null) {
+            if (AiFarmWords.stage(s) == AiStatus.Farming.Stage.REPLANTING && f.chest() == null
+                    && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.GUIDING)) {
                 int all = f.replanted() + f.replantsLeft();
                 return all == 0 ? 0.0F : clamp(f.replanted() / (float) all);
             }

@@ -25,13 +25,14 @@ sleep-real 3000
 atlas center 120 -28
 atlas zoom 4
 frames 20
-mouse cx+130 cy-20
+# beside the Storage pin: a right-click on a pin opens the menu of that waypoint
+mouse cx+205 cy-2
 frames 4
 ui6 click right
 frames 30
 capture farm_menu_j6
 # the menu's sixth row
-mouse cx+223 cy+232
+mouse cx+298 cy+250
 frames 10
 capture farm_menu_hover_j6
 ui6 click
@@ -43,13 +44,16 @@ frames 20
 capture farm_esc_j6
 ui6 style 5
 frames 10
-mouse cx+130 cy-20
+atlas center 120 -28
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
 frames 4
 ui6 click right
 frames 30
 capture farm_menu_j5
 # the fifth row, for the panel beside it
-mouse cx+223 cy+196
+mouse cx+298 cy+214
 frames 10
 ui6 click
 frames 30
@@ -59,13 +63,21 @@ ui6 style 6
 frames 10
 # where the server's rules ask first, starting asks, as it does for mining
 ai fake ask
-mouse cx+130 cy-20
+atlas center 120 -28
+atlas zoom 4
+frames 20
+mouse cx+205 cy-2
 frames 4
 ui6 click right
 frames 30
-mouse cx+223 cy+232
+mouse cx+298 cy+250
 frames 10
 ui6 click
 frames 40
 capture farm_panel_ask
+mouse cx-563 cy+241
+frames 10
+ui6 click
+frames 40
+capture farm_start_ask
 quit
