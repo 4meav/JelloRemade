@@ -25,7 +25,9 @@ public enum MoveKind {
     /** Jump and place a block underneath. */
     TOWER,
     /** Break the block underneath and drop into it (Jello mode with "Dig straight down"). */
-    DIG_DOWN;
+    DIG_DOWN,
+    /** By boat over open water; a run of these starts with getting in and ends with getting out ({@link Boats}). */
+    BOAT;
 
     private static final MoveKind[] VALUES = values();
 

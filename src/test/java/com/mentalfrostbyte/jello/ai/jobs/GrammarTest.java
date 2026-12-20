@@ -338,6 +338,10 @@ class GrammarTest {
         assertEquals(5, b.maxDrop());
         assertEquals(Boolean.FALSE, b.serverAnswers().get("play.example.net"));
         assertEquals(a.mineRules(), b.mineRules());
+        assertEquals(true, b.useBoats(), "on by default");
+        a.setUseBoats(false);
+        AiSettingsFile.read(b, AiSettingsFile.write(a));
+        assertEquals(false, b.useBoats());
 
         // Bad values keep their defaults; the rest still loads.
         JsonObject bad = AiSettingsFile.write(b);

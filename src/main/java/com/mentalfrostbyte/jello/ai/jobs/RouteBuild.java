@@ -48,6 +48,7 @@ final class RouteBuild {
             case FALL -> RouteDetail.Move.FALL;
             case CLIMB_UP, CLIMB_DOWN -> RouteDetail.Move.CLIMB;
             case SWIM_UP, SWIM_DOWN -> RouteDetail.Move.SWIM;
+            case BOAT -> RouteDetail.Move.BOAT;
             default -> Nav.has(toEntry, Nav.F_WATER) ? RouteDetail.Move.SWIM : RouteDetail.Move.WALK;
         };
     }

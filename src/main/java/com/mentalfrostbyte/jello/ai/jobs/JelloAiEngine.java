@@ -30,6 +30,7 @@ import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.farm.FarmScan;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
+import com.mentalfrostbyte.jello.ai.plan.Boats;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
@@ -364,7 +365,8 @@ public final class JelloAiEngine implements JelloAi {
             this.stopAfter &= this.flee != null;
             return;
         }
-        if (!onlyCancel && job.canPause() && this.tickMobs(player, job)) {
+        // In a boat the mobs fall behind by themselves.
+        if (!onlyCancel && job.canPause() && !player.isPassenger() && this.tickMobs(player, job)) {
             return;
         }
         Job.Tick tick = job.tick();
@@ -686,10 +688,10 @@ public final class JelloAiEngine implements JelloAi {
         return this.job != null && this.settings.goAroundMobs() ? this.senses.mobs().field() : MobField.NONE;
     }
 
-    /** The player stands or swims: a plan made now starts where they are. */
+    /** The player stands, swims or sits in a boat: a plan made now starts where they are. */
     boolean steady() {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && (player.onGround() || player.isInWater());
+        return player != null && (player.onGround() || player.isInWater() || Executor.inBoat(player));
     }
 
     private @Nullable Creeper nearestCreeper(LocalPlayer player) {
@@ -1919,6 +1921,19 @@ public final class JelloAiEngine implements JelloAi {
                 400_000, 1500, defaults.minPartial(), null, null);
     }
 
+    /** The boat plans may count on: the one the player steers, or one they carry (Jello Legit: in the hotbar). */
+    Boats.Use boat() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !this.settings.useBoats()) {
+            return Boats.Use.NO;
+        }
+        if (player.isPassenger()) {
+            return Executor.inBoat(player) ? Boats.Use.RIDING : Boats.Use.NO;
+        }
+        return this.executor.hasBoat() || ToolPicker.boat(player.getInventory(), this.legit()) >= 0 ? Boats.Use.CARRIED
+                : Boats.Use.NO;
+    }
+
     /** Fed enough to sprint (and so to sprint-swim): what the planner prices moves for. */
     private static boolean canSprint(@Nullable LocalPlayer player) {
         return player == null || player.getFoodData().getFoodLevel() > 6 || player.getAbilities().mayfly;
@@ -1948,7 +1963,7 @@ public final class JelloAiEngine implements JelloAi {
     }
 
     /** A short note for the status line ("Recalculating"). */
-    void message(String text) {
+    void message(@Nullable String text) {
         this.message = text;
         this.messageUntil = this.ticks + MESSAGE_TICKS;
     }

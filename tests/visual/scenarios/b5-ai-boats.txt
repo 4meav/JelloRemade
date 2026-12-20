@@ -1,0 +1,111 @@
+# Crossing a lake by boat (b5-ai-engine, CR-B5-AI-BOATS). The lake is 91 blocks long, 29 wide and two deep, with a
+# wall along both sides, so nothing walks around it.
+# Read "boat:" (two a second): where the player is, whether they sit in the boat, boats carried and lying around, the message.
+#  1 Jello mode, the boat deep in the inventory: in at the bank, across, out, the boat carried again (carried=1 around=0).
+#  2 boats off: the same way swimming, to compare the times ("took" in status).
+#  3 Jello Legit with the boat in the hotbar, back the other way; a wall with a wide gap in the middle of the lake.
+#  3b paused halfway, then Resume: rows on from there, the boat carried again at the end.
+#  4 the boat breaks halfway: "The boat didn't work", swims on and arrives.
+#  5 a lake 20 long: swims, the boat stays in the inventory.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-boats.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 4 150 15
+cmd /tp @s 55 160 15
+sleep-real 8000
+cmd /fill 0 150 0 115 156 30 air
+cmd /fill 0 147 0 115 149 30 stone
+cmd /fill 10 148 1 100 149 29 water
+cmd /fill 10 150 0 100 153 0 stone
+cmd /fill 10 150 30 100 153 30 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s inventory.4 with oak_boat
+cmd /item replace entity @s hotbar.0 with iron_sword
+log step 1 Jello mode
+cmd /tp @s 4 150 15 -90 10
+sleep-real 4000
+ai engine walk 106 150 15
+ai engine boat 90
+sleep-real 9000
+frames 2
+capture boats_01_rowing
+sleep-job 31000
+ai engine status
+log step 2 swimming
+ai engine exec stop
+ai engine set boats off
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-job 60000
+ai engine status
+log step 3 Jello Legit, a wall with a gap
+ai engine exec stop
+ai engine set boats on
+cmd /fill 50 148 1 50 152 29 stone
+cmd /fill 50 148 18 50 149 22 water
+cmd /fill 50 150 18 50 152 22 air
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 106 150 15 90 10
+mode legit
+open none
+sleep-real 3000
+ai engine walk 4 150 15
+ai engine boat 100
+sleep-real 12000
+frames 2
+capture boats_03_legit
+sleep-job 45000
+ai engine status
+log step 3b paused halfway
+ai engine exec stop
+cmd /tp @s 106 150 15 90 10
+sleep-real 3000
+ai engine walk 4 150 15
+ai engine boat 100
+sleep-real 8000
+ai engine exec pause
+sleep-real 3000
+ai engine exec resume
+sleep-job 45000
+ai engine status
+log step 4 the boat breaks
+ai engine exec stop
+mode jello
+open none
+cmd /fill 50 150 1 50 152 29 air
+cmd /fill 50 148 1 50 149 29 water
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+ai engine boat 80
+sleep-real 9000
+cmd /kill @e[type=oak_boat]
+sleep-job 45000
+ai engine status
+log step 5 a short lake
+ai engine exec stop
+cmd /fill 31 148 1 100 149 29 stone
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 15 -90 10
+sleep-real 3000
+ai engine walk 40 150 15
+ai engine boat 24
+sleep-job 20000
+ai engine status
+log step end
+quit

@@ -22,13 +22,7 @@ public final class InputDriver {
 
     /** Turns to (yaw, pitch) and presses the keys for {@code intent}. */
     public void drive(LocalPlayer player, Intent intent, float yaw, float pitch) {
-        Options o = Minecraft.getInstance().options;
-        if (!this.driving) {
-            this.driving = true;
-            this.shiftBefore = o.keyShift.isDown();
-            this.sprintBefore = o.keySprint.isDown();
-            this.useBefore = o.keyUse.isDown();
-        }
+        Options o = this.take();
         moves = true;
         player.setYRot(yaw);
         player.setXRot(pitch);
@@ -52,8 +46,23 @@ public final class InputDriver {
         set(o.keySprint, intent.sprint && forward && !back, o.toggleSprint());
     }
 
-    /** Holds or lets go of the use key (eating). */
-    public void use(boolean down) {
+    /** In a boat: the keys turn and drive the boat, wherever the player looks. */
+    public void row(LocalPlayer player, float yaw, float pitch, boolean forward, boolean left, boolean right) {
+        Options o = this.take();
+        moves = true;
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        o.keyUp.setDown(forward);
+        o.keyDown.setDown(false);
+        o.keyLeft.setDown(left);
+        o.keyRight.setDown(right);
+        o.keyJump.setDown(false);
+        set(o.keyShift, false, o.toggleCrouch());
+        set(o.keySprint, false, o.toggleSprint());
+    }
+
+    /** The keys are Jello AI's from here on; remembers what the toggles were. */
+    private Options take() {
         Options o = Minecraft.getInstance().options;
         if (!this.driving) {
             this.driving = true;
@@ -61,6 +70,12 @@ public final class InputDriver {
             this.sprintBefore = o.keySprint.isDown();
             this.useBefore = o.keyUse.isDown();
         }
+        return o;
+    }
+
+    /** Holds or lets go of the use key (eating). */
+    public void use(boolean down) {
+        Options o = this.take();
         set(o.keyUse, down, o.toggleUse());
     }
 
