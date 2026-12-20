@@ -51,7 +51,9 @@ frames 10
 capture queue_02_hub
 open none
 ai engine choose next_job
-sleep-real 1000
+sleep-real 700
+frames 2
+capture queue_05_next
 sleep-job 60000
 ai engine status
 log step 2 try again
