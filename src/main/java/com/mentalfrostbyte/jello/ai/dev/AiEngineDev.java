@@ -116,6 +116,14 @@ public final class AiEngineDev {
                     JelloAi.get().settings().setGoAroundMobs(on);
                 }
             }
+            // banned on|off: this world counts as a server whose rules ban bots.
+            case "banned" -> {
+                ((com.mentalfrostbyte.jello.ai.jobs.JelloAiEngine) JelloAi.get()).devBanned(rest.trim().equals("on"));
+                LOGGER.info("banned {}: walk {} mine {} farm {}", rest.trim(), JelloAi.get().permission(com.mentalfrostbyte.jello.ai.api.Permission.Activity.WALK).value(),
+                        JelloAi.get().permission(com.mentalfrostbyte.jello.ai.api.Permission.Activity.MINE).value(),
+                        JelloAi.get().permission(com.mentalfrostbyte.jello.ai.api.Permission.Activity.FARM).value());
+            }
+            case "guide" -> guide(mc);
             // mobs n: the mobs around the player, now and n times half a second apart. boat n: the same for a crossing, until the job ends.
             case "mobs", "boat" -> {
                 Runnable look = a[0].equals("boat") ? () -> boat(mc) : () -> mobs(mc);
@@ -198,6 +206,21 @@ public final class AiEngineDev {
     /** A number, or "~" / "~n" from the player's own coordinate. */
     private static int coord(String s, int base) {
         return s.startsWith("~") ? base + (s.length() > 1 ? Integer.parseInt(s.substring(1)) : 0) : Integer.parseInt(s);
+    }
+
+    /** A guided farm: its counts and marks, and whether anything touched the player's keys, view, hands or place. */
+    private static void guide(Minecraft mc) {
+        AiStatus s = JelloAi.get().status();
+        var route = JelloAi.get().route();
+        var f = s.farming();
+        List<String> keys = java.util.Arrays.stream(mc.options.keyMappings).filter(net.minecraft.client.KeyMapping::isDown)
+                .map(net.minecraft.client.KeyMapping::getName).toList();
+        LOGGER.info("guide: {} farm={} row={} toBreak={} toPlace={}", s.phase(), f == null ? null : f.stage() + " cut " + f.harvested()
+                        + " planted " + f.replanted() + " of " + f.ripeFound() + " round " + f.round() + " " + f.crop(),
+                route.path().isEmpty() ? "none" : route.path().getFirst().toShortString() + " to " + route.path().getLast().toShortString(),
+                route.toBreak().size(), route.toPlace().stream().map(BlockPos::toShortString).toList());
+        LOGGER.info("guide player: {} yaw={} pitch={} slot={} swinging={} keys={}", mc.player.position(), mc.player.getYRot(),
+                mc.player.getXRot(), mc.player.getInventory().getSelectedSlot(), mc.player.isSwinging(), keys);
     }
 
     /** The mobs within 24 blocks, how far and how hurt they are, and the player's own health. */

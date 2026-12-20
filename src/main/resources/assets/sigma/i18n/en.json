@@ -420,6 +420,7 @@
   "ai.cmd.goto.noPlace": "No place called {0}",
   "ai.cmd.goto.what": "Go where? A place, “x z”, “x y z” or “here”",
   "ai.cmd.guiding": "{0}: this server's rules ban bots, so follow the line.",
+  "ai.cmd.guiding_farm": "{0}: this server's rules ban bots, so Jello AI marks the ripe crops and you harvest.",
   "ai.cmd.help.area": "two corners, or “sel” for the Atlas box",
   "ai.cmd.help.branch": "a main tunnel with side branches every 3 blocks. Add then goto Home to queue the trip back.",
   "ai.cmd.help.engine": "auto · jello · baritone",

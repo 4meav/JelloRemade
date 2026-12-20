@@ -405,6 +405,7 @@ public final class McNavWorld {
                     this.deferred.add(pos);
                     continue;
                 }
+                this.raiseSky(level, x, z);
                 if (!grid.hasSection(key)) {
                     continue; // not cached: copied whole when its column is
                 }
@@ -438,6 +439,16 @@ public final class McNavWorld {
         Long pos;
         while ((pos = this.dirtyIn.poll()) != null) {
             work.add((long) pos);
+        }
+    }
+
+    /** A block changed: the sky floor follows, so what is built over (a roof) no longer counts as seen from above. */
+    private void raiseSky(ClientLevel level, int x, int z) {
+        short[] floor = this.seen.sky(x >> 4, z >> 4);
+        LevelChunk chunk = floor == null ? null : level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
+        if (chunk != null) {
+            int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
+            floor[(z & 15) << 4 | x & 15] = y < level.getMinY() ? Short.MIN_VALUE : (short) y;
         }
     }
 

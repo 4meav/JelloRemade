@@ -1,0 +1,99 @@
+# Jello Legit works on while the player has a screen up (b5-ai-engine, CR-B5-AI-SCREENS; b5-ai-screens.txt is Jello mode).
+#  1 behind the map: walks 60 blocks.
+#  2 behind the map with no food left: eats bread from the hotbar until it is no longer hungry (two), then walks on.
+#  3 behind the game menu, keep farming with a chosen chest: round 1 ends with 7 wheat in the chest, the row grows again,
+#    round 2 ends with 14. The chest never shows.
+#  4 the same two rounds in Jello mode with no screen up: 21, then 28.
+# Each status line says paused=false and names the screen: it stays the player's. Bread and the chest's content are counted.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-screens-legit.txt 1920 1080 2 <out>
+mode legit
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule spawn_mobs false
+cmd /difficulty normal
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 19 150 0 90 156 6 air
+cmd /fill 19 149 0 90 149 6 stone
+cmd /fill 2 149 2 8 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 8 149 5 water
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+cmd /setblock 6 150 9 chest[facing=north]
+sleep-real 2000
+cmd /tp @s 17 150 3 -90 10
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:wheat_seeds 16
+cmd /item replace entity @s hotbar.1 with minecraft:bread 16
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 2000
+log step 1 walk behind the map
+ai engine walk 80 150 3
+open maps
+sleep-real 3000
+ai engine status
+frames 2
+capture legit_screens_01_map
+sleep-job 30000
+ai engine status
+open none
+log step 2 eat behind the map
+cmd /effect give @s minecraft:hunger 7 255 true
+sleep-real 7500
+ai engine status
+ai engine blocks 70 150 2 80 151 4
+ai engine walk 20 150 3
+open maps
+sleep-real 3000
+ai engine status
+sleep-job 40000
+ai engine status
+ai engine blocks 70 150 2 80 151 4
+open none
+log step 3 two rounds behind the game menu
+cmd /effect give @s minecraft:saturation 1 20 true
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:wheat_seeds 1
+cmd /tp @s 6 150 12 180 30
+sleep-real 1500
+ai engine farm 0 149 0 10 153 18 6 150 9
+pause
+sleep-job 60000 1
+ai engine status
+frames 2
+capture legit_screens_02_menu
+ai engine blocks 0 149 0 10 153 18
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+sleep-job 60000 2
+ai engine status
+ai engine blocks 0 149 0 10 153 18
+ai engine exec stop
+open none
+log step 4 two rounds in Jello mode
+mode jello
+open none
+sleep-real 1000
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:wheat_seeds 1
+cmd /tp @s 6 150 12 180 30
+sleep-real 1500
+ai engine farm 0 149 0 10 153 18 6 150 9
+sleep-job 60000 1
+ai engine status
+ai engine blocks 0 149 0 10 153 18
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+sleep-job 60000 2
+ai engine status
+ai engine blocks 0 149 0 10 153 18
+ai engine exec stop
+open none
+log step end
+quit

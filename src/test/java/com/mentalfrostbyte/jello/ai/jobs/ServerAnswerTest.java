@@ -34,6 +34,7 @@ class ServerAnswerTest {
             assertEquals(Value.ALLOWED, legit(activity, null, true), activity.name());
         }
         assertEquals(Value.GUIDE_ONLY, legit(Activity.WALK, null, false));
+        assertEquals(Value.GUIDE_ONLY, legit(Activity.FARM, null, false));
         assertEquals(Value.OFF, legit(Activity.MINE, null, false));
         Permission asks = ServerAnswer.of(Activity.WALK, true, null, "play.example.net", null, false);
         assertEquals("play.example.net", asks.server());
@@ -46,6 +47,7 @@ class ServerAnswerTest {
         assertEquals(Value.ALLOWED, legit(Activity.MINE, UNCLEAR, true));
         assertEquals(Value.ALLOWED, legit(Activity.MINE, FINE, null));
         assertEquals(Value.GUIDE_ONLY, legit(Activity.WALK, BANNED, true), "an answer doesn't lift a ban");
+        assertEquals(Value.GUIDE_ONLY, legit(Activity.FARM, BANNED, null), "marks the ripe crops, the player harvests");
         assertEquals(Value.OFF, legit(Activity.MINE, BANNED, null));
     }
 

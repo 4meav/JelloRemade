@@ -205,7 +205,8 @@ public final class AiWorld {
             AiWaymarks.draw(p);
         }
 
-        if (p.mode != Mode.LEGIT && p.set.showBreakPlace()) {
+        // A guide line breaks and places nothing; a guided farm is all marks.
+        if ((p.mode != Mode.LEGIT || p.farm != null) && p.set.showBreakPlace()) {
             if (p.farm != null) {
                 AiFarmMarks.draw(p);
             } else {
