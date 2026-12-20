@@ -38,6 +38,9 @@ public final class ProxiesPage implements SettingsPage {
     /** Proxies whose Test is running, by id. */
     private static final Set<String> TESTING = ConcurrentHashMap.newKeySet();
 
+    /** The category's id in Jello Settings: the same in every language, unlike {@link #categoryName}. */
+    static final String ID = "Proxies";
+
     public static String categoryName() {
         return JelloText.t("settings.proxies", "Proxies");
     }
@@ -49,7 +52,7 @@ public final class ProxiesPage implements SettingsPage {
     /** Opens Jello Settings at Proxies ("Manage proxies…" in the Alt Manager and the server list). */
     public static void openSettings() {
         JelloSettingsScreen settings = new JelloSettingsScreen();
-        int index = settings.categoryIndex(categoryName());
+        int index = settings.categoryIndex(ID);
         if (index >= 0) {
             settings.showCategory(index);
         }

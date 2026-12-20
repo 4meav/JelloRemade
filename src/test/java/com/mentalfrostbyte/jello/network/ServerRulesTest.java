@@ -64,6 +64,9 @@ class ServerRulesTest {
         assertEquals("G22", book().groupOf.get("Tunneler"));
         assertEquals("G25", book().groupOf.get("JelloAiFarm"));
         assertEquals("G25", book().groupOf.get("AutoFarm"));
+        // hitting mobs on the way is combat automation (CR-B5-AI-MOBS)
+        assertEquals("G19", book().groupOf.get("JelloAiFight"));
+        assertTrue(on("mc.hypixel.net", "JelloAiFight").locks());
         for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
             assertTrue(on(host, "JelloAiWalk").locks(), host);
             assertTrue(on(host, "JelloAiMine").locks(), host);

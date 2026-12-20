@@ -13,17 +13,37 @@ import java.util.EnumSet;
  */
 public final class SafetyMonitor {
     /** Creeper distance that makes Jello AI walk away. */
-    static final double CREEPER_RANGE = 4;
+    static final double CREEPER_RANGE = 5;
 
     /** In order of urgency. */
     private enum Condition {
         CREEPER, AIR, LOW_HEALTH, INPUT, DAMAGE, FALL, HOSTILE, EAT, NO_FOOD, SWAP_TOOL, TOOL_WORN, INVENTORY_FULL
     }
 
+    /** What Jello AI is busy with instead of the job: some conditions wait until that is over. */
+    public enum Busy {
+        NO(EnumSet.noneOf(Condition.class)),
+        /** Hitting a mob: the meal, the tool and the bag wait. Low health and a creeper don't. */
+        FIGHTING(EnumSet.of(Condition.EAT, Condition.NO_FOOD, Condition.SWAP_TOOL, Condition.TOOL_WORN,
+                Condition.INVENTORY_FULL)),
+        /** Getting away from a mob: stopping beside it is worse than anything but the air running out. */
+        FLEEING(EnumSet.complementOf(EnumSet.of(Condition.AIR, Condition.INPUT)));
+
+        private final EnumSet<Condition> later;
+
+        Busy(EnumSet<Condition> later) {
+            this.later = later;
+        }
+    }
+
     private final EnumSet<Condition> latched = EnumSet.noneOf(Condition.class);
     private final EnumSet<Condition> now = EnumSet.noneOf(Condition.class);
 
     public Verdict tick(Senses s, AiSettings settings) {
+        return this.tick(s, settings, Busy.NO);
+    }
+
+    public Verdict tick(Senses s, AiSettings settings, Busy busy) {
         if (s.dead() || s.dimensionChanged()) {
             this.latched.clear();
             return new Verdict(Verdict.Kind.CANCEL, null);
@@ -41,7 +61,7 @@ public final class SafetyMonitor {
         if (s.input() && settings.pauseOnInput()) {
             this.now.add(Condition.INPUT);
         }
-        if (s.hurt() && !s.fallDamage() && settings.pauseOnDamage()) {
+        if (s.hurt() && !s.fallDamage() && !s.mobDamage() && settings.pauseOnDamage()) {
             this.now.add(Condition.DAMAGE);
         }
         if (s.unplannedFall()) {
@@ -61,11 +81,16 @@ public final class SafetyMonitor {
         }
         this.latched.retainAll(this.now);
         for (Condition condition : this.now) {
-            if (this.latched.add(condition)) {
+            if (!busy.later.contains(condition) && this.latched.add(condition)) {
                 return verdict(condition);
             }
         }
         return Verdict.NONE;
+    }
+
+    /** Got away from a creeper: one that came along is a new reason to walk away. */
+    public void fled() {
+        this.latched.remove(Condition.CREEPER);
     }
 
     /** Forgets what already fired (a new job). */

@@ -49,7 +49,10 @@ public final class MusicPage implements SettingsPage {
             ResourceRegistry.JelloLightFont18, ResourceRegistry.JelloLightFont20, ResourceRegistry.JelloLightFont24, ResourceRegistry.JelloLightFont25,
             ResourceRegistry.JelloLightFont28, ResourceRegistry.JelloLightFont36, ResourceRegistry.JelloLightFont40, ResourceRegistry.JelloLightFont50};
 
-    /** The category's name, as the screen lists it and {@link #openSettings} finds it. */
+    /** The category's id in Jello Settings: the same in every language, unlike {@link #categoryName}. */
+    static final String ID = "Music";
+
+    /** The category's name, as the screen lists it. */
     public static String categoryName() {
         return JelloText.t("settings.music", "Music");
     }
@@ -67,7 +70,7 @@ public final class MusicPage implements SettingsPage {
     /** Opens Jello Settings at Music (the Now Playing screen's "Music settings…"). */
     public static void openSettings() {
         JelloSettingsScreen settings = new JelloSettingsScreen();
-        int index = settings.categoryIndex(categoryName());
+        int index = settings.categoryIndex(ID);
         if (index >= 0) {
             settings.showCategory(index);
         }

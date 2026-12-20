@@ -29,10 +29,12 @@ class SafetyMonitorTest {
         boolean autoEat;
         boolean hasFood = true;
         boolean drowning;
+        boolean mob;
 
         Senses get() {
             return new Senses(this.dead, this.dimension, this.health, this.food, this.hurt, this.fall, this.unplanned,
-                    this.hostile, this.creeper, this.input, this.tool, this.spare, this.full, this.autoEat, this.hasFood, this.drowning);
+                    this.hostile, this.creeper, this.input, this.tool, this.spare, this.full, this.autoEat, this.hasFood, this.drowning,
+                    this.mob);
         }
     }
 
@@ -138,7 +140,64 @@ class SafetyMonitorTest {
         assertVerdict(Verdict.Kind.STOP, Reason.FALL, new SafetyMonitor().tick(s.get(), settings));
         s = new S();
         s.hostile = settings.hostileRange();
+        assertTrue(new SafetyMonitor().tick(s.get(), settings).none(), "goes on by default");
+        settings.setHostiles(AiSettings.HostileAction.PAUSE);
         assertVerdict(Verdict.Kind.STOP, Reason.HOSTILE, new SafetyMonitor().tick(s.get(), settings));
+    }
+
+    @Test
+    void aMobsHitIsNoReasonToStopButLowHealthIs() {
+        AiSettings settings = new AiSettings();
+        S s = new S();
+        s.hurt = true;
+        s.mob = true;
+        assertTrue(new SafetyMonitor().tick(s.get(), settings).none());
+        s.health = settings.lowHealthHearts() * 2;
+        for (SafetyMonitor.Busy busy : new SafetyMonitor.Busy[]{SafetyMonitor.Busy.NO, SafetyMonitor.Busy.FIGHTING}) {
+            assertVerdict(Verdict.Kind.STOP, Reason.LOW_HEALTH, new SafetyMonitor().tick(s.get(), settings, busy));
+        }
+    }
+
+    @Test
+    void theMealAndTheBagWaitForTheEndOfAFight() {
+        AiSettings settings = new AiSettings();
+        SafetyMonitor monitor = new SafetyMonitor();
+        S s = new S();
+        s.food = settings.eatBelow() - 1;
+        s.full = true;
+        assertTrue(monitor.tick(s.get(), settings, SafetyMonitor.Busy.FIGHTING).none());
+        assertVerdict(Verdict.Kind.EAT, null, monitor.tick(s.get(), settings));
+        // what already fired stays quiet through a fight and after it
+        assertVerdict(Verdict.Kind.INVENTORY_FULL, Reason.INVENTORY_FULL, monitor.tick(s.get(), settings));
+        assertTrue(monitor.tick(s.get(), settings, SafetyMonitor.Busy.FIGHTING).none());
+        assertTrue(monitor.tick(s.get(), settings).none());
+    }
+
+    @Test
+    void getsAwayFirstAndStopsAfter() {
+        AiSettings settings = new AiSettings();
+        SafetyMonitor monitor = new SafetyMonitor();
+        S s = new S();
+        s.creeper = 3;
+        assertVerdict(Verdict.Kind.FLEE, Reason.CREEPER, monitor.tick(s.get(), settings));
+        s.health = 1;
+        assertTrue(monitor.tick(s.get(), settings, SafetyMonitor.Busy.FLEEING).none(), "keeps running");
+        s.input = true;
+        assertVerdict(Verdict.Kind.PAUSE, null, monitor.tick(s.get(), settings, SafetyMonitor.Busy.FLEEING));
+        s.creeper = Senses.NONE;
+        assertVerdict(Verdict.Kind.STOP, Reason.LOW_HEALTH, monitor.tick(s.get(), settings));
+    }
+
+    @Test
+    void aCreeperThatFollowsIsFledFromAgain() {
+        AiSettings settings = new AiSettings();
+        SafetyMonitor monitor = new SafetyMonitor();
+        S s = new S();
+        s.creeper = 3;
+        assertVerdict(Verdict.Kind.FLEE, Reason.CREEPER, monitor.tick(s.get(), settings));
+        assertTrue(monitor.tick(s.get(), settings).none(), "nowhere to go: the job goes on");
+        monitor.fled();
+        assertVerdict(Verdict.Kind.FLEE, Reason.CREEPER, monitor.tick(s.get(), settings));
     }
 
     @Test

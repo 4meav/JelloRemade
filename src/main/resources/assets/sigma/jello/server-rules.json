@@ -252,7 +252,8 @@
   "G19": {
    "name": "Combat automation",
    "modules": [
-    "Surround"
+    "Surround",
+    "JelloAiFight"
    ]
   },
   "G20": {

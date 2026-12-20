@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goal;
+import com.mentalfrostbyte.jello.ai.plan.MobField;
 import com.mentalfrostbyte.jello.ai.plan.PathResult;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
@@ -63,6 +64,16 @@ final class Trip {
     private long blockedAt = Long.MIN_VALUE;
     private int guideCheck;
 
+    /** Ticks between two looks at the mobs ahead, and after a new plan because of one. */
+    private static final int MOB_CHECK = 5;
+    private static final int MOB_REPLAN = 20;
+    /** The mobs the current plan knew of. */
+    private MobField mobs = MobField.NONE;
+    private long nextMobCheck;
+    /** The next plan goes around a mob: that message stays, not how long the plan took. */
+    private boolean aroundMob;
+    private boolean quiet;
+
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
     private @Nullable LongPredicate soft;
 
@@ -79,6 +90,18 @@ final class Trip {
     Trip soft(LongPredicate soft) {
         this.soft = soft;
         return this;
+    }
+
+    /** Says nothing about its plans: the reason for this walk stays on screen. */
+    Trip quiet() {
+        this.quiet = true;
+        return this;
+    }
+
+    private void say(String text) {
+        if (!this.quiet) {
+            this.ai.message(text);
+        }
     }
 
     State state() {
@@ -121,7 +144,8 @@ final class Trip {
             if (this.soft != null) {
                 options = options.withSoft(this.soft);
             }
-            this.ticket = this.ai.planner().plan(world, feet, this.planned, options);
+            this.mobs = this.ai.mobsToAvoid();
+            this.ticket = this.ai.planner().plan(world, feet, this.planned, options.withMobs(this.mobs));
             return;
         }
         if (!this.ticket.done()) {
@@ -152,7 +176,6 @@ final class Trip {
         }
         this.steps = path.steps();
         this.hazards = result.hazards();
-        this.replans++;
         if (this.guide) {
             this.state = State.GUIDING;
             return;
@@ -160,7 +183,11 @@ final class Trip {
         this.ai.executor().start(this.steps, this.ai.execOptions(this.sealNext));
         this.sealNext = false;
         this.state = State.WALKING;
-        this.ai.message(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
+        if (this.aroundMob) {
+            this.aroundMob = false;
+            return;
+        }
+        this.say(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
                 ? JelloText.t("ai.trip.planned.part", "Planned the first {0} m", Math.round(path.length()))
                 : JelloText.t("ai.trip.planned", "Planned {0} m in {1} s", Math.round(path.length()),
                 String.format("%.2f", result.millis() / 1000.0)));
@@ -168,6 +195,16 @@ final class Trip {
 
     private void walking() {
         Executor executor = this.ai.executor();
+        if (this.ai.ticks() >= this.nextMobCheck) {
+            this.nextMobCheck = this.ai.ticks() + MOB_CHECK;
+            if (this.ai.steady() && this.ai.mobsToAvoid().worse(this.mobs, this.steps, this.index())) {
+                this.nextMobCheck = this.ai.ticks() + MOB_REPLAN;
+                this.say(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
+                this.replan();
+                this.aroundMob = true;
+                return;
+            }
+        }
         Executor.State s = executor.tick();
         switch (s) {
             case DONE -> {
@@ -178,8 +215,9 @@ final class Trip {
                 this.replan();
             }
             case CHANGED, OFF_PATH -> {
-                this.ai.message(JelloText.t("ai.trip.recalculating", "Recalculating"));
-                if (this.replans > REPLANS) {
+                this.say(JelloText.t("ai.trip.recalculating", "Recalculating"));
+                // Only these count: a pause, a fight or a mob to go around says nothing about the way.
+                if (++this.replans > REPLANS) {
                     this.blockedAt = executor.blockedAt();
                     this.climb(JelloText.t("ai.trip.keepsChanging", "The way keeps changing"));
                 } else {
@@ -313,7 +351,7 @@ final class Trip {
                 }
             }
         }
-        this.ai.message(JelloText.t("ai.trip.retry", "{0}: trying again", reason));
+        this.say(JelloText.t("ai.trip.retry", "{0}: trying again", reason));
         this.replans = 0;
         this.state = State.PLANNING;
     }
@@ -331,6 +369,11 @@ final class Trip {
 
     @Nullable String failure() {
         return this.failure;
+    }
+
+    /** The mobs the current plan took into account. */
+    MobField mobs() {
+        return this.mobs;
     }
 
     List<PathStep> steps() {
