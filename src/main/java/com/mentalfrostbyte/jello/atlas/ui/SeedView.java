@@ -201,10 +201,10 @@ final class SeedView extends View {
                 boolean own = SeedMap.get().ownWorld();
                 this.note(p, left, at, width, Look.DANGER, JelloText.t("atlas.seed.doesnt.title", "This doesn’t fit your map"),
                         own ? JelloText.t("atlas.seed.doesnt.ownBody",
-                                "Only {0} of the {1} chunks Jello checked match. This land was made in another version, or it isn’t a normal world. Predicted land stays hidden.",
+                                "Only {0} of the {1} chunks Jello checked match. This land was made in another version. Amplified worlds, large biomes and worlds changed by data packs don’t fit either. Predicted land stays hidden.",
                                 fit.matched(), fit.checked())
                                 : JelloText.t("atlas.seed.doesnt.body",
-                                "Only {0} of the {1} chunks Jello checked match. The seed is wrong, or this land was made before {2}. Predicted land stays hidden.",
+                                "Only {0} of the {1} chunks Jello checked match. The seed is wrong, or this land was made before {2}. Amplified worlds, large biomes and worlds changed by data packs don’t fit either. Predicted land stays hidden.",
                                 fit.matched(), fit.checked(), SeedVersion.oldest()),
                         own ? JelloText.t("atlas.seed.changeVersion", "Change version") : JelloText.t("atlas.seed.changeSeed", "Change seed"),
                         own ? this::showVersions : this::showEdit);

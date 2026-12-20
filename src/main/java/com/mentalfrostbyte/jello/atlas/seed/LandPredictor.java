@@ -17,6 +17,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -124,9 +125,19 @@ public final class LandPredictor {
         this.fluids = (x, y, z) -> y < line ? deep : open;
     }
 
-    /** The predictor of a dimension, or null for one that isn't made from noise (a flat world). */
-    public static @Nullable LandPredictor of(SeedWorld.Dimension dimension) {
-        return dimension.generator() instanceof NoiseBasedChunkGenerator generator ? new LandPredictor(dimension, generator) : null;
+    /**
+     * The predictor of a dimension in worlds made by {@code version}, or null for one that isn't made from noise (a flat
+     * world). The ground is the same for every version from 1.18 on; only the Overworld's biomes changed.
+     */
+    public static @Nullable LandPredictor of(SeedWorld.Dimension dimension, SeedVersion version) {
+        if (!(dimension.generator() instanceof NoiseBasedChunkGenerator now)) {
+            return null;
+        }
+        if (version == SeedVersion.V26_3 || !dimension.level().equals(Level.OVERWORLD)) {
+            return new LandPredictor(dimension, now);
+        }
+        return new LandPredictor(dimension, new NoiseBasedChunkGenerator(
+                MultiNoiseBiomeSource.createFromList(OlderBiomes.table(version, dimension.biomes())), now.generatorSettings()));
     }
 
     public SeedWorld.Dimension dimension() {

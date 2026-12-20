@@ -39,8 +39,8 @@ class SeedLandTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         SeedWorld.preload().join();
-        right = LandPredictor.of(SeedWorld.dimension(4242, Level.OVERWORLD).orElseThrow());
-        wrong = LandPredictor.of(SeedWorld.dimension(99, Level.OVERWORLD).orElseThrow());
+        right = LandPredictor.of(SeedWorld.dimension(4242, Level.OVERWORLD).orElseThrow(), SeedVersion.V26_3);
+        wrong = LandPredictor.of(SeedWorld.dimension(99, Level.OVERWORLD).orElseThrow(), SeedVersion.V26_3);
     }
 
     /** {@code count}² chunks around a corner, as the map would keep them once explored. */

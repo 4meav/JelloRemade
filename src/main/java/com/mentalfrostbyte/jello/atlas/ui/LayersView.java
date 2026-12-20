@@ -177,7 +177,7 @@ final class LayersView extends View {
         options.callout = false; // the card would cover the height slider
         this.screen.map.draw(p, x, y, w, h, options);
         this.slider(p, x + 16, y + 16, h - 72);
-        this.presets(p, x + 68, y + 56);
+        float presets = this.presets(p, x + 68, y + 56);
 
         String name = slice == null ? JelloText.t("atlas.layers.surface", "Surface")
                 : JelloText.t("atlas.layers.sliceY", "Slice Y {0}", AtlasScreen.number(slice));
@@ -186,7 +186,7 @@ final class LayersView extends View {
         float nw = p.textWidth(name, 13, Paint.Weight.MEDIUM);
         float total = nw + p.textWidth(note, 13, Paint.Weight.LIGHT) + 34;
         this.screen.widgets.pill(p, x + 68, y + 16, total, 30);
-        this.screen.map.seed.besideLayers(x + 68 + total + 8);
+        this.screen.map.seed.besideLayers(x + 68 + total + 8, presets + 8);
         p.mid(name, x + 81, y + 31, 13, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(note, x + 89 + nw, y + 31, 13, Style.ink2(), Paint.Weight.LIGHT);
 
@@ -251,11 +251,13 @@ final class LayersView extends View {
                 .scroll(amount -> this.set(value + (int) Math.signum(amount) * 2));
     }
 
-    private void presets(Paint p, float x, float y) {
+    /** The heights to jump to; returns the right edge of the widest. */
+    private float presets(Paint p, float x, float y) {
         Integer[] values = {null, 40, 0, -20};
         String[] names = {"Surface", "Y 40", "Y 0", "Y −20"};
         String[] labels = {JelloText.t("atlas.layers.surface", "Surface"), "Y 40", "Y 0", "Y −20"};
         float at = y;
+        float right = x;
         for (int i = 0; i < values.length; i++) {
             Integer value = values[i];
             boolean on = java.util.Objects.equals(this.screen.sliceY, value);
@@ -266,7 +268,9 @@ final class LayersView extends View {
             p.mid(labels[i], x + w / 2, at + 13, 13, on ? Style.onAccent() : Style.ink(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             this.screen.hits.add(id, x, at, w, 26).click(() -> this.screen.sliceY = value);
+            right = Math.max(right, x + w);
             at += 32;
         }
+        return right;
     }
 }
