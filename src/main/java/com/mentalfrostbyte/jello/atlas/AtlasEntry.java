@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.atlas;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.atlas.ui.AtlasScreen;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.client.Minecraft;
@@ -8,6 +9,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 /** The way into Jello Atlas, the map of the client: the map key and the menu button both come here. */
 public final class AtlasEntry {
@@ -36,6 +39,14 @@ public final class AtlasEntry {
         AtlasScreen screen = open(Minecraft.getInstance());
         if (screen != null) {
             screen.showAt(dimension, x, z);
+        }
+    }
+
+    /** Opens the Atlas to pick a farm's area on the map (Jello AI's Farm setup, board f06); Esc there runs {@code back}. */
+    public static void farm(JobSpec.Farm farm, Consumer<JobSpec.Farm> back) {
+        AtlasScreen screen = open(Minecraft.getInstance());
+        if (screen != null) {
+            screen.showFarm(farm, back);
         }
     }
 

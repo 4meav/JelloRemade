@@ -9,6 +9,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
@@ -243,6 +245,10 @@ final class AiAtlas {
         RouteView preview = ai.previewRoute();
         RouteView view;
         int index = 0;
+        if (ai.previewSpec() instanceof JobSpec.Farm || ai.status().job() instanceof JobSpec.Farm && preview.state() != RouteView.State.READY) {
+            return null; // a farm goes from crop to crop: no moves to list
+        }
+
         if (preview.state() == RouteView.State.READY) {
             view = preview;
         } else if (ai.status().active() && !ai.status().asking() && ai.status().mining() == null) {
@@ -315,6 +321,10 @@ final class AiAtlas {
         RouteView preview = ai.previewRoute();
         if (preview.state() != RouteView.State.NONE) {
             String chip = t("ai.atlas.chip_preview", "Jello AI · preview");
+            if (ai.previewSpec() instanceof JobSpec.Farm farm) {
+                return new Strip(false, chip, "", AiWords.jobName(farm), AiFarmWords.where(farm), -1, Style.accent(), "", true, false);
+            }
+
             return switch (preview.state()) {
                 case PLANNING -> new Strip(false, chip, "", t("ai.atlas.planning", "Planning the path…"), "", -1, Style.accent(), "", false,
                         false);
@@ -343,7 +353,11 @@ final class AiAtlas {
         String value;
         String foot;
         AiStatus.Mining m = s.mining();
-        if (m != null) {
+        if (job instanceof JobSpec.Farm farm && s.farming() != null) {
+            int done = AiFarmWords.inRound(s);
+            value = s.farming().ripeFound() > 0 ? AiWords.num(done) + " / " + AiWords.num(Math.max(done, s.farming().ripeFound())) : "";
+            foot = join(AiFarmWords.where(farm), AiWords.clock(System.currentTimeMillis() - s.startedAtMs()));
+        } else if (m != null) {
             value = AiWords.num(m.gained()) + (m.wanted() > 0 ? " / " + AiWords.num(m.wanted()) : "");
             String how = job instanceof JobSpec.Mine mine ? AiWords.pattern(mine.pattern()) : AiWords.jobName(job);
             foot = join(how, "Y " + AiWords.coord(m.y()), AiWords.clock(System.currentTimeMillis() - s.startedAtMs()));
@@ -393,12 +407,20 @@ final class AiAtlas {
         p.mid(text, cx, cy, 11, color, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
     }
 
-    /** The pill at the top left of the map: an icon, what is going on, and the rest in grey (boards 16 and 17). */
+    /** The pill at the top left of the map: an icon (or an item, by its id), what is going on, and the rest in grey (boards 16 and 17). */
     static void hint(AtlasScreen screen, Paint p, float left, float top, String icon, String bold, String rest) {
         float bw = p.textWidth(bold, 13, Paint.Weight.MEDIUM);
         float rw = p.textWidth(rest, 13, Paint.Weight.LIGHT);
         screen.widgets.pill(p, left, top, 36 + bw + 6 + rw + 14, 28);
-        p.icon(icon, left + 13, top + 7, 14, Style.accent(), 2);
+        if (icon.indexOf(':') > 0) {
+            p.kit(screen.kit, () -> {
+                AiKit.item(screen.kit, icon, left + 12, top + 6, 16);
+                return null;
+            });
+        } else {
+            p.icon(icon, left + 13, top + 7, 14, Style.accent(), 2);
+        }
+
         p.mid(bold, left + 36, top + 14, 13, Style.ink(), Paint.Weight.MEDIUM);
         p.mid(rest, left + 36 + bw + 6, top + 14, 13, Style.ink2(), Paint.Weight.LIGHT);
     }

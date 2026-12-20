@@ -1,12 +1,14 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 /**
  * Dev and capture hooks for Jello AI on the Atlas (the capture's {@code ai atlas ...}), since a capture cannot drag or
  * right-click the map: {@code goto <x> <z>} is a right-click there (the menu and the Go to panel), {@code menu off} closes
- * that menu, {@code area <x1> <z1> <x2> <z2>} opens the Area panel with that box, {@code leave} goes back to the board.
+ * that menu, {@code area <x1> <z1> <x2> <z2>} opens the Area panel with that box, {@code farm <x1> <z1> <x2> <z2>} the
+ * Farm panel, {@code leave} goes back to the board.
  * The Atlas must be open and drawn once.
  */
 public final class AiAtlasDev {
@@ -40,6 +42,13 @@ public final class AiAtlasDev {
                 area.box(x1, z1, Integer.parseInt(a[3]), Integer.parseInt(a[4]));
                 AiAtlas.leave(screen);
                 AiAtlas.open(screen, area);
+            }
+            case "farm" -> {
+                BlockPos one = new BlockPos(Integer.parseInt(a[1]), 0, Integer.parseInt(a[2]));
+                BlockPos two = new BlockPos(Integer.parseInt(a[3]), 0, Integer.parseInt(a[4]));
+                AiAtlas.leave(screen);
+                screen.showFarm(new JobSpec.Farm(one, two, java.util.List.of(), true, null, false, false, ""),
+                        back -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens.edit(null, back, false));
             }
             case "leave" -> AiAtlas.leave(screen);
             default -> throw new UnsupportedOperationException("ai atlas " + a[0]);

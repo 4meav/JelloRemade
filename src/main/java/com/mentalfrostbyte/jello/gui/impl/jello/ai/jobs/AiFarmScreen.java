@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.farm.FarmCrops;
 import com.mentalfrostbyte.jello.ai.farm.FarmScan;
 import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
+import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
@@ -16,6 +17,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.Btn;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.Chip;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiTerrainMap;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
@@ -221,6 +223,14 @@ public final class AiFarmScreen extends AiScreen {
         AiKit.sect(ui, AiWords.t("ai.farming.where", "Where"), x, y + 26.0F);
         String[] ways = {AiWords.t("ai.farming.around_me", "Around me"), AiWords.t("ai.farming.box", "Box")};
         this.around = AiKit.seg(ui, "where", x, y + 50.0F, ways, this.around ? 0 : 1) == 0;
+        String atlas = AiWords.t("ai.farming.atlas_link", "Drag on the Atlas");
+        float aw = AiKit.buttonWidth(ui, Btn.GHOST, atlas, AiIcon.MAP, true);
+        if (AiKit.button(ui, "atlas", x + 500.0F - aw, y + 52.0F, Btn.GHOST, atlas, AiIcon.MAP, true, W2Services.inWorld(), 0.0F)) {
+            Screen parent = this.parent;
+            boolean queueing = this.queue;
+            AtlasEntry.farm(spec, back -> AiScreens.edit(parent, back, queueing));
+        }
+
         float mapTop;
         if (this.around) {
             this.option(ui, x, y + 100.0F, 500.0F, AiWords.t("ai.farming.how_far", "How far"),
@@ -246,7 +256,7 @@ public final class AiFarmScreen extends AiScreen {
                     : n == 1 ? AiWords.t("ai.farming.field_one", "1 field") : AiWords.t("ai.farming.field_n", "{0} fields", n);
             text = AiWords.t("ai.farming.finds", "Jello finds the farmland and crops within the square: {0}, {1}, {2} and {3}.",
                     fields, found[0], found[1], found[2]) + " "
-                    + AiWords.t("ai.farming.box_hint", "**Box** takes two corners: typed, or what you look at.");
+                    + AiWords.t("ai.farming.box_ways", "**Box** takes two corners: typed, looked at, or dragged on the Atlas.");
         }
 
         AiKit.para(ui, text, x, y + 532.0F, 500.0F, 13.5F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4, AiLook.ui());
@@ -312,8 +322,9 @@ public final class AiFarmScreen extends AiScreen {
                 String chip = AiWords.t("ai.farming.field_chip", "Field · {0} × {1}", f.sizeX(), f.sizeZ())
                         + (look.fields().size() == 1 ? " · " + AiWords.t("ai.farming.ripe", "{0} ripe", AiWords.num(look.scan().ripe())) : "");
                 float cw = AiKit.chipWidth(ui, chip, false, 13.0F);
-                float cx = Math.max(x + 8.0F, Math.min(x + w - cw - 8.0F, fx + (fw - cw) * 0.5F));
-                float cy = fy + fh + 10.0F;
+                boolean inside = fw >= cw + 16.0F && fh >= 60.0F; // board f02: in the field's corner, clear of the player's dot
+                float cx = Math.max(x + 8.0F, Math.min(x + w - cw - 8.0F, inside ? fx + 8.0F : fx + (fw - cw) * 0.5F));
+                float cy = inside ? fy + fh - 34.0F : fy + fh + 10.0F;
                 AiKit.chip(ui, chip, Chip.SOLID, false, cx, cy + 26.0F > y + h - 8.0F ? Math.max(y + 8.0F, fy - 36.0F) : cy);
             }
         }

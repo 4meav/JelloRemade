@@ -128,6 +128,12 @@ public final class AtlasScreen extends Screen {
         }
     }
 
+    /** B5-AI: Jello AI's Farm panel on this farm's box; {@code back} opens Farm setup again when Esc leaves it. */
+    public void showFarm(com.mentalfrostbyte.jello.ai.api.JobSpec.Farm farm,
+                         java.util.function.Consumer<com.mentalfrostbyte.jello.ai.api.JobSpec.Farm> back) {
+        AiAtlas.open(this, new AiFarmView(this, farm, back));
+    }
+
     /** Back from 3D (or the poster) to the flat board it came from. */
     void flat() {
         this.show(this.flatBoard);

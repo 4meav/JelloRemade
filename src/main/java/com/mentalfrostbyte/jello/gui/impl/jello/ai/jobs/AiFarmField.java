@@ -25,8 +25,8 @@ import java.util.List;
  */
 public final class AiFarmField {
     /** A farm job takes at most this much ({@code ai.farm.tooBig}); bigger boxes aren't looked at. */
-    static final int MAX_ACROSS = 129;
-    static final int MAX_HEIGHT = 32;
+    public static final int MAX_ACROSS = 129;
+    public static final int MAX_HEIGHT = 32;
     private static final long AGAIN_MS = 2_000L;
     /** A box being dragged: how long between looks, small and big. */
     private static final long MOVED_MS = 60L;
