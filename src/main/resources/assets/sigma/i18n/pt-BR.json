@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit: os plugins ficam desligados, a menos que você os permita",
   "plugins.madeByJello": "Feito pelo Jello · {0}",
   "plugins.meta.api": "feito para a API de plugins {0}",
+  "plugins.meta.by": "por {0}",
   "plugins.noCommands": "Nenhum comando",
   "plugins.off": "Desligado",
   "plugins.on": "Ligado",

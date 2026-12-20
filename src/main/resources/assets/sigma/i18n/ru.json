@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit: плагины выключены, пока вы их не разрешите",
   "plugins.madeByJello": "От Jello · {0}",
   "plugins.meta.api": "для API плагинов {0}",
+  "plugins.meta.by": "от {0}",
   "plugins.noCommands": "Нет команд",
   "plugins.off": "Выкл.",
   "plugins.on": "Вкл.",

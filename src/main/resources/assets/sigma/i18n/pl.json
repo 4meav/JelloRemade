@@ -8694,6 +8694,7 @@
   "plugins.legit.title": "Jello Legit: wtyczki są wyłączone, dopóki na nie nie zezwolisz",
   "plugins.madeByJello": "Od Jello · {0}",
   "plugins.meta.api": "dla API wtyczek {0}",
+  "plugins.meta.by": "autor: {0}",
   "plugins.noCommands": "Brak poleceń",
   "plugins.off": "Wył.",
   "plugins.on": "Wł.",
