@@ -6,6 +6,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A model for the capture harness: canned answers, no network and no key. What it answers depends on the words:
@@ -19,6 +21,8 @@ public final class TellDevModel implements TellModel {
     }
 
     private static volatile Fault fault = Fault.NONE;
+    /** "Call it Auto Golden Apple Eater." */
+    private static final Pattern NAME = Pattern.compile("(?:Call it|Nenn es) ([A-Za-z0-9 ]{1,40})\\.");
 
     private final TellProvider provider;
     private final String service;
@@ -99,6 +103,7 @@ public final class TellDevModel implements TellModel {
      * that is left; "say gg" writes one a server's rules can ban (frame 2); {@link #fault} makes a script stop half way,
      * fail its check or fail a test. Asked to answer in German, Auto Apple's plan comes back in German, its words from the
      * German request ("Wenn meine Gesundheit unter 6 fällt, iss einen goldenen Apfel. Nicht, wenn ein Menü offen ist.").
+     * A request with "Call it …." ("Nenn es …." in German) gets that name.
      */
     @Override
     public ModelReply call(@Nullable String key, String model, ModelCall call) throws TellFailure {
@@ -142,6 +147,7 @@ public final class TellDevModel implements TellModel {
                         + (fault != Fault.TESTS ? "" : "{\"given\":\"Health 12, no menu open\",\"expect\":\"Eats\","
                         + "\"event\":\"health.changed\",\"values\":{\"player.health\":12,\"screen.open\":false},\"acts\":true}") + "]}";
             }
+            plan = named(plan, call);
             return new ModelReply("tool_use", List.of(call(com.mentalfrostbyte.jello.ai.tell.build.ModulePrompt.PLAN_TOOL, plan)), "",
                     usage, model);
         }
@@ -153,6 +159,7 @@ public final class TellDevModel implements TellModel {
                 + "  toast(\"A player is near\")\n}"
                 : "module \"Auto Apple\" in Player\n\nsetting below = slider(6, 1, 19)\n\non health.changed {\n"
                 + "  if player.health >= below: stop\n  if screen.open: stop\n  inventory.eat(\"golden_apple\")\n}";
+        script = named(script, call);
         if (fault == Fault.CHECK) {
             // Two problems, then one that stays: the item without its quotes.
             script = script.replace("\"golden_apple\"", "golden_apple");
@@ -174,5 +181,11 @@ public final class TellDevModel implements TellModel {
             throw TellFailure.timeout(this.serviceName());
         }
         return new ModelReply("end_turn", List.of(), text, usage, model);
+    }
+
+    /** {@code answer} with the name the request asks for, so a capture can have a long one. */
+    private static String named(String answer, ModelCall call) {
+        Matcher asked = NAME.matcher(call.turns().get(0).text());
+        return asked.find() ? answer.replace("\"Auto Apple\"", "\"" + asked.group(1) + "\"") : answer;
     }
 }

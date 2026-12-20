@@ -57,14 +57,9 @@ public final class BuildScreen extends AiScreen {
     private static final float CARD_W = 1400.0F;
     private static final float CARD_H = 780.0F;
     private static final float CHAT_W = 540.0F;
-    /** A step's height with a one-line detail, and what a detail's second line adds. */
-    private static final float STEP_H = 48.0F;
-    private static final float DETAIL_LINE = 18.0F;
     /** Where the chat's lines start and how wide they are. */
     private static final float TEXT_X = 32.0F;
     private static final float TEXT_W = 480.0F;
-    /** How far the conversation may move up, the request's bubble still clear of the heading. */
-    private static final float MAX_LIFT = 24.0F;
     /** One thread a build: the model's answers take seconds. */
     private static final Executor WORKER = runnable -> {
         Thread thread = new Thread(runnable, "Jello module builder");
@@ -526,30 +521,32 @@ public final class BuildScreen extends AiScreen {
         // The bubble: the player's words, with the words Jello AI picked out lit up while it understands.
         List<String> lines = c.wrap(AiLook.ui(), this.session.request(), 16.0F, 438.0F, 3);
         float bw = bubbleWidth(ui, lines);
-        float bh = lines.size() * 23.0F + 24.0F;
-        float headTop = Math.max(136.0F + bh + 18.0F, 224.0F);
+        float bh = BuildRoom.bubbleHeight(lines.size());
 
-        // The steps' heights: a detail may wrap to a second line, which opens as the detail comes in. When the steps
-        // would run into the ending, the whole conversation moves up, as far as the bubble can under the heading; past
-        // that, the steps close up a little. The type keeps its size.
+        // The steps' heights: a detail may wrap to a second line, which opens as the detail comes in. The last words take
+        // two rows with a long module name, and make room for the second as they start (BuildRoom).
         BuildRun.Step[] steps = BuildRun.Step.values();
+        long endAt = v.outcome == BuildRun.Outcome.READY ? plus(v.endAt(BuildRun.Step.READY), 0.6F) : plus(v.endedAt, 0.3F);
+        int readyRows = readyRows(ui, v);
+        int seconds = BuildRoom.secondLines(lines.size(), readyRows);
         List<List<String>> details = new ArrayList<>(steps.length);
         float[] heights = new float[steps.length];
         float rows = 0.0F;
         for (int i = 0; i < steps.length; i++) {
             String detail = v.detail(steps[i]);
-            List<String> wrapped = detail.isEmpty() ? List.of() : c.wrap(AiLook.light(), detail, 13.5F, 440.0F, 2);
+            List<String> wrapped = detail.isEmpty() ? List.of() : c.wrap(AiLook.light(), detail, 13.5F, 440.0F, seconds > 0 ? 2 : 1);
+            seconds -= wrapped.size() > 1 ? 1 : 0;
             details.add(wrapped);
             float open = wrapped.size() > 1 ? OUT.at(progress(now, plus(v.detailAt(steps[i]), 0.12F), 0.4F)) : 0.0F;
-            heights[i] = STEP_H + DETAIL_LINE * open;
+            heights[i] = BuildRoom.STEP_H + BuildRoom.DETAIL_LINE * open;
             rows += heights[i];
         }
-        float over = headTop + 66.0F + rows + 10.0F - 636.0F;
-        float raise = Math.min(Math.max(0.0F, over), MAX_LIFT);
-        float squeeze = Math.min(8.0F, Math.max(0.0F, over - raise) / steps.length);
+        float second = v.outcome == BuildRun.Outcome.READY && readyRows > 1 ? OUT.at(progress(now, endAt, 0.4F)) : 0.0F;
+        float headTop = BuildRoom.headTop(lines.size());
+        BuildRoom.Places places = BuildRoom.places(headTop, rows, 1.0F + second);
 
         float bx = x + CHAT_W - 28.0F - bw;
-        float by = y + 136.0F - raise;
+        float by = y + 136.0F - places.raise();
         long bubbleAt = plus(sentAt, 0.05F);
         c.push();
         c.opacity(progress(now, bubbleAt, 0.3F));
@@ -586,7 +583,7 @@ public final class BuildScreen extends AiScreen {
         c.pop();
 
         // "✦ Jello AI" and its one-line answer, typed.
-        float head = y + headTop - raise;
+        float head = y + headTop - places.raise();
         long headAt = plus(sentAt, 0.65F);
         float ha = progress(now, headAt, 0.4F);
         c.push();
@@ -601,9 +598,9 @@ public final class BuildScreen extends AiScreen {
         typed(ui, intro, x + 32.0F, head + 37.0F, 15.0F, AiLook.ink(), now, plus(sentAt, 0.85F), 55.0F);
         this.lines.add(new float[]{head, head + 47.0F, x + TEXT_X + ui.textWidth(AiLook.light(), intro, 15.0F)});
 
-        float rowTop = head + 66.0F;
+        float rowTop = y + places.stepTop();
         for (int i = 0; i < steps.length; i++) {
-            float h = heights[i] - squeeze;
+            float h = heights[i] - places.squeeze();
             this.stepRow(ui, x, rowTop, h, steps[i], details.get(i), i < steps.length - 1, v, now,
                     plus(sentAt, 1.55F + i * 0.07F));
             rowTop += h;
@@ -613,24 +610,23 @@ public final class BuildScreen extends AiScreen {
         String ending = this.ending(v);
         boolean stopped = v.failed();
         float lineH = stopped ? 22.0F : 21.0F;
-        float endTop = Math.max(rowTop + 10.0F, Math.min(rowTop + 14.0F, y + 636.0F));
+        float endTop = y + places.endTop();
         List<String> said = stopped && ending != null ? c.wrap(AiLook.light(), ending, 15.0F, TEXT_W, 3) : List.of();
         List<Next> next = stopped ? this.next(v) : List.of();
         float dotW = ui.textWidth(AiLook.light(), " · ", 15.0F);
-        List<float[]> places = List.of();
+        List<float[]> links = List.of();
         if (!said.isEmpty()) {
             float[] widths = new float[next.size()];
             for (int i = 0; i < widths.length; i++) {
                 widths[i] = ui.textWidth(AiLook.ui(), next.get(i).label(), 15.0F);
             }
-            places = BuildKit.flow(ui.textWidth(AiLook.light(), said.get(said.size() - 1) + " ", 15.0F), widths, dotW, TEXT_W);
+            links = BuildKit.flow(ui.textWidth(AiLook.light(), said.get(said.size() - 1) + " ", 15.0F), widths, dotW, TEXT_W);
         }
         if (!said.isEmpty() && details.get(steps.length - 1).isEmpty()) {
             // The last step has no second line: the words go where it would be, and up to four lines still fit.
-            int under = places.isEmpty() ? 0 : (int) places.get(places.size() - 1)[1];
+            int under = links.isEmpty() ? 0 : (int) links.get(links.size() - 1)[1];
             endTop = Math.min(rowTop - 6.0F, y + 688.0F - (said.size() + under) * lineH);
         }
-        long endAt = v.outcome == BuildRun.Outcome.READY ? plus(v.endAt(BuildRun.Step.READY), 0.6F) : plus(v.endedAt, 0.3F);
         if (ending != null && after(now, endAt)) {
             int shown = (int) Math.min(ending.length(), Math.floor((now - endAt) / 1000.0 * 60.0));
             float h = 0.0F;
@@ -655,7 +651,7 @@ public final class BuildScreen extends AiScreen {
             if (stopped) {
                 float lastTop = endTop + lineH * (said.size() - 0.5F) - 9.0F;
                 for (int i = 0; i < next.size(); i++) {
-                    float[] at = places.get(i);
+                    float[] at = links.get(i);
                     if (at[0] > 0.0F && i > 0) {
                         AiKit.text(ui, AiLook.light(), " · ", x + TEXT_X + at[0] - dotW, lastTop + at[1] * lineH, 15.0F, AiLook.ink());
                     }
@@ -665,7 +661,7 @@ public final class BuildScreen extends AiScreen {
                     }
                 }
             } else if (!v.sent.isEmpty()) {
-                float costMid = Math.min(endTop + Math.max(h, 21.0F) + 8.0F, y + 670.0F) + 7.8F;
+                float costMid = y + places.costMid(h);
                 String cost = this.cost(v) + " · ";
                 ui.textMiddle(AiLook.light(), cost, x + TEXT_X, costMid, 13.0F, AiLook.muted());
                 if (TellUi.link(ui, AiKit.part(this, "sent"), sentLink(), x + TEXT_X + ui.textWidth(AiLook.light(), cost, 13.0F),
@@ -794,7 +790,7 @@ public final class BuildScreen extends AiScreen {
             default -> AiLook.light();
         };
         for (int i = 0; i < detail.size(); i++) {
-            float mid = top + 32.0F + i * DETAIL_LINE;
+            float mid = top + 32.0F + i * BuildRoom.DETAIL_LINE;
             this.lines.add(new float[]{mid - 8.0F, mid + 8.0F, x + 68.0F + ui.textWidth(font, detail.get(i), 13.5F)});
         }
         if (!detail.isEmpty()) {
@@ -805,11 +801,11 @@ public final class BuildScreen extends AiScreen {
                 default -> AiLook.muted();
             };
             if (step == BuildRun.Step.CHECK && status == BuildRun.Status.DONE) {
-                typed(ui, detail, x + 68.0F, ty + 32.0F, DETAIL_LINE, 13.5F, ink, now, plus(v.detailAt(step), 0.0F), 40.0F);
+                typed(ui, detail, x + 68.0F, ty + 32.0F, BuildRoom.DETAIL_LINE, 13.5F, ink, now, plus(v.detailAt(step), 0.0F), 40.0F);
             } else {
                 float da = progress(now, at, 0.4F);
                 for (int i = 0; i < detail.size(); i++) {
-                    ui.textMiddle(font, detail.get(i), x + 68.0F, ty + 32.0F + i * DETAIL_LINE + 4.0F * (1.0F - OUT.at(da)),
+                    ui.textMiddle(font, detail.get(i), x + 68.0F, ty + 32.0F + i * BuildRoom.DETAIL_LINE + 4.0F * (1.0F - OUT.at(da)),
                             13.5F, Ui6Color.mulAlpha(ink, da));
                 }
             }
@@ -829,16 +825,33 @@ public final class BuildScreen extends AiScreen {
         };
     }
 
+    /** The rows a finished build's last words need, ready or on: switching it on moves nothing. 1 before there's a name. */
+    private static int readyRows(Ui6Context ui, BuildView v) {
+        String name = name(v);
+        return name.isEmpty() ? 1 : Math.max(rows(ui, readyWords(name, false)), rows(ui, readyWords(name, true)));
+    }
+
+    private static int rows(Ui6Context ui, String words) {
+        return Math.round(AiKit.paraHeight(ui, words, TEXT_W, 15.0F, BuildRoom.ROW_H, 2, AiLook.light()) / BuildRoom.ROW_H);
+    }
+
+    private static String readyWords(String name, boolean on) {
+        return on ? JelloText.t("ai.build.final.on", "{0} is on. Tell me if you want to change anything.", name)
+                : JelloText.t("ai.build.final.ready", "{0} is ready. Switch it on, or tell me what to change.", name);
+    }
+
+    /** The module's name: as installed, else as planned; empty before. */
+    private static String name(BuildView v) {
+        return v.installed != null ? v.installed.name() : v.plan != null ? v.plan.name() : "";
+    }
+
     /** Jello AI's last words: ready, or why it stopped and that nothing was installed. */
     private @Nullable String ending(BuildView v) {
         if (v.outcome == null) {
             return null;
         }
-        String name = v.installed != null ? v.installed.name() : v.plan != null ? v.plan.name() : "";
         return switch (v.outcome) {
-            case READY -> this.session.on()
-                    ? JelloText.t("ai.build.final.on", "{0} is on. Tell me if you want to change anything.", name)
-                    : JelloText.t("ai.build.final.ready", "{0} is ready. Switch it on, or tell me what to change.", name);
+            case READY -> readyWords(name(v), this.session.on());
             case CANT_BUILD -> {
                 ModulePlan.Missing missing = v.plan == null ? null : v.plan.missing();
                 yield missing != null && !missing.answer().isEmpty() ? missing.answer()
