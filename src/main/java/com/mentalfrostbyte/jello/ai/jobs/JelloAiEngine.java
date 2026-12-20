@@ -36,6 +36,7 @@ import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.MobField;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.safety.KeepAway;
 import com.mentalfrostbyte.jello.ai.safety.McSenses;
 import com.mentalfrostbyte.jello.ai.safety.MobWatch;
 import com.mentalfrostbyte.jello.ai.safety.SafetyMonitor;
@@ -131,6 +132,7 @@ public final class JelloAiEngine implements JelloAi {
     private final McSenses senses = new McSenses();
     private final Eater eater = new Eater();
     private final Fighter fighter = new Fighter();
+    private final KeepAway keepAway = new KeepAway();
     private final McProbe live = new McProbe();
     private final Set<String> acknowledgedThisSession = new HashSet<>();
     private final AiGrammar grammar = new AiGrammar(new GrammarWorld());
@@ -164,6 +166,9 @@ public final class JelloAiEngine implements JelloAi {
     /** The status note while a job waits for a stopped flight to land; null when none waits. */
     private @Nullable String landingNote;
     private @Nullable Trip flee;
+    /** Getting away from a mob after the job stopped for low health ({@link #keepAway(LocalPlayer)}). */
+    private @Nullable Trip retreat;
+    private long retreatUntil;
     /** Holding jump at a safety stop in water ({@link #tread}). */
     private boolean treading;
     private long fleeUntil;
@@ -258,6 +263,7 @@ public final class JelloAiEngine implements JelloAi {
         if (this.job != null) {
             switch (this.phase) {
                 case STUCK -> this.autoAnswer();
+                case SAFETY_STOP -> this.keepAway(player);
                 case PAUSED -> {
                     if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
                         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.moved", "You moved: paused, then stopped"), true);
@@ -703,7 +709,7 @@ public final class JelloAiEngine implements JelloAi {
      * job must not leave the player sinking. Lets go once out of the water or no longer stopped.
      */
     private void tread(LocalPlayer player) {
-        boolean tread = this.job != null && this.phase == AiStatus.Phase.SAFETY_STOP && player.isInWater();
+        boolean tread = this.job != null && this.phase == AiStatus.Phase.SAFETY_STOP && player.isInWater() && this.retreat == null;
         if (tread) {
             Intent up = new Intent();
             up.jump = true;
@@ -715,12 +721,73 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /** Stopped for low health: the job stays stopped, but a mob that comes after the player is got away from. */
+    private void keepAway(LocalPlayer player) {
+        if (!this.keepAway.on()) {
+            return;
+        }
+        Senses senses = this.senses.read(player, this.executor.plannedDrop(), false, this.legit(), 0, this.settings.hostileRange());
+        Mob near = this.senses.mobs().nearest(player, LOW_HEALTH_RANGE);
+        if (near == null) {
+            // It shoots from further away.
+            Mob attacker = this.senses.mobs().attacker(player);
+            near = attacker != null && MobWatch.distance(player, attacker) <= HUNT_RANGE ? attacker : null;
+        }
+        Trip away = this.retreat;
+        switch (this.keepAway.tick(this.ticks, senses.input() || senses.dead() || senses.dimensionChanged(),
+                KeepAway.mayWalk(this.permission(Permission.Activity.WALK).value()), near != null && this.steady(), away != null)) {
+            case GO -> {
+                int x = Objects.requireNonNull(near).getBlockX();
+                int z = near.getBlockZ();
+                this.retreat = new Trip(this, (radius, column) -> Goals.flee(x, z, LOW_HEALTH_DISTANCE + radius), true, false, true, false).quiet();
+                this.retreatUntil = this.ticks + FLEE_TICKS;
+                this.sayWhyStopped(JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}",
+                        near.getType().getDescription().getString()));
+            }
+            case WALK -> {
+                Trip.State s = Objects.requireNonNull(away).tick();
+                if (s != Trip.State.PLANNING && s != Trip.State.WALKING || this.ticks > this.retreatUntil) {
+                    this.endRetreat();
+                    this.keepAway.ended(s == Trip.State.FAILED, this.ticks);
+                }
+            }
+            case STAND -> this.endRetreat();
+        }
+    }
+
+    /** Lets go of the keys; the player stands still and the stop says "Low health" again. */
+    private void endRetreat() {
+        Trip away = this.retreat;
+        if (away != null) {
+            this.retreat = null;
+            away.stop();
+            this.sayWhyStopped(null);
+        }
+    }
+
+    /** The player has the controls from here on. */
+    private void takeOver() {
+        this.keepAway.end();
+        this.endRetreat();
+    }
+
+    /** What screens show under the stop: why the player character moves though the job is stopped. */
+    private void sayWhyStopped(@Nullable String detail) {
+        AiStatus.SafetyStop stop = this.safetyStop;
+        if (stop != null) {
+            this.safetyStop = new AiStatus.SafetyStop(stop.reason(), stop.at(), detail);
+            this.message = null;
+            this.refresh(true);
+        }
+    }
+
     private void safetyStop(AiStatus.SafetyStop.Reason reason, @Nullable BlockPos at, @Nullable String detail) {
         Job job = this.job;
         if (job == null) {
             return;
         }
         job.pause();
+        this.keepAway.stopped(reason);
         this.safetyStops++;
         this.safetyStop = new AiStatus.SafetyStop(reason, at, detail);
         List<AiChoice> out = new ArrayList<>();
@@ -943,6 +1010,7 @@ public final class JelloAiEngine implements JelloAi {
             this.flee.stop();
             this.flee = null;
         }
+        this.takeOver();
         this.stopAfter = false;
         this.endHunt();
         LocalPlayer fighting = Minecraft.getInstance().player;
@@ -1020,6 +1088,10 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public void pause() {
+        if (this.keepAway.on()) {
+            this.takeOver();
+            return;
+        }
         Job job = this.job;
         if (job == null || this.phase != AiStatus.Phase.RUNNING && this.phase != AiStatus.Phase.PLANNING
                 && this.phase != AiStatus.Phase.GUIDING) {
@@ -1142,6 +1214,7 @@ public final class JelloAiEngine implements JelloAi {
             return false;
         }
         this.choices = List.of();
+        this.takeOver();
         this.safetyStop = null;
         this.stuck = null;
         switch (choice) {
@@ -1229,7 +1302,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             String message = this.message;
             if (message == null && this.phase == AiStatus.Phase.SAFETY_STOP && this.safetyStop != null) {
-                message = new Verdict(Verdict.Kind.STOP, this.safetyStop.reason()).message();
+                message = this.retreat != null ? this.safetyStop.detail() : new Verdict(Verdict.Kind.STOP, this.safetyStop.reason()).message();
             }
             if (message == null && this.phase == AiStatus.Phase.STUCK && this.stuck != null) {
                 message = this.stuck.reason();

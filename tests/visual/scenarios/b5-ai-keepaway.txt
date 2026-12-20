@@ -1,0 +1,105 @@
+# After a low-health stop Jello AI keeps away from mobs until the player takes over (b5-ai-engine, CR-B5-AI-KEEP-AWAY).
+# The player digs a block of cobblestone, loses health, and a husk comes. No healing. Read "mobs:" (two a second): phase,
+# message, health, and how far the husk is.
+#  1 Jello mode: stops; gets away each time the husk is within 8 blocks; stands in between. Then the player holds back for a
+#    moment: from then on it stands still, and the husk reaches it.
+#  2 N (pause) while it keeps away: the same. Then the husk is gone and Resume: the job ends, the block cleared.
+#  3 Jello Legit: keeps away too. Then Stop.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-keepaway.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty normal
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule immediate_respawn true
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+log step 1 a husk follows, then the player takes over
+cmd /tp @s 26 150 30 -90 20
+cmd /fill 30 150 29 33 151 32 cobblestone
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+ai engine status
+cmd /summon husk 14 150 30 {PersistenceRequired:1b}
+ai engine mobs 44
+sleep-real 6000
+frames 2
+capture keepaway_01_walking
+sleep-real 10000
+ai engine hold back
+sleep-real 400
+ai engine hold none
+log taken over
+sleep-real 6000
+ai engine status
+log step 2 N while it keeps away
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+sleep-real 1500
+cmd /effect clear @s
+cmd /tp @s 26 150 30 -90 20
+cmd /fill 30 150 29 33 151 32 cobblestone
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+cmd /summon husk 14 150 30 {PersistenceRequired:1b}
+ai engine mobs 24
+sleep-real 7000
+ai engine exec pause
+log paused
+sleep-real 5000
+ai engine status
+log step 2b the husk gone, the job goes on from where the player stands
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+sleep-real 1500
+cmd /effect clear @s
+ai engine choose resume
+sleep-real 30000
+ai engine status
+ai engine blocks 30 150 29 33 151 32
+log step 3 Jello Legit
+ai engine exec stop
+cmd /kill @e[type=!player]
+cmd /effect give @s instant_health 1 5
+sleep-real 1500
+cmd /effect clear @s
+cmd /tp @s 26 150 30 -90 20
+cmd /fill 30 150 29 33 151 32 cobblestone
+mode legit
+open none
+sleep-real 1500
+ai engine exec area 30 150 29 33 151 32
+sleep-real 2500
+cmd /damage @s 9
+sleep-real 1000
+cmd /summon husk 14 150 30 {PersistenceRequired:1b}
+ai engine mobs 32
+sleep-real 6000
+frames 2
+capture keepaway_02_legit
+sleep-real 10000
+ai engine exec stop
+sleep-real 500
+ai engine status
+log step end
+quit

@@ -1166,6 +1166,11 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **The end says what is left.** With blocks left in the area (put back, unbreakable, or given up), `JobRecord.reason()` is "{0} blocks left" / "1 block left". The done title is then "{area} dug" instead of "{area} cleared", with the reason on the line under it (`AiWords.shortReason` covers areas too). The staircase an area job leaves doesn't count as left.
 - `Mining.gained` of an area job counts each block once, however often it was dug; `Mining.broken` counts every break.
 - Mining, tunnel and branch jobs are as before.
+## CR-B5-AI-KEEP-AWAY: after a low-health stop, Jello AI keeps away from mobs (lane b5-ai-engine, 2026-12-19; the user: "Yes, keep away")
+- The job stays stopped and the player stands still. When a dangerous mob comes within 8 blocks, or one hits or shoots the player, Jello AI gets about 20 blocks away from it, walking only (it breaks and places nothing, and doesn't fight), then stands still again.
+- **The player takes over** with any movement key, N, Stop, an answer on the stop's card, or another job. Then it's over until the next low-health stop. Death, a dimension change and leaving the world end it too.
+- **Server rules:** only where walking is allowed. Where G21 bans bots and auto walking it never moves the player after the stop, in either mode, "Start anyway" or not. Jello Legit does the same as Jello mode, with its own turning and no shortcuts.
+- **What it says:** while it walks, `AiStatus.message()` and `SafetyStop.detail()` are "Low health, keeping away: {mob}". The phase stays `SAFETY_STOP` and the reason `LOW_HEALTH`. No change in `ai/api`.
 ## CR-B5-AI-ASK: Jello Legit asks once on every server that isn't on Jello's list (lane b5-ai-engine, 2026-12-19; board 15 and f07: "Elsewhere: asks once")
 - `JelloAi.permission()` gave `ALLOWED` there, so Jello Legit started without asking. It is `ASK` now until the player answers: allowed, or "Guide only" (walks `GUIDE_ONLY`, mining and farming `OFF`). `Permission.server()` is the server's host, `why()` null.
 - Singleplayer and LAN don't ask. Jello mode is as before.
