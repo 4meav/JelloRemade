@@ -1,5 +1,5 @@
 {
-  "ai.action.allow": "允许破坏方块并重试",
+  "ai.action.allow": "允许破坏",
   "ai.action.around": "绕行",
   "ai.action.guide": "引导我",
   "ai.action.home": "回家",

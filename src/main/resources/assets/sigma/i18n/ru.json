@@ -1,7 +1,7 @@
 {
-  "ai.action.allow": "Разрешить ломать и повторить",
+  "ai.action.allow": "Разрешить",
   "ai.action.around": "В обход",
-  "ai.action.guide": "Подсказать путь",
+  "ai.action.guide": "Подсказка",
   "ai.action.home": "Домой",
   "ai.action.leave_bare": "Оставить пустыми",
   "ai.action.resume": "Продолжить",
@@ -942,7 +942,7 @@
   "ai.hub.run_again": "Запустить снова",
   "ai.hub.running": "идёт {0}",
   "ai.hub.safety_count": "аварийных остановок в этой задаче: {0}",
-  "ai.hub.safety_stop": "Аварийная остановка",
+  "ai.hub.safety_stop": "Аварийный стоп",
   "ai.hub.save_routine": "Сохранить как сценарий",
   "ai.hub.settings": "Настройки",
   "ai.hub.settings_line": "Движок, безопасность, добыча, фермы, клавиши",

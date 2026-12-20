@@ -59,6 +59,11 @@ frames 40
 capture en-stuck-ribbon
 language cuts en-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture en-stuck-hub
+language cuts en-stuck-hub
+open none
 # ---- fake engine, de
 language de
 run 400
@@ -91,6 +96,11 @@ frames 40
 capture de-stuck-ribbon
 language cuts de-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture de-stuck-hub
+language cuts de-stuck-hub
+open none
 # ---- fake engine, es
 language es
 run 400
@@ -123,6 +133,11 @@ frames 40
 capture es-stuck-ribbon
 language cuts es-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture es-stuck-hub
+language cuts es-stuck-hub
+open none
 # ---- fake engine, fr
 language fr
 run 400
@@ -155,6 +170,11 @@ frames 40
 capture fr-stuck-ribbon
 language cuts fr-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture fr-stuck-hub
+language cuts fr-stuck-hub
+open none
 # ---- fake engine, pt-BR
 language pt-BR
 run 400
@@ -187,6 +207,11 @@ frames 40
 capture pt-BR-stuck-ribbon
 language cuts pt-BR-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture pt-BR-stuck-hub
+language cuts pt-BR-stuck-hub
+open none
 # ---- fake engine, pl
 language pl
 run 400
@@ -219,6 +244,11 @@ frames 40
 capture pl-stuck-ribbon
 language cuts pl-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture pl-stuck-hub
+language cuts pl-stuck-hub
+open none
 # ---- fake engine, ru
 language ru
 run 400
@@ -251,6 +281,11 @@ frames 40
 capture ru-stuck-ribbon
 language cuts ru-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture ru-stuck-hub
+language cuts ru-stuck-hub
+open none
 # ---- fake engine, zh-Hans
 language zh-Hans
 run 400
@@ -283,6 +318,11 @@ frames 40
 capture zh-Hans-stuck-ribbon
 language cuts zh-Hans-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture zh-Hans-stuck-hub
+language cuts zh-Hans-stuck-hub
+open none
 # ---- fake engine, ja
 language ja
 run 400
@@ -315,13 +355,18 @@ frames 40
 capture ja-stuck-ribbon
 language cuts ja-stuck-ribbon
 ai look waymarks
+ai open hub
+frames 20
+capture ja-stuck-hub
+language cuts ja-stuck-hub
+open none
 ai fake idle
 ai real
 sleep-real 7000
 # ---- heights, de
 language de
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -330,7 +375,7 @@ ai engine status
 frames 2
 capture de-above1
 language cuts de-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -352,7 +397,7 @@ sleep-real 6500
 # ---- heights, es
 language es
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -361,7 +406,7 @@ ai engine status
 frames 2
 capture es-above1
 language cuts es-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -383,7 +428,7 @@ sleep-real 6500
 # ---- heights, fr
 language fr
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -392,7 +437,7 @@ ai engine status
 frames 2
 capture fr-above1
 language cuts fr-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -414,7 +459,7 @@ sleep-real 6500
 # ---- heights, pt-BR
 language pt-BR
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -423,7 +468,7 @@ ai engine status
 frames 2
 capture pt-BR-above1
 language cuts pt-BR-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -445,7 +490,7 @@ sleep-real 6500
 # ---- heights, pl
 language pl
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -454,7 +499,7 @@ ai engine status
 frames 2
 capture pl-above1
 language cuts pl-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -476,7 +521,7 @@ sleep-real 6500
 # ---- heights, ru
 language ru
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -485,7 +530,7 @@ ai engine status
 frames 2
 capture ru-above1
 language cuts ru-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -507,7 +552,7 @@ sleep-real 6500
 # ---- heights, zh-Hans
 language zh-Hans
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -516,7 +561,7 @@ ai engine status
 frames 2
 capture zh-Hans-above1
 language cuts zh-Hans-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000
@@ -538,7 +583,7 @@ sleep-real 6500
 # ---- heights, ja
 language ja
 run 400
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 149 30 height only
 sleep-job 30000
@@ -547,7 +592,7 @@ ai engine status
 frames 2
 capture ja-above1
 language cuts ja-above1
-cmd /tp @s 30 150 30
+cmd /tp @s 34 150 30
 sleep-real 1000
 ai engine walk 34 151 30 height only
 sleep-job 30000

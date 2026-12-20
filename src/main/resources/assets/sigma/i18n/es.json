@@ -1,5 +1,5 @@
 {
-  "ai.action.allow": "Permitir romper y reintentar",
+  "ai.action.allow": "Permitir romper",
   "ai.action.around": "Rodear",
   "ai.action.guide": "Guíame",
   "ai.action.home": "Volver a casa",
@@ -942,7 +942,7 @@
   "ai.hub.run_again": "Repetir",
   "ai.hub.running": "desde hace {0}",
   "ai.hub.safety_count": "paradas de seguridad en esta tarea: {0}",
-  "ai.hub.safety_stop": "Parada de seguridad",
+  "ai.hub.safety_stop": "Por seguridad",
   "ai.hub.save_routine": "Guardar como rutina",
   "ai.hub.settings": "Ajustes",
   "ai.hub.settings_line": "Motor, seguridad, reglas de minería y cultivo, teclas",

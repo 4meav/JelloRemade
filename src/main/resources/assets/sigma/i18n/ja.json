@@ -1,7 +1,7 @@
 {
-  "ai.action.allow": "破壊を許可して再試行",
+  "ai.action.allow": "破壊を許可",
   "ai.action.around": "迂回する",
-  "ai.action.guide": "ガイド線で案内",
+  "ai.action.guide": "案内する",
   "ai.action.home": "ホームへ戻る",
   "ai.action.leave_bare": "空けておく",
   "ai.action.resume": "再開",
