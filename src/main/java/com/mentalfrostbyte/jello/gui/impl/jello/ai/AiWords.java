@@ -469,7 +469,7 @@ public final class AiWords {
             case DIG_AROUND -> t("ai.action.around", "Go around");
             case GO_HOME -> t("ai.action.home", "Go home");
             case STOP -> t("ai.action.stop", "Stop");
-            case ALLOW_BREAKING -> t("ai.action.allow", "Allow breaking and retry");
+            case ALLOW_BREAKING -> t("ai.action.allow", "Allow breaking");
             case GUIDE_ME -> t("ai.action.guide", "Guide me");
             case RETRY -> t("ai.action.retry", "Try again");
             case TAKE_FROM_CHEST -> t("ai.action.take_chest", "Take from chest");

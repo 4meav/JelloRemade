@@ -1,0 +1,157 @@
+# The Jello Legit notifications about a server's rules in English (beta 5), whole in both looks: not checked, two mods and one mod its
+# rules don't cover, everything allowed, and a server that may judge the whole client. The longest server names of each kind are in.
+# The whole client's reason comes from server-rules.json in English, so German and Japanese show it too. The stack keeps the newest
+# four cards, so each picture shows its own. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/server-rule-toasts.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=4242 creative
+sleep-real 8000
+frames 30
+rules off
+language cuts start
+# ---- Jello 6's look
+ui6 style 6
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules purpleprison.net
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture j6_rules_1_two_mods
+language cuts j6_rules_1_two_mods
+rules off
+run 200
+disable AFK Camera
+rules mineplex.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture j6_rules_2_one_mod
+language cuts j6_rules_2_one_mod
+rules off
+run 200
+disable MiniMap
+rules mc-complex.com
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture j6_rules_3_allowed
+language cuts j6_rules_3_allowed
+rules off
+run 200
+# ---- Jello 5's look
+ui6 style 5
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules purpleprison.net
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture j5_rules_1_two_mods
+language cuts j5_rules_1_two_mods
+rules off
+run 200
+disable AFK Camera
+rules mineplex.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture j5_rules_2_one_mod
+language cuts j5_rules_2_one_mod
+rules off
+run 200
+disable MiniMap
+rules mc-complex.com
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture j5_rules_3_allowed
+language cuts j5_rules_3_allowed
+rules off
+run 200
+# ---- de
+ui6 style 6
+language de
+run 300
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture de_rules_4_whole
+language cuts de_rules_4_whole
+rules off
+run 200
+# ---- ja
+ui6 style 6
+language ja
+run 300
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture ja_rules_4_whole
+language cuts ja_rules_4_whole
+rules off
+run 200
+language en
+quit

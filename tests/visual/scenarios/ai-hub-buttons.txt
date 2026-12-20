@@ -35,8 +35,8 @@ ai engine status
 ai open hub
 frames 20
 capture buttons_01_real
-# the second row's first button
-mouse 350 867
+# Next job, the middle button of the row
+mouse 549 867
 frames 10
 capture buttons_01_real_hover
 ui6 click
@@ -167,8 +167,8 @@ ai open hub
 frames 20
 capture buttons_04_guide_zh-Hans
 open none
-log step 3 a click on the second row, then on the first
-language de
+log step 3 Spanish has two rows: a click on the second row, then on the first
+language es
 sleep-real 800
 ai fake stuck-next
 ai open hub
@@ -194,6 +194,13 @@ sleep-real 400
 capture buttons_08_first_clicked
 open none
 ui6 style 5
+ai fake stuck-next
+ai open hub
+frames 20
+capture buttons_09_next_es_j5
+open none
+language de
+sleep-real 800
 ai fake stuck-next
 ai open hub
 frames 20

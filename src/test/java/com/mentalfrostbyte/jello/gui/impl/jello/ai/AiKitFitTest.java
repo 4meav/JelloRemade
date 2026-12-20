@@ -27,7 +27,7 @@ class AiKitFitTest {
 
     @Test
     void thenTheGreyButtonsIconsGo() {
-        // "Allow breaking and retry", "Next job", "Stop" in English, in Jello 5's light letters
+        // about what "Allow breaking", "Next job" and "Stop" take in Portuguese
         AiKit.Fit fit = AiKit.Fit.of(460.0F, 3, 26.0F, W);
         assertTrue(fit.bare());
         assertFalse(fit.two());
@@ -38,8 +38,8 @@ class AiKitFitTest {
 
     @Test
     void aLongRowBecomesTwo() {
-        // the same three in Jello 6's medium letters, and in German
-        assertEquals(new AiKit.Fit(0.0F, false, true), AiKit.Fit.of(481.0F, 3, 26.0F, W));
+        // the same three in Spanish, in Jello 6's medium letters, and a much longer row
+        assertEquals(new AiKit.Fit(0.0F, false, true), AiKit.Fit.of(489.0F, 3, 26.0F, W));
         assertEquals(new AiKit.Fit(0.0F, false, true), AiKit.Fit.of(625.0F, 3, 26.0F, W));
         // nothing to leave out
         assertEquals(new AiKit.Fit(0.0F, false, true), AiKit.Fit.of(460.0F, 3, 0.0F, W));
