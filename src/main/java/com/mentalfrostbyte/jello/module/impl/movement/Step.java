@@ -26,6 +26,11 @@ import team.sdhq.eventBus.EventBus;
 public class Step extends ModuleWithModuleSettings {
     public static int updateTicksBeforeStep;
 
+    static {
+        // Once, not per instance: a mode switch or a new module builds Step again, and each counter adds to the same number.
+        EventBus.register(new StepCounter());
+    }
+
     public Step() {
         super(ModuleCategory.MOVEMENT, "Step", "Allows you to step up more than 0.5 block",
                 new VanillaStep(),
@@ -33,7 +38,6 @@ public class Step extends ModuleWithModuleSettings {
                 new AACStep(),
                 new SpiderStep()
         );
-        EventBus.register(new StepCounter());
     }
 
     @Override
@@ -44,7 +48,7 @@ public class Step extends ModuleWithModuleSettings {
 
     /**
      * Keeps {@link #updateTicksBeforeStep} counting while Step is off (upstream's always-on listener, an annotation the
-     * rebase commented out): LongJump NCP's auto jump and Criticals wait on it. Registered once, from the constructor.
+     * rebase commented out): LongJump NCP's auto jump and Criticals wait on it. Registered once, for every instance.
      */
     public static final class StepCounter {
         @EventTarget

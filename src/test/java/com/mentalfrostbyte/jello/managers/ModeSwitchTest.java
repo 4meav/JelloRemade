@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.HoleHud;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KillFeed;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPops;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
@@ -16,9 +17,12 @@ import org.junit.jupiter.api.Test;
 import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.lang.reflect.Array;
+import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -104,6 +108,36 @@ class ModeSwitchTest {
         assertNull(HudRegistry.get("jello.killfeed"));
         assertNull(HudRegistry.get("jello.hole"));
         legit.reset();
+    }
+
+    /** How many listeners the bus, the chat hooks and the totem counter hold. */
+    private static int listeners() throws ReflectiveOperationException {
+        int count = 0;
+        for (Object each : ((Map<?, ?>) read(EventBus.class, "LISTENERS")).values()) {
+            count += Array.getLength(each);
+        }
+        Class<?> chat = Class.forName("com.mentalfrostbyte.jello.module.impl.misc.hypixel.ChatFeed");
+        return count + ((List<?>) read(chat, "LISTENERS")).size() + ((List<?>) read(chat, "FILTERS")).size()
+                + ((List<?>) read(TotemPops.class, "LISTENERS")).size();
+    }
+
+    private static Object read(Class<?> owner, String name) throws ReflectiveOperationException {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(null);
+    }
+
+    @Test
+    void buildingTheModulesAgainLeavesNoOldCopyListening() throws ReflectiveOperationException {
+        // Build a module makes the whole list again each time it adds one.
+        ModuleManager manager = new ModuleManager();
+        manager.register(ClientMode.JELLO);
+        int before = listeners();
+        manager.register(ClientMode.JELLO);
+        manager.register(ClientMode.LEGIT);
+        manager.register(ClientMode.JELLO);
+        assertEquals(before, listeners());
+        manager.reset();
     }
 
     static class Helper {

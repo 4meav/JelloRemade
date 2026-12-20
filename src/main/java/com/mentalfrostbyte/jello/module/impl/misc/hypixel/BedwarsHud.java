@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
@@ -58,13 +59,17 @@ public class BedwarsHud extends Module {
 	private List<TeamStatus> teams = List.of();
 	private final Map<String, String> upgrades = new LinkedHashMap<>();
 
+	static {
+		// One listener for every instance (a mode switch or a new module builds new ones); it finds the live one.
+		ChatFeed.listen(BedwarsHud::onChat);
+	}
+
 	public BedwarsHud() {
 		super(ModuleCategory.GUI, "Bedwars HUD", "Resources, team beds and team upgrades in Hypixel Bed Wars");
 		this.registerSetting(new BooleanSetting("Resources", "Show the resources you carry", true));
 		this.registerSetting(new BooleanSetting("Teams", "Show team bed status", true));
 		this.registerSetting(new BooleanSetting("Upgrades", "Show team upgrades bought in chat", true));
 		HudRegistry.register(new BedwarsHudElement(this));
-		ChatFeed.listen(this::onChat);
 	}
 
 	boolean isActiveInGame() {
@@ -165,10 +170,14 @@ public class BedwarsHud extends Module {
 		this.emeralds = emeraldCount;
 	}
 
-	private void onChat(Component message) {
-		if (!this.isEnabled() || !this.inBedwars || mc.level == null || mc.player == null) {
-			return;
+	private static void onChat(Component message) {
+		BedwarsHud module = Client.getInstance().getModule(BedwarsHud.class);
+		if (module != null && module.isActiveInGame() && mc.level != null && mc.player != null) {
+			module.heard(message);
 		}
+	}
+
+	private void heard(Component message) {
 		String text = Hypixel.plain(message).strip();
 		if (text.contains("Protect your bed and destroy the enemy beds")) {
 			this.upgrades.clear();

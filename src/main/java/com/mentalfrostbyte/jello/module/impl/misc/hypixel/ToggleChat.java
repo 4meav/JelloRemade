@@ -30,6 +30,11 @@ public class ToggleChat extends Module {
 
 	private long motdUntil;
 
+	static {
+		// One filter for every instance (a mode switch or a new module builds new ones); it finds the live one.
+		ChatFeed.filter(ToggleChat::allow);
+	}
+
 	public ToggleChat() {
 		super(ModuleCategory.MISC, "Toggle Chat", "Hide categories of Hypixel chat");
 		this.registerSetting(new BooleanSetting("Lobby joins", "Hide \"X joined the lobby!\"", true));
@@ -41,7 +46,6 @@ public class ToggleChat extends Module {
 		this.registerSetting(new BooleanSetting("Guild MOTD", "Hide the guild message of the day", true));
 		this.registerSetting(new BooleanSetting("Line separators", "Hide the lines of dashes around messages", false));
 		this.registerSetting(new BooleanSetting("Abbreviate channels", "Party > becomes P >, Guild > becomes G >", false));
-		ChatFeed.filter(ToggleChat::allow);
 	}
 
 	private static @Nullable ToggleChat active() {
