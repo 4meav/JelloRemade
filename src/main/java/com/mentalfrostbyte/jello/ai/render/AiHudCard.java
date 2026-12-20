@@ -306,7 +306,7 @@ public final class AiHudCard {
             rx = fact(rx + 22.0F, ry, sup.usedSlots() + "/" + sup.totalSlots(), ink);
         }
 
-        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, s.farming() == null ? null : s.farming().crop());
+        net.minecraft.world.item.Item seed = AiFarmWords.seed(farm, AiFarmWords.seedCrop(s.farming()));
         if (seed != null) {
             HudUx.item(new net.minecraft.world.item.ItemStack(seed), rx, ry, 16.0F);
             rx = fact(rx + 22.0F, ry, AiWords.num(AiFarmWords.carried(seed)), ink);

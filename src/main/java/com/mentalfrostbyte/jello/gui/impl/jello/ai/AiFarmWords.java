@@ -416,6 +416,15 @@ public final class AiFarmWords {
         return null;
     }
 
+    /** The crop whose seeds to count: the one in hand, else (between two crops) the one cut most that is planted back. */
+    public static JobSpec.@Nullable Crop seedCrop(AiStatus.@Nullable Farming f) {
+        if (f == null || f.crop() != null) {
+            return f == null ? null : f.crop();
+        }
+
+        return most(f.byCrop()).stream().map(Map.Entry::getKey).filter(AiFarmWords::replants).findFirst().orElse(null);
+    }
+
     /** Crops Jello plants back from what it picks; the others grow back by themselves. */
     public static boolean replants(JobSpec.Crop crop) {
         return switch (crop) {

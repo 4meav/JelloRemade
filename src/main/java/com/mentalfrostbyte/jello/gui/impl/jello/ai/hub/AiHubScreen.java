@@ -440,7 +440,7 @@ public final class AiHubScreen extends AiScreen {
             ry += 66.0F;
         }
 
-        Item seed = AiFarmWords.seed(farm, now);
+        Item seed = AiFarmWords.seed(farm, now != null ? now : AiFarmWords.seedCrop(f));
         if (seed != null) {
             int n = AiFarmWords.carried(seed);
             String id = BuiltInRegistries.ITEM.getKey(seed).toString();
@@ -679,7 +679,7 @@ public final class AiHubScreen extends AiScreen {
 
         int i = 0;
         for (Map.Entry<String, Integer> e : rec.loot().entrySet()) {
-            if (i >= 8) {
+            if (i >= 12) {
                 break;
             }
 
@@ -709,7 +709,7 @@ public final class AiHubScreen extends AiScreen {
             facts.add(new String[]{AiWords.t("ai.fact.engine", "Engine"), rec.engine()});
         }
 
-        float fy = rec.loot().isEmpty() ? y + 160.0F : y + 372.0F;
+        float fy = rec.loot().isEmpty() ? y + 160.0F : i > 8 ? y + 456.0F : y + 372.0F; // a third row for a farm of every crop
         for (String[] fact : facts) {
             ui.textMiddle(AiLook.ui(), fact[0], x + 34.0F, fy + 9.0F, 15.0F, AiLook.muted());
             ui.textMiddle(AiLook.ui(), fact[1], x + 452.0F, fy + 9.0F, 15.0F, AiLook.ink(), Ui6Canvas.Align.RIGHT);

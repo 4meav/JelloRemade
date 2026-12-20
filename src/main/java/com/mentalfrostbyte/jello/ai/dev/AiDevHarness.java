@@ -44,6 +44,13 @@ public final class AiDevHarness {
     private AiDevHarness() {
     }
 
+    /** The job is in this phase ("done"), or its farm at this stage ("storing"): what {@code ai-until} waits for. */
+    public static boolean at(String what) {
+        AiStatus s = JelloAi.get().status();
+        return s.phase().name().equalsIgnoreCase(what) || s.phase() == AiStatus.Phase.RUNNING && s.farming() != null
+                && s.farming().stage().name().equalsIgnoreCase(what);
+    }
+
     public static void run(Minecraft mc, String arg) {
         String[] a = arg.trim().split("\\s+");
         switch (a[0]) {
