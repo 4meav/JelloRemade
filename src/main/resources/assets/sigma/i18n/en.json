@@ -1632,7 +1632,7 @@
   "ai.tell.sent.places": "Names of your saved places in this dimension (no coordinates; party places never)",
   "ai.tell.sent.recent": "Names of your recent places",
   "ai.tell.sent.title": "What is sent",
-  "ai.tell.sent.typed": "What you type (200 characters at most)",
+  "ai.tell.sent.typed": "What you type (400 characters at most)",
   "ai.tell.session.cached": "({0} read from cache)",
   "ai.tell.session.last": "Last: {0} tokens in, {1} out",
   "ai.tell.session.ofCap": "about {0} of {1}",
