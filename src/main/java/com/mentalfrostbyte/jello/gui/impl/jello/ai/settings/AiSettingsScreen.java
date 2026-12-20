@@ -105,8 +105,8 @@ public final class AiSettingsScreen extends AiScreen {
     /** Words each page holds, for the search field. */
     private static final String[] WORDS = {
             "engine auto jello ai baritone prefer installed farm schematics elytra console",
-            "movement break place blocks parkour jumps drop doors gates trapdoors swim sprint turning human quick",
-            "safety low health eat hunger lava seal hostile mobs pause move damage tool containers",
+            "movement break place blocks parkour jumps drop doors gates trapdoors swim boat sprint turning human quick",
+            "safety low health eat hunger lava seal hostile mobs go around fight back pause move damage tool containers",
             "mining rules full stash junk fortune silk torches when done",
             "look path waymarks ribbon world beam break place preview card toasts chat trip strip compass",
             "elytra autopilot fly flying cruise height nether roof rockets fireworks spare swap land",
@@ -414,6 +414,14 @@ public final class AiSettingsScreen extends AiScreen {
             s.setSwim(v);
         }
 
+        v = toggleRow(ui, "boats", x, ry += 58.0F, w, AiWords.t("ai.set.boats", "Use a boat"), !s.swim()
+                ? AiWords.t("ai.set.boats_swim", "Only with Swim on") : JelloAi.get().legit()
+                ? AiWords.t("ai.set.boats_legit", "Over wide water, with a boat in your hotbar")
+                : AiWords.t("ai.set.boats_sub", "Over wide water, when you carry one"), s.useBoats());
+        if (v != s.useBoats()) {
+            s.setUseBoats(v);
+        }
+
         v = toggleRow(ui, "sprint", x, ry += 58.0F, w, AiWords.t("ai.set.sprint", "Sprint"),
                 AiWords.t("ai.set.sprint_sub", "When hunger is above 6"), s.sprint());
         if (v != s.sprint()) {
@@ -427,7 +435,7 @@ public final class AiSettingsScreen extends AiScreen {
             s.setTurning(AiSettings.Turning.values()[turn]);
         }
 
-        AiKit.divV(ui, x + 592.0F, y + 76.0F, 560.0F);
+        AiKit.divV(ui, x + 592.0F, y + 76.0F, 588.0F);
         float rx = x + 624.0F;
         w = 540.0F;
         AiKit.sect(ui, AiWords.t("ai.set.stops", "Safety stops"), rx, y + 76.0F);
@@ -460,6 +468,14 @@ public final class AiSettingsScreen extends AiScreen {
             s.setHostiles(AiSettings.HostileAction.values()[m]);
         }
 
+        v = toggleRow(ui, "around_mobs", rx, ry += 58.0F, w, AiWords.t("ai.set.around_mobs", "Go around mobs"),
+                AiWords.t("ai.set.around_mobs_sub", "Keeps its distance from dangerous ones on the way"), s.goAroundMobs());
+        if (v != s.goAroundMobs()) {
+            s.setGoAroundMobs(v);
+        }
+
+        this.fightRow(ui, s, rx, ry += 58.0F, w);
+
         v = toggleRow(ui, "on_move", rx, ry += 58.0F, w, AiWords.t("ai.set.on_move", "Pause when I move"),
                 AiWords.t("ai.set.on_move_sub", "WASD, jump or sneak pauses; {0} resumes", AiKeysText.pause()), s.pauseOnInput());
         if (v != s.pauseOnInput()) {
@@ -467,7 +483,7 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         v = toggleRow(ui, "on_damage", rx, ry += 58.0F, w, AiWords.t("ai.set.on_damage", "Pause when I take damage"),
-                AiWords.t("ai.set.on_damage_sub", "Not for a fall Jello planned"), s.pauseOnDamage());
+                AiWords.t("ai.set.on_damage_sub_mobs", "Not for mobs, planned falls or a farm’s berry bushes"), s.pauseOnDamage());
         if (v != s.pauseOnDamage()) {
             s.setPauseOnDamage(v);
         }
@@ -483,6 +499,27 @@ public final class AiSettingsScreen extends AiScreen {
                 AiWords.t("ai.set.containers_sub", "Chests, shulkers, beds, spawners, signs"));
         AiIcon.LOCK.draw(ui.canvas(), rx + w - 46.0F - 24.0F, ry + 14.0F, 16.0F, AiLook.faint());
         AiKit.toggleLocked(ui, "containers", rx + w - 46.0F, ry + 8.5F, s.neverMineContainers());
+    }
+
+    /** Fighting back: locked off in Jello Legit and where the server bans combat automation, as the engine has it. */
+    private void fightRow(Ui6Context ui, AiSettings s, float x, float y, float w) {
+        String title = AiWords.t("ai.set.fight_mobs", "Fight back");
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict("JelloAiFight");
+        String off = JelloAi.get().legit() ? AiWords.t("ai.set.fight_legit", "Off in Jello Legit: it gets away from them instead")
+                : verdict != null && verdict.kind() == ServerRules.Kind.BANNED
+                ? AiWords.t("ai.set.fight_banned", "Off here: this server bans combat automation") : null;
+        if (off != null) {
+            row(ui, x, y, w, title, off);
+            AiIcon.LOCK.draw(ui.canvas(), x + w - 46.0F - 24.0F, y + 14.0F, 16.0F, AiLook.faint());
+            AiKit.toggleLocked(ui, "fight_mobs", x + w - 46.0F, y + 8.5F, false);
+            return;
+        }
+
+        boolean v = toggleRow(ui, "fight_mobs", x, y, w, title,
+                AiWords.t("ai.set.fight_mobs_sub", "When a mob hits you or stands in the only way"), s.fightMobs());
+        if (v != s.fightMobs()) {
+            s.setFightMobs(v);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ Keys and commands (board 14)
@@ -1202,13 +1239,9 @@ public final class AiSettingsScreen extends AiScreen {
         float w = 560.0F;
         AiKit.sect(ui, "Jello Legit", x, y);
         Permission.Value here = legitFarm(online, host);
-        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace.");
-        if (here == Permission.Value.GUIDE_ONLY) {
-            body += " " + AiWords.t("ai.srv.legit_farm_guide",
-                    "Where the rules ban auto farming, or you answer Guide only, it marks the ripe crops and the row to take, and you harvest.");
-        } else if (here == Permission.Value.OFF) {
-            body += " " + AiWords.t("ai.srv.legit_farm_off", "Where the rules ban auto farming, or you answer Guide only, it stays off.");
-        }
+        String body = AiWords.t("ai.srv.legit_farm", "Harvests only crops in reach and in view, with smooth turns and a human pace.") + " "
+                + AiWords.t("ai.srv.legit_farm_guide",
+                "Where the rules ban auto farming, or you answer Guide only, it marks the ripe crops and the row to take, and you harvest.");
 
         float bh = AiKit.paraHeight(ui, body, w - 44.0F, 14.0F, 20.0F, 4, AiLook.ui());
         AiKit.tile(ui, x, y + 26.0F, w, 62.0F + bh + (inWorld ? 38.0F : 0.0F));
@@ -1271,8 +1304,7 @@ public final class AiSettingsScreen extends AiScreen {
             chip = AiWords.t("ai.srv.banned", "Banned");
             kind = Chip.BAD;
             words = activity == Permission.Activity.WALK ? AiWords.t("ai.srv.banned_walk", "Jello Legit: guide only · Jello mode: warns")
-                    : activity == Permission.Activity.FARM && legitFarm(true, host) == Permission.Value.GUIDE_ONLY
-                    ? AiWords.t("ai.srv.banned_farm", "Jello Legit: shows ripe crops, you harvest · Jello mode: warns")
+                    : activity == Permission.Activity.FARM ? AiWords.t("ai.srv.banned_farm", "Jello Legit: shows ripe crops, you harvest · Jello mode: warns")
                     : AiWords.t("ai.srv.banned_mine", "Jello Legit: off · Jello mode: warns");
             if (host != null && s.rulesAcknowledged().containsKey(host)) {
                 words += AiWords.t("ai.srv.read", " · you read the rules");

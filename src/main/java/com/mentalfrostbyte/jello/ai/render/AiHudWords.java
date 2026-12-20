@@ -104,7 +104,10 @@ public final class AiHudWords {
         String status = switch (s.phase()) {
             case SAFETY_STOP -> t("ai.phase.paused", "Paused");
             case GUIDING -> t("ai.card.guide", "Guide");
-            default -> AiWords.phase(s);
+            default -> {
+                String note = note(s, now);
+                yield note != null ? note : AiWords.phase(s);
+            }
         };
         String title = switch (s.phase()) {
             case STUCK -> walks(job) ? t("ai.card.cant_reach", "Can’t reach {0}", job.label()) : AiWords.jobTitle(job, route);
@@ -114,7 +117,8 @@ public final class AiHudWords {
         boolean mining = AiWords.isMining(job) && s.mining() != null;
         boolean block = mining && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED);
         boolean farmBlock = job instanceof JobSpec.Farm && s.farming() != null
-                && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED || AiFarmWords.waiting(s));
+                && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PAUSED || s.phase() == AiStatus.Phase.GUIDING
+                || AiFarmWords.waiting(s));
         String footnote = null;
         if (s.againstRules()) {
             footnote = t("ai.card.against", "Against this server’s rules");
@@ -124,6 +128,62 @@ public final class AiHudWords {
 
         return new Card(tone, status, title, sub(s, job, route), fraction(s, job, route), block || farmBlock ? "" : facts(s, job), block,
                 farmBlock, footnote, true, walks(job) && !block);
+    }
+
+    /**
+     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob"), it sits in a boat
+     * ("Crossing by boat") or a boat failed it, or null. The card shows it instead of "Mining" or "Walking". The engine's
+     * other messages (how long a plan took, a farm's steps) aren't why a job waits, or the card has its own words for them.
+     */
+    static @Nullable String engineNote(AiStatus s) {
+        String said = s.message();
+        if (said == null || s.phase() != AiStatus.Phase.RUNNING && s.phase() != AiStatus.Phase.PLANNING) {
+            return null;
+        }
+
+        // the engine's own texts; a mob's name stands at the line break
+        for (String text : new String[]{t("ai.fight.fighting", "Fighting: {0}", "\n"), t("ai.safety.away", "Getting away: {0}", "\n"),
+                t("ai.trip.aroundMob", "Going around a mob"), t("ai.safety.lowHealthAway", "Low health: getting away first"),
+                t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat"),
+                noBoat()}) {
+            int name = text.indexOf('\n');
+            if (name < 0 ? said.equals(text) : said.startsWith(text.substring(0, name)) && said.endsWith(text.substring(name + 1))) {
+                return said;
+            }
+        }
+
+        return null;
+    }
+
+    /** How long the card says that the boat failed. */
+    private static final long HELD_MS = 5_000L;
+    private static @Nullable String held;
+    private static long heldJob;
+    private static long heldAt;
+
+    private static String noBoat() {
+        return t("ai.trip.noBoat", "The boat didn't work, swimming instead");
+    }
+
+    /**
+     * {@link #engineNote} for the card. The engine says that a boat failed only until the new plan is ready, a moment
+     * later, so the card keeps that one for {@link #HELD_MS}, unless it has something newer to say.
+     */
+    static @Nullable String note(AiStatus s, long now) {
+        String said = engineNote(s);
+        if (said != null) {
+            held = said.equals(noBoat()) ? said : null;
+            heldJob = s.jobId();
+            heldAt = now;
+            return said;
+        }
+
+        boolean on = s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.PLANNING;
+        if (!on || heldJob != s.jobId() || now - heldAt >= HELD_MS) {
+            held = null;
+        }
+
+        return held;
     }
 
     /** Walking jobs: the ones "Can’t reach" and "Guiding to" read right for. */
@@ -163,9 +223,10 @@ public final class AiHudWords {
             return t("ai.farming.fetching", "Fetching seeds from {0}", AiFarmWords.shortChest(f.chest()));
         }
 
+        boolean guide = s.phase() == AiStatus.Phase.GUIDING; // the player does the work (board f07)
         return switch (stage) {
-            case HARVESTING -> where;
-            case REPLANTING -> t("ai.farming.planting", "Planting what it cut · mint marks show where");
+            case HARVESTING -> guide ? t("ai.farming.guide_cut", "You harvest · Jello AI marks the ripe crops") : where;
+            case REPLANTING -> guide ? t("ai.farming.guide_plant", "You plant · mint marks show where") : t("ai.farming.planting", "Planting what it cut · mint marks show where");
             case STORING -> {
                 AiStatus.Supplies sup = s.supplies();
                 boolean full = sup != null && sup.usedSlots() >= sup.totalSlots() - 1;
@@ -235,7 +296,7 @@ public final class AiHudWords {
                 case PLANNING -> {
                     return AiFarmWords.waiting(s) ? farmSub(s, farm) : t("ai.farming.looking", "Looking over the farm");
                 }
-                case RUNNING, PAUSED -> {
+                case RUNNING, PAUSED, GUIDING -> {
                     return farmSub(s, farm);
                 }
                 default -> {
@@ -263,7 +324,7 @@ public final class AiHudWords {
                 return t("ai.card.guide_sub", "You walk; Jello AI redraws the line as you go");
             }
             case PLANNING -> {
-                return s.message() != null ? s.message() : t("ai.card.planning", "Planning the route");
+                return s.message() != null && engineNote(s) == null ? s.message() : t("ai.card.planning", "Planning the route");
             }
             default -> {
             }
@@ -325,7 +386,8 @@ public final class AiHudWords {
                 return -1.0F;
             }
 
-            if (AiFarmWords.stage(s) == AiStatus.Farming.Stage.REPLANTING && s.phase() == AiStatus.Phase.RUNNING && f.chest() == null) {
+            if (AiFarmWords.stage(s) == AiStatus.Farming.Stage.REPLANTING && f.chest() == null
+                    && (s.phase() == AiStatus.Phase.RUNNING || s.phase() == AiStatus.Phase.GUIDING)) {
                 int all = f.replanted() + f.replantsLeft();
                 return all == 0 ? 0.0F : clamp(f.replanted() / (float) all);
             }

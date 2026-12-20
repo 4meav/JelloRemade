@@ -73,6 +73,18 @@ final class AiRibbon {
         }
     }
 
+    /**
+     * The line's height at smoothed point {@code k}: {@link #LIFT} above the ground, or above the water or slab at the feet
+     * when seen from above it. A swimmer looks from below ({@code eye}), where the surface would hide it.
+     */
+    static double lift(AiRoute r, int k, double eye) {
+        int node = r.smoothNode(k);
+        double top = r.top(node);
+        // a whole block of water at the feet is a dive: the line stays down there
+        boolean above = top > r.y[node] && top < r.y[node] + 1.0 && eye > top;
+        return (above ? Math.max(r.sy[k], top) : r.sy[k]) + LIFT;
+    }
+
     /** Alpha where the strip starts near your feet (1.2 to 4 blocks) and toward its far end. */
     private static float fadeAt(AiWorld.Pass p, double d, double end) {
         double ahead = d - p.me;
@@ -94,7 +106,7 @@ final class AiRibbon {
         for (int k = k0; k <= k1 && k1 > k0; k++) {
             double d = r.salong[k];
             float alpha = fadeAt(p, d, to) * (pulses ? pulse(p, d) : 1.0F);
-            strip.add(r.sx[k] - p.cam.x, r.sy[k] + LIFT - p.cam.y, r.sz[k] - p.cam.z, alpha);
+            strip.add(r.sx[k] - p.cam.x, lift(r, k, p.cam.y) - p.cam.y, r.sz[k] - p.cam.z, alpha);
         }
 
         return strip;
@@ -126,7 +138,7 @@ final class AiRibbon {
             double len = Math.max(1.0E-6, Math.sqrt(tx * tx + tz * tz));
             double lx = tz / len * 0.2;
             double lz = -tx / len * 0.2;
-            double y = r.sy[k] + LIFT - p.cam.y;
+            double y = lift(r, k, p.cam.y) - p.cam.y;
             int c = AiWorld.argb(0xFFFFFF, 0.8F * AiWaymarks.fade(d - p.me, 1.2, 4.0));
             p.w.vertex(r.sx[k] - lx - p.cam.x, y, r.sz[k] - lz - p.cam.z, c);
             p.w.vertex(r.sx[k] + lx - p.cam.x, y, r.sz[k] + lz - p.cam.z, c);
@@ -142,8 +154,8 @@ final class AiRibbon {
         for (double d = from; d + 0.5 < to; d += 1.4) {
             int a = r.smoothAt(d);
             int b = r.smoothAt(d + 0.6);
-            p.w.vertex(r.sx[a] - p.cam.x, r.sy[a] + LIFT - p.cam.y, r.sz[a] - p.cam.z, color);
-            p.w.vertex(r.sx[b] - p.cam.x, r.sy[b] + LIFT - p.cam.y, r.sz[b] - p.cam.z, color);
+            p.w.vertex(r.sx[a] - p.cam.x, lift(r, a, p.cam.y) - p.cam.y, r.sz[a] - p.cam.z, color);
+            p.w.vertex(r.sx[b] - p.cam.x, lift(r, b, p.cam.y) - p.cam.y, r.sz[b] - p.cam.z, color);
         }
 
         p.w.end();
@@ -154,7 +166,7 @@ final class AiRibbon {
         AiRoute r = p.route;
         for (double d = Math.ceil(from / every) * every; d < to; d += every) {
             int k = r.smoothAt(d);
-            bead(p, r.sx[k], r.sy[k] + LIFT, r.sz[k], AiWorld.argb(0x8CC6FF, 0.9F));
+            bead(p, r.sx[k], lift(r, k, p.cam.y), r.sz[k], AiWorld.argb(0x8CC6FF, 0.9F));
         }
     }
 

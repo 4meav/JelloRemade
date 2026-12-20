@@ -1,0 +1,91 @@
+# Boats in Jello AI's UI (beta 5): a real crossing with the HUD card in both Path looks, then the "Use a boat" row.
+# The lake is b5-ai-boats' (b5-ai-engine): 91 blocks long, 29 wide, walls along both sides.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-boat.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world aiboat normal seed=20261217 creative
+cmd /gamemode creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule spawn_mobs false
+cmd /tp @s 55 160 15
+sleep-real 8000
+cmd /fill 0 150 0 115 156 30 air
+cmd /fill 0 147 0 115 149 30 stone
+cmd /fill 10 148 1 100 149 29 water
+cmd /fill 10 150 0 100 153 0 stone
+cmd /fill 10 150 30 100 153 30 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_boat
+ai look waymarks
+cmd /tp @s 4 150 15 -90 10
+sleep-real 4000
+ai engine walk 106 150 15
+sleep-real 9000
+ai engine status
+frames 2
+capture boat_card_waymarks
+sleep-job 40000
+ai engine status
+ai look ribbon
+cmd /tp @s 106 150 15 90 10
+sleep-real 4000
+ai engine walk 4 150 15
+sleep-real 9000
+ai engine status
+frames 2
+capture boat_card_ribbon
+sleep-job 40000
+ai engine status
+ai look waymarks
+# the crossing as a step of the route: its sign in the world and the card's rows before it, then the map of it
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture boat_step_waymarks
+ai engine exec stop
+sleep-real 2500
+ai look ribbon
+cmd /tp @s 1 150 15 -90 10
+sleep-real 3000
+ai engine walk 106 150 15
+sleep-real 700
+frames 2
+capture boat_step_ribbon
+sleep-real 7000
+# the boat is gone in the middle of the lake: the card says so for a few seconds, and the walk goes on swimming
+cmd /kill @e[type=minecraft:oak_boat]
+cmd /clear @s
+sleep-real 1200
+ai engine status
+frames 2
+capture boat_gone_ribbon
+sleep-real 6500
+ai engine status
+frames 2
+capture boat_gone_after
+ai engine exec stop
+ai look waymarks
+# the settings rows last: an open screen would cover the cards
+ai fake idle
+ai open settings 2
+frames 30
+capture boat_row_j6
+ai fake guide
+ai open settings 2
+frames 30
+capture boat_row_legit_j6
+ui6 style 5
+frames 30
+capture boat_row_legit_j5
+ai fake idle
+ai open settings 2
+frames 30
+capture boat_row_j5
+quit

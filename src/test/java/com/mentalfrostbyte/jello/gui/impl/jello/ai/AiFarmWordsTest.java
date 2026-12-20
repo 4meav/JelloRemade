@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** What the farm's screens say (boards f01 to f08). */
 class AiFarmWordsTest {
@@ -29,6 +30,19 @@ class AiFarmWordsTest {
     private static AiStatus.Farming farming(int harvested, int ripe, int round) {
         return new AiStatus.Farming(AiStatus.Farming.Stage.HARVESTING, harvested, 0, ripe, 0, null, round, -1, null, null, -1, Map.of(),
                 null, 0);
+    }
+
+    @Test
+    void betweenTwoCropsTheSeedsAreTheMostCutOnes() {
+        Map<JobSpec.Crop, Integer> cut = new EnumMap<>(Map.of(JobSpec.Crop.SUGAR_CANE, 40, JobSpec.Crop.POTATOES, 20, JobSpec.Crop.BEETROOT, 10));
+        AiStatus.Farming between = new AiStatus.Farming(AiStatus.Farming.Stage.HARVESTING, 70, 30, 154, 0, null, 1, -1, null, null, -1, cut,
+                null, 0);
+        assertEquals(JobSpec.Crop.POTATOES, AiFarmWords.seedCrop(between)); // cane isn't planted back
+        AiStatus.Farming wheat = new AiStatus.Farming(AiStatus.Farming.Stage.HARVESTING, 70, 30, 154, 0, JobSpec.Crop.WHEAT, 1, -1, null, null,
+                -1, cut, null, 0);
+        assertEquals(JobSpec.Crop.WHEAT, AiFarmWords.seedCrop(wheat));
+        assertNull(AiFarmWords.seedCrop(farming(0, 12, 1)));
+        assertNull(AiFarmWords.seedCrop(null));
     }
 
     @Test

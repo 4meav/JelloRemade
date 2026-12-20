@@ -13,6 +13,8 @@ public enum AiIcon {
     STRAIGHT, TURN_RIGHT, BRIDGE, BREAK, SWIM, CLIMB, LEDGE, FLAG, PICK,
     // round 2 settings: the Elytra row (r2-s3)
     WING,
+    // a crossing by boat on the route
+    BOAT,
     // the Hub's Build a module row (f01): the four-pointed star
     SPARK;
 
@@ -218,6 +220,13 @@ public enum AiIcon {
             case PICK -> {
                 c.polyline(curve(4.0F, 9.0F, 9.0F, 3.0F, 15.0F, 3.0F, 20.0F, 9.0F, 8), 2.4F, 0.0F, 0.0F, k);
                 path(c, k, 2.4F, 12.0F, 5.0F, 12.0F, 21.0F);
+            }
+            case BOAT -> {
+                // a rowing boat from the side, its oar over the far edge, on the water
+                path(c, k, W, 3.0F, 10.5F, 21.0F, 10.5F, 18.0F, 16.0F, 6.0F, 16.0F, 3.0F, 10.5F);
+                path(c, k, W, 15.5F, 3.5F, 11.0F, 10.5F);
+                c.polyline(curve(3.0F, 20.5F, 7.0F, 17.5F, 9.0F, 23.5F, 12.0F, 20.5F, 6), W, 0.0F, 0.0F, k);
+                c.polyline(curve(12.0F, 20.5F, 15.0F, 17.5F, 17.0F, 23.5F, 21.0F, 20.5F, 6), W, 0.0F, 0.0F, k);
             }
             case WING -> {
                 // an elytra from behind: two wings hung from the shoulders, meeting in a notch at the middle

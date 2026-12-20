@@ -26,8 +26,8 @@ import java.util.WeakHashMap;
 
 /**
  * Jello AI on the Atlas (beta 5, boards 16 and 17). Right-clicking the map opens Jello AI's menu and its Go to panel,
- * which plans a path to the spot in the background; "Mine an area here…" opens the Area panel, where a drag on the map
- * picks the box. The map shows the path Jello AI plans or walks and the box ({@link AiAtlasMap}), and the strip at the
+ * which plans a path to the spot in the background; "Mine an area here…" opens the Area panel and "Farm an area here…" the
+ * Farm panel, where a drag on the map picks the box. The map shows the path Jello AI plans or walks and the box ({@link AiAtlasMap}), and the strip at the
  * bottom of the side column shows the preview or the running job. The Atlas calls in at four places: {@link #menu} and
  * {@link #map} from MapPane, {@link #view} and the strip ({@link #owns}, {@link #strip}) from AtlasScreen.
  */

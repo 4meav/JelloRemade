@@ -34,6 +34,7 @@ import java.util.Map;
  *   <li>{@code ai atlas goto <x> <z> | menu off | area <x1> <z1> <x2> <z2> | leave}: Jello AI on the open Atlas (boards 16 and
  *       17); see {@code AiAtlasDev}.</li>
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
+ *   <li>{@code ai mob fight|around|away|low|long [plan]}: the engine's message about a mob on the job that runs.</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
  * </ul>
  */
@@ -41,6 +42,13 @@ public final class AiDevHarness {
     private static AiFakeEngine fake;
 
     private AiDevHarness() {
+    }
+
+    /** The job is in this phase ("done"), or its farm at this stage ("storing"): what {@code ai-until} waits for. */
+    public static boolean at(String what) {
+        AiStatus s = JelloAi.get().status();
+        return s.phase().name().equalsIgnoreCase(what) || s.phase() == AiStatus.Phase.RUNNING && s.farming() != null
+                && s.farming().stage().name().equalsIgnoreCase(what);
     }
 
     public static void run(Minecraft mc, String arg) {
@@ -53,6 +61,7 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "mob" -> mob(mc, a.length > 1 ? a[1] : "fight", a.length > 2);
             case "farmchest" -> { // the farm's chest gets its name, as the boards have it, or the one given
                 BlockPos chest = com.mentalfrostbyte.jello.ai.farm.FarmScan.around(mc.player.blockPosition(), 20).nearestChest();
                 WaypointStore.current().add(Waypoint.create(a.length > 1 ? arg.trim().split("\\s+", 2)[1] : "Farm chest", chest,
@@ -358,6 +367,30 @@ public final class AiDevHarness {
         return fake;
     }
 
+    /**
+     * What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans;
+     * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed.
+     */
+    private static void mob(Minecraft mc, String what, boolean planning) {
+        AiFakeEngine f = engine0(mc);
+        AiStatus s = f.status;
+        String name = (what.equals("long") || what.equals("keep") ? net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN : net.minecraft.world.entity.EntityTypes.HUSK)
+                .getDescription().getString();
+        String said = switch (what) {
+            case "around" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.aroundMob", "Going around a mob");
+            case "away", "long" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.away", "Getting away: {0}", name);
+            case "low" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.lowHealthAway", "Low health: getting away first");
+            case "keep" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}", name);
+            case "noboat" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead");
+            default -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.fight.fighting", "Fighting: {0}", name);
+        };
+        boolean keep = what.equals("keep");
+        f.status = new AiStatus(keep ? AiStatus.Phase.SAFETY_STOP : planning ? AiStatus.Phase.PLANNING : s.phase(), s.jobId(), s.job(), s.engine(),
+                s.stepKind(), s.step(), s.steps(), s.etaTicks(), s.distanceLeft(), s.toBreak(), s.toPlace(), s.startedAtMs(), said, s.mining(),
+                s.supplies(), keep ? new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.LOW_HEALTH, null, said) : s.safetyStop(),
+                s.stuck(), s.finished(), s.againstRules(), keep ? List.of(AiChoice.RESUME, AiChoice.GO_HOME, AiChoice.STOP) : s.choices(), s.farming());
+    }
+
     private static void fake(Minecraft mc, String state) {
         AiFakeEngine f = engine(mc);
         long now = System.currentTimeMillis();
@@ -467,10 +500,9 @@ public final class AiDevHarness {
             }
             case "farm-preview" -> f.preview(JobSpec.Farm.around(f.origin, 20, List.of(), true, null, false, false, "all crops"));
             case "farm", "farm-replant", "farm-store", "farm-round", "farm-wait", "farm-done", "farm-seeds", "farm-stuck" -> AiFarmFakes.set(mc, f, state, now);
-            case "guide", "guide-farm" -> { // guide-farm: as if the engine could guide a farm too (board f07)
+            case "guide" -> {
                 f.legit = true;
-                f.farm = new Permission(state.equals("guide") ? Permission.Value.OFF : Permission.Value.GUIDE_ONLY, "Hypixel",
-                        "Bots are not allowed");
+                f.farm = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.walk = new Permission(Permission.Value.GUIDE_ONLY, "Hypixel", "Bots are not allowed");
                 f.mine = new Permission(Permission.Value.OFF, "Hypixel", "Bots are not allowed");
             }
