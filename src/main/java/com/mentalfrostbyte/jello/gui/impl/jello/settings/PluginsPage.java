@@ -721,7 +721,7 @@ final class PluginsPage implements SettingsPage {
         String name = fit(this.nameFont, info.name(), textRight - tx);
         GuiUx.text(this.nameFont, tx, y + this.nameY, name, UxRender.alpha(look.dim ? DIM_NAME : INK, alpha));
         int vx = tx + GuiUx.width(this.nameFont, name) + this.m(6, 10);
-        String meta = info.version() + (info.byline().isEmpty() ? "" : "  · " + info.byline());
+        String meta = info.version() + (info.authors().isEmpty() ? "" : "  · " + byline(info));
         if (vx < textRight) {
             float vy = y + this.nameY + (this.nameFont.getHeight() - this.smallFont.getHeight()) * 0.7F;
             GuiUx.text(this.smallFont, vx, vy, fit(this.smallFont, meta, textRight - vx), UxRender.alpha(SUB, alpha));
@@ -1025,7 +1025,7 @@ final class PluginsPage implements SettingsPage {
         int onW = GuiUx.width(this.linkFont, onLabel);
         int onX = checkX - this.m(10, 16) - onW;
         GuiUx.text(this.titleFont, nx, top + this.m(32, 54), fit(this.titleFont, info.name(), onX - nx - this.gap), UxRender.alpha(INK, alpha));
-        String meta = info.version() + (info.byline().isEmpty() ? "" : " · " + info.byline()) + " · "
+        String meta = info.version() + (info.authors().isEmpty() ? "" : " · " + byline(info)) + " · "
                 + JelloText.t("plugins.meta.api", "made for plugin API {0}", info.apiVersion());
         GuiUx.text(this.smallFont, nx, top + this.m(66, 100), fit(this.smallFont, meta, onX - nx - this.gap), UxRender.alpha(SUB, alpha));
         GuiUx.text(this.linkFont, onX, checkTop + (this.check - this.linkFont.getHeight()) / 2.0F, onLabel, UxRender.alpha(INK, alpha));
@@ -1440,5 +1440,10 @@ final class PluginsPage implements SettingsPage {
             }
         }
         return false;
+    }
+
+    /** "by A, B" in the player's language; author names stay as the plugin gives them. */
+    private static String byline(PluginInfo info) {
+        return JelloText.t("plugins.meta.by", "by {0}", String.join(", ", info.authors()));
     }
 }
