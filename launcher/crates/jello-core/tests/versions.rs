@@ -53,8 +53,8 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     world(&paths, "default", "Survival", b"survival");
     world(&paths, "default", "Creative", b"creative!");
     std::fs::write(game.join("options.txt"), "key_key.jump:key.keyboard.space").unwrap();
-    std::fs::create_dir_all(game.join(jello_core::JELLO_DIR)).unwrap();
-    std::fs::write(game.join(jello_core::JELLO_DIR).join("config.json"), "{}").unwrap();
+    std::fs::create_dir_all(game.join(jello_core::OLD_JELLO_DIR)).unwrap();
+    std::fs::write(game.join(jello_core::OLD_JELLO_DIR).join("config.json"), "mine").unwrap();
     common::write_jar(&game.join("mods").join("mine.jar"), None);
     std::fs::create_dir_all(game.join("logs")).unwrap();
     std::fs::write(game.join("logs").join("latest.log"), "old run").unwrap();
@@ -86,7 +86,8 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     assert_eq!(std::fs::read(to.join("saves/Survival/level.dat")).unwrap(), before);
     assert!(to.join("saves/Creative/region/r.0.0.mca").is_file());
     assert_eq!(std::fs::read_to_string(to.join("options.txt")).unwrap(), "key_key.jump:key.keyboard.space");
-    assert!(to.join("jello/config.json").is_file());
+    assert_eq!(std::fs::read_to_string(to.join("jello/config.json")).unwrap(), "mine");
+    assert!(!to.join(jello_core::OLD_JELLO_DIR).exists(), "Jello's folder has its new name in the copy");
     for left in ["mods", "logs", ".fabric", "screenshots/a.png"] {
         assert!(!to.join(left).exists(), "{left} stays behind");
     }
@@ -96,11 +97,46 @@ fn a_version_copy_takes_the_worlds_and_leaves_the_original_alone() {
     assert_eq!(orig.version, "26.3");
     assert_eq!(std::fs::read(game.join("saves/Survival/level.dat")).unwrap(), before);
     assert!(game.join("mods/mine.jar").is_file());
+    assert_eq!(std::fs::read_to_string(game.join(jello_core::OLD_JELLO_DIR).join("config.json")).unwrap(), "mine");
+    assert!(!game.join("jello").exists());
     let ids: Vec<_> = store.list().iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["default", copy.id.as_str()]);
     // a second copy gets a name of its own
     assert_eq!(store.version_copy("default", "26.4.1").unwrap().name, "Default 26.4.1 2");
     assert!(store.insert_after("default", copy).is_err(), "the same id twice");
+}
+
+/// The client of 26.3 only knows the old name; newer ones use the new one.
+#[test]
+fn a_start_moves_jellos_folder_only_off_26_3() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    let new = store.create("New").unwrap().id.clone();
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    let files = |id: &str| {
+        let game = paths.profile_dir(id);
+        (game.join(jello_core::OLD_JELLO_DIR).join("config.json"), game.join("jello").join("config.json"))
+    };
+    for id in ["default", new.as_str()] {
+        std::fs::create_dir_all(files(id).0.parent().unwrap()).unwrap();
+        std::fs::write(files(id).0, id).unwrap();
+    }
+
+    let mut store = ProfileStore::open(&paths).unwrap();
+    let (old, now) = files("default");
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "default");
+    assert!(!now.exists());
+    assert_eq!(paths.jello_dir_for(store.get("default").unwrap()), old.parent().unwrap());
+    assert!(!files(&new).0.exists());
+    assert_eq!(std::fs::read_to_string(files(&new).1).unwrap(), new);
+
+    // switching the profile takes the folder along, there and back
+    store.update("default", |p| p.version = "26.4.1".into()).unwrap();
+    assert_eq!(std::fs::read_to_string(&now).unwrap(), "default");
+    assert!(!old.exists());
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "default");
+    assert!(!now.exists());
 }
 
 #[test]
