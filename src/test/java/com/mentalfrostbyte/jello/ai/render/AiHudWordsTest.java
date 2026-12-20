@@ -127,6 +127,12 @@ class AiHudWordsTest {
         AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, failed), NOW);
         assertEquals("Going around a mob", AiHudWords.note(saying(AiStatus.Phase.RUNNING, VILLAGE, null, "Going around a mob"), NOW + 1_000L));
         assertNull(AiHudWords.note(planned, NOW + 2_000L));
+
+        // the same for one that keeps out of water
+        String round = "The boat didn't work, looking for a way round";
+        assertEquals(round, AiHudWords.note(saying(AiStatus.Phase.PLANNING, VILLAGE, null, round), NOW));
+        assertEquals(round, AiHudWords.note(planned, NOW + 2_000L));
+        assertNull(AiHudWords.note(planned, NOW + 5_000L));
     }
 
     @Test
@@ -161,6 +167,15 @@ class AiHudWordsTest {
         AiStatus done = new AiStatus(AiStatus.Phase.DONE, 5, area, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 600_000L,
                 null, null, null, null, null, r, false, List.of());
         assertTrue(AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW).sub().endsWith(" · 1 block left"));
+    }
+
+    @Test
+    void aTripThatFailedSaysWhyOnTheLastLine() {
+        JobRecord r = ended(VILLAGE, JobRecord.Outcome.FAILED, "No way down: stopped 86 blocks above");
+        AiStatus done = new AiStatus(AiStatus.Phase.DONE, 7, VILLAGE, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 1000L,
+                null, null, null, null, null, r, false, List.of());
+        String line = AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW).sub();
+        assertTrue(line.startsWith("Last: Go to Village · failed ") && line.endsWith(" · No way down: stopped 86 blocks above"), line);
     }
 
     @Test
@@ -389,8 +404,31 @@ class AiHudWordsTest {
     }
 
     @Test
+    void onlyAGoToThatFailedSaysItDidntGetThere() {
+        JobSpec village = JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Village");
+        assertEquals("Didn't get to Village", AiHudWords.missedTitle(ended(village, JobRecord.Outcome.FAILED)));
+        assertEquals("Didn't get to Iron ore", AiHudWords.missedTitle(ended(new JobSpec.GoToBlock("minecraft:iron_ore", "Iron ore", false),
+                JobRecord.Outcome.FAILED)));
+        assertNull(AiHudWords.missedTitle(ended(village, JobRecord.Outcome.DONE)));
+        assertNull(AiHudWords.missedTitle(ended(village, JobRecord.Outcome.STOPPED)));
+        assertNull(AiHudWords.missedTitle(ended(DIAMONDS, JobRecord.Outcome.FAILED)));
+    }
+
+    private static JobRecord ended(JobSpec spec, JobRecord.Outcome outcome) {
+        return ended(spec, outcome, null);
+    }
+
+    private static JobRecord ended(JobSpec spec, JobRecord.Outcome outcome, String reason) {
+        return new JobRecord(7, spec, outcome, reason, "Jello AI 1.0", NOW - 1000L, NOW, Level.OVERWORLD, 30, Map.of(), null, List.of());
+    }
+
+    @Test
     void helpers() {
         assertEquals("Crosses the river at the ford", AiHudWords.firstClause("Crosses the river at the ford; no drops over 3."));
+        // the full-width marks of Chinese and Japanese
+        assertEquals("下りる道がありません", AiHudWords.firstClause("下りる道がありません：86 ブロック上で停止"));
+        assertEquals("1 周完了", AiHudWords.firstClause("1 周完了。収穫物をしまいます"));
+        assertEquals("没有路", AiHudWords.firstClause("没有路；正在重试"));
         assertEquals("a · c", AiHudWords.join("a", "", "c"));
     }
 }

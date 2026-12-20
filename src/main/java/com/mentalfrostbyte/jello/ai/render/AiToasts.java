@@ -533,10 +533,22 @@ public final class AiToasts implements SigmaHudElement {
                 AiHudCard.RED, Art.BAD, null, null, true, s.jobId(), s.phase(), false));
     }
 
-    /** A finished job (board 24). Only jobs that got there or got their count; stopping and failing say so elsewhere. */
+    /**
+     * A finished job (board 24): one that got there or got its count, and a Go to that ended without getting there (red, with
+     * why). Stopping and other jobs' failing say so elsewhere.
+     */
     static void done(JobRecord r) {
         if (r.spec() instanceof JobSpec.Fly f) {
             flight(r, f); // a flight says how it ended, landed or not: the autopilot leaves that to Jello AI
+            return;
+        }
+
+        JobSpec spec = r.spec();
+        String id = "done:" + r.id();
+        String missed = AiHudWords.missedTitle(r);
+        if (missed != null) {
+            show(new Toast(id, missed, r.reason() == null ? "" : r.reason(), List.of(), AiHudCard.RED, Art.ICON, null, AiIcon.WARN, false,
+                    r.id(), null, false));
             return;
         }
 
@@ -544,8 +556,6 @@ public final class AiToasts implements SigmaHudElement {
             return;
         }
 
-        JobSpec spec = r.spec();
-        String id = "done:" + r.id();
         if (AiWords.isMining(spec)) {
             List<Button> buttons = List.of(
                     new Button("", t("ai.toast.run_again", "Run again"), true, () -> AiActions.handle(() -> JelloAi.get().runAgain(r.id()), spec)),
