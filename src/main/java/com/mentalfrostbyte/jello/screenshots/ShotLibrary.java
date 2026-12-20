@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +33,7 @@ import java.util.stream.Stream;
 
 /**
  * The screenshots folder ({@code <gameDir>/screenshots}) plus what Jello remembers about each shot, kept in
- * {@code sigma5/screenshots.json}: favourites, the world or server it was taken in, and uploads (link, delete token,
+ * {@code jello/screenshots.json}: favourites, the world or server it was taken in, and uploads (link, delete token,
  * host). Files are never written here except that store; the folder is only listed. Render thread only, except
  * {@link #rememberWorld}, which may come from the screenshot writer.
  */
@@ -73,7 +73,7 @@ public final class ShotLibrary {
     }
 
     public static Path store() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("screenshots.json");
+        return JelloFolder.dir().resolve("screenshots.json");
     }
 
     /** Lists the folder again (newest first). Cheap enough to call every couple of seconds while the manager is open. */

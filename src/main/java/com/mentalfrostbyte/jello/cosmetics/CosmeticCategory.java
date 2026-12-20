@@ -19,7 +19,7 @@ public enum CosmeticCategory {
         this.hint = hint;
     }
 
-    /** The key in {@code sigma5/cosmetics.json}. */
+    /** The key in {@code jello/cosmetics.json}. */
     public String key() {
         return this.name().toLowerCase(Locale.ROOT);
     }

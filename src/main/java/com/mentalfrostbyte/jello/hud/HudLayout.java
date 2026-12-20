@@ -3,7 +3,7 @@ package com.mentalfrostbyte.jello.hud;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
 
 /**
- * The user's placement of one HUD element, saved in {@code sigma5/hud.json}. M6-internal (not part of C8).
+ * The user's placement of one HUD element, saved in {@code jello/hud.json}. M6-internal (not part of C8).
  * <p>
  * Offsets are measured inward from the anchor point in Sigma units, so an element anchored {@code TOP_RIGHT} with
  * offset (10, 10) keeps its top-right corner 10 units from the window's top-right corner across resizes. For the

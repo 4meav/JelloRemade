@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.schematic.dev;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsScreen;
 import com.mentalfrostbyte.jello.module.Module;
@@ -415,8 +416,8 @@ public final class SchemDevHarness {
             dumpMismatches(manager.activeView());
             shot(mc, "baritone-done");
         }, null, 5, false);
-        add("placements saved", manager::changed, () -> Files.isRegularFile(FabricLoader.getInstance().getGameDir()
-                .resolve("sigma5").resolve("schematics").resolve("placements.json")), 60, true);
+        add("placements saved", manager::changed, () -> Files.isRegularFile(JelloFolder.dir()
+                .resolve("schematics").resolve("placements.json")), 60, true);
         add("end", () -> {
         }, null, 40, false);
     }

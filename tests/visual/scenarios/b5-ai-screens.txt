@@ -1,0 +1,137 @@
+# Jello AI never stops for a screen or a lost focus in singleplayer (b5-ai-engine, CR-B5-AI-SCREENS). Behind the game menu
+# it farms: walks, harvests, swaps seeds in from the main inventory, plants, opens the chest and stores. Behind Jello
+# Options (a screen that pauses) it eats and digs with a pickaxe swapped in; behind the map it walks; with the focus lost
+# (Pause on Lost Focus on) it walks on. Each status line says paused=false, and the screen stays the player's. The
+# controls: with no job, Jello Options and the lost focus pause as vanilla.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-screens.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+cmd /fill 19 150 0 90 156 6 air
+cmd /fill 19 149 0 90 149 6 stone
+cmd /fill 2 149 2 8 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 8 149 5 water
+cmd /gamerule spawn_mobs false
+cmd /difficulty normal
+cmd /fill 2 150 2 8 150 2 wheat[age=7]
+cmd /setblock 6 150 9 chest[facing=north]
+cmd /fill 12 150 10 14 151 12 stone
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s inventory.4 with minecraft:wheat_seeds 16
+cmd /item replace entity @s inventory.5 with minecraft:iron_pickaxe
+cmd /item replace entity @s inventory.6 with minecraft:bread 16
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 farm behind the game menu
+ai engine farm 0 149 0 10 153 18 6 150 9
+pause
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture screens_01_menu
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine blocks 0 149 0 10 153 18
+ai engine exec stop
+open none
+sleep-real 500
+log step 2 no job: a pausing screen pauses
+open options
+sleep-real 2000
+ai engine status
+open none
+cmd /effect give @s minecraft:hunger 7 255 true
+sleep-real 7500
+log step 3 eat and dig behind a pausing screen
+ai engine status
+ai engine exec area 12 150 10 14 151 12
+open options
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture screens_02_options
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+ai engine blocks 11 150 9 15 152 13
+ai engine exec stop
+open none
+cmd /effect give @s minecraft:saturation 1 20 true
+cmd /effect give @s minecraft:instant_health 1 4 true
+cmd /tp @s 17 150 3 -90 10
+sleep-real 1000
+log step 4 walk behind the map, then with the focus lost
+ai engine walk 85 150 3
+open maps
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture screens_03_map
+open none
+ai engine window lost
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+log step 5 no job: the lost focus pauses
+ai engine exec stop
+sleep-real 2000
+ai engine status
+ai engine window back
+open none
+sleep-real 1000
+ai engine status
+log step end
+quit

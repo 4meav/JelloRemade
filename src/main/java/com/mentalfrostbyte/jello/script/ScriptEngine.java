@@ -45,9 +45,10 @@ final class ScriptEngine implements ScriptModules {
         ScriptChecker.Partial p = ScriptChecker.partial(source, problems);
         List<Setting> settings = new ArrayList<>();
         p.settings().values().forEach(s -> settings.add(s.view()));
-        List<Block> blocks = ScriptWords.blocks(p.script(), p.settings());
-        List<Safety> safety = ScriptSafety.check(p.actions(), this.context.get());
-        return new Check(List.copyOf(problems), p.id(), p.name(), p.category(), p.hooks(), p.actions(), List.copyOf(settings), blocks, safety);
+        ScriptWords.Rows rows = ScriptWords.rows(p.script(), p.settings());
+        ScriptSafety.Context here = this.context.get();
+        return new Check(List.copyOf(problems), p.id(), p.name(), p.category(), p.hooks(), p.actions(), List.copyOf(settings),
+                rows.blocks(), ScriptSafety.check(p.actions(), here), ScriptSafety.blocked(rows.actions(), here));
     }
 
     @Override

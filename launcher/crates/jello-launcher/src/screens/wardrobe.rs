@@ -1,5 +1,5 @@
 //! Wardrobe (board 03 of b5-wardrobe): capes, wings, hats, halos, pets and emotes. Reads and writes the same
-//! `sigma5/cosmetics.json` the game does, for the selected profile (see `cosmetics.rs`), so what you pick here is what
+//! `jello/cosmetics.json` the game does, for the selected profile (see `cosmetics.rs`), so what you pick here is what
 //! the game shows the next time it starts.
 //!
 //! The preview is the 3D player wearing the skin from the Skins library and the game's own models: wings, halos, hats
@@ -16,6 +16,7 @@ use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Image, MeshPart, Rect, SkinTexture, TextStyle, Ui, Xf};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 const WHITE: Color = Color::WHITE;
@@ -30,8 +31,8 @@ const SLOTS: [Category; 5] = [Category::Capes, Category::Wings, Category::Hats, 
 
 pub struct WardrobeState {
     cat: usize,
-    /// The profile whose file is loaded.
-    store: Option<(String, Wardrobe)>,
+    /// Jello's folder the file was loaded from: another profile, or this one on another version, has another.
+    store: Option<(PathBuf, Wardrobe)>,
     /// The preview's turn, and where a drag started (pointer x, yaw).
     yaw: f32,
     drag: Option<(f32, f32)>,
@@ -95,13 +96,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     shell::page_title(ui, t!("wardrobe.title"), t!("wardrobe.subtitle"));
 
     // the selected profile's file
-    let (pid, pname) = {
+    let (folder, pname) = {
         let p = l.profiles.selected();
-        (p.id.clone(), p.name.clone())
+        (l.paths.jello_dir_for(p), p.name.clone())
     };
     let ws = &mut l.wardrobe;
-    if ws.store.as_ref().is_none_or(|(id, _)| *id != pid) {
-        ws.store = Some((pid.clone(), Wardrobe::open(&l.paths.profile_dir(&pid))));
+    if ws.store.as_ref().is_none_or(|(from, _)| *from != folder) {
+        let store = Wardrobe::open(&folder);
+        ws.store = Some((folder, store));
     }
     let now = ui.time();
     if let Some(m) = ws.msg.as_mut() {

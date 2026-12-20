@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.item.kits;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The saved kits, in {@code sigma5/kits.json}: {@code {"selected": 0, "kits": [{"name", "slots": [{"slot", "item",
+ * The saved kits, in {@code jello/kits.json}: {@code {"selected": 0, "kits": [{"name", "slots": [{"slot", "item",
  * "count", "locked"}]}]}}. Client thread.
  */
 public final class KitStore {
@@ -36,7 +36,7 @@ public final class KitStore {
     }
 
     public static Path defaultFile() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("kits.json");
+        return JelloFolder.dir().resolve("kits.json");
     }
 
     public List<Kit> kits() {

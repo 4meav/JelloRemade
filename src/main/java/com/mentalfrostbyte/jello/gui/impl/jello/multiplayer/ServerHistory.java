@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.multiplayer;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -16,7 +17,6 @@ import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.util.Util;
@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Per-server play history for the Jello Multiplayer screen, {@code sigma5/server-history.json} (lane C2): time played,
+ * Per-server play history for the Jello Multiplayer screen, {@code jello/server-history.json} (lane C2): time played,
  * when the server was last left, and where the player was when they left it. Recorded from the first run of this
  * version on; a server with no record shows none of these (nothing is guessed).
  * <ul>
@@ -193,7 +193,7 @@ public final class ServerHistory {
     }
 
     private static Path file() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve(FILE);
+        return JelloFolder.dir().resolve(FILE);
     }
 
     private static void load() {

@@ -28,7 +28,7 @@ import java.util.Set;
  * release; bump its {@code revision} with every change). Verdicts sit on rule groups ("minimaps"), with a line for a module
  * a server names; modules are matched by class simple name. Jello Legit locks a banned module while on that server
  * ({@link ServerLocks}). The group {@code partyGroup} is party positions: banned keeps them off in both Jello flavours,
- * unless the player turns sharing on in Jello (kept in {@code sigma5/config.json} as {@code "networkPositionServers"}).
+ * unless the player turns sharing on in Jello (kept in {@code jello/config.json} as {@code "networkPositionServers"}).
  * A server's {@code versionMods} is what its rules say about multi-version mods (ViaFabricPlus); Jello Legit warns before
  * joining a server that bans them while ViaFabricPlus is loaded ({@link ViaJoinWarning}).
  */

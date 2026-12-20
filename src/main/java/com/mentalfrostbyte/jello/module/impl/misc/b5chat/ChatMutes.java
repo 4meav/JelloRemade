@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.misc.b5chat;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -7,7 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -20,7 +20,7 @@ import java.util.TreeSet;
 
 /**
  * Your own list of players whose chat you do not want to see (Player Menu's "Mute in chat", Chat Tabs' mute), kept in
- * {@code sigma5/chat-mutes.json}. Names, case ignored. Nothing is sent anywhere: the messages are only left out of the
+ * {@code jello/chat-mutes.json}. Names, case ignored. Nothing is sent anywhere: the messages are only left out of the
  * chat on this screen.
  */
 public final class ChatMutes {
@@ -56,7 +56,7 @@ public final class ChatMutes {
     }
 
     static Path file() {
-        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("chat-mutes.json");
+        return JelloFolder.dir().resolve("chat-mutes.json");
     }
 
     private static Set<String> names() {

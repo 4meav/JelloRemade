@@ -24,7 +24,7 @@ import java.util.Set;
  * Jello Legit on a server whose rules ban a module ({@link ServerRules}): the module is off while you are there and cannot be
  * turned on, and comes back when you leave. The profile is not changed: a locked module the player had on is saved as on.
  * Unclear modules stay on (the ClickGUI marks them). The first join of a server with rules on file shows a toast, again only
- * when its entry changes. Jello mode ignores all of this. Client thread only.
+ * when its entry changes. Jello mode ignores all of this, but for script modules ({@link Ruled}). Client thread only.
  */
 public final class ServerLocks {
     private static final String MARKS = "legitRuleMarks";
@@ -79,13 +79,13 @@ public final class ServerLocks {
 
     private static void join(@Nullable String address) {
         onLeave();
+        here = address == null ? null : ServerRules.server(address);
         if (Client.getInstance().clientMode != ClientMode.LEGIT || address == null) {
             return;
         }
         active = true;
-        here = ServerRules.server(address);
         for (Module module : modules()) {
-            if (module.enabled && locked(module)) {
+            if (module.enabled && !(module instanceof Ruled) && locked(module)) {
                 module.setState(false);
                 WANTED.add(module);
             }
@@ -94,9 +94,6 @@ public final class ServerLocks {
     }
 
     static void onLeave() {
-        if (!active) {
-            return;
-        }
         List<Module> back = new ArrayList<>(WANTED);
         active = false;
         here = null;
@@ -121,8 +118,31 @@ public final class ServerLocks {
         return active;
     }
 
+    /**
+     * A module its rules cover by what it does, not by its class, in Jello as in Jello Legit: a script module. It switches
+     * itself off with {@link #lock}; the rest (the ClickGUI's lock, coming back on as the player leaves) is as for any other.
+     */
+    public interface Ruled {
+        /** What {@code server}'s rules say about the module as it is now, or null when nothing is to be shown. */
+        ServerRules.@Nullable Verdict serverVerdict(ServerRules.Server server);
+    }
+
+    /** The server on file for this connection, in either client mode: the one a {@link Ruled} module's verdict is about. */
+    public static ServerRules.@Nullable Server joined() {
+        return here;
+    }
+
+    /** Switches {@code module}, on until now, off while the player is here: it comes back on as they leave, and is saved as on. */
+    public static void lock(Module module) {
+        module.setState(false);
+        WANTED.add(module);
+    }
+
     /** What this server's rules say about the module, or null when nothing is to be shown. */
     public static ServerRules.@Nullable Verdict verdict(Module module) {
+        if (module instanceof Ruled ruled) {
+            return here == null ? null : ruled.serverVerdict(here);
+        }
         if (!active) {
             return null;
         }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -16,7 +17,6 @@ import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import com.mentalfrostbyte.jello.waypoint.impl.JsonWaypointStore;
 import com.mentalfrostbyte.jello.waypoint.impl.MapTiles;
 import com.mentalfrostbyte.jello.waypoint.impl.WorldKeys;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -56,12 +56,12 @@ public class WaypointsManager extends Manager {
 		super.init();
 		try {
 			// Jello AI starts first: the pathing service routes to it (b5 AI plan 5).
-			com.mentalfrostbyte.jello.ai.jobs.JelloAiStartup.start(FabricLoader.getInstance().getGameDir().resolve("sigma5"));
+			com.mentalfrostbyte.jello.ai.jobs.JelloAiStartup.start(JelloFolder.dir());
 		} catch (RuntimeException | LinkageError e) {
 			Client.logger.error("Jello AI failed to start", e);
 		}
 		try {
-			this.pathing = new SigmaPathingService(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("pathing.json"));
+			this.pathing = new SigmaPathingService(JelloFolder.dir().resolve("pathing.json"));
 			this.pathing.init();
 			com.mentalfrostbyte.jello.pathing.hud.PathingHud.register(this.pathing);
 			// Lane UX's route on the map and in the world: Baritone's planned path (CR-W1-4) instead of the straight line.
@@ -106,9 +106,8 @@ public class WaypointsManager extends Manager {
 		boolean newWorld = !(WaypointStore.current() instanceof JsonWaypointStore store) || !store.worldKey().equals(key);
 		this.mapTiles.reset(newWorld);
 		if (newWorld) {
-			Path game = FabricLoader.getInstance().getGameDir();
 			try {
-				WaypointStore.setCurrent(JsonWaypointStore.open(game.resolve("sigma5").resolve("waypoints"), game.resolve("jello").resolve("maps"), key));
+				WaypointStore.setCurrent(JsonWaypointStore.open(JelloFolder.dir().resolve("waypoints"), JelloFolder.home().resolve("maps"), key));
 			} catch (RuntimeException e) {
 				Client.logger.error("Could not open the waypoint store for {}", key, e);
 			}
@@ -124,7 +123,7 @@ public class WaypointsManager extends Manager {
 		IntegratedServer integrated = MinecraftUtil.mc.getSingleplayerServer();
 		if (integrated != null) {
 			Path save = integrated.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
-			return WorldKeys.local(FabricLoader.getInstance().getGameDir(), save, integrated.getWorldData().getLevelName(),
+			return WorldKeys.local(JelloFolder.dir(), save, integrated.getWorldData().getLevelName(),
 					WaypointsManager::levelName);
 		}
 		if (MinecraftUtil.mc.getCurrentServer() != null) {
@@ -145,7 +144,7 @@ public class WaypointsManager extends Manager {
 
 	/** Upstream {@code method29999}: {@code jello/maps/<world key>}, relative to the game directory. */
 	public String getMapsDirectory() {
-		return "jello/maps/" + this.getWorldKey();
+		return JelloFolder.NAME + "/maps/" + this.getWorldKey();
 	}
 
 	/** Upstream {@code onTick}: samples newly loaded chunks into the map (client thread, a few per tick). */

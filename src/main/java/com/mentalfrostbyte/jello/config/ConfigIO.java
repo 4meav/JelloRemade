@@ -16,7 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Reads and writes Sigma's JSON files ({@code sigma5/config.json} and friends). Writes are atomic: the JSON goes to a
+ * Reads and writes Sigma's JSON files ({@code jello/config.json} and friends). Writes are atomic: the JSON goes to a
  * temporary file in the same directory, which then replaces the target, so a crash mid-write never leaves a truncated
  * config.
  */

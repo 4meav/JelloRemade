@@ -16,10 +16,12 @@ import net.minecraft.network.chat.Component;
  * hook, so it lands in a {@link SigmaScreenHost}), so the GUI can be tried without a world. In game the real bind
  * (KeyManager, right shift by default) opens it, so this key does nothing there. Never while an overlay is up.
  *
- * <p>Active in a development launch or with {@code -Dsigma.devKeys=true}.
+ * <p>Active in a development launch or with {@code -Dsigma.devKeys=true}. {@code -Dsigma.devKeys=false} turns it off in a
+ * development launch too, which then shows what a player sees.
  */
 public final class DevKeys {
-    private static final boolean ENABLED = FabricLoader.getInstance().isDevelopmentEnvironment() || Boolean.getBoolean("sigma.devKeys");
+    private static final boolean ENABLED = Boolean.parseBoolean(System.getProperty("sigma.devKeys",
+            String.valueOf(FabricLoader.getInstance().isDevelopmentEnvironment())));
 
     private DevKeys() {
     }

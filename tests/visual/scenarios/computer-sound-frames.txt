@@ -1,0 +1,103 @@
+# The frame time with "Computer sound" off and on in turn, uncapped, a tone playing in both (see computer-sound.txt and
+# tests/visual/computer-sound-tone.py). The log gets "frames off-1", "frames on-1" and so on. Nothing else should run:
+# hold both capture slots.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/computer-sound-frames.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+run 1000
+# warm-up: both paths, not logged as a round
+computersound on
+log computersound: tone warm-up
+computersound frames start
+sleep-real 8000
+computersound off
+sleep-real 4000
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames off-1
+sleep-real 1200
+computersound on
+sleep-real 700
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames on-1
+sleep-real 1200
+computersound off
+sleep-real 300
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames off-2
+sleep-real 1200
+computersound on
+sleep-real 700
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames on-2
+sleep-real 1200
+computersound off
+sleep-real 300
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames off-3
+sleep-real 1200
+computersound on
+sleep-real 700
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames on-3
+sleep-real 1200
+computersound off
+sleep-real 300
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames off-4
+sleep-real 1200
+computersound on
+sleep-real 700
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames on-4
+sleep-real 1200
+computersound off
+sleep-real 300
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames off-5
+sleep-real 1200
+computersound on
+sleep-real 700
+log computersound: tone frames
+sleep-real 500
+computersound frames start
+sleep-real 2500
+computersound frames on-5
+sleep-real 1200
+computersound off
+sleep-real 300
+log computer-sound: done
+quit

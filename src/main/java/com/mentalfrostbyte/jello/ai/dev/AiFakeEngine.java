@@ -227,6 +227,13 @@ public final class AiFakeEngine implements JelloAi {
         }
     }
 
+    /** For the harness: a choice the engine made by itself. */
+    void fireAutoAnswered(AiChoice choice, String why) {
+        for (AiListener l : List.copyOf(this.listeners)) {
+            l.autoAnswered(this.nextId, choice, why);
+        }
+    }
+
     /** For the harness: a job that ended, into history and to the listeners. */
     void fireFinished(JobRecord record) {
         this.history.addFirst(record);

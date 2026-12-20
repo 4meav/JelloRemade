@@ -1,8 +1,8 @@
 //! The in-game Wardrobe's catalogue and its save file, so the launcher and the game share one choice.
 //!
-//! The game keeps what you wear in `<game dir>/sigma5/cosmetics.json` (`CosmeticStore` in the client:
+//! The game keeps what you wear in `<game dir>/jello/cosmetics.json` (`CosmeticStore` in the client:
 //! `{"version":1,"equipped":{"capes":"sunset",..},"wheel":["wave",..]}`). The launcher starts the game with
-//! `--gameDir <profile folder>`, so the file for a profile is `<profile folder>/sigma5/cosmetics.json`.
+//! `--gameDir <profile folder>`, so the file for a profile is `<profile folder>/jello/cosmetics.json`.
 //! The game reads it once when it starts: a change made here shows the next time the game is started.
 //!
 //! The catalogue itself is Java code (`Cosmetic.java`, `Emote.java`), not a data file, so the table below
@@ -148,16 +148,16 @@ pub fn emote(key: &str) -> Option<&'static EmoteInfo> {
 /// `CosmeticStore.WHEEL_SIZE`.
 pub const WHEEL_SIZE: usize = 16;
 
-/// A profile's `sigma5/cosmetics.json`, kept as JSON so fields this launcher does not know survive a save.
+/// A profile's `jello/cosmetics.json`, kept as JSON so fields this launcher does not know survive a save.
 pub struct Wardrobe {
     path: PathBuf,
     root: Map<String, Value>,
 }
 
 impl Wardrobe {
-    /// `profile_dir` is the folder the game runs in (`Paths::profile_dir(id)`).
-    pub fn open(profile_dir: &Path) -> Wardrobe {
-        let path = profile_dir.join("sigma5").join("cosmetics.json");
+    /// `jello` is Jello's folder of the profile (`Paths::jello_dir_for`).
+    pub fn open(jello: &Path) -> Wardrobe {
+        let path = jello.join("cosmetics.json");
         let root = match std::fs::read_to_string(&path) {
             Ok(text) => match serde_json::from_str::<Value>(&text) {
                 Ok(Value::Object(m)) => m,
@@ -441,6 +441,22 @@ mod tests {
         }
         for it in items_of(Category::Halos) {
             assert!(m.of(it.id).iter().any(|s| s.part.blend == MeshBlend::Additive && s.part.full_bright));
+        }
+    }
+
+    /// The client of 26.3 reads the old folder, also when the profile has none yet.
+    #[test]
+    fn what_you_pick_goes_where_the_profiles_client_reads_it() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = jello_core::Paths::new(d.path());
+        for (version, dir) in [("26.3", jello_core::OLD_JELLO_DIR), ("26.4.1", jello_core::JELLO_DIR)] {
+            let profile = jello_core::Profile { id: version.replace('.', "-"), version: version.into(), ..Default::default() };
+            let it = &ITEMS[0];
+            Wardrobe::open(&paths.jello_dir_for(&profile)).toggle(it).unwrap();
+            let game = paths.profile_dir(&profile.id);
+            assert!(game.join(dir).join("cosmetics.json").is_file(), "{version}");
+            assert_eq!(std::fs::read_dir(&game).unwrap().count(), 1, "{version}: only that folder");
+            assert_eq!(Wardrobe::open(&paths.jello_dir_for(&profile)).equipped(it.category).map(|w| w.id), Some(it.id));
         }
     }
 

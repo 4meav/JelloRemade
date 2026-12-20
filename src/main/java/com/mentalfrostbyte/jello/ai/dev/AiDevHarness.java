@@ -165,6 +165,8 @@ public final class AiDevHarness {
             case "stash" -> fake.fireStashed(1652, new JobSpec.Place("Storage", new BlockPos(118, 64, -22), AiFakeEngine.OVERWORLD));
             case "arrive" -> fake.fireFinished(fake.record(AiFakeEngine.place("Home", 120, 64, -30), JobRecord.Outcome.DONE, null,
                     now - 95_000L, now, 120, Map.of(), null));
+            case "auto" -> fake.fireAutoAnswered(AiChoice.SKIP_THEM, com.mentalfrostbyte.jello.i18n.JelloText.t("ai.farm.autoSkipped",
+                    "Stuck for 30 s, so it skips the crops it can't reach until the next round"));
             default -> throw new UnsupportedOperationException("ai toast " + what);
         }
     }
