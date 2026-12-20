@@ -13,7 +13,7 @@ import java.util.EnumSet;
  */
 public final class SafetyMonitor {
     /** Creeper distance that makes Jello AI walk away. */
-    static final double CREEPER_RANGE = 4;
+    static final double CREEPER_RANGE = 5;
 
     /** In order of urgency. */
     private enum Condition {

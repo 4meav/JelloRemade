@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * The dangerous mobs around the player (CR-B5-AI-MOBS): only ones the player can see, or that hit them, so Jello AI
@@ -37,8 +38,8 @@ public final class MobWatch {
     static final double HEIGHT = 8;
     /** A mob that hit the player counts as its attacker this long after its last hit: 10 s. */
     static final int HIT_TICKS = 200;
-    /** A creeper in sight this close is backed away from before it starts to swell. */
-    static final double CREEPER_CLOSE = 3.5;
+    /** A creeper in sight this close is backed away from: at 3 it swells, and goes on until it is 7 away. */
+    static final double CREEPER_CLOSE = 4.5;
 
     private final List<Mob> threats = new ArrayList<>();
     private MobField field = MobField.NONE;
@@ -112,6 +113,37 @@ public final class MobWatch {
             return null;
         }
         return MobRules.avoid(this.facts(mob)) ? mob : null;
+    }
+
+    /** The nearest mob within {@code reach} that is going for somebody and may be hit, but none to {@code skip}; or null. */
+    public @Nullable Mob pressing(LocalPlayer player, double reach, Predicate<Mob> skip) {
+        Mob best = null;
+        double nearest = reach;
+        for (Mob mob : this.threats) {
+            double d = distance(player, mob);
+            if (mob.isAlive() && !mob.isRemoved() && d <= nearest && !skip.test(mob)) {
+                MobRules.Facts facts = this.facts(mob);
+                if (MobRules.fight(facts) && (facts.attacking() || facts.hitPlayer())) {
+                    best = mob;
+                    nearest = d;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** The nearest dangerous mob within {@code range} blocks, or null. */
+    public @Nullable Mob nearest(LocalPlayer player, double range) {
+        Mob best = null;
+        double nearest = range;
+        for (Mob mob : this.threats) {
+            double d = distance(player, mob);
+            if (mob.isAlive() && !mob.isRemoved() && d <= nearest) {
+                best = mob;
+                nearest = d;
+            }
+        }
+        return best;
     }
 
     /** A mob to stay away from now, so hurting it along with another is no loss. */

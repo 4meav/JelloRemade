@@ -72,6 +72,7 @@ final class Trip {
     private long nextMobCheck;
     /** The next plan goes around a mob: that message stays, not how long the plan took. */
     private boolean aroundMob;
+    private boolean quiet;
 
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
     private @Nullable LongPredicate soft;
@@ -89,6 +90,18 @@ final class Trip {
     Trip soft(LongPredicate soft) {
         this.soft = soft;
         return this;
+    }
+
+    /** Says nothing about its plans: the reason for this walk stays on screen. */
+    Trip quiet() {
+        this.quiet = true;
+        return this;
+    }
+
+    private void say(String text) {
+        if (!this.quiet) {
+            this.ai.message(text);
+        }
     }
 
     State state() {
@@ -174,7 +187,7 @@ final class Trip {
             this.aroundMob = false;
             return;
         }
-        this.ai.message(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
+        this.say(path.status() == PathResult.Status.PARTIAL || !this.finalSegment
                 ? JelloText.t("ai.trip.planned.part", "Planned the first {0} m", Math.round(path.length()))
                 : JelloText.t("ai.trip.planned", "Planned {0} m in {1} s", Math.round(path.length()),
                 String.format("%.2f", result.millis() / 1000.0)));
@@ -186,7 +199,7 @@ final class Trip {
             this.nextMobCheck = this.ai.ticks() + MOB_CHECK;
             if (this.ai.steady() && this.ai.mobsToAvoid().worse(this.mobs, this.steps, this.index())) {
                 this.nextMobCheck = this.ai.ticks() + MOB_REPLAN;
-                this.ai.message(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
+                this.say(JelloText.t("ai.trip.aroundMob", "Going around a mob"));
                 this.replan();
                 this.aroundMob = true;
                 return;
@@ -202,7 +215,7 @@ final class Trip {
                 this.replan();
             }
             case CHANGED, OFF_PATH -> {
-                this.ai.message(JelloText.t("ai.trip.recalculating", "Recalculating"));
+                this.say(JelloText.t("ai.trip.recalculating", "Recalculating"));
                 // Only these count: a pause, a fight or a mob to go around says nothing about the way.
                 if (++this.replans > REPLANS) {
                     this.blockedAt = executor.blockedAt();
@@ -338,7 +351,7 @@ final class Trip {
                 }
             }
         }
-        this.ai.message(JelloText.t("ai.trip.retry", "{0}: trying again", reason));
+        this.say(JelloText.t("ai.trip.retry", "{0}: trying again", reason));
         this.replans = 0;
         this.state = State.PLANNING;
     }

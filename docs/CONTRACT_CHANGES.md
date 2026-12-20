@@ -1152,11 +1152,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **`AiSettings`, additive:** `goAroundMobs()` / `setGoAroundMobs(boolean)` and `fightMobs()` / `setFightMobs(boolean)`, both on by default. **b5-ai-ux:** two rows under Settings › Safety › Mobs.
 - **Default changed:** `hostiles()` is now `KEEP_GOING`. A settings file from before these settings holds the old default, so its `PAUSE` is read as `KEEP_GOING` once; a `PAUSE` chosen since stays.
 - **Going around:** plans leave a mob about 4 blocks of room and a creeper more, and change when a mob comes into the way. Only mobs the player can see, or that hit them, count. In Jello and Jello Legit.
-- **Fighting:** only a mob that hits the player or stands in the only way, within vanilla's reach, with the best weapon in the hotbar. Jello AI never goes after a mob. Then the job carries on to the same place.
+- **Fighting:** only a mob that hits the player or stands in the only way, within vanilla's reach, with the hotbar weapon that kills it soonest. Jello AI steps back between swings and turns to the next mob that is on the player. Then the job carries on to the same place.
+  - It walks up to a mob only when that mob shot the player from within 16 blocks while the job stands still (digging, farming), for at most 12 s. A walk just walks on.
   - Never players, pets, villagers or creepers. Neutral and named mobs only after they hit the player. Wardens, bosses, ravagers, iron golems and creakings are only avoided.
   - Never in Jello Legit, and never where the server's rules ban combat automation: new name `JelloAiFight` in server-rules.json group G19. There Jello AI walks away from a mob that hits it.
 - **Creepers:** backed away from within 3.5 blocks in sight, before they swell, and again if they follow.
-- **Safety:** damage from mobs (hits, arrows, their poison) no longer pauses the job; the low-health stop stays. While getting away only moving, running out of air and dying end it; the rest waits a few seconds.
+- **Safety:** damage from mobs (hits, arrows, their poison) no longer pauses the job; the low-health stop stays. With a mob within 8 blocks it first gets 20 blocks away ("Low health: getting away first"), then stops. Where the mobs stand in the only way out, it hits back instead. While getting away only moving, running out of air and dying end it; the rest waits a few seconds.
 - **Status messages:** "Going around a mob", "Fighting: {mob}", "Getting away: {mob}". The phase stays RUNNING or PLANNING.
 ## CR-B5-SCRIPT-1: `ScriptModules`, the script engine behind "Build a module" (lane b5-script, 2026-12-18; the user's "Include it in beta 5")
 - **Contract:** new `com.mentalfrostbyte.jello.script.ScriptModules`. Get it with `ScriptModules.get()`. Plain Java, no Minecraft types, client thread only. A bad script never throws; it comes back as `Problem`s (1-based line and column, one plain message).
