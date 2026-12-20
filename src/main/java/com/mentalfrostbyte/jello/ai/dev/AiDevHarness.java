@@ -369,7 +369,8 @@ public final class AiDevHarness {
 
     /**
      * What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans;
-     * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed.
+     * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed,
+     * "ai mob back|stash|retry" blocks that came back, a trip to the chest and another try.
      */
     private static void mob(Minecraft mc, String what, boolean planning) {
         AiFakeEngine f = engine0(mc);
@@ -381,6 +382,10 @@ public final class AiDevHarness {
             case "away", "long" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.away", "Getting away: {0}", name);
             case "low" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.lowHealthAway", "Low health: getting away first");
             case "keep" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.safety.keepAway", "Low health, keeping away: {0}", name);
+            case "back" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.area.cameBack", "Some blocks came back: digging them again");
+            case "stash" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.mine.stashTrip", "Inventory full: taking it to {0}", "Storage");
+            case "retry" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.retry", "{0}: trying again",
+                    com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.comesBack", "A block keeps coming back"));
             case "noboat" -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.trip.noBoat", "The boat didn't work, swimming instead");
             default -> com.mentalfrostbyte.jello.i18n.JelloText.t("ai.fight.fighting", "Fighting: {0}", name);
         };

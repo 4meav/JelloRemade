@@ -130,8 +130,42 @@ class AiHudWordsTest {
     }
 
     @Test
+    void whatTheJobDoesInsteadOrWhyTakesTheStatusWordsPlace() {
+        for (String said : List.of("Some blocks came back: digging them again", "Out of blocks to place", "Inventory full: taking it to Storage",
+                "Stash failed", "Can't reach the stash", "The stash didn't open", "The stash closed", "Lava: going around",
+                "Water: going around", "A block keeps coming back: trying again", "Eating", "Dropping junk",
+                "Can't pause a flight: Stop ends it", "Can't reach the high spot: taking off here")) {
+            assertEquals(said, AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
+                    Permission.ALLOWED, NOW).status());
+        }
+    }
+
+    /** Digging on replaces the engine's message at once; what goes on only now isn't kept. */
+    @Test
+    void blocksThatCameBackStayOnTheCardForAFewSecondsAndEatingDoesNot() {
+        String back = "Some blocks came back: digging them again";
+        AiStatus digging = saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), "Planned 4 m in 0.00 s");
+        AiHudWords.note(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), back), NOW);
+        assertEquals(back, AiHudWords.note(digging, NOW + 2_000L));
+        assertNull(AiHudWords.note(digging, NOW + 5_000L));
+        AiHudWords.note(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), "Eating"), NOW);
+        assertNull(AiHudWords.note(digging, NOW + 500L));
+    }
+
+    @Test
+    void anAreaThatEndedShortSaysSoOnTheLastLine() {
+        JobSpec.Area area = new JobSpec.Area(new BlockPos(0, 60, 0), new BlockPos(4, 63, 4), JobSpec.AreaOrder.LAYERS,
+                JobSpec.Keep.EVERYTHING, false, false, com.mentalfrostbyte.jello.ai.api.MineRules.DEFAULTS, "5 × 4 × 5");
+        JobRecord r = new JobRecord(5, area, JobRecord.Outcome.DONE, "1 block left", "Jello AI 1.0", NOW - 600_000L, NOW - 1000L, Level.OVERWORLD, 64,
+                Map.of(), mining(99), List.of());
+        AiStatus done = new AiStatus(AiStatus.Phase.DONE, 5, area, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 600_000L,
+                null, null, null, null, null, r, false, List.of());
+        assertTrue(AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW).sub().endsWith(" · 1 block left"));
+    }
+
+    @Test
     void otherMessagesAndAPausedJobKeepTheStatusWord() {
-        for (String said : List.of("Planned 412 m in 0.3 s", "Waiting for crops to grow", "Dropping junk", "Eating")) {
+        for (String said : List.of("Planned 412 m in 0.3 s", "Recalculating", "Waiting for crops to grow")) {
             assertEquals("Mining", AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
                     Permission.ALLOWED, NOW).status());
         }

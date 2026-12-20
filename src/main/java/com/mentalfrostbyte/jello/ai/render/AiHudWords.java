@@ -87,7 +87,7 @@ public final class AiHudWords {
                 case FAILED -> t("ai.card.failed_at", "failed {0}", at);
             };
             return new Card(Tone.ACCENT, t("ai.phase.idle", "Idle"), t("ai.card.nothing", "Nothing running"),
-                    t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), -1.0F, "", false, false, null, false,
+                    join(t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), AiWords.shortReason(r)), -1.0F, "", false, false, null, false,
                     r.outcome() == JobRecord.Outcome.DONE && walks(r.spec()));
         }
 
@@ -131,9 +131,10 @@ public final class AiHudWords {
     }
 
     /**
-     * What the engine says while a mob holds the job up ("Fighting: Husk", "Going around a mob"), it sits in a boat
-     * ("Crossing by boat") or a boat failed it, or null. The card shows it instead of "Mining" or "Walking". The engine's
-     * other messages (how long a plan took, a farm's steps) aren't why a job waits, or the card has its own words for them.
+     * What the engine says while the job does something else than its status word ("Fighting: Husk", "Crossing by boat",
+     * "Eating"), or why it does it another way ("Some blocks came back: digging them again"), or null. The card shows it
+     * instead of "Mining" or "Walking". The engine's other messages (how long a plan took, a farm's steps) say neither, or
+     * the card has its own words for them.
      */
     static @Nullable String engineNote(AiStatus s) {
         String said = s.message();
@@ -141,38 +142,53 @@ public final class AiHudWords {
             return null;
         }
 
-        // the engine's own texts; a mob's name stands at the line break
-        for (String text : new String[]{t("ai.fight.fighting", "Fighting: {0}", "\n"), t("ai.safety.away", "Getting away: {0}", "\n"),
+        return oneOf(said, goingOn()) || oneOf(said, saidOnce()) ? said : null;
+    }
+
+    // the engine's own texts; a name or a reason in one stands at the line break
+
+    /** What goes on now: gone when the engine stops saying it. */
+    private static String[] goingOn() {
+        return new String[]{t("ai.fight.fighting", "Fighting: {0}", "\n"), t("ai.safety.away", "Getting away: {0}", "\n"),
                 t("ai.trip.aroundMob", "Going around a mob"), t("ai.safety.lowHealthAway", "Low health: getting away first"),
                 t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat"),
-                noBoat()}) {
+                t("ai.trip.retry", "{0}: trying again", "\n"), t("ai.safety.eating", "Eating"),
+                t("ai.mine.droppingJunk", "Dropping junk"), t("ai.fly.noPause", "Can't pause a flight: Stop ends it")};
+    }
+
+    /** Why it goes on another way: the next plan's message takes its place a moment later, so the card holds on to it. */
+    private static String[] saidOnce() {
+        return new String[]{t("ai.trip.noBoat", "The boat didn't work, swimming instead"),
+                t("ai.area.cameBack", "Some blocks came back: digging them again"), t("ai.mine.noBlocks", "Out of blocks to place"),
+                t("ai.mine.stashTrip", "Inventory full: taking it to {0}", "\n"), t("ai.stash.failed", "Stash failed"),
+                t("ai.stash.cantReach", "Can't reach the stash"), t("ai.stash.didntOpen", "The stash didn't open"),
+                t("ai.stash.closed", "The stash closed"), t("ai.safety.goingAround", "Lava: going around"),
+                t("ai.safety.waterAround", "Water: going around"),
+                t("ai.fly.spotFailed", "Can't reach the high spot: taking off here")};
+    }
+
+    private static boolean oneOf(String said, String[] texts) {
+        for (String text : texts) {
             int name = text.indexOf('\n');
             if (name < 0 ? said.equals(text) : said.startsWith(text.substring(0, name)) && said.endsWith(text.substring(name + 1))) {
-                return said;
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
-    /** How long the card says that the boat failed. */
+    /** How long the card holds on to what the engine {@link #saidOnce}. */
     private static final long HELD_MS = 5_000L;
     private static @Nullable String held;
     private static long heldJob;
     private static long heldAt;
 
-    private static String noBoat() {
-        return t("ai.trip.noBoat", "The boat didn't work, swimming instead");
-    }
-
-    /**
-     * {@link #engineNote} for the card. The engine says that a boat failed only until the new plan is ready, a moment
-     * later, so the card keeps that one for {@link #HELD_MS}, unless it has something newer to say.
-     */
+    /** {@link #engineNote} for the card: what the engine {@link #saidOnce} stays for {@link #HELD_MS}, unless it says something newer. */
     static @Nullable String note(AiStatus s, long now) {
         String said = engineNote(s);
         if (said != null) {
-            held = said.equals(noBoat()) ? said : null;
+            held = oneOf(said, saidOnce()) ? said : null;
             heldJob = s.jobId();
             heldAt = now;
             return said;

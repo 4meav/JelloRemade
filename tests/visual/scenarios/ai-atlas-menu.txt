@@ -1,0 +1,65 @@
+# The Atlas's right-click menu is as wide as its widest row needs (beta 5): Russian has the longest ones. In the middle of
+# the map, then by its right edge and in its bottom right corner, where it opens the other way. English keeps the 176 it had.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-atlas-menu.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+ai real
+atlas open
+sleep-real 3000
+atlas center 120 -28
+atlas zoom 4
+frames 20
+mouse cx+205 cy-60
+frames 4
+ui6 click right
+frames 30
+capture menu_en
+language ru
+sleep-real 3000
+atlas open
+sleep-real 1500
+atlas center 120 -28
+atlas zoom 4
+frames 20
+mouse cx+205 cy-60
+frames 4
+ui6 click right
+frames 30
+capture menu_ru
+# by the right edge, then in the bottom right corner
+mouse 1700 400
+frames 4
+ui6 click right
+frames 30
+capture menu_ru_right
+mouse 1700 960
+frames 4
+ui6 click right
+frames 30
+capture menu_ru_corner
+language de
+sleep-real 3000
+atlas open
+sleep-real 1500
+mouse cx+205 cy-60
+frames 4
+ui6 click right
+frames 30
+capture menu_de
+ui6 style 5
+language ru
+sleep-real 3000
+atlas open
+sleep-real 1500
+mouse cx+205 cy-60
+frames 4
+ui6 click right
+frames 30
+capture menu_ru_j5
+quit
