@@ -139,6 +139,7 @@ public final class CaptureRunner {
     private static long waitRealUntil;
     /** {@code sleep-job}: the wait ends with Jello AI's job. */
     private static boolean waitJob;
+    private static int waitRound;
     /** {@code fakeplayer}: a fixed UUID (an even hash, Steve in 1.16) and negative ids no server entity uses. */
     private static final UUID FAKE_PLAYER_UUID = new UUID(0L, 2L);
     /** 26.x picks the default skin by {@code floorMod(uuid.hashCode(), 18)}: 15 is the wide Steve. */
@@ -624,8 +625,11 @@ public final class CaptureRunner {
                 return true;
             }
             case "sleep-job" -> {
-                // sleep-job <ms>: like sleep-real, but only until Jello AI's job has ended or asks something; <ms> is the most
-                waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);
+                // sleep-job <ms> [round]: like sleep-real, but only until Jello AI's job has ended or asks something, or a
+                // keep-farming job waits for regrowth after that round; <ms> is the most
+                String[] a = arg.trim().split("\\s+");
+                waitRealUntil = System.currentTimeMillis() + Long.parseLong(a[0]);
+                waitRound = a.length > 1 ? Integer.parseInt(a[1]) : 0;
                 waitJob = true;
                 return true;
             }
@@ -954,7 +958,9 @@ public final class CaptureRunner {
 
     private static boolean jobOver() {
         var status = com.mentalfrostbyte.jello.ai.api.JelloAi.get().status();
-        return !status.active() || status.asking();
+        var farm = status.farming();
+        return !status.active() || status.asking() || waitRound > 0 && farm != null && farm.round() >= waitRound
+                && farm.stage() == com.mentalfrostbyte.jello.ai.api.AiStatus.Farming.Stage.WAITING;
     }
 
     /** Runs a command on the integrated server's thread, with its output suppressed. */

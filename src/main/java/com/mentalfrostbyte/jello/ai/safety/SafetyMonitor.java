@@ -8,7 +8,8 @@ import java.util.EnumSet;
 /**
  * Jello AI's safety rules (plan 3.6), checked every tick from {@link Senses}. Each condition fires once when it
  * starts and again only after it has cleared, so a player who answers "Resume" at low health is not stopped again
- * until health has come back and dropped again. When several start together the most urgent goes first; the rest
+ * until health has come back and dropped again. Eating is the exception: a meal that wasn't enough is followed by the
+ * next one. When several start together the most urgent goes first; the rest
  * follow on the next ticks. Death and a dimension change always cancel.
  */
 public final class SafetyMonitor {
@@ -38,6 +39,8 @@ public final class SafetyMonitor {
 
     private final EnumSet<Condition> latched = EnumSet.noneOf(Condition.class);
     private final EnumSet<Condition> now = EnumSet.noneOf(Condition.class);
+    /** The food level when it last said to eat. */
+    private int hungryAt;
 
     public Verdict tick(Senses s, AiSettings settings) {
         return this.tick(s, settings, Busy.NO);
@@ -80,8 +83,15 @@ public final class SafetyMonitor {
             this.now.add(Condition.INVENTORY_FULL);
         }
         this.latched.retainAll(this.now);
+        if (s.food() > this.hungryAt) {
+            // Ate, and still hungry.
+            this.latched.remove(Condition.EAT);
+        }
         for (Condition condition : this.now) {
             if (!busy.later.contains(condition) && this.latched.add(condition)) {
+                if (condition == Condition.EAT) {
+                    this.hungryAt = s.food();
+                }
                 return verdict(condition);
             }
         }
