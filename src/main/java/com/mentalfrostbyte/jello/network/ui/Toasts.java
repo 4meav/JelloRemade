@@ -157,8 +157,8 @@ public final class Toasts {
         String title;
         String body;
         if (server.unchecked()) {
-            title = JelloText.t("orbit.toast.rulesUnchecked", "{0}'s rules were not checked", server.name());
-            body = JelloText.t("orbit.toast.rulesUncheckedBody", "Jello has not read its rules on client mods, so nothing is turned off. Play at your own risk.");
+            title = JelloText.t("orbit.toast.rulesUnchecked", "{0}: rules not checked", server.name());
+            body = JelloText.t("orbit.toast.rulesUncheckedBody", "Jello hasn't read them, so nothing is turned off. Play at your own risk.");
         } else if (!off.isEmpty()) {
             title = off.size() == 1 ? JelloText.t("orbit.toast.offOne", "{0} is off until you leave", off.get(0))
                     : JelloText.t("orbit.toast.offMany", "{0} mods are off until you leave", off.size());
@@ -172,9 +172,9 @@ public final class Toasts {
         } else if (unclear > 0) {
             title = unclear == 1 ? JelloText.t("orbit.toast.uncoveredOne", "1 mod not covered by its rules")
                     : JelloText.t("orbit.toast.uncoveredMany", "{0} mods not covered by its rules", unclear);
-            body = JelloText.t("orbit.toast.uncoveredBody", "{0}'s rules don't mention them. They stay on, marked in the ClickGUI.", server.name());
+            body = JelloText.t("orbit.toast.uncoveredBody", "Not mentioned in {0}'s rules. Left on, marked in the ClickGUI.", server.name());
         } else {
-            title = JelloText.t("orbit.toast.allowedOn", "Your mods are allowed on {0}", server.name());
+            title = JelloText.t("orbit.toast.allowedOn", "{0}: mods allowed", server.name());
             body = JelloText.t("orbit.toast.allowedBody", "Its rules allow every module you have on.");
         }
         Ui6Toast toast = new Ui6Toast(title)
@@ -190,7 +190,7 @@ public final class Toasts {
         show("rules:" + server.id(), toast);
         if (server.wholeClient() != null) {
             // Its own card: the server may judge the whole jar, not only the modules that are on.
-            show("rules-whole:" + server.id(), new Ui6Toast(JelloText.t("orbit.toast.wholeClient", "{0} may judge the whole client", server.name()))
+            show("rules-whole:" + server.id(), new Ui6Toast(JelloText.t("orbit.toast.wholeClient", "{0} may judge all of Jello", server.name()))
                     .kicker("JELLO LEGIT · " + server.hosts().get(0).toUpperCase(Locale.ROOT))
                     .body(server.wholeClient())
                     .icon(Ui6Icon.FLAG)

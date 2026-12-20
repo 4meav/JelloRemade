@@ -1,0 +1,127 @@
+# The Jello Legit notifications about a server's rules in English (beta 5), whole: not checked, two mods and one mod its rules don't
+# cover, everything allowed, and a server that may judge the whole client. The longest server names of each kind are in. In the game
+# the cards keep Jello 5's look whatever style is chosen; over a screen (here the chat, where their buttons can be clicked) they
+# follow the style, so the chat shots show Jello 6's letters. The whole client's reason comes from server-rules.json in English, so
+# German and Japanese show it too. The stack keeps the newest four cards, so each picture shows its own. Cut texts are logged.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/server-rule-toasts.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+changelog state seen 6.0.0
+language en
+mouse 0 0
+world capture normal seed=4242 creative
+sleep-real 8000
+frames 30
+rules off
+language cuts start
+enable MiniMap
+enable AFK Camera
+rules lifestealsmp.com
+run 250
+frames 3
+rules purpleprison.net
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture game_1_two_mods
+language cuts game_1_two_mods
+ui6 chat
+run 400
+frames 3
+capture chat_1_two_mods
+language cuts chat_1_two_mods
+open none
+rules off
+run 200
+disable AFK Camera
+rules mineplex.com
+run 250
+frames 3
+rules minemen.club
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules jartexnetwork.com
+run 250
+frames 3
+run 900
+frames 3
+capture game_2_one_mod
+language cuts game_2_one_mod
+ui6 chat
+run 400
+frames 3
+capture chat_2_one_mod
+language cuts chat_2_one_mod
+open none
+rules off
+run 200
+disable MiniMap
+rules mc-complex.com
+run 250
+frames 3
+rules wynncraft.com
+run 250
+frames 3
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture game_3_allowed
+language cuts game_3_allowed
+ui6 chat
+run 400
+frames 3
+capture chat_3_allowed
+language cuts chat_3_allowed
+open none
+rules off
+run 200
+# ---- de
+language de
+run 300
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture game_4_whole_de
+language cuts game_4_whole_de
+ui6 chat
+run 400
+frames 3
+capture chat_4_whole_de
+language cuts chat_4_whole_de
+open none
+rules off
+run 200
+# ---- ja
+language ja
+run 300
+rules cubecraft.net
+run 250
+frames 3
+run 900
+frames 3
+capture game_4_whole_ja
+language cuts game_4_whole_ja
+ui6 chat
+run 400
+frames 3
+capture chat_4_whole_ja
+language cuts chat_4_whole_ja
+open none
+rules off
+run 200
+language en
+quit

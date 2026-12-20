@@ -482,7 +482,7 @@ public final class AiDevHarness {
                 f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
                         0, 0, rec.startedAtMs(), null, null, null, null, null, rec, false, List.of());
             }
-            case "stuck", "stuck-clause" -> { // "stuck-clause": a translated reason of two parts; the card shows the first
+            case "stuck", "stuck-clause", "stuck-next" -> { // "stuck-clause": a translated reason of two parts; the card shows the first
                 JobSpec.GoTo mine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), AiFakeEngine.OVERWORLD, true, "Old Mine",
                         JobSpec.Precision.NEAR, 2, true, false);
                 BlockPos goal = me.offset(-150, 0, 70);
@@ -498,7 +498,8 @@ public final class AiDevHarness {
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.COLUMN, 0)), at, 96);
                 f.status = new AiStatus(AiStatus.Phase.STUCK, 11, mine, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0,
                         now - 95_000L, null, null, null, null, stuck, null, false,
-                        List.of(AiChoice.ALLOW_BREAKING, AiChoice.GUIDE_ME, AiChoice.STOP));
+                        // "stuck-next": as the engine asks with jobs queued behind a Go to
+                        List.of(AiChoice.ALLOW_BREAKING, state.equals("stuck-next") ? AiChoice.NEXT_JOB : AiChoice.GUIDE_ME, AiChoice.STOP));
                 f.queue.add(new QueuedJob(8, AiFakeEngine.iron(), now));
                 f.queue.add(new QueuedJob(9, AiFakeEngine.place("Home", 120, 64, -30), now));
             }
