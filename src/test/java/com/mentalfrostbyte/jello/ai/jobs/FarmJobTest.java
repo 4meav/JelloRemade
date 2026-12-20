@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -96,6 +97,20 @@ class FarmJobTest {
         assertTrue(FarmJob.inFront(farmland, Direction.UP, 3, 149, 5), "from a channel at its level");
         assertFalse(FarmJob.inFront(farmland, Direction.UP, 3, 148, 5), "from below");
         assertTrue(FarmJob.inFront(log, null, 34, 87, 19), "a harvest: any side");
+    }
+
+    @Test
+    void behindAWallItTriesAnotherSide() {
+        BlockPos bush = new BlockPos(28, 150, 22); // a wall at x 27
+        Map<Long, Boolean> wall = Map.of(Pos.pack(26, 150, 21), true);
+        assertTrue(FarmJob.hiddenFrom(bush, wall, 26, 150, 21));
+        assertTrue(FarmJob.hiddenFrom(bush, wall, 26, 150, 22), "the same wall");
+        assertFalse(FarmJob.hiddenFrom(bush, wall, 28, 150, 19), "from the end of the row");
+        assertFalse(FarmJob.hiddenFrom(bush, wall, 31, 150, 22), "from the open side");
+        Map<Long, Boolean> plant = Map.of(Pos.pack(31, 150, 22), false);
+        assertTrue(FarmJob.hiddenFrom(bush, plant, 31, 150, 22));
+        assertFalse(FarmJob.hiddenFrom(bush, plant, 31, 150, 21), "a plant: the next spot may do, over its top");
+        assertFalse(FarmJob.hiddenFrom(bush, Map.of(), 26, 150, 21));
     }
 
     @Test

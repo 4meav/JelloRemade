@@ -1196,7 +1196,7 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 ## CR-B5-AI-FARM-BAG: a full bag on a farm with many crops, and spots left bare (lane b5-ai-engine, 2026-12-20; the user: "Use your picks")
 - A stack of a seed stays in the bag only while a spot is bare for it or a crop of that kind is still to cut. If a chest trip would leave fewer than three free slots, only seeds for bare spots stay.
 - Before a farm ends on a full bag or a full chest it looks once more and plants back what it had given up on.
-- A crop or spot hidden behind something is tried from up to three places, over the top of what is in front, before it is left. Cocoa is planted from in front of its log.
+- A crop or spot hidden behind something is tried from up to four places before it is left: over the top of a plant in front, and from another side when a wall or the like is in the way. Cocoa is planted from in front of its log.
 - A drop that lies where no walk gets to (berries among the bushes) no longer keeps a farm going for ever.
 - Out of a channel onto farmland it never jumps, on level steps too: a jump came down hard enough to trample.
 - The end line counts spots that had seeds and stayed bare: "Harvested 164, replanted 139 · 1 spot left bare" (`ai.farm.leftBare`, `ai.farm.leftBare_one`).

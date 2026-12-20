@@ -2,7 +2,7 @@
 # are, and from the open side their tops hide the middle of the one behind. Read "jello last:" and the blocks.
 #  1 one ripe bush behind a picked row, a wall behind it: "Harvested 1, replanted 0", no sweet_berry_bush[age=3] left. Some
 #    berries fall where no walk gets to: it still ends (it used to try for them for ever).
-#  2 two ripe rows behind a picked row: "Harvested 10, replanted 0", none left.
+#  2 two ripe rows behind a picked row, so some can only be seen over two others, and from behind the wall not at all: "Harvested 10, replanted 0", none left.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-berries.txt 1920 1080 2 <out>
 mode jello
 mouse 0 0

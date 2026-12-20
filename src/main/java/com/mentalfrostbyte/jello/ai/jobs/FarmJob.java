@@ -92,7 +92,7 @@ final class FarmJob extends WalkJobs.TripJob {
     /** Closer than this a crop across a channel is cut from this side. */
     private static final double OVER_WATER = 2.5;
     /** Spots to try a target from when something hides it, before it is left. */
-    private static final int SIGHT_TRIES = 3;
+    private static final int SIGHT_TRIES = 4;
     /** How high on a crop to aim when one in front hid its middle: the eyes see over a crop of the same height. */
     private static final double OVER = 0.95;
     /** A chest trip that would leave fewer free slots than this puts the spare seeds away too. */
@@ -134,8 +134,11 @@ final class FarmJob extends WalkJobs.TripJob {
     private final Set<BlockPos> skipped = new HashSet<>();
     /** Targets the crosshair never got on (out of sight, behind something): not tried again this job. */
     private final Set<BlockPos> unseen = new HashSet<>();
-    /** Where the player stood when something hid a target: it is tried from elsewhere, over the top of what is in front. */
-    private final Map<BlockPos, Set<Long>> blind = new HashMap<>();
+    /**
+     * Where the player stood when something hid a target, and whether that was solid: it is tried from elsewhere, over the
+     * top of what is in front.
+     */
+    private final Map<BlockPos, Map<Long, Boolean>> blind = new HashMap<>();
     /** What hid the work last was a plant, not something solid. */
     private boolean behindPlant;
     /** Spots cut and not planted back although there were seeds: the summary counts them. */
@@ -531,12 +534,12 @@ final class FarmJob extends WalkJobs.TripJob {
     /** Within reach, in front of the face to click, and not where something hid it before. */
     private Goal stand(Work work, double reach) {
         BlockPos b = work.block();
-        Set<Long> hidden = this.blind.getOrDefault(this.target(work), Set.of());
+        Map<Long, Boolean> tried = Map.copyOf(this.blind.getOrDefault(this.target(work), Map.of()));
         Goal near = Goals.reach(b.getX(), b.getY(), b.getZ(), reach);
         return new Goal() {
             @Override
             public boolean isAt(int x, int y, int z) {
-                return near.isAt(x, y, z) && inFront(b, work.face(), x, y, z) && !hidden.contains(Pos.pack(x, y, z));
+                return near.isAt(x, y, z) && inFront(b, work.face(), x, y, z) && !hiddenFrom(b, tried, x, y, z);
             }
 
             @Override
@@ -558,13 +561,36 @@ final class FarmJob extends WalkJobs.TripJob {
     }
 
     /**
+     * {@code b} was hidden from this spot, or by something solid from one on the same side of it: behind a wall every spot
+     * is as bad as the next.
+     */
+    static boolean hiddenFrom(BlockPos b, Map<Long, Boolean> tried, int x, int y, int z) {
+        for (Map.Entry<Long, Boolean> spot : tried.entrySet()) {
+            long from = spot.getKey();
+            if (from == Pos.pack(x, y, z)) {
+                return true;
+            }
+            if (spot.getValue()) {
+                int dx = x - b.getX();
+                int dz = z - b.getZ();
+                int fx = Pos.x(from) - b.getX();
+                int fz = Pos.z(from) - b.getZ();
+                if (dx * fx + dz * fz > 0.7 * Math.hypot(dx, dz) * Math.hypot(fx, fz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Something hides the work from here: from somewhere else, a few times. Behind something solid it is left then; a
      * plant may be gone by the next look.
      */
     private void hidden(Work w, boolean byPlant) {
         BlockPos at = this.target(w);
-        Set<Long> tried = this.blind.computeIfAbsent(at, p -> new HashSet<>());
-        tried.add(this.ai.feet());
+        Map<Long, Boolean> tried = this.blind.computeIfAbsent(at, p -> new HashMap<>());
+        tried.put(this.ai.feet(), !byPlant);
         this.behindPlant = byPlant;
         if (tried.size() < SIGHT_TRIES) {
             this.start(w);
