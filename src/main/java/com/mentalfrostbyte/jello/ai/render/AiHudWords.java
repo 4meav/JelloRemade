@@ -86,8 +86,9 @@ public final class AiHudWords {
                 case STOPPED -> t("ai.card.stopped_at", "stopped {0}", at);
                 case FAILED -> t("ai.card.failed_at", "failed {0}", at);
             };
+            String why = r.outcome() == JobRecord.Outcome.FAILED ? r.reason() : AiWords.shortReason(r);
             return new Card(Tone.ACCENT, t("ai.phase.idle", "Idle"), t("ai.card.nothing", "Nothing running"),
-                    join(t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), AiWords.shortReason(r)), -1.0F, "", false, false, null, false,
+                    join(t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), why), -1.0F, "", false, false, null, false,
                     r.outcome() == JobRecord.Outcome.DONE && walks(r.spec()));
         }
 
@@ -159,6 +160,7 @@ public final class AiHudWords {
     /** Why it goes on another way: the next plan's message takes its place a moment later, so the card holds on to it. */
     private static String[] saidOnce() {
         return new String[]{t("ai.trip.noBoat", "The boat didn't work, swimming instead"),
+                t("ai.trip.noBoatRound", "The boat didn't work, looking for a way round"),
                 t("ai.area.cameBack", "Some blocks came back: digging them again"), t("ai.mine.noBlocks", "Out of blocks to place"),
                 t("ai.mine.stashTrip", "Inventory full: taking it to {0}", "\n"), t("ai.stash.failed", "Stash failed"),
                 t("ai.stash.cantReach", "Can't reach the stash"), t("ai.stash.didntOpen", "The stash didn't open"),
@@ -613,6 +615,12 @@ public final class AiHudWords {
         return AiWords.recordTitle(r);
     }
 
+    /** The toast title of a Go to that ended without getting there ("Didn't get to Village"), or null for any other job. */
+    static @Nullable String missedTitle(JobRecord r) {
+        String label = r.spec() instanceof JobSpec.GoTo g ? g.label() : r.spec() instanceof JobSpec.GoToBlock b ? b.label() : null;
+        return label != null && r.outcome() == JobRecord.Outcome.FAILED ? t("ai.toast.goto_failed", "Didn't get to {0}", label) : null;
+    }
+
     /** A finished job's toast body (board 24). */
     public static String doneBody(JobRecord r) {
         JobSpec spec = r.spec();
@@ -671,10 +679,10 @@ public final class AiHudWords {
         return HOUR.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()));
     }
 
-    /** "Crosses the river at the ford; no drops over 3." → "Crosses the river at the ford". */
+    /** "Crosses the river at the ford; no drops over 3." → "Crosses the river at the ford". Chinese and Japanese have their own marks. */
     static String firstClause(String text) {
         int cut = text.length();
-        for (char c : new char[]{';', '.', ':'}) {
+        for (char c : new char[]{';', '.', ':', '；', '。', '：'}) {
             int at = text.indexOf(c);
             if (at > 0 && at < cut) {
                 cut = at;

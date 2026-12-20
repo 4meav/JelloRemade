@@ -84,6 +84,9 @@ public final class Icons {
         icon("ping.loot", "<path d=\"M7.5 5.5h9l3 4L12 19 4.5 9.5z\"></path><path d=\"M4.5 9.5h15\"></path>");
         icon("ping.omw", "<path d=\"M6 7l5 5-5 5M13 7l5 5-5 5\"></path>");
         icon("bolt", "<path d=\"M13 3 5 13.5h6L10 21l8-10.5h-6z\"></path>");
+        icon("down", "<path d=\"M6 9l6 6 6-6\"></path>");
+        icon("alert", "<path d=\"M12 4l9 16H3z\"></path><path d=\"M12 10v4M12 17h.01\"></path>");
+        icon("tower", "<path d=\"M6 21V8l-2-2V3h3v2h3V3h4v2h3V3h3v3l-2 2v13z\"></path><path d=\"M10 21v-5h4v5\"></path>");
 
         // the white glyphs inside map pins, keyed by waypoint icon name
         GLYPHS.put("home", "<path d=\"M12 3 2.5 11.5h2.8V20h5v-5.5h3.4V20h5v-8.5h2.8z\" fill=\"#fff\"></path>");
@@ -167,6 +170,78 @@ public final class Icons {
         g.scale(0.52, 0.52);
         g.translate(-12, -12);
         draw(g, GLYPHS.getOrDefault(glyph, GLYPHS.get("pin")), new Color(argb, true), null, 1.9F);
+        g.dispose();
+        return image;
+    }
+
+    /** The dark pin with a dashed edge of something predicted: 30.7 units across, with room for its shadow. */
+    public static Ui6Texture dashedPin(String icon, float scale, boolean round) {
+        int key = Math.round(scale * 64);
+        return cached("d:" + icon + ":" + key + ":" + round, () -> dashedPinImage(icon, key / 64.0F, round));
+    }
+
+    private static BufferedImage dashedPinImage(String icon, float scale, boolean round) {
+        float side = 30.7F;
+        float room = 5;
+        float inner = side - 1.4F;
+        int px = Math.max(1, Math.round((side + room * 2) * scale));
+        Shape body = round ? new Ellipse2D.Float(0, 0, side, side) : new RoundRectangle2D.Float(0, 0, side, side, 10.6F, 10.6F);
+        Shape edge = round ? new Ellipse2D.Float(0.7F, 0.7F, inner, inner) : new RoundRectangle2D.Float(0.7F, 0.7F, inner, inner, 9.2F, 9.2F);
+        BufferedImage shadow = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D s = smooth(shadow);
+        s.scale(scale, scale);
+        s.translate(room, room + 1.5);
+        s.setColor(new Color(0, 0, 0, 80));
+        s.fill(body);
+        s.dispose();
+        BufferedImage image = blur(shadow, Math.max(1, Math.round(2.2F * scale)));
+        Graphics2D g = smooth(image);
+        g.scale(scale, scale);
+        g.translate(room, room);
+        g.setColor(new Color(30, 38, 54, 200));
+        g.fill(body);
+        float length = round ? (float) Math.PI * inner : 4 * inner - (8 - 2 * (float) Math.PI) * 4.6F;
+        float period = length / 18;
+        g.setColor(new Color(255, 255, 255, 242));
+        g.setStroke(new BasicStroke(1.4F, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] {period * 0.6F, period * 0.4F}, 0));
+        g.draw(edge);
+        g.translate(side / 2 - 7.35F, side / 2 - 7.35F);
+        g.scale(14.7 / 24, 14.7 / 24);
+        draw(g, ICONS.get(icon), Color.WHITE, null, 2);
+        g.dispose();
+        return image;
+    }
+
+    /** The width of a {@link #swatch}, in board pixels. */
+    public static final float SWATCH_W = 17.3F;
+
+    /** A 12 units high colour sample for the map's key; a predicted one has stripes and a dashed edge. */
+    public static Ui6Texture swatch(int rgb, boolean predicted, float scale, boolean round) {
+        int key = Math.round(scale * 64);
+        return cached("s:" + rgb + ":" + predicted + ":" + key + ":" + round, () -> swatchImage(rgb, predicted, key / 64.0F, round));
+    }
+
+    private static BufferedImage swatchImage(int rgb, boolean predicted, float scale, boolean round) {
+        float w = SWATCH_W;
+        float h = 12;
+        float arc = round ? 6.6F : 2.6F;
+        BufferedImage image = new BufferedImage(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = smooth(image);
+        g.scale(scale, scale);
+        g.setColor(new Color(rgb));
+        g.fill(new RoundRectangle2D.Float(0, 0, w, h, arc, arc));
+        if (predicted) {
+            g.setComposite(AlphaComposite.SrcAtop);
+            g.setColor(new Color(255, 255, 255, 107));
+            g.setStroke(new BasicStroke(1.35F, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            for (float at = -h; at < w; at += 6.6F) {
+                g.draw(new java.awt.geom.Line2D.Float(at, h, at + h, 0));
+            }
+            g.setComposite(AlphaComposite.SrcOver);
+            g.setColor(new Color(255, 255, 255, 242));
+            g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] {2.4F, 1.7F}, 0));
+            g.draw(new RoundRectangle2D.Float(0.5F, 0.5F, w - 1, h - 1, arc - 0.7F, arc - 0.7F));
+        }
         g.dispose();
         return image;
     }

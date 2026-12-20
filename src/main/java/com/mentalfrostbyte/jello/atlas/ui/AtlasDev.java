@@ -54,6 +54,11 @@ public final class AtlasDev {
                     return false;
                 }
             }
+            case "seed" -> {
+                if (!SeedDev.run(mc, a)) {
+                    return false;
+                }
+            }
             case "close" -> mc.gui.setScreen(null);
             case "demo" -> AtlasParty.install(new DemoPartyFeed(mc.player.blockPosition()));
             case "member-ping" -> ((DemoPartyFeed) AtlasParty.current()).memberPing(number(a[1]), number(a[2]), 600_000);

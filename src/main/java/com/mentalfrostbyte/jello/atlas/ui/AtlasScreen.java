@@ -44,7 +44,7 @@ import java.util.UUID;
 public final class AtlasScreen extends Screen {
     /** The boards. */
     public enum Board {
-        HOME, RELIEF, LAYERS, TIMELINE, ROUTE, PARTY, POSTER, STORAGE
+        HOME, RELIEF, LAYERS, TIMELINE, ROUTE, PARTY, POSTER, STORAGE, SEED
     }
 
     /** A menu item of a popup. */
@@ -168,6 +168,7 @@ public final class AtlasScreen extends Screen {
             case PARTY -> this.party;
             case POSTER -> this.poster;
             case STORAGE -> StorageView.of(this);
+            case SEED -> SeedView.of(this);
         };
     }
 
@@ -185,7 +186,7 @@ public final class AtlasScreen extends Screen {
 
     /** True while tiles, the relief or the poster are still being drawn (the screenshot scenarios wait on it). */
     boolean busy() {
-        if (this.textures != null && this.textures.busy()) {
+        if (this.textures != null && this.textures.busy() || this.map.seed.busy()) {
             return true;
         }
         return switch (this.board) {
@@ -869,6 +870,7 @@ public final class AtlasScreen extends Screen {
             this.textures = null;
             this.texturesStore = null;
         }
+        this.map.seed.release();
         this.relief.release();
         this.timeline.release();
         this.poster.release();

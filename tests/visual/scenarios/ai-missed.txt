@@ -1,0 +1,178 @@
+# A Go to that can't reach the place's height says so in a toast, and a boat that failed on a trip that keeps out of water says
+# it looks for a way round (beta 5). First the real engine: a place 86 below a platform, once from Go to and once as a waypoint
+# trip, and a place it gets to, both ways ("Arrived", as before). A waypoint trip has the status pill at the top as well.
+# Then a lake of 91 blocks: the boat breaks in the near half, so it swims back to the bank and is stuck.
+# Then the same lake without "Keep out of water": it swims on. Last from the fake engine: the toast and the way round in German
+# and both styles, the card's last line in five languages, and the Hub and a stuck card in Japanese, in both Path looks.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-missed.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /difficulty peaceful
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule random_tick_speed 0
+cmd /gamerule keep_inventory true
+cmd /spawnpoint @s 30 150 30
+sleep-real 8000
+cmd /tp @s 30 150 30
+sleep-real 3000
+cmd /fill -20 150 -20 80 152 80 air
+cmd /fill -20 149 -20 80 149 80 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /fill 38 64 28 42 70 32 air
+cmd /fill 38 63 28 42 63 32 stone
+hide-gui false
+log step 1 from Go to
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 40 64 30 height only
+sleep-job 60000
+sleep-real 800
+ai engine status
+capture missed_01_goto
+ai open hub
+frames 20
+capture missed_01_hub
+open none
+sleep-real 7000
+log step 2 a waypoint trip
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine goto 40 64 30
+sleep-real 3000
+sleep-job 60000
+sleep-real 800
+ai engine status
+capture missed_02_waypoint
+sleep-real 10000
+log step 3 a place it gets to
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine walk 38 150 36 height only
+sleep-job 60000
+sleep-real 800
+ai engine status
+capture missed_03_arrived
+sleep-real 7000
+log step 3b the same as a waypoint trip
+cmd /tp @s 30 150 30
+sleep-real 1500
+ai engine goto 38 150 36
+sleep-real 3000
+sleep-job 60000
+sleep-real 800
+ai engine status
+capture missed_03_arrived_waypoint
+log step 4 the boat breaks
+cmd /gamemode creative
+cmd /tp @s 55 160 115
+sleep-real 6000
+cmd /fill 0 150 100 115 156 130 air
+cmd /fill 0 147 100 115 149 130 stone
+cmd /fill 10 148 101 100 149 129 water
+cmd /fill 10 147 100 100 153 100 bedrock
+cmd /fill 10 147 130 100 153 130 bedrock
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+cmd /gamemode survival
+sleep-real 3000
+ai engine walk 106 150 115 dry
+sleep-real 5500
+ai engine status
+capture missed_04_boat
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+capture missed_05_round_a
+sleep-real 2000
+ai engine status
+capture missed_05_round_b
+sleep-real 3000
+ai engine status
+capture missed_05_round_c
+sleep-job 60000
+sleep-real 800
+ai engine status
+capture missed_06_stuck
+ai engine exec stop
+log step 4b the same without Keep out of water
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 3000
+ai engine walk 106 150 115
+sleep-real 5500
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+capture missed_05_swim_a
+sleep-real 3000
+ai engine status
+capture missed_05_swim_b
+sleep-real 7000
+ai engine status
+capture missed_05_swim_c
+sleep-job 60000
+ai engine exec stop
+sleep-real 7000
+ai fake goto
+ai mob noboatround
+ai toast missed
+frames 60
+capture missed_07_fake
+language de
+sleep-real 1000
+ai fake goto
+ai mob noboatround
+ai toast missed
+frames 60
+capture missed_08_fake_de
+ui6 style 5
+ai toast missed
+frames 60
+capture missed_09_fake_de_j5
+ui6 style 6
+language de
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_de
+language fr
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_fr
+language pl
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_pl
+language ru
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_ru
+language ja
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_ja
+ai open hub
+frames 20
+capture missed_11_hub_ja
+open none
+ai fake stuck-clause
+frames 40
+capture missed_12_stuck_ja
+ai look ribbon
+frames 40
+capture missed_13_stuck_ja_ribbon
+ai look waymarks
+quit
