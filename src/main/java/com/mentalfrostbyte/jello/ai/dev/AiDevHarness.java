@@ -175,7 +175,7 @@ public final class AiDevHarness {
             case "arrive" -> fake.fireFinished(fake.record(AiFakeEngine.place("Home", 120, 64, -30), JobRecord.Outcome.DONE, null,
                     now - 95_000L, now, 120, Map.of(), null));
             case "missed" -> fake.fireFinished(fake.record(AiFakeEngine.place("Village", 412, 64, -180), JobRecord.Outcome.FAILED,
-                    "No way down: stopped 86 blocks above", now - 95_000L, now, 120, Map.of(), null));
+                    above(), now - 95_000L, now, 120, Map.of(), null));
             case "auto" -> fake.fireAutoAnswered(AiChoice.SKIP_THEM, com.mentalfrostbyte.jello.i18n.JelloText.t("ai.farm.autoSkipped",
                     "Stuck for 30 s, so it skips the crops it can't reach until the next round"));
             default -> throw new UnsupportedOperationException("ai toast " + what);
@@ -369,6 +369,10 @@ public final class AiDevHarness {
         return fake;
     }
 
+    private static String above() {
+        return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.goto.above", "No way down: stopped {0} blocks above", 86);
+    }
+
     /**
      * What the engine says about a mob now, on the job that runs: "ai mob fight", and "ai mob around plan" while it plans;
      * "ai mob keep" is the stop for low health that gets away from one with a long name, "ai mob noboat" a boat that failed,
@@ -471,7 +475,14 @@ public final class AiDevHarness {
                 f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
                         0, 0, rec.startedAtMs(), null, m, null, null, null, rec, false, List.of());
             }
-            case "stuck" -> {
+            case "missed" -> { // a trip that ended above its place: the card's last line and the Hub say why
+                JobRecord rec = f.record(AiFakeEngine.place("Village", 412, 64, -180), JobRecord.Outcome.FAILED, above(), now - 95_000L, now, 120,
+                        Map.of(), null);
+                f.history.addFirst(rec);
+                f.status = new AiStatus(AiStatus.Phase.DONE, rec.id(), rec.spec(), "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1,
+                        0, 0, rec.startedAtMs(), null, null, null, null, null, rec, false, List.of());
+            }
+            case "stuck", "stuck-clause" -> { // "stuck-clause": a translated reason of two parts; the card shows the first
                 JobSpec.GoTo mine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), AiFakeEngine.OVERWORLD, true, "Old Mine",
                         JobSpec.Precision.NEAR, 2, true, false);
                 BlockPos goal = me.offset(-150, 0, 70);
@@ -481,7 +492,7 @@ public final class AiDevHarness {
                 List<BlockPos> around = ground(mc, AiFakeEngine.line(at, goal, 10.0F, 5));
                 f.route = new RouteView(RouteView.State.FAILED, AiFakeEngine.OVERWORLD, path, List.of(), path.size() - 1, List.of(),
                         List.of(), goal, List.of(), List.of(), at, around, -1, -1, 0, 0, false, false, 60, null, "No way in");
-                AiStatus.Stuck stuck = new AiStatus.Stuck("The cave mouth is fenced in.",
+                AiStatus.Stuck stuck = new AiStatus.Stuck(state.equals("stuck") ? "The cave mouth is fenced in." : above(),
                         true, List.of(new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.AGAIN, 2),
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.WIDER, 4),
                         new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.COLUMN, 0)), at, 96);

@@ -86,8 +86,9 @@ public final class AiHudWords {
                 case STOPPED -> t("ai.card.stopped_at", "stopped {0}", at);
                 case FAILED -> t("ai.card.failed_at", "failed {0}", at);
             };
+            String why = r.outcome() == JobRecord.Outcome.FAILED ? r.reason() : AiWords.shortReason(r);
             return new Card(Tone.ACCENT, t("ai.phase.idle", "Idle"), t("ai.card.nothing", "Nothing running"),
-                    join(t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), AiWords.shortReason(r)), -1.0F, "", false, false, null, false,
+                    join(t("ai.card.last", "Last: {0} · {1}", AiWords.jobName(r.spec()), how), why), -1.0F, "", false, false, null, false,
                     r.outcome() == JobRecord.Outcome.DONE && walks(r.spec()));
         }
 
@@ -675,10 +676,10 @@ public final class AiHudWords {
         return HOUR.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()));
     }
 
-    /** "Crosses the river at the ford; no drops over 3." → "Crosses the river at the ford". */
+    /** "Crosses the river at the ford; no drops over 3." → "Crosses the river at the ford". Chinese and Japanese have their own marks. */
     static String firstClause(String text) {
         int cut = text.length();
-        for (char c : new char[]{';', '.', ':'}) {
+        for (char c : new char[]{';', '.', ':', '；', '。', '：'}) {
             int at = text.indexOf(c);
             if (at > 0 && at < cut) {
                 cut = at;

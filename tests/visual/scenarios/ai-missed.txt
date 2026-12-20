@@ -2,7 +2,8 @@
 # it looks for a way round (beta 5). First the real engine: a place 86 below a platform, once from Go to and once as a waypoint
 # trip, and a place it gets to, both ways ("Arrived", as before). A waypoint trip has the status pill at the top as well.
 # Then a lake of 91 blocks: the boat breaks in the near half, so it swims back to the bank and is stuck.
-# Last the same two from the fake engine, in both styles and in German.
+# Then the same lake without "Keep out of water": it swims on. Last from the fake engine: the toast and the way round in German
+# and both styles, the card's last line in five languages, and the Hub and a stuck card in Japanese, in both Path looks.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-missed.txt 1920 1080 2 <out>
 mode jello
 ui6 style 6
@@ -35,6 +36,10 @@ sleep-job 60000
 sleep-real 800
 ai engine status
 capture missed_01_goto
+ai open hub
+frames 20
+capture missed_01_hub
+open none
 sleep-real 7000
 log step 2 a waypoint trip
 cmd /tp @s 30 150 30
@@ -97,7 +102,26 @@ sleep-real 800
 ai engine status
 capture missed_06_stuck
 ai engine exec stop
-sleep-real 9000
+log step 4b the same without Keep out of water
+cmd /clear @s
+cmd /item replace entity @s hotbar.3 with oak_boat
+cmd /tp @s 4 150 115 -90 10
+sleep-real 3000
+ai engine walk 106 150 115
+sleep-real 5500
+cmd /kill @e[type=oak_boat]
+sleep-real 1200
+ai engine status
+capture missed_05_swim_a
+sleep-real 3000
+ai engine status
+capture missed_05_swim_b
+sleep-real 7000
+ai engine status
+capture missed_05_swim_c
+sleep-job 60000
+ai engine exec stop
+sleep-real 7000
 ai fake goto
 ai mob noboatround
 ai toast missed
@@ -114,4 +138,41 @@ ui6 style 5
 ai toast missed
 frames 60
 capture missed_09_fake_de_j5
+ui6 style 6
+language de
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_de
+language fr
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_fr
+language pl
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_pl
+language ru
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_ru
+language ja
+sleep-real 800
+ai fake missed
+frames 40
+capture missed_10_last_ja
+ai open hub
+frames 20
+capture missed_11_hub_ja
+open none
+ai fake stuck-clause
+frames 40
+capture missed_12_stuck_ja
+ai look ribbon
+frames 40
+capture missed_13_stuck_ja_ribbon
+ai look waymarks
 quit

@@ -170,6 +170,15 @@ class AiHudWordsTest {
     }
 
     @Test
+    void aTripThatFailedSaysWhyOnTheLastLine() {
+        JobRecord r = ended(VILLAGE, JobRecord.Outcome.FAILED, "No way down: stopped 86 blocks above");
+        AiStatus done = new AiStatus(AiStatus.Phase.DONE, 7, VILLAGE, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 1000L,
+                null, null, null, null, null, r, false, List.of());
+        String line = AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW).sub();
+        assertTrue(line.startsWith("Last: Go to Village · failed ") && line.endsWith(" · No way down: stopped 86 blocks above"), line);
+    }
+
+    @Test
     void otherMessagesAndAPausedJobKeepTheStatusWord() {
         for (String said : List.of("Planned 412 m in 0.3 s", "Recalculating", "Waiting for crops to grow")) {
             assertEquals("Mining", AiHudWords.card(saying(AiStatus.Phase.RUNNING, DIAMONDS, mining(14), said), RouteView.NONE, false,
@@ -406,12 +415,20 @@ class AiHudWordsTest {
     }
 
     private static JobRecord ended(JobSpec spec, JobRecord.Outcome outcome) {
-        return new JobRecord(7, spec, outcome, null, "Jello AI 1.0", NOW - 1000L, NOW, Level.OVERWORLD, 30, Map.of(), null, List.of());
+        return ended(spec, outcome, null);
+    }
+
+    private static JobRecord ended(JobSpec spec, JobRecord.Outcome outcome, String reason) {
+        return new JobRecord(7, spec, outcome, reason, "Jello AI 1.0", NOW - 1000L, NOW, Level.OVERWORLD, 30, Map.of(), null, List.of());
     }
 
     @Test
     void helpers() {
         assertEquals("Crosses the river at the ford", AiHudWords.firstClause("Crosses the river at the ford; no drops over 3."));
+        // the full-width marks of Chinese and Japanese
+        assertEquals("下りる道がありません", AiHudWords.firstClause("下りる道がありません：86 ブロック上で停止"));
+        assertEquals("1 周完了", AiHudWords.firstClause("1 周完了。収穫物をしまいます"));
+        assertEquals("没有路", AiHudWords.firstClause("没有路；正在重试"));
         assertEquals("a · c", AiHudWords.join("a", "", "c"));
     }
 }
