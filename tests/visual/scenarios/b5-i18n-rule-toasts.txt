@@ -1,6 +1,7 @@
 # The Jello Legit notifications about a server's rules in every language (lane b5-l-i18n): not checked, mods off until you leave, one
-# mod off, a server that may judge the whole client, mods its rules don't cover, and everything allowed. "No mod list" isn't here: no
-# server in the rules file gets it. Cut texts are logged.
+# mod off, a server that may judge the whole client, mods its rules don't cover, and everything allowed, with the longest server and
+# module names. Each set twice: in the game (always Jello 5's letters) and over the chat (Jello 6's, which are wider). "No mod list"
+# isn't here: no server in the rules file gets it. Cut texts are logged; the whole client's reason is English in every language.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-i18n-rule-toasts.txt 1920 1080 2 <out>
 mode legit
 ui6 style 6
@@ -20,7 +21,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -30,9 +31,17 @@ run 900
 frames 3
 capture en-rules-a
 language cuts en-rules-a
+ui6 chat
+run 400
+frames 3
+capture en-rules-a-chat
+language cuts en-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -44,27 +53,39 @@ run 900
 frames 3
 capture en-rules-b
 language cuts en-rules-b
+ui6 chat
+run 400
+frames 3
+capture en-rules-b-chat
+language cuts en-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture en-rules-c
 language cuts en-rules-c
+ui6 chat
+run 400
+frames 3
+capture en-rules-c-chat
+language cuts en-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -77,7 +98,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -87,9 +108,17 @@ run 900
 frames 3
 capture de-rules-a
 language cuts de-rules-a
+ui6 chat
+run 400
+frames 3
+capture de-rules-a-chat
+language cuts de-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -101,27 +130,39 @@ run 900
 frames 3
 capture de-rules-b
 language cuts de-rules-b
+ui6 chat
+run 400
+frames 3
+capture de-rules-b-chat
+language cuts de-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture de-rules-c
 language cuts de-rules-c
+ui6 chat
+run 400
+frames 3
+capture de-rules-c-chat
+language cuts de-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -134,7 +175,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -144,9 +185,17 @@ run 900
 frames 3
 capture es-rules-a
 language cuts es-rules-a
+ui6 chat
+run 400
+frames 3
+capture es-rules-a-chat
+language cuts es-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -158,27 +207,39 @@ run 900
 frames 3
 capture es-rules-b
 language cuts es-rules-b
+ui6 chat
+run 400
+frames 3
+capture es-rules-b-chat
+language cuts es-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture es-rules-c
 language cuts es-rules-c
+ui6 chat
+run 400
+frames 3
+capture es-rules-c-chat
+language cuts es-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -191,7 +252,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -201,9 +262,17 @@ run 900
 frames 3
 capture fr-rules-a
 language cuts fr-rules-a
+ui6 chat
+run 400
+frames 3
+capture fr-rules-a-chat
+language cuts fr-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -215,27 +284,39 @@ run 900
 frames 3
 capture fr-rules-b
 language cuts fr-rules-b
+ui6 chat
+run 400
+frames 3
+capture fr-rules-b-chat
+language cuts fr-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture fr-rules-c
 language cuts fr-rules-c
+ui6 chat
+run 400
+frames 3
+capture fr-rules-c-chat
+language cuts fr-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -248,7 +329,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -258,9 +339,17 @@ run 900
 frames 3
 capture pt-BR-rules-a
 language cuts pt-BR-rules-a
+ui6 chat
+run 400
+frames 3
+capture pt-BR-rules-a-chat
+language cuts pt-BR-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -272,27 +361,39 @@ run 900
 frames 3
 capture pt-BR-rules-b
 language cuts pt-BR-rules-b
+ui6 chat
+run 400
+frames 3
+capture pt-BR-rules-b-chat
+language cuts pt-BR-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture pt-BR-rules-c
 language cuts pt-BR-rules-c
+ui6 chat
+run 400
+frames 3
+capture pt-BR-rules-c-chat
+language cuts pt-BR-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -305,7 +406,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -315,9 +416,17 @@ run 900
 frames 3
 capture pl-rules-a
 language cuts pl-rules-a
+ui6 chat
+run 400
+frames 3
+capture pl-rules-a-chat
+language cuts pl-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -329,27 +438,39 @@ run 900
 frames 3
 capture pl-rules-b
 language cuts pl-rules-b
+ui6 chat
+run 400
+frames 3
+capture pl-rules-b-chat
+language cuts pl-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture pl-rules-c
 language cuts pl-rules-c
+ui6 chat
+run 400
+frames 3
+capture pl-rules-c-chat
+language cuts pl-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -362,7 +483,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -372,9 +493,17 @@ run 900
 frames 3
 capture ru-rules-a
 language cuts ru-rules-a
+ui6 chat
+run 400
+frames 3
+capture ru-rules-a-chat
+language cuts ru-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -386,27 +515,39 @@ run 900
 frames 3
 capture ru-rules-b
 language cuts ru-rules-b
+ui6 chat
+run 400
+frames 3
+capture ru-rules-b-chat
+language cuts ru-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture ru-rules-c
 language cuts ru-rules-c
+ui6 chat
+run 400
+frames 3
+capture ru-rules-c-chat
+language cuts ru-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -419,7 +560,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -429,9 +570,17 @@ run 900
 frames 3
 capture zh-Hans-rules-a
 language cuts zh-Hans-rules-a
+ui6 chat
+run 400
+frames 3
+capture zh-Hans-rules-a-chat
+language cuts zh-Hans-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -443,27 +592,39 @@ run 900
 frames 3
 capture zh-Hans-rules-b
 language cuts zh-Hans-rules-b
+ui6 chat
+run 400
+frames 3
+capture zh-Hans-rules-b-chat
+language cuts zh-Hans-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture zh-Hans-rules-c
 language cuts zh-Hans-rules-c
+ui6 chat
+run 400
+frames 3
+capture zh-Hans-rules-c-chat
+language cuts zh-Hans-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
@@ -476,7 +637,7 @@ enable AFK Camera
 rules lifestealsmp.com
 run 250
 frames 3
-rules minemen.club
+rules purpleprison.net
 run 250
 frames 3
 rules hypixel.net
@@ -486,9 +647,17 @@ run 900
 frames 3
 capture ja-rules-a
 language cuts ja-rules-a
+ui6 chat
+run 400
+frames 3
+capture ja-rules-a-chat
+language cuts ja-rules-a-chat
+open none
 rules off
 run 200
 disable AFK Camera
+disable MiniMap
+enable AntiBreakingTools
 enable Fullbright
 rules jartexnetwork.com
 run 250
@@ -500,27 +669,39 @@ run 900
 frames 3
 capture ja-rules-b
 language cuts ja-rules-b
+ui6 chat
+run 400
+frames 3
+capture ja-rules-b-chat
+language cuts ja-rules-b-chat
+open none
 rules off
 run 200
-disable MiniMap
+disable AntiBreakingTools
 disable Fullbright
-rules wynncraft.com
+rules mc-complex.com
+run 250
+frames 3
+rules cubecraft.net
 run 250
 frames 3
 rules off
 run 200
 enable Fullbright
 enable Zoom
-rules jartexnetwork.com
-run 250
-frames 3
-rules cubecraft.net
+rules minemen.club
 run 250
 frames 3
 run 900
 frames 3
 capture ja-rules-c
 language cuts ja-rules-c
+ui6 chat
+run 400
+frames 3
+capture ja-rules-c-chat
+language cuts ja-rules-c-chat
+open none
 rules off
 run 200
 disable Fullbright
