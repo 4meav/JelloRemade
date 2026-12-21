@@ -21,6 +21,7 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -87,19 +88,43 @@ public final class Ui6World implements AutoCloseable {
     private float lineWidth = 1.0F;
     private boolean masking;
 
-    private float[] data = new float[STRIDE * 256];
-    private int[] colors = new int[256];
-    private int count;
-    private final List<Batch> batches = new ArrayList<>();
+    /** This canvas's arrays, from {@link #POOL}; handed back once the canvas has drawn (or has nothing to draw). */
+    private @Nullable Storage storage;
+    float[] data;
+    int[] colors;
+    int count;
+    private final List<Batch> batches;
 
     /** Clip coordinates and colors of the shape being built. */
     private @Nullable Mode mode;
-    private float[] points = new float[4 * 32];
-    private int[] pointColors = new int[32];
+    private float[] points;
+    private int[] pointColors;
     private int pointCount;
 
+    /**
+     * Arrays a canvas fills, reused by the next canvas once it has drawn: most frames begin many canvases (one per
+     * module, some per entity), and fresh arrays each time were most of the world drawing's garbage. Render thread only.
+     */
+    private static final class Storage {
+        float[] data = new float[STRIDE * 256];
+        int[] colors = new int[256];
+        float[] points = new float[4 * 32];
+        int[] pointColors = new int[32];
+        /** The two ends of the segment being expanded ({@link #segment}). */
+        final float[] p = new float[4];
+        final float[] q = new float[4];
+        final List<Batch> batches = new ArrayList<>();
+        final List<StagedVertexBuffer.@Nullable Draw> handles = new ArrayList<>();
+    }
+
+    private static final ArrayDeque<Storage> POOL = new ArrayDeque<>();
+    /** Dev bench only (TODO(release-remove)): true gives every canvas fresh arrays, as before the pool. */
+    public static boolean devFresh;
+    /** More canvases than this waiting to draw at once is rare; past it their arrays go to the GC as before. */
+    private static final int POOL_MAX = 64;
+
     /** A run of vertices with one pipeline and texture; {@code pipeline == null} clears the mask. */
-    private static final class Batch {
+    static final class Batch {
         @Nullable RenderPipeline pipeline;
         @Nullable GpuTextureView texture;
         @Nullable GpuSampler sampler;
@@ -110,13 +135,76 @@ public final class Ui6World implements AutoCloseable {
     }
 
     private Ui6World() {
-        this.enabled = SigmaFrame.isWorldActive() && Ui6Pipelines.ready();
+        this(SigmaFrame.isWorldActive() && Ui6Pipelines.ready());
         if (this.enabled) {
             SigmaFrame.worldMatrix(this.matrix);
             SigmaFrame.worldViewRotation(this.view);
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             this.width = Math.max(1, main.width);
             this.height = Math.max(1, main.height);
+        }
+    }
+
+    private Ui6World(boolean enabled) {
+        this.enabled = enabled;
+        Storage from = null;
+        if (!devFresh) {
+            synchronized (POOL) {
+                from = POOL.poll();
+            }
+        }
+
+        if (from == null) {
+            from = new Storage();
+        }
+
+        this.storage = from;
+        this.data = from.data;
+        this.colors = from.colors;
+        this.points = from.points;
+        this.pointColors = from.pointColors;
+        this.batches = from.batches;
+    }
+
+    /** Tests: a canvas that assembles (but never draws) with this projection and framebuffer size. */
+    static Ui6World forTest(Matrix4f projection, Matrix4f viewRotation, int width, int height) {
+        Ui6World world = new Ui6World(true);
+        world.matrix.set(projection);
+        world.view.set(viewRotation);
+        world.width = width;
+        world.height = height;
+        return world;
+    }
+
+    /** Tests: each batch's pipeline, clip, target and vertex range. */
+    String batchShape() {
+        StringBuilder out = new StringBuilder();
+        for (Batch batch : this.batches) {
+            out.append(batch.pipeline == null ? "clear" : batch.pipeline.getLocation()).append(' ').append(batch.clip)
+                    .append(batch.intoMask ? " mask " : " ").append(batch.first).append('+').append(batch.count).append(';');
+        }
+
+        return out.toString();
+    }
+
+    /** Back to the pool, keeping arrays that grew. The canvas must not be used after this. */
+    void release() {
+        Storage to = this.storage;
+        if (to == null) {
+            return;
+        }
+
+        this.storage = null;
+        to.data = this.data;
+        to.colors = this.colors;
+        to.points = this.points;
+        to.pointColors = this.pointColors;
+        to.batches.clear();
+        to.handles.clear();
+        synchronized (POOL) {
+            if (POOL.size() < POOL_MAX) {
+                POOL.push(to);
+            }
         }
     }
 
@@ -256,24 +344,28 @@ public final class Ui6World implements AutoCloseable {
     /** The twelve edges of a camera-relative box. */
     public void wireBox(AABB box, int color) {
         double x0 = box.minX, y0 = box.minY, z0 = box.minZ, x1 = box.maxX, y1 = box.maxY, z1 = box.maxZ;
-        for (double y : new double[]{y0, y1}) {
-            this.start(Mode.LINE_LOOP);
-            this.vertex(x0, y, z0, color);
-            this.vertex(x1, y, z0, color);
-            this.vertex(x1, y, z1, color);
-            this.vertex(x0, y, z1, color);
-            this.end();
-        }
-
+        this.loop(x0, y0, z0, x1, z1, color);
+        this.loop(x0, y1, z0, x1, z1, color);
         this.start(Mode.LINES);
-        for (double x : new double[]{x0, x1}) {
-            for (double z : new double[]{z0, z1}) {
-                this.vertex(x, y0, z, color);
-                this.vertex(x, y1, z, color);
-            }
-        }
-
+        this.pillar(x0, z0, y0, y1, color);
+        this.pillar(x0, z1, y0, y1, color);
+        this.pillar(x1, z0, y0, y1, color);
+        this.pillar(x1, z1, y0, y1, color);
         this.end();
+    }
+
+    private void loop(double x0, double y, double z0, double x1, double z1, int color) {
+        this.start(Mode.LINE_LOOP);
+        this.vertex(x0, y, z0, color);
+        this.vertex(x1, y, z0, color);
+        this.vertex(x1, y, z1, color);
+        this.vertex(x0, y, z1, color);
+        this.end();
+    }
+
+    private void pillar(double x, double z, double y0, double y1, int color) {
+        this.vertex(x, y0, z, color);
+        this.vertex(x, y1, z, color);
     }
 
     /** A flat (horizontal) ring of {@link #lineWidth} around {@code (x, y, z)}. */
@@ -344,10 +436,12 @@ public final class Ui6World implements AutoCloseable {
                 x + right.x + up.x, y + right.y + up.y, z + right.z + up.z}, tint);
     }
 
-    private void face(int color, double... v) {
-        for (int i = 0; i < 12; i += 3) {
-            this.vertex(v[i], v[i + 1], v[i + 2], color);
-        }
+    private void face(int color, double ax, double ay, double az, double bx, double by, double bz,
+                      double cx, double cy, double cz, double dx, double dy, double dz) {
+        this.vertex(ax, ay, az, color);
+        this.vertex(bx, by, bz, color);
+        this.vertex(cx, cy, cz, color);
+        this.vertex(dx, dy, dz, color);
     }
 
     private void ring(double x, double y, double z, double radius, int color, int points) {
@@ -413,8 +507,10 @@ public final class Ui6World implements AutoCloseable {
      * the distance from the centre line and the half width from u, v). No joins or caps, as GL's smooth lines.
      */
     private void segment(int a, int b) {
-        float[] p = Arrays.copyOfRange(this.points, a * 4, a * 4 + 4);
-        float[] q = Arrays.copyOfRange(this.points, b * 4, b * 4 + 4);
+        float[] p = this.storage.p;
+        float[] q = this.storage.q;
+        System.arraycopy(this.points, a * 4, p, 0, 4);
+        System.arraycopy(this.points, b * 4, q, 0, 4);
         int colorP = this.pointColors[a];
         int colorQ = this.pointColors[b];
         if (p[3] < MIN_W && q[3] < MIN_W) {
@@ -497,19 +593,33 @@ public final class Ui6World implements AutoCloseable {
 
     @Override
     public void close() {
-        if (this.enabled && this.count > 0) {
+        if (this.storage == null) {
+            return;
+        }
+
+        if (this.enabled && this.count > 0 && SigmaFrame.isWorldActive()) {
             SigmaFrame.drawInWorldPass(this::flush);
+        } else {
+            this.release();
         }
     }
 
     private void flush() {
+        try {
+            this.draw();
+        } finally {
+            this.release();
+        }
+    }
+
+    private void draw() {
         StagedVertexBuffer staged = buffer;
         if (staged == null) {
             staged = buffer = new StagedVertexBuffer(() -> "Sigma UI 6 world", 65536);
         }
 
         boolean entities = false;
-        List<StagedVertexBuffer.@Nullable Draw> handles = new ArrayList<>(this.batches.size());
+        List<StagedVertexBuffer.@Nullable Draw> handles = this.storage.handles;
         for (Batch batch : this.batches) {
             entities |= batch.clip == Clip.OUTSIDE_ENTITIES;
             if (batch.count == 0) {
