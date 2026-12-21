@@ -96,6 +96,8 @@ public final class WorldBench {
     private static float lockPitch;
     private static boolean viewLocked;
     private static int fakePlayers;
+    /** What the remote players wear; the frozen shots leave the wings off (their flap follows the real clock). */
+    private static String othersOutfit = "feather crown gold slime";
 
     // Per frame, while a timed stage runs.
     private static boolean recording;
@@ -257,7 +259,7 @@ public final class WorldBench {
             for (int i = 0; i < 8; i++) {
                 fakePlayer(mc, "Bench" + i, x + 5.5 + (i % 4) * 1.5, y, z - 3 + (i / 4) * 6 + (i % 4), 90.0F);
             }
-            CosmeticsCapture.run("others feather crown gold slime");
+            CosmeticsCapture.run("others " + othersOutfit);
         }, 1500);
         add("count", () -> {
             long entities = 0;
@@ -280,9 +282,9 @@ public final class WorldBench {
         field.add(module("Chams", null, null));
         field.add(module("SkeletonESP", null, null));
         field.add(module("SkinLayers3D", null, null));
-        field.add(new Variant("no cosmetics on others", () -> CosmeticsCapture.run("others"), () -> CosmeticsCapture.run("others feather crown gold slime")));
+        field.add(new Variant("no cosmetics on others", () -> CosmeticsCapture.run("others"), () -> CosmeticsCapture.run("others " + othersOutfit)));
         field.add(new Variant("self third person, cosmetics", () -> {
-            CosmeticsCapture.run("wear feather crown gold slime");
+            CosmeticsCapture.run(othersOutfit.startsWith("feather") ? "wear feather crown gold slime" : "wear crown gold slime");
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }, () -> {
             CosmeticsCapture.run("clear");
@@ -382,7 +384,12 @@ public final class WorldBench {
     /** Ticks frozen (no idle motion), one shot per variant, for a pixel compare between builds. */
     private static void frozenShots(String scene, List<Variant> all) {
         Minecraft mc = Minecraft.getInstance();
-        add("freeze " + scene, () -> cmd(mc, "tick freeze"), 1500);
+        add("freeze " + scene, () -> {
+            cmd(mc, "tick freeze");
+            mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+            othersOutfit = "crown gold slime";
+            CosmeticsCapture.run("others " + othersOutfit);
+        }, 1500);
         for (Variant variant : all) {
             String shotName = (scene + "-" + variant.name()).replaceAll("[^A-Za-z0-9]+", "_");
             add("shot on " + shotName, variant.on(), 1200);
@@ -392,7 +399,11 @@ public final class WorldBench {
                 renderModulesOff(false);
             }, 300);
         }
-        add("unfreeze " + scene, () -> cmd(mc, "tick unfreeze"), 500);
+        add("unfreeze " + scene, () -> {
+            cmd(mc, "tick unfreeze");
+            othersOutfit = "feather crown gold slime";
+            CosmeticsCapture.run("others " + othersOutfit);
+        }, 500);
     }
 
     private static void fakePlayer(Minecraft mc, String name, double px, double py, double pz, float yaw) {
