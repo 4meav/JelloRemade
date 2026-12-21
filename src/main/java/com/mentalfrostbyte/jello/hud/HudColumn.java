@@ -60,7 +60,8 @@ public final class HudColumn {
     }
 
     static int[] place(SigmaHudElement element) {
-        return PLACES.getOrDefault(element, new int[] {X, WRAP_TOP});
+        int[] place = PLACES.get(element);
+        return place != null ? place : new int[] {X, WRAP_TOP};
     }
 
     /** Drops a replaced or removed element's place, so the column does not keep its module alive. */

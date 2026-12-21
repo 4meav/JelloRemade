@@ -35,7 +35,47 @@ public final class Ui6Tokens {
     private static final class Sheet {
         final String resource;
         final Map<String, Object> cache = new ConcurrentHashMap<>();
+        /**
+         * Parsed values, read every frame: per path what {@code number}, {@code color} and {@code string} found there
+         * ({@link #MISSING} when they would use the fallback), and per name the final value of the named helpers
+         * ({@code color(name)}, {@code size(name)}...) and of {@code hud.} reads.
+         */
+        final Map<String, Object> numbers = new ConcurrentHashMap<>();
+        final Map<String, Object> colorValues = new ConcurrentHashMap<>();
+        final Map<String, Object> strings = new ConcurrentHashMap<>();
+        final Map<String, Object> hudNumbers = new ConcurrentHashMap<>();
+        final Map<String, Object> hudColors = new ConcurrentHashMap<>();
+        final Map<String, Integer> namedColors = new ConcurrentHashMap<>();
+        final Map<String, Float> sizes = new ConcurrentHashMap<>();
+        final Map<String, Float> radii = new ConcurrentHashMap<>();
+        final Map<String, Float> spacings = new ConcurrentHashMap<>();
+        final Map<String, Float> glassRadii = new ConcurrentHashMap<>();
+        /** Per name, what {@code font}, {@code type}, {@code shadow}, {@code spring} and {@code glass} built. */
+        final Map<String, FontSpec> fonts = new ConcurrentHashMap<>();
+        final Map<String, TypeStyle> types = new ConcurrentHashMap<>();
+        final Map<String, ShadowStyle> shadows = new ConcurrentHashMap<>();
+        final Map<String, Spring.Params> springs = new ConcurrentHashMap<>();
+        final Map<String, GlassStyle> glasses = new ConcurrentHashMap<>();
         volatile JsonObject root;
+
+        void clear() {
+            this.cache.clear();
+            this.numbers.clear();
+            this.colorValues.clear();
+            this.strings.clear();
+            this.hudNumbers.clear();
+            this.hudColors.clear();
+            this.namedColors.clear();
+            this.sizes.clear();
+            this.radii.clear();
+            this.spacings.clear();
+            this.glassRadii.clear();
+            this.fonts.clear();
+            this.types.clear();
+            this.shadows.clear();
+            this.springs.clear();
+            this.glasses.clear();
+        }
 
         Sheet(String resource) {
             this.resource = resource;
@@ -127,7 +167,7 @@ public final class Ui6Tokens {
     public static void reload() {
         for (Sheet sheet : new Sheet[]{JELLO6, JELLO5}) {
             sheet.root = load(sheet.resource);
-            sheet.cache.clear();
+            sheet.clear();
         }
     }
 
@@ -137,8 +177,14 @@ public final class Ui6Tokens {
         return (T) sheet().cache.computeIfAbsent("derived." + key, k -> build.get());
     }
 
+    /** Stands for "not there or not usable": the caller's fallback applies. */
+    private static final Object MISSING = new Object();
+
     private static JsonElement find(String path) {
-        Sheet sheet = sheet();
+        return find(sheet(), path);
+    }
+
+    private static JsonElement find(Sheet sheet, String path) {
         JsonElement found = find(sheet.root, path);
         return found != null || sheet == JELLO6 ? found : find(JELLO6.root, path);
     }
@@ -157,30 +203,78 @@ public final class Ui6Tokens {
     }
 
     public static float number(String path, float fallback) {
-        JsonElement e = find(path);
+        Sheet sheet = sheet();
+        Object v = sheet.numbers.get(path);
+        if (v == null) {
+            v = parseNumber(sheet, path);
+            sheet.numbers.put(path, v);
+        }
+        return v instanceof Float f ? f : fallback;
+    }
+
+    private static Object parseNumber(Sheet sheet, String path) {
+        JsonElement e = find(sheet, path);
         try {
-            return e != null && e.isJsonPrimitive() ? e.getAsFloat() : fallback;
+            return e != null && e.isJsonPrimitive() ? (Object) e.getAsFloat() : MISSING;
         } catch (NumberFormatException ex) {
-            return fallback;
+            return MISSING;
         }
     }
 
     public static String string(String path, String fallback) {
-        JsonElement e = find(path);
-        return e != null && e.isJsonPrimitive() ? e.getAsString() : fallback;
+        Sheet sheet = sheet();
+        Object v = sheet.strings.get(path);
+        if (v == null) {
+            JsonElement e = find(sheet, path);
+            v = e != null && e.isJsonPrimitive() ? e.getAsString() : MISSING;
+            sheet.strings.put(path, v);
+        }
+        return v instanceof String text ? text : fallback;
     }
 
     public static int color(String path, int fallback) {
-        JsonElement e = find(path);
+        Sheet sheet = sheet();
+        Object v = sheet.colorValues.get(path);
+        if (v == null) {
+            v = parseColor(sheet, path);
+            sheet.colorValues.put(path, v);
+        }
+        return v instanceof Integer c ? c : fallback;
+    }
+
+    private static Object parseColor(Sheet sheet, String path) {
+        JsonElement e = find(sheet, path);
         if (e == null || !e.isJsonPrimitive()) {
-            return fallback;
+            return MISSING;
         }
 
         try {
             return Ui6Color.parse(e.getAsString());
         } catch (IllegalArgumentException ex) {
-            return fallback;
+            return MISSING;
         }
+    }
+
+    /** {@code number("hud." + key, fallback)} without building the path each frame (the HUD's style values). */
+    public static float hudNumber(String key, float fallback) {
+        Sheet sheet = sheet();
+        Object v = sheet.hudNumbers.get(key);
+        if (v == null) {
+            v = parseNumber(sheet, "hud." + key);
+            sheet.hudNumbers.put(key, v);
+        }
+        return v instanceof Float f ? f : fallback;
+    }
+
+    /** {@code color("hud." + key, fallback)}, the same way. */
+    public static int hudColor(String key, int fallback) {
+        Sheet sheet = sheet();
+        Object v = sheet.hudColors.get(key);
+        if (v == null) {
+            v = parseColor(sheet, "hud." + key);
+            sheet.hudColors.put(key, v);
+        }
+        return v instanceof Integer c ? c : fallback;
     }
 
     /** An array of colours, e.g. {@code color.avatar}. */
@@ -206,6 +300,16 @@ public final class Ui6Tokens {
 
     /** {@code size.<name>}: a fixed widget size. */
     public static float size(String name) {
+        Sheet sheet = sheet();
+        Float cached = sheet.sizes.get(name);
+        if (cached == null) {
+            cached = sizeUncached(name);
+            sheet.sizes.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static float sizeUncached(String name) {
         return number("size." + name, switch (name) {
             case "toggleWidth" -> 34.0F;
             case "toggleHeight", "keycapHeight" -> 20.0F;
@@ -226,6 +330,16 @@ public final class Ui6Tokens {
 
     /** {@code color.<name>}. */
     public static int color(String name) {
+        Sheet sheet = sheet();
+        Integer cached = sheet.namedColors.get(name);
+        if (cached == null) {
+            cached = colorUncached(name);
+            sheet.namedColors.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static int colorUncached(String name) {
         return color("color." + name, switch (name) {
             case "accent" -> 0xFF3D99F6;
             case "accentHover" -> 0xFF5AAAF8;
@@ -248,6 +362,16 @@ public final class Ui6Tokens {
 
     /** {@code radius.<name>}. */
     public static float radius(String name) {
+        Sheet sheet = sheet();
+        Float cached = sheet.radii.get(name);
+        if (cached == null) {
+            cached = radiusUncached(name);
+            sheet.radii.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static float radiusUncached(String name) {
         return number("radius." + name, switch (name) {
             case "control" -> 10.0F;
             case "card" -> 14.0F;
@@ -259,6 +383,16 @@ public final class Ui6Tokens {
 
     /** {@code spacing.<name>}. */
     public static float spacing(String name) {
+        Sheet sheet = sheet();
+        Float cached = sheet.spacings.get(name);
+        if (cached == null) {
+            cached = spacingUncached(name);
+            sheet.spacings.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static float spacingUncached(String name) {
         return number("spacing." + name, switch (name) {
             case "xs" -> 4.0F;
             case "sm" -> 8.0F;
@@ -272,6 +406,16 @@ public final class Ui6Tokens {
 
     /** {@code motion.spring.<name>}: response and damping ratio as {@link Spring.Params}. */
     public static Spring.Params spring(String name) {
+        Sheet sheet = sheet();
+        Spring.Params cached = sheet.springs.get(name);
+        if (cached == null) {
+            cached = springUncached(name);
+            sheet.springs.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static Spring.Params springUncached(String name) {
         return (Spring.Params) sheet().cache.computeIfAbsent("spring." + name, key -> {
             Spring.Params fallback = switch (name) {
                 case "bouncy" -> Spring.BOUNCY;
@@ -287,6 +431,16 @@ public final class Ui6Tokens {
 
     /** {@code shadow.<name>}. */
     public static ShadowStyle shadow(String name) {
+        Sheet sheet = sheet();
+        ShadowStyle cached = sheet.shadows.get(name);
+        if (cached == null) {
+            cached = shadowUncached(name);
+            sheet.shadows.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static ShadowStyle shadowUncached(String name) {
         return (ShadowStyle) sheet().cache.computeIfAbsent("shadow." + name, key -> {
             String p = "shadow." + name + ".";
             return new ShadowStyle(number(p + "dx", 0.0F), number(p + "dy", 4.0F), number(p + "blur", 16.0F),
@@ -296,6 +450,16 @@ public final class Ui6Tokens {
 
     /** {@code glass.<name>} ("default", "tinted", "dark", "scrim" or "sheet"). */
     public static GlassStyle glass(String name) {
+        Sheet sheet = sheet();
+        GlassStyle cached = sheet.glasses.get(name);
+        if (cached == null) {
+            cached = glassUncached(name);
+            sheet.glasses.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static GlassStyle glassUncached(String name) {
         // Not computeIfAbsent: the shadow lookup below uses the same map.
         Sheet sheet = sheet();
         GlassStyle cached = (GlassStyle) sheet.cache.get("glass." + name);
@@ -317,7 +481,13 @@ public final class Ui6Tokens {
 
     /** The corner radius that goes with {@link #glass}. */
     public static float glassRadius(String name) {
-        return number("glass." + name + ".radius", radius("glass"));
+        Sheet sheet = sheet();
+        Float cached = sheet.glassRadii.get(name);
+        if (cached == null) {
+            cached = number("glass." + name + ".radius", radius("glass"));
+            sheet.glassRadii.put(name, cached);
+        }
+        return cached;
     }
 
     /** {@code glass.backdrop.levels}: how many Kawase down passes build the blurred backdrop (1 to 5). */
@@ -327,6 +497,16 @@ public final class Ui6Tokens {
 
     /** {@code font.<key>}. */
     public static FontSpec font(String key) {
+        Sheet sheet = sheet();
+        FontSpec cached = sheet.fonts.get(key);
+        if (cached == null) {
+            cached = fontUncached(key);
+            sheet.fonts.put(key, cached);
+        }
+        return cached;
+    }
+
+    private static FontSpec fontUncached(String key) {
         return (FontSpec) sheet().cache.computeIfAbsent("font." + key, k -> {
             String[] defaults = switch (key) {
                 case "bodyMedium" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
@@ -342,6 +522,16 @@ public final class Ui6Tokens {
 
     /** {@code type.<name>}: caption, body, bodyLarge, label, title, headline or display. */
     public static TypeStyle type(String name) {
+        Sheet sheet = sheet();
+        TypeStyle cached = sheet.types.get(name);
+        if (cached == null) {
+            cached = typeUncached(name);
+            sheet.types.put(name, cached);
+        }
+        return cached;
+    }
+
+    private static TypeStyle typeUncached(String name) {
         return (TypeStyle) sheet().cache.computeIfAbsent("type." + name, key -> {
             String p = "type." + name + ".";
             String fallbackFont = switch (name) {

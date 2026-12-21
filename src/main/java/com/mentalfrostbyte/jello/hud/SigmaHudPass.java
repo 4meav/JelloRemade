@@ -5,6 +5,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.hud.dev.HudCapture;
+import com.mentalfrostbyte.jello.hud.dev.UiPerf;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.elements.HudElements;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
@@ -69,9 +70,13 @@ public final class SigmaHudPass {
         }
 
         float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
+        UiPerf.begin(UiPerf.HUD);
         SigmaFrame.begin(graphics, true);
         try {
+            UiPerf.begin(UiPerf.HUD_WATERMARK);
             Watermark.draw();
+            UiPerf.end(UiPerf.HUD_WATERMARK);
+            UiPerf.begin(UiPerf.HUD_MODULES);
             EventRender2DOffset offset = new EventRender2DOffset();
             currentOffset = offset;
             try {
@@ -80,13 +85,19 @@ public final class SigmaHudPass {
                 currentOffset = null;
             }
             HudColumn.layout(offset.getYOffset());
+            UiPerf.end(UiPerf.HUD_MODULES);
+            UiPerf.begin(UiPerf.HUD_ELEMENTS);
             drawElements(partialTicks);
+            UiPerf.end(UiPerf.HUD_ELEMENTS);
+            UiPerf.begin(UiPerf.HUD_NOTIFS);
             NotificationManager notifications = Client.getInstance().notificationManager;
             if (notifications != null) {
                 notifications.render();
             }
+            UiPerf.end(UiPerf.HUD_NOTIFS);
         } finally {
             SigmaFrame.end();
+            UiPerf.end(UiPerf.HUD);
         }
     }
 

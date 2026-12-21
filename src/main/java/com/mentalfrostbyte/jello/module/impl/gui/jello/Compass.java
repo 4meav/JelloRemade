@@ -185,11 +185,27 @@ public class Compass extends Module {
         };
     }
 
+    /**
+     * {@code text.matches(".*\\d+.*")} without compiling the pattern every frame: an ASCII digit, and no line
+     * terminator (which {@code .} does not match).
+     */
+    static boolean hasNumber(String text) {
+        boolean digit = false;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch == '\n' || ch == '\r' || ch == '\u0085' || ch == '\u2028' || ch == '\u2029') {
+                return false;
+            }
+            digit |= ch >= '0' && ch <= '9';
+        }
+        return digit;
+    }
+
     private void method16658(Ui6Canvas c, float var1, int var2, int var3, int var4, float var5) {
         String var8 = direction(var4);
         int color = HudLook.alpha(0xFEFEFE, var5);
         float middle = var1 + var3 / 2.0F;
-        if (!var8.matches(".*\\d+.*")) {
+        if (!hasNumber(var8)) {
             if (var8.length() != 1) {
                 c.text(HudLook.text(), var8, middle, var2 + 20, 25, color, Ui6Canvas.Align.CENTER);
             } else {
