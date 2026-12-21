@@ -1,0 +1,102 @@
+# b5-perf-ui: HUD and Jello screen cost per frame, for the UiPerf probe (SIGMA_UI_PERF=1 logs "[ui perf]" lines per
+# segment: the open screen and the style). A typical HUD (compass, status pill, arraylist, Look Info, keystrokes,
+# coords, TabGUI, notifications), then the Click GUI, Spotlight with a query, Jello Settings, the Wardrobe and chat
+# with ChatTabs, in Jello 6 and then Jello 5. "run" lets the clock move (16 ms a frame), so animations play.
+# Run at 1920x1080, GUI scale 2. The few captures are for before/after pixel checks.
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+sleep-real 6000
+frames 30
+disable Replay
+cmd /tp @s 100.5 100 -140.5 0 0
+cmd /fill 95 99 -145 106 99 -135 minecraft:grass_block
+cmd /fill 95 100 -145 106 106 -135 minecraft:air
+cmd /setblock 100 100 -138 minecraft:chest
+cmd /tp @s 100.5 100 -140.5 0 20
+sleep-real 1500
+enable Compass
+enable ActiveMods
+enable Look Info
+enable KeyStrokes
+enable Coords
+enable TabGUI
+enable ChatTabs
+enable AutoRespawn
+enable NoHurtCam
+enable Fullbright
+clear-chat
+cmd /tellraw @s "Welcome back to the server!"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: back from the nether"]
+cmd /tellraw @s "<RiverKite> anyone selling elytra?"
+cmd /tellraw @s [{"text":"From RiverKite: ","color":"light_purple"},"psst, got a minute?"]
+sleep-real 500
+pill Village|Saved
+notify Perf|A notification on screen
+run 1000
+open none
+# ---- Jello 6 ----
+run 4000
+frames 2
+capture j6-hud
+notify Perf|Another notification
+run 6000
+open clickgui
+run 6000
+frames 2
+capture j6-clickgui
+open spotlight
+spotlight query home
+run 6000
+frames 2
+capture j6-spotlight
+screen settings
+run 6000
+frames 2
+capture j6-settings
+screen wardrobe
+run 6000
+frames 2
+capture j6-wardrobe
+ui6 chat
+run 6000
+frames 2
+capture j6-chat
+open none
+ui6 style 5
+# ---- Jello 5 ----
+pill Village|Saved
+notify Perf|A notification on screen
+run 4000
+frames 2
+capture j5-hud
+notify Perf|Another notification
+run 6000
+open clickgui
+run 6000
+frames 2
+capture j5-clickgui
+open spotlight
+spotlight query home
+run 6000
+frames 2
+capture j5-spotlight
+screen settings
+run 6000
+frames 2
+capture j5-settings
+screen wardrobe
+run 6000
+frames 2
+capture j5-wardrobe
+ui6 chat
+run 6000
+frames 2
+capture j5-chat
+open none
+run 1000
+quit
