@@ -19,9 +19,13 @@ import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.Color;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.hud.dev.UiPerf;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -37,6 +41,25 @@ public class ActiveMods extends Module {
 	private TrueTypeFont bold16;
 	private Animation field23965;
 	private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.classic.activemods");
+	/** java.awt.Color(0, 192, 255, 255) and (0, 0, 0, 150), as ARGB. */
+	private static final int OUTLINE_START = 0xFF00C0FF;
+	private static final int ROW_BACKGROUND = 0x96000000;
+	/** Each module's suffix line and width, made again only when what they are made from changes. */
+	private final Map<Module, Suffix> suffixes = new IdentityHashMap<>();
+
+	/** {@link #getModSuffix} and {@link #getModAndSuffixWidth} for one module, with what they were made from. */
+	private static final class Suffix {
+		String type;
+		String mode;
+		String moduleSuffix;
+		String line = "";
+		boolean built;
+		int suffixWidth;
+		String name;
+		TrueTypeFont font18;
+		TrueTypeFont font16;
+		int width = -1;
+	}
 
 	public ActiveMods() {
 		super(ModuleCategory.RENDER, "ActiveMods", "Shows active mods");
@@ -69,6 +92,12 @@ public class ActiveMods extends Module {
 
 	@EventTarget
 	public void onRender(EventRender2DOffset event) {
+		UiPerf.begin(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
+		this.render();
+		UiPerf.end(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
+	}
+
+	private void render() {
 		if (Client.getInstance().clientMode == ClientMode.JELLO) return;
 		if (this.isEnabled() && mc.player != null && this.hudElement.isShown()) {
 			String var4 = this.getStringSettingValueByName("Animation");
@@ -82,7 +111,7 @@ public class ActiveMods extends Module {
 			int var7 = HudState.width() - 2;
 			int var8 = -2;
 			int color;
-			int color1 = new java.awt.Color(0, 192, 255, 255).getRGB();
+			int color1 = OUTLINE_START;
 			int var11 = -7;
 			float var12 = this.field23965.calcPercent();
 			int listWidth = 0;
@@ -113,7 +142,7 @@ public class ActiveMods extends Module {
 					}
 
 					RenderUtil.drawRect(
-							(float) (var7 - var19 - 3), (float) (var6 + 1), (float) (var7 + 2), (float) (var6 + textHeight + 1), new java.awt.Color(0, 0, 0, 150).getRGB()
+							(float) (var7 - var19 - 3), (float) (var6 + 1), (float) (var7 + 2), (float) (var6 + textHeight + 1), ROW_BACKGROUND
 					);
 					if (!var5.equalsIgnoreCase("None")) {
 						if (!var5.equalsIgnoreCase("All")) {
@@ -145,9 +174,9 @@ public class ActiveMods extends Module {
 					this.bold18.drawString((float) (var7 - var19), (float) var6, mod.getName(), new Color(color));
 					this.bold16
 							.drawString(
-									(float) (var7 - this.bold16.getWidth(this.getModSuffix(mod))),
+									(float) (var7 - this.suffixWidth(mod)),
 									(float) var6 + 1.6F,
-									this.getModSuffix(mod),
+									this.suffixOf(mod).line,
 									new Color(160, 160, 160)
 							);
 					RenderUtil.restoreScissor();
@@ -200,13 +229,44 @@ public class ActiveMods extends Module {
 	}
 
 	private String getModSuffix(Module mod) {
+		return this.suffixOf(mod).line;
+	}
+
+	/** The module's {@link Suffix}, its line made again when the Type or Mode setting or the module's suffix changes. */
+	private Suffix suffixOf(Module mod) {
+		Suffix cached = this.suffixes.computeIfAbsent(mod, m -> new Suffix());
+		String type = stringSetting(mod, "Type");
+		String mode = type == null ? stringSetting(mod, "Mode") : null;
+		String moduleSuffix = mod.getSuffix();
+		if (!cached.built || !Objects.equals(type, cached.type) || !Objects.equals(mode, cached.mode)
+				|| !Objects.equals(moduleSuffix, cached.moduleSuffix)) {
+			cached.type = type;
+			cached.mode = mode;
+			cached.moduleSuffix = moduleSuffix;
+			cached.line = makeModSuffix(mod);
+			cached.built = true;
+			cached.width = -1;
+		}
+		return cached;
+	}
+
+	/**
+	 * {@link Module#getStringSettingValueByName}, read straight from the setting map: most modules have no Type or Mode
+	 * setting, and asking for a missing one by name makes a string every call.
+	 */
+	private static String stringSetting(Module mod, String name) {
+		Setting setting = mod.getSettingMap().get(name);
+		return setting != null && setting.getCurrentValue() instanceof String value ? value : null;
+	}
+
+	private static String makeModSuffix(Module mod) {
 		String suffix = "";
-		if (mod.getStringSettingValueByName("Type") == null) {
-			if (mod.getStringSettingValueByName("Mode") != null) {
-				suffix = suffix + " " + mod.getStringSettingValueByName("Mode");
+		if (stringSetting(mod, "Type") == null) {
+			if (stringSetting(mod, "Mode") != null) {
+				suffix = suffix + " " + stringSetting(mod, "Mode");
 			}
 		} else {
-			suffix = suffix + " " + mod.getStringSettingValueByName("Type");
+			suffix = suffix + " " + stringSetting(mod, "Type");
 		}
 
 		String moduleSuffix = mod.getSuffix();
@@ -216,9 +276,22 @@ public class ActiveMods extends Module {
 		return suffix;
 	}
 
+	/** The width of the module's suffix line in bold16. */
+	private int suffixWidth(Module mod) {
+		this.getModAndSuffixWidth(mod);
+		return this.suffixOf(mod).suffixWidth;
+	}
+
 	private int getModAndSuffixWidth(Module mod) {
+		Suffix cached = this.suffixOf(mod);
 		String name = mod.getName();
-		String suffix = this.getModSuffix(mod);
-		return this.bold18.getWidth(name) + this.bold16.getWidth(suffix);
+		if (cached.width < 0 || !name.equals(cached.name) || cached.font18 != this.bold18 || cached.font16 != this.bold16) {
+			cached.name = name;
+			cached.font18 = this.bold18;
+			cached.font16 = this.bold16;
+			cached.suffixWidth = this.bold16.getWidth(cached.line);
+			cached.width = this.bold18.getWidth(name) + cached.suffixWidth;
+		}
+		return cached.width;
 	}
 }

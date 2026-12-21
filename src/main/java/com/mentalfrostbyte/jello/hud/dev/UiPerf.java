@@ -30,8 +30,9 @@ public final class UiPerf {
     public static final int HUD_NOTIFS = 6;
     public static final int SCREEN = 7;
     public static final int GUI_DRAW = 8;
+    public static final int HUD_ACTIVEMODS = 9;
     private static final String[] NAMES = {"frame", "gui", "hud", "hud.watermark", "hud.modules", "hud.elements",
-            "hud.notifs", "screen", "guiDraw"};
+            "hud.notifs", "screen", "guiDraw", "hud.activemods"};
     private static final int PARTS = NAMES.length;
 
     private static final com.sun.management.ThreadMXBean THREADS =
