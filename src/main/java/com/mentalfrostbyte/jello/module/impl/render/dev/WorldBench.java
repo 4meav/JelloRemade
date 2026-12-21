@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.render.dev;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticsCapture;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -70,7 +71,7 @@ public final class WorldBench {
     public static final boolean ENABLED = "1".equals(System.getenv("SIGMA_WORLD_BENCH"));
     private static final String OUT_DIR = System.getenv().getOrDefault("SIGMA_WORLD_BENCH_OUT", "jello-dev/worldbench");
     private static final String TAG = System.getenv().getOrDefault("SIGMA_WORLD_BENCH_TAG", "");
-    /** Comma-separated stage names to run (others skipped), for short reruns. Empty: all. */
+    /** "|"-separated variant names to run (others skipped), for short reruns. Empty: all. */
     private static final String ONLY = System.getenv().getOrDefault("SIGMA_WORLD_BENCH_ONLY", "");
     private static final long SETTLE_MS = Long.getLong("worldbench.settle", 1500);
     private static final long TIMED_MS = Long.getLong("worldbench.timed", 4000);
@@ -279,9 +280,14 @@ public final class WorldBench {
         field.add(module("NameTags", null, null));
         field.add(module("Tracers", null, null));
         field.add(module("ChestESP", null, null));
+        // the same draws with a fresh Ui6World canvas each time, as before its arrays were pooled
+        field.add(fresh(module("ESP", "Type", "Shadow")));
+        field.add(fresh(module("ChestESP", null, null)));
         field.add(module("Chams", null, null));
         field.add(module("SkeletonESP", null, null));
         field.add(module("SkinLayers3D", null, null));
+        // the same scene with the cosmetics drawn the old way (built every frame, vanilla vertex calls): before/after in one run
+        field.add(new Variant("cosmetics old paths", () -> CosmeticsCapture.devOldPaths = true, () -> CosmeticsCapture.devOldPaths = false));
         field.add(new Variant("no cosmetics on others", () -> CosmeticsCapture.run("others"), () -> CosmeticsCapture.run("others " + othersOutfit)));
         field.add(new Variant("self third person, cosmetics", () -> {
             CosmeticsCapture.run(othersOutfit.startsWith("feather") ? "wear feather crown gold slime" : "wear crown gold slime");
@@ -332,6 +338,16 @@ public final class WorldBench {
         }
     }
 
+    private static Variant fresh(Variant variant) {
+        return new Variant(variant.name() + ", fresh canvases", () -> {
+            Ui6World.devFresh = true;
+            variant.on().run();
+        }, () -> {
+            variant.off().run();
+            Ui6World.devFresh = false;
+        });
+    }
+
     private static Variant module(String name, String setting, String value) {
         String label = setting == null ? name : name + " " + value;
         return new Variant(label, () -> {
@@ -361,7 +377,7 @@ public final class WorldBench {
         for (int pass = 1; pass <= PASSES; pass++) {
             for (Variant variant : all) {
                 String label = scene + " | " + variant.name() + " #" + pass;
-                if (!ONLY.isEmpty() && !variant.name().equals("off") && !Arrays.asList(ONLY.split(",")).contains(variant.name())) {
+                if (skipped(variant)) {
                     continue;
                 }
                 add("settle " + label, variant.on(), SETTLE_MS);
@@ -381,6 +397,11 @@ public final class WorldBench {
         frozenShots(scene, all);
     }
 
+    /** Not in {@code SIGMA_WORLD_BENCH_ONLY} ("|"-separated variant names; "off" always runs). */
+    private static boolean skipped(Variant variant) {
+        return !ONLY.isEmpty() && !variant.name().equals("off") && !Arrays.asList(ONLY.split("\\|")).contains(variant.name());
+    }
+
     /** Ticks frozen (no idle motion), one shot per variant, for a pixel compare between builds. */
     private static void frozenShots(String scene, List<Variant> all) {
         Minecraft mc = Minecraft.getInstance();
@@ -391,6 +412,9 @@ public final class WorldBench {
             CosmeticsCapture.run("others " + othersOutfit);
         }, 1500);
         for (Variant variant : all) {
+            if (skipped(variant)) {
+                continue;
+            }
             String shotName = (scene + "-" + variant.name()).replaceAll("[^A-Za-z0-9]+", "_");
             add("shot on " + shotName, variant.on(), 1200);
             add("shot " + shotName, () -> shoot(mc, shotName), 600);
