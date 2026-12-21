@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.music.bars;
 
 import com.sun.jna.Platform;
+import net.minecraft.client.Minecraft;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
@@ -8,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 /**
@@ -21,7 +23,7 @@ import java.util.function.LongSupplier;
  */
 public final class ComputerSound {
     private static final Logger LOGGER = LogManager.getLogger("Jello computer sound");
-    private static volatile ComputerSound instance = new ComputerSound(Platform.isWindows() ? WinSoundInput::open : null, System::nanoTime);
+    private static volatile ComputerSound instance = new ComputerSound(Platform.isWindows() ? WinSoundInput::open : null, System::nanoTime, ComputerSound::windowMinimized);
 
     private static final long STEP_MS = 15;
     /** The bars stopped asking (hidden, a menu, another mode): listening ends this much later. */
@@ -34,6 +36,7 @@ public final class ComputerSound {
 
     private final SoundInput.@Nullable Opener opener;
     private final LongSupplier clock;
+    private final BooleanSupplier minimized;
 
     private volatile boolean on;
     private volatile boolean stopped;
@@ -51,8 +54,18 @@ public final class ComputerSound {
     private @Nullable String lastProblem;
 
     ComputerSound(SoundInput.@Nullable Opener opener, LongSupplier clock) {
+        this(opener, clock, () -> false);
+    }
+
+    ComputerSound(SoundInput.@Nullable Opener opener, LongSupplier clock, BooleanSupplier minimized) {
         this.opener = opener;
         this.clock = clock;
+        this.minimized = minimized;
+    }
+
+    private static boolean windowMinimized() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.getWindow() != null && mc.getWindow().isIconified();
     }
 
     public static ComputerSound get() {
@@ -88,8 +101,15 @@ public final class ComputerSound {
         return this.on && this.supported();
     }
 
-    /** The newest levels, for the bars to follow. Call once per frame while they may show: that is what keeps it listening. */
+    /**
+     * The newest levels, for the bars to follow. Call once per frame while they may show: that is what keeps it listening.
+     * While the window is minimized nobody sees the bars, so asking doesn't keep it listening: it stops after
+     * {@link #IDLE_NANOS} and starts again on the first frame after the window comes back.
+     */
     public double[] levels() {
+        if (this.minimized.getAsBoolean()) {
+            return this.latest;
+        }
         this.askedAt = this.clock.getAsLong();
         if (this.thread == null) {
             this.start();

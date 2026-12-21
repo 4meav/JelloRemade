@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
 import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -75,6 +76,7 @@ public final class Screenshots {
                 : PaletteIndex.action("screenshots:upload-last", JelloText.t("screenshots.palette.uploadLast", "Upload last screenshot"),
                 JelloText.t("screenshots.palette.uploadLastDetail", "To {0}; the link is copied", Uploader.host().displayName()),
                 UxIcons.GO, Screenshots::uploadLast));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> Thumbnails.sweep());
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && UxRender.jello()) {
                 Screens.getWidgets(screen).add(new JelloButton(6, 6, 90, 20, Component.literal(SCREEN), b -> open()));

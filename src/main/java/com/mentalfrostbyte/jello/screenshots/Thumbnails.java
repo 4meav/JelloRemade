@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.screenshots;
 
 import com.mentalfrostbyte.Client;
+import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.util.BufferedImageUtil;
@@ -18,11 +19,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Lazily decoded, scaled-down copies of screenshots as textures. Decoding runs on one background thread, newest
  * request first (so a fast scroll loads what is on screen, not what scrolled past); textures are made and released
- * on the render thread, in {@link #get}. At most {@value #MAX_TEXTURES} are kept.
+ * on the render thread, in {@link #get}. At most {@value #MAX_TEXTURES} are kept, and one nobody has looked at for
+ * {@link #UNSEEN_MS} is let go ({@link #sweep}): it loads again the next time it shows, like the first time.
  */
 public final class Thumbnails {
     /** A 16:9 cover crop for the grid. */
@@ -32,6 +35,8 @@ public final class Thumbnails {
     /** The toast's square icon. */
     public static final int ICON = 128;
     private static final int MAX_TEXTURES = 96;
+    static final long UNSEEN_MS = TimeUnit.MINUTES.toMillis(5);
+    private static final long SWEEP_EVERY_MS = TimeUnit.SECONDS.toMillis(30);
 
     public enum Kind {GRID, PREVIEW, ICON}
 
@@ -39,12 +44,14 @@ public final class Thumbnails {
         volatile @Nullable BufferedImage pending;
         @Nullable Texture texture;
         volatile boolean failed;
+        long seenAt;
     }
 
     private static final Map<String, Entry> entries = new LinkedHashMap<>(64, 0.75F, true);
     private static final Map<Path, int[]> sizes = new ConcurrentHashMap<>();
     private static final LinkedBlockingDeque<Runnable> queue = new LinkedBlockingDeque<>();
     private static Thread worker;
+    private static long sweptAt;
 
     private Thumbnails() {
     }
@@ -55,6 +62,7 @@ public final class Thumbnails {
         Entry entry = entries.get(key);
         if (entry == null) {
             Entry fresh = new Entry();
+            fresh.seenAt = Util.getMillis();
             entries.put(key, fresh);
             request(() -> {
                 try {
@@ -69,6 +77,7 @@ public final class Thumbnails {
             evict();
             return null;
         }
+        entry.seenAt = Util.getMillis();
         BufferedImage image = entry.pending;
         if (image != null) {
             entry.pending = null;
@@ -179,6 +188,41 @@ public final class Thumbnails {
             }
         }
         sizes.remove(shot.file());
+    }
+
+    /** Lets go of thumbnails not looked at for {@link #UNSEEN_MS}. Every client tick, render thread; works every 30 s. */
+    public static void sweep() {
+        sweep(Util.getMillis());
+    }
+
+    static void sweep(long now) {
+        if (now - sweptAt < SWEEP_EVERY_MS) {
+            return;
+        }
+        sweptAt = now;
+        Iterator<Entry> it = entries.values().iterator();
+        while (it.hasNext()) {
+            Entry entry = it.next();
+            if (now - entry.seenAt < UNSEEN_MS || entry.failed) {
+                continue; // a failed one holds nothing; kept so it isn't read again
+            }
+            it.remove();
+            if (entry.texture != null) {
+                entry.texture.release();
+            }
+        }
+    }
+
+    /** Tests only. */
+    static void put(String key, Texture texture, long seenAt) {
+        Entry entry = new Entry();
+        entry.texture = texture;
+        entry.seenAt = seenAt;
+        entries.put(key, entry);
+    }
+
+    static int kept() {
+        return entries.size();
     }
 
     private static void evict() {

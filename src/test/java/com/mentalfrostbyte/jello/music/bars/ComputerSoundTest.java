@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
@@ -104,6 +105,26 @@ class ComputerSoundTest {
         clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(200));
         until(() -> !this.sound.listening());
         assertEquals(1, this.closed.get());
+        until(() -> this.sound.levels() != SoundSpectrum.SILENCE);
+        assertEquals(2, this.opened.get());
+    }
+
+    @Test
+    void stopsWhileTheWindowIsMinimizedAndStartsAgainAfter() throws Exception {
+        AtomicLong clock = new AtomicLong(1);
+        AtomicBoolean minimized = new AtomicBoolean();
+        this.sound = new ComputerSound(this::open, clock::get, minimized::get);
+        this.sound.setOn(true);
+        until(() -> this.sound.levels() != SoundSpectrum.SILENCE);
+        minimized.set(true);
+        this.sound.levels();
+        clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(1100));
+        until(() -> !this.sound.listening());
+        assertEquals(1, this.closed.get());
+        this.sound.levels();
+        Thread.sleep(60);
+        assertFalse(this.sound.listening(), "frames drawn while minimized don't start it");
+        minimized.set(false);
         until(() -> this.sound.levels() != SoundSpectrum.SILENCE);
         assertEquals(2, this.opened.get());
     }
