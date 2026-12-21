@@ -196,15 +196,23 @@ public class RenderUtil {
      * [0] The transformed and scaled x-coordinate.
      * [1] The transformed and scaled y-coordinate.
      */
+    /** The modelview matrix read by {@link #screenCoordinatesToOpenGLCoordinates} and {@link #startScissor}, reused (render thread). */
+    private static final float[] MODELVIEW = new float[16];
+
     public static float[] screenCoordinatesToOpenGLCoordinates(int x, int y) {
-        FloatBuffer var4 = BufferUtils.createFloatBuffer(16);
-        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, var4);
-        float var5 = var4.get(0) * (float) x + var4.get(4) * (float) y + var4.get(8) * 0.0F + var4.get(12);
-        float var6 = var4.get(1) * (float) x + var4.get(5) * (float) y + var4.get(9) * 0.0F + var4.get(13);
-        float var7 = var4.get(3) * (float) x + var4.get(7) * (float) y + var4.get(11) * 0.0F + var4.get(15);
+        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+        return new float[]{toWindow(MODELVIEW, x, y, 0, getGuiScaleFactor()), toWindow(MODELVIEW, x, y, 1, getGuiScaleFactor())};
+    }
+
+    /**
+     * One window coordinate of the GUI point (x, y) through modelview {@code m}: {@code row} 0 is x, 1 is y. The same
+     * arithmetic, in the same order, as the old FloatBuffer version.
+     */
+    static float toWindow(float[] m, int x, int y, int row, float scale) {
+        float var5 = m[row] * (float) x + m[4 + row] * (float) y + m[8 + row] * 0.0F + m[12 + row];
+        float var7 = m[3] * (float) x + m[7] * (float) y + m[11] * 0.0F + m[15];
         var5 /= var7;
-        var6 /= var7;
-        return new float[]{(float) Math.round(var5 * getGuiScaleFactor()), (float) Math.round(var6 * getGuiScaleFactor())};
+        return (float) Math.round(var5 * scale);
     }
 
     public static void method11430(double var0, double var2, double var4, double var6, double var8, int var10, int var11) {
@@ -222,12 +230,16 @@ public class RenderUtil {
             width = (int) ((float) width * SigmaFrame.scaleFactor);
             height = (int) ((float) height * SigmaFrame.scaleFactor);
         } else {
-            float[] var7 = screenCoordinatesToOpenGLCoordinates(x, y);
-            x = (int) var7[0];
-            y = (int) var7[1];
-            float[] var8 = screenCoordinatesToOpenGLCoordinates(width, height);
-            width = (int) var8[0];
-            height = (int) var8[1];
+            // One matrix read for both corners: nothing changes the modelview in between.
+            GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
+            int x0 = (int) toWindow(MODELVIEW, x, y, 0, getGuiScaleFactor());
+            int y0 = (int) toWindow(MODELVIEW, x, y, 1, getGuiScaleFactor());
+            int x1 = (int) toWindow(MODELVIEW, width, height, 0, getGuiScaleFactor());
+            int y1 = (int) toWindow(MODELVIEW, width, height, 1, getGuiScaleFactor());
+            x = x0;
+            y = y0;
+            width = x1;
+            height = y1;
         }
 
         if (GL11.glIsEnabled(GL_SCISSOR_TEST)) {
@@ -717,8 +729,6 @@ public class RenderUtil {
     public static void drawRoundedButton(float var0, float var1, float var2, float var3, float var4, int color) {
         drawRoundedRect(var0, var1 + var4, var0 + var2, var1 + var3 - var4, color);
         drawRoundedRect(var0 + var4, var1, var0 + var2 - var4, var1 + var3, color);
-        FloatBuffer var8 = BufferUtils.createFloatBuffer(16);
-        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, var8);
         float var9 = 1.0F;
         drawCircle(var0 + var4, var1 + var4, var4 * 2.0F * var9, color);
         drawCircle(var0 - var4 + var2, var1 + var4, var4 * 2.0F * var9, color);
@@ -1383,11 +1393,17 @@ public class RenderUtil {
         drawItem(var0, var1, var2, var3, var4);
     }
 
+    /** {@link #worldToScreen}'s buffers, reused like {@code PROJECT_IN}/{@code PROJECT_OUT} (render thread). */
+    private static final FloatBuffer WTS_SCREEN = BufferUtils.createFloatBuffer(3);
+    private static final IntBuffer WTS_VIEWPORT = BufferUtils.createIntBuffer(16);
+    private static final FloatBuffer WTS_MODELVIEW = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer WTS_PROJECTION = BufferUtils.createFloatBuffer(16);
+
     public static double[] worldToScreen(double x, double y, double z) {
-        FloatBuffer screenCoords = BufferUtils.createFloatBuffer(3);
-        IntBuffer viewport = BufferUtils.createIntBuffer(16);
-        FloatBuffer modelViewMatrix = BufferUtils.createFloatBuffer(16);
-        FloatBuffer projectionMatrix = BufferUtils.createFloatBuffer(16);
+        FloatBuffer screenCoords = WTS_SCREEN;
+        IntBuffer viewport = WTS_VIEWPORT;
+        FloatBuffer modelViewMatrix = WTS_MODELVIEW;
+        FloatBuffer projectionMatrix = WTS_PROJECTION;
 
         // Get the current OpenGL matrices and viewport
         GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, modelViewMatrix);
