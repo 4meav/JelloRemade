@@ -20,7 +20,7 @@ public class PackDisplay extends PvpHudModule {
     @Override
     protected List<Row> rows() {
         List<Row> rows = new ArrayList<>();
-        int max = this.parseSettingValueToIntBySettingName(MAX);
+        int max = this.maxPacks();
         // Highest priority first: the selected list is in load order, last wins.
         List<Pack> packs = new ArrayList<>(Minecraft.getInstance().getResourcePackRepository().getSelectedPacks());
         for (int i = packs.size() - 1; i >= 0 && rows.size() < max; i--) {
@@ -30,6 +30,11 @@ public class PackDisplay extends PvpHudModule {
             }
         }
         return rows;
+    }
+
+    /** "Max packs" is a number setting (stored as 5.0), so it is read as a number; as an int it read -1 and listed nothing. */
+    int maxPacks() {
+        return Math.round(this.getNumberValueBySettingName(MAX));
     }
 
     @Override
