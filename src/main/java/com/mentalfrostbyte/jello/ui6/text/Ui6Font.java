@@ -56,13 +56,18 @@ public final class Ui6Font {
     private static final int PAGE_SIZE = 512;
     private static final int MAX_PIXEL_SIZE = 200;
     private static final int MAX_ATLASES = 40;
-    private static final int MAX_RUNS = 256;
+    /** Laid-out strings kept per atlas: a Click GUI frame draws more than 256 different ones, which an LRU of 256 rebuilt every frame. */
+    private static final int MAX_RUNS = 1024;
+    /** Measured widths kept per atlas; the map is emptied when it fills. */
+    private static final int MAX_WIDTHS = 4096;
 
     private static final Map<String, Ui6Font> FONTS = new HashMap<>();
     /** Access-ordered: the eldest entry is the least recently drawn size. */
     private static final LinkedHashMap<String, Atlas> ATLASES = new LinkedHashMap<>(64, 0.75F, true);
 
     private final String key;
+    /** {@code key + "@" + px} per pixel size, made once: the atlas lookup runs for every measure and draw. */
+    private final String[] atlasKeys = new String[MAX_PIXEL_SIZE + 1];
     private final Font base;
     private final FallbackFonts.Weight weight;
 
@@ -90,7 +95,13 @@ public final class Ui6Font {
      */
     public static synchronized Ui6Font get(String key) {
         Ui6Tokens.FontSpec spec = Ui6Tokens.font(key);
-        return FONTS.computeIfAbsent(spec.file(), file -> new Ui6Font(spec));
+        // get first: computeIfAbsent's lambda captures spec, a new object on every call (every text draw)
+        Ui6Font font = FONTS.get(spec.file());
+        if (font == null) {
+            font = new Ui6Font(spec);
+            FONTS.put(spec.file(), font);
+        }
+        return font;
     }
 
     /** The font of a type style. */
@@ -201,7 +212,16 @@ public final class Ui6Font {
     }
 
     private Atlas atlas(int px) {
-        String atlasKey = this.key + "@" + px;
+        String atlasKey;
+        if (px >= 0 && px <= MAX_PIXEL_SIZE) {
+            atlasKey = this.atlasKeys[px];
+            if (atlasKey == null) {
+                atlasKey = this.key + "@" + px;
+                this.atlasKeys[px] = atlasKey;
+            }
+        } else {
+            atlasKey = this.key + "@" + px;
+        }
         synchronized (ATLASES) {
             Atlas atlas = ATLASES.get(atlasKey);
             if (atlas != null && atlas.generation != FallbackFonts.generation()) {
@@ -297,6 +317,7 @@ public final class Ui6Font {
         private final Map<Integer, Glyph> glyphs = new HashMap<>();
         private final List<Page> pages = new ArrayList<>();
         private final LinkedHashMap<String, Run> runs = new LinkedHashMap<>(64, 0.75F, true);
+        private final Map<String, Float> widths = new HashMap<>();
 
         Atlas(Ui6Font owner, int px) {
             this.owner = owner;
@@ -375,6 +396,19 @@ public final class Ui6Font {
         }
 
         float widthPx(String text) {
+            Float cached = this.widths.get(text);
+            if (cached != null) {
+                return cached;
+            }
+            float pen = this.measure(text);
+            if (this.widths.size() >= MAX_WIDTHS) {
+                this.widths.clear();
+            }
+            this.widths.put(text, pen);
+            return pen;
+        }
+
+        private float measure(String text) {
             float pen = 0.0F;
             int prev = -1;
             for (int i = 0; i < text.length(); ) {

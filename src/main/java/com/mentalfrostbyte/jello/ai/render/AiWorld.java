@@ -134,6 +134,15 @@ public final class AiWorld {
     // ------------------------------------------------------------------------------------------------ world pass
 
     private static void world() {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            worldBody();
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.world", probe);
+        }
+    }
+
+    private static void worldBody() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             return;
@@ -745,6 +754,15 @@ public final class AiWorld {
     public static final class Labels {
         @EventTarget
         public void onLabels(EventRenderWorldLabels event) {
+            long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+            try {
+                onLabelsBody(event);
+            } finally {
+                com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.labels", probe);
+            }
+        }
+
+        private void onLabelsBody(EventRenderWorldLabels event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null || mc.player == null || HudState.isHudHidden()) {
                 return;

@@ -467,6 +467,15 @@ public class ElytraAutopilot extends Module {
 
     @EventTarget
     public void onUpdate(EventUpdate event) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            onUpdateBody(event);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("elytra.tick", probe);
+        }
+    }
+
+    private void onUpdateBody(EventUpdate event) {
         Flight flight = this.flight;
         LocalPlayer player = mc.player;
         if (flight == null) {
@@ -610,6 +619,15 @@ public class ElytraAutopilot extends Module {
      */
     @EventTarget
     public void onFrame(EventRender3D event) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            onFrameBody(event);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("elytra.frame", probe);
+        }
+    }
+
+    private void onFrameBody(EventRender3D event) {
         Flight flight = this.flight;
         LocalPlayer player = mc.player;
         if (flight == null && player != null) {

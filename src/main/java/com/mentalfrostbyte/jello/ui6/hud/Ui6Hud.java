@@ -158,17 +158,51 @@ public final class Ui6Hud {
         return font.width(extra.under(), UNDER_SIZE, Ui6Scale.pixelRatio()) + (extra.dot() ? 13.0F : 0.0F);
     }
 
+    // The last coordinates text: it is made twice a frame, and again only when a part of it changes.
+    private static long textX = Long.MIN_VALUE;
+    private static long textY;
+    private static long textZ;
+    private static @Nullable String textNumber;
+    private static @Nullable String textFormat;
+    private static @Nullable String textAfter;
+    private static java.util.@Nullable Locale textLocale;
+    private static String text = "";
+
+    /** The format token with x, y and z filled in, then Coords' text after it. */
+    private static String coordsText(String number, double x, double y, double z) {
+        String format = Ui6Tokens.string("hud.coords.format", "{x} {y} {z}");
+        String after = extra.after();
+        java.util.Locale locale = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT);
+        long bx = Double.doubleToRawLongBits(x);
+        long by = Double.doubleToRawLongBits(y);
+        long bz = Double.doubleToRawLongBits(z);
+        if (bx == textX && by == textY && bz == textZ && number.equals(textNumber) && format.equals(textFormat)
+                && java.util.Objects.equals(after, textAfter) && locale.equals(textLocale)) {
+            return text;
+        }
+        String made = format
+                .replace("{x}", String.format(number, x))
+                .replace("{y}", String.format(number, y))
+                .replace("{z}", String.format(number, z));
+        if (after != null) {
+            made += "  (" + after + ")";
+        }
+        textX = bx;
+        textY = by;
+        textZ = bz;
+        textNumber = number;
+        textFormat = format;
+        textAfter = after;
+        textLocale = locale;
+        text = made;
+        return made;
+    }
+
     /** The coordinates line, in logical units. */
     private record Line(String text, Ui6Font font, float size, float width, float height) {
         static Line of(LocalPlayer player) {
             String number = extra.whole() ? "%.0f" : "%.1f";
-            String text = Ui6Tokens.string("hud.coords.format", "{x} {y} {z}")
-                    .replace("{x}", String.format(number, player.getX()))
-                    .replace("{y}", String.format(number, player.getY()))
-                    .replace("{z}", String.format(number, player.getZ()));
-            if (extra.after() != null) {
-                text += "  (" + extra.after() + ")";
-            }
+            String text = coordsText(number, player.getX(), player.getY(), player.getZ());
             Ui6Font font = Ui6Font.get(Ui6Tokens.string("hud.coords.font", "body"));
             float size = Ui6Tokens.number("hud.coords.size", 18.0F);
             float unit = Ui6Scale.pixelRatio(); // physical px per Sigma unit

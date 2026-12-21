@@ -87,20 +87,42 @@ public class Module {
 
     public boolean getBooleanValueFromSettingName(String settingName) {
         Object value = this.getSettingValueBySettingName(settingName);
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
         return value != null && Boolean.parseBoolean(value.toString());
     }
 
+    /**
+     * The setting's value as an int: an Integer as it is, anything else through its text ("5.0" is not an int, so a
+     * number setting gives -1). Called every tick or frame by many modules, so the Integer case skips the text.
+     */
     public int parseSettingValueToIntBySettingName(String settingName) {
+        Object value = this.getSettingValueBySettingName(settingName);
+        if (value instanceof Integer integer) {
+            return integer;
+        }
         try {
-            return Integer.parseInt(String.valueOf(this.getSettingValueBySettingName(settingName)));
+            return Integer.parseInt(String.valueOf(value));
         } catch (NumberFormatException exception) {
             return -1;
         }
     }
 
+    /**
+     * The setting's value as a float. A Float (every number setting) or an Integer is read directly, which gives exactly
+     * what parsing its text gave; anything else still goes through its text.
+     */
     public float getNumberValueBySettingName(String settingName) {
+        Object value = this.getSettingValueBySettingName(settingName);
+        if (value instanceof Float number) {
+            return number;
+        }
+        if (value instanceof Integer integer) {
+            return (float) integer;
+        }
         try {
-            return Float.parseFloat(String.valueOf(this.getSettingValueBySettingName(settingName)));
+            return Float.parseFloat(String.valueOf(value));
         } catch (NumberFormatException exception) {
             return -1.0F;
         }

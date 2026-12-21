@@ -50,6 +50,15 @@ public final class Planner {
     }
 
     public PathResult plan(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            return planBody(world, start, goal, options, cancelled);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.plan", probe);
+        }
+    }
+
+    private PathResult planBody(NavWorld world, long start, Goal goal, PlanOptions options, BooleanSupplier cancelled) {
         PathResult swim = this.onFoot(world, start, goal, options, cancelled);
         Boats.Use use = options.boat();
         if (use == Boats.Use.NO || !options.swim() || swim.status() == PathResult.Status.CANCELLED) {

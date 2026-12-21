@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (a loaded CI machine would make them flaky); the always-on check is loose.
  */
 class PlannerPerfTest {
-    private static final int SIZE = 320;
+    static final int SIZE = 320;
 
     /** Hills of dirt over stone with noise caves, as a live {@link NavGrid}. */
     static NavGrid world(long seed) {

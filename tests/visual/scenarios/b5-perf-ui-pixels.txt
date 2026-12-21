@@ -1,0 +1,87 @@
+# b5-perf-ui-pixels: the HUD and screens of b5-perf-ui.txt over the fixed photo backdrop (no world pixels) and on the
+# capture clock with ticks on it, so a run before and a run after a speed change can be compared pixel for pixel.
+# Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+ui6 style 6
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+disable Replay
+backdrop true
+tick-clock true
+enable Compass
+enable ActiveMods
+enable Look Info
+enable KeyStrokes
+enable Coords
+enable TabGUI
+enable ChatTabs
+enable AutoRespawn
+enable NoHurtCam
+enable Fullbright
+clear-chat
+cmd /tellraw @s "Welcome back to the server!"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: back from the nether"]
+cmd /tellraw @s "<RiverKite> anyone selling elytra?"
+sleep-real 1500
+clear-chat
+pill Village|Saved
+notify Perf|A notification on screen
+run 3000
+frames 2
+capture j6-hud
+open clickgui
+run 3000
+frames 2
+capture j6-clickgui
+open spotlight
+spotlight query home
+run 3000
+frames 2
+capture j6-spotlight
+screen settings
+run 3000
+frames 2
+capture j6-settings
+screen wardrobe
+run 3000
+frames 2
+capture j6-wardrobe
+ui6 chat
+run 3000
+frames 2
+capture j6-chat
+open none
+ui6 style 5
+pill Village|Saved
+notify Perf|A notification on screen
+run 3000
+frames 2
+capture j5-hud
+open clickgui
+run 3000
+frames 2
+capture j5-clickgui
+open spotlight
+spotlight query home
+run 3000
+frames 2
+capture j5-spotlight
+screen settings
+run 3000
+frames 2
+capture j5-settings
+screen wardrobe
+run 3000
+frames 2
+capture j5-wardrobe
+ui6 chat
+run 3000
+frames 2
+capture j5-chat
+open none
+quit

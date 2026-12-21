@@ -55,6 +55,13 @@ final class WinSoundInput implements SoundInput {
     private Pointer enumerator;
     private Pointer client;
     private Pointer capture;
+    // The capture client's three methods that every read calls, looked up once it is open: a lookup per call made a
+    // JNA Function (and formatted its address into a name) three times a read.
+    private Function packetSize;
+    private Function getBuffer;
+    private Function releaseBuffer;
+    private final Pointer framesOut = this.out.share(8);
+    private final Pointer flagsOut = this.out.share(12);
     /** The default device's id in output-device mode, else null. */
     private String device;
     private long nextDeviceCheck;
@@ -193,6 +200,9 @@ final class WinSoundInput implements SoundInput {
         check(call(this.client, 3, SHARED, LOOPBACK | AUTO_CONVERT, BUFFER, 0L, format, null), "IAudioClient.Initialize");
         check(call(this.client, 14, IID_CAPTURE_CLIENT, this.out), "IAudioClient.GetService");
         this.capture = this.out.getPointer(0);
+        this.packetSize = method(this.capture, 5);
+        this.getBuffer = method(this.capture, 3);
+        this.releaseBuffer = method(this.capture, 4);
         check(call(this.client, 10), "IAudioClient.Start");
         this.nextDeviceCheck = System.nanoTime() + DEVICE_CHECK_NANOS;
     }
@@ -202,11 +212,11 @@ final class WinSoundInput implements SoundInput {
     @Override
     public int read(short[] buffer) throws IOException {
         this.checkDevice();
-        check(call(this.capture, 5, this.out), "GetNextPacketSize");
+        check(this.packetSize.invokeInt(new Object[]{this.capture, this.out}), "GetNextPacketSize");
         if (this.out.getInt(0) == 0) {
             return 0;
         }
-        int hr = call(this.capture, 3, this.out, this.out.share(8), this.out.share(12), null, null);
+        int hr = this.getBuffer.invokeInt(new Object[]{this.capture, this.out, this.framesOut, this.flagsOut, null, null});
         if (hr == BUFFER_EMPTY) {
             return 0;
         }
@@ -218,7 +228,7 @@ final class WinSoundInput implements SoundInput {
         } else {
             this.out.getPointer(0).read((long) (frames - kept) * FRAME_BYTES, buffer, 0, kept * 2);
         }
-        check(call(this.capture, 4, frames), "ReleaseBuffer");
+        check(this.releaseBuffer.invokeInt(new Object[]{this.capture, frames}), "ReleaseBuffer");
         return kept;
     }
 
@@ -247,6 +257,9 @@ final class WinSoundInput implements SoundInput {
         release(this.client);
         release(this.enumerator);
         this.capture = null;
+        this.packetSize = null;
+        this.getBuffer = null;
+        this.releaseBuffer = null;
         this.client = null;
         this.enumerator = null;
         Ole32.INSTANCE.CoUninitialize();
@@ -259,8 +272,13 @@ final class WinSoundInput implements SoundInput {
         Object[] all = new Object[args.length + 1];
         all[0] = object;
         System.arraycopy(args, 0, all, 1, args.length);
+        return method(object, index).invokeInt(all);
+    }
+
+    /** The {@code index}-th method of a COM object's table. */
+    private static Function method(Pointer object, int index) {
         Pointer method = object.getPointer(0).getPointer((long) index * Native.POINTER_SIZE);
-        return Function.getFunction(method, Function.ALT_CONVENTION).invokeInt(all);
+        return Function.getFunction(method, Function.ALT_CONVENTION);
     }
 
     private static void release(Pointer object) {
