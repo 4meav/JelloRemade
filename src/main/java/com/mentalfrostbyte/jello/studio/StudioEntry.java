@@ -27,7 +27,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -121,23 +120,8 @@ public final class StudioEntry {
 	}
 
 	public static String saveKeyName() {
-		if (save == null) {
-			return "F8";
-		}
-		// The pill asks every frame: the text is worked out again only when the key's name or the language changed.
-		Component message = save.getTranslatedKeyMessage();
-		Language language = Language.getInstance();
-		if (message != saveKeyMessage || language != saveKeyLanguage) {
-			saveKeyText = message.getString();
-			saveKeyMessage = message;
-			saveKeyLanguage = language;
-		}
-		return saveKeyText;
+		return save == null ? "F8" : save.getTranslatedKeyMessage().getString();
 	}
-
-	private static @Nullable Component saveKeyMessage;
-	private static @Nullable Language saveKeyLanguage;
-	private static String saveKeyText = "";
 
 	public static void setSaveKey(InputConstants.Key key) {
 		if (save != null) {
