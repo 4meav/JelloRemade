@@ -49,6 +49,12 @@ public final class GlState {
     static Matrix4f modelview = new Matrix4f();
     static Matrix4f projection = new Matrix4f();
     static Matrix4f textureMatrix = new Matrix4f();
+    /**
+     * Matrices popped off a stack, reused by the next push (render thread only). A pushed matrix is only ever read
+     * while it is current, so nothing holds one after its pop. At most three full stacks of 64 are kept.
+     */
+    private static final ArrayDeque<Matrix4f> freeMatrices = new ArrayDeque<>();
+    private static final int MAX_FREE_MATRICES = 192;
 
     // ---------------------------------------------------------------- current vertex attributes
     static float colorR = 1.0F, colorG = 1.0F, colorB = 1.0F, colorA = 1.0F;
@@ -362,7 +368,8 @@ public final class GlState {
             return;
         }
 
-        Matrix4f copy = new Matrix4f(current());
+        Matrix4f reused = freeMatrices.poll();
+        Matrix4f copy = reused != null ? reused.set(current()) : new Matrix4f(current());
         stack.push(copy);
         setCurrentRef(copy);
     }
@@ -374,8 +381,11 @@ public final class GlState {
             return;
         }
 
-        stack.pop();
+        Matrix4f popped = stack.pop();
         setCurrentRef(stack.peek());
+        if (freeMatrices.size() < MAX_FREE_MATRICES) {
+            freeMatrices.push(popped);
+        }
     }
 
     private static void setCurrentRef(Matrix4f m) {
@@ -621,74 +631,8 @@ public final class GlState {
             warnOnce("teximage-type-" + type, "glTexImage2D pixel type " + type + " treated as GL_UNSIGNED_BYTE");
         }
 
-        int components = switch (format) {
-            case GL11.GL_RGBA, GL12_BGRA -> 4;
-            case GL11.GL_RGB, GL12_BGR -> 3;
-            case GL11.GL_LUMINANCE_ALPHA -> 2;
-            default -> 1;
-        };
-        int rowPixels = unpackRowLength > 0 ? unpackRowLength : width;
-        int rowBytes = rowPixels * components;
-        int align = Math.max(1, unpackAlignment);
-        int stride = (rowBytes + align - 1) / align * align;
-        ByteBuffer out = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder());
-        int base = pixels.position() + unpackSkipRows * stride + unpackSkipPixels * components;
-
-        for (int row = 0; row < height; row++) {
-            int rowStart = base + row * stride;
-            for (int col = 0; col < width; col++) {
-                int p = rowStart + col * components;
-                int r, g, b, a;
-                if (p + components > pixels.limit()) {
-                    r = g = b = 0;
-                    a = 0;
-                } else {
-                    switch (format) {
-                        case GL11.GL_RGBA -> {
-                            r = pixels.get(p) & 0xFF;
-                            g = pixels.get(p + 1) & 0xFF;
-                            b = pixels.get(p + 2) & 0xFF;
-                            a = pixels.get(p + 3) & 0xFF;
-                        }
-                        case GL12_BGRA -> {
-                            b = pixels.get(p) & 0xFF;
-                            g = pixels.get(p + 1) & 0xFF;
-                            r = pixels.get(p + 2) & 0xFF;
-                            a = pixels.get(p + 3) & 0xFF;
-                        }
-                        case GL11.GL_RGB -> {
-                            r = pixels.get(p) & 0xFF;
-                            g = pixels.get(p + 1) & 0xFF;
-                            b = pixels.get(p + 2) & 0xFF;
-                            a = 255;
-                        }
-                        case GL12_BGR -> {
-                            b = pixels.get(p) & 0xFF;
-                            g = pixels.get(p + 1) & 0xFF;
-                            r = pixels.get(p + 2) & 0xFF;
-                            a = 255;
-                        }
-                        case GL11.GL_LUMINANCE_ALPHA -> {
-                            r = g = b = pixels.get(p) & 0xFF;
-                            a = pixels.get(p + 1) & 0xFF;
-                        }
-                        case GL11.GL_ALPHA -> {
-                            r = g = b = 255;
-                            a = pixels.get(p) & 0xFF;
-                        }
-                        default -> {
-                            r = g = b = pixels.get(p) & 0xFF;
-                            a = 255;
-                        }
-                    }
-                }
-
-                out.put((byte) r).put((byte) g).put((byte) b).put((byte) a);
-            }
-        }
-
-        out.flip();
-        return out;
+        return RgbaUnpack.toRgba8(width, height, format, pixels, unpackRowLength, unpackAlignment, unpackSkipRows,
+                unpackSkipPixels);
     }
 
     static final int GL12_BGR = 0x80E0;
