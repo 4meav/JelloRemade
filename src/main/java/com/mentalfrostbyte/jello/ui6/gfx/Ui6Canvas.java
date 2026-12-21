@@ -89,8 +89,13 @@ public final class Ui6Canvas implements AutoCloseable {
     private float shapeParam;
 
     // The batch being built: consecutive quads with the same pipeline and texture become one GUI element.
-    private float[] data = new float[Ui6Element.STRIDE * 6 * 64];
-    private int[] colors = new int[6 * 64];
+    // Taken from Ui6Buffers on the first vertex and given back by end(); empty in between.
+    private static final int BUILD_VERTICES = 6 * 64;
+    private static final float[] NO_DATA = new float[0];
+    private static final int[] NO_COLORS = new int[0];
+    private float[] data = NO_DATA;
+    private int[] colors = NO_COLORS;
+    private Ui6Buffers.@Nullable Build build;
     private int count;
     private @Nullable RenderPipeline batchPipeline;
     private @Nullable GpuTextureView batchView;
@@ -1102,8 +1107,15 @@ public final class Ui6Canvas implements AutoCloseable {
 
     private void vertex(float px, float py, float u, float v, float u3, float v3, int color) {
         if (this.count == this.colors.length) {
-            this.colors = Arrays.copyOf(this.colors, this.count * 2);
-            this.data = Arrays.copyOf(this.data, this.count * 2 * Ui6Element.STRIDE);
+            if (this.count == 0) {
+                Ui6Buffers.Build build = Ui6Buffers.build(BUILD_VERTICES);
+                this.build = build;
+                this.data = build.data();
+                this.colors = build.colors();
+            } else {
+                this.colors = Arrays.copyOf(this.colors, this.count * 2);
+                this.data = Arrays.copyOf(this.data, this.count * 2 * Ui6Element.STRIDE);
+            }
         }
 
         int o = this.count * Ui6Element.STRIDE;
@@ -1149,7 +1161,8 @@ public final class Ui6Canvas implements AutoCloseable {
         ScreenRectangle bounds = new ScreenRectangle(this.boundsX0, this.boundsY0,
                 Math.max(1, this.boundsX1 - this.boundsX0), Math.max(1, this.boundsY1 - this.boundsY0));
         this.graphics.guiRenderState.addGuiElement(new Ui6Element(GuiPipelines.of(this.batchPipeline), setup,
-                Arrays.copyOf(this.data, this.count * Ui6Element.STRIDE), Arrays.copyOf(this.colors, this.count),
+                Ui6Buffers.elementFloats(this.graphics.guiRenderState, this.data, this.count, Ui6Element.STRIDE),
+                Ui6Buffers.elementInts(this.graphics.guiRenderState, this.colors, this.count),
                 this.count, bounds, this.batchScissor));
         this.count = 0;
         this.batchPipeline = null;
@@ -1161,6 +1174,14 @@ public final class Ui6Canvas implements AutoCloseable {
     /** Submits everything drawn so far. Call once when done with the canvas. */
     public void end() {
         this.flush();
+        if (this.data != NO_DATA) {
+            Ui6Buffers.Build build = this.build;
+            Ui6Buffers.returnBuild(build != null && build.data() == this.data && build.colors() == this.colors
+                    ? build : new Ui6Buffers.Build(this.data, this.colors));
+            this.build = null;
+            this.data = NO_DATA;
+            this.colors = NO_COLORS;
+        }
     }
 
     @Override

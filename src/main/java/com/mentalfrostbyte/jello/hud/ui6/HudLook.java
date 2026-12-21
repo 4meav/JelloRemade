@@ -31,11 +31,11 @@ public final class HudLook {
     public static final GlassStyle HQ_PANEL = new GlassStyle(0xFF999999, 0.05F, 1.0F, 0.0F, 0.0F, null, false);
 
     public static float number(String key, float value) {
-        return Ui6Tokens.number("hud." + key, value);
+        return Ui6Tokens.hudNumber(key, value);
     }
 
     public static int color(String key, int value) {
-        return Ui6Tokens.color("hud." + key, value);
+        return Ui6Tokens.hudColor(key, value);
     }
 
     /** HUD text: Helvetica Neue Light. */
@@ -121,8 +121,16 @@ public final class HudLook {
         return texture == Resources.shadowBottomPNG ? "bottom" : null;
     }
 
+    /** The shadow pieces' resource paths, made once (they were put together for every piece of every shadow, each frame). */
+    private static final Map<String, String> PIECES = new HashMap<>();
+
     private static void piece(Ui6Canvas c, String name, float x, float y, float w, float h, int tint) {
-        image(c, SHADOW_DIR + name + ".png", x, y, w, h, tint);
+        String path = PIECES.get(name);
+        if (path == null) {
+            path = SHADOW_DIR + name + ".png";
+            PIECES.put(name, path);
+        }
+        image(c, path, x, y, w, h, tint);
     }
 
     /** A classpath image stretched over the box; nothing when it cannot be read. */
