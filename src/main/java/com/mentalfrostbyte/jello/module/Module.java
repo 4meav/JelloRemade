@@ -34,6 +34,8 @@ import com.mentalfrostbyte.compat.SoundCompat;
 public class Module {
     public static Minecraft mc = Minecraft.getInstance();
     private static final Set<String> WARNED_SETTINGS = ConcurrentHashMap.newKeySet();
+    /** Names this instance looked up and did not have; see {@link #getSettingValueBySettingName}. */
+    private volatile Set<String> missingSettings;
 
     public String name;
     public String descriptor;
@@ -77,7 +79,13 @@ public class Module {
     public Object getSettingValueBySettingName(String settingName) {
         Setting setting = this.settingMap.get(settingName);
         if (setting == null) {
-            if (WARNED_SETTINGS.add(this.getClass().getName() + "." + settingName)) {
+            // WARNED_SETTINGS (per class) decides the one warning; this instance's set only skips building its key on
+            // every later read, since some modules read a missing setting every frame.
+            Set<String> missing = this.missingSettings;
+            if (missing == null) {
+                this.missingSettings = missing = ConcurrentHashMap.newKeySet();
+            }
+            if (missing.add(settingName) && WARNED_SETTINGS.add(this.getClass().getName() + "." + settingName)) {
                 Client.logger.warn("Module {} has no setting named \"{}\"", this.name, settingName);
             }
             return null;

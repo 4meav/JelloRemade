@@ -163,4 +163,23 @@ class ModuleBusBench {
         int[] codes = {87, 65, 83, 68, 32, 0, 1, 340};
         bench("RenderUtil.getKeyName (KeyStrokes keys)", i -> sink = com.mentalfrostbyte.jello.util.game.render.RenderUtil.getKeyName(codes[i & 7]));
     }
+
+    /** A module that reads a setting it does not have, every frame (classic ActiveMods did). */
+    @Test
+    void missingSetting() {
+        Assumptions.assumeTrue(System.getenv("JELLO_BENCH") != null, "set JELLO_BENCH to run");
+        BenchModule module = new BenchModule();
+        bench("Module.getBooleanValueFromSettingName (missing)", i -> acc += module.getBooleanValueFromSettingName("Not here") ? 1 : 0);
+    }
+
+    /** worldToScreen per entity; the modelview's w row is zero, so it returns null without the window. */
+    @Test
+    void worldToScreen() {
+        Assumptions.assumeTrue(System.getenv("JELLO_BENCH") != null, "set JELLO_BENCH to run");
+        float[] zeroW = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0};
+        com.mentalfrostbyte.compat.gl.GL11.glMatrixMode(com.mentalfrostbyte.compat.gl.GL11.GL_MODELVIEW);
+        com.mentalfrostbyte.compat.gl.GL11.glLoadMatrixf(zeroW);
+        bench("RenderUtil.worldToScreen", i -> sink = com.mentalfrostbyte.jello.util.game.render.RenderUtil.worldToScreen(i, 64, -i));
+        com.mentalfrostbyte.compat.gl.GL11.glLoadIdentity();
+    }
 }
