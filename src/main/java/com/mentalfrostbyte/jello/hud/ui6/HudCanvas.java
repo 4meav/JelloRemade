@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -29,8 +30,24 @@ public final class HudCanvas {
     private static long sharedWindow;
     private static boolean busy;
 
+    /** One shape from its numbers; pass a lambda that captures nothing, so a call allocates no painter. */
+    @FunctionalInterface
+    public interface Shape {
+        void paint(Ui6Canvas canvas, float x, float y, float w, float h, float r, int color);
+    }
+
     /** Runs {@code painter} on a canvas placed and clipped like the frame's current state. Does nothing outside a frame. */
     public static void draw(Consumer<Ui6Canvas> painter) {
+        draw(painter, null, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0);
+    }
+
+    /** {@link #draw(Consumer)} for one {@link Shape}: {@code shape.paint(canvas, x, y, w, h, r, color)}. */
+    public static void draw(Shape shape, float x, float y, float w, float h, float r, int color) {
+        draw(null, shape, x, y, w, h, r, color);
+    }
+
+    private static void draw(@Nullable Consumer<Ui6Canvas> painter, @Nullable Shape shape, float x, float y, float w, float h,
+                             float r, int color) {
         GuiGraphicsExtractor graphics = SigmaFrame.graphics();
         if (graphics == null) {
             return;
@@ -67,7 +84,11 @@ public final class HudCanvas {
             if (transform[0] != 1.0F) {
                 canvas.scaleAbout(transform[0], 0.0F, 0.0F);
             }
-            painter.accept(canvas);
+            if (painter != null) {
+                painter.accept(canvas);
+            } else if (shape != null) {
+                shape.paint(canvas, x, y, w, h, r, color);
+            }
         } finally {
             canvas.pop();
             canvas.end();
