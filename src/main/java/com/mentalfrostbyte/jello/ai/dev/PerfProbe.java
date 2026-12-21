@@ -40,6 +40,21 @@ public final class PerfProbe {
         }
     }
 
+    /** The calling thread's allocated bytes so far, for {@link #stopBytes}; 0 when off. */
+    public static long startBytes() {
+        return ON ? ((com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean()).getCurrentThreadAllocatedBytes() : 0L;
+    }
+
+    /** Records what the calling thread allocated since {@link #startBytes}, as section {@code name + " B"}. */
+    public static void stopBytes(String name, long b0) {
+        if (ON) {
+            long bytes = ((com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean()).getCurrentThreadAllocatedBytes() - b0;
+            synchronized (STATS) {
+                STATS.computeIfAbsent(name + " B", n -> new Stat()).add(bytes * 1000); // logged in "us" = bytes
+            }
+        }
+    }
+
     /** Logs every section of the segment that ends now, then clears them. */
     public static void dump(String label) {
         synchronized (STATS) {

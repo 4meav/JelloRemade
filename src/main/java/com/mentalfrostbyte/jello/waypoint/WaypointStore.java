@@ -68,7 +68,14 @@ public interface WaypointStore {
 	}
 
 	default List<Waypoint> inDimension(ResourceKey<Level> dim) {
-		return this.all().stream().filter(waypoint -> waypoint.dim().equals(dim)).toList();
+		// a loop, not a stream: the HUD asks every frame
+		List<Waypoint> out = new java.util.ArrayList<>();
+		for (Waypoint waypoint : this.all()) {
+			if (waypoint.dim().equals(dim)) {
+				out.add(waypoint);
+			}
+		}
+		return java.util.Collections.unmodifiableList(out);
 	}
 
 	/**
