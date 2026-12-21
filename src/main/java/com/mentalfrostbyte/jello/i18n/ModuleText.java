@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,14 +41,71 @@ public final class ModuleText {
     private ModuleText() {
     }
 
+    /**
+     * Ids and slugs already made, by English name: the HUD asks for them every frame. Module, mode, category and
+     * setting names are a fixed set; past {@link #CACHE_LIMIT} entries nothing more is kept.
+     */
+    private static final Map<String, String> IDS = new ConcurrentHashMap<>();
+    private static final Map<String, String> SLUGS = new ConcurrentHashMap<>();
+    private static final int CACHE_LIMIT = 8192;
+
     /** {@code KillAura} → {@code killaura}. */
     public static String id(String englishName) {
-        return englishName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String id = IDS.get(englishName);
+        if (id == null) {
+            id = makeId(englishName);
+            if (IDS.size() < CACHE_LIMIT) {
+                IDS.put(englishName, id);
+            }
+        }
+        return id;
+    }
+
+    /** {@code replaceAll("[^a-z0-9]", "")} of the lower-case name, without a regex. */
+    static String makeId(String englishName) {
+        String lower = englishName.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(lower.length());
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (letterOrDigit(c)) {
+                out.append(c);
+            }
+        }
+        return out.length() == lower.length() ? lower : out.toString();
+    }
+
+    private static boolean letterOrDigit(char c) {
+        return c >= 'a' && c <= 'z' || c >= '0' && c <= '9';
     }
 
     /** {@code Auto Jump} → {@code auto_jump}. */
     public static String slug(String englishName) {
-        String slug = englishName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+        String slug = SLUGS.get(englishName);
+        if (slug == null) {
+            slug = makeSlug(englishName);
+            if (SLUGS.size() < CACHE_LIMIT) {
+                SLUGS.put(englishName, slug);
+            }
+        }
+        return slug;
+    }
+
+    /** {@code replaceAll("[^a-z0-9]+", "_")} of the lower-case name, without a regex, then {@code _} trimmed. */
+    static String makeSlug(String englishName) {
+        String lower = englishName.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(lower.length());
+        boolean inRun = false;
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (letterOrDigit(c)) {
+                out.append(c);
+                inRun = false;
+            } else if (!inRun) {
+                out.append('_');
+                inRun = true;
+            }
+        }
+        String slug = out.toString();
         int start = 0;
         int end = slug.length();
         while (start < end && slug.charAt(start) == '_') {
@@ -61,7 +119,7 @@ public final class ModuleText {
 
     public static String description(Module module) {
         String english = module.getDescription() == null ? "" : module.getDescription();
-        return english.isEmpty() ? english : JelloText.t(prefix(module) + "description", english);
+        return english.isEmpty() || JelloText.untranslated() ? english : JelloText.t(prefix(module) + "description", english);
     }
 
     public static String category(ModuleCategory category) {
@@ -69,17 +127,26 @@ public final class ModuleText {
     }
 
     public static String category(String englishName) {
+        if (JelloText.untranslated()) {
+            return englishName;
+        }
         return JelloText.t("module.category." + id(englishName), englishName);
     }
 
     /** A setting's label: its name in the player's language. */
     public static String label(Setting<?> setting) {
+        if (JelloText.untranslated()) {
+            return setting.getName();
+        }
         String prefix = settingPrefix(setting);
         return prefix == null ? setting.getName() : JelloText.t(prefix + slug(setting.getName()), setting.getName());
     }
 
     public static String description(Setting<?> setting) {
         String english = setting.getDescription() == null ? "" : setting.getDescription();
+        if (english.isEmpty() || JelloText.untranslated()) {
+            return english;
+        }
         String prefix = settingPrefix(setting);
         return prefix == null || english.isEmpty() ? english
                 : JelloText.t(prefix + slug(setting.getName()) + ".description", english);
@@ -87,6 +154,9 @@ public final class ModuleText {
 
     /** A button setting's caption ("Open"). */
     public static String button(ButtonSetting setting) {
+        if (JelloText.untranslated()) {
+            return setting.text();
+        }
         String prefix = settingPrefix(setting);
         return prefix == null ? setting.text() : JelloText.t(prefix + slug(setting.getName()) + ".button", setting.text());
     }

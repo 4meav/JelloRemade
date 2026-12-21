@@ -24,6 +24,9 @@ public enum JelloLanguage {
     CHINESE_SIMPLIFIED("zh-Hans", "简体中文", "Chinese (Simplified)"),
     JAPANESE("ja", "日本語", "Japanese");
 
+    /** {@code values()} once (it copies the array every call). */
+    private static final JelloLanguage[] VALUES = values();
+
     private final String tag;
     private final String nativeName;
     private final String englishName;
@@ -69,7 +72,7 @@ public enum JelloLanguage {
         if (tag == null || tag.isEmpty()) {
             return null;
         }
-        for (JelloLanguage language : values()) {
+        for (JelloLanguage language : VALUES) {
             if (language.tag.equalsIgnoreCase(tag)) {
                 return language;
             }
@@ -86,6 +89,22 @@ public enum JelloLanguage {
         if (code == null || code.isEmpty()) {
             return ENGLISH;
         }
+        // Asked for by every text, every frame: the answer for the last code is kept.
+        Mapped last = lastMapped;
+        if (last != null && last.code.equals(code)) {
+            return last.language;
+        }
+        JelloLanguage language = map(code);
+        lastMapped = new Mapped(code, language);
+        return language;
+    }
+
+    private record Mapped(String code, JelloLanguage language) {
+    }
+
+    private static volatile @Nullable Mapped lastMapped;
+
+    private static JelloLanguage map(String code) {
         String lower = code.toLowerCase(Locale.ROOT);
         int cut = lower.indexOf('_');
         String language = cut < 0 ? lower : lower.substring(0, cut);

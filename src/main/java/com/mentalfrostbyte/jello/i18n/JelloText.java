@@ -110,6 +110,14 @@ public final class JelloText {
     // The language in use
     // =====================================================================================================
 
+    /**
+     * True when {@link #t(String, String)} gives back the English it is handed (English, "Show keys" off): callers
+     * that would build a key just to look it up may return their English at once.
+     */
+    public static boolean untranslated() {
+        return !showKeys && language() == JelloLanguage.ENGLISH;
+    }
+
     /** The language Jello's text is in now. */
     public static JelloLanguage language() {
         JelloLanguage chosen = JelloLanguage.byTag(choice());
