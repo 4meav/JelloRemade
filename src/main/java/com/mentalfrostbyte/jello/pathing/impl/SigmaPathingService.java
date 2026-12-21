@@ -534,6 +534,15 @@ public final class SigmaPathingService implements PathingService {
 
     @EventTarget
     public void onUpdate(EventUpdate event) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            onUpdateBody(event);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("path.tick", probe);
+        }
+    }
+
+    private void onUpdateBody(EventUpdate event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
