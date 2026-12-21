@@ -74,7 +74,7 @@ public final class WorldBench {
     private static final String ONLY = System.getenv().getOrDefault("SIGMA_WORLD_BENCH_ONLY", "");
     private static final long SETTLE_MS = Long.getLong("worldbench.settle", 1500);
     private static final long TIMED_MS = Long.getLong("worldbench.timed", 4000);
-    private static final int PASSES = Integer.getInteger("worldbench.passes", 2);
+    private static final int PASSES = Integer.parseInt(System.getenv().getOrDefault("SIGMA_WORLD_BENCH_PASSES", "3"));
 
     private enum Phase { START, LOADING, SETTLE, RUN, DONE }
 
@@ -102,6 +102,7 @@ public final class WorldBench {
     private static final long[] frameAt = new long[1 << 16];
     private static final long[] levelNs = new long[1 << 16];
     private static final long[] allocAt = new long[1 << 16];
+    private static final long[] cpuAt = new long[1 << 16];
     private static int frameCount;
     private static long levelStart;
     private static long levelAccum;
@@ -134,6 +135,7 @@ public final class WorldBench {
         if (frameCount < frameAt.length) {
             frameAt[frameCount] = System.nanoTime();
             allocAt[frameCount] = THREADS.getCurrentThreadAllocatedBytes();
+            cpuAt[frameCount] = THREADS.getCurrentThreadCpuTime();
             levelNs[frameCount] = levelAccum;
             frameCount++;
         }
@@ -506,10 +508,11 @@ public final class WorldBench {
         }
         double seconds = (frameAt[n - 1] - frameAt[0]) / 1.0E9;
         double allocKb = (allocAt[n - 1] - allocAt[0]) / 1024.0 / (n - 1);
+        double cpuMs = (cpuAt[n - 1] - cpuAt[0]) / 1.0E6 / (n - 1);
         Arrays.sort(ms);
-        note(String.format(Locale.ROOT, "%-44s %5.0f fps  p50 %6.2f  p90 %6.2f  p99 %6.2f ms  renderLevel %6.3f ms  alloc %7.1f KB/frame",
+        note(String.format(Locale.ROOT, "%-44s %5.0f fps  p50 %6.2f  p90 %6.2f  p99 %6.2f ms  renderLevel %6.3f ms  cpu %6.3f ms  alloc %7.1f KB/frame",
                 label, (n - 1) / seconds, ms[ms.length / 2], ms[(int) (ms.length * 0.9)], ms[Math.min(ms.length - 1, (int) (ms.length * 0.99))],
-                level / (n - 1), allocKb));
+                level / (n - 1), cpuMs, allocKb));
     }
 
     private static void shoot(Minecraft mc, String name) {
