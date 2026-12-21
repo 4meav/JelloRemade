@@ -11,8 +11,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * A song as Studio needs it: waveform peaks for the timeline, a beat grid to snap to, and a spectrum for the
@@ -23,25 +24,44 @@ public final class AudioTrack {
 	private static final int RATE = 22050;
 	private static final int HOP = 512;
 	private static final int WINDOW = 1024;
-	private static final Map<Path, AudioTrack> CACHE = new HashMap<>();
+	/**
+	 * Decoded songs, the most recently used last. A project has one song, asked for every frame, so it is always the
+	 * newest; a few more are kept for switching back (undo, another project) without decoding again. A 3-minute song
+	 * holds about 8 MB.
+	 */
+	static final int KEPT = 3;
+	private static final Map<Path, AudioTrack> CACHE = new LinkedHashMap<>(8, 0.75F, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<Path, AudioTrack> eldest) {
+			return this.size() > KEPT;
+		}
+	};
 
 	private volatile short @Nullable [] samples;
 	private volatile double[] beats = new double[0];
 	private volatile double bpm;
 	private volatile boolean failed;
 
-	private AudioTrack() {
+	AudioTrack() {
 	}
 
-	/** The track for a file; decoding starts on the first call. */
-	public static synchronized AudioTrack of(Path file) {
-		return CACHE.computeIfAbsent(file.toAbsolutePath().normalize(), path -> {
+	/** The track for a file; decoding starts on the first call, and again when it was let go to make room. */
+	public static AudioTrack of(Path file) {
+		return of(file, path -> {
 			AudioTrack track = new AudioTrack();
 			Thread thread = new Thread(() -> track.decode(path), "Jello-StudioAudio");
 			thread.setDaemon(true);
 			thread.start();
 			return track;
 		});
+	}
+
+	static synchronized AudioTrack of(Path file, Function<Path, AudioTrack> decode) {
+		return CACHE.computeIfAbsent(file.toAbsolutePath().normalize(), decode);
+	}
+
+	static synchronized boolean kept(Path file) {
+		return CACHE.containsKey(file.toAbsolutePath().normalize());
 	}
 
 	public boolean ready() {
