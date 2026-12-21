@@ -236,7 +236,10 @@ public class CustomGuiScreen implements IGuiEventListener {
         GL11.glAlphaFunc(519, 0.0F);
         GL11.glTranslatef((float) this.getXA(), (float) this.getYA(), 0.0F);
 
-        for (CustomGuiScreen child : this.children) {
+        // Indexed: an iterator per call adds up (the main menu draws hundreds of childless bubbles a frame).
+        List<CustomGuiScreen> children = this.children;
+        for (int i = 0; i < children.size(); i++) {
+            CustomGuiScreen child = children.get(i);
             if (child.isSelfVisible()) {
                 GL11.glPushMatrix();
                 child.draw(partialTicks);

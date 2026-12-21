@@ -110,14 +110,27 @@ public final class GuiUx {
         if (invisible(color)) {
             return;
         }
-        draw(c -> c.rect(x, y, w, h, color));
+        HudCanvas.draw(GuiUx::rectShape, x, y, w, h, 0.0F, color);
     }
 
     public static void round(float x, float y, float w, float h, float r, int color) {
         if (invisible(color)) {
             return;
         }
-        draw(c -> c.roundRect(x, y, w, h, r, color));
+        HudCanvas.draw(GuiUx::roundShape, x, y, w, h, r, color);
+    }
+
+    // HudCanvas.Shape painters: method references that capture nothing, so box, round and circle allocate no lambda.
+    private static void rectShape(Ui6Canvas c, float x, float y, float w, float h, float r, int color) {
+        c.rect(x, y, w, h, color);
+    }
+
+    private static void roundShape(Ui6Canvas c, float x, float y, float w, float h, float r, int color) {
+        c.roundRect(x, y, w, h, r, color);
+    }
+
+    private static void circleShape(Ui6Canvas c, float cx, float cy, float diameter, float unused, float unused2, int color) {
+        c.circle(cx, cy, diameter / 2.0F, color);
     }
 
     /** A circle by its centre and diameter. */
@@ -125,7 +138,7 @@ public final class GuiUx {
         if (invisible(color)) {
             return;
         }
-        draw(c -> c.circle(cx, cy, diameter / 2.0F, color));
+        HudCanvas.draw(GuiUx::circleShape, cx, cy, diameter, 0.0F, 0.0F, color);
     }
 
     /** A one pixel frame along the inside of the rectangle between two corners. */

@@ -34,6 +34,7 @@ import com.mentalfrostbyte.compat.HudCompat;
  * last keeps them on top regardless of the new bus's registration order.
  */
 public final class SigmaHudPass {
+    private static final Comparator<SigmaHudElement> BY_LAYER = Comparator.comparingInt(element -> HudLayoutStore.get(element).layer());
     public static final Identifier ID = Identifier.fromNamespaceAndPath("sigma", "hud");
 
     private SigmaHudPass() {
@@ -119,7 +120,7 @@ public final class SigmaHudPass {
             }
         }
         // Stable sort: equal layers keep registration order.
-        elements.sort(Comparator.comparingInt(element -> HudLayoutStore.get(element).layer()));
+        elements.sort(BY_LAYER);
 
         int screenWidth = HudState.width();
         int screenHeight = HudState.height();
