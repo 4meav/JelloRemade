@@ -1,5 +1,6 @@
 package com.mentalfrostbyte;
 
+import com.mentalfrostbyte.jello.gui.loading.StartupFonts;
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
 import com.mentalfrostbyte.jello.managers.dev.StartupProbe;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
@@ -23,6 +24,9 @@ public final class SigmaMod implements ClientModInitializer {
 	public void onInitializeClient() {
 		StartupProbe.mark("SigmaMod entry");
 		StartupProbe.register();
+		// The Slick fonts' atlases are built on background threads while Minecraft starts; the textures are made later,
+		// on this thread, when ResourceRegistry loads.
+		StartupFonts.start();
 		Client.getInstance().start();
 		StartupProbe.mark("Client.start");
 		CoreHooks.register();

@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.util.client.render;
 
+import com.mentalfrostbyte.jello.gui.loading.StartupFonts;
+import org.newdawn.slick.FontAtlas;
 import org.newdawn.slick.TrueTypeFont;
 
 import java.awt.*;
@@ -27,7 +29,17 @@ public class ResourceRegistry {
     public static final TrueTypeFont JelloLightFont18_1 = getFont2("com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf", 0, 18.0F);
     public static final TrueTypeFont JelloMediumFont20_1 = getFont2("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 20.0F);
 
+    static {
+        // The startup fonts exist now (Resources' ones too: the first getFont loaded Resources): drop any atlas left.
+        StartupFonts.finish();
+    }
+
     public static TrueTypeFont getFont2(String fontPath, int style, float size) {
+        Resources.load();
+        FontAtlas ahead = StartupFonts.take(fontPath, style, size, true);
+        if (ahead != null) {
+            return new TrueTypeFont(ahead);
+        }
         try {
             InputStream fontFile = Resources.readInputStream(fontPath);
             Font font = Font.createFont(0, fontFile);
@@ -39,6 +51,11 @@ public class ResourceRegistry {
     }
 
     public static TrueTypeFont getFont(String fontPath, int style, float size) {
+        Resources.load();
+        FontAtlas ahead = StartupFonts.take(fontPath, style, size, false);
+        if (ahead != null) {
+            return new TrueTypeFont(ahead); // built ahead (StartupFonts), the same as below
+        }
         try {
             InputStream fontFile = Resources.readInputStream(fontPath);
             Font font = Font.createFont(0, fontFile);

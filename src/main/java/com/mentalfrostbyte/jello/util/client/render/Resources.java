@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.util.client.render;
 
 import com.mojang.logging.LogUtils;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
+import com.mentalfrostbyte.jello.gui.loading.StartupFonts;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.opengl.TextureImpl;
@@ -17,9 +18,6 @@ import java.io.InputStream;
 
 public class Resources {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** Prefix of every Sigma asset path used in code; files live under {@link #ASSET_ROOT} (see docs/asset-map.md). */
-    private static final String OLD_PREFIX = "com/mentalfrostbyte/gui/resources/";
-    private static final String ASSET_ROOT = "assets/sigma/gui/";
 
     public static Texture multiplayerPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/icons/multiplayer.png");
     public static Texture optionsPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/icons/options.png");
@@ -233,7 +231,13 @@ public class Resources {
      * {@code '_'}, so every file is also a valid resource identifier path.
      */
     public static String toAssetPath(String fileName) {
-        String path = fileName.startsWith(OLD_PREFIX) ? fileName.substring(OLD_PREFIX.length()) : fileName;
-        return ASSET_ROOT + path.toLowerCase(java.util.Locale.ROOT).replace(' ', '-').replace('@', '_');
+        return StartupFonts.assetPath(fileName);
+    }
+
+    /**
+     * Loads this class (its textures and fonts) if it isn't yet. {@code ResourceRegistry.getFont} calls it first, so
+     * Resources still loads at the first font even when that font's atlas was built ahead and no file is read.
+     */
+    static void load() {
     }
 }

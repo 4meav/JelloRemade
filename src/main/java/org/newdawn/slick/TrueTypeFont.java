@@ -1,7 +1,6 @@
 package org.newdawn.slick;
 
 import com.mentalfrostbyte.compat.gl.DistanceFieldFont;
-import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.opengl.TextureImpl;
 import org.newdawn.slick.opengl.renderer.Renderer;
@@ -10,7 +9,6 @@ import org.newdawn.slick.opengl.GLUtils;
 import org.newdawn.slick.util.BufferedImageUtil;
 
 import java.awt.*;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -94,20 +92,55 @@ public class TrueTypeFont implements Font {
      * @param size            The size of the font
      */
     public TrueTypeFont(java.awt.Font font, boolean antiAlias, char[] additionalChars, int size) {
+        this(checked(font, antiAlias, additionalChars, size));
+    }
+
+    /** {@link GLUtils#checkGLContext()} first, as before, then the atlas (CPU only). */
+    private static FontAtlas checked(java.awt.Font font, boolean antiAlias, char[] additionalChars, int size) {
         GLUtils.checkGLContext();
-        this.font = font;
-        this.fontSize = font.getSize();
-        this.antiAlias = antiAlias;
-        this.size = size;
-        if (size > 0) {
-            this.textureWidth = 1024;
-            this.textureHeight = 1024;
+        return FontAtlas.build(font, antiAlias, additionalChars, size);
+    }
+
+    /**
+     * A font from an atlas built ahead ({@link FontAtlas#build}, possibly on another thread): uploads it here, on the
+     * render thread. Same font, glyphs and texture as {@code new TrueTypeFont(font, antiAlias, additionalChars, size)}.
+     */
+    public TrueTypeFont(FontAtlas atlas) {
+        GLUtils.checkGLContext();
+        this.font = atlas.font;
+        this.fontSize = atlas.fontSize;
+        this.antiAlias = atlas.antiAlias;
+        this.size = atlas.size;
+        this.textureWidth = atlas.textureWidth;
+        this.textureHeight = atlas.textureHeight;
+        this.fontHeight = atlas.fontHeight;
+        this.fontMetrics = atlas.fontMetrics;
+        this.ascent = atlas.ascent;
+        for (int i = 0; i < atlas.glyphs.length; i++) {
+            int[] g = atlas.glyphs[i];
+            IntObject glyph = new IntObject();
+            glyph.width = g[0];
+            glyph.actualWidth = g[1];
+            glyph.height = g[2];
+            glyph.storedX = g[3];
+            glyph.storedY = g[4];
+            if (i < 256) { // standard characters
+                this.charArray[i] = glyph;
+            } else { // custom characters
+                this.customChars.put(atlas.customChars[i - 256], glyph);
+            }
         }
 
-        this.createSet(additionalChars);
-        if (size == 0) {
+        try {
+            this.fontTexture = BufferedImageUtil.getTexture(this.font.toString(), atlas.pixels);
+        } catch (IOException var15) {
+            System.err.println("Failed to create font.");
+            var15.printStackTrace();
+        }
+
+        if (this.size == 0) {
             // Text of this font can be drawn magnified, from distance fields: compute the common ones ahead.
-            DistanceFieldFont.warm(font);
+            DistanceFieldFont.warm(this.font);
         }
     }
 
@@ -197,138 +230,6 @@ public class TrueTypeFont implements Font {
         }
 
         return this.distanceField;
-    }
-
-    /**
-     * Create a standard Java2D BufferedImage of the given character
-     *
-     * @param of The character to create a BufferedImage for
-     * @return A BufferedImage containing the character
-     */
-    private BufferedImage getFontImage(char of) {
-        BufferedImage bufferedImage = new BufferedImage(1, 1, 2);
-        Graphics2D g2d = (Graphics2D) bufferedImage.getGraphics();
-        if (this.antiAlias) {
-            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        }
-
-        g2d.setFont(this.font);
-        this.fontMetrics = g2d.getFontMetrics();
-        int charWidth = this.fontMetrics.charWidth(of);
-        if (charWidth <= 0) {
-            charWidth = 1;
-        }
-
-        int charHeight = this.fontMetrics.getHeight();
-        if (charHeight <= 0) {
-            charHeight = this.fontSize;
-        }
-
-        BufferedImage bufferedImage2 = new BufferedImage(charWidth + this.size * 2, charHeight + this.size * 2, 2);
-        Graphics2D g2d2 = (Graphics2D) bufferedImage2.getGraphics();
-        if (this.antiAlias) {
-            g2d2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        }
-
-        g2d2.setFont(this.font);
-        g2d2.setColor(java.awt.Color.WHITE);
-        g2d2.drawString(String.valueOf(of), this.size, this.size + this.fontMetrics.getAscent());
-        return this.size <= 0 ? bufferedImage2 : ImageUtil.applyGaussianBlur(bufferedImage2, this.size);
-    }
-
-    private int method23949(char var1) {
-        BufferedImage bufferedImage = new BufferedImage(1, 1, 2);
-        Graphics2D g2d = (Graphics2D) bufferedImage.getGraphics();
-        if (this.antiAlias) {
-            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        }
-
-        g2d.setFont(this.font);
-        this.fontMetrics = g2d.getFontMetrics();
-        int charWidth = this.fontMetrics.charWidth(var1);
-        if (charWidth <= 0) {
-            charWidth = 1;
-        }
-
-        return charWidth;
-    }
-
-    /**
-     * Create and store the font
-     *
-     * @param customCharsArray Characters that should be also added to the cache.
-     */
-    private void createSet(char[] customCharsArray) {
-        // If there are custom chars then I expand the font texture twice
-        if (customCharsArray != null && customCharsArray.length > 0) {
-            this.textureWidth *= 2;
-        }
-
-        // In any case this should be done in other way. Texture with size 512x512
-        // can maintain only 256 characters with resolution of 32x32. The texture
-        // size should be calculated dynamically by looking at character sizes.
-
-        try {
-            BufferedImage bufferedImage = this.getFontImage('\u0000');
-            if (bufferedImage.getHeight() > 60) {
-                this.textureWidth *= 2;
-                this.textureHeight *= 2;
-            }
-
-            BufferedImage imgTemp = new BufferedImage(this.textureWidth, this.textureHeight, 2);
-            Graphics2D g2d = (Graphics2D) imgTemp.getGraphics();
-            g2d.setColor(new java.awt.Color(255, 255, 255, 1));
-            g2d.fillRect(0, 0, this.textureWidth, this.textureHeight);
-            int rowHeight = 0;
-            int positionX = 0;
-            int positionY = 0;
-            int customCharsLength = customCharsArray != null ? customCharsArray.length : 0;
-
-            for (int i = 0; i < 256 + customCharsLength; i++) {
-                // get 0-255 characters and then custom characters
-                char ch = i < 256 ? (char) i : customCharsArray[i - 256];
-                BufferedImage var13 = this.getFontImage(ch);
-                IntObject newIntObject = new IntObject();
-                newIntObject.width = var13.getWidth();
-                newIntObject.height = var13.getHeight();
-                if (this.size > 0) {
-                    newIntObject.actualWidth = this.method23949(ch);
-                } else {
-                    newIntObject.actualWidth = newIntObject.width;
-                }
-
-                if (positionX + newIntObject.width >= this.textureWidth) {
-                    positionX = 0;
-                    positionY += rowHeight;
-                    rowHeight = 0;
-                }
-
-                newIntObject.storedX = positionX;
-                newIntObject.storedY = positionY;
-                if (newIntObject.height > this.fontHeight) {
-                    this.fontHeight = newIntObject.height;
-                }
-
-                if (newIntObject.height > rowHeight) {
-                    rowHeight = newIntObject.height + 1;
-                }
-
-                // Draw it here
-                g2d.drawImage(var13, positionX, positionY, null);
-                positionX += newIntObject.width + 1;
-                if (i < 256) { // standard characters
-                    this.charArray[i] = newIntObject;
-                } else { // custom characters
-                    this.customChars.put(ch, newIntObject);
-                }
-            }
-
-            this.ascent = this.fontMetrics != null ? this.fontMetrics.getAscent() : this.fontSize;
-            this.fontTexture = BufferedImageUtil.getTexture(this.font.toString(), imgTemp);
-        } catch (IOException var15) {
-            System.err.println("Failed to create font.");
-            var15.printStackTrace();
-        }
     }
 
     /**
