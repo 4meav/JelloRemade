@@ -82,11 +82,15 @@ public final class BufferHud {
 		if (!StudioEntry.active() || mc.level == null || ReplayPlayback.isActive() || mc.gui.screen() != null) {
 			return;
 		}
+		StudioPrefs prefs = StudioPrefs.get();
+		boolean showPill = prefs.buffer && prefs.showPill && !HudState.isDebugOpen() && !DebugOverlayLines.shown();
+		if (!showPill && saved == null && error == null) {
+			return; // nothing to draw: no canvas for this frame
+		}
 		float density = Ui6Hud.density();
 		try (Ui6Canvas c = new Ui6Canvas(graphics, density)) {
 			Ui ui = Ui.hud(c, 1.0F);
-			StudioPrefs prefs = StudioPrefs.get();
-			if (prefs.buffer && prefs.showPill && !HudState.isDebugOpen() && !DebugOverlayLines.shown()) {
+			if (showPill) {
 				pill(ui);
 			}
 			toast(ui, c.rootWidth(), c.rootHeight(), -1.0F, -1.0F, density);

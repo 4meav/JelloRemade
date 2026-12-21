@@ -30,9 +30,12 @@ public final class PingOptions {
     private PingOptions() {
     }
 
+    /** What {@link #read} gives when nothing is saved: only ever read, never written to. */
+    private static final JsonObject NONE = new JsonObject();
+
     private static JsonObject read() {
         JsonObject config = Client.getInstance() == null ? null : Client.getInstance().config;
-        return config == null || !config.has(KEY) || !config.get(KEY).isJsonObject() ? new JsonObject()
+        return config == null || !config.has(KEY) || !config.get(KEY).isJsonObject() ? NONE
                 : config.getAsJsonObject(KEY);
     }
 

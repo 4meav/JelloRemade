@@ -347,33 +347,7 @@ public final class InstantReplay {
 
 	/** Box-filtered copy of the middle of a captured frame, cropped to the target's aspect. */
 	public static BufferedImage scale(NativeImage image, int width, int height) {
-		int sw = image.getWidth();
-		int sh = image.getHeight();
-		double k = Math.min(sw / (double) width, sh / (double) height);
-		double left = (sw - width * k) / 2.0;
-		double top = (sh - height * k) / 2.0;
-		int samples = Math.max(1, Math.min(4, (int) k));
-		BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-		for (int y = 0; y < height; y++) {
-			for (int x = 0; x < width; x++) {
-				int r = 0;
-				int g = 0;
-				int b = 0;
-				for (int j = 0; j < samples; j++) {
-					for (int i = 0; i < samples; i++) {
-						int px = Math.min(sw - 1, (int) (left + (x + (i + 0.5) / samples) * k));
-						int py = Math.min(sh - 1, (int) (top + (y + (j + 0.5) / samples) * k));
-						int argb = image.getPixel(px, py);
-						r += argb >> 16 & 0xFF;
-						g += argb >> 8 & 0xFF;
-						b += argb & 0xFF;
-					}
-				}
-				int n = samples * samples;
-				out.setRGB(x, y, r / n << 16 | g / n << 8 | b / n);
-			}
-		}
-		return out;
+		return FrameScaler.scale(image.getWidth(), image.getHeight(), image::getPixel, width, height);
 	}
 
 	// ---- state for the UI ----
