@@ -466,6 +466,15 @@ public final class AtlasScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            extractBody(graphics);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("atlas.screen", probe);
+        }
+    }
+
+    private void extractBody(GuiGraphicsExtractor graphics) {
         int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         TerrainStore store = this.store();
         if (store != this.texturesStore) {

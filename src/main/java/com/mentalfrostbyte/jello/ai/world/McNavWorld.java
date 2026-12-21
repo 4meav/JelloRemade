@@ -188,6 +188,15 @@ public final class McNavWorld {
 
     @EventTarget
     public void onUpdate(EventUpdate event) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        try {
+            onUpdateBody(event);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.nav", probe);
+        }
+    }
+
+    private void onUpdateBody(EventUpdate event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
