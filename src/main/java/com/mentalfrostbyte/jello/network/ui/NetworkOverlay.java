@@ -36,6 +36,12 @@ public final class NetworkOverlay {
             return;
         }
 
+        if (mc.level.players().size() <= 1) {
+            // Only you in the level: no tag or party marker to draw, so no canvas for this frame.
+            PlayerTags.clear();
+            return;
+        }
+
         try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.hudDensity())) {
             if (c.isEnabled()) {
                 PlayerTags.draw(new NetStyle.Ui(c, null, ANIM), mc, delta);

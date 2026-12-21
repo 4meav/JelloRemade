@@ -176,8 +176,6 @@ public final class NetworkClient {
             thread.setDaemon(true);
             return thread;
         });
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(HttpClient.Redirect.NEVER).build();
         this.identity = new NetworkIdentity();
         this.worker.scheduleWithFixedDelay(this::step, 1, 1, TimeUnit.SECONDS);
     }
@@ -246,7 +244,12 @@ public final class NetworkClient {
 
     private void connect(UUID uuid, NetworkConfig.Account wanted, String server) throws Exception {
         onClient(() -> this.status = Status.CONNECTING);
-        NetworkApi fresh = new NetworkApi(server, Objects.requireNonNull(this.http));
+        if (this.http == null) {
+            // Made at the first connect, not at start: an HttpClient keeps a selector thread for as long as it lives.
+            this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                    .followRedirects(HttpClient.Redirect.NEVER).build();
+        }
+        NetworkApi fresh = new NetworkApi(server, this.http);
         this.api = fresh;
         signIn(uuid);
         JsonObject user = fresh.get("/me");
