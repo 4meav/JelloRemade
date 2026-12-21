@@ -37,6 +37,16 @@ final class HudWaypoints {
         return shown;
     }
 
+    /** Whether {@link #visible} has any, without making the list. */
+    static boolean anyVisible(ClientLevel level) {
+        for (Waypoint waypoint : WaypointStore.current().inDimension(level.dimension())) {
+            if (waypoint.visible()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** True while the Waypoints or the Beacons module asks for markers in the world. */
     static boolean anyWorldMarkers() {
         return beacons() != null || waypointsModule() != null;

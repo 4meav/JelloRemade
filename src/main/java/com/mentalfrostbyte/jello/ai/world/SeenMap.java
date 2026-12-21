@@ -14,7 +14,16 @@ public final class SeenMap {
     private final Map<Long, short[]> sky = new ConcurrentHashMap<>();
 
     public void mark(int x, int y, int z) {
-        long[] words = this.bits.computeIfAbsent(NavWorld.sectionKey(x >> 4, y >> 4, z >> 4), k -> new long[64]);
+        mark(this.wordsFor(NavWorld.sectionKey(x >> 4, y >> 4, z >> 4)), x, y, z);
+    }
+
+    /** One section's words for {@link #mark(long[], int, int, int)}, made when missing. */
+    long[] wordsFor(long sectionKey) {
+        return this.bits.computeIfAbsent(sectionKey, k -> new long[64]);
+    }
+
+    /** Marks a block in its section's words (from {@link #wordsFor}). */
+    static void mark(long[] words, int x, int y, int z) {
         int i = NavSection.index(x & 15, y & 15, z & 15);
         words[i >> 6] |= 1L << (i & 63);
     }

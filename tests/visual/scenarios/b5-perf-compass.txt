@@ -1,0 +1,28 @@
+# b5-perf-ai-atlas: cost per frame of the Compass's marks (CompassMarks), for the dev probe (JELLO_PERF_PROBE=1;
+# "[perf-probe]" lines: compass.marks / compass.any time and "B" = bytes allocated per call). Eight waypoints, the demo
+# party (heads and pings), turning slowly. Run at 1920x1080, GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+enable Compass
+atlas waypoint Home 40 64 24 3b99fd home
+atlas waypoint Outpost -72 64 -40 dd5b34 flag
+atlas waypoint Mine 120 40 -10 8e3fe0 flag
+atlas waypoint Farm -30 64 90 4caf50 home
+atlas waypoint Tower 200 90 200 ffc107 flag
+atlas waypoint Base -150 64 30 00bcd4 home
+atlas waypoint Lake 10 62 -160 2196f3 flag
+atlas waypoint Ruins 300 64 -60 9e9e9e flag
+atlas demo
+sleep-real 5000
+ai perf start
+cmd /tp @s ~ ~ ~ 0 0
+sleep-real 10000
+cmd /tp @s ~ ~ ~ 90 0
+sleep-real 10000
+cmd /tp @s ~ ~ ~ 200 0
+sleep-real 10000
+ai perf compass
+capture compass
+quit

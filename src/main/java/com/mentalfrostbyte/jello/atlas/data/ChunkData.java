@@ -19,6 +19,8 @@ public final class ChunkData {
     public static final int SLICE_LAYERS = SLICE_MAX_Y - SLICE_MIN_Y + 1;
     /** Longs per layer of a mask (256 bits). */
     private static final int WORDS = 4;
+    /** Per thread: the inflater and byte buffer of {@link #unpackSlices}, used again instead of made each call. */
+    private static final ThreadLocal<Unpacker> UNPACKER = ThreadLocal.withInitial(Unpacker::new);
 
     /** Column flags. */
     public static final int WATER = 1;
@@ -122,11 +124,12 @@ public final class ChunkData {
         if (this.slices == null) {
             return null;
         }
-        byte[] raw = new byte[SLICE_LAYERS * WORDS * 3 * Long.BYTES];
-        Inflater inflater = new Inflater();
+        Unpacker unpacker = UNPACKER.get();
+        byte[] raw = unpacker.raw;
+        Inflater inflater = unpacker.inflater;
+        int off = 0;
         try {
             inflater.setInput(this.slices);
-            int off = 0;
             while (off < raw.length && !inflater.finished()) {
                 int n = inflater.inflate(raw, off, raw.length - off);
                 if (n == 0) {
@@ -137,8 +140,9 @@ public final class ChunkData {
         } catch (DataFormatException e) {
             return null;
         } finally {
-            inflater.end();
+            inflater.reset();
         }
+        java.util.Arrays.fill(raw, off, raw.length, (byte) 0); // a short stream leaves the rest zero
         long[] out = new long[SLICE_LAYERS * WORDS * 3];
         java.nio.ByteBuffer.wrap(raw).asLongBuffer().get(out);
         return out;
@@ -246,5 +250,10 @@ public final class ChunkData {
         System.arraycopy(sumX, 0, data.kindX, 0, KINDS);
         System.arraycopy(sumZ, 0, data.kindZ, 0, KINDS);
         return data;
+    }
+
+    private static final class Unpacker {
+        final Inflater inflater = new Inflater();
+        final byte[] raw = new byte[SLICE_LAYERS * WORDS * 3 * Long.BYTES];
     }
 }

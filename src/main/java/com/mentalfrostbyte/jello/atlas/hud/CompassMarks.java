@@ -35,6 +35,7 @@ public final class CompassMarks {
     /** Marks closer together than this keep only the nearer one. */
     private static final float GAP = 26.0F;
     private static final int MOST = 8;
+    private static final Comparator<Mark> NEAREST = Comparator.comparingDouble(Mark::distance);
 
     private CompassMarks() {
     }
@@ -52,14 +53,39 @@ public final class CompassMarks {
 
     /** Whether anything is marked in this dimension, whichever way you look: the row is in use. */
     public static boolean any() {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        long bytes = com.mentalfrostbyte.jello.ai.dev.PerfProbe.startBytes();
+        try {
+            return anyBody();
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("compass.any", probe);
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stopBytes("compass.any", bytes);
+        }
+    }
+
+    private static boolean anyBody() {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return false;
         }
+        if (HudWaypoints.anyVisible(level)) {
+            return true;
+        }
+        // loops, not streams: asked every frame
         PartySource party = PartySource.current();
-        return !HudWaypoints.visible(level).isEmpty()
-                || party.compassHeads() && party.members().stream().anyMatch(member -> member.dimension().equals(level.dimension()))
-                || party.marks().stream().anyMatch(ping -> ping.dimension().equals(level.dimension()) && ping.kind() != PingKind.OMW);
+        if (party.compassHeads()) {
+            for (PartySource.Member member : party.members()) {
+                if (member.dimension().equals(level.dimension())) {
+                    return true;
+                }
+            }
+        }
+        for (PartySource.Mark ping : party.marks()) {
+            if (ping.dimension().equals(level.dimension()) && ping.kind() != PingKind.OMW) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Draws the marks for the strip centred on {@code centre} whose labels start at {@code top}; {@code yaw} as the strip's. */
@@ -69,6 +95,17 @@ public final class CompassMarks {
 
     /** As above, the Trip strip's goal first when {@code trip} isn't null. */
     public static void draw(Ui6Canvas c, float centre, float top, float yaw, @Nullable TripMarks trip) {
+        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
+        long bytes = com.mentalfrostbyte.jello.ai.dev.PerfProbe.startBytes();
+        try {
+            drawBody(c, centre, top, yaw, trip);
+        } finally {
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("compass.marks", probe);
+            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stopBytes("compass.marks", bytes);
+        }
+    }
+
+    private static void drawBody(Ui6Canvas c, float centre, float top, float yaw, @Nullable TripMarks trip) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
@@ -76,12 +113,13 @@ public final class CompassMarks {
             return;
         }
         Vec3 at = player.position();
+        List<Waypoint> visible = HudWaypoints.visible(level);
         List<Mark> marks = new ArrayList<>();
         // the trip's own mark: the goal, as its waypoint when it is one
         Waypoint goalWaypoint = null;
         float goalOff = Float.NaN;
         if (trip != null) {
-            for (Waypoint waypoint : HudWaypoints.visible(level)) {
+            for (Waypoint waypoint : visible) {
                 if (Math.abs(waypoint.pos().getX() + 0.5 - trip.goalX()) <= 1.5 && Math.abs(waypoint.pos().getZ() + 0.5 - trip.goalZ()) <= 1.5) {
                     goalWaypoint = waypoint;
                     break;
@@ -89,7 +127,7 @@ public final class CompassMarks {
             }
             goalOff = offset(at, trip.goalX(), trip.goalZ(), yaw);
         }
-        for (Waypoint waypoint : HudWaypoints.visible(level)) {
+        for (Waypoint waypoint : visible) {
             if (waypoint != goalWaypoint) {
                 add(marks, at, waypoint.pos().getX() + 0.5, waypoint.pos().getZ() + 0.5, yaw, waypoint, null);
             }
@@ -112,36 +150,58 @@ public final class CompassMarks {
         }
         float tripGoal = goalOff;
         // nearest first claims its place; anything too close to one already there is left out; then draw far to near
-        marks.sort(Comparator.comparingDouble(Mark::distance));
+        marks.sort(NEAREST);
         List<Mark> placed = new ArrayList<>();
         for (Mark mark : marks) {
-            if (placed.size() < MOST && placed.stream().noneMatch(other -> Math.abs(other.off() - mark.off()) < GAP)
-                    && !(Math.abs(mark.off() - tripGoal) < GAP)) {
+            if (placed.size() < MOST && !near(placed, mark.off()) && !(Math.abs(mark.off() - tripGoal) < GAP)) {
                 placed.add(mark);
             }
         }
         // a distance that would run into a nearer one's is left out; the trip's goal comes first
         boolean[] says = new boolean[placed.size()];
+        String[] texts = new String[placed.size()];
         List<float[]> spans = new ArrayList<>();
         if (trip != null && !Float.isNaN(goalOff)) {
             spans.add(span(goalOff, trip.goalDistance()));
         }
         for (int i = 0; i < placed.size(); i++) {
             Mark mark = placed.get(i);
-            float half = HudLook.text().width(W2Services.formatDistance(Math.round(mark.distance())), 14) / 2.0F + 3.0F;
+            texts[i] = W2Services.formatDistance(Math.round(mark.distance()));
+            float half = HudLook.text().width(texts[i], 14) / 2.0F + 3.0F;
             float from = mark.off() - half;
             float to = mark.off() + half;
-            says[i] = spans.stream().noneMatch(span -> from < span[1] && to > span[0]);
+            says[i] = !overlaps(spans, from, to);
             if (says[i]) {
                 spans.add(new float[]{from, to});
             }
         }
         for (int i = placed.size() - 1; i >= 0; i--) {
-            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW, says[i]);
+            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW, says[i] ? texts[i] : null);
         }
         if (trip != null && !Float.isNaN(goalOff)) {
             goal(c, goalWaypoint, goalOff, centre + goalOff, top + ROW, trip.goalDistance());
         }
+    }
+
+    /** Whether a placed mark is closer than {@link #GAP} to {@code off}. */
+    private static boolean near(List<Mark> placed, float off) {
+        for (int i = 0; i < placed.size(); i++) {
+            if (Math.abs(placed.get(i).off() - off) < GAP) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code from..to} runs into one of the spans. */
+    private static boolean overlaps(List<float[]> spans, float from, float to) {
+        for (int i = 0; i < spans.size(); i++) {
+            float[] span = spans.get(i);
+            if (from < span[1] && to > span[0]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The strip offset of (x, z) seen from {@code at}, or NaN when it is underfoot or off the strip. */
@@ -211,7 +271,8 @@ public final class CompassMarks {
         return Math.min(in, out);
     }
 
-    private static void mark(Ui6Canvas c, Mark mark, float x, float y, boolean distance) {
+    /** {@code distance}: the text under it, or null for none. */
+    private static void mark(Ui6Canvas c, Mark mark, float x, float y, @Nullable String distance) {
         float fade = fade(mark.off());
         if (fade <= 0.05F) {
             return;
@@ -232,8 +293,8 @@ public final class CompassMarks {
             c.roundRect(x - r, y - r, SIZE, SIZE, 4.0F, 0xFFFFFFFF);
             Heads.draw(c, mark.member().uuid(), x - r + 1.5F, y - r + 1.5F, SIZE - 3.0F, 3.0F, 0xFFFFFFFF);
         }
-        if (distance) {
-            String text = W2Services.formatDistance(Math.round(mark.distance()));
+        if (distance != null) {
+            String text = distance;
             c.text(HudLook.text(), text, x, y + r + 4.0F, 14, 0x66000000, Ui6Canvas.Align.CENTER);
             c.text(HudLook.text(), text, x, y + r + 3.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
         }

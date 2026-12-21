@@ -12,9 +12,20 @@ public final class SeenRays {
     private static final double G = 1.32471795724474602596; // plastic number: the R2 sequence
     private static final double A1 = 1 / G;
     private static final double A2 = 1 / (G * G);
+    /** No section has this key (it would be 33 million blocks out). */
+    private static final long NO_KEY = Long.MIN_VALUE;
 
     private final SeenMap seen;
     private long next;
+    /**
+     * During one {@link #cast}: the sections its rays went through and their seen words, direct-mapped over 16 x 16 x 16
+     * sections (the reach of a ray from one eye). Each map lookup boxes its key, and the rays of a cast share most of
+     * their sections. Only for the nav cache itself; a wrapper such as SeenView may answer differently from its
+     * sections. Same entries, same bits.
+     */
+    private final long[] cacheKeys = new long[4096];
+    private final NavSection[] cacheSections = new NavSection[4096];
+    private final long[][] cacheWords = new long[4096][];
 
     public SeenRays(SeenMap seen) {
         this.seen = seen;
@@ -44,6 +55,9 @@ public final class SeenRays {
         double uz = rx * fy;
         double tanV = Math.tan(Math.toRadians(Math.min(170, fov)) / 2) * 1.1; // a little past the edges
         double tanH = tanV * aspect;
+        java.util.Arrays.fill(this.cacheKeys, NO_KEY);
+        java.util.Arrays.fill(this.cacheSections, null);
+        java.util.Arrays.fill(this.cacheWords, null);
         for (int i = 0; i < rays; i++) {
             long n = this.next++;
             double sx = ((0.5 + A1 * n) % 1) * 2 - 1;
@@ -89,15 +103,40 @@ public final class SeenRays {
         double tMaxZ = dz == 0 ? Double.POSITIVE_INFINITY : (dz > 0 ? z + 1 - oz : oz - z) * tDeltaZ;
         int water = 0;
         double t = 0;
+        // The section the ray is in, from the cast's cache (see cacheKeys) when the ray moves into another.
+        NavGrid grid = world instanceof NavGrid g ? g : null;
+        NavTable table = world.table();
+        long sectionKey = NO_KEY;
+        int slot = 0;
+        NavSection section = null;
+        long[] words = null;
         while (t <= maxDistance) {
             if (y < world.minY() || y >= world.maxY()) {
                 return;
             }
-            int e = world.entry(x, y, z);
+            long key = NavWorld.sectionKey(x >> 4, y >> 4, z >> 4);
+            if (key != sectionKey) {
+                sectionKey = key;
+                slot = (x >> 4 & 15) << 8 | (z >> 4 & 15) << 4 | y >> 4 & 15;
+                if (this.cacheKeys[slot] != key) {
+                    this.cacheKeys[slot] = key;
+                    this.cacheSections[slot] = grid != null ? grid.section(x >> 4, y >> 4, z >> 4) : null;
+                    this.cacheWords[slot] = null;
+                }
+                section = this.cacheSections[slot];
+                words = this.cacheWords[slot];
+            }
+            int e = grid != null
+                    ? table.entry(section == null ? NavTable.ID_UNKNOWN : section.get(x & 15, y & 15, z & 15))
+                    : world.entry(x, y, z);
             if (Nav.unknown(e)) {
                 return;
             }
-            this.seen.mark(x, y, z);
+            if (words == null) {
+                words = this.seen.wordsFor(key);
+                this.cacheWords[slot] = words;
+            }
+            SeenMap.mark(words, x, y, z);
             if (!seeThrough(e)) {
                 return;
             }
