@@ -1,6 +1,9 @@
 package com.mentalfrostbyte;
 
+import com.mentalfrostbyte.jello.gui.loading.StartupFonts;
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
+import com.mentalfrostbyte.jello.managers.ModuleClassPreload;
+import com.mentalfrostbyte.jello.managers.dev.StartupProbe;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.ui6.Ui6;
@@ -20,16 +23,31 @@ public final class SigmaMod implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		StartupProbe.mark("SigmaMod entry");
+		StartupProbe.register();
+		// The Slick fonts' atlases are built on background threads while Minecraft starts; the textures are made later,
+		// on this thread, when ResourceRegistry loads.
+		StartupFonts.start();
 		Client.getInstance().start();
+		StartupProbe.mark("Client.start");
 		CoreHooks.register();
+		StartupProbe.mark("CoreHooks.register");
 		Ui6.init();
+		StartupProbe.mark("Ui6.init");
 		com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.init();
+		StartupProbe.mark("AtlasHudEntry.init");
 		com.mentalfrostbyte.jello.atlas.Atlas.init();
+		StartupProbe.mark("Atlas.init");
 		com.mentalfrostbyte.jello.studio.StudioEntry.init();
+		StartupProbe.mark("StudioEntry.init");
 		NetworkEntry.init();
+		StartupProbe.mark("NetworkEntry.init");
 		// Plugins: read their metadata now (no plugin code runs); they start when a mode is picked.
 		EventBus.setErrorHandler(PluginManager::reportListenerError);
 		PluginManager.discover();
+		StartupProbe.mark("PluginManager.discover");
+		// The module classes load in the background now, so picking a mode doesn't load them one by one.
+		ModuleClassPreload.start();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
 			PluginManager.shutdown();
 			Client.getInstance().shutdown();

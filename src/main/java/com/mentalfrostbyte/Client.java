@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
 import com.mentalfrostbyte.jello.managers.SoundManager;
 import com.mentalfrostbyte.jello.managers.WaypointsManager;
+import com.mentalfrostbyte.jello.managers.dev.StartupProbe;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.player.tracker.MinerTracker;
@@ -116,32 +117,45 @@ public class Client {
             this.config = new JsonObject();
         }
 
+        StartupProbe.mark("start: config.json");
         // The old order (ViaManager and JelloAI are dropped: ViaFabricPlus and later work).
         this.guiManager = new GuiManager();
         this.botManager = new BotManager();
         this.botManager.init();
+        StartupProbe.mark("start: botManager");
         this.commandManager = new CommandManager();
         this.commandManager.init();
+        StartupProbe.mark("start: commandManager");
         this.friendManager = new FriendManager();
         this.friendManager.init();
+        StartupProbe.mark("start: friendManager");
         this.musicManager = new MusicManager();
         this.musicManager.init();
+        StartupProbe.mark("start: musicManager");
         this.soundManager = new SoundManager();
         this.soundManager.init();
+        StartupProbe.mark("start: soundManager");
         this.notificationManager = new NotificationManager();
         this.notificationManager.init();
+        StartupProbe.mark("start: notificationManager");
         this.accountManager = new AccountManager();
         this.accountManager.init();
+        StartupProbe.mark("start: accountManager");
         this.playerTracker = new PlayerStateTracker();
         this.playerTracker.init();
+        StartupProbe.mark("start: playerTracker");
         this.slotChangeTracker = new SlotChangeTracker();
         this.slotChangeTracker.init();
+        StartupProbe.mark("start: slotChangeTracker");
         this.waypointsManager = new WaypointsManager();
         this.waypointsManager.init();
+        StartupProbe.mark("start: waypointsManager");
         this.blurEngine = new BlurEngine();
         this.blurEngine.init();
+        StartupProbe.mark("start: blurEngine");
         this.minerTracker = new MinerTracker();
         this.minerTracker.init();
+        StartupProbe.mark("start: minerTracker");
         logger.info("Initialized.");
     }
 
@@ -159,8 +173,11 @@ public class Client {
 
         // The old client called guiManager.useClassic()/useJello() here; GuiManager now follows clientMode itself.
 
+        StartupProbe.mark("setupClient: begin");
         this.moduleManager.register(mode);
+        StartupProbe.mark("setupClient: register");
         this.moduleManager.loadProfileFromJSON(this.config, this.freshConfig);
+        StartupProbe.mark("setupClient: loadProfileFromJSON");
     }
 
     /**

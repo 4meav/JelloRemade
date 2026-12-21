@@ -62,6 +62,44 @@ public class BufferedImageUtil {
     }
 
     /**
+     * An image converted for upload ({@link #prepare}): CPU work only, so it can be done ahead or on another thread,
+     * and then given to {@link #getTexture(String, Prepared)} on the render thread.
+     */
+    public static final class Prepared {
+        final int width;
+        final int height;
+        final int texWidth;
+        final int texHeight;
+        final boolean alpha;
+        final int srcPixelFormat;
+        final ByteBuffer pixels;
+
+        private Prepared(int width, int height, ImageIOImageData data, int srcPixelFormat, ByteBuffer pixels) {
+            this.width = width;
+            this.height = height;
+            this.texWidth = data.getTexWidth();
+            this.texHeight = data.getTexHeight();
+            this.alpha = data.getDepth() == 32;
+            this.srcPixelFormat = srcPixelFormat;
+            this.pixels = pixels;
+        }
+
+        /** The bytes GL is given (tests compare them). */
+        public ByteBuffer pixels() {
+            return this.pixels.duplicate();
+        }
+    }
+
+    /** Converts {@code image} into the byte buffer of texture data {@link #getTexture} uploads. No GL; any thread. */
+    public static Prepared prepare(BufferedImage bufferedImage) {
+        ImageIOImageData data = new ImageIOImageData();
+        int srcPixelFormat = bufferedImage.getColorModel().hasAlpha() ? SGL.GL_RGBA : SGL.GL_RGB;
+        // convert that image into a byte buffer of texture data
+        ByteBuffer textureBuffer = data.imageToByteBuffer(bufferedImage, false, false, null);
+        return new Prepared(bufferedImage.getWidth(), bufferedImage.getHeight(), data, srcPixelFormat, textureBuffer);
+    }
+
+    /**
      * Load a texture into OpenGL from a BufferedImage
      *
      * @param resourceName   The location of the resource to load
@@ -76,9 +114,20 @@ public class BufferedImageUtil {
     public static Texture getTexture(String resourceName,
                                      BufferedImage resourceimage, int target, int dstPixelFormat,
                                      int minFilter, int magFilter) throws IOException {
-        ImageIOImageData data = new ImageIOImageData();
-        int srcPixelFormat = 0;
+        return getTexture(resourceName, prepare(resourceimage), target, dstPixelFormat, minFilter, magFilter);
+    }
 
+    /** {@link #getTexture(String, BufferedImage)} for an image {@link #prepare}d ahead. Render thread. */
+    public static Texture getTexture(String resourceName, Prepared prepared) throws IOException {
+        return getTexture(resourceName, prepared,
+                SGL.GL_TEXTURE_2D, // target
+                SGL.GL_RGBA8, // dest pixel format
+                SGL.GL_LINEAR, // min filter (unused)
+                SGL.GL_LINEAR);
+    }
+
+    private static Texture getTexture(String resourceName, Prepared prepared, int target, int dstPixelFormat,
+                                      int minFilter, int magFilter) throws IOException {
         // create the texture ID for this texture
         int textureID = InternalTextureLoader.createTextureID();
         TextureImpl texture = new TextureImpl(resourceName, target, textureID);
@@ -89,21 +138,11 @@ public class BufferedImageUtil {
         // bind this texture
         Renderer.get().glBindTexture(target, textureID);
 
-        BufferedImage bufferedImage = resourceimage;
-        texture.setWidth(bufferedImage.getWidth());
-        texture.setHeight(bufferedImage.getHeight());
-
-        if (bufferedImage.getColorModel().hasAlpha()) {
-            srcPixelFormat = SGL.GL_RGBA;
-        } else {
-            srcPixelFormat = SGL.GL_RGB;
-        }
-
-        // convert that image into a byte buffer of texture data
-        ByteBuffer textureBuffer = data.imageToByteBuffer(bufferedImage, false, false, null);
-        texture.setTextureHeight(data.getTexHeight());
-        texture.setTextureWidth(data.getTexWidth());
-        texture.setAlpha(data.getDepth() == 32);
+        texture.setWidth(prepared.width);
+        texture.setHeight(prepared.height);
+        texture.setTextureHeight(prepared.texHeight);
+        texture.setTextureWidth(prepared.texWidth);
+        texture.setAlpha(prepared.alpha);
 
         if (target == SGL.GL_TEXTURE_2D) {
             Renderer.get().glTexParameteri(target, SGL.GL_TEXTURE_MIN_FILTER, minFilter);
@@ -124,24 +163,13 @@ public class BufferedImageUtil {
                 texture.getTextureWidth(),
                 texture.getTextureHeight(),
                 0,
-                srcPixelFormat,
+                prepared.srcPixelFormat,
                 SGL.GL_UNSIGNED_BYTE,
-                textureBuffer);
+                prepared.pixels);
 
         return texture;
     }
 
-    /**
-     * Implement of transform copy area for 1.4
-     *
-     * @param image  The image to copy
-     * @param x      The x position to copy to
-     * @param y      The y position to copy to
-     * @param width  The width of the image
-     * @param height The height of the image
-     * @param dx     The transform on the x axis
-     * @param dy     The transform on the y axis
-     */
     private static void copyArea(BufferedImage image, int x, int y, int width, int height, int dx, int dy) {
         Graphics2D g = (Graphics2D) image.getGraphics();
 

@@ -1,6 +1,5 @@
 package org.newdawn.slick.opengl;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
@@ -174,11 +173,9 @@ public class ImageIOImageData implements LoadableImageData {
         // copy the source image into the produced image
         Graphics2D g = (Graphics2D) texImage.getGraphics();
 
-        // only need to blank the image for mac compatibility if we're using alpha
-        if (useAlpha) {
-            g.setColor(new Color(0f, 0f, 0f, 0f));
-            g.fillRect(0, 0, texWidth, texHeight);
-        }
+        // Slick blanked the image here with transparent black "for mac compatibility". A new raster is already all
+        // zeros and filling it with alpha 0 (source over) leaves every byte as it is, so the fill is skipped: it was
+        // half the time of converting a font atlas. ImageIOImageDataTest checks the bytes are the same.
 
         if (flipped) {
             g.scale(1, -1);
