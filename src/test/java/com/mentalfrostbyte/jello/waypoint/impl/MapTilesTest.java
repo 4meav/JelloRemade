@@ -8,6 +8,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class MapTilesTest {
 	@BeforeAll
@@ -41,5 +43,24 @@ class MapTilesTest {
 		assertEquals(0, pixel(image, 3, 3 * 16 + 4));
 		assertEquals(MapTiles.UNSAMPLED & 0xFFFFFF, pixel(image, 20, 20));
 		assertEquals(MapTiles.UNSAMPLED & 0xFFFFFF, pixel(tiles.image(Level.NETHER, centre, 4), 3, 3 * 16 + 5));
+	}
+
+	@Test
+	void theLeastRecentlyUsedTileGoesFirst() {
+		MapTiles tiles = new MapTiles();
+		byte[] rgb = new byte[768];
+		for (int i = 0; i < MapTiles.MAX_TILES; i++) {
+			tiles.putTile(Level.OVERWORLD, i % 200, i / 200, rgb);
+		}
+		// reading chunk 0 makes chunk 1 the least recently used; storing chunk 0 again changes nothing
+		assertNotNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(0, 0)));
+		tiles.putTile(Level.OVERWORLD, 0, 0, rgb);
+		tiles.putTile(Level.OVERWORLD, -5, -5, rgb);
+		assertNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(1, 0)));
+		assertNotNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(0, 0)));
+		assertNotNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(2, 0)));
+		assertNotNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(-5, -5)));
+		tiles.putTile(Level.OVERWORLD, -6, -6, rgb);
+		assertNull(tiles.tile(Level.OVERWORLD, ChunkPos.pack(3, 0)));
 	}
 }

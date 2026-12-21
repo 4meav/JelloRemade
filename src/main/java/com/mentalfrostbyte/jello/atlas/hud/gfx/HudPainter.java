@@ -51,10 +51,22 @@ public final class HudPainter implements AutoCloseable {
     private float maskHh = 8.0F;
     private float maskR;
     private boolean masked;
+    /** The mask's half sizes and radius as each vertex carries them, worked out when the mask changes. */
+    private float maskW8 = maskConst(8.0F, 8.0F);
+    private float maskH8 = maskConst(8.0F, 8.0F);
+    private float maskR16 = maskConst(0.0F, 16.0F);
 
     // batch
-    private float[] data = new float[STRIDE * 6 * 64];
-    private int[] colors = new int[6 * 64];
+    private float[] data;
+    private int[] colors;
+    /**
+     * The batch arrays of the last painter closed, for the next one (render thread): a frame's batch then starts at the
+     * size the last one grew to instead of regrowing from 64 quads every frame (b5-perf-ai-atlas).
+     */
+    private static float @Nullable [] spareData;
+    private static int @Nullable [] spareColors;
+    /** Unit-circle points by segment count for {@link #ring}: {cos, sin} of each of its corners, as it worked them out. */
+    private static final float[][] CIRCLES = new float[97][];
     private int count;
     private @Nullable GpuTextureView view;
     private @Nullable GpuSampler sampler;
@@ -76,6 +88,15 @@ public final class HudPainter implements AutoCloseable {
 
     public HudPainter(GuiGraphicsExtractor graphics) {
         this.graphics = graphics;
+        if (spareData != null && spareColors != null) {
+            this.data = spareData;
+            this.colors = spareColors;
+            spareData = null;
+            spareColors = null;
+        } else {
+            this.data = new float[STRIDE * 6 * 64];
+            this.colors = new int[6 * 64];
+        }
         this.canvas = new Ui6Canvas(graphics);
         this.unit = Ui6Scale.get();
         this.enabled = this.canvas.isEnabled() && HudPipelines.ready();
@@ -155,11 +176,17 @@ public final class HudPainter implements AutoCloseable {
         this.maskHh = this.len(h * 0.5F);
         this.maskR = Math.min(this.len(radius), Math.min(this.maskHw, this.maskHh));
         this.masked = true;
+        this.maskW8 = maskConst(this.maskHw, 8.0F);
+        this.maskH8 = maskConst(this.maskHh, 8.0F);
+        this.maskR16 = maskConst(this.maskR, 16.0F);
     }
 
     public void noMask() {
         this.flush();
         this.masked = false;
+        this.maskW8 = maskConst(8.0F, 8.0F);
+        this.maskH8 = maskConst(8.0F, 8.0F);
+        this.maskR16 = maskConst(0.0F, 16.0F);
     }
 
     private float px(float x) {
@@ -323,9 +350,9 @@ public final class HudPainter implements AutoCloseable {
         float outer = aa ? r1 - feather : r1;
         int clear = Ui6Color.withAlpha(c1, 0.0F);
         float cos = 1.0F, sin = 0.0F;
+        float[] circle = circle(segments);
         for (int i = 1; i <= segments; i++) {
-            double a = Math.PI * 2 * i / segments;
-            float ncos = (float) Math.cos(a), nsin = (float) Math.sin(a);
+            float ncos = circle[i * 2], nsin = circle[i * 2 + 1];
             if (r0 > 0.0F) {
                 this.gradient(cx + cos * r0, cy + sin * r0, c0, cx + cos * outer, cy + sin * outer, c1,
                         cx + ncos * outer, cy + nsin * outer, c1, cx + ncos * r0, cy + nsin * r0, c0);
@@ -355,6 +382,20 @@ public final class HudPainter implements AutoCloseable {
         for (int i : new int[]{0, 1, 2, 0, 2, 3}) {
             this.vertex(this.px(xy[i * 2]), this.py(xy[i * 2 + 1]), uv[i * 2], uv[i * 2 + 1], c);
         }
+    }
+
+    private static float[] circle(int segments) {
+        float[] circle = CIRCLES[segments];
+        if (circle == null) {
+            circle = new float[(segments + 1) * 2];
+            for (int i = 1; i <= segments; i++) {
+                double a = Math.PI * 2 * i / segments;
+                circle[i * 2] = (float) Math.cos(a);
+                circle[i * 2 + 1] = (float) Math.sin(a);
+            }
+            CIRCLES[segments] = circle;
+        }
+        return circle;
     }
 
     // ------------------------------------------------------------------------------------------------ emission
@@ -387,22 +428,28 @@ public final class HudPainter implements AutoCloseable {
         }
         int o = this.count * STRIDE;
         float[] d = this.data;
-        d[o] = px / this.guiX;
-        d[o + 1] = py / this.guiY;
+        float gx = px / this.guiX;
+        float gy = py / this.guiY;
+        d[o] = gx;
+        d[o + 1] = gy;
         d[o + 2] = this.masked ? px - this.maskX : 0.0F;
         d[o + 3] = this.masked ? py - this.maskY : 0.0F;
-        d[o + 4] = Math.min(32767, Math.round((this.masked ? this.maskHw : 8.0F) * 8.0F));
-        d[o + 5] = Math.min(32767, Math.round((this.masked ? this.maskHh : 8.0F) * 8.0F));
-        d[o + 6] = Math.min(32767, Math.round((this.masked ? this.maskR : 0.0F) * 16.0F));
+        d[o + 4] = this.maskW8;
+        d[o + 5] = this.maskH8;
+        d[o + 6] = this.maskR16;
         d[o + 7] = 0.0F;
         d[o + 8] = u;
         d[o + 9] = v;
         d[o + 10] = this.view != null ? 1.0F : 0.0F;
         this.colors[this.count++] = color;
-        this.bx0 = Math.min(this.bx0, (int) Math.floor(px / this.guiX) - 1);
-        this.by0 = Math.min(this.by0, (int) Math.floor(py / this.guiY) - 1);
-        this.bx1 = Math.max(this.bx1, (int) Math.ceil(px / this.guiX) + 1);
-        this.by1 = Math.max(this.by1, (int) Math.ceil(py / this.guiY) + 1);
+        this.bx0 = Math.min(this.bx0, (int) Math.floor(gx) - 1);
+        this.by0 = Math.min(this.by0, (int) Math.floor(gy) - 1);
+        this.bx1 = Math.max(this.bx1, (int) Math.ceil(gx) + 1);
+        this.by1 = Math.max(this.by1, (int) Math.ceil(gy) + 1);
+    }
+
+    private static float maskConst(float v, float k) {
+        return Math.min(32767, Math.round(v * k));
     }
 
     private void flush() {
@@ -427,5 +474,9 @@ public final class HudPainter implements AutoCloseable {
     public void close() {
         this.flush();
         this.canvas.end();
+        if (spareData == null || spareData.length < this.data.length) {
+            spareData = this.data;
+            spareColors = this.colors;
+        }
     }
 }

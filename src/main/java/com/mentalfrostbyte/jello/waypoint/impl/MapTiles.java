@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
@@ -22,7 +23,6 @@ import org.lwjgl.BufferUtils;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -49,7 +49,11 @@ public final class MapTiles {
     /** Changed chunks remembered for {@link #changesSince}; older changes mean "fetch a whole image". */
     private static final int LOG_SIZE = 8192;
 
-    private final Map<ResourceKey<Level>, Map<Long, byte[]>> tiles = new HashMap<>();
+    /**
+     * Per dimension, least recently used first. A fastutil map: {@code Long.hashCode} of a packed chunk position is
+     * {@code x ^ z}, which put nearby chunks in the same bins of a {@code LinkedHashMap} (b5-perf-ai-atlas).
+     */
+    private final Map<ResourceKey<Level>, Long2ObjectLinkedOpenHashMap<byte[]>> tiles = new HashMap<>();
     private final LongOpenHashSet sampled = new LongOpenHashSet();
     private final LongOpenHashSet partial = new LongOpenHashSet();
     private final BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
@@ -107,8 +111,8 @@ public final class MapTiles {
 
     /** The image of one chunk (see {@link #sampleChunk} for the layout), or null if never sampled. Client thread. */
     public byte @Nullable [] tile(ResourceKey<Level> dimension, long chunkKey) {
-        Map<Long, byte[]> dimensionTiles = this.tiles.get(dimension);
-        return dimensionTiles == null ? null : dimensionTiles.get(chunkKey);
+        Long2ObjectLinkedOpenHashMap<byte[]> dimensionTiles = this.tiles.get(dimension);
+        return dimensionTiles == null ? null : dimensionTiles.getAndMoveToLast(chunkKey);
     }
 
     /**
@@ -117,12 +121,12 @@ public final class MapTiles {
      * be read on another thread ({@link #assemble}). Client thread.
      */
     public void collect(ResourceKey<Level> dimension, ChunkPos centre, int size, byte[][] out) {
-        Map<Long, byte[]> dimensionTiles = this.tiles.get(dimension);
+        Long2ObjectLinkedOpenHashMap<byte[]> dimensionTiles = this.tiles.get(dimension);
         int half = size / 2;
         int i = 0;
         for (int cx = -half; cx < half; cx++) {
             for (int cz = -half; cz < half; cz++) {
-                out[i++] = dimensionTiles == null ? null : dimensionTiles.get(ChunkPos.pack(centre.x() + cx, centre.z() + cz));
+                out[i++] = dimensionTiles == null ? null : dimensionTiles.getAndMoveToLast(ChunkPos.pack(centre.x() + cx, centre.z() + cz));
             }
         }
     }
@@ -133,7 +137,7 @@ public final class MapTiles {
         if (level == null || mc.player == null || level.dimensionType().hasCeiling()) {
             return;
         }
-        Map<Long, byte[]> dimensionTiles = this.tilesFor(level.dimension());
+        Long2ObjectLinkedOpenHashMap<byte[]> dimensionTiles = this.tilesFor(level.dimension());
         ChunkPos centre = mc.player.chunkPosition();
         int radius = mc.options.getEffectiveRenderDistance() + 1;
         int done = 0;
@@ -151,7 +155,7 @@ public final class MapTiles {
         }
     }
 
-    private boolean sampleIfDue(ClientLevel level, int x, int z, Map<Long, byte[]> dimensionTiles) {
+    private boolean sampleIfDue(ClientLevel level, int x, int z, Long2ObjectLinkedOpenHashMap<byte[]> dimensionTiles) {
         long key = ChunkPos.pack(x, z);
         boolean seen = this.sampled.contains(key);
         boolean wasPartial = this.partial.contains(key);
@@ -174,8 +178,8 @@ public final class MapTiles {
             return false; // still waiting for a neighbour
         }
         byte[] rgb = sampleChunk(level, chunk, neighbours, this.scratch);
-        if (!Arrays.equals(rgb, dimensionTiles.get(key))) {
-            dimensionTiles.put(key, rgb);
+        if (!Arrays.equals(rgb, dimensionTiles.getAndMoveToLast(key))) {
+            store(dimensionTiles, key, rgb);
             this.revision++;
             this.logKeys[this.logCount % LOG_SIZE] = key;
             this.logCount++;
@@ -306,7 +310,7 @@ public final class MapTiles {
 
     /** Tests: stores a sampled chunk image. */
     void putTile(ResourceKey<Level> dimension, int chunkX, int chunkZ, byte[] rgb) {
-        this.tilesFor(dimension).put(ChunkPos.pack(chunkX, chunkZ), rgb);
+        store(this.tilesFor(dimension), ChunkPos.pack(chunkX, chunkZ), rgb);
     }
 
     /** Unsampled pixels (the {@link #UNSAMPLED} colour), 16 RGB pixels: one chunk row of an unseen chunk. */
@@ -314,13 +318,16 @@ public final class MapTiles {
         return PLACEHOLDER.duplicate();
     }
 
-    private Map<Long, byte[]> tilesFor(ResourceKey<Level> dimension) {
-        return this.tiles.computeIfAbsent(dimension, key -> new LinkedHashMap<>(256, 0.75F, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<Long, byte[]> eldest) {
-                return this.size() > MAX_TILES;
-            }
-        });
+    private Long2ObjectLinkedOpenHashMap<byte[]> tilesFor(ResourceKey<Level> dimension) {
+        return this.tiles.computeIfAbsent(dimension, key -> new Long2ObjectLinkedOpenHashMap<>(256, 0.75F));
+    }
+
+    /** As an access-ordered {@code LinkedHashMap} with a size cap: the newest last, the least recently used dropped. */
+    private static void store(Long2ObjectLinkedOpenHashMap<byte[]> tiles, long key, byte[] rgb) {
+        tiles.putAndMoveToLast(key, rgb);
+        if (tiles.size() > MAX_TILES) {
+            tiles.removeFirst();
+        }
     }
 
     private static ByteBuffer placeholder() {

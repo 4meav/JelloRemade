@@ -213,14 +213,23 @@ public final class TerrainSampler {
         }
     }
 
+    /**
+     * The cave slices: air, water and built blocks of the band, one bit each. Each block state is classified once per
+     * chunk ({@link SliceCodes}), and a section whose palette holds only states that mark nothing (all solid, natural,
+     * no torch) is skipped whole: the same bits as reading every block, at a fraction of the cost.
+     */
     private static byte[] slices(ClientLevel level, LevelChunk chunk) {
         long[] masks = ChunkData.newMasks();
         LevelChunkSection[] sections = chunk.getSections();
         int minSection = level.getMinY() >> 4;
+        SliceCodes codes = new SliceCodes();
         for (int sy = ChunkData.SLICE_MIN_Y >> 4; sy <= ChunkData.SLICE_MAX_Y >> 4; sy++) {
             int i = sy - minSection;
             LevelChunkSection section = i >= 0 && i < sections.length ? sections[i] : null;
             boolean empty = section == null || section.hasOnlyAir();
+            if (!empty && !section.maybeHas(codes::marks)) {
+                continue;
+            }
             for (int ly = 0; ly < 16; ly++) {
                 int y = (sy << 4) + ly;
                 for (int z = 0; z < 16; z++) {
@@ -230,19 +239,61 @@ public final class TerrainSampler {
                             ChunkData.setSliceBit(masks, 0, y, column);
                             continue;
                         }
-                        BlockState state = section.getBlockState(x, ly, z);
-                        if (state.isAir()) {
-                            ChunkData.setSliceBit(masks, 0, y, column);
-                        } else if (!state.getFluidState().isEmpty() && !state.isSolid()) {
-                            ChunkData.setSliceBit(masks, 1, y, column);
-                        } else if (kindOf(state) >= 0 || state.is(Blocks.TORCH) || !state.isSolid()) {
-                            ChunkData.setSliceBit(masks, state.is(Blocks.TORCH) || kindOf(state) >= 0 ? 2 : 0, y, column);
+                        int code = codes.of(section.getBlockState(x, ly, z));
+                        if (code >= 0) {
+                            ChunkData.setSliceBit(masks, code, y, column);
                         }
                     }
                 }
             }
         }
         return ChunkData.packSlices(masks);
+    }
+
+    /**
+     * The slice bit a block state sets ({@link #slices}): 0 air or a see-through block, 1 water, 2 built (or a torch),
+     * -1 none. Worked out once per state for one chunk: the last state, then a small identity map.
+     */
+    private static final class SliceCodes {
+        private final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<BlockState> known =
+                new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
+        private BlockState last;
+        private int lastCode;
+
+        SliceCodes() {
+            this.known.defaultReturnValue(Integer.MIN_VALUE);
+        }
+
+        int of(BlockState state) {
+            if (state == this.last) {
+                return this.lastCode;
+            }
+            int code = this.known.getInt(state);
+            if (code == Integer.MIN_VALUE) {
+                code = code(state);
+                this.known.put(state, code);
+            }
+            this.last = state;
+            this.lastCode = code;
+            return code;
+        }
+
+        boolean marks(BlockState state) {
+            return this.of(state) >= 0;
+        }
+
+        private static int code(BlockState state) {
+            if (state.isAir()) {
+                return 0;
+            }
+            if (!state.getFluidState().isEmpty() && !state.isSolid()) {
+                return 1;
+            }
+            if (kindOf(state) >= 0 || state.is(Blocks.TORCH) || !state.isSolid()) {
+                return state.is(Blocks.TORCH) || kindOf(state) >= 0 ? 2 : 0;
+            }
+            return -1;
+        }
     }
 
     private static int scale(int rgb, float k) {
