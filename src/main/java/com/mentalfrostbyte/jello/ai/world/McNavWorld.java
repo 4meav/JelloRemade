@@ -475,9 +475,12 @@ public final class McNavWorld {
         }
     }
 
-    /** Hands this tick's view to the worker for the seen rays (skipped while the last one still runs). */
+    /**
+     * Hands this tick's view to the worker for the seen rays (skipped while the last one still runs, and while the
+     * window is minimized: nothing is on screen to see; the rays start again the first tick after it comes back).
+     */
     private void look(Minecraft mc, LocalPlayer player, NavGrid grid) {
-        if (!this.looking.compareAndSet(false, true)) {
+        if (mc.getWindow().isIconified() || !this.looking.compareAndSet(false, true)) {
             return;
         }
         double ex = player.getX();
