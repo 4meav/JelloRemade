@@ -155,4 +155,12 @@ class ModuleBusBench {
         bench("XRay list: BlockListSetting.contains (new)", i -> acc += blocks.contains(probes[i & 4095]) ? 1 : 0);
         System.out.println("BENCH sink " + acc);
     }
+
+    /** KeyStrokes' labels: W A S D, space and both mouse buttons, every frame. */
+    @Test
+    void keyNames() {
+        Assumptions.assumeTrue(System.getenv("JELLO_BENCH") != null, "set JELLO_BENCH to run");
+        int[] codes = {87, 65, 83, 68, 32, 0, 1, 340};
+        bench("RenderUtil.getKeyName (KeyStrokes keys)", i -> sink = com.mentalfrostbyte.jello.util.game.render.RenderUtil.getKeyName(codes[i & 7]));
+    }
 }

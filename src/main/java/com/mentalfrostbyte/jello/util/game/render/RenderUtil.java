@@ -1060,7 +1060,27 @@ public class RenderUtil {
         RenderSystem116.disableBlend();
     }
 
+    /** {@link #getKeyName} per code from -1 to 1022 (index code + 1), filled on first use. */
+    private static final String[] KEY_NAMES = new String[1024];
+
+    /**
+     * A key code's label. It depends only on the code (the {@link Keys} table and KeyManager's GLFW table are fixed),
+     * so it is worked out once per code: KeyStrokes asks for its keys every frame.
+     */
     public static String getKeyName(int var0) {
+        int index = var0 + 1;
+        if (index < 0 || index >= KEY_NAMES.length) {
+            return computeKeyName(var0);
+        }
+        String name = KEY_NAMES[index];
+        if (name == null) {
+            KEY_NAMES[index] = name = computeKeyName(var0);
+        }
+        return name;
+    }
+
+    /** {@link #getKeyName} without the cache. */
+    static String computeKeyName(int var0) {
         for (Keys var6 : Keys.values()) {
             if (var6.row == var0) {
                 return var6.name;
