@@ -19,6 +19,12 @@ import java.util.Map;
  * </ul>
  */
 public final class CosmeticsCapture {
+    /**
+     * TODO(release-remove): while set, {@link CosmeticJob} draws hats and halos through the old paths (built every frame,
+     * vanilla's pose-based vertex calls), for the world bench's in-run pixel check of the cached geometry.
+     */
+    public static boolean devOldPaths;
+
     private CosmeticsCapture() {
     }
 

@@ -65,8 +65,16 @@ public final class EspeRender {
         Client client = Client.getInstance();
         Chams chams = client != null ? client.getModule(Chams.class) : null;
         SkeletonESP skeleton = client != null ? client.getModule(SkeletonESP.class) : null;
-        state.setData(CHAMS, chams != null && chams.isEnabled() ? chams.colorFor(entity) : 0);
-        state.setData(SKELETON, skeleton != null && skeleton.isEnabled() && skeleton.isTarget(entity));
+        int color = chams != null && chams.isEnabled() ? chams.colorFor(entity) : 0;
+        boolean bones = skeleton != null && skeleton.isEnabled() && skeleton.isTarget(entity);
+        // Unset reads as 0 / false ({@link #begin}): a state that never had either gets no data map (one less allocation
+        // per entity per frame while both modules are off); one that had them is overwritten, so nothing goes stale.
+        if (color != 0 || state.getData(CHAMS) != null) {
+            state.setData(CHAMS, color);
+        }
+        if (bones || state.getData(SKELETON) != null) {
+            state.setData(SKELETON, bones);
+        }
     }
 
     /**
