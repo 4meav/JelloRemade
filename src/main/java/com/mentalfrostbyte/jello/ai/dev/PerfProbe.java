@@ -3,7 +3,9 @@ package com.mentalfrostbyte.jello.ai.dev;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.lang.management.ManagementFactory;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -18,6 +20,9 @@ public final class PerfProbe {
     private static final Logger LOGGER = LogManager.getLogger("Jello");
     private static final Map<String, Stat> STATS = new TreeMap<>();
     private static long segmentStart = System.nanoTime();
+    /** Threads whose allocation and CPU time each segment also logs, with their totals at the last dump. */
+    private static final String[] THREADS = {"Jello AI world", "atlas-write", "atlas-read"};
+    private static final Map<Long, long[]> LAST = new HashMap<>();
 
     private PerfProbe() {
     }
@@ -52,8 +57,26 @@ public final class PerfProbe {
                         label, name, v.length, total / 1e6, v.length == 0 ? 0 : total / 1e3 / v.length,
                         q(v, 0.5), q(v, 0.95), q(v, 0.99), q(v, 1)));
             });
+            threads(label, seconds);
             STATS.clear();
             segmentStart = System.nanoTime();
+        }
+    }
+
+    private static void threads(String label, double seconds) {
+        com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        for (Thread t : Thread.getAllStackTraces().keySet()) {
+            String name = t.getName();
+            if (!Arrays.asList(THREADS).contains(name)) {
+                continue;
+            }
+            long bytes = mx.getThreadAllocatedBytes(t.threadId());
+            long cpu = mx.getThreadCpuTime(t.threadId());
+            long[] last = LAST.put(t.threadId(), new long[]{bytes, cpu});
+            if (last != null) {
+                LOGGER.info(String.format(Locale.ROOT, "[perf-probe] %s | thread %-15s alloc %8.1f MB/min  cpu %6.1f ms/min",
+                        label, name, (bytes - last[0]) / 1e6 * 60 / seconds, (cpu - last[1]) / 1e6 * 60 / seconds));
+            }
         }
     }
 

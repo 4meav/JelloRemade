@@ -201,6 +201,38 @@ class RegionCodecTest {
         }
     }
 
+    /**
+     * Encoding and unpacking use buffers kept per thread: a big record, then a small one, then the big one again give
+     * the same bytes as the first time, and unpacking after another chunk (or a cut stream) leaves nothing behind.
+     */
+    @Test
+    void buffersUsedAgainChangeNothing() throws IOException {
+        Random random = new Random(22);
+        long[][] full = new long[64][];
+        for (int i = 0; i < 64; i++) {
+            full[i] = TestTerrain.masks(random, i & 7, i >> 3);
+        }
+        long[][] one = new long[64][];
+        one[5] = ChunkData.newMasks();
+        byte[] first = SliceCodec.encode(full);
+        byte[] small = SliceCodec.encode(one);
+        assertArrayEquals(first, SliceCodec.encode(full));
+        assertArrayEquals(one[5], SliceCodec.decode(small)[5]);
+        assertEquals(1, Long.bitCount(SliceCodec.presence(small)));
+
+        ChunkData plain = TestTerrain.chunk(random, 0, 0, false);
+        ChunkData busy = plain.withSlices(ChunkData.packSlices(full[3]));
+        ChunkData empty = plain.withSlices(ChunkData.packSlices(ChunkData.newMasks()));
+        assertArrayEquals(full[3], busy.unpackSlices());
+        assertArrayEquals(ChunkData.newMasks(), empty.unpackSlices(), "nothing left from the chunk before");
+        byte[] packed = ChunkData.packSlices(full[3]);
+        long[] cut = plain.withSlices(java.util.Arrays.copyOf(packed, packed.length / 2)).unpackSlices();
+        busy.unpackSlices();
+        long[] cutAgain = plain.withSlices(java.util.Arrays.copyOf(packed, packed.length / 2)).unpackSlices();
+        assertArrayEquals(cut, cutAgain, "a cut stream reads the same whatever came before");
+        assertArrayEquals(full[3], busy.unpackSlices());
+    }
+
     @Test
     void randomExclusiveVoxelsRoundTrip() throws IOException {
         Random random = new Random(21);

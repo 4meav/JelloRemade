@@ -23,6 +23,9 @@ public final class SliceCodec {
     private static final int SECTIONS = ChunkData.SLICE_LAYERS / 16;
     private static final int WORDS = 4;
     private static final int MASK_LONGS = ChunkData.SLICE_LAYERS * WORDS;
+    /** A whole tile's record at most, and per thread the buffer {@link #encode} writes it into before copying it out. */
+    private static final int MAX_RECORD = 9 + 64 * SECTIONS * (1 + 1536);
+    private static final ThreadLocal<ByteBuffer> OUT = ThreadLocal.withInitial(() -> ByteBuffer.allocate(0));
     private static final int TAG_PACKED = 0x00;
     private static final int TAG_RAW = 0x40;
     private static final int TAG_UNIFORM = 0x80;
@@ -56,7 +59,13 @@ public final class SliceCodec {
     /** The raw slice record of a tile from each chunk's unpacked masks ({@link ChunkData#unpackSlices} form). */
     public static byte[] encode(long[][] masks) {
         long presence = presence(masks);
-        ByteBuffer out = ByteBuffer.allocate(9 + Long.bitCount(presence) * SECTIONS * (1 + 1536));
+        int size = 9 + Long.bitCount(presence) * SECTIONS * (1 + 1536);
+        ByteBuffer out = OUT.get();
+        if (out.capacity() < size) { // the largest record (64 chunks) is made once per thread
+            out = ByteBuffer.allocate(Math.max(size, MAX_RECORD));
+            OUT.set(out);
+        }
+        out.clear();
         out.put((byte) VERSION);
         out.putLong(presence);
         for (long[] m : masks) {

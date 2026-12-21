@@ -1,0 +1,14 @@
+# b5-perf-ai-atlas: as b5-perf-ai-idle.txt, in the void capture world (as b5-perf-background measured it): every eye
+# ray crosses up to 128 blocks of loaded air. Run with JELLO_PERF_PROBE=1; minimize the window from outside when
+# "segment world" is logged.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+sleep-real 15000
+ai perf start
+sleep-real 60000
+ai perf world
+sleep-real 45000
+ai perf minimized
+quit

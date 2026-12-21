@@ -6,8 +6,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.BufferUnderflowException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.IntUnaryOperator;
 import java.util.zip.CRC32C;
 import java.util.zip.DataFormatException;
@@ -86,7 +84,8 @@ public final class RegionCodec {
             }
         }
         // palette of (colour, flags), in scan order
-        Map<Integer, Integer> palette = new HashMap<>();
+        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap palette = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        palette.defaultReturnValue(-1);
         int[] paletteKeys = new int[64];
         int[] index = new int[PLANE];
         int[] heights = new int[PLANE];
@@ -108,8 +107,8 @@ public final class RegionCodec {
                     int column = x + z * 16;
                     int p = bx0 + x + (bz0 + z) * TILE_BLOCKS;
                     int key = (c.color[column] & 0xFFFFFF) << 8 | c.flags[column] & 0xFF;
-                    Integer id = palette.get(key);
-                    if (id == null) {
+                    int id = palette.get(key);
+                    if (id < 0) {
                         id = palette.size();
                         palette.put(key, id);
                         if (id == paletteKeys.length) {
