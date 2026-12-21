@@ -2,6 +2,7 @@ package com.mentalfrostbyte;
 
 import com.mentalfrostbyte.jello.gui.loading.StartupFonts;
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
+import com.mentalfrostbyte.jello.managers.ModuleClassPreload;
 import com.mentalfrostbyte.jello.managers.dev.StartupProbe;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.plugin.PluginManager;
@@ -45,6 +46,8 @@ public final class SigmaMod implements ClientModInitializer {
 		EventBus.setErrorHandler(PluginManager::reportListenerError);
 		PluginManager.discover();
 		StartupProbe.mark("PluginManager.discover");
+		// The module classes load in the background now, so picking a mode doesn't load them one by one.
+		ModuleClassPreload.start();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
 			PluginManager.shutdown();
 			Client.getInstance().shutdown();
