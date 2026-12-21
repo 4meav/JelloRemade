@@ -106,6 +106,18 @@ public class CustomGuiScreen implements IGuiEventListener {
     }
 
     private void method13220() {
+        // Most updates move nothing: copy the list only when a child asks to move (both flags are plain fields).
+        boolean any = false;
+        for (CustomGuiScreen screen : this.children) {
+            if (screen.shouldReAddChildren() || screen.method13293()) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return;
+        }
+
         for (CustomGuiScreen screen : new ArrayList<CustomGuiScreen>(this.children)) {
             if (screen.shouldReAddChildren()) {
                 this.children.remove(screen);
@@ -159,9 +171,7 @@ public class CustomGuiScreen implements IGuiEventListener {
         }
 
         this.field20916.clear();
-
-        this.children.addAll(this.field20916);
-
+        // (adding the just-emptied list added nothing, and ArrayList.addAll made an empty array each time)
         this.field20916.clear();
         if (this.field20919 != null) {
             this.children.remove(this.field20919);
