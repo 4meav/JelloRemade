@@ -50,11 +50,28 @@ pub struct ModsState {
     icons: std::cell::RefCell<mod_icons::ModIcons>,
     /// The jars Play put in the mods folder (`updater::client_files`), lower case.
     installed: Vec<String>,
+    /// This visit to Mods (board L2): cleared when another screen shows.
+    pub visit: Option<Visit>,
 }
+
+/// What changed in the add-on list since Mods was last opened (board L2).
+pub struct Visit {
+    /// The Minecraft version looked at.
+    mc: String,
+    /// The built-in add-ons out for it now.
+    available: Vec<String>,
+    /// The ones that came out since the last visit: a New tag until Mods is opened once more.
+    fresh: Vec<String>,
+    /// "Add-on list updated": its words, and when it showed (it goes away by itself).
+    message: Option<(String, std::time::Instant)>,
+}
+
+/// How long "Add-on list updated" stays.
+const MESSAGE_SECS: f32 = 9.0;
 
 impl ModsState {
     pub fn new() -> Self {
-        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None, icons: Default::default(), installed: Vec::new() }
+        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None, icons: Default::default(), installed: Vec::new(), visit: None }
     }
 }
 
@@ -144,6 +161,8 @@ enum Act {
     Select(String),
     Back,
     UndoAll,
+    /// Fetch the add-on list again (the Jello data).
+    Refresh,
     OpenLog,
     Copy(String),
     ShowFile(PathBuf),
@@ -387,9 +406,27 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let safe_run = hold.config && l.play.as_ref().is_some_and(|p| p.safe_mode);
     let legit = profile.client == Client::JelloLegit;
     // built-in switches whose add-on isn't in this version's list yet keep their row with a label (board V6)
-    let addons = l.updates.addons_for(&profile.version);
+    let installed = l.installed_client();
+    let addons = l.updates.addons_or_data(&profile.version, installed.as_deref());
     let not_out: Vec<bool> = BUILTIN_MODS.iter().map(|b| crate::version_switch::switch_not_out(b.key, addons)).collect();
     let not_out_label = crate::version_words::not_out_for(&profile.version);
+    if addons.is_some() {
+        let available: Vec<String> = BUILTIN_MODS.iter().zip(&not_out).filter(|(_, n)| !**n).map(|(b, _)| b.key.to_string()).collect();
+        see_addons(l, &profile.version, available);
+    }
+    // Refresh at the right of BUILT INTO JELLO: "Refreshing", "Offline · showing the last list" or "Refresh"
+    let refresh_label = if l.data.checking() && l.data.manual {
+        Some(t!("mods.refresh.running"))
+    } else if l.data.online() && l.data.failed() {
+        Some(t!("mods.refresh.offline"))
+    } else if l.data.online() {
+        Some(t!("mods.refresh"))
+    } else {
+        None
+    };
+    let checking = l.data.checking();
+    let fresh: Vec<String> = l.mods_ui.visit.as_ref().map(|v| v.fresh.clone()).unwrap_or_default();
+    let message = l.mods_ui.visit.as_ref().and_then(|v| v.message.clone()).map(|(m, at)| (m, at.elapsed().as_secs_f32())).filter(|(_, t)| *t < MESSAGE_SECS);
     let st = &l.mods_ui;
     let pending = l.plugin_changes.of(&profile.id);
     let pending_n = pending.map_or(0, ProfileChanges::count);
@@ -491,6 +528,20 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
         // the lists scroll above it
         let area = Rect::new(ix, card.y + 18.0, iw + 8.0, (foot.y - 8.0 - status_h - card.y - 18.0).max(60.0));
+        // "Add-on list updated", over the end of the list, going away by itself
+        if let Some((text, t)) = &message {
+            let fade = ((MESSAGE_SECS - t) / 0.6).clamp(0.0, 1.0) * (t / 0.3).clamp(0.0, 1.0);
+            let bst = TextStyle::new(12.0, Color::white(0.88)).wrap().top().line(17.0);
+            let bh = ui.text_height(text, &bst, iw - 34.0).1;
+            let r = Rect::new(ix, area.bottom() - (bh + 44.0) - 4.0, iw, bh + 44.0);
+            ui.with_xf(Xf { alpha: fade, ..Xf::IDENTITY }, |ui| {
+                ui.layer();
+                ui.rect(r, &style::glass(14.0).shadow(10.0, 30.0, Color::rgba(0, 10, 25, 0.3)));
+                ui.text(Rect::new(r.x + 17.0, r.y + 12.0, r.w - 34.0, 17.0), t!("mods.updated.title"), &TextStyle::new(13.0, WHITE).weight(600).ellipsis());
+                ui.text(Rect::new(r.x + 17.0, r.y + 31.0, r.w - 34.0, bh), text, &bst);
+            });
+            ui.request_frame_in(0.05);
+        }
         let Some(list) = &st.list else { return };
         widgets::scroll_view(ui, Id::new("mods-scroll"), area, content_h, |ui, off| {
             let mut y = area.y - off;
@@ -512,7 +563,27 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     Block::Head { left, right } => {
                         let lw = ui.text(Rect::new(ix, y, iw, 14.0), left, &head);
                         let rx = ix + (lw + 12.0).ceil();
-                        ui.text(Rect::new(rx, y, ix + iw - rx, 14.0), right, &TextStyle::new(11.0, Color::white(0.55)).align(Align::Right).ellipsis());
+                        if *left == t!("mods.head.builtin")
+                            && let Some(label) = refresh_label
+                        {
+                            let ts = TextStyle::new(12.0, WHITE).weight(500);
+                            let tw = ui.measure(label, &ts).ceil();
+                            let r = Rect::new(ix + iw - tw - 18.0, y - 6.0, tw + 18.0, 26.0);
+                            let resp = ui.interact(Id::new("mods-refresh"), r);
+                            let hv = ui.hover_t(Id::new("mods-refresh"), resp.hovered);
+                            // the arrow pulses while it runs
+                            let a = if checking { 0.45 + 0.45 * (ui.time() * 5.0).sin().abs() } else { 0.8 + 0.2 * hv };
+                            ui.icon(&l.icons.refresh, Rect::new(r.x, y, 13.0, 14.0), 12.0, Color::white(a));
+                            ui.text(Rect::new(r.x + 18.0, y, tw, 14.0), label, &ts.color(Color::white(0.82 + 0.18 * hv)));
+                            if checking {
+                                ui.request_frame_in(0.05);
+                            }
+                            if resp.clicked && !checking {
+                                acts.push(Act::Refresh);
+                            }
+                        } else {
+                            ui.text(Rect::new(rx, y, ix + iw - rx, 14.0), right, &TextStyle::new(11.0, Color::white(0.55)).align(Align::Right).ellipsis());
+                        }
                     }
                     Block::Builtin(i) => {
                         let m = &list.builtin[*i];
@@ -540,6 +611,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                             let mut on = m.enabled;
                             if widgets::toggle(ui, Id::new("mods-b").with(i), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
                                 acts.push(Act::Builtin(*i, on));
+                            }
+                            // out since Mods was last opened (board L2)
+                            if fresh.iter().any(|k| k == m.info.key) {
+                                let ts = TextStyle::new(11.0, Color::hex(0xc9f5d3)).weight(600).align(Align::Center);
+                                let w = ui.measure(t!("mods.new"), &ts).ceil() + 18.0;
+                                let r = Rect::new(ix + iw - 40.0 - 14.0 - w, y + 13.0, w, 20.0);
+                                ui.rect(r, &BoxStyle::solid(Color::rgba(52, 199, 89, 0.28)).radius(10.0));
+                                ui.text(r, t!("mods.new"), &ts);
                             }
                         }
                     }
@@ -639,6 +718,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     l.mods_ui.status = Some((t!("mods.error.save", error = e.to_string()), true));
                 }
             }
+            Act::Refresh => l.refresh_data(true),
             Act::OpenLog => go = Some(Screen::Logs),
             Act::Copy(text) => {
                 ui.copy_to_clipboard(text);
@@ -659,6 +739,42 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     shell::window_chrome(ui, tb);
     go
+}
+
+/// Note which built-in add-ons are out for Minecraft `mc` now: the ones that came out since Mods was last opened
+/// get a New tag for this visit, and "Add-on list updated" says so. The first time a version is looked at, nothing
+/// is new.
+fn see_addons(l: &mut Launcher, mc: &str, available: Vec<String>) {
+    let same_visit = l.mods_ui.visit.as_ref().is_some_and(|v| v.mc == mc);
+    if same_visit && l.mods_ui.visit.as_ref().is_some_and(|v| v.available == available) {
+        return;
+    }
+    let seen = l.settings.updates.seen_addons.get(mc).cloned();
+    let fresh: Vec<String> = match &seen {
+        Some(s) => available.iter().filter(|k| !s.contains(k)).cloned().collect(),
+        None => Vec::new(),
+    };
+    let names: Vec<&str> = fresh.iter().filter_map(|k| BUILTIN_MODS.iter().find(|b| b.key == k)).map(|b| b.name).collect();
+    let message = (!names.is_empty()).then(|| {
+        let list = match names.as_slice() {
+            [a] => a.to_string(),
+            [rest @ .., last] => t!("list.and", first = rest.join(t!("list.sep")), last = *last),
+            [] => String::new(),
+        };
+        (t!("mods.updated.text", count = names.len(), names = list, minecraft = mc), std::time::Instant::now())
+    });
+    let (mut all_fresh, old_message) = match l.mods_ui.visit.take() {
+        Some(v) if v.mc == mc => (v.fresh, v.message),
+        _ => (Vec::new(), None),
+    };
+    all_fresh.extend(fresh.iter().filter(|k| !all_fresh.contains(k)).cloned().collect::<Vec<_>>());
+    if seen.as_ref() != Some(&available) {
+        l.settings.updates.seen_addons.insert(mc.to_string(), available.clone());
+        if !l.snapshot {
+            l.save_settings();
+        }
+    }
+    l.mods_ui.visit = Some(Visit { mc: mc.to_string(), available, fresh: all_fresh, message: message.or(old_message) });
 }
 
 /// A text link with a hover brighten, aligned inside `r`. True when clicked.

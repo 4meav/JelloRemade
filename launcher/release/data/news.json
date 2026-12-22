@@ -1,0 +1,11 @@
+{
+  "schema": "jello-news/1",
+  "id": "2026-12-22-jello-data",
+  "headline": {
+    "en": "Jello now updates its lists by itself"
+  },
+  "text": {
+    "en": "Add-on lists, languages and server rules now arrive without a new launcher or client."
+  },
+  "link": "https://github.com/4meav/JelloRemade/releases"
+}

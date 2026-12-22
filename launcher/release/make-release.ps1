@@ -14,6 +14,13 @@
   hand with this version: gh workflow run launcher.yml --ref <branch> -f version=6.0.0-beta.5
 
 .EXAMPLE
+  pwsh launcher/release/make-release.ps1 -Data -Version 6.0.0-beta.6 -Revision 4 -Previous jello-data.json
+  A revision of the Jello data (the release tagged "data"), into launcher/dist/data-r<revision>/: jello-data.json and
+  its part files, from release/data/ and both apps' language files. -Version is the oldest launcher and client the
+  language packs are for. -Previous is the live index (gh release download data -p jello-data.json), so a part that
+  did not change keeps its date. Nothing is uploaded: the gh commands are printed.
+
+.EXAMPLE
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.2.1 -LauncherOnly
   A launcher update on its own: only launcher-v<version>/ (and only notes/launcher-<version>.md is needed). The
   client stays at its last release.
@@ -40,6 +47,14 @@
     (release/library-sources.json: MinecraftAuth and the lenni0451 libraries, which the Jello jar no longer nests).
     Each address is Maven Central's for its Maven name and must give exactly the size in the source list and the
     SHA-256 in libs/<artifact>-<version>.jar.sha256, checked like the add-ons (and skipped with them).
+  - The client jar must have been built as -Version (gradlew build -PjelloRelease=<version>): its
+    META-INF/jello/release.txt must say -Version, since the client reads its own version there for the Jello data.
+  - -Data (schema jello-data/1, PLAN of the online data): one part per release/data/addons/<minecraft>.json (the
+    compatible-mods.json of that Minecraft version, its client_min in release/data/data.json), news.json,
+    notices.json, the client's assets/sigma/jello/server-rules.json and every language but English of the launcher
+    (crates/jello-launcher/locales) and the client (src/main/resources/assets/sigma/i18n), each with its done and
+    reviewed percentages counted as the apps count them. Part files are named with the revision (news.r4.json) and
+    copied byte for byte.
   - Before it finishes, every file (and every file inside every jar, nested jars too) is searched for the user
     profile folder, the user name and the folder the checkouts live in, as text and as UTF-16. Those values are
     read from the environment when the script runs; the script fails if any is found.
@@ -64,7 +79,13 @@ param(
     # add the Mac and Linux launchers from CI (needs gh, signed in)
     [switch] $WithCi,
     # the CI run to take them from (its number); by default the newest fitting one
-    [string] $CiRun
+    [string] $CiRun,
+    # build a revision of the Jello data instead (release/data/), see the notes
+    [switch] $Data,
+    # -Data: the revision to build (the live one + 1)
+    [int] $Revision,
+    # -Data: the live jello-data.json, for the dates of parts that did not change
+    [string] $Previous
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,8 +128,8 @@ function Compare-Version([string] $a, [string] $b) {
 if (-not $LauncherOnly -and $Minecraft -ne '26.3' -and (Compare-Version $LauncherMin '6.0.0-beta.5') -lt 0) {
     Fail "a client for Minecraft $Minecraft needs -LauncherMin 6.0.0-beta.5 or newer: older launchers would install it into 26.3 profiles"
 }
-$kinds = if ($LauncherOnly) { @('launcher') } else { @('launcher', 'client') }
-if (-not $LauncherOnly) {
+$kinds = if ($Data) { @() } elseif ($LauncherOnly) { @('launcher') } else { @('launcher', 'client') }
+if (-not $LauncherOnly -and -not $Data) {
     if (-not $ClientJar -or -not $ModsDir) { Fail '-ClientJar and -ModsDir are needed (or -LauncherOnly)' }
     $ClientJar = (Resolve-Path -LiteralPath $ClientJar).Path
     $ModsDir = (Resolve-Path -LiteralPath $ModsDir).Path
@@ -168,7 +189,144 @@ function Find-Secrets([byte[]] $bytes, [string] $where, [System.Collections.Gene
     }
 }
 
+if ($Data) {
+    # ---- the Jello data: one revision, built here, never uploaded ---------------------------------------------------
+    if ($Revision -lt 1) { Fail '-Data needs -Revision (the live revision + 1)' }
+    $repo = '4meav/JelloRemade'
+    $src = Join-Path $PSScriptRoot 'data'
+    $today = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+    $out = Join-Path $OutRoot "data-r$Revision"
+    if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    $utf8 = [Text.UTF8Encoding]::new($false, $true)
+    function Read-Json([string] $path) {
+        try { $utf8.GetString([IO.File]::ReadAllBytes($path)) | ConvertFrom-Json -AsHashtable -DateKind String } catch { Fail "$path is not JSON in UTF-8 ($($_.Exception.Message))" }
+    }
+    # the live index: a part whose bytes are the same keeps the day it last changed
+    $before = @{}
+    if ($Previous) {
+        $prev = Read-Json (Resolve-Path -LiteralPath $Previous).Path
+        if ($prev.schema -ne 'jello-data/1') { Fail "$Previous is not a jello-data/1 index" }
+        if ([int]$prev.revision -ge $Revision) { Fail "the live index is revision $($prev.revision): -Revision must be higher" }
+        foreach ($q in $prev.parts) { $before["$($q.kind)|$($q.minecraft)|$($q.app)|$($q.tag)|$($q.sha256)"] = [string]$q.changed }
+    } else {
+        Write-Host 'make-release: no -Previous index: every part is dated today' -ForegroundColor Yellow
+    }
+    $parts = [System.Collections.Generic.List[object]]::new()
+    # copy a source file as a part named with the revision; extra: the part's own fields (kind first)
+    function Add-Part([string] $from, [string] $file, [System.Collections.Specialized.OrderedDictionary] $extra) {
+        if ($file -cnotmatch '^[A-Za-z0-9._-]+\.json$' -or $file -eq 'jello-data.json') { Fail "part name $file is not a plain file name" }
+        $dest = Join-Path $out $file
+        Copy-Item -LiteralPath $from -Destination $dest
+        $sha = Sha256 $dest
+        $size = (Get-Item -LiteralPath $dest).Length
+        if ($size -gt 4MB) { Fail "$file is over 4 MB, which the apps refuse" }
+        $key = "$($extra.kind)|$($extra['minecraft'])|$($extra['app'])|$($extra['tag'])|$sha"
+        $extra.file = $file; $extra.sha256 = $sha; $extra.size = $size
+        $extra.changed = if ($before.ContainsKey($key)) { $before[$key] } else { $today }
+        $parts.Add($extra)
+    }
+    # a news or notice link goes to the project's own pages, or nowhere
+    function Test-Link([string] $link, [string] $where) {
+        if ($link -and -not $link.StartsWith("https://github.com/$repo/")) { Fail "$where : link $link is not a page of github.com/$repo" }
+    }
+
+    # add-on lists, one per Minecraft version
+    $mins = (Read-Json (Join-Path $src 'data.json')).client_min
+    foreach ($f in Get-ChildItem -LiteralPath (Join-Path $src 'addons') -Filter '*.json' | Sort-Object Name) {
+        $mc = $f.BaseName
+        if ($mc -notmatch '^\d+(\.\d+){1,2}$') { Fail "release/data/addons/$($f.Name): the name is not a Minecraft version" }
+        $list = Read-Json $f.FullName
+        if ($list.schema -ne 'jello-addons/1' -or $list.minecraft -ne $mc) { Fail "release/data/addons/$($f.Name) is not a jello-addons/1 list for Minecraft $mc" }
+        foreach ($m in $list.mods) {
+            if ($m.sha256 -notmatch '^[0-9a-f]{64}$' -or [long]$m.size -le 0 -or -not ([string]$m.url).StartsWith('https://')) { Fail "release/data/addons/$($f.Name): $($m.id) has no https address, size or SHA-256" }
+        }
+        if (-not $mins -or -not $mins.ContainsKey($mc) -or $mins[$mc] -notmatch $semver) { Fail "release/data/data.json names no client_min for Minecraft $mc" }
+        Add-Part $f.FullName "addons-$mc.r$Revision.json" ([ordered]@{ kind = 'addons'; minecraft = $mc; client_min = $mins[$mc] })
+    }
+    # What's new
+    $news = Read-Json (Join-Path $src 'news.json')
+    if ($news.schema -ne 'jello-news/1' -or -not $news.id -or -not $news.headline.en -or -not $news.text.en) { Fail 'release/data/news.json is not jello-news/1 with an id and English headline and text' }
+    Test-Link $news.link 'news.json'
+    Add-Part (Join-Path $src 'news.json') "news.r$Revision.json" ([ordered]@{ kind = 'news' })
+    # notices and pulled versions
+    $notices = Read-Json (Join-Path $src 'notices.json')
+    if ($notices.schema -ne 'jello-notices/1') { Fail 'release/data/notices.json is not jello-notices/1' }
+    foreach ($n in @($notices.notices)) {
+        if (-not $n.id -or $n.level -notin 'info', 'warning' -or -not $n.title.en) { Fail "notices.json: notice '$($n.id)' needs an id, level info or warning, and an English title" }
+        Test-Link $n.link "notices.json $($n.id)"
+    }
+    foreach ($q in @($notices.pulled)) {
+        if ($q.app -notin 'client', 'launcher' -or $q.version -notmatch $semver) { Fail "notices.json: pulled '$($q.app) $($q.version)' is not a client or launcher version" }
+    }
+    Add-Part (Join-Path $src 'notices.json') "notices.r$Revision.json" ([ordered]@{ kind = 'notices' })
+    # the client's server rules
+    $rulesFile = Join-Path $repoRoot 'src/main/resources/assets/sigma/jello/server-rules.json'
+    $rules = Read-Json $rulesFile
+    if ([int]$rules.revision -lt 1) { Fail 'server-rules.json has no revision' }
+    Add-Part $rulesFile "server-rules.r$Revision.json" ([ordered]@{ kind = 'server_rules'; revision = [int]$rules.revision })
+    # language packs: what each app shows as done (keys English has) and reviewed (still matching the English reviewed)
+    function Get-EnglishHash([string] $text) {
+        [uint64] $h = 0x811c9dc5
+        foreach ($b in [Text.Encoding]::UTF8.GetBytes($text)) { $h = (($h -bxor $b) * 0x01000193) -band 0xffffffff }
+        '{0:x8}' -f $h
+    }
+    foreach ($app in @(@('launcher', (Join-Path $launcherDir 'crates/jello-launcher/locales')), @('client', (Join-Path $repoRoot 'src/main/resources/assets/sigma/i18n')))) {
+        $name, $dir = $app
+        $en = Read-Json (Join-Path $dir 'en.json')
+        $total = [Math]::Max($en.Count, 1)
+        foreach ($f in Get-ChildItem -LiteralPath $dir -Filter '*.json' | Where-Object { $_.Name -ne 'en.json' } | Sort-Object Name) {
+            $tag = $f.BaseName
+            $words = Read-Json $f.FullName
+            foreach ($k in $words.Keys) { if ($words[$k] -isnot [string]) { Fail "$name $($f.Name): $k is not text" } }
+            $statusFile = Join-Path $dir "status/$tag.json"
+            $reviewed = if (Test-Path -LiteralPath $statusFile) { (Read-Json $statusFile).reviewed } else { $null }
+            $present = @($en.Keys | Where-Object { $words.ContainsKey($_) }).Count
+            $checked = if ($reviewed) { @($reviewed.Keys | Where-Object { $words.ContainsKey($_) -and $en.ContainsKey($_) -and (Get-EnglishHash $en[$_]) -eq $reviewed[$_] }).Count } else { 0 }
+            Add-Part $f.FullName "lang-$name-$tag.r$Revision.json" ([ordered]@{
+                kind = 'lang'; app = $name; tag = $tag; app_min = $Version
+                done = [int][Math]::Min(100, [Math]::Floor($present * 100 / $total)); reviewed = [int][Math]::Min(100, [Math]::Floor($checked * 100 / $total))
+            })
+        }
+    }
+    $index = [ordered]@{ schema = 'jello-data/1'; revision = $Revision; published = $today; parts = $parts }
+    Write-Json $index (Join-Path $out 'jello-data.json')
+    if ((Get-Item -LiteralPath (Join-Path $out 'jello-data.json')).Length -gt 256KB) { Fail 'jello-data.json is over 256 KB, which the apps refuse' }
+
+    # the same checks as a release: plain names, no local path or user name in any file
+    $hits = [System.Collections.Generic.List[string]]::new()
+    foreach ($f in Get-ChildItem -LiteralPath $out -File) {
+        if ($f.Name -cnotmatch '^[A-Za-z0-9._-]+$') { Fail "file name $($f.Name) has characters GitHub would change" }
+        Find-Secrets ([IO.File]::ReadAllBytes($f.FullName)) "data-r$Revision/$($f.Name)" $hits
+    }
+    if ($hits.Count -gt 0) {
+        $hits | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        Remove-Item -LiteralPath $out -Recurse -Force
+        Fail "$($hits.Count) file(s) contain a local path or the user name; the data folder was deleted"
+    }
+    Write-Host ''
+    Write-Host "make-release: Jello data revision $Revision is in $out ($($parts.Count) parts)" -ForegroundColor Green
+    Get-ChildItem -LiteralPath $out -File | Sort-Object Name | ForEach-Object { '  {0,-40} {1,10:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
+    Write-Host ''
+    Write-Host 'To publish it (only with the OK for this revision): the parts first, the index last.'
+    Write-Host "  gh release view data --repo $repo *> `$null; if (`$LASTEXITCODE -ne 0) { gh release create data --repo $repo --title 'Jello data' --notes 'Add-on lists, news, notices, server rules and language packs for the Jello launcher and client.' --latest=false }"
+    Write-Host "  gh release upload data --repo $repo $((($parts | ForEach-Object { '"' + (Join-Path $out $_.file) + '"' }) -join ' '))"
+    Write-Host "  gh release upload data --repo $repo `"$(Join-Path $out 'jello-data.json')`" --clobber"
+    Write-Host 'Then the parts of the revisions before the previous one (the previous stays until the next):'
+    Write-Host "  gh release view data --repo $repo --json assets --jq '.assets[].name' | Where-Object { `$_ -match '\.r(\d+)\.json`$' -and [int]`$Matches[1] -lt $($Revision - 1) } | ForEach-Object { gh release delete-asset data `$_ --repo $repo --yes }"
+    exit 0
+}
+
 if (-not $LauncherOnly) {
+    # ---- the client jar: built as this version ---------------------------------------------------------------------
+    $jarZip = [IO.Compression.ZipFile]::OpenRead($ClientJar)
+    try {
+        $entry = $jarZip.GetEntry('META-INF/jello/release.txt')
+        $built = if ($entry) { $r = [IO.StreamReader]::new($entry.Open()); try { $r.ReadToEnd().Trim() } finally { $r.Dispose() } } else { $null }
+    } finally { $jarZip.Dispose() }
+    if (-not $built) { Fail "$(Split-Path -Leaf $ClientJar) has no META-INF/jello/release.txt: build it with gradlew build -PjelloRelease=$Version" }
+    if ($built -ne $Version) { Fail "$(Split-Path -Leaf $ClientJar) was built as $built, not ${Version}: build it with gradlew build -PjelloRelease=$Version" }
+
     # ---- add-ons -------------------------------------------------------------------------------------------------------
     $bundledJson = Join-Path $ModsDir 'bundled-mods.json'
     if (-not (Test-Path -LiteralPath $bundledJson)) { Fail "no bundled-mods.json in $ModsDir (run gradlew bundledMods)" }

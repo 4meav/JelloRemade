@@ -49,6 +49,10 @@ pub struct FirstStart {
     /// The language pill (board L2): what is saved as `general.language` ("" = match this computer).
     language: String,
     lang_open: bool,
+    /// The Jello data: the computer's language pack downloads while a folder is chosen (board L4).
+    data: crate::jellodata::DataState,
+    backend: crate::backend::Backend,
+    data_started: bool,
 }
 
 /// What first start says, per system (boards I1, P2, P3), in the language in use.
@@ -185,6 +189,19 @@ impl FirstStart {
             card_h: 0.0,
             language: String::new(),
             lang_open: false,
+            data: {
+                let d = crate::jellodata::DataState::new(snapshot);
+                // the computer's language, from the cache (main picked the language before the pack was in)
+                if let Some(i) = jello_core::i18n::wanted("")
+                    && d.install_cached(i)
+                    && jello_core::i18n::active() == 0
+                {
+                    jello_core::i18n::set_language("");
+                }
+                d
+            },
+            backend: crate::backend::Backend::new(),
+            data_started: false,
         }
     }
 
@@ -242,8 +259,21 @@ impl App for FirstStart {
         self.assets = Some(self.jobs.take().expect("init once").upload(gfx));
     }
 
+    fn set_waker(&mut self, w: jello_ui::Waker) {
+        self.backend.set_waker(w);
+    }
+
     fn frame(&mut self, ui: &mut Ui) {
         crate::screens::language::sync(ui);
+        // the computer's language (or the one picked) arrives in the background; English until it is in
+        if !std::mem::replace(&mut self.data_started, true) {
+            let langs = jello_core::i18n::wanted(&self.language).map(|i| vec![jello_core::i18n::LANGUAGES[i].tag.to_string()]).unwrap_or_default();
+            self.data.refresh(&self.backend, false, langs);
+        }
+        if self.data.poll(crate::timefmt::now_ms()).lang_ready.is_some() {
+            jello_core::i18n::set_language(&self.language);
+            ui.request_frame_in(0.0);
+        }
         if let Some(p) = poll(&mut self.picking, ui) {
             self.target = install::check_target(&p, None, &install::program_files());
             self.folder = p;
@@ -372,6 +402,12 @@ impl App for FirstStart {
         });
         // the next frame draws the card in the new language, or at its measured height
         let picked = crate::screens::language::pill(ui, &self.icons, &mut self.language, &mut self.lang_open);
+        if picked
+            && let Some(i) = jello_core::i18n::wanted(&self.language)
+            && !jello_core::i18n::installed(i)
+        {
+            self.data.fetch_lang(&self.backend, i);
+        }
         let resized = (end - self.card_h).abs() > 0.5;
         if resized {
             self.card_h = end;

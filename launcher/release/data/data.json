@@ -1,0 +1,7 @@
+{
+  "comment": "make-release.ps1 -Data: the oldest Jello client each add-on list in addons/ is for (older clients use their release's own compatible-mods.json).",
+  "client_min": {
+    "26.3": "6.0.0-beta.2",
+    "26.4.1": "6.0.0-beta.5"
+  }
+}

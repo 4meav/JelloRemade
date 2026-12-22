@@ -1,8 +1,8 @@
-//! The toolbar's version menu: the Minecraft versions Jello can play (`jello_core::profile::MINECRAFT_VERSIONS`),
+//! The toolbar's version menu: the Minecraft versions Jello can play (`jello_core::versions::all`: the built-in ones
+//! and those a client release was found for since),
 //! with a check on the selected profile's. Picking one moves that profile there (`Launcher::pick_version`): a profile
 //! with worlds asks first in the move sheet, so no world is opened in a newer Minecraft by surprise.
 use crate::launcher::Launcher;
-use jello_core::profile::MINECRAFT_VERSIONS;
 use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Color, Ease, Id, Rect, TextStyle, Ui, Xf, vec2};
@@ -18,8 +18,9 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
         l.versions_open = false;
     }
     let profile = l.profiles.selected().clone();
+    let versions = jello_core::versions::all();
     let w = 260.0;
-    let h = 10.0 + 29.0 + MINECRAFT_VERSIONS.len() as f32 * 46.0 + 13.0 + 30.0 + 6.0;
+    let h = 10.0 + 29.0 + versions.len() as f32 * 46.0 + 13.0 + 30.0 + 6.0;
     let r = Rect::new(tb.x, tb.bottom() + 8.0, w, h);
     // the panel itself takes presses, so a click on its empty parts is not "away"
     ui.interact(Id::new("ver.panel"), r);
@@ -33,7 +34,7 @@ pub fn overlay(l: &mut Launcher, ui: &mut Ui, tb: Rect) {
         let mut y = r.y + 10.0;
         ui.text(Rect::new(x + 10.0, y + 6.0, iw, 15.0), t!("version.menu.title"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
         y += 29.0;
-        for (i, v) in MINECRAFT_VERSIONS.iter().enumerate() {
+        for (i, v) in versions.iter().enumerate() {
             let row = Rect::new(x, y, iw, 44.0);
             let on = profile.version == *v;
             let id = Id::new("ver.row").with(i);

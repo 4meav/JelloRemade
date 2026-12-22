@@ -114,6 +114,8 @@ fn check_hint(l: &Launcher) -> String {
         Phase::Checking { .. } => t!("settings.updates.check.checking").to_string(),
         Phase::Ready { release, .. } => t!("settings.updates.check.ready", version = short(&release.version)),
         Phase::Downloading { release, .. } => t!("settings.updates.check.downloading", version = short(&release.version)),
+        // the launcher, the client and the Jello data were all looked at (board L1)
+        Phase::UpToDate if l.data.last.is_some_and(|(_, ok)| ok) => return t!("settings.updates.check.all", when = when),
         Phase::UpToDate => t!("settings.updates.check.nothing_new").to_string(),
         Phase::Failed(crate::updater::Fail::Check(_)) => t!("settings.updates.check.failed").to_string(),
         _ => match l.updates.newer() {
@@ -125,9 +127,32 @@ fn check_hint(l: &Launcher) -> String {
     format!("{when} · {what}")
 }
 
+/// "Updated today: ViaFabricPlus and ViaFabric are out for 26.4.1." when the Jello data's add-on list is the one in
+/// use for Minecraft `mc` (board L1): which add-ons it has that the client release's own list doesn't.
+fn addons_changed(l: &Launcher, mc: &str) -> Option<String> {
+    if !l.updates.data_addons_used(mc) {
+        return None;
+    }
+    let (part, list) = l.data.data.addons.get(mc)?;
+    let when = crate::timefmt::updated_label(&part.changed, crate::timefmt::now_ms()).unwrap_or_else(|| t!("data.updated.recently").into());
+    let own: Vec<&str> = l.updates.release_addons_for(mc).map(|a| a.mods.iter().map(|m| m.id.as_str()).collect()).unwrap_or_default();
+    // by name: the add-ons with a switch of their own in Mods (ViaFabric, not the ViaVersion it brings), else all
+    let added: Vec<&crate::updater::Addon> = list.mods.iter().filter(|m| !own.contains(&m.id.as_str())).collect();
+    let switched: Vec<&str> = added.iter().filter(|m| m.switch.as_deref() == Some(m.id.as_str())).map(|m| m.title.as_str()).collect();
+    let new: Vec<&str> = if switched.is_empty() { added.iter().map(|m| m.title.as_str()).collect() } else { switched };
+    let gone = own.iter().filter(|id| !list.mods.iter().any(|m| m.id == **id)).count();
+    Some(match new.as_slice() {
+        [] if gone > 0 => t!("settings.updates.addons.updated_gone", when = when, count = gone, minecraft = mc),
+        [] => t!("settings.updates.addons.updated", when = when),
+        [one] => t!("settings.updates.addons.updated_new", when = when, names = *one, count = 1, minecraft = mc),
+        [rest @ .., last] => t!("settings.updates.addons.updated_new", when = when, names = t!("list.and", first = rest.join(t!("list.sep")), last = *last), count = new.len(), minecraft = mc),
+    })
+}
+
 /// "Sodium, Lithium and 7 more".
 fn addon_names(l: &Launcher) -> Option<String> {
-    let mods = &l.updates.target.as_ref()?.addons.as_ref()?.mods;
+    let mc = &l.updates.target.as_ref()?.manifest.minecraft;
+    let mods = &l.updates.addons_for(mc)?.mods;
     Some(match mods.as_slice() {
         [] => return None,
         [a] => a.title.clone(),
@@ -243,9 +268,10 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
             } else {
                 t!("settings.updates.client.at_play", minecraft = mc.as_str())
             };
-            let addons = match addon_names(l) {
-                Some(n) => t!("settings.updates.addons.sub_named", names = n),
-                None => t!("settings.updates.addons.sub").into(),
+            let addons = match (addons_changed(l, &mc), addon_names(l)) {
+                (Some(c), _) => c,
+                (None, Some(n)) => t!("settings.updates.addons.sub_named", names = n),
+                (None, None) => t!("settings.updates.addons.sub").into(),
             };
             vec![
                 row("auto", t!("settings.updates.auto.title"), t!("settings.updates.auto.sub"), Kind::Toggle(s.updates.auto_update)),
@@ -586,6 +612,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             }
         }
     });
+    if page == UPDATES_TAB {
+        data_card(l, ui, card);
+    }
     for (k, c) in changes {
         if k == "trust" {
             go = Some(Screen::Trust);
@@ -611,6 +640,77 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     go
 }
 
+/// Settings → Updates.
+const UPDATES_TAB: usize = 4;
+
+/// The Jello data card under the Updates panel (board L1): each part and when it last changed, and how the last
+/// check went. It only shows; nothing to set.
+fn data_card(l: &mut Launcher, ui: &mut Ui, above: Rect) {
+    use crate::timefmt;
+    let sz = ui.size();
+    // under the settings card, as tall as the window leaves (its three rows need 112)
+    let y = above.bottom() + 12.0;
+    let r = Rect::new(above.x, y, above.w, (sz.y - 6.0 - y).min(124.0));
+    if r.h < 112.0 {
+        return;
+    }
+    let now = timefmt::now_ms();
+    let installed = l.installed_client();
+    let d = &l.data.data;
+    let day = |iso: &str| timefmt::date_label(iso, now).unwrap_or_else(|| t!("data.card.none").into());
+    let none = || t!("data.card.none").to_string();
+    let mc = l.selected_profile().version.clone();
+    let addons = d.addons.get(&mc).or_else(|| d.addons.values().next()).map_or_else(none, |(p, _)| day(&p.changed));
+    let news = d.news.as_ref().map_or_else(none, |(p, _)| day(&p.changed));
+    let versions = jello_core::versions::all().join(", ");
+    let rules = d.index.as_ref().and_then(|i| i.part("server_rules")).map_or_else(none, |p| t!("data.card.revision", revision = p.revision, date = day(&p.changed)));
+    let lang = jello_core::i18n::active();
+    let languages = if lang == 0 {
+        format!("{} · {}", jello_core::i18n::LANGUAGES[0].native, t!("language.built_in"))
+    } else {
+        let changed = l.data.lang_part(lang).map_or_else(none, |p| day(&p.changed));
+        format!("{} · {changed}", jello_core::i18n::LANGUAGES[lang].native)
+    };
+    let shown = d.notices_for(installed.as_deref(), &l.settings.updates.hidden_notices).len()
+        + installed.as_deref().map_or(0, |v| d.pulled_reason("client", v).is_some() as usize)
+        + d.pulled_reason("launcher", crate::updater::VERSION).is_some() as usize;
+    let notices = if shown == 0 { t!("data.card.notices.none").to_string() } else { t!("data.card.notices", count = shown) };
+    let status = if l.data.checking() {
+        t!("data.card.checking").to_string()
+    } else if l.data.failed() {
+        match d.index.as_ref().and_then(|i| timefmt::date_label(&i.published, now)) {
+            Some(when) => t!("data.card.failed_using", date = when),
+            None => t!("data.card.failed").into(),
+        }
+    } else if d.index.is_some() {
+        t!("data.card.up_to_date").into()
+    } else {
+        String::new()
+    };
+    let cells = [
+        (t!("data.card.addons"), addons, t!("data.card.rules"), rules),
+        (t!("data.card.news"), news, t!("data.card.languages"), languages),
+        (t!("data.card.versions"), versions, t!("data.card.notices.title"), notices),
+    ];
+    let xf = ui.rise(12.0, 0.08, 0.5, Ease::SPRING);
+    ui.with_xf(xf, |ui| {
+        ui.rect(r, &style::glass(24.0));
+        let (x, w) = (r.x + 25.0, r.w - 50.0);
+        let head = TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5);
+        let hw = ui.text(Rect::new(x, r.y + 16.0, w, 15.0), t!("data.card.title"), &head);
+        ui.text(Rect::new(x + hw + 16.0, r.y + 16.0, w - hw - 16.0, 15.0), &status, &TextStyle::new(12.0, Color::white(0.75)).align(Align::Right).ellipsis());
+        let col = (w - 28.0) / 2.0;
+        for (k, (n1, v1, n2, v2)) in cells.iter().enumerate() {
+            let y = r.y + 42.0 + k as f32 * 26.0;
+            for (j, (name, value)) in [(n1, v1), (n2, v2)].into_iter().enumerate() {
+                let cx = x + j as f32 * (col + 28.0);
+                let nw = ui.text(Rect::new(cx, y, col * 0.55, 18.0), name, &TextStyle::new(13.5, Color::WHITE).weight(600).ellipsis());
+                ui.text(Rect::new(cx + nw + 10.0, y, col - nw - 10.0, 18.0), value, &TextStyle::new(12.0, Color::white(0.75)).align(Align::Right).ellipsis());
+            }
+        }
+    });
+}
+
 /// The add-ons Jello works with, and their credits: each with its version, licence and page. They are not part
 /// of Jello; the launcher downloads them from their authors (`compatible-mods.json` of the client release). The
 /// fonts the launcher fetches for its own languages follow them.
@@ -619,7 +719,8 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
     ui.layer();
     dim(ui, 0.4);
     let sz = ui.size();
-    let mods = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| a.mods.clone()).unwrap_or_default();
+    let mc = l.updates.target.as_ref().map(|r| r.manifest.minecraft.clone()).unwrap_or_default();
+    let mods = l.updates.addons_for(&mc).map(|a| a.mods.clone()).unwrap_or_default();
     // (name, licence, page and what the row shows for it)
     let mut rows: Vec<(String, String, Option<(String, String)>)> = mods
         .iter()

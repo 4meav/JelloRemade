@@ -48,7 +48,7 @@ struct Form {
 
 impl Form {
     fn blank(colour: usize) -> Form {
-        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), graphics: None, version: jello_core::DEFAULT_VERSION.to_string() }
+        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), graphics: None, version: jello_core::versions::newest() }
     }
 
     fn from_profile(p: &Profile) -> Form {
@@ -530,14 +530,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 /// and labels of the toolbar's menu at the pill's size. Returns the version picked; a click elsewhere or Escape closes
 /// it.
 fn version_menu(ui: &mut Ui, check: &jello_ui::Icon, pill: Rect, current: &str, open: &mut bool) -> Option<String> {
-    use jello_core::profile::MINECRAFT_VERSIONS;
+    // the built-in versions and those a client release was found for since
+    let versions = jello_core::versions::all();
     ui.layer();
     let sz = ui.size();
     if ui.interact(Id::new("pf-ver.away"), Rect::new(0.0, 32.0, sz.x, sz.y - 32.0)).clicked || ui.input.keys.contains(&Key::Escape) {
         *open = false;
     }
     let w = 160.0f32.max(pill.w);
-    let h = 8.0 + MINECRAFT_VERSIONS.len() as f32 * 48.0 - 4.0 + 8.0;
+    let h = 8.0 + versions.len() as f32 * 48.0 - 4.0 + 8.0;
     let below = pill.bottom() + 6.0;
     let y = if below + h > sz.y - 12.0 { pill.y - 6.0 - h } else { below };
     let r = Rect::new(pill.right() - w, y, w, h);
@@ -547,9 +548,9 @@ fn version_menu(ui: &mut Ui, check: &jello_ui::Icon, pill: Rect, current: &str, 
     let mut pick = None;
     ui.with_xf(xf, |ui| {
         ui.rect(r, &style::glass(18.0).shadow(16.0, 48.0, Color::rgba(0, 10, 25, 0.45)));
-        for (i, v) in MINECRAFT_VERSIONS.iter().enumerate() {
+        for (i, v) in versions.iter().enumerate() {
             let row = Rect::new(r.x + 8.0, r.y + 8.0 + i as f32 * 48.0, w - 16.0, 44.0);
-            let on = current == *v;
+            let on = current == v;
             let id = Id::new("pf-ver.row").with(i);
             let resp = ui.interact(id, row);
             let hv = ui.hover_t(id, resp.hovered && !on);

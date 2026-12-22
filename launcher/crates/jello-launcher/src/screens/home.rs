@@ -6,6 +6,7 @@ use crate::network::{Cmd, NetState};
 use crate::screens::friends::{self, dimension_dot, dimension_name, jello_tag};
 use crate::screens::paper;
 use crate::shell::{self, Wall};
+use crate::jellodata;
 use crate::updater::{self, ClientPhase};
 use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
@@ -139,6 +140,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         go = Some(Screen::Mods);
     }
 
+    // a notice or a pulled version (board L3), at the top of the content area
+    go = notice_banner(l, ui).or(go);
+
     if network {
         go = network_cards(l, ui).or(go);
         if l.play_menu_open {
@@ -148,6 +152,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         return go;
     }
 
+    // the What's new card's words: the Jello data's news (board L3), else the built-in card
+    let news = l.data.data.news.as_ref().map(|(_, n)| (jellodata::pick(&n.headline).to_string(), jellodata::pick(&n.text).to_string(), n.link().map(String::from)));
+    let mut open_news: Option<String> = None;
     // cards
     let gx = 262.0;
     let gw = sz.x - gx - 20.0;
@@ -166,9 +173,30 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 match i {
                     0 => {
                         ui.text(Rect::new(x, y, w, 16.0), t!("home.card.news.title"), &head);
-                        ui.text(Rect::new(x, y + 23.0, w, 23.0), t!("home.card.news.headline"), &TextStyle::new(17.0, WHITE).weight(500).ellipsis());
-                        ui.text(Rect::new(x, y + 53.0, w, 36.0), t!("home.card.news.text"), &TextStyle::new(13.0, Color::white(0.82)).line(18.0).lines(2).top());
-                        ui.text(Rect::new(x, r.bottom() - 17.0 - 17.0, w, 17.0), t!("home.card.news.more"), &TextStyle::new(13.0, WHITE).weight(500));
+                        let (headline, text) = match &news {
+                            Some((h, t, _)) => (h.as_str(), t.as_str()),
+                            None => (t!("home.card.news.headline"), t!("home.card.news.text")),
+                        };
+                        ui.text(Rect::new(x, y + 23.0, w, 23.0), headline, &TextStyle::new(17.0, WHITE).weight(500).ellipsis());
+                        ui.text(Rect::new(x, y + 53.0, w, 36.0), text, &TextStyle::new(13.0, Color::white(0.82)).line(18.0).lines(2).top());
+                        let more = Rect::new(x, r.bottom() - 17.0 - 17.0, w, 17.0);
+                        match &news {
+                            // news: Read more opens its page (one of the project's own)
+                            Some((_, _, Some(link))) => {
+                                let mw = ui.measure(t!("home.card.news.more"), &TextStyle::new(13.0, WHITE).weight(500)) + 4.0;
+                                let hit = Rect::new(more.x, more.y - 4.0, mw, more.h + 8.0);
+                                let resp = ui.interact(Id::new("news.more"), hit);
+                                let a = if resp.hovered { 1.0 } else { 0.9 };
+                                ui.text(more, t!("home.card.news.more"), &TextStyle::new(13.0, Color::white(a)).weight(500));
+                                if resp.clicked {
+                                    open_news = Some(link.clone());
+                                }
+                            }
+                            Some((_, _, None)) => {}
+                            None => {
+                                ui.text(more, t!("home.card.news.more"), &TextStyle::new(13.0, WHITE).weight(500));
+                            }
+                        }
                     }
                     1 => {
                         ui.text(Rect::new(x, y, w, 16.0), t!("home.card.recent.title"), &head);
@@ -196,12 +224,120 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             });
         }
     });
+    if let Some(link) = open_news
+        && !l.snapshot
+    {
+        crate::backend::open_url(&link);
+    }
 
     if l.play_menu_open {
         go = play_menu(l, ui, btn).or(go);
     }
     shell::window_chrome(ui, tb);
     go
+}
+
+/// A banner at the top of Home (board L3).
+struct Banner {
+    /// Hidden for good with × (kept in settings).
+    id: String,
+    warning: bool,
+    title: String,
+    text: String,
+    /// Details: a page of the project's, or the Updates screen.
+    link: Option<String>,
+    updates: bool,
+}
+
+/// The banners that apply now, warnings first: the selected profile's client was pulled, this launcher was pulled,
+/// then the Jello data's notices for this system and these versions.
+fn banners(l: &mut Launcher) -> Vec<Banner> {
+    let hidden = l.settings.updates.hidden_notices.clone();
+    let installed = l.installed_client();
+    let mut out = Vec::new();
+    if let Some(v) = &installed
+        && let Some(p) = l.data.data.pulled_reason("client", v)
+    {
+        let back = match l.updates.client_waiting(Some(v)) {
+            Some(t) => t!("home.pulled.client.back", version = updater::short(&t.version)),
+            None => t!("home.pulled.client.look").into(),
+        };
+        let reason = jellodata::pick(&p.reason);
+        let text = if reason.is_empty() { back } else { format!("{reason} {back}") };
+        out.push(Banner { id: format!("pulled:client:{v}"), warning: true, title: t!("home.pulled.client.title", version = updater::short(v)), text, link: None, updates: true });
+    }
+    if let Some(p) = l.data.data.pulled_reason("launcher", updater::VERSION) {
+        let reason = jellodata::pick(&p.reason);
+        let back = t!("home.pulled.launcher.back");
+        let text = if reason.is_empty() { back.to_string() } else { format!("{reason} {back}") };
+        out.push(Banner { id: format!("pulled:launcher:{}", updater::VERSION), warning: true, title: t!("home.pulled.launcher.title", version = updater::short(updater::VERSION)), text, link: None, updates: true });
+    }
+    let mut notices: Vec<&jellodata::Notice> = l.data.data.notices_for(installed.as_deref(), &hidden);
+    notices.sort_by_key(|n| !n.warning());
+    out.extend(notices.into_iter().map(|n| Banner {
+        id: n.id.clone(),
+        warning: n.warning(),
+        title: jellodata::pick(&n.title).to_string(),
+        text: jellodata::pick(&n.text).to_string(),
+        link: n.link().map(String::from),
+        updates: false,
+    }));
+    out.retain(|b| !hidden.contains(&b.id));
+    out
+}
+
+/// The first banner that applies: orange for a warning, blue for news, with Details when there is more to read and
+/// × to hide it for good.
+fn notice_banner(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
+    let b = banners(l).into_iter().next()?;
+    let sz = ui.size();
+    let w = (sz.x - 262.0 - 160.0).clamp(460.0, 900.0);
+    let r = Rect::new(262.0, 84.0, w, 58.0);
+    let details = (b.link.is_some() || b.updates).then(|| t!("home.notice.details"));
+    let bw = details.map_or(0.0, |d| widgets::button_width(ui, d, 18.0));
+    let text_w = r.w - 48.0 - 16.0 - if details.is_some() { bw + 12.0 } else { 0.0 } - 36.0;
+    let (mut open, mut close) = (false, false);
+    let xf = ui.rise(14.0, 0.0, 0.5, Ease::SPRING);
+    ui.with_xf(xf, |ui| {
+        let mut st = style::glass(16.0);
+        let tint = if b.warning { Color::rgba(214, 120, 18, 0.62) } else { Color::rgba(46, 132, 230, 0.50) };
+        st.fill = [tint; 3];
+        ui.rect(r, &st);
+        let icon = if b.warning { &l.icons.warn } else { &l.icons.alert };
+        ui.icon(icon, Rect::new(r.x + 16.0, r.y, 20.0, r.h), 18.0, WHITE);
+        ui.text(Rect::new(r.x + 48.0, r.y + 11.0, text_w, 18.0), &b.title, &TextStyle::new(13.5, WHITE).weight(600).ellipsis());
+        ui.text(Rect::new(r.x + 48.0, r.y + 31.0, text_w, 16.0), &b.text, &TextStyle::new(12.0, Color::white(0.9)).ellipsis());
+        let cr = Rect::new(r.right() - 14.0 - 24.0, r.y + (r.h - 24.0) * 0.5, 24.0, 24.0);
+        let cresp = ui.interact(Id::new("notice.banner.x"), cr);
+        let hv = ui.hover_t(Id::new("notice.banner.x"), cresp.hovered);
+        if hv > 0.001 {
+            ui.rect(cr, &BoxStyle::solid(Color::white(0.16 * hv)).radius(12.0));
+        }
+        ui.icon(&l.icons.close, cr, 11.0, Color::white(0.9));
+        close = cresp.clicked;
+        if let Some(d) = details {
+            let br = Rect::new(cr.x - 12.0 - bw, r.y + (r.h - 32.0) * 0.5, bw, 32.0);
+            open = widgets::button(ui, Id::new("notice.banner.details"), br, d, ButtonKind::Soft).clicked;
+        }
+    });
+    if close {
+        l.settings.updates.hidden_notices.push(b.id);
+        if !l.snapshot {
+            l.save_settings();
+        }
+        return None;
+    }
+    if open {
+        match &b.link {
+            Some(link) if !l.snapshot => crate::backend::open_url(link),
+            Some(_) => {}
+            None => {
+                crate::screens::updates::enter(l);
+                return Some(Screen::Updates);
+            }
+        }
+    }
+    None
 }
 
 /// The Play button with a chevron on its right end. Returns (Play clicked, chevron clicked).
