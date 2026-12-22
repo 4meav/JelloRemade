@@ -30,6 +30,7 @@ public final class JelloAiStartup {
         AiSettings settings = AiSettingsFile.load(folder.resolve("ai").resolve("settings.json"));
         JelloAiEngine created = new JelloAiEngine(settings);
         created.setHome(JelloAiEngine::homeIn);
+        created.setFolder(folder.resolve("ai"));
         engine = created;
         JelloAi.installBuiltIn(created);
         EventBus.register(new Ticker(created));
@@ -64,6 +65,12 @@ public final class JelloAiStartup {
         @EventTarget
         public void onUpdate(EventUpdate event) {
             this.engine.tick();
+        }
+
+        /** A goal's log off, outside the tick. */
+        @EventTarget
+        public void onFrame(com.mentalfrostbyte.jello.event.impl.player.EventRunLoop event) {
+            this.engine.frame();
         }
     }
 }

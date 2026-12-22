@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiGoalWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiHooks;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
@@ -80,8 +81,15 @@ public final class AiHubScreen extends AiScreen {
         AiKit.divV(ui, cx + COL_B, cy + 28.0F, CH - 56.0F);
 
         this.columnA(ui, ai, st, cx, cy);
-        this.columnB(ui, ai, cx + COL_A, cy);
-        this.columnC(ui, ai, st, cx + COL_B, cy);
+        AiStatus.GoalRun goal = st.goal();
+        if (goal != null) {
+            // Board G2: a goal's steps and the night's log, also once it is done (to read in the morning).
+            AiGoalHub.steps(ui, goal, cx + COL_A, cy, COL_B - COL_A, CH);
+            AiGoalHub.log(ui, goal, cx + COL_B, cy, CW - COL_B, CH);
+        } else {
+            this.columnB(ui, ai, cx + COL_A, cy);
+            this.columnC(ui, ai, st, cx + COL_B, cy);
+        }
 
         AiHooks.HubBox box = AiHooks.hubBox();
         String[] boxKey = box != null ? box.footerKey() : null;
@@ -121,7 +129,9 @@ public final class AiHubScreen extends AiScreen {
             case SAFETY_STOP -> this.safetyStop(ui, ai, st, x, y);
             case STUCK -> this.stuck(ui, ai, st, x, y);
             default -> {
-                if (AiWords.isMining(st.job())) {
+                if (st.job() instanceof JobSpec.Goal g && st.goal() != null) {
+                    this.goal(ui, ai, st, g, st.goal(), x, y);
+                } else if (AiWords.isMining(st.job())) {
                     this.mining(ui, ai, st, x, y);
                 } else if (st.job() instanceof JobSpec.Farm farm) {
                     this.farming(ui, ai, st, farm, x, y);
@@ -377,6 +387,63 @@ public final class AiHubScreen extends AiScreen {
         if (this.runButtons(ui, ai, st, x, y, canStash ? AiWords.t("ai.hub.stash_now", "Stash now") : null)) {
             ai.stashNow();
         }
+    }
+
+    /** A running goal (board G2): how many it has, what it does when done, and what it carries for the night. */
+    private void goal(Ui6Context ui, JelloAi ai, AiStatus st, JobSpec.Goal g, AiStatus.GoalRun run, float x, float y) {
+        this.chips(ui, st, x, y, AiWords.step(st.stepKind(), st.step(), st.steps()));
+        String now = run.current() >= 0 && run.current() < run.steps().size() ? run.steps().get(run.current()).label() : "";
+        String running = st.startedAtMs() > 0 ? AiWords.t("ai.hub.running", "running {0}", AiWords.clock(System.currentTimeMillis() - st.startedAtMs())) : null;
+        this.titleLines(ui, AiWords.jobTitle(g), running != null ? (now.isEmpty() ? running : now + " · " + running) : now, x, y);
+
+        float rowTop = y + 156.0F;
+        AiKit.item(ui, run.item(), x + 34.0F, rowTop, 46.0F);
+        float tx = x + 94.0F;
+        float tw = 358.0F;
+        ui.textMiddle(AiLook.ui(), AiKit.itemName(run.item()), tx, rowTop + 15.0F, 17.0F, AiLook.ink());
+        String of = " " + AiWords.t("ai.hub.of", "of {0}", AiWords.num(run.wanted()));
+        float ofW = ui.textMiddle(AiLook.light(), of, tx + tw, rowTop + 16.0F, 15.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
+        ui.textMiddle(AiLook.medium(), AiWords.num(run.have()), tx + tw - ofW, rowTop + 15.0F, 20.0F, AiLook.ink(), Ui6Canvas.Align.RIGHT);
+        AiKit.bar(ui, tx, rowTop + 34.0F, tw, run.have() / (float) Math.max(1, run.wanted()));
+
+        String then = switch (run.whenDone()) {
+            case LOG_OFF -> g.chest() != null ? AiWords.t("ai.goal.then.chestLogOff", "When it has them all it puts them in “{0}” and logs off.", g.chest().name())
+                    : AiWords.t("ai.goal.then.logOffAll", "When it has them all it logs off.");
+            case GO_HOME -> g.chest() != null ? AiWords.t("ai.goal.then.chestHome", "When it has them all it puts them in “{0}” and goes home.", g.chest().name())
+                    : AiWords.t("ai.goal.then.homeAll", "When it has them all it goes home.");
+            case STAY -> g.chest() != null ? AiWords.t("ai.goal.then.chestStay", "When it has them all it puts them in “{0}”.", g.chest().name())
+                    : AiWords.t("ai.goal.then.stayAll", "When it has them all it stops where it is.");
+        };
+        if (run.leavingInMs() >= 0) {
+            then = AiWords.t("ai.goal.leaving", "Logging off in {0} s. Pause to stay on.", (run.leavingInMs() + 999) / 1000);
+        } else if (run.deaths() > 0) {
+            then = (run.deaths() == 1 ? AiWords.t("ai.goal.died1", "Died once, went back for its things.")
+                    : AiWords.t("ai.goal.diedN", "Died {0} times, went back for its things each time.", run.deaths())) + " " + then;
+        }
+        AiKit.para(ui, then, x + 34.0F, y + 226.0F, 418.0F, 15.0F, 22.0F, run.leavingInMs() >= 0 ? AiLook.danger() : AiLook.muted(),
+                Ui6Canvas.Align.LEFT, 3);
+
+        AiKit.divH(ui, x + 34.0F, y + 300.0F, 418.0F);
+        AiStatus.Supplies sup = st.supplies();
+        float ry = y + 326.0F;
+        if (sup != null && sup.tool() != null) {
+            ry = this.goalRow(ui, x, ry, AiWords.t("ai.goal.pickaxe", "Pickaxe"), AiKit.itemName(sup.tool())
+                    + (sup.toolMaxUses() > 0 ? " · " + AiWords.t("ai.hub.of_n", "{0} of {1}", AiWords.num(sup.toolUsesLeft()), AiWords.num(sup.toolMaxUses())) : ""));
+        }
+        if (sup != null) {
+            ry = this.goalRow(ui, x, ry, AiWords.t("ai.hub.food", "Food"), sup.food() != null
+                    ? sup.foodCount() + " " + AiWords.lowerName(AiKit.itemName(sup.food())) : AiWords.t("ai.goal.noFood", "None yet"));
+            ry = this.goalRow(ui, x, ry, AiWords.t("ai.hub.torches", "Torches"), AiWords.num(sup.torches()));
+        }
+        this.goalRow(ui, x, ry, AiWords.t("ai.goal.whenDone", "When done"), AiGoalWords.whenDoneValue(run.whenDone()));
+        this.runButtons(ui, ai, st, x, y, null);
+    }
+
+    private float goalRow(Ui6Context ui, float x, float y, String label, String value) {
+        ui.textMiddle(AiLook.ui(), label, x + 34.0F, y, 15.0F, AiLook.muted());
+        AiKit.text(ui, AiLook.ui(), ui.canvas().fit(AiLook.ui(), value, 15.0F, 260.0F), x + 452.0F, y - 9.0F, 15.0F, AiLook.ink(),
+                Ui6Canvas.Align.RIGHT);
+        return y + 30.0F;
     }
 
     /** A running farm: how much of the round is in, what it cut so far, and the seeds and room it has left. */

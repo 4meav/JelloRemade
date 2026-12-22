@@ -169,6 +169,22 @@ abstract class Job {
         return null;
     }
 
+    /** What the toast and status say when {@link #autoAnswer} answered. */
+    String autoAnswerWhy() {
+        return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.farm.autoSkipped",
+                "Stuck for 30 s, so it skips the crops it can't reach until the next round");
+    }
+
+    /** Nobody watches (a goal, CR-B5-AI-GOAL): safety stops answer themselves too. */
+    boolean unattended() {
+        return false;
+    }
+
+    /** A goal's steps and night log for the status; null for every other job. */
+    AiStatus.@Nullable GoalRun goalRun() {
+        return null;
+    }
+
     /** Offered on a no-seeds stop before STOP, suggested first. */
     List<AiChoice> seedChoices() {
         return List.of(AiChoice.LEAVE_BARE);

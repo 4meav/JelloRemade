@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell;
 
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import org.jspecify.annotations.Nullable;
 
@@ -24,7 +25,7 @@ public final class TellPlan {
     TellPlan(String text, List<TellCard> cards, TellParser.StartMode mode, @Nullable String notUnderstood, int leftOut,
              TellProvider provider, String model, ModelReply.Usage usage, TellModels.Cost cost) {
         this.text = text;
-        this.cards = List.copyOf(cards);
+        this.cards = new java.util.ArrayList<>(cards);
         this.mode = mode;
         this.notUnderstood = notUnderstood;
         this.leftOut = leftOut;
@@ -41,7 +42,15 @@ public final class TellPlan {
     }
 
     public List<TellCard> cards() {
-        return this.cards;
+        return java.util.Collections.unmodifiableList(this.cards);
+    }
+
+    /** A card's job changed on the card before it ran (a goal's "While you're away" choices, board G1). */
+    public void changeSpec(int index, JobSpec spec, String title) {
+        TellCard card = this.cards.get(index);
+        if (!this.done(index)) {
+            this.cards.set(index, new TellCard(card.tool(), title, spec, card.refusal(), card.notes(), card.permission(), card.estimate()));
+        }
     }
 
     public TellParser.StartMode mode() {

@@ -33,6 +33,8 @@ import java.util.Map;
  *                     primary button, the toast's first key); empty unless SAFETY_STOP or STUCK
  * @param farming      farm counts while a Farm job runs, and its last counts in {@link Phase#DONE}; else null
  *                     (CR-B5-AI-FARM)
+ * @param goal         the steps and the night's log while a Goal runs, and its last state in {@link Phase#DONE}; else
+ *                     null (CR-B5-AI-GOAL)
  */
 public record AiStatus(
         Phase phase,
@@ -55,10 +57,20 @@ public record AiStatus(
         @Nullable JobRecord finished,
         boolean againstRules,
         List<AiChoice> choices,
-        @Nullable Farming farming
+        @Nullable Farming farming,
+        @Nullable GoalRun goal
 ) {
     public static final AiStatus IDLE = new AiStatus(Phase.IDLE, 0, null, "", StepKind.NONE, 0, 0, -1, -1, 0, 0, 0,
-            null, null, null, null, null, null, false, List.of(), null);
+            null, null, null, null, null, null, false, List.of(), null, null);
+
+    /** The form from before goals: no goal steps. */
+    public AiStatus(Phase phase, long jobId, @Nullable JobSpec job, String engine, StepKind stepKind, int step, int steps,
+                    double etaTicks, double distanceLeft, int toBreak, int toPlace, long startedAtMs, @Nullable String message,
+                    @Nullable Mining mining, @Nullable Supplies supplies, @Nullable SafetyStop safetyStop, @Nullable Stuck stuck,
+                    @Nullable JobRecord finished, boolean againstRules, List<AiChoice> choices, @Nullable Farming farming) {
+        this(phase, jobId, job, engine, stepKind, step, steps, etaTicks, distanceLeft, toBreak, toPlace, startedAtMs, message,
+                mining, supplies, safetyStop, stuck, finished, againstRules, choices, farming, null);
+    }
 
     /** The form from before farming: no farm counts. */
     public AiStatus(Phase phase, long jobId, @Nullable JobSpec job, String engine, StepKind stepKind, int step, int steps,
@@ -66,7 +78,7 @@ public record AiStatus(
                     @Nullable Mining mining, @Nullable Supplies supplies, @Nullable SafetyStop safetyStop, @Nullable Stuck stuck,
                     @Nullable JobRecord finished, boolean againstRules, List<AiChoice> choices) {
         this(phase, jobId, job, engine, stepKind, step, steps, etaTicks, distanceLeft, toBreak, toPlace, startedAtMs, message,
-                mining, supplies, safetyStop, stuck, finished, againstRules, choices, null);
+                mining, supplies, safetyStop, stuck, finished, againstRules, choices, null, null);
     }
 
     public enum Phase {
@@ -88,7 +100,54 @@ public record AiStatus(
     }
 
     public enum StepKind {
-        NONE, SEGMENT, BRANCH, LAYER, TRIP
+        NONE, SEGMENT, BRANCH, LAYER, TRIP,
+        /** A goal's own steps (CR-B5-AI-GOAL). */
+        GOAL
+    }
+
+    /**
+     * A goal while it runs (board G2): the steps it worked out, how far it is, and what happened in the night.
+     *
+     * @param item        item id the goal is for
+     * @param have        how many it has so far: in the bag, plus what it put in the chest
+     * @param wanted      the goal's count
+     * @param steps       every step, done ones first; worked out again from the bag after each one
+     * @param current     index into {@code steps} of the one it is on, -1 when none (done)
+     * @param log         the night so far, oldest first (at most {@link #LOG_MAX} lines)
+     * @param whenDone    what it does at the end
+     * @param stopByMs    wall clock it stops at, 0 for none
+     * @param leavingInMs the log off is counting down: milliseconds left; -1 when it isn't
+     * @param deaths      times it died and went back for its things
+     */
+    public record GoalRun(String item, int have, int wanted, List<GoalStep> steps, int current, List<GoalLog> log,
+                          JobSpec.Away.WhenDone whenDone, long stopByMs, long leavingInMs, int deaths) {
+        public static final int LOG_MAX = 200;
+
+        public GoalRun {
+            steps = List.copyOf(steps);
+            log = List.copyOf(log);
+        }
+    }
+
+    /** One step of a goal; {@code detail} is what it is doing in it now ("Smelting 3 iron"), or null. */
+    public record GoalStep(String label, State state, @Nullable String detail, String icon) {
+        public enum State {
+            DONE, NOW, NEXT
+        }
+    }
+
+    /** One line of a goal's night log. */
+    public record GoalLog(long atMs, Kind kind, String text) {
+        public enum Kind {
+            /** A step began or ended. */
+            STEP,
+            /** Something went wrong and it dealt with it. */
+            PROBLEM,
+            /** It died. */
+            DEATH,
+            /** A trip to the chest, cooking, eating: things it did on the way. */
+            NOTE
+        }
     }
 
     public boolean active() {

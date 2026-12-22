@@ -146,6 +146,16 @@ final class TellSheet implements AiScreen.AiDialog {
         }
 
         AiKit.card(ui, sx, sy, sw, sh);
+        int goal = TellGoalCard.goalIndex(plan, this.removed);
+        if (goal >= 0) {
+            // Board G1: one goal gets the whole sheet, its steps and what happens while the player is away.
+            StartResult result = TellGoalCard.draw(ui, this, plan, goal, sx, sy, sw, sh);
+            if (result != null) {
+                this.after(host, plan, result, () -> TellJello.get().run(plan, goal), false);
+            }
+            return;
+        }
+
         Ui6Canvas c = ui.canvas();
         float inner = sw - PAD * 2.0F;
         AiKit.sect(ui, TellLines.header(plan), sx + PAD, sy + 34.0F);

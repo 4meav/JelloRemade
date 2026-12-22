@@ -179,6 +179,7 @@ public final class AiWords {
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> jobName(f);
+            case JobSpec.Goal g -> t("ai.job.goal", "{0} overnight", g.label());
         };
     }
 
@@ -218,6 +219,7 @@ public final class AiWords {
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
+            case JobSpec.Goal g -> t("ai.name.goal", "Get {0}", g.label());
         };
     }
 
@@ -237,6 +239,7 @@ public final class AiWords {
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
             case JobSpec.Farm f -> AiFarmWords.where(f) + " · " + AiFarmWords.how(f);
+            case JobSpec.Goal g -> AiGoalWords.how(g);
         };
     }
 
@@ -299,6 +302,7 @@ public final class AiWords {
             case JobSpec.Stash s -> "minecraft:chest";
             case JobSpec.Fly f -> "minecraft:elytra";
             case JobSpec.Farm f -> "minecraft:wheat";
+            case JobSpec.Goal g -> g.item();
         };
     }
 
@@ -317,6 +321,7 @@ public final class AiWords {
             case BRANCH -> t("ai.step.branch", "Branch {0}", step) + of;
             case LAYER -> t("ai.step.layer", "Layer {0}", step) + of;
             case TRIP -> t("ai.step.trip", "Trip {0}", step) + of;
+            case GOAL -> t("ai.step.goal", "Step {0}", step) + of;
             case NONE -> "";
         };
     }
@@ -326,7 +331,8 @@ public final class AiWords {
         return switch (status.phase()) {
             case IDLE -> t("ai.phase.idle", "Idle");
             case PLANNING -> AiFarmWords.waiting(status) ? AiFarmWords.stage(AiStatus.Farming.Stage.WAITING) : t("ai.phase.planning", "Planning");
-            case RUNNING -> isMining(status.job()) ? t("ai.phase.mining", "Mining")
+            case RUNNING -> status.job() instanceof JobSpec.Goal ? t("ai.phase.goal", "Goal")
+                    : isMining(status.job()) ? t("ai.phase.mining", "Mining")
                     : status.farming() != null ? AiFarmWords.stage(AiFarmWords.stage(status))
                     : status.job() instanceof JobSpec.Follow ? t("ai.phase.following", "Following")
                     : status.job() instanceof JobSpec.Explore ? t("ai.phase.exploring", "Exploring")
@@ -517,6 +523,7 @@ public final class AiWords {
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
                 case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
+                case JobSpec.Goal g -> t("ai.done.goal", "Got {0}", g.label());
             };
         }
 

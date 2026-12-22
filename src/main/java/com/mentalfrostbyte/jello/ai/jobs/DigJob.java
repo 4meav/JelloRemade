@@ -117,6 +117,40 @@ final class DigJob extends Job {
         this.target = "";
     }
 
+    private int sinceToolCheck;
+
+    /**
+     * The name of a target block no tool in the bag can mine for its drop (diamond ore with a stone pickaxe), when that is
+     * true of every target; null when one of them can be mined. Mining those would only break them.
+     */
+    private @Nullable String cantHarvest(Inventory inventory) {
+        if (this.mine == null || this.blocks.isEmpty()) {
+            return null;
+        }
+        boolean hotbarOnly = this.ai.legit() || this.rules.hotbarOnly();
+        String first = null;
+        for (String id : this.blocks) {
+            net.minecraft.world.level.block.Block block = KnownBlocks.block(id);
+            if (block == null) {
+                continue;
+            }
+            net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+            if (!state.requiresCorrectToolForDrops()) {
+                return null;
+            }
+            for (int i = 0; i < com.mentalfrostbyte.jello.ai.exec.ToolPicker.slots(hotbarOnly); i++) {
+                net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
+                if (!stack.isEmpty() && stack.isCorrectToolForDrops(state)) {
+                    return null;
+                }
+            }
+            if (first == null) {
+                first = block.getName().getString();
+            }
+        }
+        return first;
+    }
+
     private boolean targetMode() {
         return this.mine != null && (this.mine.pattern() == JobSpec.Pattern.NEAREST_KNOWN
                 || this.mine.pattern() == JobSpec.Pattern.SEEN);
@@ -158,6 +192,12 @@ final class DigJob extends Job {
             this.tally = new Bag.Tally(inventory, this.counted, this.rules.junk());
         }
         this.noteBroken();
+        if (this.step == Step.START || this.sinceBagCheck == 0 && ++this.sinceToolCheck % 10 == 0) {
+            String cant = this.cantHarvest(inventory);
+            if (cant != null) {
+                return Tick.failed(JelloText.t("ai.mine.needsPickaxe", "Its tools can't mine {0}: it needs a better pickaxe", cant));
+            }
+        }
         if (++this.sinceBagCheck >= 10) {
             this.sinceBagCheck = 0;
             this.tally.update(inventory);

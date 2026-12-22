@@ -20,7 +20,7 @@ class TellPromptTest {
             "multipleOf", "minLength", "maxLength", "pattern", "format", "maxItems", "anyOf", "oneOf", "allOf", "$ref");
 
     @Test
-    void nineStrictToolsInPlanOrder() {
+    void tenStrictToolsInPlanOrder() {
         JsonArray tools = TellPrompt.tools();
         List<String> names = new ArrayList<>();
         for (JsonElement tool : tools) {
@@ -29,19 +29,19 @@ class TellPromptTest {
             assertTrue(object.get("strict").getAsBoolean(), object.get("name").getAsString());
             assertFalse(object.get("description").getAsString().isBlank());
         }
-        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "stash",
+        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "stash", "goal",
                 "queue_options", "cannot_do"), names);
         assertTrue(tools.size() <= 20, "at most 20 strict tools");
     }
 
     @Test
-    void seventeenOptionalParametersAndNoUnions() {
+    void twentyOptionalParametersAndNoUnions() {
         int optional = 0;
         for (JsonElement tool : TellPrompt.tools()) {
             JsonObject schema = tool.getAsJsonObject().getAsJsonObject("input_schema");
             optional += optionalCount(schema);
         }
-        assertEquals(17, optional);
+        assertEquals(20, optional);
         assertTrue(optional <= 24, "at most 24 optional parameters");
     }
 
@@ -67,7 +67,7 @@ class TellPromptTest {
     void toolsAreACopy() {
         JsonArray first = TellPrompt.tools();
         first.remove(0);
-        assertEquals(9, TellPrompt.tools().size());
+        assertEquals(10, TellPrompt.tools().size());
     }
 
     private static int optionalCount(JsonObject schema) {

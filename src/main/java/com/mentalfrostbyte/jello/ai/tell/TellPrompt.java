@@ -16,6 +16,7 @@ public final class TellPrompt {
     public static final String MINE = "mine";
     public static final String CLEAR_AREA = "clear_area";
     public static final String STASH = "stash";
+    public static final String GOAL = "goal";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
 
@@ -31,6 +32,9 @@ public final class TellPrompt {
             - If the request names nothing these tools can do, or is too unclear to guess, call cannot_do once and \
             nothing else.
             - Make only the jobs the player asked for. Don't add steps of your own.
+            - When the player wants a result that takes steps they didn't list ("get 128 diamonds", "mine 64 iron, \
+            put it in the chest and log off when done"), call goal once instead: Jello works out the steps itself from \
+            what the player carries (wood, tools, food, then the item). Use goal only for an amount of one item.
             - Leave out every setting the player didn't mention; Jello fills in the player's own defaults.
             - Don't refuse a job because of server rules, Jello Legit, tools, safety or distance. Jello checks those \
             itself and tells the player.
@@ -139,6 +143,20 @@ public final class TellPrompt {
         tools.add(tool(STASH, "Walk to a place and put the inventory into its chest.",
                 props("place", string("Name of the saved place with the chest, exactly as the game block lists it.")),
                 "place"));
+
+        tools.add(tool(GOAL, "Get an amount of one item from whatever the player carries: Jello plans the steps (wood, "
+                        + "a pickaxe, coal, food, iron) and runs them without asking, then puts the items in a chest and "
+                        + "logs off if the player asks. For requests that need steps the player didn't list.",
+                props(
+                        "item", string("diamond, emerald, redstone, lapis, coal, iron (ingots), raw_iron, gold (ingots), "
+                                + "raw_gold, copper (ingots), raw_copper, cobblestone or wood."),
+                        "count", integer("How many the player wants."),
+                        "chest", string("Name of the saved place whose chest gets them at the end, exactly as the game "
+                                + "block lists it. Leave out to keep them in the inventory."),
+                        "when_done", choice("What to do at the end: log_off, go_home or stay. Leave out when the player "
+                                + "didn't say.", "log_off", "go_home", "stay"),
+                        "stop_by", string("A time of day to stop at, 24-hour HH:MM, only when the player gave one.")),
+                "item", "count"));
 
         tools.add(tool(QUEUE_OPTIONS, "When the jobs start. Call it first, and only when the player says to wait for the "
                         + "job running now.",

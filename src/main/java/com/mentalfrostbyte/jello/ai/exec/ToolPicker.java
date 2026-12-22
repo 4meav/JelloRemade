@@ -78,7 +78,7 @@ public final class ToolPicker {
     }
 
     /** 0 wood or gold, 1 stone, 2 iron, 3 diamond and up; -1 when it is no pickaxe. */
-    static int pickaxeTier(ItemStack stack) {
+    public static int pickaxeTier(ItemStack stack) {
         if (stack.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState())) {
             return 3;
         }

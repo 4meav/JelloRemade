@@ -188,6 +188,7 @@ public final class TellParser {
                 case TellPrompt.MINE -> this.mine(input);
                 case TellPrompt.CLEAR_AREA -> this.clearArea(input);
                 case TellPrompt.STASH -> this.stash(input);
+                case TellPrompt.GOAL -> this.goal(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
                         JelloText.t("ai.tell.refuse.unknownTool", "Jello AI has no job like that"));
             };
@@ -493,6 +494,101 @@ public final class TellParser {
         }
         return ready(TellPrompt.STASH, JelloText.t("ai.tell.title.stash", "Stash at {0}", place.name()),
                 new JobSpec.Stash(new JobSpec.Place(place.name(), place.pos(), place.dimension()), place.name()), List.of());
+    }
+
+    // ---- Goal (CR-B5-AI-GOAL) ----------------------------------------------------------------------------------
+
+    /** The goal tool's item words to item ids: "iron" is ingots, "raw_iron" what the ore drops. */
+    static @Nullable String goalItem(@Nullable String asked) {
+        if (asked == null) {
+            return null;
+        }
+        String a = asked.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "").replace(' ', '_');
+        if (a.endsWith("s") && !a.endsWith("ss") && !a.equals("lapis")) {
+            a = a.substring(0, a.length() - 1);
+        }
+        return switch (a) {
+            case "diamond" -> "minecraft:diamond";
+            case "emerald" -> "minecraft:emerald";
+            case "redstone", "redstone_dust" -> "minecraft:redstone";
+            case "lapis", "lapis_lazuli" -> "minecraft:lapis_lazuli";
+            case "coal" -> "minecraft:coal";
+            case "iron", "iron_ingot" -> "minecraft:iron_ingot";
+            case "raw_iron" -> "minecraft:raw_iron";
+            case "gold", "gold_ingot" -> "minecraft:gold_ingot";
+            case "raw_gold" -> "minecraft:raw_gold";
+            case "copper", "copper_ingot" -> "minecraft:copper_ingot";
+            case "raw_copper" -> "minecraft:raw_copper";
+            case "cobblestone", "cobble", "stone" -> "minecraft:cobblestone";
+            case "wood", "log", "oak_log" -> "minecraft:oak_log";
+            default -> null;
+        };
+    }
+
+    private Draft goal(JsonObject in) throws BadInput {
+        String asked = text(in, "item");
+        Long count = optLong(in, "count");
+        String chestName = optText(in, "chest");
+        String whenText = optText(in, "when_done");
+        String stopText = optText(in, "stop_by");
+        String item = goalItem(asked);
+        String name = item != null ? com.mentalfrostbyte.jello.ai.jobs.GoalPlan.itemName(item) : TellText.oneLine(asked, 32);
+        long n = count == null ? 0 : count;
+        String label = JelloText.t("ai.tell.label.mineCount", "{0} {1}", number(n), name);
+        JobSpec.Away.WhenDone done = switch (whenText == null ? "" : whenText.toLowerCase(Locale.ROOT)) {
+            case "log_off" -> JobSpec.Away.WhenDone.LOG_OFF;
+            case "go_home" -> JobSpec.Away.WhenDone.GO_HOME;
+            case "stay" -> JobSpec.Away.WhenDone.STAY;
+            default -> JobSpec.Away.WhenDone.STAY;
+        };
+        String title = goalTitle(label, chestName != null, done);
+        if (item == null) {
+            return refused(TellPrompt.GOAL, JelloText.t("ai.tell.title.goal", "Get {0}", name),
+                    JelloText.t("ai.tell.refuse.goalItem", "Jello can't plan for {0} yet", name));
+        }
+        if (n < 1 || n > MAX_COUNT) {
+            return refused(TellPrompt.GOAL, title, JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}", number(MAX_COUNT)));
+        }
+        if (this.ai.legit()) {
+            return refused(TellPrompt.GOAL, title, JelloText.t("ai.goal.notLegit", "Goals run in Jello, not in Jello Legit"));
+        }
+        JobSpec.Place chest = null;
+        if (chestName != null) {
+            Resolved resolved = this.resolvePlace(chestName);
+            TellWorld.Place place = resolved.place();
+            if (place == null) {
+                return refused(TellPrompt.GOAL, title, resolved.refusal());
+            }
+            chest = new JobSpec.Place(place.name(), place.pos(), place.dimension());
+            title = goalTitle(label, true, done);
+        }
+        java.time.LocalTime stopBy = null;
+        if (stopText != null) {
+            try {
+                stopBy = java.time.LocalTime.parse(stopText.trim().length() == 4 ? "0" + stopText.trim() : stopText.trim());
+            } catch (java.time.format.DateTimeParseException e) {
+                return refused(TellPrompt.GOAL, title, JelloText.t("ai.tell.refuse.stopBy", "Give the time as HH:MM"));
+            }
+        }
+        JobSpec.Goal goal = new JobSpec.Goal(item, (int) n, chest, JobSpec.Away.DEFAULTS.withWhenDone(done).withStopBy(stopBy), label);
+        List<String> notes = new ArrayList<>();
+        if (chest != null) {
+            notes.add(JelloText.t("ai.tell.note.into", "Into “{0}”", chest.name()));
+        }
+        if (stopBy != null) {
+            notes.add(JelloText.t("ai.tell.note.stopBy", "Stops by {0}", stopBy.toString()));
+        }
+        return ready(TellPrompt.GOAL, title, goal, notes);
+    }
+
+    /** "128 diamonds, into the chest, then log off" (board G1). */
+    public static String goalTitle(String label, boolean chest, JobSpec.Away.WhenDone done) {
+        String then = switch (done) {
+            case LOG_OFF -> JelloText.t("ai.tell.goal.logOff", ", then log off");
+            case GO_HOME -> JelloText.t("ai.tell.goal.goHome", ", then go home");
+            case STAY -> "";
+        };
+        return label + (chest ? JelloText.t("ai.tell.goal.chest", ", into the chest") : "") + then;
     }
 
     // ---- Places ------------------------------------------------------------------------------------------------

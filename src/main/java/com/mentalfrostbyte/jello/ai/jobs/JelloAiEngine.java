@@ -166,6 +166,16 @@ public final class JelloAiEngine implements JelloAi {
     private @Nullable JobRecord finished;
     /** The finished job's last farm counts, for its DONE status. */
     private AiStatus.@Nullable Farming finishedFarming;
+    /** The finished goal's steps and night log, for its DONE status (CR-B5-AI-GOAL). */
+    private AiStatus.@Nullable GoalRun finishedGoal;
+    /** A goal is done and logs off at the next frame, outside the tick. */
+    private boolean logOffPending;
+    /** A goal's player died at this tick (it respawns them); -1 when alive. */
+    private long deadSince = -1;
+    /** A goal's safety stop answers itself at this tick. */
+    private long autoSafetyAt;
+    /** Where night logs go ({@code jello/ai/nights}); null until set. */
+    private java.nio.file.@Nullable Path nights;
     private @Nullable String message;
     private long messageUntil;
     /** The status note while a job waits for a stopped flight to land; null when none waits. */
@@ -223,6 +233,11 @@ public final class JelloAiEngine implements JelloAi {
         this.home = home;
     }
 
+    /** Jello AI's folder ({@code jello/ai}): goals write the night's log under it. */
+    public void setFolder(java.nio.file.Path folder) {
+        this.nights = folder.resolve("nights");
+    }
+
     /** Stops the planner thread (the engine is being replaced). */
     public void shutdown() {
         this.finish(JobRecord.Outcome.STOPPED, null, false);
@@ -259,7 +274,13 @@ public final class JelloAiEngine implements JelloAi {
         }
         LocalPlayer before = this.body;
         this.body = player;
-        if (this.job != null && died(player.isDeadOrDying(), before != null && before != player,
+        // A goal that goes back for its things lives through a death; every other job ends.
+        boolean goalLives = this.job instanceof GoalJob g && ((JobSpec.Goal) g.spec).away().recover();
+        if (goalLives && this.goalDeath((GoalJob) this.job, player, before, level)) {
+            this.refresh(false);
+            return;
+        }
+        if (!goalLives && this.job != null && died(player.isDeadOrDying(), before != null && before != player,
                 before != null && before.connection == player.connection && before.level().dimension().equals(level.dimension()))) {
             // Paused and stopped jobs too: where they were is not where the player wakes up.
             this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.died", "You died"), false);
@@ -276,7 +297,10 @@ public final class JelloAiEngine implements JelloAi {
         if (this.job != null) {
             switch (this.phase) {
                 case STUCK -> this.autoAnswer();
-                case SAFETY_STOP -> this.keepAway(player);
+                case SAFETY_STOP -> {
+                    this.keepAway(player);
+                    this.autoSafety(player);
+                }
                 case PAUSED -> {
                     if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
                         this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.moved", "You moved: paused, then stopped"), true);
@@ -316,6 +340,95 @@ public final class JelloAiEngine implements JelloAi {
      */
     static boolean died(boolean dead, boolean newBody, boolean sameWorld) {
         return dead || newBody && sameWorld;
+    }
+
+    /** A dead goal's player respawns this long after dying. */
+    static final int RESPAWN_TICKS = 40;
+    /** Still dead this long (a hardcore world): the goal ends. */
+    static final int DEAD_TICKS = 600;
+    /** A goal's safety stop answers itself after this long, and low health waits at most this long to heal. */
+    static final int AUTO_SAFETY_TICKS = 100;
+    static final int HEAL_TICKS = 90 * 20;
+
+    /**
+     * A goal lives through a death (CR-B5-AI-GOAL): it respawns the player, then sends them back for their things. True
+     * while the player is dead: nothing else runs.
+     */
+    private boolean goalDeath(GoalJob goal, LocalPlayer player, @Nullable LocalPlayer before, ClientLevel level) {
+        Minecraft mc = Minecraft.getInstance();
+        if (player.isDeadOrDying()) {
+            if (this.deadSince < 0) {
+                this.deadSince = this.ticks;
+                this.letGo(player);
+            }
+            long dead = this.ticks - this.deadSince;
+            if (dead == RESPAWN_TICKS || dead > RESPAWN_TICKS && dead % 100 == 0) {
+                player.respawn();
+            }
+            if (dead > DEAD_TICKS) {
+                this.deadSince = -1;
+                this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.died", "You died"), false);
+            }
+            return true;
+        }
+        boolean back = this.deadSince >= 0 || died(false, before != null && before != player,
+                before != null && before.connection == player.connection && before.level().dimension().equals(level.dimension()));
+        if (!back) {
+            return false;
+        }
+        this.deadSince = -1;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
+            mc.gui.setScreen(null);
+        }
+        this.letGo(player);
+        goal.died(player.getLastDeathLocation().orElse(null));
+        this.safetyStop = null;
+        this.stuck = null;
+        this.choices = List.of();
+        this.pausedBy = null;
+        this.monitor.clear();
+        this.fighter.forget();
+        this.setPhase(AiStatus.Phase.RUNNING);
+        return false;
+    }
+
+    /** Lets go of everything the engine drives for a job, the job itself staying. */
+    private void letGo(LocalPlayer player) {
+        this.executor.stop();
+        if (this.eating) {
+            this.eater.stop(player, this.executor.input());
+            this.eating = false;
+        }
+        if (this.flee != null) {
+            this.flee.stop();
+            this.flee = null;
+        }
+        this.takeOver();
+        this.stopAfter = false;
+        this.endFight(player);
+    }
+
+    /** A goal's safety stop with nobody to answer it: after a moment, what the goal says. */
+    private void autoSafety(LocalPlayer player) {
+        AiStatus.SafetyStop stop = this.safetyStop;
+        if (stop == null || !(this.job instanceof GoalJob goal) || this.ticks < this.autoSafetyAt) {
+            return;
+        }
+        if (stop.reason() == AiStatus.SafetyStop.Reason.LOW_HEALTH && player.getHealth() < player.getMaxHealth() * 0.7f
+                && this.ticks - this.autoSafetyAt < HEAL_TICKS) {
+            return;
+        }
+        AiChoice answer = goal.safetyAnswer(stop.reason());
+        if (answer != null && this.choices.contains(answer) && this.choose(answer)) {
+            return;
+        }
+        // Work the plan out again: a new pickaxe, food, room in the bag.
+        this.choices = List.of();
+        this.safetyStop = null;
+        this.takeOver();
+        goal.replan();
+        this.setPhase(AiStatus.Phase.RUNNING);
+        this.refresh(true);
     }
 
     /**
@@ -844,6 +957,7 @@ public final class JelloAiEngine implements JelloAi {
         }
         out.add(AiChoice.STOP);
         this.choices = List.copyOf(out);
+        this.autoSafetyAt = this.ticks + AUTO_SAFETY_TICKS;
         this.setPhase(AiStatus.Phase.SAFETY_STOP);
     }
 
@@ -962,6 +1076,17 @@ public final class JelloAiEngine implements JelloAi {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
                 }
             }
+            case JobSpec.Goal g -> {
+                if (this.legit()) {
+                    return JelloText.t("ai.goal.notLegit", "Goals run in Jello, not in Jello Legit");
+                }
+                if (GoalPlan.target(g.item()) == null) {
+                    return JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item");
+                }
+                if (g.chest() != null && !g.chest().dimension().equals(here)) {
+                    return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+            }
             case JobSpec.Fly f -> {
                 if (!f.dimension().equals(here)) {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
@@ -990,6 +1115,8 @@ public final class JelloAiEngine implements JelloAi {
         this.startedAtMs = System.currentTimeMillis();
         this.finished = null;
         this.finishedFarming = null;
+        this.finishedGoal = null;
+        this.deadSince = -1;
         this.safetyStop = null;
         this.stuck = null;
         this.choices = List.of();
@@ -1026,7 +1153,89 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Stash s -> new StashJob(this, s);
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
+            case JobSpec.Goal g -> new GoalJob(this, g);
         };
+    }
+
+    // ---- what goals ask of the engine (CR-B5-AI-GOAL) ----
+
+    /** A job a goal runs as one of its steps. */
+    Job goalChild(JobSpec spec) {
+        return this.create(spec);
+    }
+
+    @Nullable BlockPos homeHere() {
+        return this.homePos();
+    }
+
+    /** A goal's hunt: the fighter takes on {@code prey}. False where Jello AI may not hit anything. */
+    boolean huntDown(LocalPlayer player, Mob prey) {
+        Job job = this.job;
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict("JelloAiFight");
+        if (job == null || this.legit() || verdict != null && verdict.kind() == ServerRules.Kind.BANNED) {
+            return false;
+        }
+        if (!this.fighter.busy()) {
+            job.pause();
+            this.fight(player, prey, true);
+        }
+        return true;
+    }
+
+    /** Throws out the stacks of {@code junk} in the bag (a goal with no chest and a full bag). */
+    void dropJunk(LocalPlayer player, List<String> junk) {
+        if (player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        for (int index : Bag.droppable(player.getInventory(), Set.copyOf(junk), Set.of())) {
+            int slot = index < 9 ? 36 + index : index;
+            com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil.click(player.inventoryMenu.containerId, slot, 1,
+                    net.minecraft.world.inventory.ContainerInput.THROW);
+        }
+    }
+
+    /** The goal is done: log off at the next frame ({@link #frame}). */
+    void logOffSoon() {
+        this.logOffPending = true;
+    }
+
+    /** Once a frame, outside the tick: a goal's log off (as the pause screen does it). */
+    public void frame() {
+        if (!this.logOffPending) {
+            return;
+        }
+        this.logOffPending = false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        boolean local = mc.isLocalServer();
+        mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
+        mc.gui.setScreen(local ? new net.minecraft.client.gui.screens.TitleScreen()
+                : new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+    }
+
+    /** Writes a goal's night log to {@code jello/ai/nights/<date time>.txt}, to read in the morning. */
+    void saveNightLog(JobSpec.Goal goal, List<AiStatus.GoalLog> log) {
+        java.nio.file.Path dir = this.nights;
+        if (dir == null || log.isEmpty()) {
+            return;
+        }
+        java.time.format.DateTimeFormatter file = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm");
+        java.time.format.DateTimeFormatter line = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        StringBuilder out = new StringBuilder(goal.label()).append(System.lineSeparator()).append(System.lineSeparator());
+        for (AiStatus.GoalLog entry : log) {
+            out.append(java.time.Instant.ofEpochMilli(entry.atMs()).atZone(zone).format(line)).append("  ")
+                    .append(entry.text()).append(System.lineSeparator());
+        }
+        try {
+            java.nio.file.Files.createDirectories(dir);
+            String name = java.time.Instant.ofEpochMilli(log.get(0).atMs()).atZone(zone).format(file) + ".txt";
+            java.nio.file.Files.writeString(dir.resolve(name), out.toString());
+        } catch (java.io.IOException | RuntimeException ignored) {
+            // A log that can't be written is still in the Hub.
+        }
     }
 
     /** The job can't go on and waits for the player's answer. */
@@ -1066,6 +1275,8 @@ public final class JelloAiEngine implements JelloAi {
         if (fighting != null) {
             this.fighter.stop(fighting, this.executor.input());
         }
+        this.finishedGoal = job.goalRun();
+        this.deadSince = -1;
         JobRecord record = new JobRecord(this.jobId, job.spec, outcome, reason, NAME, this.startedAtMs,
                 System.currentTimeMillis(), this.dimension(), this.walked, job.loot(), job.mining(), List.copyOf(this.trail),
                 this.origin);
@@ -1219,7 +1430,8 @@ public final class JelloAiEngine implements JelloAi {
      */
     public boolean keepsWorldRunning() {
         Job job = this.job;
-        return job != null && keepsWorldRunning(this.phase, job.autoAnswer() != null);
+        return job != null && (keepsWorldRunning(this.phase, job.autoAnswer() != null)
+                || job.unattended() && (this.phase == AiStatus.Phase.SAFETY_STOP || this.deadSince >= 0));
     }
 
     static boolean keepsWorldRunning(AiStatus.Phase phase, boolean answersItself) {
@@ -1244,8 +1456,8 @@ public final class JelloAiEngine implements JelloAi {
         }
         AiChoice auto = job.autoAnswer();
         long id = this.jobId;
+        String why = job.autoAnswerWhy();
         if (auto != null && this.choices.contains(auto) && this.choose(auto)) {
-            String why = JelloText.t("ai.farm.autoSkipped", "Stuck for 30 s, so it skips the crops it can't reach until the next round");
             this.message(why);
             this.listeners.forEach(l -> l.autoAnswered(id, auto, why));
         }
@@ -1312,6 +1524,7 @@ public final class JelloAiEngine implements JelloAi {
             this.phase = AiStatus.Phase.IDLE;
             this.finished = null;
             this.finishedFarming = null;
+            this.finishedGoal = null;
             this.refresh(true);
         }
     }
@@ -1341,7 +1554,7 @@ public final class JelloAiEngine implements JelloAi {
             next = this.phase == AiStatus.Phase.DONE && this.finished != null
                     ? new AiStatus(AiStatus.Phase.DONE, this.finished.id(), this.finished.spec(), NAME, AiStatus.StepKind.NONE,
                     0, 0, -1, -1, 0, 0, this.startedAtMs, this.finished.reason(), null, null, null, null, this.finished,
-                    false, List.of(), this.finishedFarming)
+                    false, List.of(), this.finishedFarming, this.finishedGoal)
                     : AiStatus.IDLE;
             if (next.phase() == AiStatus.Phase.IDLE) {
                 this.phase = AiStatus.Phase.IDLE;
@@ -1362,7 +1575,7 @@ public final class JelloAiEngine implements JelloAi {
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
                     eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
-                    this.stuck, null, this.againstRules, this.choices, job.farming());
+                    this.stuck, null, this.againstRules, this.choices, job.farming(), job.goalRun());
         }
         AiStatus previous = this.status;
         if (!previous.equals(next)) {

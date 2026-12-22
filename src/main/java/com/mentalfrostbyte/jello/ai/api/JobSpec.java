@@ -22,7 +22,7 @@ public sealed interface JobSpec {
      * {@link Permission.Activity#FARM}, the rest WALK.
      */
     default Permission.Activity activity() {
-        return this instanceof Mine || this instanceof Area ? Permission.Activity.MINE
+        return this instanceof Mine || this instanceof Area || this instanceof Goal ? Permission.Activity.MINE
                 : this instanceof Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
     }
 
@@ -213,6 +213,58 @@ public sealed interface JobSpec {
     /** What a {@link Farm} job harvests. */
     enum Crop {
         WHEAT, CARROTS, POTATOES, BEETROOT, NETHER_WART, SUGAR_CANE, MELON, PUMPKIN, COCOA, SWEET_BERRIES
+    }
+
+    /**
+     * A whole task from an empty bag (CR-B5-AI-GOAL): get {@code count} of {@code item}. Jello AI looks at the bag and
+     * works out the steps itself (wood, a crafting table and pickaxes, cobblestone, coal, food, iron, then the item),
+     * runs them one after the other without asking, puts the items in {@code chest} and then does what
+     * {@link Away#whenDone} says. Jello only: Jello Legit never runs one.
+     *
+     * @param item  item id wanted ("minecraft:diamond"); {@link #GOAL_ITEMS} lists the ones it can plan for
+     * @param count how many, 1 to 2304
+     * @param chest the place whose chest gets them at the end, or null to keep them in the bag
+     * @param away  what it does while nobody watches
+     */
+    record Goal(String item, int count, @Nullable Place chest, Away away, String label) implements JobSpec {
+        public Goal {
+            count = Math.max(1, count);
+        }
+    }
+
+    /** Item ids a {@link Goal} can be for. */
+    List<String> GOAL_ITEMS = List.of("minecraft:diamond", "minecraft:emerald", "minecraft:redstone",
+            "minecraft:lapis_lazuli", "minecraft:coal", "minecraft:raw_iron", "minecraft:iron_ingot", "minecraft:raw_gold",
+            "minecraft:gold_ingot", "minecraft:raw_copper", "minecraft:copper_ingot", "minecraft:cobblestone",
+            "minecraft:oak_log");
+
+    /**
+     * What a {@link Goal} does while the player is away (board G1, "While you're away"). Nothing waits for an answer.
+     *
+     * @param whenDone        after the last step
+     * @param recover         it died: it respawns, goes back for its things, then carries on (false: the goal ends)
+     * @param leaveForPlayers a player hurts it or comes within {@link #PLAYER_RANGE} blocks: it logs off
+     * @param stuckLogOff     stuck for {@link #STUCK_MINUTES} minutes and another way didn't work: it logs off (false:
+     *                        the goal just ends where it is)
+     * @param stopBy          wall-clock time it stops wherever it is (logs off), or null for none
+     */
+    record Away(WhenDone whenDone, boolean recover, boolean leaveForPlayers, boolean stuckLogOff,
+                java.time.@Nullable LocalTime stopBy) {
+        public static final int PLAYER_RANGE = 32;
+        public static final int STUCK_MINUTES = 5;
+        public static final Away DEFAULTS = new Away(WhenDone.LOG_OFF, true, true, true, null);
+
+        public enum WhenDone {
+            LOG_OFF, GO_HOME, STAY
+        }
+
+        public Away withWhenDone(WhenDone done) {
+            return new Away(done, this.recover, this.leaveForPlayers, this.stuckLogOff, this.stopBy);
+        }
+
+        public Away withStopBy(java.time.@Nullable LocalTime time) {
+            return new Away(this.whenDone, this.recover, this.leaveForPlayers, this.stuckLogOff, time);
+        }
     }
 
     /**
