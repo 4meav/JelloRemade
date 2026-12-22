@@ -7,6 +7,7 @@ mod backend;
 mod cape_tex;
 mod cosmetics;
 mod data;
+mod jellodata;
 #[cfg(feature = "mock")]
 mod devmock;
 mod firststart;
@@ -42,6 +43,7 @@ jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|war
   --demo font-downloading|font-failed (with --lang pl|ru|ja|zh-Hans): the Language sheet's line for that language's font. JELLO_FONT_CACHE=<folder> moves the font cache; JELLO_FONT_BASE_URL=http://127.0.0.1:<port> fetches the fonts from a local server (<dir>/<file>).
   JELLO_DEFAULT_HOME, JELLO_LEGACY_HOME, JELLO_START_MENU, JELLO_DESKTOP, JELLO_DOCUMENTS, JELLO_SECRETS_SERVICE: move every place outside the Jello folder (tests). JELLO_DEV_PICK=<folder> answers the folder picker. JELLO_DEV_POSTED_INPUT=1 keeps posted mouse messages inside the window.
   --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting|play-running|play-safe (sample update and game states); blocked: with --platform mac|linux, a launcher that can't replace itself
+  Jello data (add-on lists, news, notices, language packs): JELLO_DATA_URL=<index url> or file:<folder> moves the index; JELLO_DATA_CACHE=<folder> moves the cache (snapshots read it only when named). --demo addons-updated|lang-downloading|lang-offline: board L1/L2 and the Language sheet's download states.
   JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
   JELLO_DEV_AUTOQUIT=secs closes the window after that long; JELLO_UPDATE_FAIL_START=1 makes a new launcher on trial never report (rollback test).
   Internal: --finish <plan.json> (the Move / Remove helper), --delete-download <pid> <exe>, --apply-update <pid> <new> <target> <updates dir> <version> [--no-start] (the update helper), --update-probe";
@@ -188,6 +190,10 @@ fn main() -> Result<()> {
             l.settings_ui.tab = t;
         }
         if let Some(t) = &lang {
+            // its pack from the Jello data's cache (snapshots: only from a JELLO_DATA_CACHE named)
+            if let Some(i) = jello_core::i18n::wanted(t) {
+                l.data.install_cached(i);
+            }
             jello_core::i18n::set_language(t);
         }
         if let Some(d) = &demo
@@ -207,6 +213,10 @@ fn main() -> Result<()> {
     }
     let mut l = Launcher::new(start, dev_nav.unwrap_or(true), false);
     if let Some(t) = &lang {
+        // its pack from the Jello data's cache (snapshots: only from a JELLO_DATA_CACHE named)
+        if let Some(i) = jello_core::i18n::wanted(t) {
+            l.data.install_cached(i);
+        }
         jello_core::i18n::set_language(t);
     }
     if !screen_given && l.needs_sign_in() {

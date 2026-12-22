@@ -1,9 +1,10 @@
 //! The launcher's languages (boards L1–L5).
 //!
 //! One i18next v4 JSON file per language in `jello-launcher/locales/`, flat keys, `{{name}}` placeholders and
-//! plural keys by suffix (`_zero`, `_one`, `_few`, `_many`, `_other`). They are built into the program, parsed once
-//! the first time a word is asked for, and switching language only changes which table is read, so the next frame
-//! draws the new words.
+//! plural keys by suffix (`_zero`, `_one`, `_few`, `_many`, `_other`). English is built into the program; the other
+//! languages are packs from the Jello data (`jellodata.rs` in the launcher), installed with [`install_pack`] once
+//! downloaded. Each is parsed once, and switching language only changes which table is read, so the next frame draws
+//! the new words.
 //!
 //! ```ignore
 //! use jello_core::t;
@@ -21,7 +22,7 @@ pub mod plural;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A language the launcher can show.
@@ -57,14 +58,8 @@ pub const LANGUAGES: &[Language] = &[
     Language { tag: "zh-Hans", native: "简体中文", font_locale: "zh-CN", cjk: true, group: ",", decimal: '.', min_group: 1 },
 ];
 
-macro_rules! locale_file {
-    ($tag:literal) => {
-        ($tag, include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../jello-launcher/locales/", $tag, ".json")), include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../jello-launcher/locales/status/", $tag, ".json")))
-    };
-}
-
-/// (tag, words, reviewed keys) for every language but English, in [`LANGUAGES`] order.
-const FILES: &[(&str, &str, &str)] = &[locale_file!("de"), locale_file!("es"), locale_file!("fr"), locale_file!("pt-BR"), locale_file!("pl"), locale_file!("ru"), locale_file!("ja"), locale_file!("zh-Hans")];
+/// The only language built into the program: the others are language packs from the Jello data, installed with
+/// [`install_pack`] once downloaded (or read from the cache).
 const ENGLISH: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../jello-launcher/locales/en.json"));
 
 /// How much of a language is done, in whole percent of the keys in `en.json`.
@@ -87,28 +82,64 @@ impl Progress {
     }
 }
 
-struct Table {
-    words: HashMap<&'static str, &'static str>,
-    progress: Progress,
+type Words = HashMap<&'static str, &'static str>;
+const COUNT: usize = LANGUAGES.len();
+
+fn english() -> &'static Words {
+    static EN: OnceLock<Words> = OnceLock::new();
+    EN.get_or_init(|| parse(ENGLISH, "en").unwrap_or_default())
 }
 
-fn tables() -> &'static [Table] {
-    static TABLES: OnceLock<Vec<Table>> = OnceLock::new();
-    TABLES.get_or_init(|| {
-        let english = parse(ENGLISH, "en");
-        let total = english.len().max(1);
-        let mut v = vec![Table { words: english, progress: Progress { translated: 100, reviewed: 100 } }];
-        for (tag, words, status) in FILES {
-            let words = parse(words, tag);
-            let en = &v[0].words;
-            let present = en.keys().filter(|k| words.contains_key(*k)).count();
-            let reviewed = serde_json::from_str::<Status>(status).map(|s| s.reviewed).unwrap_or_default();
-            let checked = still_reviewed(en, &words, &reviewed);
-            let pct = |n: usize| ((n * 100) / total).min(100) as u8;
-            v.push(Table { words, progress: Progress { translated: pct(present), reviewed: pct(checked) } });
-        }
-        v
-    })
+/// The installed language packs, by index in [`LANGUAGES`] (English is never one: it is built in).
+static PACKS: RwLock<[Option<&'static Words>; COUNT]> = RwLock::new([None; COUNT]);
+/// What is known of each language's progress: from its installed pack, else from the Jello data's index.
+static PROGRESS: RwLock<[Option<Progress>; COUNT]> = RwLock::new([None; COUNT]);
+
+fn words(i: usize) -> Option<&'static Words> {
+    if i == 0 {
+        return Some(english());
+    }
+    PACKS.read().ok()?.get(i).copied().flatten()
+}
+
+/// Use `json` (a language file in `en.json`'s format) for `LANGUAGES[i]`, with the progress the Jello data gives
+/// for it. Words it lacks show in English. False when it isn't a language file (or `i` is English or unknown), and
+/// nothing changes.
+pub fn install_pack(i: usize, json: &str, progress: Progress) -> bool {
+    if i == 0 || i >= COUNT {
+        return false;
+    }
+    let Some(map) = parse(json, LANGUAGES[i].tag) else { return false };
+    // a pack is installed once or twice a run at most: the old table stays (a word handed out may still be drawn)
+    let table: &'static Words = Box::leak(Box::new(map));
+    if let Ok(mut p) = PACKS.write() {
+        p[i] = Some(table);
+    }
+    set_progress(i, progress);
+    true
+}
+
+/// Is `LANGUAGES[i]`'s pack installed (English always is)?
+pub fn installed(i: usize) -> bool {
+    words(i).is_some()
+}
+
+/// What the Jello data says of a language not installed yet (the picker shows it).
+pub fn set_progress(i: usize, progress: Progress) {
+    if i == 0 || i >= COUNT {
+        return;
+    }
+    if let Ok(mut p) = PROGRESS.write() {
+        p[i] = Some(progress);
+    }
+}
+
+/// How much of `LANGUAGES[i]` is translated and reviewed, when known (English: always).
+pub fn progress_known(i: usize) -> Option<Progress> {
+    if i == 0 {
+        return Some(Progress { translated: 100, reviewed: 100 });
+    }
+    PROGRESS.read().ok()?.get(i).copied().flatten()
 }
 
 /// `locales/status/<tag>.json`.
@@ -127,18 +158,20 @@ pub fn english_hash(text: &str) -> String {
     format!("{h:08x}")
 }
 
-/// Reviewed keys that still count: the language has the key and its English is the text that was reviewed.
-fn still_reviewed(en: &HashMap<&str, &str>, words: &HashMap<&str, &str>, reviewed: &BTreeMap<String, String>) -> usize {
+/// Reviewed keys that still count (the release script counts them the same way for the Jello data's index): the language has the key and its English is the text that was reviewed.
+pub fn still_reviewed(en: &HashMap<&str, &str>, words: &HashMap<&str, &str>, reviewed: &BTreeMap<String, String>) -> usize {
     reviewed.iter().filter(|(k, h)| words.contains_key(k.as_str()) && en.get(k.as_str()).is_some_and(|e| english_hash(e) == **h)).count()
 }
 
-fn parse(json: &str, tag: &str) -> HashMap<&'static str, &'static str> {
-    let map: HashMap<String, String> = serde_json::from_str(json).unwrap_or_else(|e| {
-        // a test keeps this from happening in a release
-        eprintln!("locales/{tag}.json: {e}");
-        HashMap::new()
-    });
-    map.into_iter().map(|(k, v)| (leak(k), leak(v))).collect()
+fn parse(json: &str, tag: &str) -> Option<Words> {
+    match serde_json::from_str::<HashMap<String, String>>(json) {
+        Ok(map) => Some(map.into_iter().map(|(k, v)| (leak(k), leak(v))).collect()),
+        Err(e) => {
+            // English: a test keeps this from happening in a release; a pack: it is not used
+            eprintln!("locales/{tag}.json: {e}");
+            None
+        }
+    }
 }
 
 fn leak(s: String) -> &'static str {
@@ -157,10 +190,16 @@ pub fn active() -> usize {
     ACTIVE.load(Ordering::Relaxed)
 }
 
-/// Use the language saved in settings: a tag, or empty for "Match this computer".
+/// Use the language saved in settings: a tag, or empty for "Match this computer". A language whose pack isn't
+/// installed yet stays English (call it again once the pack is in).
 pub fn set_language(setting: &str) {
-    let i = if setting.is_empty() { system().map_or(0, |(i, _)| i) } else { resolve(setting).unwrap_or(0) };
+    let i = wanted(setting).filter(|i| installed(*i)).unwrap_or(0);
     ACTIVE.store(i, Ordering::Relaxed);
+}
+
+/// The language a setting asks for, installed or not (`None`: English).
+pub fn wanted(setting: &str) -> Option<usize> {
+    if setting.is_empty() { system().map(|(i, _)| i) } else { resolve(setting) }.filter(|i| *i != 0)
 }
 
 /// The language this computer asks for, if Jello has it: (index in [`LANGUAGES`], the system's own tag).
@@ -203,9 +242,9 @@ pub fn resolve(tag: &str) -> Option<usize> {
     }
 }
 
-/// How much of `LANGUAGES[i]` is translated and reviewed.
+/// How much of `LANGUAGES[i]` is translated and reviewed (nothing, when not known yet).
 pub fn progress(i: usize) -> Progress {
-    tables().get(i).map(|t| t.progress).unwrap_or_default()
+    progress_known(i).unwrap_or_default()
 }
 
 /// The word for `key` in the language in use. Use [`t!`](crate::t) in code, so the key check finds it.
@@ -215,18 +254,11 @@ pub fn get(key: &str) -> &'static str {
 
 /// The word for `key` in `LANGUAGES[lang]`, else in English.
 pub fn get_in(lang: usize, key: &str) -> &'static str {
-    let t = tables();
-    if let Some(w) = t.get(lang).and_then(|t| t.words.get(key)) {
-        return w;
-    }
-    if let Some(w) = t[0].words.get(key) {
-        return w;
-    }
-    missing(key)
+    find(lang, key).or_else(|| find(0, key)).unwrap_or_else(|| missing(key))
 }
 
 fn find(lang: usize, key: &str) -> Option<&'static str> {
-    tables().get(lang).and_then(|t| t.words.get(key).copied())
+    words(lang).and_then(|w| w.get(key).copied())
 }
 
 /// A key nobody wrote: `⟦key⟧` in a debug build so it stands out, the bare key in a release (a test keeps
@@ -451,17 +483,40 @@ mod tests {
     #[test]
     fn english_falls_back_for_missing_words() {
         let ja = resolve("ja").unwrap();
-        assert!(get_in(ja, "language.title").chars().any(|c| !c.is_ascii()));
+        assert!(!installed(ja));
+        // not downloaded: English
+        assert_eq!(get_in(ja, "language.title"), get_in(0, "language.title"));
+        assert!(!install_pack(ja, "not json", Progress::default()));
+        assert!(!install_pack(ja, r#"{"a": {"nested": 1}}"#, Progress::default()));
+        assert!(!install_pack(0, "{}", Progress::default()), "English is built in");
+        assert!(!installed(ja));
+        assert!(install_pack(ja, r#"{"language.title": "言語"}"#, Progress { translated: 96, reviewed: 0 }));
+        assert!(installed(ja));
+        assert_eq!(get_in(ja, "language.title"), "言語");
+        assert_eq!(progress(ja), Progress { translated: 96, reviewed: 0 });
+        // a word the pack lacks shows in English
+        assert_eq!(get_in(ja, "language.footer"), get_in(0, "language.footer"));
         assert_eq!(get_in(ja, "no.such.key"), get_in(0, "no.such.key"));
         assert!(get_in(0, "no.such.key").contains("no.such.key"));
     }
 
     #[test]
+    fn a_language_without_its_pack_stays_english() {
+        let ru = resolve("ru").unwrap();
+        assert_eq!(wanted("ru"), Some(ru));
+        assert_eq!(wanted("en"), None);
+        assert_eq!(progress_known(ru), None);
+        set_progress(ru, Progress { translated: 98, reviewed: 0 });
+        assert_eq!(progress(ru).translated, 98);
+        assert!(!installed(ru));
+    }
+
+    #[test]
     fn english_is_complete_and_every_language_has_its_name() {
         assert_eq!(progress(0), Progress { translated: 100, reviewed: 100 });
-        for (i, l) in LANGUAGES.iter().enumerate() {
+        assert!(installed(0));
+        for l in LANGUAGES {
             assert!(!get_in(0, &format!("language.name.{}", l.tag)).contains('⟦'), "{}", l.tag);
-            assert!(progress(i).translated > 0, "{}", l.tag);
         }
     }
 }

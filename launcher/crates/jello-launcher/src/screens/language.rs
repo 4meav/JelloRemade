@@ -46,17 +46,43 @@ fn from_system(ui: &Ui) -> &'static str {
     }
 }
 
-/// The right-hand note for a language that isn't finished: "72% done" (and greyed), or a machine draft's
-/// "Draft · 0% reviewed". None when a native speaker has checked nearly all of it.
+/// How far a language is: "72% done" (and greyed), or a machine draft's "Draft". None when a native speaker has
+/// checked nearly all of it, or nothing is known of it yet.
 fn note(i: usize) -> Option<(String, bool)> {
-    let p = i18n::progress(i);
+    let p = i18n::progress_known(i)?;
     if p.complete() {
         None
     } else if p.translated < 90 {
         Some((t!("language.percent_done", percent = p.translated), true))
     } else {
-        Some((t!("language.draft", percent = p.reviewed), false))
+        Some((t!("language.draft.short").to_string(), false))
     }
+}
+
+/// The right-hand note of a language row (board L4): "Downloaded", "Downloading 64 %" (with its bar),
+/// "Can't download it now", or what a download would bring ("0.1 MB · Draft"). The fraction is the bar's.
+fn pack_note(l: &Launcher, i: usize) -> (Option<String>, bool, Option<f32>) {
+    if let Some((done, total)) = l.data.lang_progress(i) {
+        let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+        return (Some(t!("language.pack.downloading", percent = (f * 100.0).round() as i64)), false, Some(f));
+    }
+    if l.data.lang_failed == Some(i) {
+        return (Some(t!("language.pack.offline").into()), true, None);
+    }
+    if i18n::installed(i) {
+        return (Some(t!("language.pack.downloaded").into()), false, None);
+    }
+    let (how, greyed) = note(i).map_or((None, false), |(s, g)| (Some(s), g));
+    match (l.data.lang_part(i), how) {
+        (Some(p), Some(h)) => (Some(t!("language.pack.size", size = mb(p.size), what = h)), greyed, None),
+        (Some(p), None) => (Some(mb(p.size)), false, None),
+        (None, h) => (h, greyed, None),
+    }
+}
+
+/// "0.1 MB": a pack's size, never less than 0.1.
+fn mb(bytes: u64) -> String {
+    i18n::fmt::mb((bytes as f64 / 1_048_576.0).max(0.1))
 }
 
 /// Linux without a CJK font draws boxes: say which package fixes it.
@@ -81,7 +107,11 @@ fn radio(ui: &mut Ui, cx: f32, cy: f32, on: bool, a: f32) {
 pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
     let setting = l.settings.general.language.clone();
     let chosen = if setting.is_empty() { None } else { i18n::resolve(&setting) };
-    let shown: Vec<usize> = (1..LANGUAGES.len()).filter(|&i| !i18n::progress(i).hidden()).collect();
+    // the language being downloaded shows as picked
+    let pending = l.pending_lang.as_deref().map(|t| i18n::wanted(t).unwrap_or(0));
+    let notes: Vec<(Option<String>, bool, Option<f32>)> = (0..LANGUAGES.len()).map(|i| pack_note(l, i)).collect();
+    // a language the data says is under half done is left out; one nothing is known of yet is listed
+    let shown: Vec<usize> = (1..LANGUAGES.len()).filter(|&i| i18n::installed(i) || i18n::progress_known(i).is_none_or(|p| !p.hidden())).collect();
     // "Downloading font…" / "Couldn't download the font…" for the language whose font is being fetched
     let fonts: Vec<Option<&'static str>> = (0..LANGUAGES.len()).map(|i| l.fonts.status(i).map(|s| s.text())).collect();
     ui.layer();
@@ -96,7 +126,7 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
     let link_st = TextStyle::new(12.5, Color::hex(0xa9d2ff)).align(Align::Right);
     let lw = ui.measure(t!("language.help"), &link_st) + 4.0;
     let foot_st = TextStyle::new(12.5, Color::white(0.8)).wrap().top().line(17.0);
-    let (_, foot_h) = ui.text_height(t!("language.footer"), &foot_st, w - 52.0 - lw - 16.0);
+    let (_, foot_h) = ui.text_height(t!("language.footer.download"), &foot_st, w - 52.0 - lw - 16.0);
     let foot = 16.0 + 1.0 + 44.0 + (foot_h - 17.0).max(0.0);
     let want = head + rows as f32 * row_h + foot;
     // under the toolbar, at the right of the Settings card (it ends at x 1002)
@@ -135,21 +165,23 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
         let content_h = rows as f32 * row_h;
         jello_ui::widgets::scroll_view(ui, Id::new("lang.list"), list, content_h, |ui, off| {
             let mut ry = list.y - off;
-            // (tag, title, sub, note, greyed, selected)
-            let mut entries: Vec<(String, String, String, Option<String>, bool, bool)> = Vec::new();
-            let now = i18n::system().map_or_else(|| LANGUAGES[0].native, |(i, _)| LANGUAGES[i].native);
-            entries.push((String::new(), t!("language.match").into(), t!("language.match.now", language = now), None, false, chosen.is_none()));
-            entries.push(("en".into(), LANGUAGES[0].native.into(), t!("language.built_in").into(), None, false, chosen == Some(0)));
+            // (tag, title, sub, note, greyed, selected, download bar)
+            let mut entries: Vec<(String, String, String, Option<String>, bool, bool, Option<f32>)> = Vec::new();
+            // "English right now" while the computer's language is still downloading (or can't be)
+            let now = LANGUAGES[i18n::active()].native;
+            entries.push((String::new(), t!("language.match").into(), t!("language.match.now", language = now), None, false, chosen.is_none() && pending.is_none(), None));
+            entries.push(("en".into(), LANGUAGES[0].native.into(), t!("language.built_in").into(), None, false, chosen == Some(0) && pending.is_none(), None));
             for &i in &shown {
-                let (note, greyed) = note(i).map_or((None, false), |(s, g)| (Some(s), g));
+                let (note, greyed, bar) = notes[i].clone();
                 // the language's font being fetched (or that it failed) takes the line, and the note's room
                 let (sub, note) = match fonts[i] {
                     Some(s) => (s.to_string(), None),
                     None => (font_hint(ui, i).unwrap_or_else(|| name(i)).to_string(), note),
                 };
-                entries.push((LANGUAGES[i].tag.into(), LANGUAGES[i].native.into(), sub, note, greyed, chosen == Some(i)));
+                let on = if pending.is_some() { pending == Some(i) } else { chosen == Some(i) };
+                entries.push((LANGUAGES[i].tag.into(), LANGUAGES[i].native.into(), sub, note, greyed, on, bar));
             }
-            for (n, (tag, title, sub, note, greyed, on)) in entries.iter().enumerate() {
+            for (n, (tag, title, sub, note, greyed, on, bar)) in entries.iter().enumerate() {
                 let rr = Rect::new(list.x, ry, list.w - 10.0, row_h - 2.0);
                 ry += row_h;
                 if rr.bottom() < list.y || rr.y > list.bottom() {
@@ -168,7 +200,13 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
                 ui.text(Rect::new(tx, rr.y + 3.0, rr.w - 44.0 - note_w - 8.0, 20.0), title, &TextStyle::new(15.0, Color::white(a)).weight(500).ellipsis());
                 ui.text(Rect::new(tx, rr.y + 21.0, rr.w - 44.0 - note_w - 8.0, 15.0), sub, &TextStyle::new(11.5, Color::white(0.7 * a)).ellipsis());
                 if let Some(s) = note {
-                    ui.text(Rect::new(rr.right() - note_w - 4.0, rr.y, note_w, rr.h), s, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+                    let c = if bar.is_some() { Color::hex(0x8cc4ff) } else { Color::white(0.62) };
+                    ui.text(Rect::new(rr.right() - note_w - 4.0, rr.y, note_w, rr.h), s, &TextStyle::new(12.0, c).align(Align::Right));
+                }
+                if let Some(f) = bar {
+                    let track = Rect::new(rr.right() - note_w - 4.0, rr.y + rr.h * 0.5 + 10.0, note_w, 3.0);
+                    ui.rect(track, &BoxStyle::solid(Color::white(0.2)).radius(1.5));
+                    ui.rect(Rect::new(track.x, track.y, track.w * f.clamp(0.0, 1.0), track.h), &BoxStyle::solid(Color::hex(0x3d99f6)).radius(1.5));
                 }
                 if resp.clicked && !on {
                     pick = Some(tag.clone());
@@ -183,12 +221,11 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
         ui.text(lr, t!("language.help"), &link_st.color(Color::hex(if lresp.hovered { 0xd4e8ff } else { 0xa9d2ff })));
         ui.rect(Rect::new(lr.x + 2.0, lr.y + 22.0, lw - 2.0, 1.0), &BoxStyle::solid(Color::hex(0xa9d2ff).with_alpha(0.7)));
         help = lresp.clicked;
-        ui.text(Rect::new(x, fy + 16.5, iw - lw - 16.0, foot_h), t!("language.footer"), &foot_st);
+        ui.text(Rect::new(x, fy + 16.5, iw - lw - 16.0, foot_h), t!("language.footer.download"), &foot_st);
     });
     if let Some(tag) = pick {
-        apply(&tag);
-        l.settings.general.language = tag;
-        l.save_settings();
+        // a language not downloaded yet is fetched first, and used once it is in (board L4)
+        l.pick_language(&tag);
     }
     if help && !l.snapshot {
         crate::backend::open_url(GUIDE);
@@ -228,7 +265,7 @@ pub fn pill(ui: &mut Ui, icons: &Icons, setting: &mut String, open: &mut bool) -
     }
     let mut changed = false;
     let row_h = 32.0;
-    let langs: Vec<usize> = (0..LANGUAGES.len()).filter(|&i| i == 0 || !i18n::progress(i).hidden()).collect();
+    let langs: Vec<usize> = (0..LANGUAGES.len()).filter(|&i| i18n::installed(i) || i18n::progress_known(i).is_none_or(|p| !p.hidden())).collect();
     let native_w = langs.iter().map(|&i| ui.measure(LANGUAGES[i].native, &TextStyle::new(14.0, Color::WHITE).weight(600))).fold(0.0, f32::max);
     let name_w = langs.iter().map(|&i| ui.measure(name(i), &TextStyle::new(12.0, Color::WHITE))).fold(0.0, f32::max);
     let w = (6.0 + 34.0 + native_w + 24.0 + name_w + 16.0).max(278.0).min(sz.x - x - 12.0);

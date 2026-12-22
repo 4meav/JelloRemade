@@ -1,0 +1,188 @@
+{
+  "schema": "jello-addons/1",
+  "minecraft": "26.3",
+  "mods": [
+    {
+      "id": "sodium",
+      "title": "Sodium",
+      "version": "0.9.4+mc26.3",
+      "file": "sodium-fabric-0.9.4+mc26.3.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+      "sha256": "eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f",
+      "size": 1918734,
+      "license": "LicenseRef-PolyForm-Shield-1.0.0",
+      "page": "https://modrinth.com/mod/sodium",
+      "switch": "sodium"
+    },
+    {
+      "id": "lithium",
+      "title": "Lithium",
+      "version": "0.26.6+mc26.3",
+      "file": "lithium-fabric-0.26.6+mc26.3.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+      "sha256": "1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af",
+      "size": 924614,
+      "license": "LGPL-3.0-only",
+      "page": "https://modrinth.com/mod/lithium",
+      "switch": "lithium"
+    },
+    {
+      "id": "ferritecore",
+      "title": "FerriteCore",
+      "version": "9.0.0",
+      "file": "ferritecore-9.0.0-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22",
+      "size": 72677,
+      "license": "MIT",
+      "page": "https://modrinth.com/mod/ferrite-core",
+      "switch": "ferritecore"
+    },
+    {
+      "id": "immediatelyfast",
+      "title": "ImmediatelyFast",
+      "version": "1.17.1+26.3",
+      "file": "ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/3MP9UR23/ImmediatelyFast-Fabric-1.17.1%2B26.3.jar",
+      "sha256": "4b346661cd0811d98a6df8c9faeb8fafd9326ab88248430e8bec845ef1ff6dca",
+      "size": 99586,
+      "license": "LGPL-3.0-or-later",
+      "page": "https://modrinth.com/mod/immediatelyfast",
+      "switch": "immediatelyfast"
+    },
+    {
+      "id": "baritone",
+      "title": "Baritone",
+      "version": "1.20.0",
+      "file": "baritone-api-fabric-1.20.0.jar",
+      "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-api-fabric-1.20.0.jar",
+      "sha256": "49adfc063cfbfd0b6f08e9d814359807baa2d1768c0d39d6c5968268547cbca6",
+      "size": 4821430,
+      "license": "LGPL-3.0-only",
+      "page": "https://github.com/cabaletta/baritone",
+      "switch": null
+    },
+    {
+      "id": "continuity",
+      "title": "Continuity",
+      "version": "3.0.1+26.3",
+      "file": "continuity-3.0.1+26.3.jar",
+      "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+      "sha256": "429fb0946118e86cce8ace8b57d07e1971088fb3f8115439bb0f2f12df14f511",
+      "size": 1002033,
+      "license": "LGPL-3.0-only",
+      "page": "https://modrinth.com/mod/continuity",
+      "switch": "continuity"
+    },
+    {
+      "id": "entity_texture_features",
+      "title": "Entity Texture Features",
+      "version": "7.2.9",
+      "file": "entity_texture_features-7.2.9-26.3-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/vkh5x5qi/entity_texture_features-7.2.9-26.3-fabric.jar",
+      "sha256": "2ce8cde23b2093f88bcfe0faeb6013fee60f3a73126e58230aff6676c3afa784",
+      "size": 808641,
+      "license": "LGPL-3.0-only",
+      "page": "https://modrinth.com/mod/entitytexturefeatures",
+      "switch": "entity_texture_features"
+    },
+    {
+      "id": "nuit",
+      "title": "Nuit",
+      "version": "1.0.0+mc26.3",
+      "file": "nuit-fabric-1.0.0+mc26.3.jar",
+      "url": "https://cdn.modrinth.com/data/YBz7DOs8/versions/HWRWbb4u/nuit-fabric-1.0.0%2Bmc26.3.jar",
+      "sha256": "503da24a4d1fdb872da51f632767912d39b92d29774d0c84bb2a4a439b8c6fa6",
+      "size": 797705,
+      "license": "MIT",
+      "page": "https://modrinth.com/mod/nuit",
+      "switch": "nuit"
+    },
+    {
+      "id": "nuit_interop",
+      "title": "Nuit Interop",
+      "version": "1.0.0+mc26.3",
+      "file": "nuit-interop-fabric-1.0.0+mc26.3.jar",
+      "url": "https://cdn.modrinth.com/data/HpdHOPOp/versions/Dda2CG1t/nuit-interop-fabric-1.0.0%2Bmc26.3.jar",
+      "sha256": "a7565257412fd48a0a6b9928afc3df86ae267a904b33d5e38e4a951b98b22b9b",
+      "size": 771911,
+      "license": "MIT",
+      "page": "https://modrinth.com/mod/nuit-interop",
+      "switch": "nuit"
+    },
+    {
+      "id": "viafabricplus",
+      "title": "ViaFabricPlus",
+      "version": "5.1.4",
+      "file": "ViaFabricPlus-5.1.4.jar",
+      "url": "https://cdn.modrinth.com/data/rIC2XJV4/versions/SEqOLZ4C/ViaFabricPlus-5.1.4.jar",
+      "sha256": "43e23213529812c0614af8217f952a881366f2b5ae49816797d375a1c3e5b7c1",
+      "size": 10420655,
+      "license": "GPL-3.0-or-later",
+      "page": "https://modrinth.com/mod/viafabricplus",
+      "switch": "viafabricplus"
+    },
+    {
+      "id": "viafabric",
+      "title": "ViaFabric",
+      "version": "0.4.22+203-26.x",
+      "file": "ViaFabric-0.4.22+203-26.x.jar",
+      "url": "https://cdn.modrinth.com/data/YlKdE5VK/versions/wNLPnJK1/ViaFabric-0.4.22%2B203-26.x.jar",
+      "sha256": "281f5a8f5743d9e597b6a3b0155d36e08be431ee30fcb8fdea8b2fc50a13a9c8",
+      "size": 6093948,
+      "license": "GPL-3.0-only",
+      "page": "https://modrinth.com/mod/viafabric",
+      "switch": "viafabric"
+    },
+    {
+      "id": "viaversion",
+      "title": "ViaVersion",
+      "version": "5.13.2",
+      "file": "ViaVersion-5.13.2.jar",
+      "url": "https://cdn.modrinth.com/data/P1OZGk5p/versions/XHMZp9nz/ViaVersion-5.13.2.jar",
+      "sha256": "76868b1f77c0dfafe844120ff8048e26f899b21e3e8e1653111e4ffdff7cf67e",
+      "size": 6612292,
+      "license": "GPL-3.0-or-later",
+      "page": "https://modrinth.com/mod/viaversion",
+      "switch": "viafabric"
+    },
+    {
+      "id": "viabackwards",
+      "title": "ViaBackwards",
+      "version": "5.13.2",
+      "file": "ViaBackwards-5.13.2.jar",
+      "url": "https://cdn.modrinth.com/data/NpvuJQoq/versions/nNseUa6j/ViaBackwards-5.13.2.jar",
+      "sha256": "160582b694ceb3353bcaec726bab11570c52b5349e5dec457f2ce8263c00dc85",
+      "size": 1442227,
+      "license": "GPL-3.0-only",
+      "page": "https://modrinth.com/mod/viabackwards",
+      "switch": "viafabric"
+    }
+  ],
+  "libraries": [
+    {
+      "name": "net.raphimc:MinecraftAuth:5.0.2",
+      "url": "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar",
+      "sha256": "5bb0bb27c423dbe627f637dc5e3db54abd929137d39546b5e3fed762c2dab6a8",
+      "size": 175855,
+      "license": "LGPL-3.0",
+      "page": "https://github.com/RaphiMC/MinecraftAuth"
+    },
+    {
+      "name": "net.lenni0451.commons:httpclient:1.9.2",
+      "url": "https://repo1.maven.org/maven2/net/lenni0451/commons/httpclient/1.9.2/httpclient-1.9.2.jar",
+      "sha256": "d8b2a49a536d9e9294e39292827f9978f304438081d7726bc5395d2dae8a0e5c",
+      "size": 103371,
+      "license": "MIT",
+      "page": "https://github.com/Lenni0451/commons"
+    },
+    {
+      "name": "net.lenni0451.commons:gson:1.9.2",
+      "url": "https://repo1.maven.org/maven2/net/lenni0451/commons/gson/1.9.2/gson-1.9.2.jar",
+      "sha256": "62e171daa022de3929ba4898f290dfe1a98e482b9f719db34e1da57970f84617",
+      "size": 16973,
+      "license": "MIT",
+      "page": "https://github.com/Lenni0451/commons"
+    }
+  ]
+}

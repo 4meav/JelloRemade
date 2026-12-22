@@ -134,6 +134,11 @@ pub struct UpdateSettings {
     pub seen_version: Option<String>,
     /// A version that was rolled back: not offered again until the user checks by hand.
     pub skipped_version: Option<String>,
+    /// Notices from the Jello data closed with ×, by id: they don't show again.
+    pub hidden_notices: Vec<String>,
+    /// Per Minecraft version, the built-in add-ons that were out when Mods was last opened: the ones that came out
+    /// since get a New tag.
+    pub seen_addons: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 impl Default for UpdateSettings {
@@ -145,6 +150,8 @@ impl Default for UpdateSettings {
             last_checked: None,
             seen_version: None,
             skipped_version: None,
+            hidden_notices: Vec::new(),
+            seen_addons: std::collections::BTreeMap::new(),
         }
     }
 }

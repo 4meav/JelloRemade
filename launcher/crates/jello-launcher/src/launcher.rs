@@ -214,6 +214,12 @@ pub struct Launcher {
     pub storage: crate::screens::storage::StorageState,
     /// The UI language's font (Polish, Russian, Chinese, Japanese), fetched the first time it is used.
     pub fonts: crate::fonts::Fonts,
+    /// The Jello data (boards L1–L4): add-on lists, news, notices, pulled versions and language packs.
+    pub data: crate::jellodata::DataState,
+    /// The Minecraft versions last handed to the version menu (`jello_core::versions::set_found`).
+    found_versions: Vec<String>,
+    /// A language picked whose pack is being downloaded: saved and used once it is in.
+    pub pending_lang: Option<String>,
 }
 
 /// See [`Launcher::party_profile`].
@@ -307,6 +313,11 @@ impl Launcher {
         };
         let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
         let mut settings = Settings::load(&base);
+        // the language pack in the cache is used from the first frame; English until there is one
+        let data = crate::jellodata::DataState::new(snapshot);
+        if let Some(i) = jello_core::i18n::wanted(&settings.general.language) {
+            data.install_cached(i);
+        }
         jello_core::i18n::set_language(&settings.general.language);
         // a beta build starts on Beta until the user picks a channel
         settings.updates.follow_build(crate::updater::VERSION);
@@ -395,6 +406,9 @@ impl Launcher {
             located,
             storage: crate::screens::storage::StorageState::default(),
             fonts: crate::fonts::Fonts::default(),
+            data,
+            found_versions: Vec::new(),
+            pending_lang: None,
         };
         if game_folder_gone {
             l.save_settings();
@@ -421,7 +435,73 @@ impl Launcher {
         if screen == Screen::Launching && snapshot {
             l.play = Some(Play::demo());
         }
+        l.sync_data();
         l
+    }
+
+    // ---- the Jello data ----------------------------------------------------------------------------
+
+    /// Read the Jello data's index again in the background (at start, Check now, Mods Refresh), with the pack of
+    /// the language wanted (the system's on first start).
+    pub fn refresh_data(&mut self, manual: bool) {
+        let want = self.pending_lang.clone().unwrap_or_else(|| self.settings.general.language.clone());
+        let langs = jello_core::i18n::wanted(&want).map(|i| vec![jello_core::i18n::LANGUAGES[i].tag.to_string()]).unwrap_or_default();
+        self.data.refresh(&self.backend, manual, langs);
+    }
+
+    /// Hand the add-on lists and pulled versions to the updater.
+    fn sync_data(&mut self) {
+        let d = &self.data.data;
+        self.updates.set_data(d.addon_lists(), d.pulled("client"), d.pulled("launcher"));
+    }
+
+    /// Pick a language in the Language sheet (`""` = match this computer): used now when its pack is in, else
+    /// downloaded first (board L4) and used once it arrives. False when it can't be downloaded now.
+    pub fn pick_language(&mut self, tag: &str) -> bool {
+        let ready = jello_core::i18n::wanted(tag).is_none_or(|i| jello_core::i18n::installed(i) || self.data.install_cached(i));
+        if ready {
+            self.pending_lang = None;
+            self.data.lang_failed = None;
+            jello_core::i18n::set_language(tag);
+            self.settings.general.language = tag.to_string();
+            self.save_settings();
+            return true;
+        }
+        let i = jello_core::i18n::wanted(tag).unwrap_or(0);
+        if self.snapshot || !self.data.fetch_lang(&self.backend, i) {
+            self.data.lang_failed = Some(i);
+            self.pending_lang = None;
+            return false;
+        }
+        self.pending_lang = Some(tag.to_string());
+        true
+    }
+
+    fn pump_data(&mut self) {
+        let p = self.data.poll(crate::timefmt::now_ms());
+        if p.changed {
+            self.sync_data();
+        }
+        if p.lang_failed.is_some() {
+            self.pending_lang = None;
+        }
+        if let Some(i) = p.lang_ready {
+            if let Some(tag) = self.pending_lang.take()
+                && jello_core::i18n::wanted(&tag) == Some(i)
+            {
+                self.settings.general.language = tag;
+                if !self.snapshot {
+                    self.save_settings();
+                }
+            }
+            jello_core::i18n::set_language(&self.settings.general.language);
+        }
+        // the version menu: the built-in versions and those a client release was found for
+        let found = self.updates.found_versions();
+        if found != self.found_versions {
+            jello_core::versions::set_found(found.clone());
+            self.found_versions = found;
+        }
     }
 
     pub fn selected_profile(&self) -> &Profile {
@@ -789,6 +869,7 @@ impl Launcher {
         self.pump_version_switch();
         self.pump_sign_in();
         self.pump_network();
+        self.pump_data();
         self.pump_updates();
         let evs: Vec<Ev> = match self.play.as_ref().and_then(|p| p.handle.as_ref()) {
             Some(h) => h.events.try_iter().collect(),
@@ -1057,7 +1138,11 @@ impl Launcher {
 
     /// `--demo <state>`: sample update states for screenshots (see `UpdateState::demo`).
     pub fn demo_update(&mut self, name: &str) -> bool {
-        if crate::screens::storage::demo(self, name) || self.fonts.demo(name) {
+        if crate::screens::storage::demo(self, name) || self.fonts.demo(name) || self.data.demo(name) {
+            return true;
+        }
+        if name == "addons-updated" {
+            self.demo_addons_updated();
             return true;
         }
         if let Some(rest) = name.strip_prefix("version-") {
@@ -1087,6 +1172,31 @@ impl Launcher {
             self.whats_new_open = true;
         }
         true
+    }
+
+    /// `--demo addons-updated` (boards L1, L2): the sample add-on lists, and a Jello data list for 26.4.1 that brings
+    /// ViaFabricPlus and ViaFabric, out since Mods was last opened; the data checked a minute ago.
+    fn demo_addons_updated(&mut self) {
+        let mc = "26.4.1";
+        let mut lists = crate::version_switch::sample_lists();
+        let Some(all) = lists.iter().find(|r| r.manifest.minecraft == "26.3").and_then(|r| r.addons.clone()) else { return };
+        let via = |a: &crate::updater::Addon| matches!(a.id.as_str(), "viafabricplus" | "viafabric" | "viaversion" | "viabackwards");
+        // the client release's own list for 26.4.1 has no Via add-ons; the Jello data's list brings them
+        let Some(r) = lists.iter_mut().find(|r| r.manifest.minecraft == mc) else { return };
+        let Some(own) = r.addons.as_mut() else { return };
+        own.mods.retain(|a| !via(a));
+        let before: Vec<String> = jello_core::BUILTIN_MODS.iter().filter(|b| !crate::version_switch::switch_not_out(b.key, Some(own))).map(|b| b.key.to_string()).collect();
+        let mut list = own.clone();
+        list.mods.extend(all.mods.iter().filter(|a| via(a)).cloned());
+        for c in lists {
+            self.updates.set_target(c);
+        }
+        let today = crate::timefmt::iso_date(crate::timefmt::now_ms());
+        let part = crate::jellodata::Part { kind: "addons".into(), minecraft: mc.into(), client_min: "6.0.0-beta.5".into(), changed: today, ..Default::default() };
+        self.data.data.addons.insert(mc.into(), (part, list));
+        self.data.demo_checked();
+        self.settings.updates.seen_addons.insert(mc.into(), before);
+        self.sync_data();
     }
 
     /// `--demo version-…` (boards V2, V3, V6, V7), with sample add-on lists for every version (26.4.1 without
@@ -1161,6 +1271,7 @@ impl Launcher {
     /// Check now (Updates, Settings): also offers a version that was rolled back.
     pub fn check_updates_now(&mut self) {
         self.updates.check(self.settings.updates.channel, true);
+        self.refresh_data(true);
     }
 
     fn pump_updates(&mut self) {
@@ -1253,6 +1364,13 @@ impl App for Launcher {
     fn frame(&mut self, ui: &mut Ui) {
         crate::screens::language::sync(ui);
         self.fonts.frame(ui, &self.backend, self.snapshot);
+        // New tags and "Add-on list updated" last one visit to Mods
+        if self.screen != Screen::Mods {
+            self.mods_ui.visit = None;
+        }
+        if self.data.lang_busy() {
+            ui.request_frame_in(0.1);
+        }
         if !self.motion_applied {
             self.motion_applied = true;
             ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);
@@ -1267,6 +1385,8 @@ impl App for Launcher {
                 selfupdate::report_started();
                 let s = &self.settings.updates;
                 self.updates.daily(s.auto_update, s.last_checked, crate::timefmt::now_ms(), s.channel);
+                // the Jello data: one small request each start
+                self.refresh_data(false);
             }
         }
         if self.autoupdate {

@@ -137,7 +137,8 @@ impl Default for Profile {
             client: Client::Jello,
             mods: Sharing::Shared,
             packs: Sharing::Shared,
-            version: DEFAULT_VERSION.to_string(),
+            // the newest Minecraft version Jello plays (built in, or found since)
+            version: crate::versions::newest(),
             memory_mb: None,
             java_args: None,
             window_size: None,
@@ -173,7 +174,7 @@ impl Profile {
             self.memory_mb = Some(snap_memory(mb));
         }
         if self.version.trim().is_empty() {
-            self.version = DEFAULT_VERSION.to_string();
+            self.version = crate::versions::newest();
         }
         if let Some(a) = &self.java_args {
             let a = a.trim().to_string();
@@ -459,7 +460,7 @@ impl ProfileStore {
     /// version copy of `base` (the party's profile name) and otherwise fresh: no worlds, Jello's own mods. Added at
     /// the end; the other profiles don't change. Only for a version Jello plays.
     pub fn create_for_version(&mut self, base: &str, version: &str, client: Client) -> Result<&Profile> {
-        if !MINECRAFT_VERSIONS.contains(&version) {
+        if !crate::versions::plays(version) {
             return Err(Error::Invalid(format!("Jello doesn't play Minecraft {version}")));
         }
         let name = self.versioned_name(base, version)?;

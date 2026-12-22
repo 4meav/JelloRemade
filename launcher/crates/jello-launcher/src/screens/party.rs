@@ -193,7 +193,7 @@ fn no_profile(l: &Launcher, ui: &mut Ui, x: f32, mut y: f32, w: f32, q: &LaunchP
     ui.rect(b, &BoxStyle::solid(Color::hex(0xfff6dc)).radius(12.0).border(1.0, Color::hex(0xf0d98c)));
     ui.text(Rect::new(x + 14.0, y + 11.0, w - 28.0, th), &text, &words_st);
     y += b.h + 12.0;
-    if !jello_core::MINECRAFT_VERSIONS.contains(&q.version.as_str()) {
+    if !jello_core::versions::plays(&q.version) {
         return y;
     }
     if paper::pill(ui, Id::new("party.makeprofile"), Rect::new(x, y, w, 40.0), &crate::version_words::party_make_profile(&q.version), 14.0, Pill::Primary, true) {

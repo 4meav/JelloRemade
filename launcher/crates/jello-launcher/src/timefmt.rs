@@ -150,6 +150,48 @@ pub fn duration(ms: i64) -> String {
     }
 }
 
+/// Days since 1970-01-01 of a calendar date (days-from-civil, Howard Hinnant).
+fn civil_days(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m as i64 + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// A day the Jello data names (`"2026-12-20"`): "Today", "Yesterday", "Dec 20" (with the year when it is not this
+/// one). `None` for anything that isn't such a date.
+pub fn date_label(iso: &str, now: i64) -> Option<String> {
+    let mut it = iso.trim().splitn(3, '-');
+    let y: i64 = it.next()?.parse().ok()?;
+    let m: u32 = it.next()?.parse().ok()?;
+    let d: u32 = it.next()?.parse().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let (ny, nm, nd, ..) = parts(now);
+    Some(match civil_days(ny, nm, nd) - civil_days(y, m, d) {
+        0 => t!("time.today").into(),
+        1 => t!("time.yesterday").into(),
+        _ if y == ny => short_date(m, d),
+        _ => date_year(m, d, y),
+    })
+}
+
+/// "Updated today", "Updated yesterday", "Updated Dec 20": when a part of the Jello data last changed.
+pub fn updated_label(iso: &str, now: i64) -> Option<String> {
+    let label = date_label(iso, now)?;
+    Some(if label == t!("time.today") {
+        t!("data.updated.today").into()
+    } else if label == t!("time.yesterday") {
+        t!("data.updated.yesterday").into()
+    } else {
+        t!("data.updated.on", date = label)
+    })
+}
+
 /// Section heading for a day: "TODAY", "YESTERDAY", "DECEMBER 11" (with the year when it is not this one).
 pub fn day_heading(ms: i64, now: i64) -> String {
     let age = day_number(now) - day_number(ms);

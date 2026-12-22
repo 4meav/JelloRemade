@@ -319,10 +319,18 @@ pub struct ClientLookup {
     pub needs_launcher: Option<(String, String)>,
 }
 
-/// For each Minecraft version in `versions`: [`pick_client`] among the releases for that version. Releases for other
-/// versions are left out.
-pub fn pick_clients(all: Vec<ClientRelease>, launcher: &str, versions: &[String]) -> ClientLookups {
-    versions.iter().map(|v| (v.clone(), pick_client(all.iter().filter(|r| r.manifest.minecraft == *v).cloned().collect(), launcher))).collect()
+/// For each Minecraft version in `versions`, and each other one a release is for (a version that came out after this
+/// launcher, so its version menu lists it): [`pick_client`] among the releases for that version. Pulled versions
+/// (`skip`) are never picked.
+pub fn pick_clients(all: Vec<ClientRelease>, launcher: &str, versions: &[String], skip: &[String]) -> ClientLookups {
+    let all: Vec<ClientRelease> = all.into_iter().filter(|r| !skip.contains(&r.version)).collect();
+    let mut mcs: Vec<String> = versions.to_vec();
+    for r in &all {
+        if !mcs.contains(&r.manifest.minecraft) && jello_core::versions::is_version_number(&r.manifest.minecraft) {
+            mcs.push(r.manifest.minecraft.clone());
+        }
+    }
+    mcs.iter().map(|v| (v.clone(), pick_client(all.iter().filter(|r| r.manifest.minecraft == *v).cloned().collect(), launcher))).collect()
 }
 
 /// The Minecraft versions the launcher looks for client releases for: every one it plays.
@@ -429,10 +437,12 @@ pub trait UpdateSource: Send + Sync {
     }
     /// The newest launcher release on `channel` with a launcher for this computer (Beta also sees pre-releases),
     /// its SHA-256 resolved; `None` when there is none.
-    fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>>;
-    /// For each Minecraft version of `versions`: the newest client release on `channel` for it that launcher
-    /// `launcher` can install, its file lists fetched and checked.
-    fn latest_clients<'a>(&'a self, channel: UpdateChannel, launcher: &'a str, versions: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>>;
+    /// Pulled versions (`skip`, from the Jello data) are passed over.
+    fn latest<'a>(&'a self, channel: UpdateChannel, skip: &'a [String]) -> BoxFuture<'a, Result<Option<Release>, UpdateError>>;
+    /// For each Minecraft version of `versions` (and each newer one found on the way): the newest client release on
+    /// `channel` for it that launcher `launcher` can install and that isn't pulled (`skip`), its file lists fetched
+    /// and checked.
+    fn latest_clients<'a>(&'a self, channel: UpdateChannel, launcher: &'a str, versions: &'a [String], skip: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>>;
     /// Fetch `asset` to `dest`, resuming `dest.part` if there is one, and check it against `sha256`. Reports bytes
     /// of this file so far.
     fn fetch<'a>(&'a self, asset: &'a Asset, sha256: &'a str, dest: &'a Path, progress: Progress<'a>) -> BoxFuture<'a, Result<(), UpdateError>>;
@@ -583,7 +593,7 @@ fn host_of(url: &str) -> &str {
 }
 
 /// `JELLO_UPDATE_API=http://127.0.0.1:8765`: only plain loopback addresses count.
-fn local_api() -> Option<String> {
+pub(crate) fn local_api() -> Option<String> {
     let v = std::env::var("JELLO_UPDATE_API").ok()?;
     let v = v.trim().trim_end_matches('/');
     let ok = ["http://127.0.0.1:", "http://localhost:", "http://[::1]:"].iter().any(|p| v.starts_with(p)) && !v[7..].contains(['/', '@', '?', '#']);
@@ -831,12 +841,12 @@ impl GithubReleases {
 }
 
 impl UpdateSource for GithubReleases {
-    fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>> {
+    fn latest<'a>(&'a self, channel: UpdateChannel, skip: &'a [String]) -> BoxFuture<'a, Result<Option<Release>, UpdateError>> {
         Box::pin(async move {
             let list = self.list(LAUNCHER_TAG).await?;
             let best = list
                 .iter()
-                .filter(|(_, r)| on_channel(r, channel) && launcher_asset(&assets_from_json(r)).is_some())
+                .filter(|(v, r)| on_channel(r, channel) && !skip.contains(v) && launcher_asset(&assets_from_json(r)).is_some())
                 .fold(None::<&(String, serde_json::Value)>, |best, item| match best {
                     Some(b) if !is_newer(&item.0, &b.0) => Some(b),
                     _ => Some(item),
@@ -848,13 +858,13 @@ impl UpdateSource for GithubReleases {
         })
     }
 
-    fn latest_clients<'a>(&'a self, channel: UpdateChannel, launcher: &'a str, versions: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>> {
+    fn latest_clients<'a>(&'a self, channel: UpdateChannel, launcher: &'a str, versions: &'a [String], skip: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>> {
         Box::pin(async move {
             // newest first, until every version has one that fits this launcher. Only the file list says which
             // version a release is for, so each one looked at costs that small file; the add-on list is fetched
             // only for a release that is kept.
             let mut found: Vec<ClientRelease> = Vec::new();
-            let mut done: Vec<&String> = Vec::new();
+            let mut done: Vec<String> = Vec::new();
             let mut looked = 0;
             'pages: for page in 1..=CLIENT_PAGES {
                 let list = match self.list_page(CLIENT_TAG, page).await {
@@ -871,8 +881,12 @@ impl UpdateSource for GithubReleases {
                 let mut list: Vec<_> = list.into_iter().filter(|(_, r)| on_channel(r, channel)).collect();
                 list.sort_by(|a, b| version_cmp(&b.0, &a.0));
                 for (v, r) in &list {
-                    if versions.iter().all(|w| done.contains(&w)) || looked >= CLIENT_LOOKS {
+                    if versions.iter().all(|w| done.contains(w)) || looked >= CLIENT_LOOKS {
                         break 'pages;
+                    }
+                    // pulled: as if it were not there, so the one before it is found
+                    if skip.contains(v) {
+                        continue;
                     }
                     looked += 1;
                     let m = match self.resolve_manifest(v, r).await {
@@ -882,8 +896,9 @@ impl UpdateSource for GithubReleases {
                             continue;
                         }
                     };
-                    let Some(mc) = versions.iter().find(|w| **w == m.minecraft) else { continue };
-                    if done.contains(&mc) {
+                    // a Minecraft version not in the list yet is kept too (it came out after this launcher)
+                    let mc = m.minecraft.clone();
+                    if done.contains(&mc) || !jello_core::versions::is_version_number(&mc) {
                         continue;
                     }
                     if is_newer(&m.launcher_min, launcher) {
@@ -900,7 +915,7 @@ impl UpdateSource for GithubReleases {
                     }
                 }
             }
-            Ok(pick_clients(found, launcher, versions))
+            Ok(pick_clients(found, launcher, versions, skip))
         })
     }
 
@@ -1093,21 +1108,21 @@ impl UpdateSource for FakeSource {
     fn is_demo(&self) -> bool {
         true
     }
-    fn latest(&self, _channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>> {
+    fn latest<'a>(&'a self, _channel: UpdateChannel, skip: &'a [String]) -> BoxFuture<'a, Result<Option<Release>, UpdateError>> {
         Box::pin(async move {
             tokio::time::sleep(Duration::from_millis(900)).await;
             match self.mode {
                 FakeMode::Offline => Err(UpdateError::Offline),
                 FakeMode::UpToDate => Ok(None),
-                FakeMode::Available | FakeMode::BadDownload => Ok(Some(Self::release()).filter(|r| is_newer(&r.version, &self.current))),
+                FakeMode::Available | FakeMode::BadDownload => Ok(Some(Self::release()).filter(|r| is_newer(&r.version, &self.current) && !skip.contains(&r.version))),
             }
         })
     }
-    fn latest_clients<'a>(&'a self, _channel: UpdateChannel, launcher: &'a str, versions: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>> {
+    fn latest_clients<'a>(&'a self, _channel: UpdateChannel, launcher: &'a str, versions: &'a [String], skip: &'a [String]) -> BoxFuture<'a, Result<ClientLookups, UpdateError>> {
         Box::pin(async move {
             match self.mode {
                 FakeMode::Offline => Err(UpdateError::Offline),
-                _ => Ok(pick_clients(Self::client_releases(), launcher, versions)),
+                _ => Ok(pick_clients(Self::client_releases(), launcher, versions, skip)),
             }
         })
     }
@@ -1468,6 +1483,23 @@ pub struct UpdateState {
     waker: Option<Waker>,
     rt: Option<tokio::runtime::Runtime>,
     task: Option<tokio::task::JoinHandle<()>>,
+    /// The Jello data's add-on lists, per Minecraft version, with the oldest client each was tested with: used
+    /// instead of the client release's own list for a client that new.
+    data_addons: BTreeMap<String, (String, AddonList)>,
+    /// Versions the Jello data says are pulled on this system: never installed or offered.
+    pulled_clients: Vec<String>,
+    pulled_launchers: Vec<String>,
+}
+
+/// `r` with the Jello data's add-on list for its Minecraft version, when the data has one and `r` is at least the
+/// client it was tested with; else as it is (its own `compatible-mods.json`).
+fn with_data_addons(mut r: ClientRelease, data: Option<&(String, AddonList)>) -> ClientRelease {
+    if let Some((min, list)) = data
+        && !is_newer(min, &r.version)
+    {
+        r.addons = Some(list.clone());
+    }
+    r
 }
 
 impl UpdateState {
@@ -1501,7 +1533,59 @@ impl UpdateState {
             waker: None,
             rt: None,
             task: None,
+            data_addons: BTreeMap::new(),
+            pulled_clients: Vec::new(),
+            pulled_launchers: Vec::new(),
         }
+    }
+
+    /// What the Jello data says now: its add-on lists (Minecraft version -> (client_min, list)) and the pulled
+    /// client and launcher versions. A kept client release that is now pulled is dropped, and the next Play looks
+    /// again (finding the one before it); a launcher update to a pulled version stops.
+    pub fn set_data(&mut self, addons: BTreeMap<String, (String, AddonList)>, pulled_clients: Vec<String>, pulled_launchers: Vec<String>) {
+        self.data_addons = addons;
+        if pulled_clients != self.pulled_clients {
+            let before = self.targets.len();
+            self.targets.retain(|_, r| !pulled_clients.contains(&r.version));
+            if self.targets.len() != before {
+                eprintln!("update: a kept Jello client release was pulled; Play looks again");
+                self.client_looked = false;
+                self.prefetched = None;
+            }
+            self.pulled_clients = pulled_clients;
+            self.sync_view();
+        }
+        if pulled_launchers != self.pulled_launchers {
+            self.pulled_launchers = pulled_launchers;
+            let pulled = self.newer().is_some_and(|r| self.pulled_launchers.contains(&r.version));
+            if pulled {
+                eprintln!("update: the launcher update found was pulled");
+                if matches!(self.phase, Phase::Downloading { .. } | Phase::Ready { .. }) {
+                    self.cancel();
+                }
+                if let Phase::Ready { release, .. } = &self.phase {
+                    let _ = std::fs::remove_dir_all(self.release_dir(&release.version));
+                    let _ = std::fs::remove_file(self.dir.join("state.json"));
+                }
+                self.phase = Phase::UpToDate;
+                self.sync_quit();
+            }
+        }
+    }
+
+    /// Is the running launcher a pulled version?
+    pub fn launcher_pulled(&self) -> bool {
+        self.pulled_launchers.contains(&self.current)
+    }
+
+    /// Is client `version` pulled?
+    pub fn client_pulled(&self, version: &str) -> bool {
+        self.pulled_clients.iter().any(|v| v == version)
+    }
+
+    /// The Minecraft versions a client release this launcher can install was found for.
+    pub fn found_versions(&self) -> Vec<String> {
+        self.targets.keys().cloned().collect()
     }
 
     pub fn set_waker(&mut self, w: Waker) {
@@ -1562,9 +1646,37 @@ impl UpdateState {
         self.targets.get(mc)
     }
 
-    /// The add-on list (`compatible-mods.json`) of the client release for Minecraft `mc`, as last found.
+    /// The add-on list for Minecraft `mc`: the Jello data's when the client release Play installs is at least the
+    /// client that list was tested with, else the release's own (`compatible-mods.json`), as last found.
     pub fn addons_for(&self, mc: &str) -> Option<&AddonList> {
+        let r = self.targets.get(mc)?;
+        match self.data_addons.get(mc) {
+            Some((min, list)) if !is_newer(min, &r.version) => Some(list),
+            _ => r.addons.as_ref(),
+        }
+    }
+
+    /// [`addons_for`](Self::addons_for), else, before any client release was looked up (offline), the Jello data's
+    /// list when the client installed (`installed`) is new enough for it.
+    pub fn addons_or_data(&self, mc: &str, installed: Option<&str>) -> Option<&AddonList> {
+        self.addons_for(mc).or_else(|| {
+            let v = installed?;
+            let (min, list) = self.data_addons.get(mc)?;
+            (!is_newer(min, v)).then_some(list)
+        })
+    }
+
+    /// The client release's own add-on list for Minecraft `mc` (what the Jello data's list is compared with).
+    pub fn release_addons_for(&self, mc: &str) -> Option<&AddonList> {
         self.targets.get(mc).and_then(|r| r.addons.as_ref())
+    }
+
+    /// The Jello data's list is the one in use for `mc`.
+    pub fn data_addons_used(&self, mc: &str) -> bool {
+        match (self.targets.get(mc), self.data_addons.get(mc)) {
+            (Some(r), Some((min, _))) => !is_newer(min, &r.version),
+            _ => false,
+        }
     }
 
     /// Keep `r` as the client release Play installs for its Minecraft version, and view that version (sample data
@@ -1673,7 +1785,7 @@ impl UpdateState {
             return rolled;
         }
         let (Some(saved), Some(release)) = (saved, release) else { return None };
-        if skipped == Some(release.version.as_str()) || !is_newer(&release.version, &self.current) {
+        if skipped == Some(release.version.as_str()) || !(is_newer(&release.version, &self.current) || self.launcher_pulled()) || self.pulled_launchers.contains(&release.version) {
             return None;
         }
         let file = self.release_dir(&release.version).join(&release.launcher.name);
@@ -1699,10 +1811,11 @@ impl UpdateState {
         }
         self.phase = Phase::Checking { manual };
         let (src, tx, waker, current) = (self.source.clone(), self.tx.clone(), self.waker.clone(), self.current.clone());
+        let (skip_l, skip_c) = (self.pulled_launchers.clone(), self.pulled_clients.clone());
         self.task = Some(self.handle().spawn(async move {
-            let result = src.latest(channel).await;
+            let result = src.latest(channel, &skip_l).await;
             Self::send(&tx, &waker, Ev::Checked { result, manual });
-            let found = src.latest_clients(channel, &current, &wanted_versions()).await;
+            let found = src.latest_clients(channel, &current, &wanted_versions(), &skip_c).await;
             Self::send(&tx, &waker, Ev::ClientChecked(found.map(Box::new)));
         }));
     }
@@ -1714,7 +1827,7 @@ impl UpdateState {
 
     /// Fetch the launcher into `updates/<version>/`.
     pub fn download(&mut self, release: Release) {
-        if self.busy() || !self.can_replace_itself() {
+        if self.busy() || !self.can_replace_itself() || self.pulled_launchers.contains(&release.version) {
             return;
         }
         let dir = self.release_dir(&release.version);
@@ -1819,8 +1932,14 @@ impl UpdateState {
                     out.checked_at = Some(now_ms);
                     out.clear_skip = manual;
                     self.dismissed = false;
+                    // a pulled launcher that runs is offered the version before it (the newest that isn't pulled)
+                    let pulled_here = self.launcher_pulled();
                     self.phase = match result {
-                        Ok(Some(rel)) if is_newer(&rel.version, &self.current) && (manual || skipped != Some(rel.version.as_str())) => {
+                        Ok(Some(rel))
+                            if !self.pulled_launchers.contains(&rel.version)
+                                && (is_newer(&rel.version, &self.current) || (pulled_here && rel.version != self.current))
+                                && (manual || skipped != Some(rel.version.as_str())) =>
+                        {
                             eprintln!("update: launcher {} is available", rel.version);
                             if auto && self.can_replace_itself() {
                                 self.phase = Phase::Idle;
@@ -1940,7 +2059,8 @@ impl UpdateState {
             return false;
         }
         let look = !self.client_looked && !self.source.is_demo();
-        let known = self.targets.get(mc_version).cloned();
+        let data = self.data_addons.get(mc_version).cloned();
+        let known = self.targets.get(mc_version).cloned().map(|r| with_data_addons(r, data.as_ref()));
         if !look && known.is_none() {
             return false;
         }
@@ -1972,6 +2092,7 @@ impl UpdateState {
         if !wanted.contains(&mc) {
             wanted.push(mc.clone());
         }
+        let skip = self.pulled_clients.clone();
         let task = self.handle().spawn(async move {
             let send = |e: CEv| {
                 let _ = tx.send(e);
@@ -1982,10 +2103,10 @@ impl UpdateState {
             let r = async {
                 let mut release = known;
                 if look {
-                    match src.latest_clients(chan, &current, &wanted).await {
+                    match src.latest_clients(chan, &current, &wanted, &skip).await {
                         Ok(l) => {
                             if let Some(u) = l.get(&mc).and_then(|l| l.usable.as_ref()) {
-                                release = Some(u.clone());
+                                release = Some(with_data_addons(u.clone(), data.as_ref()));
                             }
                             send(CEv::Looked(Box::new(l)));
                         }
@@ -2142,13 +2263,16 @@ impl UpdateState {
 
     /// Is there a client release, for the Minecraft version in view, newer than `installed` for Play to put in place?
     pub fn client_waiting(&self, installed: Option<&str>) -> Option<&ClientRelease> {
-        self.target.as_ref().filter(|r| installed.is_none_or(|v| is_newer(&r.version, v)))
+        // a pulled client goes back to the release kept (older) at the next Play
+        self.target.as_ref().filter(|r| installed.is_none_or(|v| is_newer(&r.version, v) || (self.client_pulled(v) && r.version != v)))
     }
 
     /// With automatic updates on: download the client release Play installs next, so Play only puts it in place.
     /// Once a session per version; Play takes over a download that is still running.
     pub fn prefetch_client(&mut self, installed: Option<&str>) {
         let Some(r) = self.client_waiting(installed).cloned() else { return };
+        let data = self.data_addons.get(&r.manifest.minecraft).cloned();
+        let r = with_data_addons(r, data.as_ref());
         if self.source.is_demo() || self.client.is_some() || self.prefetch.is_some() || self.prefetch_tried.contains(&r.version) || self.prefetched.as_ref() == Some(&r.version) {
             return;
         }
@@ -2519,13 +2643,103 @@ mod tests {
         c
     }
 
+    fn addon_list(mc: &str, ids: &[&str]) -> AddonList {
+        let mods = ids
+            .iter()
+            .map(|id| Addon {
+                id: id.to_string(),
+                title: id.to_string(),
+                version: "1.0.0".into(),
+                file: format!("{id}-1.0.0.jar"),
+                url: format!("https://cdn.modrinth.com/data/sample/{id}-1.0.0.jar"),
+                sha256: String::new(),
+                size: 1,
+                license: None,
+                page: None,
+                switch: Some(id.to_string()),
+            })
+            .collect();
+        AddonList { schema: "jello-addons/1".into(), minecraft: mc.into(), mods, libraries: Vec::new() }
+    }
+
+    #[test]
+    fn a_pulled_client_is_never_picked_and_an_installed_one_goes_back() {
+        let all = vec![client_for("26.4.1", "6.0.0-beta.5", "6.0.0-beta.5"), client_for("26.4.1", "6.0.0-beta.6", "6.0.0-beta.5")];
+        let pulled = vec!["6.0.0-beta.6".to_string()];
+        // the newest release that isn't pulled
+        let got = pick_clients(all.clone(), "6.0.0-beta.6", &["26.4.1".to_string()], &pulled);
+        assert_eq!(got["26.4.1"].usable.as_ref().map(|r| r.version.as_str()), Some("6.0.0-beta.5"));
+
+        let d = tmp("pulled-client");
+        let mut u = UpdateState::new(d.join("updates"), true);
+        u.current = "6.0.0-beta.6".into();
+        u.view("26.4.1");
+        u.take_lookup(pick_clients(all, "6.0.0-beta.6", &["26.4.1".to_string()], &[]));
+        assert_eq!(u.target.as_ref().map(|r| r.version.as_str()), Some("6.0.0-beta.6"));
+        // the data says beta 6 was pulled: it is not kept, and Play looks again
+        u.set_data(BTreeMap::new(), pulled.clone(), Vec::new());
+        assert!(u.client_pulled("6.0.0-beta.6"));
+        assert!(u.target.is_none());
+        assert!(!u.looked());
+        // the look finds beta 5: a profile with the pulled beta 6 installed gets it at its next Play, one with
+        // beta 5 has nothing waiting
+        u.take_lookup(pick_clients(vec![client_for("26.4.1", "6.0.0-beta.5", "6.0.0-beta.5")], "6.0.0-beta.6", &["26.4.1".to_string()], &pulled));
+        assert_eq!(u.client_waiting(Some("6.0.0-beta.6")).map(|r| r.version.as_str()), Some("6.0.0-beta.5"));
+        assert!(u.client_waiting(Some("6.0.0-beta.5")).is_none());
+    }
+
+    #[test]
+    fn a_pulled_launcher_is_never_downloaded() {
+        let d = tmp("pulled-launcher");
+        let mut u = UpdateState::new(d.join("updates"), true);
+        u.current = "6.0.0-beta.5".into();
+        u.set_data(BTreeMap::new(), Vec::new(), vec!["6.0.0-beta.7".to_string()]);
+        assert!(!u.launcher_pulled());
+        let mut r = FakeSource::release();
+        r.version = "6.0.0-beta.7".into();
+        u.download(r);
+        assert!(!u.busy());
+        assert!(!d.join("updates").join("6.0.0-beta.7").exists());
+        // the one running was pulled
+        u.set_data(BTreeMap::new(), Vec::new(), vec!["6.0.0-beta.5".to_string()]);
+        assert!(u.launcher_pulled());
+    }
+
+    #[test]
+    fn the_data_add_on_list_is_used_from_its_client_min() {
+        let d = tmp("data-addons");
+        let mut u = UpdateState::new(d.join("updates"), true);
+        u.current = "6.0.0-beta.6".into();
+        let mut r = client_for("26.4.1", "6.0.0-beta.5", "6.0.0-beta.5");
+        r.addons = Some(addon_list("26.4.1", &["sodium"]));
+        u.set_target(r);
+        let data = addon_list("26.4.1", &["sodium", "viafabricplus"]);
+        // made for clients from beta 6: beta 5 keeps its own list
+        u.set_data(BTreeMap::from([("26.4.1".to_string(), ("6.0.0-beta.6".to_string(), data.clone()))]), Vec::new(), Vec::new());
+        assert_eq!(u.addons_for("26.4.1").map(|a| a.mods.len()), Some(1));
+        assert!(!u.data_addons_used("26.4.1"));
+        assert!(u.addons_or_data("26.4.1", Some("6.0.0-beta.6")).is_some_and(|a| a.mods.len() == 1));
+        // from beta 5: the data's list
+        u.set_data(BTreeMap::from([("26.4.1".to_string(), ("6.0.0-beta.5".to_string(), data))]), Vec::new(), Vec::new());
+        assert_eq!(u.addons_for("26.4.1").map(|a| a.mods.len()), Some(2));
+        assert!(u.data_addons_used("26.4.1"));
+        assert_eq!(u.release_addons_for("26.4.1").map(|a| a.mods.len()), Some(1));
+        // no client release known yet (offline): the installed client decides
+        let mut offline = UpdateState::new(d.join("offline"), true);
+        offline.set_data(BTreeMap::from([("26.4.1".to_string(), ("6.0.0-beta.5".to_string(), addon_list("26.4.1", &["sodium", "viafabricplus"])))]), Vec::new(), Vec::new());
+        assert!(offline.addons_or_data("26.4.1", Some("6.0.0-beta.5")).is_some());
+        assert!(offline.addons_or_data("26.4.1", Some("6.0.0-beta.4")).is_none());
+        assert!(offline.addons_or_data("26.4.1", None).is_none());
+    }
+
     #[test]
     fn each_minecraft_version_keeps_its_own_client_release() {
         let all = vec![client_for("26.3", "6.0.0-beta.4", "6.0.0-beta.4"), client_for("26.4.1", "6.0.0-beta.5", "6.0.0-beta.5"), client_for("26.4.1", "6.0.0-beta.6", "6.0.0-beta.6"), client_for("1.21", "6.0.0-beta.7", "6.0.0-beta.0")];
         let wanted = vec!["26.4.1".to_string(), "26.3".to_string()];
-        let got = pick_clients(all, "6.0.0-beta.5", &wanted);
-        // newer 26.4.1 releases never take a 26.3 profile's client away; a version not played is not looked at
-        assert_eq!(got.keys().collect::<Vec<_>>(), ["26.3", "26.4.1"]);
+        let got = pick_clients(all, "6.0.0-beta.5", &wanted, &[]);
+        // newer 26.4.1 releases never take a 26.3 profile's client away; a version the launcher didn't know of comes
+        // in with its release (the version menu lists it)
+        assert_eq!(got.keys().collect::<Vec<_>>(), ["1.21", "26.3", "26.4.1"]);
         assert_eq!(got["26.3"].usable.as_ref().map(|r| r.version.as_str()), Some("6.0.0-beta.4"));
         assert_eq!(got["26.3"].needs_launcher, None);
         assert_eq!(got["26.4.1"].usable.as_ref().map(|r| r.version.as_str()), Some("6.0.0-beta.5"));

@@ -41,9 +41,54 @@ pub fn mods_folder_name(version: &str) -> String {
     if safe.is_empty() || safe.starts_with('.') || safe.ends_with('.') || safe.contains("..") { "mods".into() } else { format!("mods-{safe}") }
 }
 
+/// Minecraft versions found since the program was built: each has a client release this launcher can install
+/// (the launcher fills it from what its update check found).
+static FOUND: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// A Minecraft version number as a release names it: digits and dots only ("26.5", "26.4.2").
+pub fn is_version_number(v: &str) -> bool {
+    !v.is_empty() && v.len() <= 16 && v.starts_with(|c: char| c.is_ascii_digit()) && !v.ends_with('.') && !v.contains("..") && v.chars().all(|c| c.is_ascii_digit() || c == '.')
+}
+
+/// The Minecraft versions with a client release this launcher can install, besides the built-in ones. Anything
+/// that isn't a plain version number is left out.
+pub fn set_found<I: IntoIterator<Item = String>>(found: I) {
+    let mut v: Vec<String> = found.into_iter().filter(|v| is_version_number(v)).collect();
+    v.sort_by(|a, b| compare(b, a));
+    v.dedup();
+    if let Ok(mut f) = FOUND.write() {
+        *f = v;
+    }
+}
+
+/// Every Minecraft version Jello plays, newest first: [`MINECRAFT_VERSIONS`] and the ones found later (the
+/// toolbar's version menu lists these).
+pub fn all() -> Vec<String> {
+    let mut v: Vec<String> = MINECRAFT_VERSIONS.iter().map(|s| s.to_string()).collect();
+    if let Ok(f) = FOUND.read() {
+        for x in f.iter() {
+            if !v.contains(x) {
+                v.push(x.clone());
+            }
+        }
+    }
+    v.sort_by(|a, b| compare(b, a));
+    v
+}
+
+/// The newest Minecraft version Jello plays: new profiles start on it.
+pub fn newest() -> String {
+    all().into_iter().next().unwrap_or_else(|| DEFAULT_VERSION.to_string())
+}
+
+/// Does Jello play `version` (built in, or found)?
+pub fn plays(version: &str) -> bool {
+    MINECRAFT_VERSIONS.contains(&version) || FOUND.read().is_ok_and(|f| f.iter().any(|v| v == version))
+}
+
 /// Is `version` the newest Jello plays?
 pub fn is_latest(version: &str) -> bool {
-    MINECRAFT_VERSIONS.first().is_some_and(|v| *v == version)
+    newest() == version
 }
 
 /// Compare dotted versions part by part: numbers as numbers (`0.169.10` > `0.169.9`), a missing part as 0
@@ -191,6 +236,14 @@ mod tests {
         assert_eq!(mods_folder_name("a/b.c"), "mods-ab.c");
         assert_eq!(MINECRAFT_VERSIONS[0], DEFAULT_VERSION);
         assert!(is_latest("26.4.1") && !is_latest("26.3"));
+    }
+
+    #[test]
+    fn only_plain_version_numbers_count_as_found() {
+        assert!(is_version_number("26.5") && is_version_number("26.4.2"));
+        for bad in ["", "26.5-pre1", "../26", "26..5", "26.5.", "x26", "26.5 ", "1234567890.1234567"] {
+            assert!(!is_version_number(bad), "{bad}");
+        }
     }
 
     #[test]
