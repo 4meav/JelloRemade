@@ -492,7 +492,7 @@ mod tests {
         if cfg!(target_os = "macos") {
             let src = fake_app(&d.join("build"), selfbuild::BUNDLE_ID);
             let zip = ver.join("jello-launcher-6.0.0-beta.5-macos-universal.zip");
-            run(Command::new("ditto").args(["-c", "-k", "--keepParent"]).arg(&src).arg(&zip), "zip").unwrap();
+            run(Command::new("ditto").args(["-c", "-k", "--keepParent"]).arg(&src).arg(&zip), Step::Unpack).unwrap();
             let install = Install::MacApp(d.join("Applications/Jello.app"));
             let app = prepare_for(&install, &zip).unwrap();
             assert_eq!(app, ver.join("unpacked/Jello.app"));
@@ -504,7 +504,7 @@ mod tests {
             std::fs::write(top.join("jello-launcher"), b"#!/bin/sh\n").unwrap();
             std::fs::write(top.join("jello.desktop"), b"[Desktop Entry]\n").unwrap();
             let tgz = ver.join("jello-launcher-6.0.0-beta.5-linux-x86_64.tar.gz");
-            run(Command::new("tar").arg("-czf").arg(&tgz).arg("-C").arg(d.join("build")).arg("jello-launcher-6.0.0-beta.5-linux-x86_64"), "pack").unwrap();
+            run(Command::new("tar").arg("-czf").arg(&tgz).arg("-C").arg(d.join("build")).arg("jello-launcher-6.0.0-beta.5-linux-x86_64"), Step::Unpack).unwrap();
             let install = Install::Binary(d.join("jello-launcher"));
             let p = prepare_for(&install, &tgz).unwrap();
             assert_eq!(p, ver.join("unpacked/jello-launcher-6.0.0-beta.5-linux-x86_64/jello-launcher"));
