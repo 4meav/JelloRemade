@@ -163,7 +163,7 @@ pub(crate) fn prepare_for(install: &Install, file: &Path) -> Result<PathBuf, Str
     if let Ok(rel) = std::fs::read_to_string(&stamp) {
         let p = dir.join(rel.trim());
         if p.exists() {
-            return Ok(p);
+            return Ok(for_install(install, p));
         }
     }
     let _ = remove_any(&dir);
@@ -178,12 +178,20 @@ pub(crate) fn prepare_for(install: &Install, file: &Path) -> Result<PathBuf, Str
         run(Command::new("ditto").arg("-x").arg("-k").arg(file).arg(&dir), Step::Unpack)?;
         let app = find(&dir, 1, &|p| p.is_dir() && p.extension().is_some_and(|e| e == "app")).ok_or_else(|| t!("selfupdate.error.no_app").to_string())?;
         check_app(&app)?;
-        // a development build outside a bundle swaps only its program
-        if matches!(install, Install::MacBinary(_)) { program(&app) } else { app }
+        app
     };
     let rel = found.strip_prefix(&dir).unwrap_or(&found).to_string_lossy().into_owned();
     std::fs::write(&stamp, rel).map_err(|e| t!("selfupdate.error.unpack", error = e.to_string()))?;
-    Ok(found)
+    Ok(for_install(install, found))
+}
+
+/// The unpacked file this install swaps in: a development build outside a bundle swaps only the app's program.
+fn for_install(install: &Install, unpacked: PathBuf) -> PathBuf {
+    if matches!(install, Install::MacBinary(_)) && unpacked.extension().is_some_and(|e| e == "app") {
+        program(&unpacked)
+    } else {
+        unpacked
+    }
 }
 
 fn log(updates: &Path, msg: &str) {
