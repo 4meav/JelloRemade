@@ -1,11 +1,11 @@
 {
   "schema": "jello-news/1",
-  "id": "2026-12-22-jello-data",
+  "id": "2026-12-22-via-continuity",
   "headline": {
-    "en": "Jello now updates its lists by itself"
+    "en": "ViaFabricPlus is back"
   },
   "text": {
-    "en": "Add-on lists, languages and server rules now arrive without a new launcher or client."
+    "en": "ViaFabricPlus, ViaFabric and Continuity now work with Minecraft 26.4.1. Switch them on in Mods."
   },
-  "link": "https://github.com/4meav/JelloRemade/releases"
+  "link": "https://github.com/4meav/JelloRemade/releases/tag/data"
 }

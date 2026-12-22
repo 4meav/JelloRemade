@@ -208,7 +208,8 @@ if ($Data) {
         $prev = Read-Json (Resolve-Path -LiteralPath $Previous).Path
         if ($prev.schema -ne 'jello-data/1') { Fail "$Previous is not a jello-data/1 index" }
         if ([int]$prev.revision -ge $Revision) { Fail "the live index is revision $($prev.revision): -Revision must be higher" }
-        foreach ($q in $prev.parts) { $before["$($q.kind)|$($q.minecraft)|$($q.app)|$($q.tag)|$($q.sha256)"] = [string]$q.changed }
+        # index, not dot: a part has only its kind's fields, and strict mode refuses a missing one
+        foreach ($q in $prev.parts) { $before["$($q['kind'])|$($q['minecraft'])|$($q['app'])|$($q['tag'])|$($q['sha256'])"] = [string]$q['changed'] }
     } else {
         Write-Host 'make-release: no -Previous index: every part is dated today' -ForegroundColor Yellow
     }

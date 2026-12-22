@@ -51,6 +51,18 @@
       "switch": "immediatelyfast"
     },
     {
+      "id": "continuity",
+      "title": "Continuity",
+      "version": "3.0.1+26.3",
+      "file": "continuity-3.0.1+26.3.jar",
+      "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+      "sha256": "429fb0946118e86cce8ace8b57d07e1971088fb3f8115439bb0f2f12df14f511",
+      "size": 1002033,
+      "license": "LGPL-3.0-only",
+      "page": "https://modrinth.com/mod/continuity",
+      "switch": "continuity"
+    },
+    {
       "id": "entity_texture_features",
       "title": "Entity Texture Features",
       "version": "7.2.10",
@@ -85,6 +97,42 @@
       "license": "MIT",
       "page": "https://modrinth.com/mod/nuit-interop",
       "switch": "nuit"
+    },
+    {
+      "id": "viafabricplus",
+      "title": "ViaFabricPlus",
+      "version": "5.2.1",
+      "file": "ViaFabricPlus-5.2.1.jar",
+      "url": "https://cdn.modrinth.com/data/rIC2XJV4/versions/thko0L7G/ViaFabricPlus-5.2.1.jar",
+      "sha256": "456489dcacfe36fe9badcaa9b6106221657dfea528283dda9bf10c87afb99591",
+      "size": 10531046,
+      "license": "GPL-3.0-or-later",
+      "page": "https://modrinth.com/mod/viafabricplus",
+      "switch": "viafabricplus"
+    },
+    {
+      "id": "viafabric",
+      "title": "ViaFabric",
+      "version": "0.4.22+207-26.x",
+      "file": "ViaFabric-0.4.22+207-26.x.jar",
+      "url": "https://cdn.modrinth.com/data/YlKdE5VK/versions/8NaOQVJH/ViaFabric-0.4.22%2B207-26.x.jar",
+      "sha256": "f2b52a4e4420914f147d869a4e89a56722a45866a9b898ec509f6c072339eb85",
+      "size": 6110107,
+      "license": "GPL-3.0-only",
+      "page": "https://modrinth.com/mod/viafabric",
+      "switch": "viafabric"
+    },
+    {
+      "id": "viabackwards",
+      "title": "ViaBackwards",
+      "version": "5.13.2",
+      "file": "ViaBackwards-5.13.2.jar",
+      "url": "https://cdn.modrinth.com/data/NpvuJQoq/versions/nNseUa6j/ViaBackwards-5.13.2.jar",
+      "sha256": "160582b694ceb3353bcaec726bab11570c52b5349e5dec457f2ce8263c00dc85",
+      "size": 1442227,
+      "license": "GPL-3.0-only",
+      "page": "https://modrinth.com/mod/viabackwards",
+      "switch": "viafabric"
     }
   ],
   "libraries": [
