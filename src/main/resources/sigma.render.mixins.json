@@ -6,10 +6,8 @@
 		"GameRendererMixin",
 		"LevelRendererMixin",
 		"RenderSystemAccessor",
-		"dev.GameRendererWorldBenchMixin",
 		"dev.KeyboardHandlerDevMixin",
-		"dev.MinecraftDevMixin",
-		"dev.MinecraftWorldBenchMixin"
+		"dev.MinecraftDevMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

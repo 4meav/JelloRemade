@@ -118,8 +118,6 @@ public final class Ui6World implements AutoCloseable {
     }
 
     private static final ArrayDeque<Storage> POOL = new ArrayDeque<>();
-    /** Dev bench only (TODO(release-remove)): true gives every canvas fresh arrays, as before the pool. */
-    public static boolean devFresh;
     /** More canvases than this waiting to draw at once is rare; past it their arrays go to the GC as before. */
     private static final int POOL_MAX = 64;
 
@@ -147,11 +145,9 @@ public final class Ui6World implements AutoCloseable {
 
     private Ui6World(boolean enabled) {
         this.enabled = enabled;
-        Storage from = null;
-        if (!devFresh) {
-            synchronized (POOL) {
-                from = POOL.poll();
-            }
+        Storage from;
+        synchronized (POOL) {
+            from = POOL.poll();
         }
 
         if (from == null) {

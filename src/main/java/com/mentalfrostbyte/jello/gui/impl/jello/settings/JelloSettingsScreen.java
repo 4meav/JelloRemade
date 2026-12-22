@@ -172,7 +172,7 @@ public class JelloSettingsScreen extends Screen {
     }
 
     private static final class Category {
-        /** The English name: what {@link #categoryIndex} and DevShot look for in every language. */
+        /** The English name: what {@link #categoryIndex} looks for in every language. */
         final String id;
         /** The name shown, in the client's language. */
         final String name;
@@ -956,7 +956,7 @@ public class JelloSettingsScreen extends Screen {
         this.menuPreview = null;
     }
 
-    /** The index of the category whose English name is {@code name}, or -1 (for {@code DevShot} and the dev checks). */
+    /** The index of the category whose English name is {@code name}, or -1. */
     public int categoryIndex(String name) {
         for (int i = 0; i < this.categories.size(); i++) {
             if (this.categories.get(i).id.equals(name)) {
@@ -966,7 +966,7 @@ public class JelloSettingsScreen extends Screen {
         return -1;
     }
 
-    /** Shows the category at {@code index} without the fade; also used by {@code DevShot}. */
+    /** Shows the category at {@code index} without the fade. */
     public void showCategory(int index) {
         this.select(index);
         this.switchedAt = Util.getMillis() - FADE_MS;

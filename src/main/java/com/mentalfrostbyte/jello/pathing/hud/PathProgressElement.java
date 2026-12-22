@@ -93,15 +93,6 @@ final class PathProgressElement implements SigmaHudElement {
 
     @Override
     public void render(float partialTicks) {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        try {
-            renderBody(partialTicks);
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.card", probe);
-        }
-    }
-
-    private void renderBody(float partialTicks) {
         AiHudWords.Card card = AiHudCard.current();
         if (card != null) {
             var status = JelloAi.get().status();

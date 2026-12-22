@@ -19,7 +19,6 @@ import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.Color;
 import org.newdawn.slick.TrueTypeFont;
-import com.mentalfrostbyte.jello.hud.dev.UiPerf;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.IdentityHashMap;
@@ -92,9 +91,7 @@ public class ActiveMods extends Module {
 
 	@EventTarget
 	public void onRender(EventRender2DOffset event) {
-		UiPerf.begin(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
 		this.render();
-		UiPerf.end(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
 	}
 
 	private void render() {

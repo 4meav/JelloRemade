@@ -9,7 +9,6 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.hud.DebugOverlayLines;
-import com.mentalfrostbyte.jello.hud.dev.UiPerf;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -198,9 +197,7 @@ public class ActiveMods extends Module {
 
     @EventTarget
     public void onRender(EventRender2DOffset event) {
-        UiPerf.begin(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
         this.render();
-        UiPerf.end(UiPerf.HUD_ACTIVEMODS); // TODO(release-remove)
     }
 
     private void render() {

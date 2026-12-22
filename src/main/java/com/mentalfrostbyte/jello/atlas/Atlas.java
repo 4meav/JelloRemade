@@ -269,15 +269,6 @@ public final class Atlas {
 
     @EventTarget
     public void onTick(EventUpdate event) {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        try {
-            onTickBody(event);
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("atlas.tick", probe);
-        }
-    }
-
-    private void onTickBody(EventUpdate event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {

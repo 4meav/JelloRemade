@@ -5,7 +5,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.managers.ProfileAutoSwitch;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
-import com.mentalfrostbyte.jello.managers.dev.ProfileDevHarness;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
 import com.mentalfrostbyte.jello.managers.util.command.CommandException;
@@ -43,8 +42,6 @@ public class Config extends SuggestingCommand {
 	public Config() {
 		super("config", () -> JelloText.t("command.config.desc", "Manage configs"), "configs", "profiles", "profile");
 		this.registerSubCommands("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly", "code", "import");
-		// TODO(release-remove): the module presets dev harness (SIGMA_PROFILE_TEST, development launches only).
-		ProfileDevHarness.installIfRequested();
 	}
 
 	@Override

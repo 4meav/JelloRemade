@@ -53,17 +53,6 @@ public final class CompassMarks {
 
     /** Whether anything is marked in this dimension, whichever way you look: the row is in use. */
     public static boolean any() {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        long bytes = com.mentalfrostbyte.jello.ai.dev.PerfProbe.startBytes();
-        try {
-            return anyBody();
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("compass.any", probe);
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stopBytes("compass.any", bytes);
-        }
-    }
-
-    private static boolean anyBody() {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return false;
@@ -95,17 +84,6 @@ public final class CompassMarks {
 
     /** As above, the Trip strip's goal first when {@code trip} isn't null. */
     public static void draw(Ui6Canvas c, float centre, float top, float yaw, @Nullable TripMarks trip) {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        long bytes = com.mentalfrostbyte.jello.ai.dev.PerfProbe.startBytes();
-        try {
-            drawBody(c, centre, top, yaw, trip);
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("compass.marks", probe);
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stopBytes("compass.marks", bytes);
-        }
-    }
-
-    private static void drawBody(Ui6Canvas c, float centre, float top, float yaw, @Nullable TripMarks trip) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;

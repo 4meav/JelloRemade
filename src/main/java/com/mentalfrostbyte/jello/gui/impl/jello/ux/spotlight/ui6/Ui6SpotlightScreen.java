@@ -953,18 +953,13 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
     // Motion
     // =====================================================================================================
 
-    /**
-     * Harness only (TODO(release-remove)): runs the Spotlight's animations this many times slower, so a screenshot can
-     * catch a frame mid-way. The animation clock ({@link #now}) is continuous, so it can change at any time.
-     */
-    public static float devTimeScale = 1.0F;
     private static long clockReal = System.nanoTime();
     private static double clockMs = System.currentTimeMillis();
 
-    /** The animation clock in ms: the wall clock, slowed by {@link #devTimeScale}. Render thread. */
+    /** The animation clock in ms: the wall clock. Render thread. */
     static long now() {
         long real = System.nanoTime();
-        clockMs += (real - clockReal) / 1.0E6 / Math.max(0.01F, devTimeScale);
+        clockMs += (real - clockReal) / 1.0E6;
         clockReal = real;
         return (long) clockMs;
     }

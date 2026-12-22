@@ -661,10 +661,6 @@ public final class CaptureRunner {
                 mc.level.addEntity(player);
                 return false;
             }
-            case "spotlight" -> {
-                com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.SpotlightCapture.run(mc, arg);
-                return false;
-            }
             case "combat" -> {
                 CombatCapture.run(mc, arg);
                 return false;

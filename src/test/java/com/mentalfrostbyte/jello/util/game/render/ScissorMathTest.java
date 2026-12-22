@@ -1,11 +1,9 @@
 package com.mentalfrostbyte.jello.util.game.render;
 
 import com.mentalfrostbyte.compat.gl.GL11;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.BufferUtils;
 
-import java.lang.management.ManagementFactory;
 import java.nio.FloatBuffer;
 import java.util.Random;
 
@@ -52,63 +50,5 @@ class ScissorMathTest {
         } finally {
             GL11.glLoadIdentity();
         }
-    }
-
-    /** Dev-only: the old body vs the new path, for one point and for startScissor's two. TODO(release-remove) */
-    @Test
-    void bench() {
-        Assumptions.assumeTrue(System.getenv("JELLO_BENCH") != null, "set JELLO_BENCH to run");
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glLoadIdentity();
-        float[] scratch = new float[16];
-        Object[] sink = new Object[1];
-        int[] acc = new int[1];
-        run("screen coords, old body (1 point)", i -> sink[0] = oldBody(i & 255, 40, 2F));
-        run("screen coords, new public method (1 point)", i -> {
-            GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, scratch);
-            sink[0] = new float[]{RenderUtil.toWindow(scratch, i & 255, 40, 0, 2F), RenderUtil.toWindow(scratch, i & 255, 40, 1, 2F)};
-        });
-        run("startScissor corners, old (2 x old body)", i -> {
-            float[] a = oldBody(i & 255, 40, 2F);
-            float[] b = oldBody(300, 200, 2F);
-            acc[0] += (int) a[0] + (int) b[1];
-        });
-        run("startScissor corners, new (1 read, 4 x toWindow)", i -> {
-            GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, scratch);
-            acc[0] += (int) RenderUtil.toWindow(scratch, i & 255, 40, 0, 2F) + (int) RenderUtil.toWindow(scratch, 300, 200, 1, 2F)
-                    + (int) RenderUtil.toWindow(scratch, i & 255, 40, 1, 2F) + (int) RenderUtil.toWindow(scratch, 300, 200, 0, 2F);
-        });
-        run("drawRoundedButton's removed matrix read", i -> {
-            FloatBuffer var8 = BufferUtils.createFloatBuffer(16);
-            GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, var8);
-            sink[0] = var8;
-        });
-        System.out.println("BENCH sink " + acc[0]);
-    }
-
-    interface Op {
-        void run(int i);
-    }
-
-    private static void run(String name, Op op) {
-        com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long tid = Thread.currentThread().threadId();
-        int ops = 1_000_000;
-        for (int i = 0; i < ops; i++) {
-            op.run(i);
-        }
-        double best = Double.MAX_VALUE;
-        double bytes = 0;
-        for (int r = 0; r < 5; r++) {
-            long a0 = mx.getThreadAllocatedBytes(tid);
-            long t0 = System.nanoTime();
-            for (int i = 0; i < ops; i++) {
-                op.run(i);
-            }
-            long t1 = System.nanoTime();
-            bytes = (mx.getThreadAllocatedBytes(tid) - a0) / (double) ops;
-            best = Math.min(best, (t1 - t0) / (double) ops);
-        }
-        System.out.printf("BENCH %-48s %8.2f ns/op %8.1f B/op%n", name, best, bytes);
     }
 }

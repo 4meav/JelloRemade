@@ -55,8 +55,8 @@ import java.util.function.Function;
 /**
  * TODO(release-remove): development-only in-game check of HighwayBuilder and Tunneler (lane HWY).
  * <p>Inert unless the environment variable {@code SIGMA_HWY_TEST} is set in a development launch. It registers a Fabric
- * client tick listener from the modules' constructors (no mixin), so a client mode must be picked first: by hand, or
- * with C2's {@code -Dsigma.c2.shot=<file> -Dsigma.c2.shotMode=jello -Dsigma.c2.shotDelay=86400000}. Then it creates a
+ * client tick listener from the modules' constructors (no mixin), so a client mode must be picked first, by hand. Then
+ * it creates a
  * superflat peaceful survival world with cheats, builds each scenario with commands (netherrack with lava pockets,
  * water, gravel, floor holes and a gap; stone tunnels; an edge over the void), runs the module for N blocks, checks the
  * resulting blocks on the integrated server and logs {@code [HWYTEST] PASS/FAIL <step>}. Screenshots go to
