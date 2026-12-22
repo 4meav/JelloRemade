@@ -100,10 +100,10 @@ fn all_or_none(renames: impl FnOnce(&mut Moved) -> io::Result<()>) -> io::Result
     })
 }
 
-/// The entries of a folder, `config.json` last.
+/// The entries of a folder by name, `config.json` last, so every system moves them in the same order.
 fn names_in(dir: &Path) -> io::Result<Vec<OsString>> {
     let mut names = fs::read_dir(dir)?.map(|e| e.map(|e| e.file_name())).collect::<io::Result<Vec<_>>>()?;
-    names.sort_by_key(|n| n == MARKER);
+    names.sort_by(|a, b| (a == MARKER, a).cmp(&(b == MARKER, b)));
     Ok(names)
 }
 
