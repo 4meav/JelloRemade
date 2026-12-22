@@ -10,6 +10,13 @@ import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.mentalfrostbyte.jello.data.JelloData;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import org.junit.jupiter.api.io.TempDir;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServerRulesTest {
@@ -232,5 +240,34 @@ class ServerRulesTest {
         assertEquals("CPS Counter", ServerRulesView.readable("CPSCounter"));
         assertEquals("F3 Customizer", ServerRulesView.readable("F3Customizer"));
         assertEquals("Fullbright", ServerRulesView.readable("Fullbright"));
+    }
+
+    private static JelloData.Index rulesIndex(int revision, byte[] file) throws Exception {
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(file));
+        return JelloData.parseIndex("{\"schema\":\"jello-data/1\",\"revision\":3,\"parts\":[{\"kind\":\"server_rules\",\"revision\":" + revision
+                + ",\"file\":\"server-rules.r3.json\",\"sha256\":\"" + sha + "\",\"size\":" + file.length + "}]}");
+    }
+
+    @Test
+    void theNewestRevisionOfTheRulesWins(@TempDir Path dir) throws Exception {
+        ServerRules.Book shipped = new ServerRules.Book(6, 183, "G4");
+        byte[] newer = "{\"format\":1,\"revision\":7,\"staleDays\":90,\"servers\":[]}".getBytes(StandardCharsets.UTF_8);
+        Files.write(dir.resolve("server-rules.r3.json"), newer);
+        try {
+            JelloData.Index index = rulesIndex(7, newer);
+            JelloData.useForTests(dir, index, "6.0.0-beta.5", "26.4.1");
+            assertEquals(7, ServerRules.newest(shipped, index.parts().get(0)).revision);
+
+            JelloData.Index older = rulesIndex(6, newer);
+            JelloData.useForTests(dir, older, "6.0.0-beta.5", "26.4.1");
+            assertSame(shipped, ServerRules.newest(shipped, older.parts().get(0)), "not newer than the jar's: the jar's");
+
+            Files.write(dir.resolve("server-rules.r3.json"), "{\"revision\":9}".getBytes(StandardCharsets.UTF_8));
+            JelloData.useForTests(dir, index, "6.0.0-beta.5", "26.4.1");
+            assertSame(shipped, ServerRules.newest(shipped, index.parts().get(0)), "a file that doesn't match the index: the jar's");
+            assertSame(shipped, ServerRules.newest(shipped, null), "no data: the jar's");
+        } finally {
+            JelloData.useForTests(null, null, null, null);
+        }
     }
 }

@@ -355,10 +355,25 @@ def bundledMods = tasks.register('bundledMods') {
 tasks.named('assemble') { dependsOn bundledMods }
 
 // W1: LGPL-3.0 notice for the Baritone jar (research 07 §C.5.1). F2: the bundled mods' licences and notice.
+// Online data: the release version the jar was built as (META-INF/jello/release.txt), for the Jello data's "app_min" and
+// "client_min" checks when no Jello launcher recorded it. Release builds pass it: -PjelloRelease=6.0.0-beta.6.
+def jelloRelease = providers.gradleProperty('jelloRelease').getOrElse(project.version.toString())
+def jelloReleaseFile = tasks.register('jelloReleaseFile') {
+	def out = layout.buildDirectory.file('generated/jello-release/release.txt')
+	inputs.property('release', jelloRelease)
+	outputs.file(out)
+	doLast { out.get().asFile.text = jelloRelease }
+}
+
 jar {
 	dependsOn bundledMods
 	from('libs/licenses') { into 'META-INF/licenses' }
 	from(bundledModsDir.map { it.file('bundled-mods.json') }) { into 'META-INF/jello' }
+	from(jelloReleaseFile) { into 'META-INF/jello' }
+	// Online data: only English is inside the jar. The other languages stay in the repository as the source of the
+	// Jello data's language packs, which the client downloads when one is picked (i18n/LanguagePacks). Development runs
+	// and tests read them from the resources folder as before.
+	exclude { e -> e.path.startsWith('assets/sigma/i18n/') && !e.path.startsWith('assets/sigma/i18n/status/') && e.name.endsWith('.json') && e.name != 'en.json' }
 }
 
 test {

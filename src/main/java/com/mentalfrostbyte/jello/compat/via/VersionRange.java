@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.compat.via;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.data.JelloData;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +28,8 @@ public final class VersionRange {
     /** The add-ons this release ships, as the launcher's Mods page lists them (written by the build; absent in dev runs). */
     private static final String SHIPPED = "/META-INF/jello/bundled-mods.json";
     private static volatile Boolean viaFabricShips;
+    /** {@link JelloData#version()} when {@link #viaFabricShips} was worked out. */
+    private static volatile int shipsFor = -1;
 
     /** A line the screen adds under the range. */
     public enum Hint {
@@ -145,12 +148,20 @@ public final class VersionRange {
         return Hint.NONE;
     }
 
-    /** True when this release's add-on list has ViaFabric; false in dev runs, which have no list. */
+    /**
+     * True when the add-on list for this client has ViaFabric: the Jello data's list for this Minecraft version when this
+     * client is new enough for it (the launcher installs from that one), else the list built into the jar. False in dev
+     * runs, which have neither.
+     */
     static boolean viaFabricShips() {
         Boolean ships = viaFabricShips;
-        if (ships == null) {
+        int data = JelloData.version();
+        if (ships == null || shipsFor != data) {
             ships = false;
-            try (InputStream in = VersionRange.class.getResourceAsStream(SHIPPED)) {
+            String minecraft = JelloData.minecraft();
+            JelloData.Part online = minecraft == null ? null : JelloData.addonsFor(minecraft);
+            byte[] bytes = online == null ? null : JelloData.cached(online);
+            try (InputStream in = bytes != null ? new java.io.ByteArrayInputStream(bytes) : VersionRange.class.getResourceAsStream(SHIPPED)) {
                 if (in != null) {
                     ships = lists(in, "viafabric");
                 }
@@ -158,6 +169,7 @@ public final class VersionRange {
                 // no list, or one that cannot be read: say nothing about ViaFabric
             }
             viaFabricShips = ships;
+            shipsFor = data;
         }
         return ships;
     }
