@@ -444,6 +444,7 @@
   "mods.builtin.sodium": "Draws the world much faster",
   "mods.builtin.viafabric": "Join servers from 1.8 to 26.4",
   "mods.builtin.viafabricplus": "Join servers on other Minecraft versions",
+  "mods.chip.jello_plugin": "Jello Plugin",
   "mods.chip.plugin": "PLUGIN",
   "mods.copied_error": "Copied the error.",
   "mods.empty": "Nothing here yet. Add a .jar below, or put one in the mods folder.",

@@ -198,6 +198,9 @@ pub struct Addon {
     /// The launcher's per-profile switch for it (`jello_core::BUILTIN_MODS`); none: always installed.
     #[serde(default, rename = "switch")]
     pub switch: Option<String>,
+    /// One line on what it does (the Jello plugins of the list, in Mods).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// One Java library in `compatible-mods.json` that the client needs on the game's classpath (MinecraftAuth, for
@@ -233,6 +236,10 @@ pub struct AddonList {
     /// Not in lists made before the client stopped nesting its libraries: then there are none.
     #[serde(default)]
     pub libraries: Vec<Library>,
+    /// Jello plugins that work with this client: off until switched on in Mods (`Profile::plugins`, by `id`).
+    /// Launchers before 6.0.0 beta 5.2 don't read this, so a plugin never reaches them as an add-on to install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plugins: Vec<Addon>,
 }
 
 impl AddonList {
@@ -246,6 +253,12 @@ impl AddonList {
         for a in &l.mods {
             if a.id.is_empty() || !jar_name(&a.file) || !is_sha256(&a.sha256) || !allowed_addon_url(&a.url, local) {
                 return Err(UpdateError::BadData(format!("The add-on list names {} in a way Jello won't accept.", a.id)));
+            }
+        }
+        for p in &l.plugins {
+            let plain = !p.id.is_empty() && p.id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+            if !plain || !jar_name(&p.file) || !is_sha256(&p.sha256) || !allowed_addon_url(&p.url, local) {
+                return Err(UpdateError::BadData(format!("The add-on list names the plugin {} in a way Jello won't accept.", p.id)));
             }
         }
         for b in &l.libraries {
@@ -299,12 +312,24 @@ impl ClientRelease {
             }
             out.push(ClientFile { asset: a.file.clone(), install: a.file.clone(), mod_key: a.switch.clone(), sha256: a.sha256.clone(), size: a.size, url: Some(a.url.clone()), title: Some(a.title.clone()) });
         }
+        // the plugins, each behind its own switch ("plugin:<id>")
+        for p in self.addons.iter().flat_map(|l| &l.plugins) {
+            if out.iter().any(|f| f.install.eq_ignore_ascii_case(&p.file)) {
+                continue;
+            }
+            out.push(ClientFile { asset: p.file.clone(), install: p.file.clone(), mod_key: Some(plugin_key(&p.id)), sha256: p.sha256.clone(), size: p.size, url: Some(p.url.clone()), title: Some(p.title.clone()) });
+        }
         out
     }
     /// Can a launcher of version `launcher` install it?
     pub fn fits(&self, launcher: &str) -> bool {
         !is_newer(&self.manifest.launcher_min, launcher)
     }
+}
+
+/// The install switch of a Jello plugin from the add-on list (`ClientFile::mod_key`).
+pub fn plugin_key(id: &str) -> String {
+    format!("plugin:{id}")
 }
 
 /// What the check found on the client stream, for each Minecraft version looked for.
@@ -567,10 +592,14 @@ fn allowed_url(url: &str, local: Option<&str>) -> bool {
     HOSTS.iter().any(|h| url.starts_with(h)) || local.is_some_and(|l| url.starts_with(l))
 }
 
-/// Where an add-on may be downloaded from: Modrinth's file CDN and Baritone's GitHub releases (which send the
+/// Where an add-on may be downloaded from: Modrinth's file CDN and Baritone's and Seed Cracker's GitHub releases (which send the
 /// download on to GitHub's file host, allowed by [`allowed_url`]), plus the loopback test server.
 fn allowed_addon_url(url: &str, local: Option<&str>) -> bool {
-    const PREFIXES: [&str; 2] = ["https://cdn.modrinth.com/data/", "https://github.com/cabaletta/baritone/releases/download/"];
+    const PREFIXES: [&str; 3] = [
+        "https://cdn.modrinth.com/data/",
+        "https://github.com/cabaletta/baritone/releases/download/",
+        "https://github.com/4meav/SeedcrackerX/releases/download/",
+    ];
     let Some(rest) = PREFIXES.iter().chain(local.iter()).find_map(|p| url.strip_prefix(*p)) else { return false };
     !rest.is_empty() && !rest.contains("..") && !rest.contains(['@', '\\', '?', '#', ' ']) && !rest.to_ascii_lowercase().contains("%2e")
 }
@@ -1096,8 +1125,10 @@ impl FakeSource {
                     license: None,
                     page: None,
                     switch: Some("sodium".into()),
+                    description: None,
                 }],
                 libraries: Vec::new(),
+                plugins: Vec::new(),
             }),
             assets: vec![jar],
         }
@@ -1215,7 +1246,8 @@ impl ClientPlan {
 /// file the last release put there and this one doesn't list goes; without it those files stay as they are.
 pub fn plan_client(files: &[ClientFile], addons_known: bool, mods: &Path, enabled: &dyn Fn(&str) -> bool) -> ClientPlan {
     let mut plan = ClientPlan::default();
-    for old in read_record(mods) {
+    let recorded = read_record(mods);
+    for old in recorded.iter().cloned() {
         if !jar_name(&old) || files.iter().any(|f| f.install.eq_ignore_ascii_case(&old)) || !mods.join(&old).is_file() {
             continue;
         }
@@ -1229,11 +1261,14 @@ pub fn plan_client(files: &[ClientFile], addons_known: bool, mods: &Path, enable
         let dest = mods.join(&f.install);
         // an older Mods screen listed add-ons as the player's own, and turning one off there left a renamed copy
         let twin = mods.join(format!("{}.disabled", f.install));
-        if twin.is_file() {
+        let plugin = f.mod_key.as_deref().is_some_and(|k| k.starts_with("plugin:"));
+        if twin.is_file() && !plugin {
             plan.remove.push(twin);
         }
         if f.mod_key.as_deref().is_some_and(|k| !enabled(k)) {
-            if dest.exists() {
+            // a plugin's jar goes only if Play put it there: the player may have added the same file themselves
+            let ours = !plugin || recorded.iter().any(|r| r.eq_ignore_ascii_case(&f.install));
+            if dest.exists() && ours {
                 plan.remove.push(dest);
             }
             continue;
@@ -2407,6 +2442,7 @@ mod tests {
             license: None,
             page: None,
             switch: switch.map(String::from),
+            description: None,
         }
     }
 
@@ -2423,7 +2459,7 @@ mod tests {
                 client: vec![file(&format!("jello-{version}.jar"), "jello.jar", None, jar)],
                 addons: None,
             },
-            addons: addons.map(|mods| AddonList { schema: "jello-addons/1".into(), minecraft: "26.3".into(), mods, libraries: Vec::new() }),
+            addons: addons.map(|mods| AddonList { schema: "jello-addons/1".into(), minecraft: "26.3".into(), mods, libraries: Vec::new(), plugins: Vec::new() }),
             assets: Vec::new(),
         }
     }
@@ -2657,9 +2693,10 @@ mod tests {
                 license: None,
                 page: None,
                 switch: Some(id.to_string()),
+                description: None,
             })
             .collect();
-        AddonList { schema: "jello-addons/1".into(), minecraft: mc.into(), mods, libraries: Vec::new() }
+        AddonList { schema: "jello-addons/1".into(), minecraft: mc.into(), mods, libraries: Vec::new(), plugins: Vec::new() }
     }
 
     #[test]
@@ -2866,6 +2903,47 @@ mod tests {
         assert!(swap_client(&plan, &cache, &mods, "6.0.0").is_err());
         assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_plugin_goes_in_only_when_switched_on_and_a_players_own_copy_stays() {
+        let d = tmp("plugin");
+        let mods = d.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let key = plugin_key("jello-seedcracker");
+        let m = vec![file("sc.jar", "jello-seedcracker-1.0.0.jar", Some(&key), b"sc")];
+        assert!(plan_client(&m, true, &mods, &|_| false).is_empty());
+        let plan = plan_client(&m, true, &mods, &|k| k == key);
+        assert_eq!(plan.install.iter().map(|f| f.install.as_str()).collect::<Vec<_>>(), ["jello-seedcracker-1.0.0.jar"]);
+        // the player put the same file there themselves: switched off, it stays, and so does their off copy
+        std::fs::write(mods.join("jello-seedcracker-1.0.0.jar"), b"theirs").unwrap();
+        std::fs::write(mods.join("jello-seedcracker-1.0.0.jar.disabled"), b"theirs").unwrap();
+        assert!(plan_client(&m, true, &mods, &|_| false).remove.is_empty());
+        // Play put it there: switching it off takes it away
+        write_record(&mods, &["jello-seedcracker-1.0.0.jar".into()], "6.0.0").unwrap();
+        assert_eq!(plan_client(&m, true, &mods, &|_| false).remove, [mods.join("jello-seedcracker-1.0.0.jar")]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn plugins_of_the_add_on_list_are_checked_and_get_their_own_switch() {
+        let sha = "a".repeat(64);
+        let list = |id: &str, url: &str| {
+            format!(
+                r#"{{"schema":"jello-addons/1","minecraft":"26.4.1","mods":[],"plugins":[{{"id":"{id}","title":"Seed Cracker","version":"1.0.0","file":"jello-seedcracker-1.0.0.jar","url":"{url}","sha256":"{sha}","size":3,"description":"Finds the seed"}}]}}"#
+            )
+        };
+        let good = "https://github.com/4meav/SeedcrackerX/releases/download/v1.0.0/jello-seedcracker-1.0.0.jar";
+        let l = AddonList::parse(list("jello-seedcracker", good).as_bytes(), None).unwrap();
+        assert_eq!(l.plugins[0].description.as_deref(), Some("Finds the seed"));
+        let mut c = client("6.0.0", "6.0.0", b"jar", Some(Vec::new()));
+        c.addons = Some(l);
+        let files = c.files();
+        assert_eq!(files[1].mod_key.as_deref(), Some("plugin:jello-seedcracker"));
+        assert!(AddonList::parse(list("../x", good).as_bytes(), None).is_err());
+        assert!(AddonList::parse(list("jello-seedcracker", "https://example.com/jello-seedcracker-1.0.0.jar").as_bytes(), None).is_err());
+        // a list without plugins (every list before them) still reads
+        assert!(AddonList::parse(br#"{"schema":"jello-addons/1","minecraft":"26.3","mods":[]}"#, None).unwrap().plugins.is_empty());
     }
 
     #[test]

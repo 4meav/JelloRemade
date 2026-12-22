@@ -28,6 +28,10 @@ pub struct ModIcons {
     asked: HashSet<&'static str>,
     pending: Vec<(&'static str, mpsc::Receiver<Option<Vec<u8>>>)>,
     dir: PathBuf,
+    /// The Jello plugins of the add-on list, by Fabric id: the icon their jar names, kept as `plugin-<id>.png`.
+    plugins: HashMap<String, Image>,
+    plugins_shown: HashMap<String, Vec<u8>>,
+    plugins_ready: HashMap<String, Vec<u8>>,
 }
 
 impl ModIcons {
@@ -62,6 +66,43 @@ impl ModIcons {
             self.asked.insert(m.key);
             self.pending.push((m.key, backend.fetch(from_modrinth(m.modrinth.to_string()))));
         }
+    }
+
+    /// The add-on list's plugins (`ids`): the icon from the jar in the mods folder (Play put it there when switched
+    /// on), else the copy kept from before. None until it was installed once: the row keeps its puzzle tile.
+    pub fn refresh_plugins(&mut self, paths: &Paths, list: &ModList, ids: &[String]) {
+        let dir = paths.root().join("icons").join("mods");
+        for id in ids {
+            let file = dir.join(format!("plugin-{id}.png"));
+            let png = match list.user.iter().filter(|u| u.id.as_deref() == Some(id.as_str())).find_map(|u| jello_core::jar_icon(&u.path)) {
+                Some(png) => {
+                    if std::fs::read(&file).ok().as_deref() != Some(png.as_slice()) {
+                        keep(&file, &png);
+                    }
+                    Some(png)
+                }
+                None => std::fs::read(&file).ok(),
+            };
+            if let Some(png) = png
+                && self.plugins_shown.get(id) != Some(&png)
+                && let Some(rgba) = decode(&png)
+            {
+                self.plugins_ready.insert(id.clone(), rgba);
+                self.plugins_shown.insert(id.clone(), png);
+            }
+        }
+    }
+
+    /// A plugin's icon in a tile; `false` if there is none (draw the puzzle tile instead).
+    pub fn draw_plugin(&mut self, ui: &mut Ui, id: &str, r: Rect, radius: f32) -> bool {
+        if let Some(rgba) = self.plugins_ready.remove(id)
+            && let Some(old) = self.plugins.insert(id.to_string(), ui.upload_image(rgba, SIDE, SIDE))
+        {
+            ui.free_image(old);
+        }
+        let Some(img) = self.plugins.get(id) else { return false };
+        ui.image(*img, r, [0.0, 0.0, 1.0, 1.0], Color::WHITE, radius);
+        true
     }
 
     fn show(&mut self, key: &'static str, png: Vec<u8>) {

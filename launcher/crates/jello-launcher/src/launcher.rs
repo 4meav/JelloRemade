@@ -711,7 +711,8 @@ impl Launcher {
         // a development jar wins, and sample data never writes into a real mods folder
         if self.dev_jar.is_none() && !self.updates.source.is_demo() {
             let mods = self.paths.mods_dir_for(&profile);
-            let enabled = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
+            let mut enabled: Vec<String> = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
+            enabled.extend(profile.plugins.iter().filter(|(_, on)| **on).map(|(id, _)| crate::updater::plugin_key(id)));
             let libs = jello_game::GamePaths::new(self.paths.root()).libraries();
             if self.updates.start_client(&profile.version, mods, libs, enabled, self.settings.updates.channel) {
                 self.pending_play = Some((profile, server, whats_new, safe));

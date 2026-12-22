@@ -144,6 +144,7 @@ pub fn sample_lists() -> Vec<crate::updater::ClientRelease> {
         license: None,
         page: None,
         switch: switch.map(String::from),
+        description: None,
     };
     let not_on_26_4 = ["continuity", "viafabric", "viaversion", "viabackwards", "baritone"];
     jello_core::MINECRAFT_VERSIONS
@@ -158,7 +159,15 @@ pub fn sample_lists() -> Vec<crate::updater::ClientRelease> {
             }
             let mut r = crate::updater::FakeSource::client_release();
             r.manifest.minecraft = mc.to_string();
-            r.addons = Some(AddonList { schema: "jello-addons/1".into(), minecraft: mc.to_string(), mods, libraries: Vec::new() });
+            // Seed Cracker, a Jello plugin, is out for 26.4.1 only (board P1)
+            let plugins = if *mc == "26.3" {
+                Vec::new()
+            } else {
+                let mut p = addon("jello-seedcracker", "Seed Cracker", None);
+                p.description = Some("Finds the server's world seed as you explore".into());
+                vec![p]
+            };
+            r.addons = Some(AddonList { schema: "jello-addons/1".into(), minecraft: mc.to_string(), mods, libraries: Vec::new(), plugins });
             r
         })
         .collect()

@@ -160,5 +160,19 @@
       "license": "MIT",
       "page": "https://github.com/Lenni0451/commons"
     }
+  ],
+  "plugins": [
+    {
+      "id": "jello-seedcracker",
+      "title": "Seed Cracker",
+      "version": "1.0.0",
+      "file": "jello-seedcracker-1.0.0.jar",
+      "url": "https://github.com/4meav/SeedcrackerX/releases/download/v1.0.0/jello-seedcracker-1.0.0.jar",
+      "sha256": "eb474733ed9ce17f4f89a7ae0969dfd40675eb5e53aa8e2b4cb09b51ab892df7",
+      "size": 1128822,
+      "license": "MIT",
+      "page": "https://github.com/4meav/SeedcrackerX",
+      "description": "Finds the server's world seed as you explore"
+    }
   ]
 }

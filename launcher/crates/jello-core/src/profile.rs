@@ -126,6 +126,9 @@ pub struct Profile {
     /// Built-in mod on/off overrides by [`BuiltinMod::key`](crate::BuiltinMod); a mod
     /// not listed uses its default.
     pub builtin_mods: BTreeMap<String, bool>,
+    /// Jello plugins from the add-on list switched on for this profile, by Fabric id. Off unless listed.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub plugins: BTreeMap<String, bool>,
 }
 
 impl Default for Profile {
@@ -144,6 +147,7 @@ impl Default for Profile {
             window_size: None,
             graphics: None,
             builtin_mods: BTreeMap::new(),
+            plugins: BTreeMap::new(),
         }
     }
 }
@@ -163,6 +167,11 @@ impl Profile {
                 .find(|m| m.key == key)
                 .is_some_and(|m| m.default_on),
         }
+    }
+
+    /// Is the Jello plugin `id` from the add-on list on for this profile? Off until switched on.
+    pub fn plugin_enabled(&self, id: &str) -> bool {
+        self.plugins.get(id).copied().unwrap_or(false)
     }
 
     /// Bring every field into range. Called after every change.
@@ -392,6 +401,21 @@ impl ProfileStore {
                 for other in crate::mods::excluded_by(key) {
                     p.builtin_mods.insert(other.to_string(), false);
                 }
+            }
+        })?;
+        Ok(())
+    }
+
+    /// Switch a Jello plugin from the add-on list on or off for one profile (`id`: its Fabric id).
+    pub fn set_plugin(&mut self, id: &str, plugin: &str, enabled: bool) -> Result<()> {
+        if plugin.is_empty() || !plugin.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+            return Err(Error::NotFound(format!("plugin {plugin}")));
+        }
+        self.update(id, |p| {
+            if enabled {
+                p.plugins.insert(plugin.to_string(), true);
+            } else {
+                p.plugins.remove(plugin);
             }
         })?;
         Ok(())

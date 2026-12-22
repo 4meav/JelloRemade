@@ -124,9 +124,12 @@ fn refresh(l: &mut Launcher) {
     if let Some(note) = l.apply_plugin_changes().as_ref().and_then(write_note) {
         l.mods_ui.status = Some(note);
     }
+    let installed = l.installed_client();
+    let plugin_ids: Vec<String> = l.updates.addons_or_data(&p.version, installed.as_deref()).map(|a| a.plugins.iter().map(|x| x.id.clone()).collect()).unwrap_or_default();
     match ModList::load(&l.paths, &p) {
         Ok(m) => {
             l.mods_ui.icons.get_mut().refresh(&l.paths, &m, (!l.snapshot).then_some(&l.backend));
+            l.mods_ui.icons.get_mut().refresh_plugins(&l.paths, &m, &plugin_ids);
             l.mods_ui.list = Some(m);
         }
         Err(e) => {
@@ -154,6 +157,8 @@ fn add_picked(l: &mut Launcher, src: &std::path::Path) {
 #[derive(Clone)]
 enum Act {
     Builtin(usize, bool),
+    /// A Jello plugin of the add-on list (its Fabric id), on or off for this profile (board P1).
+    Offered(String, bool),
     /// Plugin id, the switches to set, what config.json says now.
     Plugin(String, Choice, Choice),
     /// File name as on disk, load it, loads now.
@@ -354,6 +359,8 @@ enum Block {
     Banner { lock: bool, title: &'static str, body: &'static str, h: f32 },
     Head { left: &'static str, right: &'static str },
     Builtin(usize),
+    /// A Jello plugin of the add-on list, under the built-in mods (board P1).
+    Offered(usize),
     Row(usize),
     Empty,
     Note(&'static str, f32),
@@ -367,7 +374,7 @@ impl Block {
         match self {
             Block::Banner { h, .. } => h + 14.0,
             Block::Head { .. } => 22.0,
-            Block::Builtin(_) | Block::Row(_) | Block::Empty => PITCH,
+            Block::Builtin(_) | Block::Offered(_) | Block::Row(_) | Block::Empty => PITCH,
             Block::Note(_, h) => h + 6.0,
             Block::Gap(g) => *g,
             Block::Hidden(h) => h + 7.0,
@@ -410,6 +417,17 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let addons = l.updates.addons_or_data(&profile.version, installed.as_deref());
     let not_out: Vec<bool> = BUILTIN_MODS.iter().map(|b| crate::version_switch::switch_not_out(b.key, addons)).collect();
     let not_out_label = crate::version_words::not_out_for(&profile.version);
+    // the Jello plugins of this version's list, then those only another version's list has ("Not out", board P1)
+    let mut offered: Vec<(updater::Addon, bool)> = addons.map(|a| a.plugins.iter().map(|p| (p.clone(), false)).collect()).unwrap_or_default();
+    if addons.is_some() {
+        for mc in jello_core::MINECRAFT_VERSIONS.iter().filter(|v| **v != profile.version) {
+            for p in l.updates.addons_or_data(mc, installed.as_deref()).map_or(&[][..], |a| a.plugins.as_slice()) {
+                if !offered.iter().any(|(o, _)| o.id == p.id) {
+                    offered.push((p.clone(), true));
+                }
+            }
+        }
+    }
     if addons.is_some() {
         let available: Vec<String> = BUILTIN_MODS.iter().zip(&not_out).filter(|(_, n)| !**n).map(|(b, _)| b.key.to_string()).collect();
         see_addons(l, &profile.version, available);
@@ -468,6 +486,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     blocks.push(Block::Head { left: t!("mods.head.builtin"), right: "" });
     if let Some(list) = &st.list {
         blocks.extend((0..list.builtin.len()).map(Block::Builtin));
+        blocks.extend((0..offered.len()).map(Block::Offered));
     }
     blocks.push(Block::Gap(16.0));
     let where_ = if profile.mods == Sharing::Shared { t!("mods.head.shared") } else { t!("mods.head.own") };
@@ -622,6 +641,34 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                             }
                         }
                     }
+                    Block::Offered(j) => {
+                        let (p, later) = &offered[*j];
+                        if *later {
+                            ui.rect(Rect::new(ix - 10.0, y + 1.0, iw + 20.0, ROW_H - 2.0), &BoxStyle::solid(Color::black(0.16)).radius(10.0));
+                        }
+                        let fade = Xf { alpha: if *later { 0.5 } else { 1.0 }, ..Xf::IDENTITY };
+                        ui.with_xf(fade, |ui| {
+                            if !st.icons.borrow_mut().draw_plugin(ui, &p.id, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
+                                tile(ui, &l.icons, ix, y, Some(Color::hex(TILES[0])), false, true, None);
+                            }
+                        });
+                        let sub = if *later { Color::white(0.5) } else { SUB };
+                        let about = p.description.clone().unwrap_or_else(|| t!("mods.version.known", version = p.version));
+                        name_and_tag(ui, ix, iw, y, &p.title, *later, &[(about, sub)]);
+                        ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
+                        if *later {
+                            let ts = TextStyle::new(12.0, WHITE).weight(600).align(Align::Center);
+                            let w = ui.measure(&not_out_label, &ts).ceil() + 30.0;
+                            let r = Rect::new(ix + iw - w, y + 10.0, w, 26.0);
+                            ui.rect(r, &BoxStyle::solid(Color::black(0.42)).radius(13.0));
+                            ui.text(r, &not_out_label, &ts);
+                        } else {
+                            let mut on = profile.plugin_enabled(&p.id);
+                            if widgets::toggle(ui, Id::new("mods-p").with(j), Rect::new(ix + iw - 40.0, y + 12.0, 40.0, 22.0), &mut on) {
+                                acts.push(Act::Offered(p.id.clone(), on));
+                            }
+                        }
+                    }
                     Block::Row(i) => {
                         let r = &rows[*i];
                         let id = Id::new("mods-row").with(&r.key);
@@ -694,6 +741,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                             m.enabled = false;
                         }
                     }
+                }
+            }
+            Act::Offered(id, on) => {
+                if let Err(e) = l.profiles.set_plugin(&profile.id, &id, on) {
+                    l.mods_ui.status = Some((t!("mods.error.save", error = e.to_string()), true));
                 }
             }
             Act::Plugin(id, change, cfg) => {
@@ -820,6 +872,20 @@ fn name_and_sub(ui: &mut Ui, x: f32, w: f32, y: f32, name: &str, chip: bool, dim
         ui.rect(c, &BoxStyle::solid(Color::white(0.16)).radius(8.5));
         ui.text(c, t!("mods.chip.plugin"), &TextStyle::new(10.5, Color::white(0.9)).weight(600).spacing(0.3).align(Align::Center));
     }
+    sub_line(ui, Rect::new(x + 42.0, y + 25.0, room, 15.0), sub, 12.0);
+}
+
+/// Name with a blue "Jello Plugin" tag, and the line under it (a plugin of the add-on list, board P1).
+fn name_and_tag(ui: &mut Ui, x: f32, w: f32, y: f32, name: &str, dim: bool, sub: &[(String, Color)]) {
+    let room = w - 42.0 - 52.0;
+    let tag = t!("mods.chip.jello_plugin");
+    let tst = TextStyle::new(11.0, Color::hex(0xbcd8ff)).weight(600);
+    let tag_w = 8.0 + ui.measure(tag, &tst).ceil() + 16.0;
+    let nw = ui.measure(name, &TextStyle::new(15.0, WHITE).weight(500)).ceil().min(room - tag_w);
+    ui.text(Rect::new(x + 42.0, y + 8.0, nw + 1.0, 19.0), name, &TextStyle::new(15.0, if dim { Color::white(0.6) } else { WHITE }).weight(500).ellipsis());
+    let c = Rect::new(x + 42.0 + nw + 8.0, y + 8.0, tag_w - 8.0, 19.0);
+    ui.rect(c, &BoxStyle::solid(Color::rgba(59, 140, 242, 0.25)).radius(8.0).border(1.0, Color::rgba(59, 140, 242, 0.55)));
+    ui.text(c, tag, &tst.align(Align::Center));
     sub_line(ui, Rect::new(x + 42.0, y + 25.0, room, 15.0), sub, 12.0);
 }
 

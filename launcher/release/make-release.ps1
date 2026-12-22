@@ -239,7 +239,7 @@ if ($Data) {
         if ($mc -notmatch '^\d+(\.\d+){1,2}$') { Fail "release/data/addons/$($f.Name): the name is not a Minecraft version" }
         $list = Read-Json $f.FullName
         if ($list.schema -ne 'jello-addons/1' -or $list.minecraft -ne $mc) { Fail "release/data/addons/$($f.Name) is not a jello-addons/1 list for Minecraft $mc" }
-        foreach ($m in $list.mods) {
+        foreach ($m in @($list.mods) + @($list['plugins'] | Where-Object { $_ })) {
             if ($m.sha256 -notmatch '^[0-9a-f]{64}$' -or [long]$m.size -le 0 -or -not ([string]$m.url).StartsWith('https://')) { Fail "release/data/addons/$($f.Name): $($m.id) has no https address, size or SHA-256" }
         }
         if (-not $mins -or -not $mins.ContainsKey($mc) -or $mins[$mc] -notmatch $semver) { Fail "release/data/data.json names no client_min for Minecraft $mc" }
