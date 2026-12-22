@@ -4,7 +4,13 @@ import net.minecraft.SharedConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.mentalfrostbyte.jello.data.JelloData;
 import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -95,5 +101,27 @@ class VersionRangeTest {
         String without = "{\"schema\":1,\"mods\":[{\"id\":\"sodium\"},{\"id\":\"lithium\"}]}";
         assertTrue(VersionRange.lists(new ByteArrayInputStream(with.getBytes(StandardCharsets.UTF_8)), "viafabric"));
         assertFalse(VersionRange.lists(new ByteArrayInputStream(without.getBytes(StandardCharsets.UTF_8)), "viafabric"));
+    }
+
+    @Test
+    void theDataAddOnListWinsForANewEnoughClient(@TempDir Path dir) throws Exception {
+        byte[] list = "{\"schema\":\"jello-addons/1\",\"minecraft\":\"26.4.1\",\"mods\":[{\"id\":\"viafabric\"}]}".getBytes(StandardCharsets.UTF_8);
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(list));
+        JelloData.Index index = JelloData.parseIndex("{\"schema\":\"jello-data/1\",\"revision\":3,\"parts\":[{\"kind\":\"addons\",\"minecraft\":\"26.4.1\","
+                + "\"client_min\":\"6.0.0-beta.5\",\"file\":\"addons-26.4.1.r3.json\",\"sha256\":\"" + sha + "\",\"size\":" + list.length + "}]}");
+        Files.write(dir.resolve("addons-26.4.1.r3.json"), list);
+        try {
+            JelloData.useForTests(dir, index, "6.0.0-beta.5", "26.4.1");
+            assertTrue(VersionRange.viaFabricShips(), "the data's list has ViaFabric");
+            JelloData.useForTests(dir, index, "6.0.0-beta.4", "26.4.1");
+            assertFalse(VersionRange.viaFabricShips(), "too old a client: the jar's list (none in a dev run)");
+            JelloData.useForTests(dir, index, "6.0.0-beta.5", "26.4");
+            assertFalse(VersionRange.viaFabricShips(), "another Minecraft version's list is not used");
+            Files.write(dir.resolve("addons-26.4.1.r3.json"), "{\"mods\":[]}".getBytes(StandardCharsets.UTF_8));
+            JelloData.useForTests(dir, index, "6.0.0-beta.5", "26.4.1");
+            assertFalse(VersionRange.viaFabricShips(), "a file that doesn't match the index is not used");
+        } finally {
+            JelloData.useForTests(null, null, null, null);
+        }
     }
 }

@@ -1259,3 +1259,7 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - It ends when nothing ripe is left and everything cut is planted back, or goes on to the next round with keep farming. While part of the farm isn't loaded it stays open, and for half a minute when the farm has crops the player hasn't seen.
 - "Seen" got stricter for every Jello Legit job: a place that is built over while its chunk is loaded no longer counts as seen from the sky.
 - Auto Farm's path (`PathingService.farm`) still refuses there: it would walk the player.
+
+## CR-B5-DATA-JAR: only English inside the client jar; the jar names its release (lane online-data client, 2026-12-21; the user's "Download the language packs ... we don't need to package them")
+- **build.gradle (frozen):** the `jar` task leaves out `assets/sigma/i18n/<tag>.json` for every language but `en.json`. The files stay in the repository as the source of the Jello data's language packs; `status/` stays in the jar. Development runs and tests read the resources folder, so they still have every language.
+- A new task `jelloReleaseFile` writes `META-INF/jello/release.txt` with the release version, from `-PjelloRelease=6.0.0-beta.6` (default: `version`, `6.0.0`). The client checks the data's `app_min`/`client_min` against it when no Jello launcher recorded the version next to the jar (`.jello-client.json`). Release builds should pass `-PjelloRelease`.

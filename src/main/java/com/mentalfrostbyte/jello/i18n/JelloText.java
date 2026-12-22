@@ -33,7 +33,9 @@ import org.jspecify.annotations.Nullable;
  * <ol>
  *   <li>The language: the player's choice in Jello Settings → Interface → Language, or by default "Same as Minecraft"
  *   (Minecraft's own language, {@link JelloLanguage#forMinecraft}).</li>
- *   <li>That language's file, {@code assets/sigma/i18n/<tag>.json}: flat keys to text, read once when first needed.</li>
+ *   <li>That language's file, flat keys to text, read once when first needed: its language pack from the Jello data
+ *   ({@link LanguagePacks}; only English is inside the jar, the others download when picked), or
+ *   {@code assets/sigma/i18n/<tag>.json} on a development classpath.</li>
  *   <li>English: the text written in the code. A key missing from a language shows in English.</li>
  * </ol>
  * The English file {@code assets/sigma/i18n/en.json} lists every key with its English text for translators; it is
@@ -47,7 +49,7 @@ import org.jspecify.annotations.Nullable;
 public final class JelloText {
     /** The {@code config.json} key of the player's choice: a tag from {@link JelloLanguage}, or "" for Same as Minecraft. */
     public static final String CONFIG_KEY = "language";
-    private static final String FOLDER = "assets/sigma/i18n/";
+    static final String FOLDER = "assets/sigma/i18n/";
 
     private static final Map<JelloLanguage, Map<String, String>> TABLES = new ConcurrentHashMap<>();
     private static final Map<JelloLanguage, Map<String, String>> REVIEWS = new ConcurrentHashMap<>();
@@ -151,9 +153,43 @@ public final class JelloText {
         } catch (RuntimeException exception) {
             Client.logger.warn("Could not save the language choice", exception);
         }
+        LanguagePacks.request(language != null ? language : language());
         for (Runnable listener : LISTENERS) {
             listener.run();
         }
+    }
+
+    /**
+     * The Jello data changed (a language pack arrived, or a newer index): languages read before their pack was here
+     * are read again, and when the one in use was among them the screens are told, on the render thread.
+     */
+    public static void dataChanged() {
+        boolean inUse = false;
+        JelloLanguage current = language();
+        for (Map.Entry<JelloLanguage, Map<String, String>> entry : TABLES.entrySet()) {
+            if (entry.getKey() != JelloLanguage.ENGLISH && entry.getValue().isEmpty() && TABLES.remove(entry.getKey(), entry.getValue())) {
+                inUse |= entry.getKey() == current;
+            }
+        }
+        if (!inUse) {
+            return;
+        }
+        WHOLE.clear();
+        Runnable tell = () -> {
+            for (Runnable listener : LISTENERS) {
+                listener.run();
+            }
+        };
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null) {
+                mc.execute(tell);
+                return;
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Tests: no game.
+        }
+        tell.run();
     }
 
     /** "Show keys" (Jello Settings, About, Developer): whether every text shows its key instead of its words. */
@@ -319,6 +355,17 @@ public final class JelloText {
     }
 
     private static Map<String, String> load(JelloLanguage language) {
+        if (language != JelloLanguage.ENGLISH && !LanguagePacks.onClasspath(language)) {
+            Map<String, String> pack = LanguagePacks.cachedWords(language);
+            if (pack != null) {
+                return pack;
+            }
+            if (language == language()) {
+                // The language in use has no pack here yet: English until it arrives (dataChanged reads it again).
+                LanguagePacks.request(language);
+            }
+            return Collections.emptyMap();
+        }
         String path = FOLDER + language.tag() + ".json";
         try (InputStream in = JelloText.class.getClassLoader().getResourceAsStream(path)) {
             if (in == null) {

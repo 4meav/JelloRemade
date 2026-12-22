@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.data.JelloData;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +26,8 @@ import java.util.Set;
 
 /**
  * What large servers' own rules say about client mods, from {@code assets/sigma/jello/server-rules.json} (shipped with each
- * release; bump its {@code revision} with every change). Verdicts sit on rule groups ("minimaps"), with a line for a module
+ * release; bump its {@code revision} with every change), or the Jello data's {@code server_rules} part when its revision is
+ * newer, so the rules change without a new release. Verdicts sit on rule groups ("minimaps"), with a line for a module
  * a server names; modules are matched by class simple name. Jello Legit locks a banned module while on that server
  * ({@link ServerLocks}). The group {@code partyGroup} is party positions: banned keeps them off in both Jello flavours,
  * unless the player turns sharing on in Jello (kept in {@code jello/config.json} as {@code "networkPositionServers"}).
@@ -35,7 +37,7 @@ import java.util.Set;
 public final class ServerRules {
     private static final String KEY = "networkPositionServers";
     private static final String RESOURCE = "/assets/sigma/jello/server-rules.json";
-    private static @Nullable Book book;
+    private static volatile @Nullable Book book;
 
     private ServerRules() {
     }
@@ -155,18 +157,48 @@ public final class ServerRules {
         }
     }
 
-    /** The shipped file, read once. An unreadable file gives an empty book: nothing is locked. */
+    /**
+     * The rules in use, read once: the shipped file, or the Jello data's copy when its revision is newer. An unreadable
+     * file gives an empty book: nothing is locked.
+     */
     public static Book book() {
-        if (book == null) {
+        Book b = book;
+        if (b == null) {
+            Book shipped;
             try (InputStream in = ServerRules.class.getResourceAsStream(RESOURCE)) {
-                book = in == null ? new Book(0, 183, "G4")
+                shipped = in == null ? new Book(0, 183, "G4")
                         : parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
             } catch (Exception e) {
                 Client.logger.warn("Could not read {}", RESOURCE, e);
-                book = new Book(0, 183, "G4");
+                shipped = new Book(0, 183, "G4");
             }
+            b = newest(shipped, JelloData.part("server_rules", p -> true));
+            book = b;
         }
-        return book;
+        return b;
+    }
+
+    /** {@code shipped}, or the data part's rules when that part is in the cache and its revision is newer. */
+    static Book newest(Book shipped, JelloData.@Nullable Part part) {
+        if (part == null || part.num("revision", 0L) <= shipped.revision) {
+            return shipped;
+        }
+        byte[] bytes = JelloData.cached(part);
+        if (bytes == null) {
+            return shipped;
+        }
+        try {
+            Book online = parse(JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject());
+            return online.revision > shipped.revision ? online : shipped;
+        } catch (RuntimeException e) {
+            Client.logger.warn("Jello data: the server rules part couldn't be read; using the shipped rules", e);
+            return shipped;
+        }
+    }
+
+    /** The Jello data changed: the rules are read again when next needed. */
+    public static void dataChanged() {
+        book = null;
     }
 
     static Book parse(JsonObject root) {

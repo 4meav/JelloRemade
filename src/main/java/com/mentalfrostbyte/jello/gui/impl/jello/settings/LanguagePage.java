@@ -5,7 +5,9 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.LanguageFonts;
+import com.mentalfrostbyte.jello.i18n.LanguagePacks;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -19,8 +21,10 @@ import org.newdawn.slick.TrueTypeFont;
 /**
  * The language choice (lane b5-settings, board S03): Interface's "Change" opens it inside the card, "‹ Interface" or Esc
  * goes back. "Same as Minecraft" first, then each language in its own words with its name in the player's language
- * beside it, and how far each is, as in the launcher: "Not translated yet" without a file, "N% done" (greyed) under
- * 90%, then "Draft · N% reviewed" until a native speaker has checked it. A click picks one; it is saved at once.
+ * beside it. A click picks one; it is saved at once. Names are greyed while less than 90% of the language is translated.
+ *
+ * <p>Online data (board C1): only English is inside the jar. Each other language shows "Downloaded", "Downloading N %"
+ * with a bar, or its size; picking one downloads its pack ({@link LanguagePacks}), and Jello stays English until it is in.
  *
  * <p>Names in Cyrillic and CJK the Jello face lacks draw through {@code FallbackFonts} (the language's downloaded font,
  * the system's closest font, or Minecraft's own unifont), so they always draw. While the language in use downloads its
@@ -128,8 +132,8 @@ final class LanguagePage implements SettingsPage {
         this.check = this.m(24, 34);
         this.gap = this.m(14, 22);
         this.noteGap = this.m(10, 14);
-        this.note = this.wrap(this.smallFont, JelloText.t("settings.language.note",
-                "Words not translated yet show in English. Module names stay English."), width, 2);
+        this.note = this.wrap(this.smallFont, JelloText.t("settings.language.note.download",
+                "Other languages download when you pick one. Module names stay English."), width, 2);
         return this.listTop + this.sameH + JelloLanguage.values().length * this.rowH + this.noteGap
                 + this.note.size() * this.noteLine() + this.m(2, 4);
     }
@@ -194,10 +198,21 @@ final class LanguagePage implements SettingsPage {
             JelloLanguage language = languages[i];
             boolean over = hover && mouseX >= x && mouseX < right && mouseY >= y && mouseY < y + this.rowH;
             this.highlight(x, y, this.rowH, over, alpha);
-            String status = status(language);
-            boolean dim = language != JelloLanguage.ENGLISH && JelloText.translated(language) < 0.9F;
+            LanguagePacks.Status pack = LanguagePacks.status(language);
+            String status = status(language, pack);
+            boolean dim = dim(language, pack);
             int statusLeft = checkX - this.gap;
-            if (!status.isEmpty()) {
+            if (pack.kind() == LanguagePacks.Kind.DOWNLOADING) {
+                // "Downloading 64 %" and a thin bar, in the accent colour (board C1).
+                int barW = this.m(60, 90);
+                int barH = Math.max(2, this.m(3, 4));
+                statusLeft -= barW;
+                float barY = y + this.statusY + this.smallFont.getHeight() / 2.0F - barH / 2.0F;
+                UxRender.round(statusLeft, barY, barW, barH, barH / 2.0F, UxRender.alpha(0xFFE6E6E6, alpha));
+                UxRender.round(statusLeft, barY, Math.max(barH, barW * pack.progress()), barH, barH / 2.0F, UxRender.alpha(ACCENT, alpha));
+                statusLeft -= this.m(8, 12) + GuiUx.width(this.smallFont, status);
+                GuiUx.text(this.smallFont, statusLeft, y + this.statusY, status, UxRender.alpha(ACCENT, alpha));
+            } else if (!status.isEmpty()) {
                 statusLeft -= GuiUx.width(this.smallFont, status);
                 GuiUx.text(this.smallFont, statusLeft, y + this.statusY, status, UxRender.alpha(SUB, alpha));
             }
@@ -246,14 +261,18 @@ final class LanguagePage implements SettingsPage {
         return lines;
     }
 
-    /**
-     * The note at a language's right: "" when it is English or checked, else how far its translation is. While the
-     * language in use is getting its font ({@link LanguageFonts}), that instead.
-     */
-    private static String status(JelloLanguage language) {
-        if (language == JelloLanguage.ENGLISH) {
-            return "";
-        }
+    /** A language name is greyed while less than 90% of it is translated (from its pack, or the data's figure). */
+    private static boolean dim(JelloLanguage language, LanguagePacks.Status pack) {
+        return switch (pack.kind()) {
+            case BUILT_IN -> false;
+            case DOWNLOADED -> JelloText.translated(language) < 0.9F;
+            case DOWNLOADING, AVAILABLE, FAILED -> pack.done() < 90;
+            case NONE, UNKNOWN -> true;
+        };
+    }
+
+    /** The language in use's font note while it downloads or failed ({@link LanguageFonts}), else null. */
+    private static @Nullable String fontState(JelloLanguage language) {
         LanguageFonts.Pack pack = LanguageFonts.forLanguage(language);
         if (pack != null && language == JelloText.language()) {
             LanguageFonts.State font = LanguageFonts.state(pack);
@@ -264,20 +283,41 @@ final class LanguagePage implements SettingsPage {
                 return JelloText.t("settings.language.fontFailed", "Couldn't download the font");
             }
         }
-        float translated = JelloText.translated(language);
-        if (translated <= 0.0F) {
-            return JelloText.t("settings.language.notTranslated", "Not translated yet");
+        return null;
+    }
+
+    /**
+     * The note at a language's right (board C1): "" for English, "Downloaded", "Downloading 64 %", its size before it is
+     * downloaded, or why it can't be had. While the language in use is getting its font, that instead.
+     */
+    private static String status(JelloLanguage language, LanguagePacks.Status pack) {
+        if (language == JelloLanguage.ENGLISH) {
+            return "";
         }
-        if (translated < 0.9F) {
-            return JelloText.t("settings.language.percentDone", "{0}% done", (int) Math.floor(translated * 100.0F));
+        if (pack.kind() == LanguagePacks.Kind.DOWNLOADED) {
+            String font = fontState(language);
+            return font != null ? font : JelloText.t("settings.language.downloaded", "Downloaded");
         }
-        float reviewed = JelloText.reviewed(language);
-        return reviewed >= 0.99F ? "" : JelloText.t("settings.language.draft", "Draft · {0}% reviewed", (int) Math.floor(reviewed * 100.0F));
+        return switch (pack.kind()) {
+            case DOWNLOADING -> JelloText.t("settings.language.downloading", "Downloading {0} %", Math.round(pack.progress() * 100.0F));
+            case AVAILABLE -> size(pack.size());
+            case FAILED -> JelloText.t("settings.language.downloadFailed", "Couldn't download");
+            case NONE -> JelloText.t("settings.language.notTranslated", "Not translated yet");
+            case UNKNOWN -> JelloText.t("settings.language.notDownloaded", "Not downloaded");
+            default -> "";
+        };
+    }
+
+    /** A download's size: "0.7 MB" (never under 0.1). */
+    static String size(long bytes) {
+        return JelloText.t("settings.language.size", "{0} MB", JelloNumbers.decimal(Math.max(0.1, bytes / 1_000_000.0), 1));
     }
 
     private void pick(@Nullable JelloLanguage language) {
         UxRender.sound("clicksound");
         this.choose.accept(language);
+        // Again after a failure (choose() does nothing when the choice didn't change).
+        LanguagePacks.picked(language != null ? language : JelloText.language());
     }
 
     private void highlight(int x, int y, int h, boolean over, float alpha) {

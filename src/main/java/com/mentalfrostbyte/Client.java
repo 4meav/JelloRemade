@@ -116,6 +116,11 @@ public class Client {
             this.config = new JsonObject();
         }
 
+        // Jello data (language packs, server rules, add-on lists): read and refreshed in the background.
+        com.mentalfrostbyte.jello.data.JelloData.addListener(com.mentalfrostbyte.jello.i18n.JelloText::dataChanged);
+        com.mentalfrostbyte.jello.data.JelloData.addListener(com.mentalfrostbyte.jello.network.ServerRules::dataChanged);
+        com.mentalfrostbyte.jello.data.JelloData.start(net.minecraft.SharedConstants.getCurrentVersion().name());
+
         // The old order (ViaManager and JelloAI are dropped: ViaFabricPlus and later work).
         this.guiManager = new GuiManager();
         this.botManager = new BotManager();
