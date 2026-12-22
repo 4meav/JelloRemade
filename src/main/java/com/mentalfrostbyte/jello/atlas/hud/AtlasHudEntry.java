@@ -111,15 +111,6 @@ public final class AtlasHudEntry {
     }
 
     private static void markers(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        try {
-            markersBody(graphics, delta);
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("hud.markers", probe);
-        }
-    }
-
-    private static void markersBody(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         if (!active() || failed) {
             return;
         }
@@ -143,15 +134,6 @@ public final class AtlasHudEntry {
     }
 
     private static void hud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-        try {
-            hudBody(graphics, delta);
-        } finally {
-            com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("hud.minimap", probe);
-        }
-    }
-
-    private static void hudBody(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         if (!active() || failed) {
             return;
         }

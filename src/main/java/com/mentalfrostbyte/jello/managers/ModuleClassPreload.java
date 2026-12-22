@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
 import com.mentalfrostbyte.SigmaMod;
-import com.mentalfrostbyte.jello.managers.dev.StartupProbe;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 
@@ -46,7 +45,6 @@ public final class ModuleClassPreload {
                 // optional mods missing, and the like: left to the code that uses the class
             }
         }
-        StartupProbe.note("module classes preloaded: " + names.size());
     }
 
     private static List<String> names() {

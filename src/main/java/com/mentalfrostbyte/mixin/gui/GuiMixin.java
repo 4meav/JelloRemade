@@ -1,9 +1,7 @@
 package com.mentalfrostbyte.mixin.gui;
 
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
-import com.mentalfrostbyte.jello.hud.dev.UiPerf;
 import com.mentalfrostbyte.jello.managers.GuiManager;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,18 +38,6 @@ public abstract class GuiMixin {
     @Inject(method = "setScreen", at = @At("TAIL"))
     private void sigma$guardBlur(Screen screen, CallbackInfo ci) {
         SigmaScreenHost.guardBlur(true);
-    }
-
-    /** TODO(release-remove): {@link UiPerf}, inert unless {@code SIGMA_UI_PERF=1}. */
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V", at = @At("HEAD"))
-    private void sigma$perfGuiStart(DeltaTracker deltaTracker, boolean a, boolean b, CallbackInfo ci) {
-        UiPerf.frame();
-        UiPerf.begin(UiPerf.GUI);
-    }
-
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V", at = @At("RETURN"))
-    private void sigma$perfGuiEnd(DeltaTracker deltaTracker, boolean a, boolean b, CallbackInfo ci) {
-        UiPerf.end(UiPerf.GUI);
     }
 
     @ModifyVariable(method = "setOverlay", at = @At("HEAD"), argsOnly = true)

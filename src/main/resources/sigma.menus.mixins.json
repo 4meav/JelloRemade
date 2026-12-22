@@ -5,7 +5,6 @@
 	"client": [
 		"ButtonBuilderAccessor",
 		"DisconnectedScreenMixin",
-		"MinecraftDevShotMixin",
 		"MouseHandlerAccessor",
 		"PlayerInfoAccessor"
 	],

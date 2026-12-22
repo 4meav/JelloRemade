@@ -235,13 +235,9 @@ final class UxScenarios {
      * Left Alt tap through the keyboard handler.
      */
     private static void spotlight(List<UxDevHarness.Step> steps) {
-        // the open, 8x slower so a frame mid-way can be caught (180 ms become 1.44 s)
-        step(steps, 10, "open spotlight (slow motion)", mc -> {
-            Ui6SpotlightScreen.devTimeScale = 8.0F;
-            Ui6SpotlightScreen.open();
-        });
+        step(steps, 10, "open spotlight", mc -> Ui6SpotlightScreen.open());
         step(steps, 7, "shot opening", mc -> shot(mc, "spotlight-0-opening-mid"));
-        step(steps, 30, "normal speed", mc -> Ui6SpotlightScreen.devTimeScale = 1.0F);
+        step(steps, 30, "wait", mc -> { });
         step(steps, 4, "shot empty", mc -> {
             LOGGER.info("[UX harness] spotlight open: {} rows={} crosshair hidden: {}", spotlightScreen() != null,
                     spotlightScreen() == null ? -1 : spotlightScreen().rowCount(), Ui6SpotlightScreen.hidesCrosshair());
@@ -253,15 +249,11 @@ final class UxScenarios {
             LOGGER.info("[UX harness] 'kil' -> {} results, first {}", s.visibleItems().size(), s.visibleItems().isEmpty() ? "-" : s.visibleItems().get(0).key);
             shot(mc, "spotlight-2-module-search");
         });
-        // "Show N more", 8x slower: the rows after the group slide down while the new ones fade in
-        step(steps, 0, "expand settings (slow motion)", mc -> {
-            Ui6SpotlightScreen.devTimeScale = 8.0F;
-            spotlightScreen().expandKind(PaletteItem.Kind.SETTING);
-        });
+        // "Show N more": the rows after the group slide down while the new ones fade in
+        step(steps, 0, "expand settings", mc -> spotlightScreen().expandKind(PaletteItem.Kind.SETTING));
         step(steps, 6, "shot expanding", mc -> shot(mc, "spotlight-2b-show-more-expanding"));
         step(steps, 30, "shot expanded", mc -> shot(mc, "spotlight-2c-show-more-expanded"));
-        step(steps, 0, "normal speed, kil again", mc -> {
-            Ui6SpotlightScreen.devTimeScale = 1.0F;
+        step(steps, 0, "kil again", mc -> {
             spotlightScreen().setQuery("");
             spotlightScreen().setQuery("kil");
         });

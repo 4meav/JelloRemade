@@ -55,7 +55,6 @@ public final class AiDevHarness {
         String[] a = arg.trim().split("\\s+");
         switch (a[0]) {
             case "fake" -> fake(mc, a.length > 1 ? a[1] : "idle");
-            case "perf" -> PerfProbe.dump(a.length > 1 ? a[1] : "-"); // TODO(release-remove): b5-perf-ai-atlas's probe
             case "real" -> {
                 JelloAi.install(null);
                 fake = null;

@@ -634,10 +634,7 @@ public class SkinsScreen extends Screen {
         this.wearWith(this.mc.getUser().getAccessToken());
     }
 
-    /**
-     * Wear with {@code token}: the upload, then the library and the local player. {@code DevShot} calls this with a
-     * made-up token against a mock server ({@code -Dsigma.skins.api}); the real button passes the account's.
-     */
+    /** Wear with {@code token}: the upload, then the library and the local player. The Wear button passes the account's. */
     public void wearWith(String token) {
         Skin skin = this.selected;
         if (skin == null || this.busy) {
@@ -1405,68 +1402,5 @@ public class SkinsScreen extends Screen {
         this.bgX += (targetX - this.bgX) * 0.5F;
         this.bgY += (targetY - this.bgY) * 0.5F;
         GuiUx.image((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
-    }
-
-    // =====================================================================================================
-    // Development screenshots
-    // =====================================================================================================
-
-    /** {@code DevShot}: selects the skin at {@code index}. */
-    public void devSelect(int index) {
-        List<Skin> skins = SkinLibrary.skins();
-        if (index >= 0 && index < skins.size()) {
-            this.select(skins.get(index));
-        }
-    }
-
-    /** {@code DevShot}: the Wear button, as clicked (refused for an offline account). */
-    public void devWear() {
-        this.wear();
-    }
-
-    /** {@code DevShot}: opens the menu of the selected skin, as a right-click on it. */
-    public void devMenu() {
-        int index = SkinLibrary.skins().indexOf(this.selected);
-        if (index >= 0) {
-            this.openMenu(this.selected, this.tileX(index) + this.tileW / 2, this.tileY(index) + this.tileH / 2);
-        }
-    }
-
-    /** {@code DevShot}: the copy prompt with {@code name} typed, and with {@code run} its Copy pressed. */
-    public void devCopy(String name, boolean run) {
-        this.startCopy();
-        this.copyField.setText(name);
-        if (run) {
-            this.copyPlayer();
-        }
-    }
-
-    /** {@code DevShot}: Add from file's dialog (the system's own window, outside the game's framebuffer). */
-    public void devPick() {
-        this.addFromFile();
-    }
-
-    /** {@code DevShot}: the arms switch. */
-    public void devSlim(boolean slim) {
-        this.setSlim(slim);
-    }
-
-    /** {@code DevShot}: turns the model. */
-    public void devYaw(float yaw) {
-        this.yaw = yaw;
-        this.yawTarget = yaw;
-    }
-
-    /** Where the file picker would add from; for {@code DevShot}'s add-from-file run. */
-    public void devAdd(Path file) {
-        try {
-            byte[] png = Files.readAllBytes(file);
-            SkinLibrary.decode(png);
-            this.added(png, SkinLibrary.nameOf(file), SkinLibrary.looksSlim(png), "file", null);
-        } catch (IOException e) {
-            this.say(Status.ERROR, JelloText.t("screens.skins.err.fileUnread", "That file couldn't be read."));
-        } catch (SkinException e) {
-            this.say(Status.ERROR, e.getMessage());
-        }
     }
 }

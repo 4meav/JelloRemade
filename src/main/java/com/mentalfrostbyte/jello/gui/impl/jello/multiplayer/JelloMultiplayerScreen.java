@@ -902,17 +902,6 @@ public class JelloMultiplayerScreen extends Screen {
         this.scrollTo(entry);
     }
 
-    /** The screen built last, or null. For the development screenshot hook ({@code DevShot}). */
-    public static @Nullable JelloMultiplayerScreen instance() {
-        return current;
-    }
-
-    /** Opens the Edit dialog for the selected saved server; also used by {@code DevShot}. */
-    public void editSelected() {
-        if (this.selected != null) {
-            this.showEdit(this.selected);
-        }
-    }
 
     private void showEdit(ServerEntry entry) {
         if (this.dialogOpen() || !entry.saved) {

@@ -141,15 +141,6 @@ public final class AiHud {
     public static final class Events {
         @EventTarget
         public void onTick(EventUpdate event) {
-            long probe = com.mentalfrostbyte.jello.ai.dev.PerfProbe.start(); // TODO(release-remove)
-            try {
-                onTickBody(event);
-            } finally {
-                com.mentalfrostbyte.jello.ai.dev.PerfProbe.stop("ai.hud.tick", probe);
-            }
-        }
-
-        private void onTickBody(EventUpdate event) {
             if (Minecraft.getInstance().player != null) {
                 watch();
             }

@@ -51,8 +51,6 @@ public final class EventBus {
     private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/EventBus");
     private static final Listener[] NO_LISTENERS = new Listener[0];
     private static final MethodType INVOKER_TYPE = MethodType.methodType(void.class, Object.class, Event.class);
-    /** TODO(release-remove) {@code jello.event.dev.BusProbe}: per-event-type timing, off unless SIGMA_BUSPROBE is set. */
-    private static final boolean PROBE = System.getenv("SIGMA_BUSPROBE") != null;
 
     /** Event class (exact) to its listeners, sorted by priority then registration order. Replaced, never mutated. */
     private static final Map<Class<? extends Event>, Listener[]> LISTENERS = new ConcurrentHashMap<>();
@@ -161,13 +159,6 @@ public final class EventBus {
             return;
         }
 
-        if (PROBE) { // TODO(release-remove) dev-only probe, a constant false unless SIGMA_BUSPROBE is set
-            long t0 = System.nanoTime();
-            long a0 = com.mentalfrostbyte.jello.event.dev.BusProbe.allocated();
-            dispatchProbed(listeners, e);
-            com.mentalfrostbyte.jello.event.dev.BusProbe.record(e.getClass(), listeners.length, t0, a0);
-            return;
-        }
         dispatch(listeners, e);
     }
 
@@ -185,27 +176,6 @@ public final class EventBus {
                             listener.target().method().getName(), throwable);
                 }
             }
-        }
-    }
-
-    /** TODO(release-remove) {@link #dispatch} with each listener timed for the dev probe. */
-    private static void dispatchProbed(Listener[] listeners, Event e) {
-        for (Listener listener : listeners) {
-            if (listener.removed) {
-                continue;
-            }
-
-            long t0 = System.nanoTime();
-            long a0 = com.mentalfrostbyte.jello.event.dev.BusProbe.allocated();
-            try {
-                listener.target().invoker().invoke(listener.owner(), e);
-            } catch (Throwable throwable) {
-                if (!handledElsewhere(listener, throwable)) {
-                    LOGGER.error("Exception from listener: {}#{}", listener.owner().getClass().getName(),
-                            listener.target().method().getName(), throwable);
-                }
-            }
-            com.mentalfrostbyte.jello.event.dev.BusProbe.recordListener(listener.target().method(), t0, a0);
         }
     }
 

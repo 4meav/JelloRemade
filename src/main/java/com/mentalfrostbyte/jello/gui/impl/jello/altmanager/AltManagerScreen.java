@@ -201,7 +201,7 @@ public class AltManagerScreen extends Screen {
         addButton.onClick((var1, var2) -> this.toggleLoginDialog());
     }
 
-    /** What the "Add +" button does; also used by the development screenshot hook ({@code DevShot}). */
+    /** What the "Add +" button does. */
     public void toggleLoginDialog() {
         if (this.method13369()) {
             this.loginDialog.method13603(!this.loginDialog.isHovered());

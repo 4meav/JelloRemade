@@ -22,8 +22,7 @@ import java.util.Locale;
 /**
  * Saved chains ("routines"), their triggers and whether each is armed, and whether the chain builder's coach marks
  * were seen, in {@code jello/routines.json}.
- * Lane W2's own file, so it never races the client's config writer. Under the W2 harness it is
- * {@code jello/w2dev-routines.json}, deleted when the harness quits.
+ * Lane W2's own file, so it never races the client's config writer.
  */
 public final class Routines {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -60,9 +59,7 @@ public final class Routines {
     }
 
     public static Path file() {
-        // TODO(release-remove): the W2 harness keeps its routines apart and deletes them on quit.
-        String name = System.getenv("SIGMA_W2_TEST") != null ? "w2dev-routines.json" : "routines.json";
-        return JelloFolder.dir().resolve(name);
+        return JelloFolder.dir().resolve("routines.json");
     }
 
     /** Steps joined into a sentence with their connectors. */
@@ -251,16 +248,5 @@ public final class Routines {
     public static boolean triggerCoachSeen() {
         load();
         return triggerCoachSeen;
-    }
-
-    /** TODO(release-remove): the W2 harness's quit. */
-    public static void deleteDevFile() {
-        if (System.getenv("SIGMA_W2_TEST") != null) {
-            try {
-                Files.deleteIfExists(file());
-            } catch (IOException e) {
-                LOGGER.warn("Chains: could not delete {}", file(), e);
-            }
-        }
     }
 }

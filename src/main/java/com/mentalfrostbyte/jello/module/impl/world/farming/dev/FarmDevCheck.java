@@ -55,8 +55,7 @@ import java.util.function.BooleanSupplier;
  * TODO(release-remove): development-only in-game check of lane FARM's modules (pattern: lane M3's {@code M3DevCheck}).
  * <p>With the environment variable {@code SIGMA_FARM_TEST} set in a development launch, {@link AutoFarm}'s constructor
  * calls {@link #register()}, which hooks Fabric's client tick (no mixin). Modules are built when a client mode is
- * picked, so pick Jello on the mode screen, or launch with {@code -Dsigma.c2.shot=<tmp.png> -Dsigma.c2.shotMode=jello}
- * (lane C2's DevShot picks it). The check then creates a superflat survival world with cheats, builds a test farm with
+ * picked, so pick Jello on the mode screen. The check then creates a superflat survival world with cheats, builds a test farm with
  * commands (mature and immature crops, stems, cane, cactus, bamboo, kelp, wart, cocoa, berries, cows, sheep), runs each
  * module and logs {@code [FARMTEST] PASS/FAIL/SKIP <step>}. With {@code SIGMA_FARM_TEST_OUT} set to a directory it
  * saves a screenshot per reported step there ({@code HHMM-<step>.png}) and writes {@code farm-test-results.txt}. The

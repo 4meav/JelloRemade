@@ -59,15 +59,9 @@ final class CosmeticJob implements SubmitNodeCollector.CustomGeometryRenderer, M
         this.out = out;
         this.mesh.to(this);
         switch (this.part) {
-            case HAT -> {
-                if (CosmeticsCapture.devOldPaths) {
-                    CosmeticModels.hat(this.mesh, cosmetic);
-                } else {
-                    StaticGeometry.hat(cosmetic).replay(this);
-                }
-            }
+            case HAT -> StaticGeometry.hat(cosmetic).replay(this);
             case HALO -> {
-                if (this.pass == CosmeticPass.CUTOUT && !CosmeticsCapture.devOldPaths) {
+                if (this.pass == CosmeticPass.CUTOUT) {
                     StaticGeometry.ring(cosmetic, this.far).replay(this);
                 } else {
                     HaloModel.draw(this.mesh, cosmetic, this.far, this.pass, this.glow);
@@ -81,7 +75,7 @@ final class CosmeticJob implements SubmitNodeCollector.CustomGeometryRenderer, M
 
     @Override
     public void vertex(float x, float y, float z, int argb, float u, float v, float nx, float ny, float nz) {
-        write(this.out, this.pose, CosmeticsCapture.devOldPaths ? null : this.scratch, this.light, x, y, z, argb, u, v, nx, ny, nz);
+        write(this.out, this.pose, this.scratch, this.light, x, y, z, argb, u, v, nx, ny, nz);
     }
 
     /** Writes one vertex to Minecraft's entity format. */
