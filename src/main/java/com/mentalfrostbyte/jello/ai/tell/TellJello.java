@@ -117,10 +117,52 @@ public final class TellJello {
             models.put(TellProvider.OLLAMA, new OllamaModel(transport, settings::ollamaBase));
             // Keys live in the shared vault: Windows Credential Manager, or memory where there is none yet.
             TokenVault vault = TokenVault.open("Jello Tell", "Jello: Tell Jello API key");
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()) {
+                vault = devKey(vault);
+            }
             instance = new TellJello(settings, vault, models, new GameTellWorld(), JelloAi::get,
                     worker, Minecraft.getInstance()::execute);
         }
         return instance;
+    }
+
+    /**
+     * Development runs only (never a shipped client): with no key saved, the Anthropic key comes from the
+     * {@code JELLO_DEV_ANTHROPIC_KEY} environment variable, which {@code tests/visual/new-client-run.sh} loads from the
+     * repository's git-ignored {@code .env}. It is never written to the vault, a log or the screen.
+     */
+    private static TokenVault devKey(TokenVault vault) {
+        return new TokenVault() {
+            @Override
+            public String read(String target) {
+                String saved = vault.read(target);
+                if (saved == null && TellKey.TARGET.equals(target)) {
+                    String env = System.getenv("JELLO_DEV_ANTHROPIC_KEY");
+                    return env == null || env.isBlank() ? null : env.strip();
+                }
+                return saved;
+            }
+
+            @Override
+            public boolean write(String target, String secret) {
+                return vault.write(target, secret);
+            }
+
+            @Override
+            public boolean delete(String target) {
+                return vault.delete(target);
+            }
+
+            @Override
+            public boolean persistent() {
+                return vault.persistent();
+            }
+
+            @Override
+            public String displayName() {
+                return vault.displayName();
+            }
+        };
     }
 
     /** Puts {@code tell} in place of the game's Tell Jello (the capture harness's canned model); null goes back. */

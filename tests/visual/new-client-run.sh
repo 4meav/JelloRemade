@@ -40,7 +40,18 @@ cd "$ROOT"
 # CAPTURE_GRADLE_ARGS: extra Gradle switches, e.g. -PwithViaFabric.
 # CAPTURE_BACKEND: vulkan or opengl, passed as --graphicsBackend (26.4+ tries Vulkan first, then OpenGL, by default).
 BACKEND_ARGS=""; if [ -n "${CAPTURE_BACKEND:-}" ]; then BACKEND_ARGS=" --graphicsBackend $CAPTURE_BACKEND"; fi
-./gradlew runClient --console=plain -PcaptureOffline ${CAPTURE_GRADLE_ARGS:-} \
+# CAPTURE_ONLINE=1: the network stays on (Tell Jello's model), and the repository's git-ignored .env is loaded, for
+# JELLO_DEV_ANTHROPIC_KEY (development runs only). Nothing from it is printed.
+OFFLINE="-PcaptureOffline"
+if [ "${CAPTURE_ONLINE:-}" = "1" ]; then
+  OFFLINE=""
+  if [ -f "$ROOT/.env" ]; then set -a; . "$ROOT/.env"; set +a; fi
+  # Tell Jello on, Haiku, the $1 cap, the first-use note seen.
+  mkdir -p "$ROOT/run/jello/ai"
+  printf '%s\n' '{"enabled":true,"provider":"anthropic","model":"claude-haiku-5-5","spendCap":1.0,"firstUseSeen":true}' \
+    > "$ROOT/run/jello/ai/tell.json"
+fi
+./gradlew runClient --console=plain $OFFLINE ${CAPTURE_GRADLE_ARGS:-} \
   --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012$BACKEND_ARGS" \
   > "$OUT/client.log" 2>&1 || true
 echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"

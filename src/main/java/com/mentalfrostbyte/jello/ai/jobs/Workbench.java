@@ -12,7 +12,6 @@ import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,28 +21,66 @@ import java.util.Map;
  * book state and on any server. Client thread.
  */
 final class Workbench {
-    /** What goes in a grid cell. */
-    enum Ing {
-        LOG, PLANKS, STICK, COBBLE, IRON, DIAMOND, COAL;
+    /**
+     * What goes in a grid cell: an item id ("minecraft:iron_ingot"), an item tag ("#minecraft:wool"), or one of the
+     * kinds below, which take any of several items.
+     */
+    record Ing(String key) {
+        static final Ing LOG = new Ing("#minecraft:logs");
+        static final Ing PLANKS = new Ing("#minecraft:planks");
+        static final Ing STICK = new Ing("minecraft:stick");
+        static final Ing COBBLE = new Ing("#cobble");
+        static final Ing IRON = new Ing("minecraft:iron_ingot");
+        static final Ing DIAMOND = new Ing("minecraft:diamond");
+        static final Ing COAL = new Ing("#coal");
+        static final List<Ing> BASE = List.of(LOG, PLANKS, STICK, COBBLE, IRON, DIAMOND, COAL);
+
+        /** A cell as the agent writes it; null for an empty one. */
+        static @Nullable Ing of(@Nullable String text) {
+            if (text == null || text.isBlank() || text.equals("empty") || text.equals("air")) {
+                return null;
+            }
+            String t = text.trim();
+            boolean tag = t.startsWith("#");
+            String id = tag ? t.substring(1) : t;
+            if (!id.contains(":")) {
+                id = "minecraft:" + id;
+            }
+            return switch (id) {
+                case "minecraft:cobblestone" -> tag ? COBBLE : new Ing(id);
+                case "minecraft:coal" -> tag ? COAL : new Ing(id);
+                default -> new Ing(tag ? "#" + id : id);
+            };
+        }
 
         boolean test(ItemStack stack) {
-            return !stack.isEmpty() && switch (this) {
-                case LOG -> stack.is(ItemTags.LOGS);
-                case PLANKS -> stack.is(ItemTags.PLANKS);
-                case STICK -> stack.is(Items.STICK);
-                case COBBLE -> stack.is(Items.COBBLESTONE) || stack.is(Items.COBBLED_DEEPSLATE) || stack.is(Items.BLACKSTONE);
-                case IRON -> stack.is(Items.IRON_INGOT);
-                case DIAMOND -> stack.is(Items.DIAMOND);
-                case COAL -> stack.is(Items.COAL) || stack.is(Items.CHARCOAL);
+            if (stack.isEmpty()) {
+                return false;
+            }
+            return switch (this.key) {
+                case "#minecraft:logs" -> stack.is(ItemTags.LOGS);
+                case "#minecraft:planks" -> stack.is(ItemTags.PLANKS);
+                case "#cobble" -> stack.is(Items.COBBLESTONE) || stack.is(Items.COBBLED_DEEPSLATE) || stack.is(Items.BLACKSTONE);
+                case "#coal" -> stack.is(Items.COAL) || stack.is(Items.CHARCOAL);
+                default -> this.key.startsWith("#")
+                        ? stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                        net.minecraft.resources.Identifier.parse(this.key.substring(1))))
+                        : Bag.id(stack).equals(this.key);
             };
         }
 
         /** The ingredient a recipe makes from others, or null when it has to be found (mined, smelted). */
         @Nullable Recipe recipe() {
-            return switch (this) {
-                case PLANKS -> PLANKS_RECIPE;
-                case STICK -> STICK_RECIPE;
-                default -> null;
+            return this.equals(PLANKS) ? PLANKS_RECIPE : this.equals(STICK) ? STICK_RECIPE : null;
+        }
+
+        /** "planks", "iron ingots", "wool". */
+        String name() {
+            return switch (this.key) {
+                case "#minecraft:logs" -> "logs";
+                case "#cobble" -> "cobblestone";
+                case "#coal" -> "coal";
+                default -> GoalPlan.itemName(this.key.startsWith("#") ? this.key.substring(1) : this.key);
             };
         }
     }
@@ -64,7 +101,7 @@ final class Workbench {
         }
 
         Map<Ing, Integer> uses() {
-            Map<Ing, Integer> out = new EnumMap<>(Ing.class);
+            Map<Ing, Integer> out = new java.util.LinkedHashMap<>();
             for (Ing ing : this.cells) {
                 if (ing != null) {
                     out.merge(ing, 1, Integer::sum);
@@ -118,11 +155,40 @@ final class Workbench {
 
     /** Ingredient counts of the bag. */
     static Map<Ing, Integer> counts(Inventory inventory) {
-        Map<Ing, Integer> out = new EnumMap<>(Ing.class);
-        for (Ing ing : Ing.values()) {
+        return counts(inventory, RECIPES.values());
+    }
+
+    /** Ingredient counts of the bag for what {@code recipes} use, and the base kinds. */
+    static Map<Ing, Integer> counts(Inventory inventory, java.util.Collection<Recipe> recipes) {
+        Map<Ing, Integer> out = new java.util.HashMap<>();
+        for (Ing ing : Ing.BASE) {
             out.put(ing, count(inventory, ing));
         }
+        for (Recipe r : recipes) {
+            for (Ing ing : r.cells()) {
+                if (ing != null) {
+                    out.computeIfAbsent(ing, i -> count(inventory, i));
+                }
+            }
+        }
         return out;
+    }
+
+    /**
+     * A recipe the agent gave (CR-B5-AI-AGENT): {@code cells} row by row, each an item id, a tag ("#minecraft:wool") or
+     * empty. Null when it doesn't fit a 3 × 3 grid.
+     */
+    static @Nullable Recipe recipe(String output, int makes, int width, int height, List<@Nullable String> cells) {
+        if (width < 1 || height < 1 || width > 3 || height > 3 || cells.size() != width * height) {
+            return null;
+        }
+        Ing[] ings = new Ing[cells.size()];
+        boolean any = false;
+        for (int i = 0; i < ings.length; i++) {
+            ings[i] = Ing.of(cells.get(i));
+            any |= ings[i] != null;
+        }
+        return any ? new Recipe(output, Math.max(1, makes), width, height, ings) : null;
     }
 
     /**
@@ -132,10 +198,15 @@ final class Workbench {
      */
     static List<Craft> crafts(Map<String, Integer> wanted, Map<Ing, Integer> have, Map<String, Integer> items,
                               List<Ing> missing) {
-        Map<Ing, Integer> left = new EnumMap<>(have);
+        return crafts(wanted, have, items, missing, RECIPES);
+    }
+
+    static List<Craft> crafts(Map<String, Integer> wanted, Map<Ing, Integer> have, Map<String, Integer> items,
+                              List<Ing> missing, Map<String, Recipe> book) {
+        Map<Ing, Integer> left = new java.util.HashMap<>(have);
         List<Craft> out = new ArrayList<>();
         for (Map.Entry<String, Integer> want : wanted.entrySet()) {
-            Recipe recipe = RECIPES.get(want.getKey());
+            Recipe recipe = book.get(want.getKey());
             if (recipe == null) {
                 continue;
             }

@@ -225,10 +225,21 @@ public sealed interface JobSpec {
      * @param count how many, 1 to 2304
      * @param chest the place whose chest gets them at the end, or null to keep them in the bag
      * @param away  what it does while nobody watches
+     * @param task  the goal in the player's words, for the agent that plans and drives it (CR-B5-AI-AGENT); null for a
+     *              goal only the built-in planner runs
      */
-    record Goal(String item, int count, @Nullable Place chest, Away away, String label) implements JobSpec {
+    record Goal(String item, int count, @Nullable Place chest, Away away, String label, @Nullable String task) implements JobSpec {
         public Goal {
-            count = Math.max(1, count);
+            count = Math.max(item.isEmpty() ? 0 : 1, count);
+        }
+
+        public Goal(String item, int count, @Nullable Place chest, Away away, String label) {
+            this(item, count, chest, away, label, null);
+        }
+
+        /** The same goal with other away choices. */
+        public Goal withAway(Away next) {
+            return new Goal(this.item, this.count, this.chest, next, this.label, this.task);
         }
     }
 

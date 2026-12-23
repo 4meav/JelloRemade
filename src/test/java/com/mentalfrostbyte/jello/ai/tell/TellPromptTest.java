@@ -35,13 +35,13 @@ class TellPromptTest {
     }
 
     @Test
-    void twentyOptionalParametersAndNoUnions() {
+    void twentyTwoOptionalParametersAndNoUnions() {
         int optional = 0;
         for (JsonElement tool : TellPrompt.tools()) {
             JsonObject schema = tool.getAsJsonObject().getAsJsonObject("input_schema");
             optional += optionalCount(schema);
         }
-        assertEquals(20, optional);
+        assertEquals(22, optional);
         assertTrue(optional <= 24, "at most 24 optional parameters");
     }
 

@@ -70,12 +70,47 @@ final class GoalJob extends Job {
     private boolean saved;
     private @Nullable String gaveUp;
 
+    // ---- the agent (CR-B5-AI-AGENT) ----
+    /** The model that plans and drives the goal; null: the built-in planner ({@link GoalPlan}) runs it. */
+    private @Nullable GoalAgent agent;
+    private List<GoalAgent.PlanStep> agentPlan = List.of();
+    private int agentCurrent;
+    /** Answers in a row that went wrong (no answer, no action): three switch to the built-in plan or give up. */
+    private int agentErrors;
+    private long agentRetryAt;
+    /** Actions in a row that failed. */
+    private int actionFails;
+    /** The running child as the agent named it ("mine blocks=[...] count=8"). */
+    private @Nullable String childWhat;
+    /** Where the portal it came through is, for the way back. */
+    private @Nullable String portalBack;
+    /** Ended by the agent's finish: what the last part (going home) leads to. */
+    private @Nullable String finishing;
+    /** Modules the agent switched, and how they were before. */
+    private final Map<String, Boolean> modulesBefore = new java.util.LinkedHashMap<>();
+    static final int ACTION_FAILS = 8;
+
     GoalJob(JelloAiEngine ai, JobSpec.Goal goal) {
         super(ai, goal);
         this.goal = goal;
-        this.target = GoalPlan.target(goal.item());
+        this.target = goal.item().isEmpty() ? null : GoalPlan.target(goal.item());
         this.stopByMs = stopBy(goal.away().stopBy(), System.currentTimeMillis());
+        this.agent = goal.task() != null && GoalAgent.ready() ? new GoalAgent() : null;
         this.note(AiStatus.GoalLog.Kind.STEP, JelloText.t("ai.goal.log.start", "Started: {0}", goal.label()));
+    }
+
+    JobSpec.Goal goalSpec() {
+        return this.goal;
+    }
+
+    /** True while the model plans and drives it. */
+    boolean agentRun() {
+        return this.agent != null;
+    }
+
+    /** {@code module} is about to be switched by the agent: how it was goes back at the end. */
+    void rememberModule(com.mentalfrostbyte.jello.module.Module module) {
+        this.modulesBefore.putIfAbsent(module.getName(), module.isEnabled());
     }
 
     /** The next time the clock reads {@code time} after {@code now}; 0 for none. */
@@ -99,8 +134,9 @@ final class GoalJob extends Job {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
-        if (player == null || level == null || this.target == null) {
-            return this.target == null ? Tick.failed(JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item")) : Tick.RUNNING;
+        if (player == null || level == null || this.target == null && this.agent == null) {
+            return this.target == null && this.agent == null
+                    ? Tick.failed(JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item")) : Tick.RUNNING;
         }
         this.ticks++;
         if (this.back) {
@@ -120,7 +156,16 @@ final class GoalJob extends Job {
             return Tick.RUNNING;
         }
         this.track(player.getInventory());
-        if (this.child == null && this.parts.isEmpty() && !this.next(player)) {
+        if (this.agent != null && this.child == null && this.parts.isEmpty()) {
+            if (this.finishing != null) {
+                return Tick.done(this.finishing);
+            }
+            Tick t = this.agentTick(player);
+            if (t != null) {
+                return t;
+            }
+        }
+        if (this.agent == null && this.child == null && this.parts.isEmpty() && !this.next(player)) {
             String gaveUp = this.gaveUp;
             return this.leaveAt > 0 ? Tick.RUNNING : gaveUp != null ? Tick.failed(gaveUp) : Tick.done(this.leaveWhy);
         }
@@ -145,6 +190,13 @@ final class GoalJob extends Job {
                 this.child = null;
                 if (tick.reason() != null) {
                     this.note(AiStatus.GoalLog.Kind.NOTE, tick.reason());
+                }
+                if (this.agent != null) {
+                    String said = child instanceof AgentSteps.Says s ? s.said() : null;
+                    this.agent.heard(this.what(child) + ": done" + (said != null ? ": " + said : tick.reason() != null ? ": " + tick.reason() : "")
+                            + ". Bag now: " + GoalSight.bag(player.getInventory()));
+                    this.actionFails = 0;
+                    this.childWhat = null;
                 }
                 if (this.parts.isEmpty()) {
                     this.stepDone();
@@ -302,11 +354,12 @@ final class GoalJob extends Job {
     }
 
     /** The player's mining rules, with the goal's chest for a full bag and nothing it needs counted as junk. */
-    private MineRules rules() {
+    MineRules rules() {
         MineRules base = this.ai.settings().mineRules();
         JobSpec.Place chest = this.goal.chest();
-        GoalPlan.Target t = java.util.Objects.requireNonNull(this.target);
-        List<String> junk = base.junk().stream().filter(id -> !id.equals(t.item()) && !id.equals(t.mined())).toList();
+        GoalPlan.Target t = this.target;
+        String item = this.goal.item();
+        List<String> junk = base.junk().stream().filter(id -> !id.equals(item) && (t == null || !id.equals(t.mined()))).toList();
         return new MineRules(chest != null ? MineRules.FullRule.STASH : MineRules.FullRule.DROP_JUNK, base.slotsLeft(), chest,
                 junk, base.fortune(), base.silkTouch(), true, base.toolFloor(), false, true, true, base.eatBelow(),
                 MineRules.WhenDone.STAY);
@@ -329,6 +382,17 @@ final class GoalJob extends Job {
         String why = reason != null ? reason : JelloText.t("ai.goal.failedStep", "{0} failed", this.stepLabel != null ? this.stepLabel : "");
         this.note(AiStatus.GoalLog.Kind.PROBLEM, why);
         this.parts.clear();
+        if (this.agent != null) {
+            // The agent hears of it and decides; only a long run of failures ends the goal.
+            this.agent.heard((this.childWhat != null ? this.childWhat : "the last action") + ": FAILED: " + why);
+            this.childWhat = null;
+            if (++this.actionFails >= ACTION_FAILS) {
+                this.giveUp(JelloText.t("ai.agent.manyFails", "{0} actions in a row failed", ACTION_FAILS));
+                String gaveUp = this.gaveUp;
+                return this.leaveAt > 0 || gaveUp == null ? Tick.RUNNING : Tick.failed(gaveUp);
+            }
+            return Tick.RUNNING;
+        }
         if (++this.fails >= FAILS) {
             this.giveUp(why);
             return this.leaveAt > 0 ? Tick.RUNNING : Tick.failed(why);
@@ -364,6 +428,186 @@ final class GoalJob extends Job {
         this.leaveAt = System.currentTimeMillis() + LEAVE_MS;
         this.note(kind, why);
         this.ai.executor().stop();
+    }
+
+    // ---- the agent ---------------------------------------------------------------------------------------------
+
+    /** Asks the agent, or acts on its answer. Null when a part was queued: the tick goes on to run it. */
+    private @Nullable Tick agentTick(LocalPlayer player) {
+        GoalAgent agent = java.util.Objects.requireNonNull(this.agent);
+        if (agent.waiting()) {
+            GoalAgent.Decision d = agent.poll();
+            if (d == null) {
+                this.ai.executor().stop();
+                return Tick.RUNNING;
+            }
+            return this.apply(d, player);
+        }
+        if (System.currentTimeMillis() < this.agentRetryAt) {
+            return Tick.RUNNING;
+        }
+        if (agent.calls() >= GoalAgent.MAX_CALLS) {
+            return this.agentEnd(JelloText.t("ai.agent.maxCalls", "Asked the model {0} times", GoalAgent.MAX_CALLS));
+        }
+        if (!GoalAgent.ready()) {
+            return this.agentFallback(JelloText.t("ai.agent.unavailable", "The model can't be asked now (Tell Jello's key or spending cap)"));
+        }
+        agent.ask(GoalSight.sight(this.goal, this.have(player.getInventory()), this.agentPlan, this.agentCurrent,
+                agent.history(), agent.calls(), this.portalBack));
+        this.ai.executor().stop();
+        return Tick.RUNNING;
+    }
+
+    private @Nullable Tick apply(GoalAgent.Decision d, LocalPlayer player) {
+        GoalAgent agent = java.util.Objects.requireNonNull(this.agent);
+        if (d.plan() != null && !d.plan().isEmpty()) {
+            this.agentPlan = List.copyOf(d.plan());
+        }
+        if (d.current() >= 0 && !this.agentPlan.isEmpty()) {
+            this.agentCurrent = Math.min(d.current(), this.agentPlan.size() - 1);
+        }
+        if (d.error() != null || d.action() == null) {
+            String error = d.error() != null ? d.error() : JelloText.t("ai.agent.noAction", "The model gave no action");
+            this.note(AiStatus.GoalLog.Kind.PROBLEM, error);
+            agent.heard("(your last answer had no usable action: " + error + "; call exactly one action tool)");
+            if (++this.agentErrors >= 3) {
+                return this.agentFallback(error);
+            }
+            this.agentRetryAt = System.currentTimeMillis() + 5_000L * this.agentErrors;
+            return Tick.RUNNING;
+        }
+        this.agentErrors = 0;
+        String action = d.action();
+        GoalActs.Act act = GoalActs.act(this, this.ai, action, d.input(), player);
+        String why = d.why();
+        switch (act) {
+            case GoalActs.Now now -> {
+                agent.heard(action + GoalActs.args(d.input()) + " -> " + now.result());
+                return Tick.RUNNING;
+            }
+            case GoalActs.Run run -> {
+                if (why != null && !why.isBlank()) {
+                    this.note(AiStatus.GoalLog.Kind.STEP, GoalAgent.clip(why, 140));
+                }
+                this.childWhat = run.what();
+                GoalAgent.PlanStep now = this.agentPlan.isEmpty() ? null : this.agentPlan.get(this.agentCurrent);
+                this.stepLabel = now != null ? now.label() : action;
+                this.stepDetail = now != null ? now.detail() : null;
+                this.stepIcon = now != null && now.icon() != null ? now.icon() : "minecraft:chest";
+                Job job = run.job();
+                this.parts.add(() -> job);
+                return null;
+            }
+            case GoalActs.End end -> {
+                this.note(end.done() ? AiStatus.GoalLog.Kind.STEP : AiStatus.GoalLog.Kind.PROBLEM, end.text());
+                if (!end.done()) {
+                    return this.agentEnd(end.text());
+                }
+                this.agentCurrent = Math.max(0, this.agentPlan.size() - 1);
+                return switch (this.goal.away().whenDone()) {
+                    case LOG_OFF -> {
+                        this.leave(end.text(), AiStatus.GoalLog.Kind.STEP);
+                        yield Tick.RUNNING;
+                    }
+                    case GO_HOME -> {
+                        BlockPos home = this.ai.homeHere();
+                        if (home == null || this.ai.dimension() == null) {
+                            yield Tick.done(end.text());
+                        }
+                        this.finishing = end.text();
+                        this.parts.add(() -> this.ai.goalChild(JobSpec.GoTo.near(home, java.util.Objects.requireNonNull(this.ai.dimension()),
+                                JelloText.t("ai.home", "Home"))));
+                        yield null;
+                    }
+                    case STAY -> Tick.done(end.text());
+                };
+            }
+        }
+    }
+
+    /** Gives up as {@link JobSpec.Away#stuckLogOff} says. */
+    private Tick agentEnd(String why) {
+        this.giveUp(why);
+        String gaveUp = this.gaveUp;
+        return this.leaveAt > 0 || gaveUp == null ? Tick.RUNNING : Tick.failed(gaveUp);
+    }
+
+    /** The model can't be asked: the built-in plan takes over for an item it knows, else the goal ends. */
+    private Tick agentFallback(String why) {
+        if (this.target != null) {
+            this.note(AiStatus.GoalLog.Kind.PROBLEM, JelloText.t("ai.agent.fallback", "{0}: Jello's own plan takes over", why));
+            if (this.agent != null) {
+                this.agent.cancel();
+            }
+            this.agent = null;
+            this.restoreModules();
+            this.stepLabel = null;
+            return Tick.RUNNING;
+        }
+        return this.agentEnd(why);
+    }
+
+    private String what(Job child) {
+        return this.childWhat != null ? this.childWhat : child.getClass().getSimpleName();
+    }
+
+    /** The dimension changed under the goal (a portal): the agent hears where it is now. */
+    void crossed(LocalPlayer player, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> from) {
+        String to = GoalSight.dim(player.level().dimension().identifier().getPath());
+        this.portalBack = JelloText.t("ai.agent.portalBack", "came into the {0} through the portal at {1}; use_portal there to go back to the {2}",
+                to, GoalSight.xyz(player.blockPosition()), GoalSight.dim(from.identifier().getPath()));
+        this.note(AiStatus.GoalLog.Kind.STEP, JelloText.t("ai.agent.inDimension", "In the {0} at {1}", to, GoalSight.xyz(player.blockPosition())));
+        Job child = this.child;
+        if (child instanceof AgentSteps.PortalStep portal) {
+            portal.crossed(player);
+            return;
+        }
+        if (child != null) {
+            child.end();
+            this.child = null;
+        }
+        this.parts.clear();
+        if (this.agent != null) {
+            this.agent.heard("Changed dimension: now in the " + to + " at " + GoalSight.xyz(player.blockPosition()));
+            this.childWhat = null;
+        }
+    }
+
+    private void restoreModules() {
+        if (com.mentalfrostbyte.Client.getInstance().moduleManager == null) {
+            return;
+        }
+        for (Map.Entry<String, Boolean> e : this.modulesBefore.entrySet()) {
+            com.mentalfrostbyte.jello.module.Module m = com.mentalfrostbyte.Client.getInstance().moduleManager.getModuleByName(e.getKey());
+            if (m != null && m.isEnabled() != e.getValue()) {
+                m.setEnabled(e.getValue());
+            }
+        }
+        this.modulesBefore.clear();
+    }
+
+    private AiStatus.GoalRun agentRunView(int have) {
+        GoalAgent agent = java.util.Objects.requireNonNull(this.agent);
+        List<AiStatus.GoalStep> steps = new ArrayList<>();
+        for (int i = 0; i < this.agentPlan.size(); i++) {
+            GoalAgent.PlanStep s = this.agentPlan.get(i);
+            AiStatus.GoalStep.State state = i < this.agentCurrent ? AiStatus.GoalStep.State.DONE
+                    : i == this.agentCurrent ? AiStatus.GoalStep.State.NOW : AiStatus.GoalStep.State.NEXT;
+            String detail = s.detail();
+            if (i == this.agentCurrent) {
+                String live = this.detail();
+                if (live != null) {
+                    detail = live;
+                } else if (agent.waiting()) {
+                    detail = JelloText.t("ai.agent.thinking", "Asking {0} what to do next", agent.model().isEmpty() ? "the model" : agent.model());
+                }
+            }
+            steps.add(new AiStatus.GoalStep(s.label(), state, detail, s.icon() != null ? s.icon() : "minecraft:chest"));
+        }
+        long leaving = this.leaveAt > 0 ? Math.max(0, this.leaveAt - System.currentTimeMillis()) : -1;
+        return new AiStatus.GoalRun(this.goal.item(), this.goal.count() > 0 ? Math.min(have, this.goal.count()) : have,
+                this.goal.count(), steps, this.agentPlan.isEmpty() ? -1 : this.agentCurrent, this.log,
+                this.goal.away().whenDone(), this.stopByMs, leaving, this.deaths);
     }
 
     // ---- the bag and the count ---------------------------------------------------------------------------------
@@ -406,6 +650,11 @@ final class GoalJob extends Job {
         this.step = null;
         this.lastKind = null;
         BlockPos at = where != null ? where.pos() : null;
+        if (this.agent != null) {
+            this.childWhat = null;
+            this.agent.heard("DIED" + (at != null ? " at " + GoalSight.xyz(at) : "") + (where != null && this.goal.away().recover()
+                    ? "; respawned, and Jello goes back for the things first" : "; respawned"));
+        }
         this.note(AiStatus.GoalLog.Kind.DEATH, at != null
                 ? JelloText.t("ai.goal.log.died", "Died at {0}, {1}, {2}", at.getX(), at.getY(), at.getZ())
                 : JelloText.t("ai.goal.log.diedSomewhere", "Died"));
@@ -419,6 +668,11 @@ final class GoalJob extends Job {
 
     /** A safety stop with nobody to answer: what it answers, and a line in the log. Null: work the plan out again. */
     @Nullable AiChoice safetyAnswer(AiStatus.SafetyStop.Reason reason) {
+        if (this.agent != null) {
+            this.agent.heard("Safety stop: " + reason.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
+                    + (reason == AiStatus.SafetyStop.Reason.INVENTORY_FULL || reason == AiStatus.SafetyStop.Reason.TOOL_WORN
+                    || reason == AiStatus.SafetyStop.Reason.NO_FOOD ? "; the action stopped, decide what to do" : "; Jello handled it"));
+        }
         this.note(AiStatus.GoalLog.Kind.PROBLEM, switch (reason) {
             case LAVA -> JelloText.t("ai.goal.log.lava", "Lava ahead: sealed it and went on");
             case INVENTORY_FULL -> JelloText.t("ai.goal.log.full", "Bag full");
@@ -444,6 +698,11 @@ final class GoalJob extends Job {
         this.step = null;
         this.lastKind = null;
         LocalPlayer player = Minecraft.getInstance().player;
+        if (this.agent != null) {
+            // The agent decides what to drop or where to take it.
+            this.childWhat = null;
+            return;
+        }
         if (player != null && Bag.SLOTS - Bag.used(player.getInventory()) <= 1) {
             // A full bag with no chest to empty it in: the junk goes, then the bag is looked at again.
             this.note(AiStatus.GoalLog.Kind.NOTE, JelloText.t("ai.goal.log.dropJunk", "Dropped junk to make room"));
@@ -465,6 +724,9 @@ final class GoalJob extends Job {
     AiStatus.GoalRun run() {
         LocalPlayer player = Minecraft.getInstance().player;
         int have = player != null ? this.have(player.getInventory()) : this.delivered;
+        if (this.agent != null) {
+            return this.agentRunView(have);
+        }
         List<AiStatus.GoalStep> steps = new ArrayList<>(this.done);
         int current = -1;
         int from = 0;
@@ -568,6 +830,9 @@ final class GoalJob extends Job {
 
     @Override
     boolean planning() {
+        if (this.agent != null) {
+            return this.agent.waiting() && this.agentPlan.isEmpty();
+        }
         Job child = this.child;
         return child != null && child.planning() && this.done.isEmpty() && this.ticks < 100;
     }
@@ -585,11 +850,17 @@ final class GoalJob extends Job {
 
     @Override
     int step() {
+        if (this.agent != null) {
+            return this.agentPlan.isEmpty() ? 0 : Math.min(this.agentPlan.size(), this.agentCurrent + 1);
+        }
         return this.done.size() + (this.stepLabel != null ? 1 : 0);
     }
 
     @Override
     int steps() {
+        if (this.agent != null) {
+            return this.agentPlan.size();
+        }
         boolean current = this.stepLabel != null && this.step != null && !this.plan.isEmpty() && this.plan.get(0) == this.step;
         return this.done.size() + this.plan.size() + (this.stepLabel != null && !current ? 1 : 0);
     }
@@ -691,6 +962,10 @@ final class GoalJob extends Job {
             this.child = null;
         }
         this.parts.clear();
+        if (this.agent != null) {
+            this.agent.cancel();
+            this.restoreModules();
+        }
         super.end();
         if (!this.saved && this.ticks > 0) {
             this.saved = true;

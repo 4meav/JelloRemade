@@ -6,7 +6,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +71,7 @@ class GoalPlanTest {
 
     @Test
     void aPickaxeFromLogsCraftsPlanksAndSticksFirst() {
-        Map<Workbench.Ing, Integer> have = new EnumMap<>(Workbench.Ing.class);
+        Map<Workbench.Ing, Integer> have = new java.util.HashMap<>();
         have.put(Workbench.Ing.LOG, 3);
         List<Workbench.Ing> missing = new ArrayList<>();
         Map<String, Integer> wanted = new LinkedHashMap<>();
@@ -87,7 +86,7 @@ class GoalPlanTest {
 
     @Test
     void tooFewLogsSaysWhatIsMissing() {
-        Map<Workbench.Ing, Integer> have = new EnumMap<>(Workbench.Ing.class);
+        Map<Workbench.Ing, Integer> have = new java.util.HashMap<>();
         have.put(Workbench.Ing.LOG, 1);
         List<Workbench.Ing> missing = new ArrayList<>();
         Workbench.crafts(Map.of("minecraft:wooden_pickaxe", 1, "minecraft:crafting_table", 1), have, Map.of(), missing);

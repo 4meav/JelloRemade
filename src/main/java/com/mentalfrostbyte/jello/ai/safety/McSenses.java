@@ -43,6 +43,11 @@ public final class McSenses {
     private boolean farm;
 
     /** A job starts: remember its dimension and the health to compare against; {@code farm}: bushes prick, that is expected. */
+    /** The dimension the job started in (a goal's last portal), or null before a start. */
+    public @Nullable ResourceKey<Level> dimension() {
+        return this.dimension;
+    }
+
     public void start(LocalPlayer player, boolean farm) {
         this.farm = farm;
         this.dimension = player.level().dimension();

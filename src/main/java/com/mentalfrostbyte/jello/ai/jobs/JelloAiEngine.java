@@ -553,6 +553,16 @@ public final class JelloAiEngine implements JelloAi {
         Job job = Objects.requireNonNull(this.job);
         switch (verdict.kind()) {
             case CANCEL -> {
+                if (!player.isDeadOrDying() && job instanceof GoalJob goal && goal.agentRun()) {
+                    // A goal the agent drives goes through portals (CR-B5-AI-AGENT): it carries on in the new dimension.
+                    ResourceKey<Level> from = this.senses.dimension();
+                    this.letGo(player);
+                    this.known.clear();
+                    this.monitor.clear();
+                    this.senses.start(player, false);
+                    goal.crossed(player, from != null ? from : Level.OVERWORLD);
+                    return true;
+                }
                 this.finish(JobRecord.Outcome.STOPPED, player.isDeadOrDying()
                         ? JelloText.t("ai.end.died", "You died")
                         : JelloText.t("ai.end.dimension", "You changed dimension"), false);
@@ -1080,8 +1090,10 @@ public final class JelloAiEngine implements JelloAi {
                 if (this.legit()) {
                     return JelloText.t("ai.goal.notLegit", "Goals run in Jello, not in Jello Legit");
                 }
-                if (GoalPlan.target(g.item()) == null) {
-                    return JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item");
+                if ((g.item().isEmpty() || GoalPlan.target(g.item()) == null) && (g.task() == null || !GoalAgent.ready())) {
+                    return g.task() != null
+                            ? JelloText.t("ai.agent.needsModel", "This goal needs Tell Jello's model to plan it: set it up in Tell Jello")
+                            : JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item");
                 }
                 if (g.chest() != null && !g.chest().dimension().equals(here)) {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");

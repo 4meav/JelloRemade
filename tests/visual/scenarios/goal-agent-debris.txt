@@ -1,0 +1,63 @@
+# Jello AI's goal agent (beta 5, CR-B5-AI-AGENT) with the real Tell Jello model (Haiku): a diamond pickaxe, iron armour,
+# food and a lit nether portal; "mine 8 ancient debris, bring it back to the overworld and log off".
+# Needs the network and a key: CAPTURE_ONLINE=1 tests/visual/new-client-run.sh tests/visual/scenarios/goal-agent-debris.txt 1920 1080 2 <out>
+# (the key from the repository's git-ignored .env, JELLO_DEV_ANTHROPIC_KEY=...).
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 1000
+cmd /difficulty easy
+cmd /gamerule doDaylightCycle false
+cmd /tp @s 120.5 120 -28.5
+sleep-real 8000
+cmd /fill 110 101 -45 130 110 -25 air
+cmd /fill 110 100 -45 130 100 -25 stone
+cmd /fill 118 101 -35 121 105 -35 obsidian
+cmd /fill 119 102 -35 120 104 -35 nether_portal[axis=x]
+cmd /tp @s 120.5 101 -28.5 180 0
+cmd /clear @s
+cmd /give @s diamond_pickaxe
+cmd /give @s cooked_beef 32
+cmd /item replace entity @s armor.head with iron_helmet
+cmd /item replace entity @s armor.chest with iron_chestplate
+cmd /item replace entity @s armor.legs with iron_leggings
+cmd /item replace entity @s armor.feet with iron_boots
+cmd /tp @s 120.5 101 -28.5 180 0
+sleep-real 3000
+cmd /gamemode survival
+sleep-real 5000
+capture goal_agent_00_start
+tell on
+ai open hub
+frames 20
+tell send mine 8 ancient debris and bring it back to the overworld and then log off
+sleep-real 25000
+capture goal_agent_01_card
+tell rungoal
+sleep-real 15000
+capture goal_agent_02_hub
+open none
+sleep-real 45000
+capture goal_agent_03_m01
+sleep-real 120000
+capture goal_agent_03_m03
+sleep-real 120000
+capture goal_agent_04_m05
+sleep-real 300000
+capture goal_agent_05_m10
+sleep-real 300000
+capture goal_agent_06_m15
+sleep-real 300000
+capture goal_agent_07_m20
+sleep-real 300000
+capture goal_agent_08_m25
+sleep-real 300000
+capture goal_agent_09_m30
+sleep-real 600000
+capture goal_agent_10_m40
+sleep-real 600000
+capture goal_agent_11_m50
+sleep-real 600000
+capture goal_agent_12_m60

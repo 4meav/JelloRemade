@@ -36,3 +36,6 @@ logs/
 
 # add-on jars: Gradle fetches them from their authors' releases; never commit them (libs/README.md)
 /libs/**/*.jar
+
+# Local secrets for development runs (Tell Jello key). Never committed.
+.env

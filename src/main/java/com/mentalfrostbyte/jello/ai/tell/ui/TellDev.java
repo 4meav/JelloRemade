@@ -92,6 +92,11 @@ public final class TellDev {
             case "check" -> TellSettingsPage.get().checkKey();
             case "capmenu" -> TellCapMenu.open();
             case "clear" -> TellBox.get().clearSheet();
+            case "rungoal" -> { // Run overnight on the goal card of the last answer
+                com.mentalfrostbyte.jello.ai.tell.TellPlan plan = TellBox.get().lastPlan();
+                int goal = plan == null ? -1 : TellGoalCard.goalIndex(plan, java.util.Set.of());
+                org.slf4j.LoggerFactory.getLogger("Jello").info("[tell] rungoal: {}", goal < 0 ? "no goal card" : TellJello.get().run(plan, goal));
+            }
             case "build" -> build(rest);
             default -> {
             }

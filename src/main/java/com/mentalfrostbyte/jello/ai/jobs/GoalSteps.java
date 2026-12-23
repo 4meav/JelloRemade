@@ -417,13 +417,29 @@ final class GoalSteps {
         private @Nullable CraftStep then;
         private boolean small;
 
+        /** The recipes it knows: the goal's own, and one the agent gave (CR-B5-AI-AGENT). */
+        private final Map<String, Workbench.Recipe> book;
+
         CraftStep(JelloAiEngine ai, JobSpec spec, Map<String, Integer> wanted) {
-            this(ai, spec, wanted, null);
+            this(ai, spec, wanted, null, Workbench.RECIPES);
         }
 
-        private CraftStep(JelloAiEngine ai, JobSpec spec, Map<String, Integer> wanted, @Nullable String station) {
+        /** Makes what {@code wanted} says with {@code recipe} as well as the known ones. */
+        CraftStep(JelloAiEngine ai, JobSpec spec, Map<String, Integer> wanted, Workbench.Recipe recipe) {
+            this(ai, spec, wanted, null, with(recipe));
+        }
+
+        private static Map<String, Workbench.Recipe> with(Workbench.Recipe recipe) {
+            Map<String, Workbench.Recipe> book = new java.util.HashMap<>(Workbench.RECIPES);
+            book.put(recipe.output(), recipe);
+            return book;
+        }
+
+        private CraftStep(JelloAiEngine ai, JobSpec spec, Map<String, Integer> wanted, @Nullable String station,
+                          Map<String, Workbench.Recipe> book) {
             super(ai, spec, station);
             this.wanted = wanted;
+            this.book = book;
         }
 
         @Override
@@ -445,9 +461,13 @@ final class GoalSteps {
             if (this.run == null) {
                 Inventory inventory = player.getInventory();
                 List<Workbench.Ing> missing = new ArrayList<>();
-                List<Workbench.Craft> crafts = Workbench.crafts(this.wanted, Workbench.counts(inventory), Bag.counts(inventory), missing);
+                List<Workbench.Craft> crafts = Workbench.crafts(this.wanted, Workbench.counts(inventory, this.book.values()),
+                        Bag.counts(inventory), missing, this.book);
                 if (!missing.isEmpty()) {
-                    return Tick.failed(JelloText.t("ai.goal.missing", "Not enough {0}", missing.get(0).name().toLowerCase(java.util.Locale.ROOT)));
+                    return Tick.failed(JelloText.t("ai.goal.missing", "Not enough {0}", missing.get(0).name()));
+                }
+                if (crafts.isEmpty()) {
+                    return Tick.DONE;
                 }
                 if (this.station == null) {
                     List<Workbench.Craft> smalls = crafts.stream().filter(c -> c.recipe().small()).toList();
@@ -470,7 +490,7 @@ final class GoalSteps {
                 case FAILED -> Tick.failed(JelloText.t("ai.goal.couldntMake", "Couldn't make {0}", run.failed()));
                 case DONE -> {
                     if (this.small && this.pendingBig) {
-                        this.then = new CraftStep(this.ai, this.spec, this.wanted, "minecraft:crafting_table");
+                        this.then = new CraftStep(this.ai, this.spec, this.wanted, "minecraft:crafting_table", this.book);
                         yield Tick.RUNNING;
                     }
                     yield Tick.DONE;

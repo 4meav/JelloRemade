@@ -526,15 +526,28 @@ public final class TellParser {
     }
 
     private Draft goal(JsonObject in) throws BadInput {
-        String asked = text(in, "item");
+        String task = optText(in, "task");
+        String asked = optText(in, "item");
         Long count = optLong(in, "count");
         String chestName = optText(in, "chest");
         String whenText = optText(in, "when_done");
         String stopText = optText(in, "stop_by");
+        if (task == null && asked == null) {
+            throw new BadInput();
+        }
+        boolean agent = com.mentalfrostbyte.jello.ai.jobs.GoalAgent.ready();
         String item = goalItem(asked);
-        String name = item != null ? com.mentalfrostbyte.jello.ai.jobs.GoalPlan.itemName(item) : TellText.oneLine(asked, 32);
+        if (item == null && asked != null && agent) {
+            item = anyItem(asked);
+        }
         long n = count == null ? 0 : count;
-        String label = JelloText.t("ai.tell.label.mineCount", "{0} {1}", number(n), name);
+        if (item != null && n <= 0 && task != null) {
+            item = null;
+        }
+        String name = item != null ? com.mentalfrostbyte.jello.ai.jobs.GoalPlan.itemName(item)
+                : TellText.oneLine(asked != null ? asked : java.util.Objects.requireNonNull(task), 32);
+        String label = item != null ? JelloText.t("ai.tell.label.mineCount", "{0} {1}", number(n), name)
+                : TellText.oneLine(java.util.Objects.requireNonNull(task != null ? task : asked), 48);
         JobSpec.Away.WhenDone done = switch (whenText == null ? "" : whenText.toLowerCase(Locale.ROOT)) {
             case "log_off" -> JobSpec.Away.WhenDone.LOG_OFF;
             case "go_home" -> JobSpec.Away.WhenDone.GO_HOME;
@@ -542,11 +555,13 @@ public final class TellParser {
             default -> JobSpec.Away.WhenDone.STAY;
         };
         String title = goalTitle(label, chestName != null, done);
-        if (item == null) {
-            return refused(TellPrompt.GOAL, JelloText.t("ai.tell.title.goal", "Get {0}", name),
-                    JelloText.t("ai.tell.refuse.goalItem", "Jello can't plan for {0} yet", name));
+        boolean planned = item != null && com.mentalfrostbyte.jello.ai.jobs.GoalPlan.target(item) != null;
+        if (!planned && !agent) {
+            return refused(TellPrompt.GOAL, item != null ? JelloText.t("ai.tell.title.goal", "Get {0}", name) : title,
+                    item != null ? JelloText.t("ai.tell.refuse.goalItem", "Jello can't plan for {0} yet", name)
+                            : JelloText.t("ai.agent.needsModel", "This goal needs Tell Jello's model to plan it: set it up in Tell Jello"));
         }
-        if (n < 1 || n > MAX_COUNT) {
+        if (item != null && (n < 1 || n > MAX_COUNT)) {
             return refused(TellPrompt.GOAL, title, JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}", number(MAX_COUNT)));
         }
         if (this.ai.legit()) {
@@ -570,7 +585,8 @@ public final class TellParser {
                 return refused(TellPrompt.GOAL, title, JelloText.t("ai.tell.refuse.stopBy", "Give the time as HH:MM"));
             }
         }
-        JobSpec.Goal goal = new JobSpec.Goal(item, (int) n, chest, JobSpec.Away.DEFAULTS.withWhenDone(done).withStopBy(stopBy), label);
+        JobSpec.Goal goal = new JobSpec.Goal(item != null ? item : "", item != null ? (int) n : 0, chest,
+                JobSpec.Away.DEFAULTS.withWhenDone(done).withStopBy(stopBy), label, task != null ? task : label);
         List<String> notes = new ArrayList<>();
         if (chest != null) {
             notes.add(JelloText.t("ai.tell.note.into", "Into “{0}”", chest.name()));
@@ -579,6 +595,14 @@ public final class TellParser {
             notes.add(JelloText.t("ai.tell.note.stopBy", "Stops by {0}", stopBy.toString()));
         }
         return ready(TellPrompt.GOAL, title, goal, notes);
+    }
+
+    /** Any item's id from the model's words ("ancient debris", "minecraft:netherite_ingot"), or null for none. */
+    static @Nullable String anyItem(String asked) {
+        String a = asked.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
+        String id = a.contains(":") ? a : "minecraft:" + a;
+        net.minecraft.resources.Identifier key = net.minecraft.resources.Identifier.tryParse(id);
+        return key != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(key) ? id : null;
     }
 
     /** "128 diamonds, into the chest, then log off" (board G1). */

@@ -155,7 +155,7 @@ final class TellGoalCard {
                 rx, fy, rw, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
 
         if (!changed.equals(away)) {
-            JobSpec.Goal next = new JobSpec.Goal(goal.item(), goal.count(), goal.chest(), changed, goal.label());
+            JobSpec.Goal next = goal.withAway(changed);
             plan.changeSpec(i, next, TellParser.goalTitle(goal.label(), goal.chest() != null, changed.whenDone()));
         }
 
