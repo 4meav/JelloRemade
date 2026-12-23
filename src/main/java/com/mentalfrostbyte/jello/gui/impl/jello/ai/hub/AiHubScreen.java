@@ -854,9 +854,6 @@ public final class AiHubScreen extends AiScreen {
         Permission.Value farming = ai.permission(Permission.Activity.FARM).value();
         boolean farmOff = farming == Permission.Value.OFF;
         boolean farmGuide = farming == Permission.Value.GUIDE_ONLY;
-        boolean baritoneOff = ai.engines().stream().anyMatch(e -> e.engine() == AiSettings.Engine.BARITONE
-                && e.state() == EngineCard.State.OFF_HERE);
-        boolean baritone = W2Services.hasBaritone() && !baritoneOff;
         String off = AiWords.t("ai.hub.off_here", "Off on this server");
         this.tile(ui, 0, x, y, "minecraft:compass", AiWords.t("ai.tile.goto", "Go to"),
                 guide ? AiWords.t("ai.tile.goto_guide", "Shows the route") : AiWords.t("ai.tile.goto_sub", "Place, block, player or spot"),
@@ -880,9 +877,8 @@ public final class AiHubScreen extends AiScreen {
 
         AiKit.divH(ui, x + 34.0F, y + 438.0F, 412.0F);
         float ry = y + 448.0F;
-        this.navRow(ui, "build", x, ry, "minecraft:writable_book", null, AiWords.t("ai.tile.build", "Build"), baritoneOff ? null : "Baritone",
-                baritoneOff ? off : baritone ? AiWords.t("ai.tile.build_sub", "Schematics")
-                        : AiWords.t("ai.hub.build_none", "Schematics · needs the Baritone add-on"), baritone, AiScreens::build);
+        this.navRow(ui, "build", x, ry, "minecraft:writable_book", null, AiWords.t("ai.tile.build", "Build"), null,
+                mineOff ? off : AiWords.t("ai.tile.build_sub", "Schematics"), !mineOff, AiScreens::build);
         ry += NAV_ROW;
         Runnable module = AiHooks.buildModule();
         if (module != null) {

@@ -264,7 +264,9 @@ public record AiStatus(
         public enum Reason {
             LAVA, WATER, LOW_HEALTH, HOSTILE, CREEPER, FALL, DAMAGE, TOOL_WORN, INVENTORY_FULL, NO_FOOD,
             /** Farm: the round is over and a crop has no seeds left to plant back ({@link Farming#seedsOut()}). */
-            NO_SEEDS
+            NO_SEEDS,
+            /** Build: blocks are neither in the bag nor in a chest it knows; the detail lists them. */
+            NO_MATERIALS
         }
     }
 

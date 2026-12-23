@@ -9,16 +9,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * "Build with Baritone": hands the active placement to {@link PathingService#buildSchematic} (CR-SCHEM-1; lane W1 owns
- * the Baritone builder code) and tracks it. Progress comes from Sigma's own scan ({@link BuildProgress}); Baritone does
- * not report one.
+ * Build: hands the active placement to {@link PathingService#buildSchematic} (CR-SCHEM-1; Jello AI builds it, or
+ * Baritone when that is the engine) and tracks it. Progress comes from Jello's own scan ({@link BuildProgress}).
  * <p>Pause holds a pause owned by this builder ({@link PathingService#pause(Object)}), so other owners (KillAura, the
  * Hub) keep theirs. {@link #state()} is PAUSED only while this builder's own pause holds, as it was with Baritone's
  * builder pause; the Hub's Resume releases every owner, which {@link #tick} notices. Client thread only.
  */
 public final class SchematicBuilder {
     private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Schematics");
-    /** Ticks Baritone gets to pick the build up before "not building" means finished. */
+    /** Ticks the engine gets to pick the build up before "not building" means finished. */
     private static final int START_GRACE = 40;
 
     public enum State { IDLE, BUILDING, PAUSED, DONE, STOPPED }
@@ -44,7 +43,7 @@ public final class SchematicBuilder {
         return pathing().isAvailable();
     }
 
-    /** Why "Build with Baritone" is off; null when available. */
+    /** Why Build is off; null when available. */
     public @Nullable String unavailableReason() {
         PathingService pathing = pathing();
         return pathing.isAvailable() ? null : pathing.unavailableReason();
@@ -68,7 +67,7 @@ public final class SchematicBuilder {
         return this.state == State.BUILDING || this.state == State.PAUSED;
     }
 
-    /** Starts (or restarts) building {@code view}; false when Baritone is unavailable or refused. */
+    /** Starts (or restarts) building {@code view}; false when there is no engine for it or it refused. */
     public boolean start(PlacementView view, boolean clearAir) {
         PathingService pathing = pathing();
         if (!pathing.isAvailable()) {
@@ -79,7 +78,7 @@ public final class SchematicBuilder {
                 return false;
             }
         } catch (RuntimeException e) {
-            LOGGER.warn("Baritone refused to build {}", view.schematic().name(), e);
+            LOGGER.warn("Couldn't build {}", view.schematic().name(), e);
             return false;
         }
         // A restart is not paused, as Baritone's builder did on build().
@@ -104,7 +103,7 @@ public final class SchematicBuilder {
         }
     }
 
-    /** Cancels everything Baritone runs ({@link PathingService#stop()} also drops every pause). */
+    /** Cancels everything the engine runs ({@link PathingService#stop()} also drops every pause). */
     public void stop() {
         if (this.isRunning()) {
             pathing().stop();
@@ -112,7 +111,7 @@ public final class SchematicBuilder {
         }
     }
 
-    /** From {@code SchematicManager}'s client tick: notices when Baritone finished or was stopped elsewhere. */
+    /** From {@code SchematicManager}'s client tick: notices when the build finished or was stopped elsewhere. */
     public void tick(BuildProgress progress) {
         if (!this.isRunning()) {
             return;
@@ -122,7 +121,7 @@ public final class SchematicBuilder {
         if (this.ticks > START_GRACE && !pathing.isBuilding()) {
             pathing.resume(this);
             this.state = progress.done() ? State.DONE : State.STOPPED;
-            LOGGER.info("Baritone build of {} ended: {} ({} of {} blocks)", this.building == null ? "?" : this.building.schematic().name(),
+            LOGGER.info("Build of {} ended: {} ({} of {} blocks)", this.building == null ? "?" : this.building.schematic().name(),
                     this.state, progress.correct(), progress.total());
         } else if (this.state == State.PAUSED && !pathing.isPaused()) {
             this.state = State.BUILDING;

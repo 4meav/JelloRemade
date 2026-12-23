@@ -190,6 +190,16 @@ abstract class Job {
         return List.of(AiChoice.LEAVE_BARE);
     }
 
+    /** Offered on a no-materials stop before STOP, suggested first. */
+    List<AiChoice> materialChoices() {
+        return List.of(AiChoice.RESUME);
+    }
+
+    /** What the job's own stop ({@link Tick#ask}) is about ("46 Oak Planks"), or null. */
+    @Nullable String stopDetail() {
+        return null;
+    }
+
     /** Offered when stuck, suggested first. */
     List<AiChoice> stuckChoices() {
         Trip trip = this.trip();

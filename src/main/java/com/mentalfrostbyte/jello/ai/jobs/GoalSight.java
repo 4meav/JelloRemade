@@ -4,6 +4,10 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
+import com.mentalfrostbyte.jello.schematic.Materials;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
@@ -52,6 +56,25 @@ final class GoalSight {
             "minecraft:end_portal", "minecraft:anvil", "minecraft:smithing_table", "minecraft:enchanting_table",
             "minecraft:grindstone", "minecraft:stonecutter", "minecraft:loom", "minecraft:cartography_table",
             "minecraft:fletching_table", "minecraft:brewing_stand", "minecraft:respawn_anchor", "minecraft:lodestone");
+
+    /** The placed schematic, how far it is built and what it still takes past the bag; null when none is loaded. */
+    private static @Nullable String schematic(LocalPlayer player) {
+        SchematicManager manager = SchematicManager.get();
+        PlacementView view = manager.activeView();
+        if (view == null) {
+            return null;
+        }
+        BuildProgress progress = manager.progress();
+        List<String> need = new ArrayList<>();
+        for (Materials.Entry e : manager.materials()) {
+            long more = e.need() - e.have();
+            if (more > 0 && need.size() < 30) {
+                need.add(more + " " + BuiltInRegistries.ITEM.getKey(e.item()));
+            }
+        }
+        return "\"" + view.schematic().name() + "\" placed at " + xyz(view.min()) + ", " + progress.correct() + " of "
+                + progress.total() + " blocks built; still missing from the bag: " + (need.isEmpty() ? "nothing" : String.join(", ", need));
+    }
 
     /** The question's text: the goal, the state of the game, the plan and what happened. */
     static String sight(JobSpec.Goal goal, int have, List<GoalAgent.PlanStep> plan, int current, List<String> history,
@@ -134,6 +157,10 @@ final class GoalSight {
             }
         }
         b.append("Saved places: ").append(places.isEmpty() ? "none" : String.join("; ", places)).append('\n');
+        String schematic = schematic(player);
+        if (schematic != null) {
+            b.append("Schematic: ").append(schematic).append('\n');
+        }
         List<String> on = new ArrayList<>();
         if (Client.getInstance().moduleManager != null) {
             for (Module m : Client.getInstance().moduleManager.getModules()) {

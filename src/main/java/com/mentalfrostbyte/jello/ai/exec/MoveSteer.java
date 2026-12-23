@@ -77,7 +77,7 @@ public final class MoveSteer {
     }
 
     /** A block to break is gone: open (air, a plant, flowing liquid) or something the body passes. */
-    static boolean gone(int e) {
+    public static boolean gone(int e) {
         return Nav.shape(e) == Nav.SHAPE_OPEN || Nav.passable(e, false);
     }
 

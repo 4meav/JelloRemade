@@ -22,7 +22,7 @@ public sealed interface JobSpec {
      * {@link Permission.Activity#FARM}, the rest WALK.
      */
     default Permission.Activity activity() {
-        return this instanceof Mine || this instanceof Area || this instanceof Goal ? Permission.Activity.MINE
+        return this instanceof Mine || this instanceof Area || this instanceof Build || this instanceof Goal ? Permission.Activity.MINE
                 : this instanceof Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
     }
 
@@ -276,6 +276,14 @@ public sealed interface JobSpec {
         public Away withStopBy(java.time.@Nullable LocalTime time) {
             return new Away(this.whenDone, this.recover, this.leaveForPlayers, this.stuckLogOff, time);
         }
+    }
+
+    /**
+     * Build the loaded schematic where it is placed ({@code SchematicManager}'s active one when the job starts).
+     *
+     * @param clearAir also take away what stands where the schematic has air
+     */
+    record Build(boolean clearAir, String label) implements JobSpec {
     }
 
     /**

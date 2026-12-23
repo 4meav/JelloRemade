@@ -52,7 +52,7 @@ public final class AiAreaScreen extends AiScreen {
     private final Ui6TextModel[][] fields = new Ui6TextModel[2][3];
     private JobSpec.AreaOrder order = JobSpec.AreaOrder.LAYERS;
     private JobSpec.Keep keep = JobSpec.Keep.ORES;
-    private boolean staircase = true;
+    private boolean staircase;
     private boolean seal = true;
     private float yaw = (float) Math.toRadians(45.0);
     private JobSpec.@Nullable Area estimated;

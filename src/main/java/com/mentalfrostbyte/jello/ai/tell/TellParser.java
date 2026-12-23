@@ -468,7 +468,7 @@ public final class TellParser {
             }
         }
 
-        JobSpec.Area area = new JobSpec.Area(corner1, corner2, JobSpec.AreaOrder.LAYERS, keep, true, true,
+        JobSpec.Area area = new JobSpec.Area(corner1, corner2, JobSpec.AreaOrder.LAYERS, keep, false, true,
                 this.ai.settings().mineRules(), "");
         String size = JelloText.t("ai.tell.label.areaSize", "{0} × {1} × {2}",
                 area.sizeX(), area.sizeY(), area.sizeZ());

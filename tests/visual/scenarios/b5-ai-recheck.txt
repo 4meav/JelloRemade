@@ -1,7 +1,7 @@
 # An area job looks again before it says done (b5-ai-engine, CR-B5-AI-RECHECK). Each step digs a 4x2x4 block of cobblestone.
-#  1 two blocks put back once, as lag does: dug again, "cleared". Only the stair block 10 150 12 is left, and nothing lies on it.
+#  1 two blocks put back once, as lag does: dug again, "cleared". Nothing is left.
 #  2 one block a command block puts back every tick: a few tries, then done with "1 block left"; what lies behind it is dug.
-#  3 a 6x2x6 area put back every tick (a protected area): ends by itself and says 71 blocks are left (72 less the stair).
+#  3 a 6x2x6 area put back every tick (a protected area): ends by itself and says 72 blocks are left.
 # Read "jello last:" for the reason and how long it took, and "blocks" for what is there.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-recheck.txt 1920 1080 2 <out>
 mode jello
@@ -28,7 +28,7 @@ sleep-real 4000
 cmd /setblock 10 150 12 cobblestone
 cmd /setblock 10 150 13 cobblestone
 ai engine blocks 10 150 12 13 151 15
-sleep-real 28000
+sleep-job 60000
 ai engine status
 ai engine blocks 10 150 12 13 151 15
 frames 2
@@ -39,7 +39,7 @@ cmd /fill 10 150 12 13 151 15 cobblestone
 cmd /setblock 12 140 14 repeating_command_block{auto:1b,Command:"setblock 12 150 14 cobblestone"}
 sleep-real 1000
 ai engine exec area 10 150 12 13 151 15
-sleep-real 45000
+sleep-job 90000
 ai engine status
 ai engine blocks 10 150 12 13 151 15
 frames 2
@@ -50,7 +50,7 @@ cmd /tp @s 6 150 13 -90 20
 cmd /setblock 12 140 14 repeating_command_block{auto:1b,Command:"fill 10 150 10 15 151 15 cobblestone"}
 sleep-real 1000
 ai engine exec area 10 150 10 15 151 15
-sleep-real 45000
+sleep-job 90000
 ai engine status
 ai engine blocks 10 150 10 15 151 15
 frames 2

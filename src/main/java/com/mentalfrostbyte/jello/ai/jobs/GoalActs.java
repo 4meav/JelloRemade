@@ -9,6 +9,8 @@ import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
@@ -150,6 +152,11 @@ final class GoalActs {
                 }
                 case "place_block" -> new Run(new AgentSteps.UseStep(ai, spec, AgentSteps.UseStep.What.PLACE, pos(in), -1,
                         id(GoalAgent.text(in, "item"))), what);
+                case "build_schematic" -> {
+                    PlacementView view = SchematicManager.get().activeView();
+                    yield view == null ? new Now("No schematic is loaded and placed")
+                            : new Run(ai.goalChild(new JobSpec.Build(false, view.schematic().name())), what);
+                }
                 case "break_block" -> {
                     BlockPos p = pos(in);
                     if (player.level().getBlockState(p).isAir()) {

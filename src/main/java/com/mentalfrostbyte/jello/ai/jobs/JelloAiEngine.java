@@ -548,7 +548,7 @@ public final class JelloAiEngine implements JelloAi {
                     this.safetyStop(AiStatus.SafetyStop.Reason.LAVA, RouteBuild.pos(at), null);
                 }
             }
-            case ASK -> this.safetyStop(Objects.requireNonNull(tick.ask()), player.blockPosition(), null);
+            case ASK -> this.safetyStop(Objects.requireNonNull(tick.ask()), player.blockPosition(), job.stopDetail());
         }
     }
 
@@ -967,6 +967,7 @@ public final class JelloAiEngine implements JelloAi {
                 out.add(AiChoice.RESUME);
             }
             case NO_SEEDS -> out.addAll(job.seedChoices());
+            case NO_MATERIALS -> out.addAll(job.materialChoices());
             default -> out.add(AiChoice.RESUME);
         }
         out.add(AiChoice.STOP);
@@ -1080,6 +1081,11 @@ public final class JelloAiEngine implements JelloAi {
                             FarmJob.MAX_ACROSS, FarmJob.MAX_HEIGHT, FarmJob.MAX_ACROSS);
                 }
             }
+            case JobSpec.Build b -> {
+                if (com.mentalfrostbyte.jello.schematic.SchematicManager.get().activeView() == null) {
+                    return JelloText.t("ai.build.none", "Load a schematic first");
+                }
+            }
             case JobSpec.GoToBlock g -> {
                 if (KnownBlocks.block(g.blockId()) == null) {
                     return JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", g.blockId());
@@ -1170,6 +1176,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Stash s -> new StashJob(this, s);
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
+            case JobSpec.Build b -> new BuildJob(this, b, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
         };
     }
@@ -1178,7 +1185,7 @@ public final class JelloAiEngine implements JelloAi {
 
     /** A job a goal runs as one of its steps. */
     Job goalChild(JobSpec spec) {
-        return this.create(spec);
+        return spec instanceof JobSpec.Build b ? new BuildJob(this, b, true) : this.create(spec);
     }
 
     @Nullable BlockPos homeHere() {

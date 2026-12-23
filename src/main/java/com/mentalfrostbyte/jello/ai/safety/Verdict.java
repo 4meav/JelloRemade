@@ -55,6 +55,7 @@ public record Verdict(Kind kind, AiStatus.SafetyStop.@Nullable Reason reason) {
             case INVENTORY_FULL -> JelloText.t("ai.verdict.inventoryFull", "inventory full");
             case NO_FOOD -> JelloText.t("ai.verdict.noFood", "hungry and no food");
             case NO_SEEDS -> JelloText.t("ai.verdict.noSeeds", "no seeds left to plant back");
+            case NO_MATERIALS -> JelloText.t("ai.verdict.noMaterials", "blocks missing");
         };
         return JelloText.t("ai.verdict.stop", "Safety stop: {0}", what);
     }

@@ -1,0 +1,80 @@
+# Jello AI builds a schematic (JobSpec.Build): a hut with facings, a wrong block, planks in a chest and glass missing, then a 9 high tower.
+# Needs "Test hut.nbt" (5x5x5: stairs, logs, door, wall torch, slabs, chest) and "Watch tower.nbt": copy both from tests/visual/schematics to run/schematics first.
+# Read "[schem]": correct = total and wrong = 0 after each; the ground around must be bare (no dirt left).
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]
+cmd /item replace entity @s hotbar.1 with diamond_axe[enchantments={efficiency:5}]
+cmd /tp @s 6 150 13 -90 20
+log step 4 hut with facings, a wrong block, and planks in a chest
+cmd /fill 0 150 0 40 164 40 air
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe
+cmd /item replace entity @s hotbar.1 with diamond_axe
+cmd /item replace entity @s hotbar.2 with dirt 32
+cmd /give @s cobblestone 25
+cmd /give @s oak_log 13
+cmd /give @s oak_door
+cmd /give @s oak_stairs 10
+cmd /give @s oak_slab 15
+cmd /give @s torch 1
+cmd /give @s chest 1
+cmd /setblock 26 150 26 gold_block
+cmd /setblock 24 151 24 diamond_block
+cmd /setblock 6 150 20 chest{Items:[{Slot:0b,id:"minecraft:oak_planks",count:64}]}
+cmd /tp @s 18 150 20 -90 20
+sleep-real 1500
+ai farmchest Storage
+ai schem load 24 150 24 Test hut.nbt
+sleep-real 2500
+ai schem build
+sleep-job 60000
+ai engine status
+ai schem log
+capture build_03_missing
+cmd /give @s glass 2
+ai engine exec resume
+sleep-job 150000
+ai engine status
+sleep-real 1500
+ai schem log
+capture build_04_hut
+cmd /tp @s 20 150 34 -150 15
+sleep-real 800
+ai engine blocks 23 150 23 29 154 29
+ai engine blocks 14 150 14 34 156 34
+capture build_05_hut_outside
+log step 5 a 9 high tower
+cmd /fill 0 150 0 40 164 40 air
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe
+cmd /item replace entity @s hotbar.2 with dirt 48
+cmd /give @s stone_bricks 153
+cmd /tp @s 6 150 13 -90 20
+sleep-real 1500
+ai schem load 10 150 10 Watch tower.nbt
+sleep-real 2500
+ai schem build
+sleep-job 150000
+ai engine status
+sleep-real 1500
+ai schem log
+ai engine blocks 11 151 11 13 159 13
+ai engine blocks 0 150 0 40 164 40
+capture build_06a_where
+cmd /tp @s 2 152 4 -45 0
+sleep-real 800
+capture build_06_tower
+quit

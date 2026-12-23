@@ -263,7 +263,7 @@ class TellParserTest {
         assertEquals(4, area.sizeZ());
         assertEquals(JobSpec.Keep.ORES, area.keep());
         assertEquals(JobSpec.AreaOrder.LAYERS, area.order());
-        assertTrue(area.staircase());
+        assertFalse(area.staircase());
         assertTrue(area.seal());
         assertEquals("5 × 3 × 4", area.label());
     }

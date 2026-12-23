@@ -278,10 +278,10 @@ public final class SigmaPathingService implements PathingService {
         return this.startProcess(JelloText.t("pathing.process.clearing", "Clearing area"), EngineRouter.Work.DIG, backend -> backend.clearArea(a, b));
     }
 
-    /** CR-SCHEM-1: lane SCHEM's "Build with Baritone". */
+    /** CR-SCHEM-1: builds the placed schematic, with Jello AI unless Baritone is the engine. */
     @Override
     public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
-        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), EngineRouter.Work.BARITONE_ONLY, backend -> backend.buildSchematic(name, spec, clearAir));
+        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), EngineRouter.Work.DIG, backend -> backend.buildSchematic(name, spec, clearAir));
     }
 
     @Override

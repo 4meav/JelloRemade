@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.exec.MoveSteer;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
 import com.mentalfrostbyte.jello.ai.mine.BranchPattern;
 import com.mentalfrostbyte.jello.ai.mine.DigLeg;
@@ -15,12 +16,12 @@ import com.mentalfrostbyte.jello.ai.mine.Recheck;
 import com.mentalfrostbyte.jello.ai.mine.Targets;
 import com.mentalfrostbyte.jello.ai.mine.TunnelPattern;
 import com.mentalfrostbyte.jello.ai.mine.Veins;
+import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.Nav;
-import com.mentalfrostbyte.jello.ai.world.NavBlocks;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -48,7 +49,7 @@ import java.util.Set;
  */
 final class DigJob extends Job {
     private enum Step {
-        START, NEXT, TO_LEG, LEG, TO_ORE, AT_ORE, DROPPING, STASH, BACK, LOOK
+        START, NEXT, TO_LEG, LEG, TO_ORE, AT_ORE, TO_DIG, DIG, PICKUP, DROPPING, STASH, BACK, LOOK
     }
 
     /** Ticks between scans for known targets. */
@@ -59,6 +60,12 @@ final class DigJob extends Job {
     static final int LEG_TRIES = 5;
     /** An area is looked at again this long after its last block broke: 1 s, for the server to put back what it will. */
     static final int RECHECK_TICKS = 20;
+    /** Blocks of an area it finds no way to, one after another, before it leaves the rest. */
+    static final int AREA_UNREACHABLE = 12;
+    /** Digs from one spot that broke nothing before what it aimed at is left. */
+    static final int IDLE_DIGS = 3;
+    /** An area's drops are picked up at the end, and this often before it: they are gone after 6000 ticks. */
+    static final int PICKUP_TICKS = 3600;
 
     private final JobSpec.@Nullable Mine mine;
     private final JobSpec.@Nullable Area area;
@@ -99,6 +106,19 @@ final class DigJob extends Job {
     private long lastBroken;
     /** Nothing stays gone in this area: it ends and says what is left. */
     private boolean areaProtected;
+    /** Area jobs: what it digs from where it stands. */
+    private long[] batch = {};
+    private int batchBroken;
+    private int idleDigs;
+    /** It goes right next to {@link #ore}: from a few blocks away something hid it. */
+    private boolean close;
+    /** The last block was out of its way, so the next one is the nearest left and not the highest. */
+    private boolean anyLayer;
+    private int areaBlocks;
+    private net.minecraft.world.entity.item.@Nullable ItemEntity drop;
+    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet skippedDrops = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+    private long lastPickup;
+    private boolean pickingUp;
 
     DigJob(JelloAiEngine ai, JobSpec.Mine mine) {
         super(ai, mine);
@@ -235,6 +255,9 @@ final class DigJob extends Job {
             case STASH -> this.stashing(inventory);
             case BACK -> this.back();
             case LOOK -> this.look();
+            case TO_DIG -> this.toDig();
+            case DIG -> this.dig();
+            case PICKUP -> this.pickup();
         };
     }
 
@@ -243,8 +266,11 @@ final class DigJob extends Job {
         if (this.area != null) {
             BlockPos a = this.area.corner1();
             BlockPos b = this.area.corner2();
-            this.pattern = new AreaPattern(Pos.pack(a.getX(), a.getY(), a.getZ()), Pos.pack(b.getX(), b.getY(), b.getZ()), feet,
+            AreaPattern box = new AreaPattern(Pos.pack(a.getX(), a.getY(), a.getZ()), Pos.pack(b.getX(), b.getY(), b.getZ()), feet,
                     this.area.staircase(), this.area.order() == JobSpec.AreaOrder.COLUMNS);
+            this.pattern = box;
+            this.areaBlocks = box.count(this::toClear);
+            this.lastPickup = this.ai.ticks();
         } else if (this.mine != null && !this.targetMode()) {
             Direction facing = this.mine.facing() != null ? this.mine.facing() : player.getDirection();
             int fx = facing.getStepX();
@@ -265,6 +291,9 @@ final class DigJob extends Job {
     /** Picks what to do next: an uncovered ore, a known target, or the pattern's next leg. */
     private Tick next() {
         long feet = this.ai.feet();
+        if (this.pattern instanceof AreaPattern box) {
+            return this.nextInArea(box, feet);
+        }
         boolean known = this.targetMode() && this.ai.known().ready(this.blocks.get(0));
         if (known && (++this.sinceScan >= RESCAN_TICKS || this.targets.isEmpty())) {
             this.sinceScan = 0;
@@ -275,19 +304,9 @@ final class DigJob extends Job {
             this.goToOre(next[0], false);
             return Tick.RUNNING;
         }
-        long back = this.recheck.next(feet);
-        if (back != Long.MIN_VALUE) {
-            // From beside and once a round: a block the server keeps putting back must not hold the job up.
-            this.goToOre(back, true);
-            return Tick.RUNNING;
-        }
         if (this.pattern != null) {
-            DigLeg leg = this.areaProtected ? null : this.pattern.next();
+            DigLeg leg = this.pattern.next();
             if (leg == null) {
-                if (this.area != null) {
-                    this.step = Step.LOOK;
-                    return Tick.RUNNING;
-                }
                 return Tick.DONE;
             }
             this.startLeg(leg);
@@ -305,31 +324,23 @@ final class DigJob extends Job {
         if (this.ai.ticks() - this.lastBroken < RECHECK_TICKS) {
             return Tick.RUNNING;
         }
-        this.stairsToClear();
         if (!this.areaProtected && this.recheck.look(this::solid)) {
             if (this.recheck.cameBack()) {
                 this.ai.message(JelloText.t("ai.area.cameBack", "Some blocks came back: digging them again"));
             }
             this.ai.executor().forgetBreaks();
+            this.unreachable = 0;
+            this.anyLayer = false;
             this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        if (!this.pickingUp && this.startPickup()) {
+            this.pickingUp = true; // until none is left, and then it looks again
             return Tick.RUNNING;
         }
         int left = this.left();
         return left == 0 ? Tick.DONE : Tick.done(left == 1 ? JelloText.t("ai.area.left_one", "1 block left")
                 : JelloText.t("ai.area.left", "{0} blocks left", left));
-    }
-
-    /** What still lies on the staircase's steps is for this look too. */
-    private void stairsToClear() {
-        if (this.area == null || !(this.pattern instanceof AreaPattern stairs)) {
-            return;
-        }
-        for (BlockPos p : BlockPos.betweenClosed(this.area.corner1(), this.area.corner2())) {
-            long pos = Pos.pack(p.getX(), p.getY(), p.getZ());
-            if (stairs.onStair(pos)) {
-                this.skipped(pos);
-            }
-        }
     }
 
     /** Blocks still in the area, but for the staircase. */
@@ -347,20 +358,240 @@ final class DigJob extends Job {
         return left;
     }
 
-    /** Something to dig: not air, water or lava. */
+    /** Something is there: not air, a plant, water or lava. */
     private boolean solid(long pos) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        return level != null && Pos.y(pos) >= level.getMinY() && Pos.y(pos) <= level.getMaxY()
+                && !MoveSteer.gone(this.ai.liveEntry(pos));
+    }
+
+    /** Something this area job is to break; what is too far away to see counts, it finds out when it gets there. */
+    private boolean toClear(long pos) {
+        if (!this.solid(pos) || this.pattern != null && this.pattern.keep(pos)) {
             return false;
         }
-        BlockState state = mc.level.getBlockState(RouteBuild.pos(pos));
-        return !state.isAir() && !(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock);
+        int entry = this.ai.liveEntry(pos);
+        return Nav.unknown(entry) || Nav.breakable(entry);
+    }
+
+    /** {@link #toClear} and its turn now: not dug or given up before, or up again in this round. */
+    private boolean todo(long pos) {
+        return (this.recheck.open(pos) || !this.recheck.known(pos)) && this.toClear(pos);
+    }
+
+    // ---- an area ----
+
+    /** The next block of the area: dug from here when it can be, else the job walks to where it can. */
+    private Tick nextInArea(AreaPattern box, long feet) {
+        if (this.ai.ticks() - this.lastPickup > PICKUP_TICKS) {
+            this.pickingUp = true;
+        }
+        if (this.pickingUp && this.startPickup()) {
+            return Tick.RUNNING;
+        }
+        this.pickingUp = false;
+        long target = this.areaProtected || this.unreachable >= AREA_UNREACHABLE ? Long.MIN_VALUE
+                : this.anyLayer ? box.nearest(feet, this::todo) : box.pick(feet, this::todo);
+        if (target == Long.MIN_VALUE) {
+            this.step = Step.LOOK;
+            return Tick.RUNNING;
+        }
+        this.ore = target;
+        this.close = false;
+        if (!this.startDig(box)) {
+            this.goToDig();
+        }
+        return Tick.RUNNING;
+    }
+
+    /** Digs all it can hit from here, when that is {@link #ore} too or, right next to it, at least what hides it. */
+    private boolean startDig(AreaPattern box) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !player.onGround()) {
+            return false;
+        }
+        long[] found = box.batch(player.getX(), player.getY(), player.getEyeY(), player.getZ(), this.ore, this::todo,
+                (x, y, z) -> this.ai.liveEntry(Pos.pack(x, y, z)));
+        if (found.length == 0 || !this.close && java.util.Arrays.stream(found).noneMatch(p -> p == this.ore)) {
+            return false;
+        }
+        this.trip = null;
+        this.batch = found;
+        this.batchBroken = 0;
+        long feet = this.ai.feet();
+        this.ai.executor().start(List.of(new PathStep(feet, feet, MoveKind.WALK, found, new long[0], 8)),
+                this.ai.execOptions(this.sealNext));
+        this.sealNext = false;
+        this.step = Step.DIG;
+        return true;
+    }
+
+    private void goToDig() {
+        int x = Pos.x(this.ore);
+        int y = Pos.y(this.ore);
+        int z = Pos.z(this.ore);
+        Goal goal = this.close ? Goals.anyOf(List.of(Goals.block(x, y, z), Goals.block(x + 1, y, z), Goals.block(x - 1, y, z),
+                Goals.block(x, y, z + 1), Goals.block(x, y, z - 1), Goals.block(x + 1, y - 1, z), Goals.block(x - 1, y - 1, z),
+                Goals.block(x, y - 1, z + 1), Goals.block(x, y - 1, z - 1))) : Goals.reach(x, y, z, 4.0);
+        this.trip = new Trip(this.ai, (radius, column) -> goal, false, false, false, false);
+        this.aroundStubborn(this.trip, Long.MIN_VALUE);
+        this.step = Step.TO_DIG;
+    }
+
+    private Tick toDig() {
+        Trip trip = this.trip;
+        if (trip == null || !(this.pattern instanceof AreaPattern box) || !this.todo(this.ore)) {
+            // Dug on the way there, or by someone else.
+            this.stopTrip();
+            this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        Trip.State state = trip.tick();
+        if (this.cameBackOnTheWay()) {
+            long at = this.ai.executor().blockedAt();
+            this.stopTrip();
+            this.cameBack(at);
+            this.step = Step.NEXT; // around that block, when the one it goes to is another
+            return Tick.RUNNING;
+        }
+        return switch (state) {
+            case ARRIVED -> {
+                LocalPlayer player = Minecraft.getInstance().player;
+                if (player != null && !player.onGround() && !player.isInWater() && ++this.waited < 20) {
+                    yield Tick.RUNNING; // it lands first
+                }
+                this.waited = 0;
+                if (!this.startDig(box)) {
+                    this.noDigFromHere();
+                }
+                yield Tick.RUNNING;
+            }
+            case FAILED -> {
+                this.noDigFromHere();
+                yield Tick.RUNNING;
+            }
+            case SAFETY -> Tick.SAFETY;
+            default -> Tick.RUNNING;
+        };
+    }
+
+    /** No way to {@link #ore}, or it can't be seen from where that led: from right beside it, else not at all. */
+    private void noDigFromHere() {
+        this.stopTrip();
+        if (!this.close) {
+            this.close = true;
+            this.goToDig();
+            return;
+        }
+        this.leave(this.ore);
+        this.unreachable++;
+        this.anyLayer = true;
+        this.step = Step.NEXT;
+    }
+
+    private Tick dig() {
+        Executor executor = this.ai.executor();
+        Executor.State state = executor.tick();
+        switch (state) {
+            case SAFETY -> {
+                return Tick.SAFETY;
+            }
+            case DONE, CHANGED, OFF_PATH, IDLE, STUCK -> {
+                this.noteBroken();
+                long at = executor.blockedAt();
+                if (state == Executor.State.STUCK && executor.problem() == Executor.Problem.COMES_BACK) {
+                    executor.forgetProblem();
+                    this.cameBack(at);
+                } else if (state == Executor.State.STUCK) {
+                    this.leave(at);
+                } else if (this.batchBroken > 0) {
+                    this.idleDigs = 0;
+                } else if (++this.idleDigs >= IDLE_DIGS) {
+                    this.idleDigs = 0;
+                    this.leave(this.ore);
+                }
+                executor.stop();
+                this.step = Step.NEXT;
+            }
+            default -> {
+            }
+        }
+        return Tick.RUNNING;
+    }
+
+    /** The job goes on without {@code pos}; the look at the end gives it another try. */
+    private void leave(long pos) {
+        if (this.pattern instanceof AreaPattern box && box.inside(pos)) {
+            this.recheck.skipped(pos);
+            this.recheck.drop(pos);
+        }
+    }
+
+    private void stopTrip() {
+        if (this.trip != null) {
+            this.trip.stop();
+            this.trip = null;
+        }
+    }
+
+    /** Goes to the area's nearest drop the job keeps; false when there is none (left) that fits into the bag. */
+    private boolean startPickup() {
+        Minecraft mc = Minecraft.getInstance();
+        this.lastPickup = this.ai.ticks();
+        if (this.area == null || this.area.keep() == JobSpec.Keep.NOTHING || mc.player == null || mc.level == null) {
+            return false;
+        }
+        BlockPos a = this.area.corner1();
+        BlockPos b = this.area.corner2();
+        net.minecraft.world.phys.AABB around = net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b).inflate(3, 3, 3);
+        Inventory bag = mc.player.getInventory();
+        net.minecraft.world.entity.item.ItemEntity best = null;
+        for (var item : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around)) {
+            net.minecraft.world.item.ItemStack stack = item.getItem();
+            if (this.skippedDrops.contains(item.getId()) || !item.onGround()
+                    || this.area.keep() == JobSpec.Keep.ORES && this.rules.junk().contains(Bag.id(stack))
+                    || bag.getFreeSlot() < 0 && bag.getSlotWithRemainingSpace(stack) < 0) {
+                continue;
+            }
+            if (best == null || item.distanceToSqr(mc.player) < best.distanceToSqr(mc.player)) {
+                best = item;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        this.drop = best;
+        BlockPos at = best.blockPosition();
+        this.trip = new Trip(this.ai, (radius, column) -> Goals.near(at.getX(), at.getY(), at.getZ(), radius), true, true, true,
+                false).quiet();
+        this.waited = 0;
+        this.step = Step.PICKUP;
+        return true;
+    }
+
+    private Tick pickup() {
+        if (this.trip == null || this.drop == null || this.drop.isRemoved()) {
+            this.stopTrip();
+            this.step = Step.NEXT;
+            return Tick.RUNNING;
+        }
+        return switch (this.trip.tick()) {
+            case ARRIVED, FAILED -> {
+                if (++this.waited > 10) {
+                    this.skippedDrops.add(this.drop.getId());
+                    this.stopTrip();
+                    this.step = Step.NEXT;
+                }
+                yield Tick.RUNNING;
+            }
+            case SAFETY -> Tick.SAFETY;
+            default -> Tick.RUNNING;
+        };
     }
 
     /** Done with the block it went for, broken or not. */
     private void dropOre() {
         this.targets.drop(this.ore);
-        this.recheck.drop(this.ore);
     }
 
     private Tick noMore() {
@@ -388,7 +619,6 @@ final class DigJob extends Job {
         }
         this.trip = new Trip(this.ai, (radius, column) -> Goals.block(Pos.x(stand), Pos.y(stand), Pos.z(stand)),
                 false, false, false, false);
-        this.aroundStubborn(this.trip, stand);
         this.step = Step.TO_LEG;
     }
 
@@ -410,21 +640,12 @@ final class DigJob extends Job {
             this.step = Step.NEXT;
             return Tick.RUNNING;
         }
-        Trip.State state = trip.tick();
-        if (this.cameBackOnTheWay()) {
-            // Dug on the way there: another way or another try won't keep it gone.
-            this.cameBack(leg, this.ai.executor().blockedAt());
-            trip.stop();
-            this.giveUpLeg(leg.stand());
-            return Tick.RUNNING;
-        }
-        return switch (state) {
+        return switch (trip.tick()) {
             case ARRIVED -> {
                 this.runLeg(leg);
                 yield Tick.RUNNING;
             }
             case FAILED -> {
-                this.skipped(leg);
                 this.giveUpLeg(leg.stand());
                 yield Tick.RUNNING;
             }
@@ -452,10 +673,7 @@ final class DigJob extends Job {
             case STUCK -> {
                 if (executor.problem() == Executor.Problem.NO_BLOCKS) {
                     this.ai.message(JelloText.t("ai.mine.noBlocks", "Out of blocks to place"));
-                } else if (executor.problem() == Executor.Problem.COMES_BACK) {
-                    this.cameBack(leg, executor.blockedAt());
                 }
-                this.skipped(leg);
                 this.giveUpLeg(executor.blockedAt());
                 yield Tick.RUNNING;
             }
@@ -474,38 +692,10 @@ final class DigJob extends Job {
         return true;
     }
 
-    /** {@code leg} is given up: what it didn't dig, its first column included, gets a try at the end. */
-    private void skipped(DigLeg leg) {
-        if (!(this.pattern instanceof AreaPattern box)) {
-            return;
-        }
-        for (int dy = 0; dy <= 1; dy++) {
-            long p = Pos.offset(leg.stand(), 0, dy, 0);
-            if (box.inside(p) && !box.keep(p)) {
-                this.skipped(p);
-            }
-        }
-        for (PathStep step : leg.steps()) {
-            for (long p : step.breaks()) {
-                this.skipped(p);
-            }
-        }
-    }
-
-    private void skipped(long pos) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && Nav.breakable(NavBlocks.TABLE.entry(NavBlocks.id(mc.level.getBlockState(RouteBuild.pos(pos)))))) {
-            this.recheck.skipped(pos);
-        }
-    }
-
     /** {@code at} came back each time: the job goes on past it, or ends when the whole area is protected. */
-    private void cameBack(DigLeg leg, long at) {
-        if (this.area == null) {
-            return;
-        }
+    private void cameBack(long at) {
         this.recheck.stubborn(at);
-        this.skipped(leg);
+        this.recheck.drop(at);
         this.areaProtected = this.recheck.hopeless(this::solid);
     }
 
@@ -521,9 +711,6 @@ final class DigJob extends Job {
     private void retryLeg(long at) {
         DigLeg again = this.pattern != null ? this.pattern.again() : null;
         if (again == null || ++this.legTries > LEG_TRIES) {
-            if (this.leg != null) {
-                this.skipped(this.leg);
-            }
             this.giveUpLeg(at);
             return;
         }
@@ -549,7 +736,6 @@ final class DigJob extends Job {
         // Into the ore's own space (it is broken on the way and its drop picked up), else within reach of it.
         this.trip = new Trip(this.ai, (radius, column) -> fromBeside ? Goals.reach(x, y, z, 4.0) : Goals.block(x, y, z),
                 false, false, false, false);
-        this.aroundStubborn(this.trip, Long.MIN_VALUE);
         this.step = Step.TO_ORE;
     }
 
@@ -567,21 +753,7 @@ final class DigJob extends Job {
             this.step = Step.NEXT;
             return Tick.RUNNING;
         }
-        Trip.State state = trip.tick();
-        if (this.cameBackOnTheWay()) {
-            trip.stop();
-            long at = this.ai.executor().blockedAt();
-            if (this.recheck.stubborn(at) && at != this.ore) {
-                // Another way to it, around that block.
-                this.goToOre(this.ore, this.oreFromBeside);
-                return Tick.RUNNING;
-            }
-            this.dropOre();
-            this.trip = null;
-            this.step = Step.NEXT;
-            return Tick.RUNNING;
-        }
-        return switch (state) {
+        return switch (trip.tick()) {
             case ARRIVED -> {
                 this.trip = null;
                 long feet = this.ai.feet();
@@ -632,12 +804,14 @@ final class DigJob extends Job {
         this.broken += gone.length;
         if (gone.length > 0) {
             this.unreachable = 0;
+            this.anyLayer = false;
         }
         for (long p : gone) {
             this.targets.drop(p);
         }
         if (this.area != null) {
             this.lastBroken = this.ai.ticks();
+            this.batchBroken += gone.length;
             for (long p : gone) {
                 this.recheck.dug(p);
             }
@@ -832,6 +1006,10 @@ final class DigJob extends Job {
                 this.resumeLeg();
             }
             case AT_ORE -> this.goToOre(this.ore, this.oreFromBeside);
+            case DIG -> {
+                this.ai.executor().stop();
+                this.step = Step.NEXT;
+            }
             case STASH -> {
                 if (this.stash != null) {
                     this.stash.stop();
@@ -875,6 +1053,12 @@ final class DigJob extends Job {
             case TO_ORE, AT_ORE -> {
                 this.dropOre();
                 this.trip = null;
+                this.step = Step.NEXT;
+            }
+            case TO_DIG, DIG -> {
+                this.leave(at);
+                this.leave(this.ore);
+                this.stopTrip();
                 this.step = Step.NEXT;
             }
             default -> super.digAround();
@@ -951,7 +1135,7 @@ final class DigJob extends Job {
     AiStatus.@Nullable Mining mining() {
         Bag.Tally tally = this.tally;
         int gained = this.area != null ? this.recheck.count() : tally != null ? tally.gained() : 0;
-        long wanted = this.area != null && this.pattern instanceof AreaPattern a ? a.blocks()
+        long wanted = this.area != null ? Math.max(this.areaBlocks, gained)
                 : this.mine != null ? this.mine.quantity() : 0;
         return new AiStatus.Mining(this.area != null ? null : this.target, gained, (int) Math.min(Integer.MAX_VALUE, wanted),
                 tally != null ? tally.alsoKept() : java.util.Map.of(), this.broken, 0, this.ai.toolSwaps(),
@@ -987,6 +1171,13 @@ final class DigJob extends Job {
         for (long p : this.targets.next(feet, 8)) {
             nextDig.add(RouteBuild.pos(p));
         }
+        if (this.step == Step.DIG) {
+            for (int i = 0; i < this.batch.length && nextDig.size() < 8; i++) {
+                if (this.solid(this.batch[i])) {
+                    nextDig.add(RouteBuild.pos(this.batch[i]));
+                }
+            }
+        }
         List<BlockPos> ores = this.targetMode() ? nextDig : List.of();
         Trip trip = this.trip();
         if (this.step == Step.LEG && this.leg != null) {
@@ -1010,9 +1201,6 @@ final class DigJob extends Job {
     // ---- blocks ----
 
     private boolean isTarget(long pos) {
-        if (this.area != null) {
-            return this.solid(pos);
-        }
         return this.blockSet.contains(this.ai.blockId(pos));
     }
 

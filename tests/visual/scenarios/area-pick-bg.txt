@@ -1,0 +1,47 @@
+# Backdrops for the area-pick and schematic-build mockups (not a test): a ruin on a grass platform from the two corners
+# and from further back, and the Schematics screen as it is today.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /time set 2500
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 5000
+cmd /tp @s 19.5 141 7.5 0 17
+sleep-real 6000
+cmd /fill 3 136 1 35 138 37 minecraft:dirt
+cmd /fill 3 139 1 35 139 37 minecraft:grass_block
+cmd /fill 3 140 1 35 152 37 minecraft:air
+cmd /fill 15 140 14 21 143 18 minecraft:mossy_stone_bricks hollow
+cmd /fill 17 143 15 20 143 17 minecraft:air
+cmd /fill 18 140 14 18 141 14 minecraft:air
+cmd /setblock 16 141 14 minecraft:cracked_stone_bricks
+cmd /setblock 27 142 6 minecraft:grass_block
+cmd /kill @e[type=!player]
+cmd /give @s diamond_pickaxe
+cmd /give @s oak_planks 64
+cmd /give @s cobblestone 64
+cmd /gamemode survival
+cmd /tp @s 19.5 140 7.5 -15.95 -13.9
+sleep-real 2500
+frames 20
+capture pick_c1
+cmd /tp @s 10.5 140 22.5 -128.66 9.93
+sleep-real 1500
+frames 20
+capture pick_c2
+cmd /tp @s 27.5 143 6.5 42 15
+sleep-real 1500
+frames 20
+capture pick_box
+ai schem load 24 140 12 Starter house.nbt
+sleep-real 1500
+frames 10
+capture pick_ghost
+ai schem open
+sleep-real 1500
+frames 20
+capture pick_schem
+quit

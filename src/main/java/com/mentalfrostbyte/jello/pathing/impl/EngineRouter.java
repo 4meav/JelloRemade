@@ -17,7 +17,7 @@ import java.util.function.Function;
  * Holds the backends; each is made on first use. Settings › Engine applies to the next call.
  */
 final class EngineRouter {
-    /** What a call does: walking (goto, follow, explore), digging (mine, clearArea), or Baritone-only work. */
+    /** What a call does: walking (goto, follow, explore), digging and building (mine, clearArea, a schematic), or Baritone-only work. */
     enum Work {
         WALK, DIG, BARITONE_ONLY,
         /** Farming: Baritone's farm when Baritone is there, else Jello AI's (CR-B5-AI-FARM). */

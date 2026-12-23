@@ -43,7 +43,7 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 /**
  * Schematics: the files in {@code schematics/} on the left (search, newest first), the selected one's placement on the
  * right: size and block count, origin (typed, "Here", "Looked at"), rotation, mirror, visible layers, preview
- * switches, the material list (green = enough, orange = some, red = none), progress, and Build with Baritone / Print
+ * switches, the material list (green = enough, orange = some, red = none), progress, and Build / Print
  * / Pause / Stop. Picking a file makes it the active placement of this world; everything applies at once.
  */
 public class SchematicsScreen extends JelloCardScreen {
@@ -80,7 +80,7 @@ public class SchematicsScreen extends JelloCardScreen {
         super("Schematics", JelloText.t("screens.schematics.title", "Schematics"), WIDTH, HEIGHT, SIDEBAR);
         this.manager.refresh();
         this.card.sidebarLabel = JelloText.t("screens.schematics.files", "Files");
-        this.card.subtitle = SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : JelloText.t("screens.schematics.noBaritone", "Baritone not found");
+        this.card.subtitle = SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : JelloText.t("screens.schematics.noEngine", "Building is off here");
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         this.columnX = SIDEBAR + 30;
@@ -189,7 +189,7 @@ public class SchematicsScreen extends JelloCardScreen {
         this.controls.addToList(this.print = new ActionButton(this.controls, "print", x, this.buttonsY, printW, 44, ActionButton.BLUE, JelloText.t("screens.schematics.print", "Print")));
         x -= gap + buildW;
         this.controls.addToList(this.build = new ActionButton(this.controls, "build", x, this.buttonsY, buildW, 44, ActionButton.BLUE,
-                buildW >= 230 ? JelloText.t("screens.schematics.buildWith", "Build with Baritone") : JelloText.t("screens.schematics.build", "Build")));
+                JelloText.t("screens.schematics.build", "Build")));
         this.build.onClick((screen, button) -> this.startBuild());
         this.print.onClick((screen, button) -> this.togglePrinter());
         this.pause.onClick((screen, button) -> {
@@ -291,9 +291,9 @@ public class SchematicsScreen extends JelloCardScreen {
         if (view == null) {
             this.error = JelloText.t("screens.schematics.err.loading", "The schematic is still loading");
         } else if (!builder.isAvailable()) {
-            this.error = JelloText.t("screens.schematics.err.needsBaritone", "Building needs Baritone: {0}", builder.unavailableReason());
+            this.error = JelloText.t("screens.schematics.err.unavailable", "Can’t build here: {0}", builder.unavailableReason());
         } else if (!builder.start(view, false)) {
-            this.error = JelloText.t("screens.schematics.err.refused", "Baritone refused to build it");
+            this.error = JelloText.t("screens.schematics.err.notStarted", "The build didn’t start");
         } else {
             Printer printer = printer();
             if (printer != null && printer.isEnabled()) {
@@ -473,13 +473,13 @@ public class SchematicsScreen extends JelloCardScreen {
             SchematicBuilder builder = SchematicBuilder.get();
             Printer printer = printer();
             if (builder.state() == SchematicBuilder.State.BUILDING) {
-                return JelloText.t("screens.schematics.state.building", "Baritone is building");
+                return JelloText.t("screens.schematics.state.running", "Building");
             } else if (builder.state() == SchematicBuilder.State.PAUSED) {
-                return JelloText.t("screens.schematics.state.paused", "Baritone paused");
+                return JelloText.t("screens.schematics.state.held", "Paused");
             } else if (printer != null && printer.isEnabled()) {
                 return printer.missingItem() != null ? JelloText.t("screens.schematics.outOf", "Printing, out of {0}", new ItemStack(printer.missingItem()).getHoverName().getString()) : JelloText.t("screens.schematics.printing", "Printing");
             } else if (builder.state() == SchematicBuilder.State.DONE) {
-                return JelloText.t("screens.schematics.state.finished", "Baritone finished");
+                return JelloText.t("screens.schematics.state.done", "Finished");
             }
             return "";
         }

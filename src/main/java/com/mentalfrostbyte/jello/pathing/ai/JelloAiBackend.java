@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
 import com.mentalfrostbyte.jello.ai.jobs.JelloAiEngine;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.pathing.impl.GoalSpec;
 import com.mentalfrostbyte.jello.pathing.impl.PathingBackend;
@@ -417,11 +418,24 @@ public final class JelloAiBackend implements PathingBackend {
 
     @Override
     public boolean clearArea(BlockPos a, BlockPos b) {
-        JobSpec.Area draft = new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true,
+        JobSpec.Area draft = new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, false, true,
                 this.ai().settings().mineRules(), "");
         String label = draft.sizeX() + "×" + draft.sizeY() + "×" + draft.sizeZ();
-        return this.begin(new JobSpec.Area(a, b, draft.order(), draft.keep(), true, true, draft.rules(), label), false, false,
+        return this.begin(new JobSpec.Area(a, b, draft.order(), draft.keep(), false, true, draft.rules(), label), false, false,
                 JelloText.t("ai.backend.clearing", "{0} · Clearing", JelloAiEngine.NAME));
+    }
+
+    /** The schematic that is loaded and placed, which is the only one there is ({@code SchematicManager}). */
+    @Override
+    public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
+        return this.begin(new JobSpec.Build(clearAir, name), false, false,
+                JelloText.t("ai.backend.building", "{0} · Building", JelloAiEngine.NAME));
+    }
+
+    @Override
+    public boolean isBuilding() {
+        AiStatus status = this.ai().status();
+        return this.own != 0 && status.jobId() == this.own && status.job() instanceof JobSpec.Build;
     }
 
     /**

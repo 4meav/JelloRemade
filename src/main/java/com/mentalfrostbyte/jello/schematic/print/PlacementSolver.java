@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -17,6 +18,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -89,6 +91,45 @@ public final class PlacementSolver {
                     if (result != null && advances(current, result, desired)) {
                         return new Plan(pos, hit.hit(), rotation[0], rotation[1], result, hit.sneak());
                     }
+                }
+            }
+        } finally {
+            player.setYRot(yRot);
+            player.setXRot(xRot);
+        }
+        return null;
+    }
+
+    /**
+     * As {@link #solve}, but only clicks the player can see and make by looking straight at them: the crosshair is on the
+     * spot, and that look also turns the block the right way.
+     */
+    public static @Nullable Plan solveSeen(Player player, Level level, BlockPos pos, BlockState desired, ItemStack stack,
+                                           InteractionHand hand) {
+        if (!(stack.getItem() instanceof BlockItem item)) {
+            return null;
+        }
+        BlockState current = level.getBlockState(pos);
+        float yRot = player.getYRot();
+        float xRot = player.getXRot();
+        Vec3 eye = player.getEyePosition();
+        try {
+            for (Hit hit : hitCandidates(player, level, pos, current, desired, false)) {
+                Vec3 to = hit.hit().getLocation();
+                Vec3 d = to.subtract(eye);
+                Vec3 past = to.add(d.normalize().scale(0.01));
+                BlockHitResult seen = level.clip(new ClipContext(eye, past, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+                if (seen.getType() != HitResult.Type.BLOCK || !seen.getBlockPos().equals(hit.hit().getBlockPos())
+                        || seen.getDirection() != hit.hit().getDirection()) {
+                    continue;
+                }
+                float yaw = wrap((float) Math.toDegrees(Math.atan2(d.z, d.x)) - 90.0F);
+                float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+                player.setYRot(yaw);
+                player.setXRot(pitch);
+                BlockState result = simulate(player, item, stack, hand, hit.hit(), pos);
+                if (result != null && advances(current, result, desired)) {
+                    return new Plan(pos, hit.hit(), yaw, pitch, result, hit.sneak());
                 }
             }
         } finally {

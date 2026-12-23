@@ -394,10 +394,10 @@ public final class AiGrammar {
         BlockPos feet = this.world.feet();
         BlockPos a = new BlockPos(coord(args.get(0), feet.getX()), coord(args.get(1), feet.getY()), coord(args.get(2), feet.getZ()));
         BlockPos b = new BlockPos(coord(args.get(3), feet.getX()), coord(args.get(4), feet.getY()), coord(args.get(5), feet.getZ()));
-        JobSpec.Area draft = new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true,
+        JobSpec.Area draft = new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, false, true,
                 this.world.settings().mineRules(), "");
         String label = draft.sizeX() + "×" + draft.sizeY() + "×" + draft.sizeZ();
-        return new Job(new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true,
+        return new Job(new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, false, true,
                 this.world.settings().mineRules(), label));
     }
 

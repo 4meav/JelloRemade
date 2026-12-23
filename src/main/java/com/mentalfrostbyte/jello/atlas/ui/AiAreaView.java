@@ -71,10 +71,10 @@ final class AiAreaView extends View {
         BlockPos c1 = new BlockPos(this.x1, Math.max(this.topY, this.bottomY), this.z1);
         BlockPos c2 = new BlockPos(this.x2, Math.min(this.topY, this.bottomY), this.z2);
         MineRules rules = JelloAi.get().settings().mineRules();
-        JobSpec.Area draft = new JobSpec.Area(c1, c2, JobSpec.AreaOrder.LAYERS, this.keep, true, this.seal, rules, "");
+        JobSpec.Area draft = new JobSpec.Area(c1, c2, JobSpec.AreaOrder.LAYERS, this.keep, false, this.seal, rules, "");
         // the size alone: job titles say "Clear {label}"
         String label = t("ai.area.label", "{0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
-        return new JobSpec.Area(c1, c2, JobSpec.AreaOrder.LAYERS, this.keep, true, this.seal, rules, label);
+        return new JobSpec.Area(c1, c2, JobSpec.AreaOrder.LAYERS, this.keep, false, this.seal, rules, label);
     }
 
     /** The depth fields as numbers; a field that does not read as one keeps the last good value. */

@@ -327,7 +327,8 @@ public final class AiHudWords {
                 AiStatus.SafetyStop stop = s.safetyStop();
                 String what = stop == null ? "" : stop.detail() != null ? AiWords.lowerFirst(stop.detail())
                         : AiWords.lower(AiWords.safetyTitle(stop.reason()));
-                return join(t("ai.phase.safety", "Safety stop"), what);
+                return join(stop != null && stop.reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS ? AiWords.safetyTitle(stop.reason())
+                        : t("ai.phase.safety", "Safety stop"), what);
             }
             case STUCK -> {
                 AiStatus.Stuck stuck = s.stuck();
@@ -511,11 +512,13 @@ public final class AiHudWords {
             case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
             case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
             case NO_SEEDS -> t("ai.toast.seeds", "Jello AI paused the farm: no seeds left to plant back.");
+            case NO_MATERIALS -> t("ai.toast.materials", "Jello AI paused the build. Missing: {0}.", stop.detail());
         };
         // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out: its note
         // ("Out of air: swimming up") says what the title and the line above already say, so it isn't repeated.
         String note = stop.detail();
-        if (note != null && !note.isBlank() && stop.reason() != AiStatus.SafetyStop.Reason.WATER) {
+        if (note != null && !note.isBlank() && stop.reason() != AiStatus.SafetyStop.Reason.WATER
+                && stop.reason() != AiStatus.SafetyStop.Reason.NO_MATERIALS) {
             what = AiWords.sentences(what, AiWords.sentence(Character.toUpperCase(note.charAt(0)) + note.substring(1)));
         }
         if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {

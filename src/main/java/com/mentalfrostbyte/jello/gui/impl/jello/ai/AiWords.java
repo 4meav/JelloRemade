@@ -180,6 +180,7 @@ public final class AiWords {
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> jobName(f);
             case JobSpec.Goal g -> t("ai.job.goal", "{0} overnight", g.label());
+            case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
         };
     }
 
@@ -220,6 +221,7 @@ public final class AiWords {
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> t("ai.name.goal", "Get {0}", g.label());
+            case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
         };
     }
 
@@ -240,6 +242,7 @@ public final class AiWords {
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
             case JobSpec.Farm f -> AiFarmWords.where(f) + " · " + AiFarmWords.how(f);
             case JobSpec.Goal g -> AiGoalWords.how(g);
+            case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
         };
     }
 
@@ -303,6 +306,7 @@ public final class AiWords {
             case JobSpec.Fly f -> "minecraft:elytra";
             case JobSpec.Farm f -> "minecraft:wheat";
             case JobSpec.Goal g -> g.item();
+            case JobSpec.Build b -> "minecraft:bricks";
         };
     }
 
@@ -378,6 +382,7 @@ public final class AiWords {
             case INVENTORY_FULL -> t("ai.safety.full", "Inventory full");
             case NO_FOOD -> t("ai.safety.food", "Out of food");
             case NO_SEEDS -> t("ai.safety.no_seeds", "No seeds to replant");
+            case NO_MATERIALS -> t("ai.safety.no_materials", "Blocks are missing");
         };
     }
 
@@ -389,6 +394,9 @@ public final class AiWords {
             case FALL -> t("ai.safety.fall_what", "a drop it can't land safely");
             default -> null;
         };
+        if (stop.reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS) {
+            return t("ai.safety.materials_body", "Not in your bag or in a chest Jello AI knows: {0}.", what);
+        }
         String at = stop.at() != null ? " " + t("ai.safety.at", "at {0}", "*" + coords(stop.at()) + "*") : "";
         String safe = t("ai.safety.safe", "You and your items are safe.");
         if (stop.reason() == AiStatus.SafetyStop.Reason.WATER) { // out of air, so not "stopped before" anything
@@ -524,6 +532,7 @@ public final class AiWords {
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
                 case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
                 case JobSpec.Goal g -> t("ai.done.goal", "Got {0}", g.label());
+                case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
             };
         }
 

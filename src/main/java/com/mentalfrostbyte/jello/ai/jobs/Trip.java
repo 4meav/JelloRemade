@@ -81,6 +81,9 @@ final class Trip {
 
     /** Floors this trip never drops onto (a farm's farmland); null for none. */
     private @Nullable LongPredicate soft;
+    /** Blocks this trip never breaks (what a build put up); null for none. */
+    private @Nullable LongPredicate keep;
+    private boolean noBreaking;
 
     Trip(JelloAiEngine ai, Goals goals, boolean walkOnly, boolean avoidWater, boolean widen, boolean column) {
         this.ai = ai;
@@ -100,6 +103,18 @@ final class Trip {
     /** Says nothing about its plans: the reason for this walk stays on screen. */
     Trip quiet() {
         this.quiet = true;
+        return this;
+    }
+
+    /** Never breaks a block {@code keep} says yes to. Asked on the planner's thread. */
+    Trip keep(LongPredicate keep) {
+        this.keep = keep;
+        return this;
+    }
+
+    /** Goes round what is in the way; it may still put blocks down. */
+    Trip noBreaking() {
+        this.noBreaking = true;
         return this;
     }
 
@@ -151,9 +166,14 @@ final class Trip {
                     boat != Boats.Use.NO ? CoarsePlanner.BOAT : this.round() ? CoarsePlanner.ROUND : CoarsePlanner.SWIM);
             this.planned = segment != null ? segment : goal;
             this.finalSegment = this.planned == goal;
+            LongPredicate keep = this.keep;
+            LongPredicate noBreak = this.noBreak.isEmpty() ? null : this.noBreak::contains;
             PlanOptions options = this.ai.planOptions(this.walkOnly, this.avoidWater, this.noPlacing)
                     .withBlocked(this.blocked.isEmpty() ? null : this.blocked::contains,
-                            this.noBreak.isEmpty() ? null : this.noBreak::contains);
+                            keep == null ? noBreak : noBreak == null ? keep : keep.or(noBreak));
+            if (this.noBreaking) {
+                options = options.withBreak(false);
+            }
             if (this.soft != null) {
                 options = options.withSoft(this.soft);
             }

@@ -52,6 +52,16 @@ public final class Recheck {
         }
     }
 
+    /** Dug, given up or coming back: not for this pass; {@link #look} decides about it at the end. */
+    public boolean known(long pos) {
+        return this.dug.contains(pos) || this.skipped.contains(pos) || this.stubborn.contains(pos);
+    }
+
+    /** {@code pos} is one of the blocks to dig again in this round. */
+    public boolean open(long pos) {
+        return this.todo.contains(pos);
+    }
+
     /** Blocks broken, each counted once. */
     public int count() {
         return this.dug.size();
@@ -76,7 +86,7 @@ public final class Recheck {
         return n;
     }
 
-    /** Looks at every broken block again; true when there is something worth digging ({@link #next}). */
+    /** Looks at every broken block again; true when there is something worth digging ({@link #open}). */
     public boolean look(LongPredicate solid) {
         this.todo.clear();
         this.add(this.dug, solid);
@@ -110,21 +120,6 @@ public final class Recheck {
                 this.todo.add(pos);
             }
         }
-    }
-
-    /** The nearest block still to dig in this round, highest first at the same distance; {@link Long#MIN_VALUE} when none. */
-    public long next(long feet) {
-        long best = Long.MIN_VALUE;
-        double nearest = Double.MAX_VALUE;
-        for (LongIterator it = this.todo.iterator(); it.hasNext(); ) {
-            long pos = it.nextLong();
-            double d = Pos.dist(feet, pos);
-            if (d < nearest || d == nearest && Pos.y(pos) > Pos.y(best)) {
-                best = pos;
-                nearest = d;
-            }
-        }
-        return best;
     }
 
     /** Tried in this round, whatever came of it. */

@@ -61,6 +61,7 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "schem" -> schem(mc, a, arg);
             case "mob" -> mob(mc, a.length > 1 ? a[1] : "fight", a.length > 2);
             case "farmchest" -> { // the farm's chest gets its name, as the boards have it, or the one given
                 BlockPos chest = com.mentalfrostbyte.jello.ai.farm.FarmScan.around(mc.player.blockPosition(), 20).nearestChest();
@@ -103,6 +104,24 @@ public final class AiDevHarness {
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
             case "engine" -> AiEngineDev.run(mc, arg.trim().substring(6)); // b5-ai-engine: the real engine
             default -> throw new UnsupportedOperationException("ai " + a[0]);
+        }
+    }
+
+    /** {@code ai schem load <x> <y> <z> <file>}, {@code ai schem build|open|log}: the loaded schematic, for the build job. */
+    private static void schem(Minecraft mc, String[] a, String arg) {
+        var manager = com.mentalfrostbyte.jello.schematic.SchematicManager.get();
+        switch (a[1]) {
+            case "load" -> {
+                manager.refresh();
+                manager.select(arg.trim().split("\\s+", 6)[5], new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])));
+            }
+            case "build" -> com.mojang.logging.LogUtils.getLogger().info("[schem] build started: {}",
+                    com.mentalfrostbyte.jello.schematic.build.SchematicBuilder.get().start(manager.activeView(), false));
+            case "open" -> mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder(
+                    net.minecraft.network.chat.Component.literal("Schematics")));
+            case "log" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {} {} job {}", manager.progress(),
+                    com.mentalfrostbyte.jello.schematic.build.SchematicBuilder.get().state(), JelloAi.get().status().phase());
+            default -> throw new UnsupportedOperationException("ai schem " + a[1]);
         }
     }
 

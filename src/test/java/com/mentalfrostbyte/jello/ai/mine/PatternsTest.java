@@ -1,5 +1,9 @@
 package com.mentalfrostbyte.jello.ai.mine;
 
+import com.mentalfrostbyte.jello.ai.exec.Probe;
+import com.mentalfrostbyte.jello.ai.plan.Goal;
+import com.mentalfrostbyte.jello.ai.plan.Goals;
+import com.mentalfrostbyte.jello.ai.world.Nav;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
@@ -155,43 +159,87 @@ class PatternsTest {
         assertEquals(p(2, 11, 1), right.steps().get(0).to());
     }
 
+    /** Clears {@code box} the way the job does, standing anywhere it could; returns the blocks in the order dug. */
+    private static List<Long> clear(AreaPattern box, Set<Long> world) {
+        List<Long> order = new ArrayList<>();
+        Probe live = (x, y, z) -> world.contains(p(x, y, z)) ? Nav.entry(Nav.SHAPE_FULL, 0, 1.5f, 0, false, 0) : Nav.AIR;
+        java.util.function.LongPredicate todo = q -> box.inside(q) && world.contains(q) && !box.keep(q);
+        long feet = p(-2, 20, 2);
+        for (long target = box.pick(feet, todo); target != Long.MIN_VALUE; target = box.pick(feet, todo)) {
+            long[] batch = {};
+            Goal goal = Goals.reach(Pos.x(target), Pos.y(target), Pos.z(target), 4.0);
+            for (int dy = -3; dy <= 4 && batch.length == 0; dy++) {
+                for (int dx = -4; dx <= 4 && batch.length == 0; dx++) {
+                    for (int dz = -4; dz <= 4 && batch.length == 0; dz++) {
+                        int x = Pos.x(target) + dx;
+                        int y = Pos.y(target) + dy;
+                        int z = Pos.z(target) + dz;
+                        if (!goal.isAt(x, y, z) || world.contains(p(x, y, z)) || world.contains(p(x, y + 1, z))
+                                || !world.contains(p(x, y - 1, z))) {
+                            continue;
+                        }
+                        long[] from = box.batch(x + 0.5, y, y + 1.62, z + 0.5, target, todo, live);
+                        long wanted = target;
+                        if (java.util.Arrays.stream(from).anyMatch(q -> q == wanted)) {
+                            batch = from;
+                            feet = p(x, y, z);
+                        }
+                    }
+                }
+            }
+            assertTrue(batch.length > 0, "nowhere to dig " + Pos.str(target) + " from");
+            int lowest = Math.min(Pos.y(feet) - 1, Pos.y(target));
+            for (long b : batch) {
+                assertTrue(box.inside(b) && !box.keep(b));
+                assertTrue(Pos.y(b) >= lowest, "digs a hole beside itself");
+                assertFalse(Pos.x(b) == Pos.x(feet) && Pos.z(b) == Pos.z(feet) && Pos.y(b) < Pos.y(feet), "digs its own floor");
+                assertTrue(world.remove(b), "digs a block once");
+                order.add(b);
+            }
+        }
+        return order;
+    }
+
+    private static Set<Long> filled(int x0, int y0, int z0, int x1, int y1, int z1) {
+        Set<Long> out = new java.util.HashSet<>();
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                for (int z = z0; z <= z1; z++) {
+                    out.add(p(x, y, z));
+                }
+            }
+        }
+        return out;
+    }
+
     @Test
-    void areaCoversEveryBlockTwoLayersAtATimeFromTheTop() {
+    void areaInTheGroundIsClearedFromTheTop() {
+        Set<Long> world = filled(-8, 8, -8, 12, 14, 12);
+        int ground = world.size();
         AreaPattern area = new AreaPattern(p(0, 10, 0), p(3, 14, 2), p(-3, 15, -3), false, false);
-        assertArrayEquals(new int[] {13, 11, 10}, AreaPattern.levels(10, 14));
-        LongOpenHashSet cleared = new LongOpenHashSet();
-        int lastLevel = Integer.MAX_VALUE;
-        long lastEnd = Long.MIN_VALUE;
-        double walks = 0;
-        for (DigLeg leg = area.next(); leg != null; leg = area.next()) {
-            int level = Pos.y(leg.stand());
-            assertTrue(level <= lastLevel, "levels go down");
-            lastLevel = level;
-            // The stand is reached by the job: its body blocks are cleared on the way.
-            cleared.add(leg.stand());
-            cleared.add(Pos.offset(leg.stand(), 0, 1, 0));
-            for (PathStep step : leg.steps()) {
-                assertEquals(1, Pos.dist(step.from(), step.to()), 1e-9);
-                for (long b : step.breaks()) {
-                    assertTrue(area.inside(b));
-                    cleared.add(b);
-                }
+        assertEquals(60, area.count(world::contains));
+        assertEquals(0, area.step());
+        List<Long> order = clear(area, world);
+        assertEquals(60, order.size());
+        assertEquals(ground - 60, world.size(), "nothing outside the box");
+        assertEquals(14, Pos.y(order.getFirst()));
+        assertEquals(10, Pos.y(order.getLast()));
+        assertEquals(5, area.steps());
+        assertTrue(area.boxes().isEmpty(), "nothing left to show");
+    }
+
+    @Test
+    void areaCanBeAWallAHollowHouseOrOneBlock() {
+        for (int[] box : new int[][] {{0, 10, 0, 7, 13, 0}, {0, 10, 0, 6, 14, 6}, {2, 10, 2, 2, 10, 2}}) {
+            Set<Long> world = filled(box[0], box[1], box[2], box[3], box[4], box[5]);
+            if (box[5] > 2) {
+                world.removeAll(filled(1, 10, 1, 5, 13, 5));
             }
-            if (lastEnd != Long.MIN_VALUE) {
-                walks += Pos.distXZ(lastEnd, leg.stand());
-            }
-            lastEnd = leg.steps().isEmpty() ? leg.stand() : leg.steps().get(leg.steps().size() - 1).to();
+            int n = world.size();
+            world.addAll(filled(-8, 8, -8, 14, 9, 14));
+            AreaPattern area = new AreaPattern(p(box[0], box[1], box[2]), p(box[3], box[4], box[5]), p(-3, 10, -3), false, false);
+            assertEquals(n, clear(area, world).size());
         }
-        for (int x = 0; x <= 3; x++) {
-            for (int y = 10; y <= 14; y++) {
-                for (int z = 0; z <= 2; z++) {
-                    assertTrue(cleared.contains(p(x, y, z)), "cleared " + x + " " + y + " " + z);
-                }
-            }
-        }
-        // Rows go back and forth: between legs it only ever walks to the next row or level.
-        assertTrue(walks <= 3 * 1.0 * 3 + 2, "walked between rows " + walks);
-        assertEquals(3, area.steps());
     }
 
     @Test
@@ -199,40 +247,26 @@ class PatternsTest {
         AreaPattern area = new AreaPattern(p(0, 10, 0), p(4, 14, 4), p(-2, 15, 2), true, false);
         // Nearest side is x = 0, starting at z = 0: blocks below 14 - t stay at (0, z = t).
         assertTrue(area.keep(p(0, 10, 0)));
-        assertTrue(area.onStair(p(0, 14, 0)), "on the top stair");
-        assertTrue(area.onStair(p(0, 13, 1)), "on the next one");
-        assertFalse(area.onStair(p(0, 13, 0)), "the stair itself");
-        assertFalse(area.onStair(p(1, 14, 0)), "beside the stairs");
         assertTrue(area.keep(p(0, 13, 0)));
         assertFalse(area.keep(p(0, 14, 0)));
         assertTrue(area.keep(p(0, 12, 1)));
         assertFalse(area.keep(p(0, 13, 1)));
         assertFalse(area.keep(p(1, 10, 0)));
         assertFalse(area.keep(p(0, 10, 5)));
-        for (DigLeg leg = area.next(); leg != null; leg = area.next()) {
-            assertFalse(area.keep(leg.stand()));
-            for (PathStep step : leg.steps()) {
-                for (long b : step.breaks()) {
-                    assertFalse(area.keep(b), "breaks a stair block " + Pos.str(b));
-                }
-            }
-        }
+        Set<Long> world = filled(-8, 8, -8, 12, 14, 12);
+        assertEquals(125 - 10, clear(area, world).size(), "4 + 3 + 2 + 1 stay");
+        assertTrue(world.contains(p(0, 13, 0)));
     }
 
     @Test
     void areaColumnsOrderDoesOneSliceTopToBottom() {
         AreaPattern area = new AreaPattern(p(0, 10, 0), p(5, 13, 1), p(0, 14, 0), false, true);
-        List<Integer> sliceLevels = new ArrayList<>();
-        int z = Integer.MIN_VALUE;
-        for (DigLeg leg = area.next(); leg != null; leg = area.next()) {
-            if (z == Integer.MIN_VALUE) {
-                z = Pos.z(leg.stand());
-            }
-            if (Pos.z(leg.stand()) == z) {
-                sliceLevels.add(Pos.y(leg.stand()));
-            }
+        List<Long> order = clear(area, filled(-8, 8, -8, 12, 13, 12));
+        assertEquals(48, order.size());
+        for (int i = 0; i < 48; i++) {
+            assertEquals(i < 24 ? 0 : 1, Pos.z(order.get(i)), "slice of block " + i);
         }
-        assertEquals(List.of(12, 10), sliceLevels);
+        assertEquals(2, area.steps());
     }
 
     @Test

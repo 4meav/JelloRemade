@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -97,7 +98,9 @@ final class AiChat {
                 say.accept(JelloText.t("ai.cmd.paused", "Paused."));
             }
             case "resume" -> {
-                ai.resume();
+                if (!ai.choose(AiChoice.RESUME)) { // a stop that asks: carry on is its answer
+                    ai.resume();
+                }
                 say.accept(JelloText.t("ai.cmd.resumed", "Resumed."));
             }
             case "stop" -> {
@@ -188,6 +191,7 @@ final class AiChat {
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> g.label();
+            case JobSpec.Build b -> JelloText.t("ai.cmd.what.build", "Build {0}", b.label());
         };
     }
 

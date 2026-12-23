@@ -21,7 +21,10 @@ class RecheckTest {
     /** One round: digs all that came back; {@code gone} says which stay gone. Returns how many it dug. */
     private static int round(Recheck r, LongOpenHashSet world, boolean stays) {
         int n = 0;
-        for (long p = r.next(Pos.pack(0, 10, 0)); p != Long.MIN_VALUE; p = r.next(Pos.pack(0, 10, 0))) {
+        for (long p : world.toLongArray()) {
+            if (!r.open(p)) {
+                continue;
+            }
             if (stays) {
                 world.remove(p);
             }
@@ -35,16 +38,16 @@ class RecheckTest {
     void nothingCameBack() {
         Recheck r = dug(20);
         assertFalse(r.look(p -> false));
-        assertEquals(Long.MIN_VALUE, r.next(0));
+        assertTrue(r.known(Pos.pack(0, 10, 0)));
+        assertFalse(r.open(Pos.pack(0, 10, 0)));
         assertEquals(20, r.count());
     }
 
     @Test
-    void lagIsDugAgainNearestFirst() {
+    void lagIsDugAgain() {
         Recheck r = dug(20);
         LongOpenHashSet world = new LongOpenHashSet(new long[]{Pos.pack(15, 10, 0), Pos.pack(3, 10, 0)});
         assertTrue(r.look(world::contains));
-        assertEquals(Pos.pack(3, 10, 0), r.next(Pos.pack(0, 10, 0)));
         assertEquals(2, round(r, world, true));
         assertFalse(r.look(world::contains), "all gone now");
         r.dug(Pos.pack(3, 10, 0));

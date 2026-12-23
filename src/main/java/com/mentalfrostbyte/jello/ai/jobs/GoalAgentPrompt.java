@@ -33,8 +33,8 @@ final class GoalAgentPrompt {
             - craft: give the recipe yourself unless it is a plank, stick, crafting table, furnace, torch or pickaxe. A \
             shapeless recipe can be laid out in any shape that fits. Crafting needs the ingredients in the bag; \
             Jello puts a crafting table down for 3 x 3 recipes and picks it up again.
-            - Prefer the long actions (mine, go_to, craft, smelt, chest_put, chest_take, use_portal, attack): they walk, \
-            dig and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
+            - Prefer the long actions (mine, go_to, craft, smelt, chest_put, chest_take, use_portal, attack, \
+            build_schematic): they walk, dig, build and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
             does: levers, buttons, beds, trading, anvils, brewing.
             - To work a screen: open it with use_block or use_entity, read_screen, click_slot, then close_screen.
             - Look before you guess: look_around, find_blocks and read_screen cost a turn but nothing else. Before \
@@ -120,6 +120,9 @@ final class GoalAgentPrompt {
         t.add(action("place_block", "Walk up and place a block from the bag at x y z (against a block beside it).",
                 props("x", integer("X"), "y", integer("Y"), "z", integer("Z"), "item", string("Item id of the block.")),
                 "x", "y", "z", "item"));
+        t.add(action("build_schematic", "Build the schematic the player has loaded, where they placed it (see Schematic in "
+                        + "the state): walks, places every block the right way round, takes away what is in the way. Uses "
+                        + "the bag and chests Jello knows; ends naming what is missing, so get the blocks first.", props()));
         t.add(action("break_block", "Walk up and break the block at x y z, picking up the drop.",
                 props("x", integer("X"), "y", integer("Y"), "z", integer("Z")), "x", "y", "z"));
         t.add(action("use_item", "Use the held item on the air (eat, drink, throw, shoot), after holding one.",
