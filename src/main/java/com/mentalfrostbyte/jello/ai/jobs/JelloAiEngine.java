@@ -478,6 +478,10 @@ public final class JelloAiEngine implements JelloAi {
         boolean hotbarOnly = this.legit();
         Senses senses = this.senses.read(player, this.executor.plannedDrop(), this.executor.breaking(), hotbarOnly,
                 this.settings.neverBreakTool() ? this.settings.toolFloor() : 0, this.settings.hostileRange());
+        if (senses.fallDamage() && !this.noFallFailed && moduleOn(com.mentalfrostbyte.jello.module.impl.player.NoFall.class)) {
+            this.noFallFailed = true;
+            this.chat.accept(JelloText.t("ai.nofall.failed", "NoFall let fall damage through: routes keep to short drops for this job"));
+        }
         Verdict verdict = this.monitor.tick(senses, this.settings, this.flee != null ? SafetyMonitor.Busy.FLEEING
                 : this.fighter.busy() || this.hunt != null ? SafetyMonitor.Busy.FIGHTING : SafetyMonitor.Busy.NO);
         if (this.flee != null) {
@@ -1147,6 +1151,7 @@ public final class JelloAiEngine implements JelloAi {
             this.senses.start(player, spec instanceof JobSpec.Farm);
         }
         this.job = this.create(spec);
+        this.noFallFailed = false;
         this.phase = AiStatus.Phase.PLANNING;
         this.listeners.forEach(l -> l.jobStarted(id, spec));
         this.refresh(true);
@@ -2215,6 +2220,37 @@ public final class JelloAiEngine implements JelloAi {
         return this.settings.effectiveTurning(this.legit()) == AiSettings.Turning.QUICK ? Turner.Mode.QUICK : Turner.Mode.HUMAN;
     }
 
+    /** Highest drop a route may take with NoFall on (blocks). */
+    static final int NOFALL_DROP = 40;
+    /** Health kept even when NoFall does nothing on a drop (half-hearts). */
+    static final int NOFALL_SPARE = 4;
+    /** NoFall let fall damage through on this job: routes drop as far as the setting says again. */
+    private boolean noFallFailed;
+
+    private static boolean moduleOn(Class<? extends com.mentalfrostbyte.jello.module.Module> type) {
+        var modules = Client.getInstance().moduleManager;
+        var module = modules == null ? null : modules.getModuleByClass(type);
+        return module != null && module.isEnabled();
+    }
+
+    /**
+     * The drop a route may take: Settings › Movement's, or with NoFall on (not Jello Legit) as far as the fall would
+     * leave {@link #NOFALL_SPARE} health even if NoFall does nothing (fall damage is the drop less 3), up to
+     * {@link #NOFALL_DROP}. Once NoFall lets fall damage through, the setting's again until the job ends.
+     */
+    int maxDrop(@Nullable LocalPlayer player) {
+        int base = this.settings.maxDrop();
+        if (player == null || this.legit() || this.noFallFailed || !moduleOn(com.mentalfrostbyte.jello.module.impl.player.NoFall.class)) {
+            return base;
+        }
+        return Math.max(base, noFallDrop(player.getHealth() + player.getAbsorptionAmount()));
+    }
+
+    /** The drop that leaves {@link #NOFALL_SPARE} of {@code health} if it all lands as fall damage. */
+    static int noFallDrop(float health) {
+        return Math.clamp(3 + (int) Math.floor(health) - NOFALL_SPARE, 0, NOFALL_DROP);
+    }
+
     PlanOptions planOptions(boolean walkOnly, boolean avoidWater, boolean noPlacing) {
         LocalPlayer player = Minecraft.getInstance().player;
         boolean legit = this.legit();
@@ -2223,8 +2259,10 @@ public final class JelloAiEngine implements JelloAi {
         boolean breaks = this.settings.breakBlocks() && !walkOnly;
         boolean places = this.settings.placeBlocks() && !walkOnly && !noPlacing;
         PlanOptions defaults = PlanOptions.defaults();
-        return new PlanOptions(breaks, places, throwaways, this.settings.effectiveParkour(legit), this.settings.maxDrop(),
-                this.settings.doors(), this.settings.swim(), avoidWater, this.settings.sprint() && canSprint(player), breaks,
+        boolean jesus = !legit && moduleOn(com.mentalfrostbyte.jello.module.impl.movement.Jesus.class);
+        return new PlanOptions(breaks, places, throwaways, this.settings.effectiveParkour(legit), this.maxDrop(player),
+                this.settings.doors(), this.settings.swim() || jesus, avoidWater && !jesus,
+                this.settings.sprint() && canSprint(player), breaks,
                 player == null ? defaults.breakTime() : ToolPicker.breakTime(player.getInventory(), legit, floor),
                 400_000, 1500, defaults.minPartial(), null, null);
     }

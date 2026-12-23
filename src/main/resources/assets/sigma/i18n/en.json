@@ -1330,6 +1330,7 @@
   "ai.name.goto": "Go to {0}",
   "ai.name.mine": "Mine {0}",
   "ai.name.stash": "Stash everything at {0}",
+  "ai.nofall.failed": "NoFall let fall damage through: routes keep to short drops for this job",
   "ai.origin.player": "You",
   "ai.origin.tellJello": "Tell Jello",
   "ai.outcome.done": "Done",
