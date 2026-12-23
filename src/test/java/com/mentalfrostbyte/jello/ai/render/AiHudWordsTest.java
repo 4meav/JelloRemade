@@ -84,6 +84,40 @@ class AiHudWordsTest {
         assertEquals("", card.facts());
     }
 
+    private static AiStatus building(AiStatus.Phase phase, AiStatus.Building.Stage stage, AiStatus.SafetyStop stop,
+                                     List<AiChoice> choices, AiStatus.Building.Missing... missing) {
+        AiStatus.Building b = new AiStatus.Building(stage, "minecraft:oak_planks", 18, 46, 3, 4, 75, 121, null, List.of(missing));
+        return new AiStatus(phase, 7, new JobSpec.Build(false, "Starter house"), "Jello AI 1.0", AiStatus.StepKind.LAYER, 3, 4, 1900, -1,
+                0, 0, NOW - 161_000L, null, null, null, stop, null, null, false, choices, null, null, b);
+    }
+
+    @Test
+    void aBuildShowsItsLayerTheBlocksAndTheBag() {
+        AiStatus s = building(AiStatus.Phase.RUNNING, AiStatus.Building.Stage.PLACING, null, List.of());
+        AiHudWords.Card card = AiHudWords.card(s, RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Building Starter house", card.title());
+        assertEquals("2:41", card.status());
+        assertTrue(card.sub().toLowerCase(java.util.Locale.ROOT).equals("layer 3 of 4 · oak planks"), card.sub());
+        assertEquals("75 of 121 blocks · about 1:35 left", card.facts());
+        assertEquals(75 / 121.0F, card.fraction(), 1.0E-4);
+        assertEquals("18 in the bag · 46 to place", AiHudWords.bagWords(card.bag()));
+        AiHudWords.Card clearing = AiHudWords.card(building(AiStatus.Phase.RUNNING, AiStatus.Building.Stage.CLEARING, null, List.of()),
+                RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Taking away what is in the way", clearing.sub());
+    }
+
+    @Test
+    void aBuildOutOfBlocksSaysWhichAndOffersThePauseKey() {
+        AiStatus s = building(AiStatus.Phase.SAFETY_STOP, AiStatus.Building.Stage.PLACING,
+                new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.NO_MATERIALS, null, "28 Oak Planks"),
+                List.of(AiChoice.RESUME, AiChoice.SKIP_THEM, AiChoice.STOP), new AiStatus.Building.Missing("minecraft:oak_planks", 28));
+        assertEquals("28 more for Starter house. Nothing in the chests Jello AI knows. Put some in your bag and it goes on.",
+                AiHudWords.safetyBody(s));
+        List<AiHudWords.Action> actions = AiHudWords.actions(s);
+        assertEquals(List.of("Go on", "Skip them", "Stop"), actions.stream().map(AiHudWords.Action::label).toList());
+        assertEquals(List.of("N", "", "Alt N"), actions.stream().map(AiHudWords.Action::key).toList());
+    }
+
     private static AiStatus saying(AiStatus.Phase phase, JobSpec job, AiStatus.Mining mining, String message) {
         return new AiStatus(phase, 7, job, "Jello AI 1.0", AiStatus.StepKind.BRANCH, 5, 12, -1, -1, 0, 0, NOW - 60_000L, message, mining,
                 null, null, null, null, false, List.of());

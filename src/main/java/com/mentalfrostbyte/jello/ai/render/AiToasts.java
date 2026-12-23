@@ -524,6 +524,13 @@ public final class AiToasts implements SigmaHudElement {
             return;
         }
 
+        AiStatus.Building.Missing out = AiHudWords.outOf(s);
+        if (out != null) { // board P7
+            show(new Toast("safety:" + s.jobId() + ":" + stop.reason(), t("ai.toast.out_of", "Out of {0}", AiHudWords.itemName(out.item())),
+                    AiHudWords.safetyBody(s), answers(s), AiHudCard.ORANGE, Art.ITEM, out.item(), null, true, s.jobId(), s.phase(), false));
+            return;
+        }
+
         show(new Toast("safety:" + s.jobId() + ":" + stop.reason(), AiWords.safetyTitle(stop.reason()), AiHudWords.safetyBody(s),
                 answers(s), AiHudCard.ORANGE, Art.WARN, null, null, true, s.jobId(), s.phase(), false));
     }

@@ -51,7 +51,7 @@ public final class SchematicBuilder {
 
     public String backendName() {
         PathingService pathing = pathing();
-        return pathing.isAvailable() ? pathing.backendName() : JelloText.t("schematic.build.noBackend", "None");
+        return pathing.isAvailable() ? pathing.buildEngineName() : JelloText.t("schematic.build.noBackend", "None");
     }
 
     public State state() {

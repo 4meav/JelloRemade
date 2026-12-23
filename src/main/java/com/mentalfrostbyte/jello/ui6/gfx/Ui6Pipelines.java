@@ -71,6 +71,8 @@ public final class Ui6Pipelines {
     public static final RenderPipeline KAWASE_DOWN = kawase("down");
     /** Dual Kawase upsample (the source is half the target). */
     public static final RenderPipeline KAWASE_UP = kawase("up");
+    /** A plain copy, turned the right way up ({@link Ui6WorldShot}). */
+    public static final RenderPipeline KAWASE_FLIP = kawase("flip");
 
     /** {@link Ui6World}: through walls, depth tested, and both again blending additively. */
     public static final RenderPipeline WORLD = world("world", false, false);
@@ -84,7 +86,7 @@ public final class Ui6Pipelines {
             .build();
 
     private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, ARC, SECTOR,
-            TRIANGLE, KAWASE_DOWN, KAWASE_UP, WORLD, WORLD_DEPTH, WORLD_ADD, WORLD_ADD_DEPTH, WORLD_MASK);
+            TRIANGLE, KAWASE_DOWN, KAWASE_UP, KAWASE_FLIP, WORLD, WORLD_DEPTH, WORLD_ADD, WORLD_ADD_DEPTH, WORLD_MASK);
 
     /** 0 not tried yet, 1 every pipeline compiled, -1 one failed. */
     private static int state;

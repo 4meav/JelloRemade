@@ -196,6 +196,10 @@ public final class AiHudBars {
 
         static boolean showing() {
             RouteView preview = JelloAi.get().previewRoute();
+            if (JelloAi.get().previewSpec() instanceof JobSpec.Area) {
+                return false; // AiAreaPick shows it, with its own bar
+            }
+
             return preview.state() != RouteView.State.NONE && Minecraft.getInstance().gui.screen() == null;
         }
 
@@ -331,7 +335,7 @@ public final class AiHudBars {
             return x + HudUx.advance(font, text) + 14.0F;
         }
 
-        private static float keysWidth(List<String[]> keys) {
+        static float keysWidth(List<String[]> keys) {
             float w = 0.0F;
             for (String[] k : keys) {
                 w += Math.max(22.0F, HudUx.width(HudUx.LIGHT12, k[0]) + 12.0F) + 6.0F + HudUx.advance(HudUx.LIGHT18, k[1]) + 12.0F;

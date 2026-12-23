@@ -37,6 +37,9 @@ final class GoalAgentPrompt {
             build_schematic): they walk, dig, build and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
             does: levers, buttons, beds, trading, anvils, brewing.
             - To work a screen: open it with use_block or use_entity, read_screen, click_slot, then close_screen.
+            - To build the loaded schematic (Schematic in the state): first get what it says is still missing from the bag, \
+            leaving out what known chests hold (build_schematic fetches that itself), then one step that builds it, with \
+            the icon minecraft:writable_book. No other step has that icon.
             - Look before you guess: look_around, find_blocks and read_screen cost a turn but nothing else. Before \
             gathering things to build or light something (a portal, a furnace, a chest), check it is not already near.
             - Jello handles safety itself: lava, falls, low health, creepers, eating when hungry, players coming close, \
@@ -60,7 +63,7 @@ final class GoalAgentPrompt {
                 "label", string("2 to 6 words, a thing to do: \"Go through to the Nether\", \"Mine 8 ancient debris\". "
                         + "Never a sentence or a step that needs nothing."),
                 "detail", string("A short second line: where, how or what for (\"Y 15, then a branch mine\")."),
-                "icon", string("A Minecraft item id shown beside it: minecraft:obsidian for a portal, the block mined, "
+                "icon", string("A Minecraft item id shown beside it: minecraft:obsidian for a portal, the block mined or chopped, "
                         + "the item crafted."));
         JsonObject stepSchema = object(step, "label");
         JsonObject steps = new JsonObject();

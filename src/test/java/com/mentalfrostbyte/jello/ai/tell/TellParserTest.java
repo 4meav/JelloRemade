@@ -116,6 +116,16 @@ class TellParserTest {
         assertNotNull(this.one("go_to", "{}").refusal());
     }
 
+    @Test
+    void aGoalsStopTimeWithoutDigitsIsNoTime() {
+        for (String none : List.of("", "none", "null", "when done")) {
+            TellParser.Draft draft = this.one("goal", "{\"item\":\"diamond\",\"count\":5,\"when_done\":\"log_off\",\"stop_by\":\"" + none + "\"}");
+            assertNull(draft.refusal(), none);
+            assertNull(assertInstanceOf(JobSpec.Goal.class, draft.spec()).away().stopBy());
+        }
+        assertEquals("Give the time as HH:MM", this.one("goal", "{\"item\":\"diamond\",\"count\":5,\"stop_by\":\"9 pm\"}").refusal());
+    }
+
     // ---- go_to_block, follow, explore --------------------------------------------------------------------------
 
     @Test

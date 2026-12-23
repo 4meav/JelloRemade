@@ -35,6 +35,20 @@ class GoalAgentTest {
     }
 
     @Test
+    void theStepThatBuildsSaysWhichSchematicAndWhere() {
+        GoalAgent.PlanStep wood = new GoalAgent.PlanStep("Get wood", null, "minecraft:oak_log");
+        GoalAgent.PlanStep build = new GoalAgent.PlanStep("Build “Starter house”", "The loaded schematic at 15 140 14 · 121 blocks",
+                "minecraft:writable_book");
+        GoalSight.Loaded loaded = new GoalSight.Loaded("Starter house", build);
+        List<GoalAgent.PlanStep> steps = List.of(wood, new GoalAgent.PlanStep("Build it", null, "minecraft:writable_book"));
+        assertEquals(List.of(wood, build), GoalAgent.named(steps, loaded));
+        assertEquals(List.of(build), GoalAgent.named(List.of(new GoalAgent.PlanStep("Build the Starter house", "x", "minecraft:chest")), loaded));
+        GoalAgent.PlanStep table = new GoalAgent.PlanStep("Build a portal", null, "minecraft:obsidian");
+        assertEquals(List.of(table), GoalAgent.named(List.of(table), loaded));
+        assertEquals(steps, GoalAgent.named(steps, null));
+    }
+
+    @Test
     void planOnlyIsAnError() {
         GoalAgent.Decision d = GoalAgent.parse(reply(call("plan", "{\"steps\":[],\"current\":0}")));
         assertNotNull(d.error());

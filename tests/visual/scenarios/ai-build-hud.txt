@@ -1,0 +1,80 @@
+# Building a schematic with Jello AI: the Hub's Build row, the Schematics screen, the build card, "Out of ..." (boards P5 to P7).
+# Needs "Starter house.nbt" (7x4x7, 121 oak planks) in run/schematics.
+# 40 planks in the bag and 35 in a chest called Storage: 75 of 121, then it asks, and goes on by itself once there are more.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule spawn_mobs false
+sleep-real 6000
+cmd /fill 0 140 0 40 156 40 air
+cmd /fill 0 139 0 40 139 40 grass_block
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with oak_planks 40
+cmd /item replace entity @s hotbar.1 with cobblestone 64
+cmd /setblock 6 140 20 chest{Items:[{Slot:0b,id:"minecraft:oak_planks",count:35}]}
+cmd /tp @s 6.5 140 22.5 180 30
+enable ContainerSearch
+sleep-real 1500
+ai farmchest Storage
+log step the chest is opened once, so it is known
+gamehold use on
+sleep-real 150
+gamehold use off
+sleep-real 1200
+capture p6_chest_opened
+# the note beside the materials comes from it
+open none
+sleep-real 500
+cmd /tp @s 27 140 6 45 5
+sleep-real 1000
+ai schem load 15 140 14 Starter house.nbt
+sleep-real 2500
+ai schem open
+sleep-real 3500
+capture p6_schematics
+ui6 style 5
+sleep-real 500
+capture p6_schematics_j5
+ui6 style 6
+ai open hub
+sleep-real 1500
+capture p5_hub
+open none
+sleep-real 500
+ai schem build
+sleep-real 6000
+capture p7_building_a
+sleep-real 5000
+capture p7_building_b
+sleep-job 90000
+sleep-real 1200
+ai engine status
+ai schem log
+capture p7_out_of
+ai open hub
+sleep-real 800
+capture p7_out_of_hub
+open none
+cmd /give @s oak_planks 20
+sleep-real 5000
+capture p7_goes_on
+sleep-job 60000
+sleep-real 800
+ai engine status
+log step N goes on (still nothing: asks again), then the rest
+gamekey 78
+sleep-real 2500
+ai engine status
+cmd /give @s oak_planks 40
+sleep-real 3000
+sleep-job 90000
+sleep-real 1000
+ai engine status
+ai schem log
+capture p7_done
+quit

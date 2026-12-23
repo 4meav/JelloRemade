@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.ai.keys;
 
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
@@ -138,6 +140,8 @@ public final class AiKeys {
         JelloAi ai = JelloAi.get();
         if (stop) {
             ai.stop();
+        } else if (pause && AiHudWords.wantsBlocks(ai.status())) {
+            ai.choose(AiChoice.RESUME);
         } else if (pause && ai.status().active()) {
             ai.togglePause();
         }

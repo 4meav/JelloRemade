@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -117,7 +118,8 @@ public final class GoalAgent {
         String sight = GoalSight.sight(goal, have, List.of(), 0, List.of(), 0, null) + PLAN_FIRST;
         Preview planning = new Preview(Preview.State.PLANNING, List.of(), 0, 0, "", 0, true, null);
         PREVIEWS.put(key, planning);
-        WORKER.submit(() -> PREVIEWS.put(key, plan(sight)));
+        GoalSight.Loaded build = GoalSight.loaded();
+        WORKER.submit(() -> PREVIEWS.put(key, plan(sight, build)));
         return planning;
     }
 
@@ -127,7 +129,7 @@ public final class GoalAgent {
         return p != null && p.state() == Preview.State.READY ? p : null;
     }
 
-    private static Preview plan(String sight) {
+    private static Preview plan(String sight, GoalSight.@Nullable Loaded build) {
         ModelCall call = new ModelCall(GoalAgentPrompt.SYSTEM, GoalAgentPrompt.TOOLS, List.of(ModelCall.Turn.user(sight)),
                 MAX_TOKENS, null);
         try {
@@ -137,7 +139,7 @@ public final class GoalAgent {
             int high = 0;
             for (ModelReply.ToolCall c : called.reply().calls()) {
                 if (c.name().equals(GoalAgentPrompt.PLAN) && c.input() != null) {
-                    steps = steps(c.input());
+                    steps = named(steps(c.input()), build);
                     low = Math.max(0, GoalActs.num(c.input(), "minutes_low", 0));
                     high = Math.max(low, GoalActs.num(c.input(), "minutes_high", 0));
                     break;
@@ -283,7 +285,8 @@ public final class GoalAgent {
         }
         this.pending = null;
         try {
-            return f.get();
+            Decision d = f.get();
+            return d.plan() == null ? d : new Decision(named(d.plan(), GoalSight.loaded()), d.current(), d.action(), d.input(), d.why(), d.error());
         } catch (Exception e) {
             return Decision.failed(JelloText.t("ai.agent.noAnswer", "The model didn't answer"));
         }
@@ -362,6 +365,21 @@ public final class GoalAgent {
                 out.add(new PlanStep(clip(label, 60), clipOrNull(text(s, "detail"), 80), text(s, "icon")));
             }
         }
+        return out;
+    }
+
+    /** The step that builds the loaded schematic says which and where, however the model put it (board P8). */
+    static List<PlanStep> named(List<PlanStep> steps, GoalSight.@Nullable Loaded build) {
+        if (build == null) {
+            return steps;
+        }
+        String name = build.name().toLowerCase(Locale.ROOT);
+        List<PlanStep> out = new ArrayList<>(steps);
+        out.replaceAll(s -> {
+            String label = s.label().toLowerCase(Locale.ROOT);
+            return s.icon() != null && s.icon().endsWith("writable_book")
+                    || label.startsWith("build") && (label.contains(name) || label.contains("schematic")) ? build.step() : s;
+        });
         return out;
     }
 

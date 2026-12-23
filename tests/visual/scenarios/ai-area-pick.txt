@@ -1,0 +1,74 @@
+# Clear area picked in the world (boards P1 to P4): Select, look, click for each corner, the whole selection, its options,
+# then the job with the box round what is left. Read "jello last:" and "blocks Block" at the end: nothing may be left.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-area-pick.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /time set 2500
+cmd /gamerule advance_time false
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 5000
+cmd /tp @s 19.5 141 7.5 0 17
+sleep-real 6000
+cmd /fill 3 136 1 35 138 37 minecraft:dirt
+cmd /fill 3 139 1 35 139 37 minecraft:grass_block
+cmd /fill 3 140 1 35 152 37 minecraft:air
+cmd /fill 15 140 14 21 143 18 minecraft:mossy_stone_bricks hollow
+cmd /fill 17 143 15 20 143 17 minecraft:air
+cmd /fill 18 140 14 18 141 14 minecraft:air
+cmd /setblock 16 141 14 minecraft:cracked_stone_bricks
+cmd /setblock 27 142 6 minecraft:grass_block
+cmd /kill @e[type=!player]
+cmd /give @s diamond_pickaxe
+cmd /give @s cobblestone 64
+cmd /gamemode survival
+cmd /tp @s 19.5 140 7.5 -15.95 -13.9
+sleep-real 2500
+ai open area
+sleep-real 500
+ai pick fill
+sleep-real 700
+frames 10
+log step 1 empty screen
+capture p4_empty
+ai pick both
+sleep-real 700
+frames 10
+log step 2 corner 1
+capture p1_corner1
+gamekey 0
+sleep-real 300
+cmd /tp @s 10.5 140 22.5 -128.66 9.93
+sleep-real 1500
+frames 10
+log step 3 corner 2
+capture p2_corner2
+gamekey 0
+sleep-real 300
+cmd /tp @s 27.5 143 6.5 42 15
+sleep-real 1500
+frames 10
+log step 4 the selection
+capture p3_selection
+gamekey 256
+sleep-real 1200
+frames 10
+log step 5 the options
+capture p4_options
+ai pick show 21 143 14 15 140 18
+sleep-real 800
+frames 5
+gamekey enter
+sleep-real 9000
+frames 5
+log step 6 the job
+capture p3_job
+sleep-job 90000
+ai engine status
+ai engine blocks 15 140 14 21 143 18
+capture p3_after
+log step end
+quit

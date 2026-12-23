@@ -139,10 +139,17 @@ public final class AiWorld {
             return;
         }
 
+        if (AiAreaPick.draws()) {
+            try (Ui6World w = Ui6World.begin()) {
+                AiAreaPick.world(w, UxRender.camera());
+            }
+        }
+
         JelloAi ai = JelloAi.get();
         AiStatus s = ai.status();
         RouteView route = ai.route();
         RouteView preview = ai.previewRoute();
+        nextToPlace(ai, s);
         boolean job = drawsJob(s) && route != RouteView.NONE && here(route, mc.level.dimension());
         boolean farmLook = AiFarmMarks.previewing(ai);
         boolean look = (farmLook || preview.state() != RouteView.State.NONE && !preview.isEmpty()) && here(preview, mc.level.dimension());
@@ -185,7 +192,7 @@ public final class AiWorld {
                     p.me = progress(p.route, p.index, p.eye, false);
                     p.mining = AiWords.isMining(s.job());
                     p.farm = s.job() instanceof JobSpec.Farm ? s : null;
-                    p.goal = p.farm == null || AiFarmMarks.toChest(s);
+                    p.goal = (p.farm == null || AiFarmMarks.toChest(s)) && (s.building() == null || s.building().next() == null);
                     draw(p, ribbon);
                 }
             }
@@ -195,6 +202,18 @@ public final class AiWorld {
             p.view = null;
             p.route = null;
             p.farm = null;
+        }
+    }
+
+    /** A build's next block, green among the schematic's ghosts (board P7). */
+    private static void nextToPlace(JelloAi ai, AiStatus s) {
+        BlockPos next = s.building() != null ? s.building().next() : null;
+        if (next == null || !drawsJob(s) || !ai.settings().showBreakPlace()) {
+            return;
+        }
+
+        try (Ui6World w = Ui6World.begin()) {
+            box(w, UxRender.camera(), next, GREEN, 0.5F, false);
         }
     }
 
@@ -748,6 +767,10 @@ public final class AiWorld {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null || mc.player == null || HudState.isHudHidden()) {
                 return;
+            }
+
+            if (AiAreaPick.active() && mc.gui.screen() == null) {
+                HudUx.frame(() -> AiAreaPick.labels(HudUx.canvas(), new Projector()));
             }
 
             JelloAi ai = JelloAi.get();

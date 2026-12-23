@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.pathing.ai.JelloAiBackend;
+import com.mentalfrostbyte.jello.pathing.BuildEngine;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +86,20 @@ class EngineRouterTest {
         assertNotNull(first.notice());
         assertNull(router.pick(EngineRouter.Work.WALK, false).notice(), "the notice comes once");
         assertFalse(router.baritoneChosen(false));
+    }
+
+    @Test
+    void schematicsKeepTheirOwnEngineChoice(@TempDir Path dir) {
+        JelloAi.install(this.ai(true, Permission.Value.ALLOWED, Permission.Value.ALLOWED));
+        EngineRouter router = this.router(dir);
+        assertInstanceOf(JelloAiBackend.class, router.pickBuild(false).backend());
+        PathingConfig config = PathingConfig.load(dir.resolve("pathing.json"));
+        assertEquals(BuildEngine.AUTO, config.buildEngine());
+        config.setBuildEngine(BuildEngine.BARITONE);
+        assertEquals(BuildEngine.BARITONE, PathingConfig.load(dir.resolve("pathing.json")).buildEngine());
+        EngineRouter picked = this.router(dir);
+        assertInstanceOf(JelloAiBackend.class, picked.pickBuild(false).backend(), "picked, but not installed any more");
+        assertEquals("Jello AI 1.0", picked.nameForBuild(false));
     }
 
     @Test

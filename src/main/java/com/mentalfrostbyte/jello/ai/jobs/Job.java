@@ -91,6 +91,16 @@ abstract class Job {
         return null;
     }
 
+    /** How far a schematic is, for the status (CR-B5-AI-BUILD); null for every other job. */
+    AiStatus.@Nullable Building building() {
+        return null;
+    }
+
+    /** It asked for blocks, and the bag has got some of them since. Looked at while it waits. */
+    boolean materialsBack() {
+        return false;
+    }
+
     /** Items gained, for history. */
     java.util.Map<String, Integer> loot() {
         return java.util.Map.of();

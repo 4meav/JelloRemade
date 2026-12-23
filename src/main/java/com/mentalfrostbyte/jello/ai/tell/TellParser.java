@@ -578,7 +578,8 @@ public final class TellParser {
             title = goalTitle(label, true, done);
         }
         java.time.LocalTime stopBy = null;
-        if (stopText != null) {
+        // "None", "" and the like: the model filled in a time nobody gave.
+        if (stopText != null && stopText.chars().anyMatch(Character::isDigit)) {
             try {
                 stopBy = java.time.LocalTime.parse(stopText.trim().length() == 4 ? "0" + stopText.trim() : stopText.trim());
             } catch (java.time.format.DateTimeParseException e) {

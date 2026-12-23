@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -73,6 +74,7 @@ public final class AiHud {
         HudRegistry.register(new AiToasts());
         HudRegistry.register(new AiHudBars.Guide());
         HudRegistry.register(new AiHudBars.Preview());
+        HudRegistry.register(new AiAreaPick());
         AiWorld.install();
         AiToasts.hookChat();
         EventBus.register(new Events());
@@ -111,6 +113,7 @@ public final class AiHud {
 
         AiToasts.tick(now);
         AiTripStrip.tick();
+        AiAreaPick.tick();
     }
 
     static void changed(AiStatus before, AiStatus now) {
@@ -159,7 +162,15 @@ public final class AiHud {
                 return;
             }
 
-            if (AiToasts.key(event.getKey()) || AiHudBars.Preview.key(event.getKey())) {
+            if (AiAreaPick.key(event.getKey()) || AiToasts.key(event.getKey()) || AiHudBars.Preview.key(event.getKey())) {
+                event.setCancelled(true);
+            }
+        }
+
+        /** Picking a corner: attack and use on a key of their own don't come through {@link #onKey} as clicks. */
+        @EventTarget
+        public void onClick(EventClick event) {
+            if (event.getButton() != EventClick.Button.MID && AiAreaPick.click(event.getButton() == EventClick.Button.LEFT)) {
                 event.setCancelled(true);
             }
         }

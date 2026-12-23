@@ -29,6 +29,9 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
@@ -878,7 +881,7 @@ public final class AiHubScreen extends AiScreen {
         AiKit.divH(ui, x + 34.0F, y + 438.0F, 412.0F);
         float ry = y + 448.0F;
         this.navRow(ui, "build", x, ry, "minecraft:writable_book", null, AiWords.t("ai.tile.build", "Build"), null,
-                mineOff ? off : AiWords.t("ai.tile.build_sub", "Schematics"), !mineOff, AiScreens::build);
+                buildLine(), true, AiScreens::build);
         ry += NAV_ROW;
         Runnable module = AiHooks.buildModule();
         if (module != null) {
@@ -958,6 +961,20 @@ public final class AiHubScreen extends AiScreen {
 
     /** The list under the tiles: five rows between the line at 438 and the card's edge (board f01). */
     private static final float NAV_ROW = 48.0F;
+
+    /** "Schematics · Starter house, 62% built", or only the first word with nothing loaded (board P5). */
+    private static String buildLine() {
+        String schematics = AiWords.t("ai.tile.build_sub", "Schematics");
+        PlacementView view = SchematicManager.get().activeView();
+        if (view == null) {
+            return schematics;
+        }
+
+        BuildProgress progress = SchematicManager.get().progress();
+        String name = view.schematic().name();
+        return schematics + " · " + (progress.total() == 0L ? name
+                : AiWords.t("ai.tile.build_done", "{0}, {1}% built", name, Math.round(progress.fraction() * 100.0F)));
+    }
 
     private void navRow(Ui6Context ui, Object id, float colX, float y, @Nullable String item, @Nullable AiIcon icon, String title,
                         @Nullable String chip, String sub, boolean enabled, Runnable action) {

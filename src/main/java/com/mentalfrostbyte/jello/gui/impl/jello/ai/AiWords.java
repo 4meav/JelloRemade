@@ -87,6 +87,21 @@ public final class AiWords {
         return ticks < 0 ? "–" : clock(Math.round(ticks * 50.0));
     }
 
+    /** A rough time: "about 1:10", in words from 10 minutes on ("about 40 min"); "" when unknown. */
+    public static String roughly(double ticks) {
+        if (ticks < 0) {
+            return "";
+        }
+
+        return t("ai.time.roughly", "about {0}", ticks < 12_000 ? eta(Math.max(100.0, Math.ceil(ticks / 100.0) * 100.0)) : about(ticks));
+    }
+
+    /** "96 blocks to clear". */
+    public static String blocksToClear(long blocks) {
+        return blocks == 0 ? t("ai.area.nothing_here", "nothing to clear") : blocks == 1 ? t("ai.area.to_clear_one", "1 block to clear")
+                : t("ai.area.to_clear", "{0} blocks to clear", num(blocks));
+    }
+
     /** A long time in words for "about …": "40 min", "1 hour", "6 hours"; "–" when unknown. */
     public static String about(double ticks) {
         if (ticks < 0) {
@@ -439,7 +454,8 @@ public final class AiWords {
         AiStatus.Supplies supplies = status.supplies();
         AiStatus.Mining mining = status.mining();
         return switch (choice) {
-            case RESUME -> t("ai.choice.resume_sub", "Goes on as planned");
+            case RESUME -> status.job() instanceof JobSpec.Build ? t("ai.choice.resume_build_sub", "Looks in your bag and the chests again")
+                    : t("ai.choice.resume_sub", "Goes on as planned");
             case SEAL_AND_GO -> supplies != null && supplies.throwaway() != null
                     ? t("ai.choice.seal_sub", "Places {0} over it (you have {1})", lowerName(AiKit.itemName(supplies.throwaway())), supplies.throwawayCount())
                     : t("ai.choice.seal_sub_none", "Places a block over it");
@@ -454,7 +470,8 @@ public final class AiWords {
             case RETRY -> t("ai.choice.retry_sub", "Runs the whole retry ladder again");
             case TAKE_FROM_CHEST -> t("ai.choice.take_chest_sub", "Walks to the farm's chest for more, then plants them");
             case LEAVE_BARE -> t("ai.choice.leave_bare_sub", "Farms on; those spots stay empty");
-            case SKIP_THEM -> t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
+            case SKIP_THEM -> status.job() instanceof JobSpec.Build ? t("ai.choice.skip_build_sub", "Builds the rest without them")
+                    : t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
             case NEXT_JOB -> t("ai.key.next_sub", "Skips to the next job in the queue");
         };
     }

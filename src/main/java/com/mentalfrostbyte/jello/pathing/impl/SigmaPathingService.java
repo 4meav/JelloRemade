@@ -5,6 +5,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.pathing.BuildEngine;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathListener;
@@ -44,6 +45,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import com.mentalfrostbyte.compat.SoundCompat;
 
@@ -278,10 +280,32 @@ public final class SigmaPathingService implements PathingService {
         return this.startProcess(JelloText.t("pathing.process.clearing", "Clearing area"), EngineRouter.Work.DIG, backend -> backend.clearArea(a, b));
     }
 
-    /** CR-SCHEM-1: builds the placed schematic, with Jello AI unless Baritone is the engine. */
+    /** CR-SCHEM-1: builds the placed schematic with the engine picked for those. */
     @Override
     public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
-        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), EngineRouter.Work.DIG, backend -> backend.buildSchematic(name, spec, clearAir));
+        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), legit -> this.router.pickBuild(legit), backend -> backend.buildSchematic(name, spec, clearAir));
+    }
+
+    @Override
+    public BuildEngine buildEngine() {
+        return this.config.buildEngine();
+    }
+
+    @Override
+    public void setBuildEngine(BuildEngine engine) {
+        this.config.setBuildEngine(engine);
+    }
+
+    @Override
+    public boolean canBuildWith(BuildEngine engine) {
+        this.syncFlavour();
+        return engine != BuildEngine.BARITONE || this.router.baritoneUsable(this.backendLegit);
+    }
+
+    @Override
+    public String buildEngineName() {
+        this.syncFlavour();
+        return this.isBuilding() ? this.backend.name() : this.router.nameForBuild(this.backendLegit);
     }
 
     @Override
@@ -290,11 +314,15 @@ public final class SigmaPathingService implements PathingService {
     }
 
     private boolean startProcess(String label, EngineRouter.Work work, Predicate<PathingBackend> start) {
+        return this.startProcess(label, legit -> this.router.pick(work, legit), start);
+    }
+
+    private boolean startProcess(String label, Function<Boolean, EngineRouter.Pick> engine, Predicate<PathingBackend> start) {
         if (Minecraft.getInstance().player == null) {
             return false;
         }
         this.syncFlavour();
-        EngineRouter.Pick pick = this.router.pick(work, this.backendLegit);
+        EngineRouter.Pick pick = engine.apply(this.backendLegit);
         PathingBackend chosen = pick.backend();
         if (chosen == null || chosen instanceof FallbackPathing) {
             return false;

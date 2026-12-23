@@ -24,6 +24,7 @@ import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.KnownStock;
 import com.mentalfrostbyte.jello.schematic.print.PlacementSolver;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -90,8 +91,6 @@ final class BuildJob extends Job {
     static final int SETTLE_TICKS = 6;
     /** Ticks one block takes, before it knows its own pace. */
     static final int TICKS_EACH = 8;
-    /** How far a chest may be to fetch from. */
-    static final int CHEST_RANGE = 96;
 
     private final JobSpec.Build build;
     /** A goal runs it: what is missing is told, not asked. */
@@ -111,6 +110,11 @@ final class BuildJob extends Job {
     /** Items the player said to build without. */
     private final Set<Item> without = new HashSet<>();
     private final Map<Item, Integer> missing = new LinkedHashMap<>();
+    /** The missing items' counts in the bag when it asked, and at the last look since. */
+    private Map<Item, Integer> askedWith = Map.of();
+    private Map<Item, Integer> lookedAt = Map.of();
+    /** What it placed last or places next. */
+    private @Nullable Item placing;
     private final LongOpenHashSet scaffold = new LongOpenHashSet();
     private PlacementSolver.@Nullable Plan plan;
     private @Nullable BlockState before;
@@ -678,7 +682,27 @@ final class BuildJob extends Job {
         if (this.child) {
             return Tick.failed(JelloText.t("ai.build.missing", "Not in the bag: {0}", this.missingWords(8)));
         }
+        this.askedWith = this.lookedAt = this.missingInBag(player);
         return Tick.ask(AiStatus.SafetyStop.Reason.NO_MATERIALS);
+    }
+
+    private Map<Item, Integer> missingInBag(LocalPlayer player) {
+        Map<Item, Integer> has = new HashMap<>();
+        this.missing.keySet().forEach(i -> has.put(i, Materials.countInInventory(player, i)));
+        return has;
+    }
+
+    /** Some of what it asked for is in the bag now, and the player is done putting it there. */
+    @Override
+    boolean materialsBack() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.screen() != null) {
+            return false;
+        }
+        Map<Item, Integer> has = this.missingInBag(mc.player);
+        boolean still = has.equals(this.lookedAt);
+        this.lookedAt = has;
+        return still && has.entrySet().stream().anyMatch(e -> e.getValue() > this.askedWith.getOrDefault(e.getKey(), 0));
     }
 
     /** All the building still takes past what the bag holds, most wanted by the lowest layers first. */
@@ -714,7 +738,7 @@ final class BuildJob extends Job {
         }
         BlockPos best = null;
         for (BlockPos p : chests) {
-            if (!this.chestLacks.getOrDefault(p, Set.of()).containsAll(items) && p.closerThan(player.blockPosition(), CHEST_RANGE)
+            if (!this.chestLacks.getOrDefault(p, Set.of()).containsAll(items) && p.closerThan(player.blockPosition(), KnownStock.RANGE)
                     && (best == null || p.distSqr(player.blockPosition()) < best.distSqr(player.blockPosition()))) {
                 best = p;
             }
@@ -865,6 +889,39 @@ final class BuildJob extends Job {
         return this.step == Step.TO_PLACE || this.step == Step.TO_BREAK || this.step == Step.PLACE ? (Long) this.target : null;
     }
 
+    @Override
+    AiStatus.@Nullable Building building() {
+        PlacementView view = this.view;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (view == null || player == null) {
+            return null;
+        }
+        boolean atBlock = this.step == Step.TO_PLACE || this.step == Step.PLACE;
+        if (atBlock) {
+            BlockState want = view.desiredAt(RouteBuild.pos(this.target));
+            Item item = want == null ? null : Materials.itemFor(want);
+            this.placing = item != null ? item : this.placing;
+        }
+        List<AiStatus.Building.Missing> lacks = new ArrayList<>();
+        this.missing.forEach((item, n) -> lacks.add(new AiStatus.Building.Missing(id(item), n)));
+        Item item = !this.missing.isEmpty() ? this.missing.keySet().iterator().next() : this.placing;
+        int need = 0;
+        for (Materials.Entry e : SchematicManager.get().materials()) {
+            need = e.item() == item ? (int) Math.min(Integer.MAX_VALUE, e.need()) : need;
+        }
+        AiStatus.Building.Stage stage = this.step == Step.CHEST ? AiStatus.Building.Stage.FETCHING : switch (this.phase) {
+            case CLEAR -> AiStatus.Building.Stage.CLEARING;
+            case PLACE -> AiStatus.Building.Stage.PLACING;
+            case TIDY -> AiStatus.Building.Stage.TIDYING;
+        };
+        BuildProgress progress = SchematicManager.get().progress();
+        int layers = view.max().getY() - view.min().getY() + 1;
+        return new AiStatus.Building(stage, item == null ? null : id(item),
+                item == null || player.hasInfiniteMaterials() ? -1 : Materials.countInInventory(player, item), need,
+                Math.min(this.layer - view.min().getY() + 1, layers), layers, progress.correct(), progress.total(),
+                atBlock ? RouteBuild.pos(this.target) : null, lacks);
+    }
+
     /** Blocks to go at the pace so far. */
     @Override
     int etaTicks() {
@@ -882,7 +939,8 @@ final class BuildJob extends Job {
     RouteView route() {
         Trip trip = this.trip();
         Long goal = this.goal();
-        List<BlockPos> next = goal != null ? List.of(RouteBuild.pos(goal)) : List.of();
+        // The block it places next has its own mark (AiStatus.Building.next).
+        List<BlockPos> next = goal != null && this.step == Step.TO_BREAK ? List.of(RouteBuild.pos(goal)) : List.of();
         if (trip == null) {
             return RouteBuild.view(RouteView.State.PLANNING, this.ai.dimension(), this.ai.feet(), List.of(), 0, null, null, null,
                     List.of(), null, next, List.of(), null, 0, null, null);

@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ui6;
 
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Backdrop;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6WorldShot;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 
@@ -31,6 +32,10 @@ public final class Ui6 {
         SigmaFrame.addWorldPassListener(() -> {
             if (Ui6Backdrop.wanted()) {
                 SigmaFrame.afterWorldPass(Ui6Backdrop::capture);
+            }
+
+            if (Ui6WorldShot.wanted()) {
+                SigmaFrame.afterWorldPass(Ui6WorldShot::capture);
             }
         });
     }

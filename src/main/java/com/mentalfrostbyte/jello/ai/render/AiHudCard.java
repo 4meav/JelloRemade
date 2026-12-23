@@ -42,6 +42,11 @@ public final class AiHudCard {
     private static final HudUx.Font BIG = new HudUx.Font(30);
     private static final GlassStyle GLASS = new GlassStyle(0xFF161618, 0.55F, 1.0F, 0.0F, 0.0F, null, false);
 
+    /** Board P7: what a build places, in its own panel under the card. */
+    private static final int BAG_GAP = 32;
+    private static final int BAG_H = 45;
+    private static final HudUx.Font BAG = new HudUx.Font(15);
+
     private AiHudCard() {
     }
 
@@ -107,6 +112,10 @@ public final class AiHudCard {
             return AiRouteCard.height(AiRouteCard.model());
         }
 
+        return cardHeight(c) + (c.bag() != null ? BAG_GAP + BAG_H : 0);
+    }
+
+    private static int cardHeight(AiHudWords.Card c) {
         int small = HudUx.height(SMALL);
         int h = PAD_Y + headerHeight(c.status()) + 6 + HudUx.height(TITLE) + 2 + small * sub(c).size();
         if (c.fraction() >= 0) {
@@ -182,7 +191,7 @@ public final class AiHudCard {
         }
 
         Ui6Canvas c = HudUx.canvas();
-        int h = height(card);
+        int h = cardHeight(card);
         int color = color(card.tone());
         int small = HudUx.height(SMALL);
         float inner = W - PAD_X * 2;
@@ -233,8 +242,8 @@ public final class AiHudCard {
             y += 12;
             List<String[]> keys = new ArrayList<>();
             if (canPause(status)) {
-                keys.add(new String[]{AiKeysText.pause(), status.phase() == AiStatus.Phase.PAUSED ? t("ai.card.resume", "Resume")
-                        : t("ai.card.pause", "Pause")});
+                keys.add(new String[]{AiKeysText.pause(), AiHudWords.wantsBlocks(status) ? t("ai.toast.go_on", "Go on")
+                        : status.phase() == AiStatus.Phase.PAUSED ? t("ai.card.resume", "Resume") : t("ai.card.pause", "Pause")});
             }
 
             keys.add(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")});
@@ -242,7 +251,21 @@ public final class AiHudCard {
             keyRow(c, PAD_X, y, keys, 0.8F);
         }
 
+        if (card.bag() != null) {
+            bag(c, card.bag(), h + BAG_GAP);
+        }
+
         c.pop();
+    }
+
+    private static void bag(Ui6Canvas c, AiStatus.Building b, float y) {
+        backdrop(c, 0.0F, y, W, BAG_H);
+        HudUx.item(AiKit.stack(b.item()), PAD_X, y + (BAG_H - 20) / 2.0F, 20.0F);
+        float ty = y + (BAG_H - HudUx.height(SMALL)) / 2.0F - 1.0F;
+        String counts = AiHudWords.bagWords(b);
+        int w = HudUx.width(BAG, counts);
+        HudUx.text(BAG, W - PAD_X - w, ty, counts, HudLook.alpha(0xFFFFFF, 0.8F));
+        HudUx.textFit(BAG, PAD_X + 30.0F, ty, AiHudWords.itemName(b.item()), W - PAD_X * 2 - 30 - w - 10, 0xFFFFFFFF);
     }
 
     /** Only keys that work: a flight in the air can't pause (Stop ends it), so N isn't offered then. */

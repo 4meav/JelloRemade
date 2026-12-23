@@ -103,12 +103,31 @@ public interface PathingService {
 	}
 
 	/**
-	 * Builds {@code spec} with Baritone's builder; air cells are dug out only when {@code clearAir}. Replaces any running
+	 * Builds {@code spec} with {@link #buildEngine()}; air cells are dug out only when {@code clearAir}. Replaces any running
 	 * goto, process or build. Pause, resume and stop use {@link #pause(Object)}, {@link #resume(Object)} and
 	 * {@link #stop()}. False when unavailable. CR-SCHEM-1.
 	 */
 	default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
 		return false;
+	}
+
+	/** The engine the player picked for schematics. CR-B5-AI-BUILD. */
+	default BuildEngine buildEngine() {
+		return BuildEngine.AUTO;
+	}
+
+	/** Picks and saves the engine for schematics; a running build keeps its own. CR-B5-AI-BUILD. */
+	default void setBuildEngine(BuildEngine engine) {
+	}
+
+	/** Whether {@code engine} is there to be picked (Baritone: installed, and not Jello Legit). CR-B5-AI-BUILD. */
+	default boolean canBuildWith(BuildEngine engine) {
+		return engine != BuildEngine.BARITONE;
+	}
+
+	/** The engine of the running build, else the one the next build would use, by name. CR-B5-AI-BUILD. */
+	default String buildEngineName() {
+		return this.backendName();
 	}
 
 	/** True while a build runs, paused included. CR-SCHEM-1. */

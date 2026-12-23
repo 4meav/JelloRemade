@@ -4,12 +4,15 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.KnownStock;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.world.item.Item;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -39,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 
@@ -66,14 +70,29 @@ final class GoalSight {
         }
         BuildProgress progress = manager.progress();
         List<String> need = new ArrayList<>();
+        Map<Item, KnownStock.Held> chests = KnownStock.near(player);
         for (Materials.Entry e : manager.materials()) {
             long more = e.need() - e.have();
             if (more > 0 && need.size() < 30) {
-                need.add(more + " " + BuiltInRegistries.ITEM.getKey(e.item()));
+                KnownStock.Held held = chests.get(e.item());
+                need.add(more + " " + BuiltInRegistries.ITEM.getKey(e.item())
+                        + (held != null ? " (known chests hold " + held.count() + ")" : ""));
             }
         }
         return "\"" + view.schematic().name() + "\" placed at " + xyz(view.min()) + ", " + progress.correct() + " of "
                 + progress.total() + " blocks built; still missing from the bag: " + (need.isEmpty() ? "nothing" : String.join(", ", need));
+    }
+
+    /** The loaded schematic: its name, and the plan's step that builds it. */
+    record Loaded(String name, GoalAgent.PlanStep step) {
+    }
+
+    /** The loaded schematic, or null. Client thread. */
+    static @Nullable Loaded loaded() {
+        PlacementView view = SchematicManager.get().activeView();
+        return view == null ? null : new Loaded(view.schematic().name(), new GoalAgent.PlanStep(JelloText.t("ai.goal.build", "Build “{0}”", view.schematic().name()),
+                JelloText.t("ai.goal.build_detail", "The loaded schematic at {0} · {1} blocks", xyz(view.min()), view.schematic().blockCount()),
+                "minecraft:writable_book"));
     }
 
     /** The question's text: the goal, the state of the game, the plan and what happened. */

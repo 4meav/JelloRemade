@@ -35,6 +35,7 @@ import java.util.Map;
  *                     (CR-B5-AI-FARM)
  * @param goal         the steps and the night's log while a Goal runs, and its last state in {@link Phase#DONE}; else
  *                     null (CR-B5-AI-GOAL)
+ * @param building     how far a Build job is and what it places while one runs, else null (CR-B5-AI-BUILD)
  */
 public record AiStatus(
         Phase phase,
@@ -58,10 +59,21 @@ public record AiStatus(
         boolean againstRules,
         List<AiChoice> choices,
         @Nullable Farming farming,
-        @Nullable GoalRun goal
+        @Nullable GoalRun goal,
+        @Nullable Building building
 ) {
     public static final AiStatus IDLE = new AiStatus(Phase.IDLE, 0, null, "", StepKind.NONE, 0, 0, -1, -1, 0, 0, 0,
-            null, null, null, null, null, null, false, List.of(), null, null);
+            null, null, null, null, null, null, false, List.of(), null, null, null);
+
+    /** The form from before schematics: no building counts. */
+    public AiStatus(Phase phase, long jobId, @Nullable JobSpec job, String engine, StepKind stepKind, int step, int steps,
+                    double etaTicks, double distanceLeft, int toBreak, int toPlace, long startedAtMs, @Nullable String message,
+                    @Nullable Mining mining, @Nullable Supplies supplies, @Nullable SafetyStop safetyStop, @Nullable Stuck stuck,
+                    @Nullable JobRecord finished, boolean againstRules, List<AiChoice> choices, @Nullable Farming farming,
+                    @Nullable GoalRun goal) {
+        this(phase, jobId, job, engine, stepKind, step, steps, etaTicks, distanceLeft, toBreak, toPlace, startedAtMs, message,
+                mining, supplies, safetyStop, stuck, finished, againstRules, choices, farming, goal, null);
+    }
 
     /** The form from before goals: no goal steps. */
     public AiStatus(Phase phase, long jobId, @Nullable JobSpec job, String engine, StepKind stepKind, int step, int steps,
@@ -103,6 +115,40 @@ public record AiStatus(
         NONE, SEGMENT, BRANCH, LAYER, TRIP,
         /** A goal's own steps (CR-B5-AI-GOAL). */
         GOAL
+    }
+
+    /**
+     * A schematic while it is built (board P7).
+     *
+     * @param stage   what it does now
+     * @param item    item id of what it places (or places next), null before the first
+     * @param inBag   how many of {@code item} the bag holds, -1 in creative
+     * @param toPlace how many of {@code item} are still to place
+     * @param layer   the layer it is on, from 1 at the bottom
+     * @param layers  how many there are
+     * @param placed  blocks that are right already
+     * @param total   blocks in all
+     * @param next    the block it places next, or null
+     * @param missing what is in neither the bag nor a chest it knows, the most wanted first; empty unless it asks for it
+     */
+    public record Building(Stage stage, @Nullable String item, int inBag, int toPlace, int layer, int layers, long placed,
+                           long total, net.minecraft.core.@Nullable BlockPos next, List<Missing> missing) {
+        public enum Stage {
+            /** Taking away what is in the way. */
+            CLEARING,
+            PLACING,
+            /** Getting blocks from a chest. */
+            FETCHING,
+            /** Taking away what it climbed on. */
+            TIDYING
+        }
+
+        public record Missing(String item, int count) {
+        }
+
+        public Building {
+            missing = List.copyOf(missing);
+        }
     }
 
     /**

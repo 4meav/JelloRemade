@@ -300,6 +300,11 @@ public final class JelloAiEngine implements JelloAi {
                 case SAFETY_STOP -> {
                     this.keepAway(player);
                     this.autoSafety(player);
+                    if (this.phase == AiStatus.Phase.SAFETY_STOP && this.safetyStop != null && this.ticks % 10 == 0
+                            && this.safetyStop.reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS && this.job != null
+                            && this.job.materialsBack()) {
+                        this.choose(AiChoice.RESUME);
+                    }
                 }
                 case PAUSED -> {
                     if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
@@ -1599,7 +1604,7 @@ public final class JelloAiEngine implements JelloAi {
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
                     eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
-                    this.stuck, null, this.againstRules, this.choices, job.farming(), job.goalRun());
+                    this.stuck, null, this.againstRules, this.choices, job.farming(), job.goalRun(), job.building());
         }
         AiStatus previous = this.status;
         if (!previous.equals(next)) {
@@ -1795,19 +1800,23 @@ public final class JelloAiEngine implements JelloAi {
             }
             boolean exact = r.rough().isEmpty() && !(spec instanceof JobSpec.Area);
             if (spec instanceof JobSpec.Area a) {
-                long blocks = a.volume();
-                return new Estimate(blocks, blocks * (Costs.BREAK + Costs.WALK), blocks, lava, 0, false);
+                return areaEstimate(a);
             }
             return new Estimate(r.toBreak().size(), r.etaTicks(), r.toBreak().size(), lava, r.toPlace().size(), exact);
         }
         if (spec instanceof JobSpec.Area a) {
-            long blocks = a.volume();
-            return new Estimate(blocks, blocks * (Costs.BREAK + Costs.WALK), blocks, 0, 0, false);
+            return areaEstimate(a);
         }
         if (spec instanceof JobSpec.Mine m && m.quantity() > 0) {
             return new Estimate(m.quantity(), -1, m.quantity(), 0, 0, false);
         }
         return Estimate.UNKNOWN;
+    }
+
+    /** Counts blocks, not the air in the box. */
+    private static Estimate areaEstimate(JobSpec.Area area) {
+        AreaLook look = AreaLook.of(area, true);
+        return new Estimate(look.blocks(), look.etaTicks(), look.blocks(), look.lava(), 0, false);
     }
 
     /** Rough per-block numbers for estimates without a plan. */

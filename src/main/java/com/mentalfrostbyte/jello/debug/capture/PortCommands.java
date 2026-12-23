@@ -180,7 +180,11 @@ final class PortCommands {
             case "gamehold" -> {
                 String[] p = arg.split("\\s+");
                 net.minecraft.client.Options options = Minecraft.getInstance().options;
-                (p[0].equals("attack") ? options.keyAttack : options.keyPlayerList).setDown(p[1].equals("on"));
+                net.minecraft.client.KeyMapping key = p[0].equals("attack") ? options.keyAttack : p[0].equals("use") ? options.keyUse : options.keyPlayerList;
+                key.setDown(p[1].equals("on"));
+                if (key.isDown()) {
+                    net.minecraft.client.KeyMapping.click(key.getDefaultKey()); // a press counts as a click too
+                }
             }
             case "cosmetics" -> com.mentalfrostbyte.jello.cosmetics.CosmeticsCapture.run(arg);
             case "pill" -> {

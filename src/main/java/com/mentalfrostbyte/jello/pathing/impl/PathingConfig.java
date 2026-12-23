@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.pathing.BuildEngine;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
 import org.jspecify.annotations.Nullable;
 
@@ -82,6 +83,20 @@ public final class PathingConfig {
     /** Play a sound on arrival. */
     public boolean arrivalSound() {
         return this.bool("arrivalSound", true);
+    }
+
+    /** The engine for schematics (the Schematics screen's "Build with"). */
+    public BuildEngine buildEngine() {
+        try {
+            return this.json.has("buildEngine") ? BuildEngine.valueOf(this.json.get("buildEngine").getAsString()) : BuildEngine.AUTO;
+        } catch (RuntimeException e) {
+            return BuildEngine.AUTO;
+        }
+    }
+
+    public void setBuildEngine(BuildEngine engine) {
+        this.json.addProperty("buildEngine", engine.name());
+        this.save();
     }
 
     private boolean bool(String key, boolean fallback) {

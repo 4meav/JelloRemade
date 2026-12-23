@@ -197,7 +197,7 @@ public final class Ui6Backdrop {
         }
     }
 
-    private static void pass(RenderPipeline pipeline, GpuTextureView source, GpuTextureView destination) {
+    static void pass(RenderPipeline pipeline, GpuTextureView source, GpuTextureView destination) {
         GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "Jello UI 6 backdrop", RenderPassLayouts.COLOR_ONLY, destination, Optional.empty())) {

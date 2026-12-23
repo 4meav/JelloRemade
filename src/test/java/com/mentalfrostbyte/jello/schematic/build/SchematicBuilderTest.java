@@ -179,7 +179,7 @@ class SchematicBuilderTest {
                     (proxy, method, args) -> switch (method.getName()) {
                         case "isAvailable" -> this.available;
                         case "unavailableReason" -> this.available ? null : "No Baritone";
-                        case "backendName" -> this.available ? "Baritone 1.20.0" : "Guide";
+                        case "buildEngineName" -> this.available ? "Baritone 1.20.0" : "Guide";
                         case "buildSchematic" -> {
                             this.calls.add("buildSchematic " + args[0] + " clearAir=" + args[2]);
                             this.spec = (BuildSpec) args[1];

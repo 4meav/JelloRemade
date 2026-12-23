@@ -61,6 +61,7 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "pick" -> pick(mc, a);
             case "schem" -> schem(mc, a, arg);
             case "mob" -> mob(mc, a.length > 1 ? a[1] : "fight", a.length > 2);
             case "farmchest" -> { // the farm's chest gets its name, as the boards have it, or the one given
@@ -104,6 +105,29 @@ public final class AiDevHarness {
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
             case "engine" -> AiEngineDev.run(mc, arg.trim().substring(6)); // b5-ai-engine: the real engine
             default -> throw new UnsupportedOperationException("ai " + a[0]);
+        }
+    }
+
+    /** {@code ai pick 1|2|both|show|fill [x y z x y z]}: the Area screen open now, its corners set, then its Select, Pick both or Show. */
+    private static void pick(Minecraft mc, String[] a) {
+        if (!(mc.gui.screen() instanceof AiAreaScreen screen)) {
+            throw new IllegalStateException("no Area screen");
+        }
+
+        int[] v = new int[6];
+        for (int i = 0; i < 6 && a.length > 7; i++) {
+            v[i] = Integer.parseInt(a[i + 2]);
+        }
+
+        BlockPos c1 = a.length > 7 ? new BlockPos(v[0], v[1], v[2]) : null;
+        BlockPos c2 = a.length > 7 ? new BlockPos(v[3], v[4], v[5]) : null;
+        screen.corners(c1, c2);
+        switch (a[1]) {
+            case "1", "2" -> com.mentalfrostbyte.jello.ai.render.AiAreaPick.select(screen, Integer.parseInt(a[1]), c1, c2);
+            case "both" -> com.mentalfrostbyte.jello.ai.render.AiAreaPick.both(screen);
+            case "show" -> com.mentalfrostbyte.jello.ai.render.AiAreaPick.show(screen, c1, c2);
+            default -> {
+            }
         }
     }
 

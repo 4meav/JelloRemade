@@ -149,8 +149,9 @@ public final class TellPrompt {
                         + "asking, then logs off or goes home if the player asks.",
                 props(
                         "task", string("The goal in the player's own words, in one sentence, with every detail they gave."),
-                        "item", string("When the goal is an amount of one item: its Minecraft id or name, such as "
-                                + "minecraft:ancient_debris or diamond. Leave out otherwise."),
+                        "item", string("When the whole goal is an amount of one item: its Minecraft id or name, such as "
+                                + "minecraft:ancient_debris or diamond. Leave out when there is anything else to do "
+                                + "too, such as building."),
                         "count", integer("How many of item the player wants."),
                         "chest", string("Name of the saved place whose chest gets them at the end, exactly as the game "
                                 + "block lists it. Leave out to keep them in the inventory."),

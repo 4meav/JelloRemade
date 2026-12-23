@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.jobs.AiGrammar;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import org.jspecify.annotations.Nullable;
@@ -51,10 +52,16 @@ public final class AiHudWords {
      * @param farmBlock   draw the farm's counts block (boards f03 and f04) instead of {@code facts}
      * @param footnote    a small last line ("Jello Legit · this server bans bots"), or null
      * @param keys        draw the Pause / Stop / Hub keys
+     * @param bag         a build's panel under the card (board P7): what it places, how many are left of it; or null
      * @param route       a walking job (or one just arrived): {@link AiRouteCard} draws it in the chosen Path look
      */
     public record Card(Tone tone, String status, String title, String sub, float fraction, String facts, boolean miningBlock,
-                       boolean farmBlock, @Nullable String footnote, boolean keys, boolean route) {
+                       boolean farmBlock, @Nullable String footnote, boolean keys, boolean route,
+                       AiStatus.@Nullable Building bag) {
+        public Card(Tone tone, String status, String title, String sub, float fraction, String facts, boolean miningBlock,
+                    boolean farmBlock, @Nullable String footnote, boolean keys, boolean route) {
+            this(tone, status, title, sub, fraction, facts, miningBlock, farmBlock, footnote, keys, route, null);
+        }
     }
 
     /** One button of a toast; {@code key} is the letter that picks it with no screen open, "" for none. */
@@ -107,7 +114,8 @@ public final class AiHudWords {
             case GUIDING -> t("ai.card.guide", "Guide");
             default -> {
                 String note = note(s, now);
-                yield note != null ? note : AiWords.phase(s);
+                yield note != null ? note : s.building() != null && s.phase() == AiStatus.Phase.RUNNING && s.startedAtMs() > 0
+                        ? AiWords.clock(now - s.startedAtMs()) : AiWords.phase(s);
             }
         };
         String title = switch (s.phase()) {
@@ -128,7 +136,8 @@ public final class AiHudWords {
         }
 
         return new Card(tone, status, title, sub(s, job, route), fraction(s, job, route), block || farmBlock ? "" : facts(s, job), block,
-                farmBlock, footnote, true, walks(job) && !block);
+                farmBlock, footnote, true, walks(job) && !block,
+                s.building() != null && s.building().item() != null && s.phase() != AiStatus.Phase.STUCK ? s.building() : null);
     }
 
     /**
@@ -353,14 +362,43 @@ public final class AiHudWords {
             return join(AiWords.pattern(m.pattern()), keeps(s.mining()));
         }
 
-        if (job instanceof JobSpec.Area) {
-            return AiWords.jobDetail(job);
+        if (job instanceof JobSpec.Area a) {
+            // The box only: how many blocks are really in it is what the count under it says.
+            return t("ai.card.area_size", "{0} × {1} × {2}", a.sizeX(), a.sizeY(), a.sizeZ());
+        }
+
+        if (s.building() != null) {
+            return buildSub(s.building());
         }
 
         String step = AiWords.step(s.stepKind(), s.step(), s.steps());
         String note = route.note() == null ? "" : AiWords.lowerFirst(firstClause(route.note()));
         String line = join(step, note);
         return line.isEmpty() ? AiWords.jobDetail(job) : line;
+    }
+
+    /** "Layer 3 of 4 · Oak Planks", or what it does besides placing. */
+    private static String buildSub(AiStatus.Building b) {
+        return switch (b.stage()) {
+            case CLEARING -> t("ai.card.build_clearing", "Taking away what is in the way");
+            case FETCHING -> t("ai.build.fetching", "Getting blocks from a chest");
+            case TIDYING -> t("ai.card.build_tidying", "Taking away what it climbed on");
+            case PLACING -> join(AiWords.step(AiStatus.StepKind.LAYER, b.layer(), b.layers()), b.item() == null ? "" : itemName(b.item()));
+        };
+    }
+
+    static String itemName(String id) {
+        try {
+            return AiKit.itemName(id);
+        } catch (RuntimeException e) {
+            return id.substring(id.indexOf(':') + 1).replace('_', ' '); // no item components yet (unit tests)
+        }
+    }
+
+    /** "18 in the bag · 46 to place". */
+    static String bagWords(AiStatus.Building b) {
+        return join(b.inBag() < 0 ? "" : t("ai.card.in_bag", "{0} in the bag", AiWords.num(b.inBag())),
+                t("ai.card.to_place", "{0} to place", AiWords.num(b.toPlace())));
     }
 
     /** "keeps iron, gold, redstone": the first three other items kept, or "". */
@@ -425,6 +463,11 @@ public final class AiHudWords {
             return m != null && m.wanted() > 0 ? clamp(m.gained() / (float) m.wanted()) : -1.0F;
         }
 
+        AiStatus.Building b = s.building();
+        if (b != null) {
+            return b.total() > 0 ? clamp(b.placed() / (float) b.total()) : 0.0F;
+        }
+
         if (route.distance() > 0 && s.distanceLeft() >= 0) {
             return clamp(1.0F - (float) (s.distanceLeft() / route.distance()));
         }
@@ -466,6 +509,13 @@ public final class AiHudWords {
             }
         }
 
+        AiStatus.Building b = s.building();
+        if (b != null) {
+            return join(t("ai.card.blocks_of", "{0} of {1} blocks", AiWords.num((int) b.placed()), AiWords.num((int) b.total())),
+                    s.phase() == AiStatus.Phase.RUNNING && s.etaTicks() > 0
+                            ? t("ai.card.eta_left", "{0} left", AiWords.roughly(s.etaTicks())) : "");
+        }
+
         List<String> parts = new ArrayList<>();
         if (s.distanceLeft() >= 0) {
             parts.add(AiWords.distance(s.distanceLeft()));
@@ -493,6 +543,22 @@ public final class AiHudWords {
         AiStatus.SafetyStop stop = s.safetyStop();
         if (stop == null) {
             return "";
+        }
+
+        if (outOf(s) != null && s.job() != null) {
+            List<AiStatus.Building.Missing> lacks = s.building().missing();
+            List<String> others = new ArrayList<>();
+            for (AiStatus.Building.Missing m : lacks.subList(1, Math.min(3, lacks.size()))) {
+                others.add(AiWords.num(m.count()) + " " + itemName(m.item()));
+            }
+
+            if (lacks.size() > 3) {
+                others.add("…");
+            }
+
+            String first = t("ai.toast.more_for", "{0} more for {1}.", AiWords.num(lacks.getFirst().count()), s.job().label());
+            return first + (others.isEmpty() ? "" : " " + t("ai.toast.also_missing", "Also missing: {0}.", String.join(", ", others)))
+                    + " " + t("ai.toast.no_chest", "Nothing in the chests Jello AI knows. Put some in your bag and it goes on.");
         }
 
         if (stop.reason() == AiStatus.SafetyStop.Reason.NO_SEEDS && s.farming() != null && s.job() instanceof JobSpec.Farm farm) {
@@ -550,10 +616,32 @@ public final class AiHudWords {
      * The buttons of an asking toast (boards 22, 23, f05): the suggested answer on R, Go home on H, Guide me on G, Stop on
      * X, Next job on J, and a farm's Take from chest on C, Leave bare on L and Skip them on K. At most three.
      */
+    /** The block a build ran out of first, when that is why it stopped; else null. */
+    static AiStatus.Building.@Nullable Missing outOf(AiStatus s) {
+        AiStatus.SafetyStop stop = s.safetyStop();
+        return stop != null && stop.reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS && s.building() != null
+                && !s.building().missing().isEmpty() ? s.building().missing().getFirst() : null;
+    }
+
+    /** Waiting for blocks: Pause's key goes on, and Stop's stops, as on the card. */
+    public static boolean wantsBlocks(AiStatus s) {
+        return s.phase() == AiStatus.Phase.SAFETY_STOP && s.safetyStop() != null
+                && s.safetyStop().reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS && s.choices().contains(AiChoice.RESUME);
+    }
+
     public static List<Action> actions(AiStatus s) {
         List<Action> out = new ArrayList<>();
         List<AiChoice> choices = s.choices();
         if (choices.isEmpty()) {
+            return out;
+        }
+
+        if (wantsBlocks(s)) {
+            for (AiChoice c : choices) {
+                String key = c == AiChoice.RESUME ? AiKeysText.pause() : c == AiChoice.STOP ? AiKeysText.stop() : "";
+                out.add(new Action(key, choiceLabel(c, s), c));
+            }
+
             return out;
         }
 
@@ -596,7 +684,7 @@ public final class AiHudWords {
     /** A toast button's words: shorter than the Hub's rows. */
     static String choiceLabel(AiChoice choice, AiStatus s) {
         return switch (choice) {
-            case RESUME -> t("ai.toast.resume", "Carry on");
+            case RESUME -> wantsBlocks(s) ? t("ai.toast.go_on", "Go on") : t("ai.toast.resume", "Carry on");
             case SEAL_AND_GO -> s.safetyStop() != null && s.safetyStop().reason() == AiStatus.SafetyStop.Reason.WATER
                     ? t("ai.toast.block_go", "Block it and go on") : t("ai.toast.seal_go", "Seal and go on");
             case DIG_AROUND -> t("ai.toast.around", "Go around");

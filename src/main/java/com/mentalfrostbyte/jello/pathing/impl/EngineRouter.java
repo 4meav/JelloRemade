@@ -144,6 +144,35 @@ final class EngineRouter {
                 return Pick.of(b);
             }
         }
+        return this.pickJello(work, legit);
+    }
+
+    /** For a schematic: the engine picked for those; Baritone only while it is there. */
+    Pick pickBuild(boolean legit) {
+        if (this.buildsWithBaritone(legit)) {
+            PathingBackend b = this.baritone();
+            if (b != null) {
+                return Pick.of(b);
+            }
+        }
+        return this.pickJello(Work.DIG, legit);
+    }
+
+    private boolean buildsWithBaritone(boolean legit) {
+        return switch (this.config.buildEngine()) {
+            case AUTO -> this.baritoneChosen(legit);
+            case JELLO -> false;
+            case BARITONE -> this.baritoneUsable(legit);
+        };
+    }
+
+    /** The engine a schematic would be built with now, by name. */
+    String nameForBuild(boolean legit) {
+        return this.buildsWithBaritone(legit) || !JelloAi.get().available() && this.baritoneUsable(legit)
+                ? "Baritone " + this.probe.version() : this.jello().name();
+    }
+
+    private Pick pickJello(Work work, boolean legit) {
         JelloAi ai = JelloAi.get();
         String notice = null;
         if (!legit && ai.settings().engine() == AiSettings.Engine.BARITONE && !this.warnedMissing) {

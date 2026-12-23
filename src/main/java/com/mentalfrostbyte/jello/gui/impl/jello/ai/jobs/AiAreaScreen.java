@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
-import com.mentalfrostbyte.jello.ai.api.Estimate;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
-import com.mentalfrostbyte.jello.ai.api.LookTarget;
+import com.mentalfrostbyte.jello.ai.jobs.AreaLook;
+import com.mentalfrostbyte.jello.ai.render.AiAreaPick;
 import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
@@ -13,12 +13,14 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.Chip;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6WorldShot;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,10 +36,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Area (board 10): two corners, how to dig the box, and a turnable preview of the box with the layer Jello mines next
- * and the ores the world shows in it.
+ * Area (boards 10 and P4): two corners, typed, picked in the world ({@link AiAreaPick}) or on the Atlas, how to dig the
+ * box, and a picture of it: the world from where the player stands, or a turnable drawing when the box isn't in view.
  */
-public final class AiAreaScreen extends AiScreen {
+public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     private static final float X = 160.0F;
     private static final float Y = 196.0F;
     private static final float W = 1600.0F;
@@ -47,17 +49,14 @@ public final class AiAreaScreen extends AiScreen {
     private static final long LAYER_MS = 900L;
 
     private final boolean queue;
-    private BlockPos corner1;
-    private BlockPos corner2;
+    private @Nullable BlockPos corner1;
+    private @Nullable BlockPos corner2;
     private final Ui6TextModel[][] fields = new Ui6TextModel[2][3];
     private JobSpec.AreaOrder order = JobSpec.AreaOrder.LAYERS;
     private JobSpec.Keep keep = JobSpec.Keep.ORES;
     private boolean staircase;
     private boolean seal = true;
     private float yaw = (float) Math.toRadians(45.0);
-    private JobSpec.@Nullable Area estimated;
-    private Estimate estimate = Estimate.UNKNOWN;
-    private boolean previewing;
     private final long opened = System.currentTimeMillis();
     private @Nullable List<Ore> ores;
     private @Nullable BlockPos oresFor;
@@ -68,10 +67,6 @@ public final class AiAreaScreen extends AiScreen {
     public AiAreaScreen(@Nullable Screen parent, boolean queue) {
         super("Area", parent);
         this.queue = queue;
-        LookTarget look = JelloAi.get().lookTarget(256);
-        BlockPos base = look != null ? look.block() : W2Services.inWorld() ? W2Services.playerPos().below() : BlockPos.ZERO;
-        this.corner1 = base;
-        this.corner2 = base.offset(12, -11, 12);
         for (int c = 0; c < 2; c++) {
             for (int a = 0; a < 3; a++) {
                 this.fields[c][a] = new Ui6TextModel().maxLength(9).accepts(s -> s.matches("[-−]?\\d*"));
@@ -92,7 +87,7 @@ public final class AiAreaScreen extends AiScreen {
     }
 
     /** Sets both corners (the Atlas's area pick, commands). */
-    public void corners(BlockPos a, BlockPos b) {
+    public void corners(@Nullable BlockPos a, @Nullable BlockPos b) {
         this.corner1 = a;
         this.corner2 = b;
         this.syncFields();
@@ -101,44 +96,40 @@ public final class AiAreaScreen extends AiScreen {
     private void syncFields() {
         BlockPos[] cs = {this.corner1, this.corner2};
         for (int c = 0; c < 2; c++) {
-            this.fields[c][0].setText(Integer.toString(cs[c].getX()));
-            this.fields[c][1].setText(Integer.toString(cs[c].getY()));
-            this.fields[c][2].setText(Integer.toString(cs[c].getZ()));
+            BlockPos at = cs[c];
+            this.fields[c][0].setText(at == null ? "" : Integer.toString(at.getX()));
+            this.fields[c][1].setText(at == null ? "" : Integer.toString(at.getY()));
+            this.fields[c][2].setText(at == null ? "" : Integer.toString(at.getZ()));
         }
     }
 
+    /** A corner counts once its three fields read as numbers. */
     private void readFields() {
-        BlockPos[] cs = {this.corner1, this.corner2};
-        for (int c = 0; c < 2; c++) {
-            int[] v = {cs[c].getX(), cs[c].getY(), cs[c].getZ()};
-            for (int a = 0; a < 3; a++) {
-                String t = this.fields[c][a].text().replace('−', '-');
-                try {
-                    v[a] = Integer.parseInt(t);
-                } catch (NumberFormatException ignored) {
-                    // keep the old value while the field is empty or "-"
-                }
-            }
-
-            cs[c] = new BlockPos(v[0], Math.max(-64, Math.min(319, v[1])), v[2]);
-        }
-
-        this.corner1 = cs[0];
-        this.corner2 = cs[1];
+        this.corner1 = this.readCorner(0);
+        this.corner2 = this.readCorner(1);
     }
 
-    private JobSpec.Area spec() {
-        JobSpec.Area draft = new JobSpec.Area(this.corner1, this.corner2, this.order, this.keep, this.staircase, this.seal,
-                JelloAi.get().settings().mineRules(), "");
-        // the size alone: job titles say "Clear {label}"
-        String label = AiWords.t("ai.area.label", "{0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
-        return new JobSpec.Area(this.corner1, this.corner2, this.order, this.keep, this.staircase, this.seal,
-                JelloAi.get().settings().mineRules(), label);
+    private @Nullable BlockPos readCorner(int c) {
+        int[] v = new int[3];
+        for (int a = 0; a < 3; a++) {
+            try {
+                v[a] = Integer.parseInt(this.fields[c][a].text().replace('−', '-'));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+
+        return new BlockPos(v[0], Math.max(-2048, Math.min(2048, v[1])), v[2]);
+    }
+
+    /** The job as set up, or null until both corners are there. */
+    private JobSpec.@Nullable Area spec() {
+        return this.corner1 == null || this.corner2 == null ? null : this.area(this.corner1, this.corner2);
     }
 
     private void start(boolean queueIt) {
-        if (AiActions.run(this.spec(), queueIt)) {
-            this.previewing = false;
+        JobSpec.Area spec = this.spec();
+        if (spec != null && AiActions.run(spec, queueIt)) {
             if (queueIt) {
                 this.onClose();
             } else {
@@ -147,13 +138,26 @@ public final class AiAreaScreen extends AiScreen {
         }
     }
 
-    @Override
-    public void removed() {
-        if (!this.previewing && JelloAi.get().previewSpec() instanceof JobSpec.Area) {
-            JelloAi.get().cancelPreview();
-        }
+    // ---- the corner picks in the world (boards P1 to P3)
 
-        super.removed();
+    @Override
+    public JobSpec.Area area(BlockPos corner1, BlockPos corner2) {
+        JobSpec.Area draft = new JobSpec.Area(corner1, corner2, this.order, this.keep, this.staircase, this.seal,
+                JelloAi.get().settings().mineRules(), "");
+        // the size alone: job titles say "Clear {label}"
+        String label = AiWords.t("ai.area.label", "{0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
+        return new JobSpec.Area(corner1, corner2, this.order, this.keep, this.staircase, this.seal,
+                JelloAi.get().settings().mineRules(), label);
+    }
+
+    @Override
+    public void picked(@Nullable BlockPos corner1, @Nullable BlockPos corner2) {
+        this.corners(corner1, corner2);
+    }
+
+    @Override
+    public Screen screen() {
+        return this;
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
@@ -166,104 +170,143 @@ public final class AiAreaScreen extends AiScreen {
         AiKit.engineFrame(ui, AiWords.t("ai.area.title", "Area"), x, y, W, H);
         this.readFields();
         JobSpec.Area spec = this.spec();
-        if (!spec.equals(this.estimated)) {
-            this.estimated = spec;
-            this.estimate = ai.estimate(spec);
-        }
-
-        this.box(ui, ai, spec, x, y);
+        AreaLook look = spec == null ? null : AiAreaPick.count(spec);
+        this.box(ui, ai, spec, look, x, y);
         AiKit.divV(ui, x + 620.0F, y + 24.0F, H - 48.0F);
-        this.preview(ui, spec, x + 650.0F, y + 26.0F, 920.0F, 560.0F);
-        this.facts(ui, x + 650.0F, y + 606.0F);
+        this.picture(ui, spec, x + 650.0F, y + 26.0F, 920.0F, 560.0F);
+        this.facts(ui, look, x + 650.0F, y + 606.0F);
 
         float by = y + H - 72.0F;
         float right = x + W - 30.0F;
+        boolean ready = look != null && look.blocks() > 0;
         String main = this.queue ? AiWords.t("ai.goto.add_queue", "Add to queue") : AiWords.t("ai.area.start", "Start");
         AiIcon mainIcon = this.queue ? AiIcon.PLUS : AiIcon.PLAY;
-        String second = this.queue ? AiWords.t("ai.mine.start_now", "Start now") : AiWords.t("ai.goto.add_queue", "Add to queue");
+        String second = this.queue ? AiWords.t("ai.area.start", "Start") : AiWords.t("ai.goto.add_queue", "Add to queue");
         AiIcon secondIcon = this.queue ? AiIcon.PLAY : AiIcon.PLUS;
-        String look = AiWords.t("ai.goto.preview", "Preview in world");
+        String show = AiWords.t("ai.area.show", "Show in the world");
         float mw = AiKit.buttonWidth(ui, Btn.PRI, main, mainIcon, false);
         float sw = AiKit.buttonWidth(ui, Btn.SEC, second, secondIcon, false);
-        float lw = AiKit.buttonWidth(ui, Btn.SEC, look, AiIcon.EYE, false);
-        if (AiKit.button(ui, "main", right - mw, by, Btn.PRI, main, mainIcon, false, true)) {
+        float lw = AiKit.buttonWidth(ui, Btn.SEC, show, AiIcon.EYE, false);
+        if (AiKit.button(ui, "main", right - mw, by, Btn.PRI, main, mainIcon, false, ready)) {
             this.start(this.queue);
         }
 
-        if (AiKit.button(ui, "second", right - mw - 10.0F - sw, by, Btn.SEC, second, secondIcon, false, true)) {
+        if (AiKit.button(ui, "second", right - mw - 10.0F - sw, by, Btn.SEC, second, secondIcon, false, ready)) {
             this.start(!this.queue);
         }
 
-        if (AiKit.button(ui, "preview", right - mw - sw - lw - 20.0F, by, Btn.SEC, look, AiIcon.EYE, false, true)) {
-            ai.preview(spec);
-            this.previewing = true;
-            this.minecraft.gui.setScreen(null);
+        if (AiKit.button(ui, "preview", right - mw - sw - lw - 20.0F, by, Btn.SEC, show, AiIcon.EYE, false, spec != null)
+                && this.corner1 != null && this.corner2 != null) {
+            AiAreaPick.show(this, this.corner1, this.corner2);
         }
     }
 
-    private void box(Ui6Context ui, JelloAi ai, JobSpec.Area spec, float x, float y) {
+    private void box(Ui6Context ui, JelloAi ai, JobSpec.@Nullable Area spec, @Nullable AreaLook look, float x, float y) {
         AiKit.sect(ui, AiWords.t("ai.area.box", "Box"), x + 30.0F, y + 28.0F);
         Ui6Canvas c = ui.canvas();
         String[] labels = {AiWords.t("ai.area.corner1", "Corner 1"), AiWords.t("ai.area.corner2", "Corner 2")};
+        String select = AiWords.t("ai.pick.select", "Select");
         for (int i = 0; i < 2; i++) {
-            float ry = y + 58.0F + i * 92.0F;
-            c.circle(x + 37.0F, ry + 26.0F, 7.0F, i == 0 ? C1_COLOR : C2_COLOR);
-            ui.textMiddle(AiLook.ui(), labels[i], x + 54.0F, ry + 26.0F, 16.0F, AiLook.ink());
+            float ry = y + 62.0F + i * 52.0F;
+            c.circle(x + 37.0F, ry + 18.0F, 7.0F, i == 0 ? C1_COLOR : C2_COLOR);
+            AiKit.textFit(ui, AiLook.ui(), labels[i], x + 54.0F, ry + 8.0F, 16.0F, AiLook.ink(), 84.0F);
             for (int a = 0; a < 3; a++) {
-                float fx = x + 144.0F + a * 88.0F;
-                numberField(ui, AiKit.part("corner", i * 3 + a), this.fields[i][a], fx, ry + 8.0F);
+                numberField(ui, AiKit.part("corner", i * 3 + a), this.fields[i][a], x + 144.0F + a * 88.0F, ry);
             }
 
-            String src = i == 0 ? AiWords.t("ai.area.from_look", "From what I look at") : AiWords.t("ai.area.from_atlas", "From the Atlas");
-            if (AiKit.button(ui, AiKit.part("source", i), x + 56.0F, ry + 50.0F, Btn.GHOST, src, i == 0 ? AiIcon.EYE : AiIcon.MAP,
-                    true, true, 0.0F)) {
-                if (i == 0) {
-                    LookTarget look = ai.lookTarget(256);
-                    if (look != null) {
-                        this.corner1 = look.block();
-                        this.syncFields();
-                    }
-                } else {
-                    AtlasEntry.open();
-                }
+            float sh = AiKit.buttonHeight(true);
+            if (AiKit.button(ui, AiKit.part("select", i), x + 416.0F, ry + (36.0F - sh) / 2.0F, Btn.SEC, select, AiIcon.CROSSHAIR,
+                    true, this.minecraft.player != null)) {
+                AiAreaPick.select(this, i + 1, this.corner1, this.corner2);
             }
         }
 
-        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.area.size", "Size"), x + 30.0F, y + 250.0F, 13.0F, AiLook.muted());
-        String size = spec.sizeX() + " × " + spec.sizeY() + " × " + spec.sizeZ();
-        float sw = AiKit.text(ui, AiLook.medium(), size, x + 30.0F, y + 266.0F, 24.0F, AiLook.ink());
-        ui.textMiddle(AiLook.light(), " · " + AiWords.t("ai.area.blocks", "{0} blocks", AiWords.num(spec.volume())),
-                x + 30.0F + sw + 4.0F, y + 266.0F + 24.0F * 0.6F + 1.0F, 16.0F, AiLook.muted());
+        String both = AiWords.t("ai.area.pick_both", "Pick both in the world");
+        if (AiKit.button(ui, "both", x + 30.0F, y + 170.0F, Btn.PRI, both, AiIcon.EYE, true, this.minecraft.player != null)) {
+            AiAreaPick.both(this);
+        }
+
+        if (AiKit.button(ui, "atlas", x + 40.0F + AiKit.buttonWidth(ui, Btn.PRI, both, AiIcon.EYE, true), y + 170.0F, Btn.SEC,
+                AiWords.t("ai.area.pick_atlas", "Pick on the Atlas"), AiIcon.MAP, true, true)) {
+            AtlasEntry.open();
+        }
+
+        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.area.size", "Size"), x + 30.0F, y + 226.0F, 13.0F, AiLook.muted());
+        if (spec != null && look != null) {
+            float sw = AiKit.text(ui, AiLook.medium(), spec.label(), x + 30.0F, y + 243.0F, 24.0F, AiLook.ink());
+            ui.textMiddle(AiLook.light(), " · " + AiWords.blocksToClear(look.blocks()), x + 30.0F + sw + 4.0F,
+                    y + 243.0F + 24.0F * 0.6F + 1.0F, 16.0F, AiLook.muted());
+        } else {
+            AiKit.textFit(ui, AiLook.light(), AiWords.t("ai.area.no_corners", "Pick two corners first"), x + 30.0F, y + 247.0F, 18.0F,
+                    AiLook.muted(), 560.0F);
+        }
 
         float ox = x + 30.0F;
         float right = x + 590.0F;
-        this.option(ui, ox, y + 324.0F, AiWords.t("ai.area.order", "Order"), this.order == JobSpec.AreaOrder.LAYERS
+        this.option(ui, ox, y + 312.0F, AiWords.t("ai.area.order", "Order"), this.order == JobSpec.AreaOrder.LAYERS
                 ? AiWords.t("ai.area.order_layers", "Top layer first, so you never stand over a hole")
                 : AiWords.t("ai.area.order_columns", "One column at a time, top to bottom"));
         String[] orders = {AiWords.t("ai.area.layers", "Layers"), AiWords.t("ai.area.columns", "Columns")};
         float ow = AiKit.segWidth(ui, orders, 14.0F);
-        int o = AiKit.seg(ui, "order", right - ow, y + 324.0F + 4.0F, orders, this.order.ordinal());
+        int o = AiKit.seg(ui, "order", right - ow, y + 312.0F + 4.0F, orders, this.order.ordinal());
         this.order = JobSpec.AreaOrder.values()[o];
 
-        this.option(ui, ox, y + 380.0F, AiWords.t("ai.area.keep", "Keep"), AiWords.t("ai.area.keep_sub", "What goes into your inventory"));
+        this.option(ui, ox, y + 368.0F, AiWords.t("ai.area.keep", "Keep"), AiWords.t("ai.area.keep_sub", "What goes into your inventory"));
         String[] keeps = {AiWords.t("ai.area.ores", "Ores"), AiWords.t("ai.area.everything", "Everything"), AiWords.t("ai.area.nothing", "Nothing")};
         float kw = AiKit.segWidth(ui, keeps, 14.0F);
-        int k = AiKit.seg(ui, "keep", right - kw, y + 380.0F + 4.0F, keeps, this.keep.ordinal());
+        int k = AiKit.seg(ui, "keep", right - kw, y + 368.0F + 4.0F, keeps, this.keep.ordinal());
         this.keep = JobSpec.Keep.values()[k];
 
-        this.option(ui, ox, y + 436.0F, AiWords.t("ai.area.staircase", "Leave a staircase out"),
-                AiWords.t("ai.area.staircase_sub", "Cut on the side nearest to you"));
-        this.staircase = AiKit.toggle(ui, "staircase", right - 46.0F, y + 436.0F + 8.5F, this.staircase, true);
+        this.option(ui, ox, y + 424.0F, AiWords.t("ai.area.stairs", "Leave a staircase"),
+                AiWords.t("ai.area.stairs_sub", "A way out of a deep pit · off clears every block"));
+        this.staircase = AiKit.toggle(ui, "staircase", right - 46.0F, y + 424.0F + 8.5F, this.staircase, true);
         int cobble = this.count(Items.COBBLESTONE.getDefaultInstance()) + this.count(Items.COBBLED_DEEPSLATE.getDefaultInstance());
-        this.option(ui, ox, y + 492.0F, AiWords.t("ai.area.seal", "Seal lava and water"), cobble > 0
+        this.option(ui, ox, y + 480.0F, AiWords.t("ai.area.seal", "Seal lava and water"), cobble > 0
                 ? AiWords.t("ai.area.seal_sub", "With cobblestone · you have {0}", cobble)
                 : AiWords.t("ai.area.seal_none", "With cobblestone · you have none yet; the box gives plenty"));
-        this.seal = AiKit.toggle(ui, "seal", right - 46.0F, y + 492.0F + 8.5F, this.seal, true);
-        this.option(ui, ox, y + 548.0F, AiWords.t("ai.area.containers", "Never mine containers"),
+        this.seal = AiKit.toggle(ui, "seal", right - 46.0F, y + 480.0F + 8.5F, this.seal, true);
+        this.option(ui, ox, y + 536.0F, AiWords.t("ai.area.containers", "Never mine containers"),
                 AiWords.t("ai.area.containers_sub", "Chests, barrels, shulkers, beds, spawners and signs stay"));
         boolean locked = ai.settings().neverMineContainers();
-        AiIcon.LOCK.draw(c, right - 46.0F - 24.0F, y + 548.0F + 14.0F, 16.0F, AiLook.faint());
-        AiKit.toggleLocked(ui, "containers", right - 46.0F, y + 548.0F + 8.5F, locked);
+        AiIcon.LOCK.draw(c, right - 46.0F - 24.0F, y + 536.0F + 14.0F, 16.0F, AiLook.faint());
+        AiKit.toggleLocked(ui, "containers", right - 46.0F, y + 536.0F + 8.5F, locked);
+    }
+
+    /** The box in the world from where the player stands; drawn as a model when it isn't in view, a hint before there is one. */
+    private void picture(Ui6Context ui, JobSpec.@Nullable Area spec, float x, float y, float w, float h) {
+        Ui6Canvas c = ui.canvas();
+        if (spec == null) {
+            c.roundRect(x, y, w, h, AiLook.rTile(), AiLook.tile());
+            AiIcon.CROSSHAIR.drawCentered(c, x + w / 2.0F, y + h / 2.0F - 30.0F, 44.0F, AiLook.faint());
+            ui.textMiddle(AiLook.ui(), AiWords.t("ai.area.empty", "The box shows here once both corners are set"), x + w / 2.0F,
+                    y + h / 2.0F + 22.0F, 16.0F, AiLook.muted(), Ui6Canvas.Align.CENTER);
+            return;
+        }
+
+        float[] at = this.minecraft.level == null ? null : AiAreaPick.onScreen(spec);
+        if (at == null) {
+            this.preview(ui, spec, x, y, w, h);
+            return;
+        }
+
+        AiAreaPick.fromScreen(spec);
+        Ui6WorldShot.request();
+        GpuTextureView shot = Ui6WorldShot.view();
+        if (shot == null) {
+            c.roundRect(x, y, w, h, AiLook.rTile(), AiLook.tile());
+            return;
+        }
+
+        // the part of the screen round the box, in the tile's shape, never more than twice its size
+        float aspect = this.minecraft.getWindow().getWidth() / (float) this.minecraft.getWindow().getHeight();
+        float cw = Math.max(0.24F, Math.max((at[2] - at[0]) * 1.4F, (at[3] - at[1]) * 1.4F * (w / h) / aspect));
+        float ch = cw * aspect / (w / h);
+        float fit = Math.min(1.0F, 1.0F / Math.max(cw, ch));
+        cw *= fit;
+        ch *= fit;
+        float u = Math.max(0.0F, Math.min(1.0F - cw, (at[0] + at[2] - cw) / 2.0F));
+        float v = Math.max(0.0F, Math.min(1.0F - ch, (at[1] + at[3] - ch) / 2.0F));
+        c.texture(shot, Ui6Texture.sampler(), u, v, u + cw, v + ch, x, y, w, h, AiLook.rTile(), 0xFFFFFFFF);
     }
 
     /** A corner's X, Y or Z, 78 by 36. */
@@ -294,26 +337,20 @@ public final class AiAreaScreen extends AiScreen {
         AiKit.textFit(ui, AiLook.ui(), sub, x, y + 23.0F, 12.5F, AiLook.muted(), 360.0F);
     }
 
-    private void facts(Ui6Context ui, float x, float y) {
-        Estimate e = this.estimate;
-        String time = e.etaTicks() > 0 ? minutes(e.etaTicks()) : "—";
-        String wear = e.toolUses() > 0 ? "≈ " + AiWords.t("ai.area.uses", "{0} uses", AiWords.num(e.toolUses())) : "—";
-        String lava = e.lavaSeen() > 0 ? AiWords.t("ai.area.lava_n", "{0} blocks", e.lavaSeen()) : AiWords.t("ai.area.none", "none");
+    private void facts(Ui6Context ui, @Nullable AreaLook look, float x, float y) {
+        boolean some = look != null && look.blocks() > 0;
+        String time = some ? AiWords.roughly(look.etaTicks()) : "—";
+        String wear = some ? AiWords.t("ai.area.uses", "{0} uses", AiWords.num(look.blocks())) : "—";
+        String lava = look == null ? "—" : look.lava() > 0 ? AiWords.t("ai.area.lava_n", "{0} blocks", look.lava()) : AiWords.t("ai.area.none", "none");
         String[][] facts = {{AiWords.t("ai.area.time", "Time"), time}, {AiWords.t("ai.area.wear", "Pickaxe wear"), wear},
                 {AiWords.t("ai.area.you_have", "You have"), this.pickaxes()}, {AiWords.t("ai.area.lava", "Lava seen"), lava}};
         for (int i = 0; i < facts.length; i++) {
-            AiKit.text(ui, AiLook.ui(), facts[i][0], x + i * 170.0F, y, 13.0F, AiLook.muted());
-            AiKit.textFit(ui, AiLook.medium(), facts[i][1], x + i * 170.0F, y + 16.0F, 18.0F, AiLook.ink(), 162.0F);
+            AiKit.text(ui, AiLook.ui(), facts[i][0], x + i * 190.0F, y, 13.0F, AiLook.muted());
+            AiKit.textFit(ui, AiLook.medium(), facts[i][1], x + i * 190.0F, y + 16.0F, 18.0F, AiLook.ink(), 180.0F);
         }
     }
 
-    private static String minutes(double ticks) {
-        long min = Math.round(ticks / 20.0 / 60.0);
-        return min < 1 ? AiWords.t("ai.area.under_min", "under a minute") : min < 90
-                ? AiWords.t("ai.area.min", "about {0} min", min) : AiWords.t("ai.area.hours", "about {0} h {1} min", min / 60, min % 60);
-    }
-
-    /** "1 diamond, 1 iron": the pickaxes in the inventory by material. */
+    /** "1 diamond pickaxe", or "1 diamond, 1 iron": the pickaxes in the inventory by material. */
     private String pickaxes() {
         if (this.minecraft.player == null) {
             return "—";
@@ -336,6 +373,12 @@ public final class AiAreaScreen extends AiScreen {
 
         if (found.isEmpty()) {
             return AiWords.t("ai.area.no_pickaxe", "no pickaxe");
+        }
+
+        if (found.size() == 1) {
+            Map.Entry<String, Integer> only = found.entrySet().iterator().next();
+            return only.getValue() == 1 ? AiWords.t("ai.area.one_pickaxe", "1 {0} pickaxe", only.getKey())
+                    : AiWords.t("ai.area.n_pickaxes", "{0} {1} pickaxes", only.getValue(), only.getKey());
         }
 
         List<String> parts = new ArrayList<>();

@@ -6,13 +6,18 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.ActionButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.FilterChips;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloCardScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.PickList;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.Segments;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.module.impl.world.Printer;
+import com.mentalfrostbyte.jello.pathing.BuildEngine;
+import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.Placement;
@@ -20,13 +25,16 @@ import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.Schematic;
 import com.mentalfrostbyte.jello.schematic.SchematicFormat;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.KnownStock;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Mirror;
@@ -38,6 +46,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
@@ -53,6 +62,10 @@ public class SchematicsScreen extends JelloCardScreen {
     private static final List<Rotation> ROTATIONS = List.of(Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90);
     private static final List<Mirror> MIRRORS = List.of(Mirror.NONE, Mirror.LEFT_RIGHT, Mirror.FRONT_BACK);
     private static final int ROW = 22;
+    /** The engine choice's top edge above the buttons (board P6). */
+    private static final int ENGINE_UP = 98;
+    /** A shorter card leaves the engine choice out: the placement controls need the room. */
+    private static final int ENGINE_FROM = 480;
 
     private final SchematicManager manager = SchematicManager.get();
     private final TextField search;
@@ -71,6 +84,9 @@ public class SchematicsScreen extends JelloCardScreen {
     private final ActionButton print;
     private final ActionButton pause;
     private final ActionButton stop;
+    private final Segments engine;
+    private Map<Item, KnownStock.Held> stock = Map.of();
+    private int stockAge;
     private final int columnX;
     private final int columnW;
     private final int buttonsY;
@@ -80,7 +96,7 @@ public class SchematicsScreen extends JelloCardScreen {
         super("Schematics", JelloText.t("screens.schematics.title", "Schematics"), WIDTH, HEIGHT, SIDEBAR);
         this.manager.refresh();
         this.card.sidebarLabel = JelloText.t("screens.schematics.files", "Files");
-        this.card.subtitle = SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : JelloText.t("screens.schematics.noEngine", "Building is off here");
+        this.card.subtitle = engineName();
         int w = this.card.getWidthA();
         int h = this.card.getHeightA();
         this.columnX = SIDEBAR + 30;
@@ -175,12 +191,17 @@ public class SchematicsScreen extends JelloCardScreen {
         this.showGhosts.method13705(this.manager.ghostsEnabled(), false);
         this.showGhosts.onPress(element -> this.manager.setGhostsEnabled(this.showGhosts.method13703()));
 
+        this.controls.addToList(this.engine = new Segments(this.controls, "engine", 0, this.buttonsY - ENGINE_UP, 36,
+                List.of(JelloText.t("screens.schematics.engine.auto", "Auto"), "Jello AI", "Baritone"), PathingService.get().buildEngine().ordinal(),
+                index -> PathingService.get().canBuildWith(BuildEngine.values()[index]),
+                index -> PathingService.get().setBuildEngine(BuildEngine.values()[index])));
+
         // Actions, right-aligned on the bottom row.
         int gap = 12;
         int stopW = 90;
         int pauseW = 100;
         int printW = 110;
-        int buildW = Math.max(110, Math.min(240, this.columnW - stopW - pauseW - printW - 3 * gap));
+        int buildW = Math.max(110, Math.min(170, this.columnW - stopW - pauseW - printW - 3 * gap));
         int x = this.columnW - stopW;
         this.controls.addToList(this.stop = new ActionButton(this.controls, "stop", x, this.buttonsY, stopW, 44, ActionButton.RED, JelloText.t("screens.common.stop", "Stop")));
         x -= gap + pauseW;
@@ -212,6 +233,26 @@ public class SchematicsScreen extends JelloCardScreen {
         if (active != null) {
             this.files.select(active.file());
         }
+    }
+
+    private static String engineName() {
+        return SchematicBuilder.get().isAvailable() ? SchematicBuilder.get().backendName() : JelloText.t("screens.schematics.noEngine", "Building is off here");
+    }
+
+    /** What the picked engine does about missing blocks. */
+    private static String engineHelp() {
+        BuildEngine picked = PathingService.get().buildEngine();
+        boolean baritone = PathingService.get().buildEngineName().startsWith("Baritone");
+        if (picked == BuildEngine.AUTO) {
+            return baritone ? JelloText.t("screens.schematics.engine.autoBaritone", "Auto uses Baritone, the engine picked in Jello AI’s settings.")
+                    : JelloText.t("screens.schematics.engine.autoJello", "Auto uses Jello AI: it fetches from chests it knows and stops when something runs out.");
+        }
+        return baritone ? JelloText.t("screens.schematics.engine.baritone", "Baritone builds with what is in your bag.")
+                : JelloText.t("screens.schematics.engine.jello", "Jello AI fetches from chests it knows and stops when something runs out.");
+    }
+
+    private boolean showsEngine() {
+        return this.card.getHeightA() >= ENGINE_FROM;
     }
 
     private static TextField field(CustomGuiScreen parent, String name, int x, int y, int width, String placeholder) {
@@ -353,6 +394,13 @@ public class SchematicsScreen extends JelloCardScreen {
             this.mirror.select(MIRRORS.indexOf(placement.mirror()));
         }
 
+        this.card.subtitle = engineName();
+        this.engine.setSelfVisible(this.showsEngine());
+        if (--this.stockAge <= 0) {
+            this.stockAge = 60;
+            this.stock = mc.player == null ? Map.of() : KnownStock.near(mc.player);
+        }
+
         SchematicBuilder builder = SchematicBuilder.get();
         boolean loaded = this.manager.activeView() != null;
         this.build.setEnabled(loaded && builder.isAvailable() && !builder.isRunning());
@@ -465,6 +513,20 @@ public class SchematicsScreen extends JelloCardScreen {
             // Materials between the controls and the status line.
             int top = y + 270;
             int bottom = statusY - 10;
+            if (screen.showsEngine()) {
+                int engineY = y + screen.buttonsY - ENGINE_UP;
+                JelloDraw.note(x, engineY - 22, JelloText.t("screens.schematics.engine.label", "Build with"), partialTicks);
+                int helpX = Math.max(260, screen.engine.getWidthA() + 20);
+                String help = engineHelp();
+                GuiUx.draw(c -> {
+                    float lineY = engineY;
+                    for (String line : c.wrap(Ui6Context.light(), help, 13.5F, width - helpX, 2)) {
+                        c.text(Ui6Context.light(), line, x + helpX, lineY, 13.5F, RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.6F * partialTicks));
+                        lineY += 18.0F;
+                    }
+                });
+                bottom = engineY - 32;
+            }
             this.drawMaterials(x, top, width, bottom, partialTicks);
             super.draw(partialTicks);
         }
@@ -498,8 +560,9 @@ public class SchematicsScreen extends JelloCardScreen {
             JelloDraw.rule(x, top - 8, width, alpha);
             JelloDraw.note(x, top, materials.isEmpty() ? JelloText.t("screens.schematics.materials", "Materials") : JelloText.t("screens.schematics.materials.have", "Materials (have / still needed)"), alpha);
             int rows = (bottom - top - 20) / ROW;
-            int columns = width >= 420 ? 2 : 1;
-            int columnWidth = width / columns;
+            // One column while they fit, with what the known chests hold beside each; else two.
+            int columns = width >= 420 && materials.size() > rows ? 2 : 1;
+            int columnWidth = columns == 1 && width >= 420 ? 300 : width / columns;
             int capacity = rows * columns;
             int shown = materials.size() > capacity ? capacity - 1 : materials.size();
             for (int i = 0; i < shown; i++) {
@@ -523,6 +586,16 @@ public class SchematicsScreen extends JelloCardScreen {
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * alpha));
                 GuiUx.text(ResourceRegistry.JelloLightFont14, cx + columnWidth - 16 - countWidth, cy + 3, count,
                         RenderUtil2.applyAlpha(color, 0.95F * alpha));
+                KnownStock.Held held = entry.need() == 0L || infinite ? null : SchematicsScreen.this.stock.get(entry.item());
+                if (held != null && columns == 1 && width >= 420) {
+                    int muted = RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.6F * alpha);
+                    String where = held.chests() == 1
+                            ? JelloText.t("screens.schematics.held.one", "{0} in {1}, {2}", number(held.count()), held.name(), AiWords.distance(held.distance()))
+                            : JelloText.t("screens.schematics.held.more", "{0} in {1} chests, the nearest {2}, {3}", number(held.count()), held.chests(), held.name(), AiWords.distance(held.distance()));
+                    GuiUx.draw(c -> AiIcon.BOX.draw(c, cx + 300, cy + 2, 16.0F, muted));
+                    GuiUx.text(ResourceRegistry.JelloLightFont14, cx + 324, cy + 3,
+                            JelloDraw.fit(ResourceRegistry.JelloLightFont14, where, width - 324), muted);
+                }
             }
             if (shown < materials.size()) {
                 int i = shown;
