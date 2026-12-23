@@ -1257,6 +1257,7 @@
   "ai.mine.noBlocks": "Out of blocks to place",
   "ai.mine.noMoreKnown": "No more known {0} nearby",
   "ai.mine.noMoreSeen": "No more seen {0} nearby",
+  "ai.mine.noWayToAny": "No way to the {0} nearby",
   "ai.mine.none_seen": "none seen",
   "ai.mine.note": "Jello AI asks before mining through anything it can’t put back: chests, beds, spawners, signs.",
   "ai.mine.note_legit": "Jello Legit: Jello turns and mines like you would: smooth turns, blocks in reach and in view only.",

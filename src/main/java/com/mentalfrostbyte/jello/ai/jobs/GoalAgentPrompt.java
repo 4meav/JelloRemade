@@ -37,7 +37,8 @@ final class GoalAgentPrompt {
             dig and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
             does: levers, buttons, beds, trading, anvils, brewing.
             - To work a screen: open it with use_block or use_entity, read_screen, click_slot, then close_screen.
-            - Look before you guess: look_around, find_blocks and read_screen cost a turn but nothing else.
+            - Look before you guess: look_around, find_blocks and read_screen cost a turn but nothing else. Before \
+            gathering things to build or light something (a portal, a furnace, a chest), check it is not already near.
             - Jello handles safety itself: lava, falls, low health, creepers, eating when hungry, players coming close, \
             and death (it respawns and goes back for its things). Don't plan for those, just carry on.
             - Never attack players, and never send chat. Respect the server rules shown; a module the rules ban stays off.

@@ -82,6 +82,14 @@ final class DigJob extends Job {
     private int waited;
     private int sinceScan = RESCAN_TICKS;
     private int sinceBagCheck;
+    /** Known blocks given up on in a row (no way there) since the last block broken. */
+    private int unreachable;
+    static final int UNREACHABLE = 5;
+    /** Junk slots to throw once it faces {@link #throwAt}; when the last junk drop started. */
+    private int @Nullable [] toThrow;
+    private net.minecraft.world.phys.@Nullable Vec3 throwAt;
+    private AgentSteps.@Nullable Looker looker;
+    private long lastJunkDrop;
     private int broken;
     private int trips;
     private boolean sealNext;
@@ -210,6 +218,10 @@ final class DigJob extends Job {
                 if (full != null) {
                     return full;
                 }
+            } else if (this.step != Step.STASH && this.step != Step.DROPPING && this.step != Step.BACK
+                    && this.tooMuchJunk(inventory)) {
+                // Netherrack and cobblestone pile up long before the bag is full: they go a few stacks at a time.
+                this.dropJunk(inventory);
             }
         }
         return switch (this.step) {
@@ -586,6 +598,10 @@ final class DigJob extends Job {
                     this.dropOre();
                     this.trip = null;
                     this.step = Step.NEXT;
+                    if (++this.unreachable >= UNREACHABLE) {
+                        // Known blocks it can't get to, one after another: say so instead of trying the next for hours.
+                        yield Tick.failed(JelloText.t("ai.mine.noWayToAny", "No way to the {0} nearby", this.blockName()));
+                    }
                 }
                 yield Tick.RUNNING;
             }
@@ -614,6 +630,9 @@ final class DigJob extends Job {
             return;
         }
         this.broken += gone.length;
+        if (gone.length > 0) {
+            this.unreachable = 0;
+        }
         for (long p : gone) {
             this.targets.drop(p);
         }
@@ -654,6 +673,19 @@ final class DigJob extends Job {
         return Tick.ask(AiStatus.SafetyStop.Reason.INVENTORY_FULL);
     }
 
+    /** Stacks of junk past the one kept for bridging before they are thrown out without waiting for a full bag. */
+    static final int JUNK_STACKS = 2;
+
+    /** Junk to throw out now: the rule is to drop it, the job keeps the usual things, and stacks of it have piled up. */
+    private boolean tooMuchJunk(Inventory inventory) {
+        if (this.rules.whenFull() != MineRules.FullRule.DROP_JUNK || this.area != null && this.area.keep() != JobSpec.Keep.ORES) {
+            return false;
+        }
+        // A minute between these, so stacks walked over again on the way back can't keep it throwing.
+        return System.currentTimeMillis() - this.lastJunkDrop > 60_000L
+                && Bag.droppable(inventory, new HashSet<>(this.rules.junk()), this.counted).length >= JUNK_STACKS;
+    }
+
     private boolean dropJunk(Inventory inventory) {
         Set<String> junk = this.area != null && this.area.keep() == JobSpec.Keep.NOTHING ? null
                 : new HashSet<>(this.rules.junk());
@@ -665,16 +697,40 @@ final class DigJob extends Job {
             return false;
         }
         this.ai.executor().stop();
-        for (int index : slots) {
-            this.ai.executor().inventory().click(ItemModuleUtil.inventoryIndexToMenuSlot(index), 1, ContainerInput.THROW,
-                    this.ai.legit());
+        // Thrown the way it came, not into the tunnel ahead it is about to walk through and pick it all up again.
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            double yaw = Math.toRadians(player.getYRot());
+            this.throwAt = player.getEyePosition().add(Math.sin(yaw) * 3.0, -1.2, -Math.cos(yaw) * 3.0);
         }
+        this.toThrow = slots;
+        this.lastJunkDrop = System.currentTimeMillis();
         this.ai.message(JelloText.t("ai.mine.droppingJunk", "Dropping junk"));
         this.step = Step.DROPPING;
         return true;
     }
 
     private Tick dropping() {
+        int[] slots = this.toThrow;
+        if (slots != null) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null && this.throwAt != null) {
+                if (this.looker == null) {
+                    this.looker = new AgentSteps.Looker(this.ai);
+                }
+                if (!this.looker.at(player, this.throwAt)) {
+                    return Tick.RUNNING;
+                }
+                this.looker.reset();
+            }
+            this.toThrow = null;
+            this.throwAt = null;
+            for (int index : slots) {
+                this.ai.executor().inventory().click(ItemModuleUtil.inventoryIndexToMenuSlot(index), 1, ContainerInput.THROW,
+                        this.ai.legit());
+            }
+            return Tick.RUNNING;
+        }
         if (this.ai.executor().inventory().busy()) {
             this.ai.executor().inventory().tick();
             return Tick.RUNNING;
