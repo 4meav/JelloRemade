@@ -88,6 +88,8 @@ final class GoalJob extends Job {
     private int childHaveBefore;
     /** Where the portal it came through is, for the way back. */
     private @Nullable String portalBack;
+    /** Where it came out of the last portal: the way back for Go home. */
+    private @Nullable BlockPos portalBackPos;
     /** Ended by the agent's finish: what the last part (going home) leads to. */
     private @Nullable String finishing;
     /** Modules the agent switched, and how they were before. */
@@ -543,6 +545,24 @@ final class GoalJob extends Job {
                     }
                     case GO_HOME -> {
                         BlockPos home = this.ai.homeHere();
+                        if (home == null && this.ai.dimension() != null) {
+                            com.mentalfrostbyte.jello.waypoint.Waypoint far = JelloAiEngine.homeAnywhere(this.ai.dimension());
+                            if (far != null && !far.dim().equals(this.ai.dimension())) {
+                                // Home is in another dimension: back through the portal it came by (or the nearest), then home.
+                                this.finishing = end.text();
+                                this.note(AiStatus.GoalLog.Kind.NOTE, JelloText.t("ai.agent.homeAway",
+                                        "Home is in the {0}: going back through the portal first", GoalSight.dim(far.dim().identifier().getPath())));
+                                BlockPos portal = this.portalBackPos;
+                                this.parts.add(() -> new AgentSteps.PortalStep(this.ai, this.spec, portal));
+                                this.parts.add(() -> {
+                                    BlockPos there = this.ai.homeHere();
+                                    var dim = this.ai.dimension();
+                                    return there == null || dim == null ? null
+                                            : this.ai.goalChild(JobSpec.GoTo.near(there, dim, JelloText.t("ai.home", "Home")));
+                                });
+                                yield null;
+                            }
+                        }
                         if (home == null || this.ai.dimension() == null) {
                             yield Tick.done(end.text());
                         }
@@ -586,6 +606,7 @@ final class GoalJob extends Job {
     /** The dimension changed under the goal (a portal): the agent hears where it is now. */
     void crossed(LocalPlayer player, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> from) {
         String to = GoalSight.dim(player.level().dimension().identifier().getPath());
+        this.portalBackPos = player.blockPosition();
         this.portalBack = JelloText.t("ai.agent.portalBack", "came into the {0} through the portal at {1}; use_portal there to go back to the {2}",
                 to, GoalSight.xyz(player.blockPosition()), GoalSight.dim(from.identifier().getPath()));
         this.note(AiStatus.GoalLog.Kind.STEP, JelloText.t("ai.agent.inDimension", "In the {0} at {1}", to, GoalSight.xyz(player.blockPosition())));

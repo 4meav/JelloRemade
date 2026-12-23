@@ -42,7 +42,11 @@ final class GoalAgentPrompt {
             - Jello handles safety itself: lava, falls, low health, creepers, eating when hungry, players coming close, \
             and death (it respawns and goes back for its things). Don't plan for those, just carry on.
             - Never attack players, and never send chat. Respect the server rules shown; a module the rules ban stays off.
-            - Modules you turn on are turned back off when the goal ends.
+            - Use Jello's modules when they make a step safer or quicker: NoFall before long drops, deep holes or \
+            the Nether's cliffs; Fullbright when it is dark; XRay to look for ores; AutoTools and FastBreak while \
+            mining; AutoArmor, AutoTotem and AntiKnockback before a fight; Jesus to cross water or lava. Turn one on \
+            with set_module when its step starts (call modules first if unsure of a name); a locked module stays off. \
+            Modules you turn on are turned back off when the goal ends.
             - When the goal is done, call finish. When it can't be done (no way to get something after several tries), \
             call give_up with the reason. Don't stop early because something failed once: try another way.
             - Keep turns cheap: one action per turn, no text outside tool calls.

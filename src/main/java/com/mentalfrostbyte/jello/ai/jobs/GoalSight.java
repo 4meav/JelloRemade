@@ -71,7 +71,20 @@ final class GoalSight {
                     .append(dim(goal.chest().dimension().identifier().getPath())).append('\n');
         }
         b.append("When done: ").append(goal.away().whenDone().name().toLowerCase(Locale.ROOT).replace('_', ' '))
-                .append(" (Jello does this itself after finish)\n");
+                .append(" (Jello does this itself after finish)");
+        if (goal.away().whenDone() == JobSpec.Away.WhenDone.GO_HOME) {
+            Waypoint home = JelloAiEngine.homeAnywhere(level != null ? level.dimension() : null);
+            if (home == null) {
+                b.append("; no home is saved, so it stays where it is");
+            } else {
+                b.append("; home is \"").append(home.name()).append("\" in the ").append(dim(home.dim().identifier().getPath()))
+                        .append(" at ").append(xyz(home.pos()));
+                if (level != null && !home.dim().equals(level.dimension())) {
+                    b.append(": go back through a portal before finish (else Jello goes back through the last one itself)");
+                }
+            }
+        }
+        b.append('\n');
         b.append("Questions asked so far: ").append(calls).append(" of ").append(GoalAgent.MAX_CALLS).append('\n');
         if (player == null || level == null) {
             return b.append("Not in a world.\n").toString();

@@ -111,6 +111,8 @@ final class AgentSteps {
         private int ticks;
         private int pushes;
         private boolean crossed;
+        private int settled;
+        static final int SETTLE_TICKS = 40;
         private @Nullable String said;
 
         PortalStep(JelloAiEngine ai, JobSpec spec, @Nullable BlockPos asked) {
@@ -118,6 +120,28 @@ final class AgentSteps {
             this.asked = asked;
             ClientLevel level = Minecraft.getInstance().level;
             this.from = level != null ? level.dimension() : Level.OVERWORLD;
+        }
+
+        private boolean loadedAround(ClientLevel level, LocalPlayer player) {
+            // The planner's own copy of the blocks, not just the game's chunks: it fills a few sections a tick.
+            com.mentalfrostbyte.jello.ai.world.NavGrid grid = com.mentalfrostbyte.jello.ai.world.McNavWorld.get().grid();
+            int cx = player.blockPosition().getX() >> 4;
+            int cy = player.blockPosition().getY() >> 4;
+            int cz = player.blockPosition().getZ() >> 4;
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (!level.getChunkSource().hasChunk(cx + dx, cz + dz)) {
+                        return false;
+                    }
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int sy = cy + dy;
+                        if (sy << 4 >= grid.minY() && sy << 4 < grid.maxY() && grid.section(cx + dx, sy, cz + dz) == null) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
         }
 
         /** The dimension changed under it: done. */
@@ -140,6 +164,11 @@ final class AgentSteps {
             if (this.crossed || level != null && !level.dimension().equals(this.from)) {
                 if (!this.crossed && player != null) {
                     this.crossed(player);
+                }
+                // A few seconds on the far side, and the chunks around loaded, before the next step plans a way there.
+                if (++this.settled < SETTLE_TICKS || player != null && level != null && !this.loadedAround(level, player)
+                        && this.settled < SETTLE_TICKS * 5) {
+                    return Tick.RUNNING;
                 }
                 return Tick.DONE;
             }

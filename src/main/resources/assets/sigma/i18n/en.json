@@ -28,6 +28,7 @@
   "ai.agent.finished": "Done",
   "ai.agent.gaveUp": "Couldn't do it",
   "ai.agent.gone": "That entity isn't there any more",
+  "ai.agent.homeAway": "Home is in the {0}: going back through the portal first",
   "ai.agent.hub.about": "about {0}",
   "ai.agent.hub.asked1": "asked once",
   "ai.agent.hub.askedN": "asked {0} times",

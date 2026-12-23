@@ -70,6 +70,20 @@ public final class TellDev {
         String rest = a.length > 1 ? a[1] : "";
         switch (a[0]) {
             case "fake" -> fake(rest.isBlank() ? List.of() : List.of(rest.trim().split("\\s+")));
+            case "home" -> { // "home x y z": a Home waypoint in the overworld (goal tests that end with Go home)
+                String[] p = rest.trim().split("\\s+");
+                var store = com.mentalfrostbyte.jello.waypoint.WaypointStore.current();
+                // The only home: the boards' sample places carry one too.
+                for (var w : List.copyOf(store.all())) {
+                    if (w.name().equalsIgnoreCase("home") || com.mentalfrostbyte.jello.waypoint.WaypointIcons.HOME.equals(w.icon())) {
+                        store.remove(w.id());
+                    }
+                }
+                store.add(com.mentalfrostbyte.jello.waypoint.Waypoint.create("Home",
+                        new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])), Level.OVERWORLD,
+                        com.mentalfrostbyte.jello.util.client.render.theme.WaypointColors.GRAY.color, com.mentalfrostbyte.jello.waypoint.WaypointIcons.HOME,
+                        com.mentalfrostbyte.jello.waypoint.Waypoint.Type.MANUAL));
+            }
             case "off" -> TellJello.get().settings().setEnabled(false);
             case "on" -> TellJello.get().settings().setEnabled(true);
             case "text" -> TellBox.get().type(rest);

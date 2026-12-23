@@ -2124,6 +2124,29 @@ public final class JelloAiEngine implements JelloAi {
     }
 
     /** The home place in {@code dimension} from the saved places; null when there is none. */
+    /**
+     * Home wherever it is: the one in {@code here} first, else a waypoint with the Home icon in any dimension (the
+     * overworld's first), else one named "home". For a goal that ends in another dimension than home.
+     */
+    public static @Nullable Waypoint homeAnywhere(@Nullable ResourceKey<Level> here) {
+        Waypoint icon = null;
+        Waypoint named = null;
+        for (Waypoint w : WaypointStore.current().all()) {
+            boolean better = here != null && w.dim().equals(here) || w.dim().equals(Level.OVERWORLD);
+            if (WaypointIcons.HOME.equals(w.icon())) {
+                if (here != null && w.dim().equals(here)) {
+                    return w;
+                }
+                if (icon == null || better && !icon.dim().equals(Level.OVERWORLD)) {
+                    icon = w;
+                }
+            } else if (w.name().equalsIgnoreCase("home") && (named == null || better)) {
+                named = w;
+            }
+        }
+        return icon != null ? icon : named;
+    }
+
     public static @Nullable BlockPos homeIn(ResourceKey<Level> dimension) {
         BlockPos named = null;
         for (Waypoint w : WaypointStore.current().all()) {
