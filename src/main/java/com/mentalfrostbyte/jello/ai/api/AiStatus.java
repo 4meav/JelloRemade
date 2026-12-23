@@ -118,15 +118,29 @@ public record AiStatus(
      * @param stopByMs    wall clock it stops at, 0 for none
      * @param leavingInMs the log off is counting down: milliseconds left; -1 when it isn't
      * @param deaths      times it died and went back for its things
+     * @param planner     the model that plans and drives it (CR-B5-AI-AGENT), or null for Jello's own plan
      */
     public record GoalRun(String item, int have, int wanted, List<GoalStep> steps, int current, List<GoalLog> log,
-                          JobSpec.Away.WhenDone whenDone, long stopByMs, long leavingInMs, int deaths) {
+                          JobSpec.Away.WhenDone whenDone, long stopByMs, long leavingInMs, int deaths,
+                          @Nullable Planner planner) {
         public static final int LOG_MAX = 200;
 
         public GoalRun {
             steps = List.copyOf(steps);
             log = List.copyOf(log);
         }
+
+        public GoalRun(String item, int have, int wanted, List<GoalStep> steps, int current, List<GoalLog> log,
+                       JobSpec.Away.WhenDone whenDone, long stopByMs, long leavingInMs, int deaths) {
+            this(item, have, wanted, steps, current, log, whenDone, stopByMs, leavingInMs, deaths, null);
+        }
+    }
+
+    /**
+     * The model planning a goal (board G5's Planner row): its name ("Haiku 5.5"), how often it was asked, what that cost
+     * in dollars ({@code costKnown} false when the service gives no prices), and whether it is thinking now.
+     */
+    public record Planner(String model, int calls, double dollars, boolean costKnown, boolean thinking) {
     }
 
     /** One step of a goal; {@code detail} is what it is doing in it now ("Smelting 3 iron"), or null. */
@@ -137,7 +151,11 @@ public record AiStatus(
     }
 
     /** One line of a goal's night log. */
-    public record GoalLog(long atMs, Kind kind, String text) {
+    public record GoalLog(long atMs, Kind kind, String text, @Nullable String why) {
+        public GoalLog(long atMs, Kind kind, String text) {
+            this(atMs, kind, text, null);
+        }
+
         public enum Kind {
             /** A step began or ended. */
             STEP,

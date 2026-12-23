@@ -70,7 +70,8 @@ final class AiGoalHub {
         float used = 0.0F;
         while (first > 0) {
             AiStatus.GoalLog entry = log.get(first - 1);
-            float rowH = AiKit.paraHeight(ui, entry.text(), textW, 14.0F, 20.0F, 3, AiLook.ui()) + 22.0F;
+            float rowH = AiKit.paraHeight(ui, entry.text(), textW, 14.0F, 20.0F, 3, AiLook.ui()) + 22.0F
+                    + (entry.why() != null ? AiKit.paraHeight(ui, entry.why(), textW, 13.0F, 18.0F, 3, AiLook.ui()) + 2.0F : 0.0F);
             if (used + rowH > bottom - top) {
                 break;
             }
@@ -87,6 +88,11 @@ final class AiGoalHub {
             };
             ui.text(AiLook.ui(), AiGoalWords.clock(entry.atMs()), x + 34.0F, ry + 1.0F, 14.0F, AiLook.muted());
             float rowH = AiKit.para(ui, entry.text(), textX, ry, textW, 14.0F, 20.0F, ink, Ui6Canvas.Align.LEFT, 3);
+            if (entry.why() != null) {
+                // Board G5: the model's reason, small and grey.
+                rowH = Math.max(20.0F, rowH) + 2.0F;
+                rowH += AiKit.para(ui, entry.why(), textX, ry + rowH, textW, 13.0F, 18.0F, AiLook.faint(), Ui6Canvas.Align.LEFT, 3);
+            }
             ry += Math.max(20.0F, rowH) + 10.0F;
             AiKit.divH(ui, x + 34.0F, ry, w - 68.0F);
             ry += 12.0F;

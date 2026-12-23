@@ -82,6 +82,10 @@ final class GoalJob extends Job {
     private int actionFails;
     /** The running child as the agent named it ("mine blocks=[...] count=8"). */
     private @Nullable String childWhat;
+    /** Why the agent started the running child, for its log line. */
+    private @Nullable String childWhy;
+    /** How many of the goal's item the bag had when the running child started. */
+    private int childHaveBefore;
     /** Where the portal it came through is, for the way back. */
     private @Nullable String portalBack;
     /** Ended by the agent's finish: what the last part (going home) leads to. */
@@ -97,6 +101,13 @@ final class GoalJob extends Job {
         this.stopByMs = stopBy(goal.away().stopBy(), System.currentTimeMillis());
         this.agent = goal.task() != null && GoalAgent.ready() ? new GoalAgent() : null;
         this.note(AiStatus.GoalLog.Kind.STEP, JelloText.t("ai.goal.log.start", "Started: {0}", goal.label()));
+        GoalAgent.Preview before = this.agent != null ? GoalAgent.previewFor(goal) : null;
+        if (before != null && this.agent != null) {
+            // The plan the player saw on the card (board G4) is where it starts.
+            this.agentPlan = before.steps();
+            this.agent.counted(before);
+            this.agent.heard("You planned this before the start; the player saw it. Now act on step 1.");
+        }
     }
 
     JobSpec.Goal goalSpec() {
@@ -193,6 +204,24 @@ final class GoalJob extends Job {
                 }
                 if (this.agent != null) {
                     String said = child instanceof AgentSteps.Says s ? s.said() : null;
+                    String label = this.stepLabel != null ? this.stepLabel : this.what(child);
+                    String line = said;
+                    if (line == null && !this.goal.item().isEmpty()) {
+                        // What the bag gained, not only that the action ended (a mine can end with none found).
+                        int have = this.have(player.getInventory());
+                        int got = have - this.childHaveBefore;
+                        String name = GoalPlan.itemName(this.goal.item());
+                        if (got > 0) {
+                            line = this.goal.count() > 0
+                                    ? JelloText.t("ai.agent.log.gotOf", "Got {0} {1} ({2} of {3})", got, name, Math.min(have, this.goal.count()), this.goal.count())
+                                    : JelloText.t("ai.agent.log.got", "Got {0} {1}", got, name);
+                        } else if (this.childWhat != null && this.childWhat.startsWith("mine")) {
+                            line = JelloText.t("ai.agent.log.noneFound", "{0}: none found this way", label);
+                        }
+                    }
+                    this.note(AiStatus.GoalLog.Kind.STEP, line != null ? line
+                            : JelloText.t("ai.agent.log.done", "{0}: done", label), this.childWhy);
+                    this.childWhy = null;
                     this.agent.heard(this.what(child) + ": done" + (said != null ? ": " + said : tick.reason() != null ? ": " + tick.reason() : "")
                             + ". Bag now: " + GoalSight.bag(player.getInventory()));
                     this.actionFails = 0;
@@ -386,6 +415,7 @@ final class GoalJob extends Job {
             // The agent hears of it and decides; only a long run of failures ends the goal.
             this.agent.heard((this.childWhat != null ? this.childWhat : "the last action") + ": FAILED: " + why);
             this.childWhat = null;
+            this.childWhy = null;
             if (++this.actionFails >= ACTION_FAILS) {
                 this.giveUp(JelloText.t("ai.agent.manyFails", "{0} actions in a row failed", ACTION_FAILS));
                 String gaveUp = this.gaveUp;
@@ -483,23 +513,25 @@ final class GoalJob extends Job {
         switch (act) {
             case GoalActs.Now now -> {
                 agent.heard(action + GoalActs.args(d.input()) + " -> " + now.result());
+                if (action.equals("set_module")) {
+                    this.note(AiStatus.GoalLog.Kind.NOTE, now.result(), why);
+                }
                 return Tick.RUNNING;
             }
             case GoalActs.Run run -> {
-                if (why != null && !why.isBlank()) {
-                    this.note(AiStatus.GoalLog.Kind.STEP, GoalAgent.clip(why, 140));
-                }
+                this.childWhy = why != null && !why.isBlank() ? GoalAgent.clip(why, 160) : null;
+                this.childHaveBefore = this.have(player.getInventory());
                 this.childWhat = run.what();
                 GoalAgent.PlanStep now = this.agentPlan.isEmpty() ? null : this.agentPlan.get(this.agentCurrent);
                 this.stepLabel = now != null ? now.label() : action;
                 this.stepDetail = now != null ? now.detail() : null;
-                this.stepIcon = now != null && now.icon() != null ? now.icon() : "minecraft:chest";
+                this.stepIcon = now != null ? GoalAgent.icon(now, this.goal.item()) : "minecraft:chest";
                 Job job = run.job();
                 this.parts.add(() -> job);
                 return null;
             }
             case GoalActs.End end -> {
-                this.note(end.done() ? AiStatus.GoalLog.Kind.STEP : AiStatus.GoalLog.Kind.PROBLEM, end.text());
+                this.note(end.done() ? AiStatus.GoalLog.Kind.STEP : AiStatus.GoalLog.Kind.PROBLEM, end.text(), why);
                 if (!end.done()) {
                     return this.agentEnd(end.text());
                 }
@@ -602,12 +634,12 @@ final class GoalJob extends Job {
                     detail = JelloText.t("ai.agent.thinking", "Asking {0} what to do next", agent.model().isEmpty() ? "the model" : agent.model());
                 }
             }
-            steps.add(new AiStatus.GoalStep(s.label(), state, detail, s.icon() != null ? s.icon() : "minecraft:chest"));
+            steps.add(new AiStatus.GoalStep(s.label(), state, detail, GoalAgent.icon(s, this.goal.item())));
         }
         long leaving = this.leaveAt > 0 ? Math.max(0, this.leaveAt - System.currentTimeMillis()) : -1;
         return new AiStatus.GoalRun(this.goal.item(), this.goal.count() > 0 ? Math.min(have, this.goal.count()) : have,
                 this.goal.count(), steps, this.agentPlan.isEmpty() ? -1 : this.agentCurrent, this.log,
-                this.goal.away().whenDone(), this.stopByMs, leaving, this.deaths);
+                this.goal.away().whenDone(), this.stopByMs, leaving, this.deaths, agent.planner());
     }
 
     // ---- the bag and the count ---------------------------------------------------------------------------------
@@ -711,11 +743,15 @@ final class GoalJob extends Job {
     }
 
     void note(AiStatus.GoalLog.Kind kind, String text) {
+        this.note(kind, text, null);
+    }
+
+    void note(AiStatus.GoalLog.Kind kind, String text, @Nullable String why) {
         AiStatus.GoalLog last = this.log.isEmpty() ? null : this.log.get(this.log.size() - 1);
         if (last != null && last.text().equals(text) && System.currentTimeMillis() - last.atMs() < 60_000) {
             return;
         }
-        this.log.add(new AiStatus.GoalLog(System.currentTimeMillis(), kind, text));
+        this.log.add(new AiStatus.GoalLog(System.currentTimeMillis(), kind, text, why));
         if (this.log.size() > AiStatus.GoalRun.LOG_MAX) {
             this.log.remove(0);
         }

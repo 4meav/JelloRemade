@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.tell.ui;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.jobs.GoalAgent;
 import com.mentalfrostbyte.jello.ai.jobs.GoalPlan;
 import com.mentalfrostbyte.jello.ai.tell.TellCard;
 import com.mentalfrostbyte.jello.ai.tell.TellJello;
@@ -59,6 +60,11 @@ final class TellGoalCard {
         TellCard card = plan.cards().get(i);
         JobSpec.Goal goal = (JobSpec.Goal) java.util.Objects.requireNonNull(card.spec());
         LocalPlayer player = Minecraft.getInstance().player;
+        // Boards G3 and G4: with Tell Jello's model the steps come from it, worked out when the card opens.
+        GoalAgent.Preview agent = GoalAgent.preview(goal);
+        if (agent != null) {
+            return drawAgent(ui, owner, plan, i, card, goal, agent, sx, sy, sw, sh);
+        }
         GoalPlan.Preview preview = player != null
                 ? GoalPlan.preview(goal, player.getInventory(), JelloAi.get().settings().mineRules().toolFloor())
                 : new GoalPlan.Preview(List.of(), 0, 0, false);
@@ -114,8 +120,105 @@ final class TellGoalCard {
             ry += ROW_H;
         }
 
-        // While you're away.
-        float rx = lx + lw + 24.0F;
+        StartResult result = away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, true,
+                JelloText.t("ai.goal.away.note", "Before each step Jello looks in your bag and skips what you already have. "
+                        + "Nothing waits for an answer while you're away; every stop picks the choice above and goes in the night's log."));
+        return result;
+    }
+
+    /** The goal card when the model plans it: Planning while it thinks (G3), then its steps and what it may do (G4). */
+    private static @Nullable StartResult drawAgent(Ui6Context ui, Object owner, TellPlan plan, int i, TellCard card,
+                                                   JobSpec.Goal goal, GoalAgent.Preview agent, float sx, float sy, float sw, float sh) {
+        boolean planning = agent.state() == GoalAgent.Preview.State.PLANNING;
+        boolean ready = agent.state() == GoalAgent.Preview.State.READY;
+        String header = JelloText.t("ai.tell.header", "Jello understood") + " · " + JelloText.t("ai.tell.header.oneGoal", "1 goal")
+                + (ready ? " · " + JelloText.t("ai.tell.header.steps", "{0} steps", agent.steps().size()) : "");
+        AiKit.sect(ui, header, sx + PAD, sy + 34.0F);
+        ui.textMiddle(AiLook.ui(), TellLines.costLine(plan), sx + sw - PAD, sy + 40.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
+        float chipX = sx + PAD;
+        chipX += AiKit.chipSmall(ui, JelloText.t("ai.tell.chip.jello", "Jello"), AiKit.Chip.NEU, false, chipX, sy + 60.0F) + 8.0F;
+        String server = JelloAi.get().permission(com.mentalfrostbyte.jello.ai.api.Permission.Activity.WALK).server();
+        if (server != null && !server.isBlank()) {
+            AiKit.chipSmall(ui, server, AiKit.Chip.NEU, false, chipX, sy + 60.0F);
+        }
+
+        float lx = sx + PAD;
+        float ly = sy + 98.0F;
+        float lw = 860.0F;
+        float lh = sh - 98.0F - 24.0F;
+        AiKit.tile(ui, lx, ly, lw, lh);
+        String icon = !goal.item().isEmpty() ? goal.item()
+                : ready ? GoalAgent.icon(agent.steps().get(0), "") : "minecraft:map";
+        AiKit.item(ui, icon, lx + 26.0F, ly + 22.0F, 30.0F);
+        AiKit.textFit(ui, AiLook.medium(), card.title(), lx + 70.0F, ly + 18.0F, 20.0F, AiLook.ink(), lw - 260.0F);
+        String kind = JelloText.t("ai.tell.goal.kind", "Goal");
+        String sub;
+        if (planning) {
+            sub = kind + " · " + JelloText.t("ai.agent.card.planning", "Jello is working out the steps from your bag and what's around you");
+        } else if (ready) {
+            String about = agent.highMinutes() > 0
+                    ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.lowerFirst(AiGoalWords.estimate(agent.lowMinutes(), agent.highMinutes())) + " · "
+                    : "";
+            sub = kind + " · " + about + JelloText.t("ai.agent.card.plannedBy", "planned by {0}", agent.model());
+        } else {
+            sub = kind + " · " + java.util.Objects.requireNonNullElse(agent.error(), "");
+        }
+        AiKit.textFit(ui, AiLook.ui(), sub, lx + 70.0F, ly + 44.0F, 14.0F, AiLook.muted(), lw - 110.0F);
+        if (planning) {
+            String label = JelloText.t("ai.agent.chip.planning", "Planning");
+            float chipW = AiKit.chipWidth(ui, label, true, 12.0F);
+            AiKit.chipSmall(ui, label, AiKit.Chip.AC, true, lx + lw - 24.0F - chipW, ly + 26.0F);
+            AiKit.textFit(ui, AiLook.ui(), JelloText.t("ai.agent.card.reading",
+                    "Reading your bag, armour, saved places and the blocks and mobs nearby…"), lx + 24.0F, ly + lh * 0.6F, 15.0F,
+                    AiLook.muted(), lw - 48.0F);
+        } else {
+            TellLines.Chip chip = TellLines.chip(card);
+            float chipW = AiKit.chipWidth(ui, chip.text(), true, 12.0F);
+            AiKit.chipSmall(ui, chip.text(), chip.tone() == TellLines.Tone.OK ? AiKit.Chip.OK : AiKit.Chip.WA, true,
+                    lx + lw - 24.0F - chipW, ly + 26.0F);
+        }
+
+        float ry = ly + 78.0F;
+        if (ready) {
+            List<GoalAgent.PlanStep> steps = agent.steps();
+            int fit = (int) ((lh - 130.0F) / ROW_H);
+            for (int k = 0; k < steps.size() && k < fit; k++) {
+                GoalAgent.PlanStep step = steps.get(k);
+                ui.textMiddle(AiLook.ui(), String.valueOf(k + 1), lx + 40.0F, ry + ROW_H * 0.5F, 13.0F, AiLook.faint(), Ui6Canvas.Align.CENTER);
+                if (k == fit - 1 && steps.size() > fit) {
+                    AiKit.textFit(ui, AiLook.ui(), JelloText.t("ai.tell.goal.more", "and {0} more steps", steps.size() - k),
+                            lx + 100.0F, ry + 12.0F, 15.0F, AiLook.muted(), lw - 130.0F);
+                    ry += ROW_H;
+                    break;
+                }
+                AiKit.item(ui, GoalAgent.icon(step, goal.item()), lx + 60.0F, ry + 7.0F, 30.0F);
+                AiKit.textFit(ui, AiLook.ui(), step.label(), lx + 100.0F, ry + 4.0F, 16.0F, AiLook.ink(), lw - 130.0F);
+                if (step.detail() != null) {
+                    AiKit.textFit(ui, AiLook.ui(), step.detail(), lx + 100.0F, ry + 24.0F, 13.0F, AiLook.muted(), lw - 130.0F);
+                }
+                ry += ROW_H;
+            }
+            // What it may do on its own.
+            float cy = ry + 12.0F;
+            float cx = lx + 24.0F;
+            cx += ui.textMiddle(AiLook.ui(), JelloText.t("ai.agent.card.mayLabel", "It may"), cx, cy + 11.0F, 13.0F, AiLook.muted()) + 10.0F;
+            String[] may = {JelloText.t("ai.agent.may.mine", "Mine"), JelloText.t("ai.agent.may.craft", "Craft"),
+                    JelloText.t("ai.agent.may.smelt", "Smelt"), JelloText.t("ai.agent.may.chests", "Chests"),
+                    JelloText.t("ai.agent.may.portals", "Portals"), JelloText.t("ai.agent.may.mobs", "Mobs"),
+                    JelloText.t("ai.agent.may.screens", "Screens"), JelloText.t("ai.agent.may.modules", "Modules")};
+            for (String m : may) {
+                cx += AiKit.chipSmall(ui, m, AiKit.Chip.NEU, false, cx, cy) + 8.0F;
+            }
+        }
+
+        return away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, !planning,
+                JelloText.t("ai.agent.card.note", "Jello asks the model again after every step, with what happened, so the "
+                        + "plan changes when something goes wrong. Lava, low health, players and deaths are still handled by Jello itself."));
+    }
+
+    /** The right column: what happens while the player is away, then Run overnight and Add to queue. */
+    private static @Nullable StartResult away(Ui6Context ui, Object owner, TellPlan plan, int i, JobSpec.Goal goal, float rx,
+                                              float ly, float sx, float sy, float sw, float sh, boolean canRun, String note) {
         float rw = sx + sw - PAD - rx;
         JobSpec.Away away = goal.away();
         JobSpec.Away changed = away;
@@ -150,9 +253,7 @@ final class TellGoalCard {
         int time = pick(ui, owner, "stopBy", JelloText.t("ai.goal.away.stopBy", "Stop by"), rx, fy, rw, times, timeOn);
         changed = new JobSpec.Away(changed.whenDone(), dies == 0, players == 0, stuck == 0, STOP_TIMES[time]);
         fy += 82.0F;
-        AiKit.para(ui, JelloText.t("ai.goal.away.note", "Before each step Jello looks in your bag and skips what you already have. "
-                + "Nothing waits for an answer while you're away; every stop picks the choice above and goes in the night's log."),
-                rx, fy, rw, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
+        AiKit.para(ui, note, rx, fy, rw, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
 
         if (!changed.equals(away)) {
             JobSpec.Goal next = goal.withAway(changed);
@@ -163,7 +264,7 @@ final class TellGoalCard {
         float by = sy + sh - 24.0F - AiKit.buttonHeight(false) - 4.0F;
         String run = JelloText.t("ai.tell.btn.runOvernight", "Run overnight");
         float runW = AiKit.buttonWidth(ui, AiKit.Btn.PRI, run, AiIcon.PLAY, false);
-        if (AiKit.button(ui, AiKit.part(owner, "goalRun"), rx, by, AiKit.Btn.PRI, run, AiIcon.PLAY, false, true)) {
+        if (AiKit.button(ui, AiKit.part(owner, "goalRun"), rx, by, AiKit.Btn.PRI, run, AiIcon.PLAY, false, canRun)) {
             return TellJello.get().run(plan, i);
         }
         if (AiKit.button(ui, AiKit.part(owner, "goalQueue"), rx + runW + 12.0F, by, AiKit.Btn.SEC,

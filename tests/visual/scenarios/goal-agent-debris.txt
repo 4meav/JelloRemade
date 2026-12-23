@@ -33,16 +33,24 @@ tell on
 ai open hub
 frames 20
 tell send mine 8 ancient debris and bring it back to the overworld and then log off
-sleep-real 25000
-capture goal_agent_01_card
+sleep-real 2200
+capture goal_agent_g03_planning_a
+sleep-real 1000
+capture goal_agent_g03_planning_b
+sleep-real 20000
+capture goal_agent_g04_planned
 tell rungoal
-sleep-real 15000
+tell clear
+sleep-real 20000
 capture goal_agent_02_hub
 open none
-sleep-real 45000
+sleep-real 40000
 capture goal_agent_03_m01
 sleep-real 120000
-capture goal_agent_03_m03
+ai open hub
+frames 20
+capture goal_agent_g05_hub_m03
+open none
 sleep-real 120000
 capture goal_agent_04_m05
 sleep-real 300000

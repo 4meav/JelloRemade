@@ -68,7 +68,146 @@ public final class GoalAgent {
     }
 
     /** One step the model wrote. */
-    record PlanStep(String label, @Nullable String detail, @Nullable String icon) {
+    public record PlanStep(String label, @Nullable String detail, @Nullable String icon) {
+    }
+
+    /**
+     * The plan worked out before the start, for the Tell Jello card (boards G3 and G4): PLANNING while the model
+     * thinks, READY with its steps and estimate, FAILED with why. The goal that runs starts from it.
+     */
+    public record Preview(State state, List<PlanStep> steps, int lowMinutes, int highMinutes, String model,
+                          double dollars, boolean costKnown, @Nullable String error) {
+        public enum State {
+            PLANNING, READY, FAILED
+        }
+
+        public Preview {
+            steps = List.copyOf(steps);
+        }
+    }
+
+    /** The planning call's words after the state: plan only, the whole way. */
+    static final String PLAN_FIRST = "\n\nThis is the planning call before the start: the player sees your plan and "
+            + "presses Run. Call plan once, with every step from now to the end, current 0 and minutes_low and "
+            + "minutes_high; call no action.";
+    private static final java.util.Map<String, Preview> PREVIEWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String key(com.mentalfrostbyte.jello.ai.api.JobSpec.Goal goal) {
+        return goal.task() + "|" + goal.item() + "|" + goal.count();
+    }
+
+    /**
+     * The plan for {@code goal} before it runs: asked for once (the first call starts it), then the same answer.
+     * Null when the model doesn't plan this goal (no task, or Tell Jello can't be asked). Client thread.
+     */
+    public static @Nullable Preview preview(com.mentalfrostbyte.jello.ai.api.JobSpec.Goal goal) {
+        String key = key(goal);
+        Preview known = PREVIEWS.get(key);
+        if (known != null || goal.task() == null || !ready()) {
+            return known;
+        }
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) {
+            return null;
+        }
+        if (PREVIEWS.size() > 8) {
+            PREVIEWS.clear();
+        }
+        int have = goal.item().isEmpty() ? 0 : Workbench.count(player.getInventory(), goal.item());
+        String sight = GoalSight.sight(goal, have, List.of(), 0, List.of(), 0, null) + PLAN_FIRST;
+        Preview planning = new Preview(Preview.State.PLANNING, List.of(), 0, 0, "", 0, true, null);
+        PREVIEWS.put(key, planning);
+        WORKER.submit(() -> PREVIEWS.put(key, plan(sight)));
+        return planning;
+    }
+
+    /** The preview the goal that starts now begins from, or null. */
+    static @Nullable Preview previewFor(com.mentalfrostbyte.jello.ai.api.JobSpec.Goal goal) {
+        Preview p = PREVIEWS.get(key(goal));
+        return p != null && p.state() == Preview.State.READY ? p : null;
+    }
+
+    private static Preview plan(String sight) {
+        ModelCall call = new ModelCall(GoalAgentPrompt.SYSTEM, GoalAgentPrompt.TOOLS, List.of(ModelCall.Turn.user(sight)),
+                MAX_TOKENS, null);
+        try {
+            TellJello.Called called = brain.call(call);
+            List<PlanStep> steps = null;
+            int low = 0;
+            int high = 0;
+            for (ModelReply.ToolCall c : called.reply().calls()) {
+                if (c.name().equals(GoalAgentPrompt.PLAN) && c.input() != null) {
+                    steps = steps(c.input());
+                    low = Math.max(0, GoalActs.num(c.input(), "minutes_low", 0));
+                    high = Math.max(low, GoalActs.num(c.input(), "minutes_high", 0));
+                    break;
+                }
+            }
+            String model = modelName(called.model());
+            LOGGER.info("[goal agent] planned before the start ({}, ${}): {} steps", model,
+                    String.format(java.util.Locale.ROOT, "%.4f", called.cost().dollars()), steps == null ? 0 : steps.size());
+            if (steps == null || steps.isEmpty()) {
+                return new Preview(Preview.State.FAILED, List.of(), 0, 0, model, called.cost().dollars(), called.cost().known(),
+                        JelloText.t("ai.agent.noPlan", "The model wrote no steps; it plans as it goes once it runs"));
+            }
+            return new Preview(Preview.State.READY, steps, low, high, model, called.cost().dollars(), called.cost().known(), null);
+        } catch (TellFailure f) {
+            return new Preview(Preview.State.FAILED, List.of(), 0, 0, "", 0, true, f.title());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Preview(Preview.State.FAILED, List.of(), 0, 0, "", 0, true,
+                    JelloText.t("ai.agent.noAnswer", "The model didn't answer"));
+        } catch (RuntimeException e) {
+            return new Preview(Preview.State.FAILED, List.of(), 0, 0, "", 0, true,
+                    JelloText.t("ai.agent.noAnswer", "The model didn't answer"));
+        }
+    }
+
+    /**
+     * The icon beside a step: the model's item id when the game has it, else one guessed from the words (a portal is
+     * obsidian), else the goal's item, else a map. Client side (reads the item registry).
+     */
+    public static String icon(PlanStep step, String goalItem) {
+        String asked = step.icon();
+        if (asked != null && !asked.isBlank()) {
+            String id = asked.contains(":") ? asked : "minecraft:" + asked;
+            net.minecraft.resources.Identifier key = net.minecraft.resources.Identifier.tryParse(id);
+            if (key != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(key)) {
+                return id;
+            }
+        }
+        String words = (step.label() + " " + java.util.Objects.requireNonNullElse(step.detail(), "")).toLowerCase(java.util.Locale.ROOT);
+        String[][] guesses = {{"portal", "minecraft:obsidian"}, {"nether", "minecraft:netherrack"}, {"log off", "minecraft:oak_door"},
+                {"chest", "minecraft:chest"}, {"smelt", "minecraft:furnace"}, {"craft", "minecraft:crafting_table"},
+                {"eat", "minecraft:cooked_beef"}, {"food", "minecraft:cooked_beef"}, {"trade", "minecraft:emerald"},
+                {"bag", "minecraft:bundle"}, {"home", "minecraft:red_bed"}, {"explore", "minecraft:map"}};
+        for (String[] g : guesses) {
+            if (words.contains(g[0])) {
+                return g[1];
+            }
+        }
+        return goalItem.isEmpty() ? "minecraft:map" : goalItem;
+    }
+
+    /** A model id as the player reads it: "claude-haiku-5-5" is "Haiku 5.5". */
+    public static String modelName(@Nullable String id) {
+        if (id == null || id.isBlank()) {
+            return "";
+        }
+        for (com.mentalfrostbyte.jello.ai.tell.TellModels.Model m : com.mentalfrostbyte.jello.ai.tell.TellModels.ALL) {
+            if (id.startsWith(m.id())) {
+                return m.name();
+            }
+        }
+        return id;
+    }
+
+    /** Counts the planning call before the start toward this goal's calls and cost. */
+    void counted(Preview p) {
+        this.calls++;
+        this.dollars += p.dollars();
+        this.costKnown &= p.costKnown();
+        this.model = p.model();
     }
 
     /**
@@ -103,6 +242,14 @@ public final class GoalAgent {
 
     String model() {
         return this.model;
+    }
+
+    /** The Hub's Planner row. */
+    com.mentalfrostbyte.jello.ai.api.AiStatus.Planner planner() {
+        synchronized (this) {
+            return new com.mentalfrostbyte.jello.ai.api.AiStatus.Planner(modelName(this.model), this.calls, this.dollars,
+                    this.costKnown, this.waiting());
+        }
     }
 
     boolean waiting() {

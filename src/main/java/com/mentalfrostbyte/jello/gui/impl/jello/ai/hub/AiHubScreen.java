@@ -392,11 +392,17 @@ public final class AiHubScreen extends AiScreen {
     /** A running goal (board G2): how many it has, what it does when done, and what it carries for the night. */
     private void goal(Ui6Context ui, JelloAi ai, AiStatus st, JobSpec.Goal g, AiStatus.GoalRun run, float x, float y) {
         this.chips(ui, st, x, y, AiWords.step(st.stepKind(), st.step(), st.steps()));
-        String now = run.current() >= 0 && run.current() < run.steps().size() ? run.steps().get(run.current()).label() : "";
+        AiStatus.GoalStep nowStep = run.current() >= 0 && run.current() < run.steps().size() ? run.steps().get(run.current()) : null;
+        String now = nowStep == null ? "" : run.planner() != null && nowStep.detail() != null ? nowStep.detail() : nowStep.label();
         String running = st.startedAtMs() > 0 ? AiWords.t("ai.hub.running", "running {0}", AiWords.clock(System.currentTimeMillis() - st.startedAtMs())) : null;
         this.titleLines(ui, AiWords.jobTitle(g), running != null ? (now.isEmpty() ? running : now + " · " + running) : now, x, y);
 
         float rowTop = y + 156.0F;
+        if (run.item().isEmpty()) {
+            // A goal with no item to count (CR-B5-AI-AGENT): the player's words instead of the bar.
+            AiKit.para(ui, g.task() != null ? g.task() : g.label(), x + 34.0F, rowTop, 418.0F, 17.0F, 24.0F, AiLook.ink(),
+                    Ui6Canvas.Align.LEFT, 2);
+        } else {
         AiKit.item(ui, run.item(), x + 34.0F, rowTop, 46.0F);
         float tx = x + 94.0F;
         float tw = 358.0F;
@@ -405,6 +411,7 @@ public final class AiHubScreen extends AiScreen {
         float ofW = ui.textMiddle(AiLook.light(), of, tx + tw, rowTop + 16.0F, 15.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
         ui.textMiddle(AiLook.medium(), AiWords.num(run.have()), tx + tw - ofW, rowTop + 15.0F, 20.0F, AiLook.ink(), Ui6Canvas.Align.RIGHT);
         AiKit.bar(ui, tx, rowTop + 34.0F, tw, run.have() / (float) Math.max(1, run.wanted()));
+        }
 
         String then = switch (run.whenDone()) {
             case LOG_OFF -> g.chest() != null ? AiWords.t("ai.goal.then.chestLogOff", "When it has them all it puts them in “{0}” and logs off.", g.chest().name())
@@ -414,6 +421,14 @@ public final class AiHubScreen extends AiScreen {
             case STAY -> g.chest() != null ? AiWords.t("ai.goal.then.chestStay", "When it has them all it puts them in “{0}”.", g.chest().name())
                     : AiWords.t("ai.goal.then.stayAll", "When it has them all it stops where it is.");
         };
+        if (run.planner() != null && run.current() >= 0 && run.current() + 1 < run.steps().size()) {
+            // Board G5: what the model plans next.
+            then = AiWords.t("ai.agent.hub.next", "Next: {0}.", run.steps().get(run.current() + 1).label()) + " " + switch (run.whenDone()) {
+                case LOG_OFF -> AiWords.t("ai.agent.hub.thenLogOff", "At the end it logs off.");
+                case GO_HOME -> AiWords.t("ai.agent.hub.thenHome", "At the end it goes home.");
+                case STAY -> AiWords.t("ai.agent.hub.thenStay", "At the end it stops where it is.");
+            };
+        }
         if (run.leavingInMs() >= 0) {
             then = AiWords.t("ai.goal.leaving", "Logging off in {0} s. Pause to stay on.", (run.leavingInMs() + 999) / 1000);
         } else if (run.deaths() > 0) {
@@ -433,15 +448,36 @@ public final class AiHubScreen extends AiScreen {
         if (sup != null) {
             ry = this.goalRow(ui, x, ry, AiWords.t("ai.hub.food", "Food"), sup.food() != null
                     ? sup.foodCount() + " " + AiWords.lowerName(AiKit.itemName(sup.food())) : AiWords.t("ai.goal.noFood", "None yet"));
-            ry = this.goalRow(ui, x, ry, AiWords.t("ai.hub.torches", "Torches"), AiWords.num(sup.torches()));
+            if (run.planner() == null) {
+                ry = this.goalRow(ui, x, ry, AiWords.t("ai.hub.torches", "Torches"), AiWords.num(sup.torches()));
+            }
+        }
+        AiStatus.Planner planner = run.planner();
+        if (planner != null) {
+            // Board G5: how often the model was asked, and what that cost.
+            String cost = planner.costKnown() ? AiWords.t("ai.agent.hub.about", "about {0}", cents(planner.dollars()))
+                    : AiWords.t("ai.agent.hub.noPrice", "no price");
+            String asked = planner.calls() == 1 ? AiWords.t("ai.agent.hub.asked1", "asked once")
+                    : AiWords.t("ai.agent.hub.askedN", "asked {0} times", planner.calls());
+            ry = this.goalRow(ui, x, ry, AiWords.t("ai.agent.hub.planner", "Planner"),
+                    (planner.model().isEmpty() ? "" : planner.model() + " · ") + asked + " · " + cost);
         }
         this.goalRow(ui, x, ry, AiWords.t("ai.goal.whenDone", "When done"), AiGoalWords.whenDoneValue(run.whenDone()));
         this.runButtons(ui, ai, st, x, y, null);
     }
 
+    /** Dollars as the Planner row reads them: "0.3 ¢", "21 ¢", "$1.20". */
+    private static String cents(double dollars) {
+        if (dollars >= 1.0) {
+            return String.format(java.util.Locale.ROOT, "$%.2f", dollars);
+        }
+        double c = dollars * 100.0;
+        return (c < 10.0 ? String.format(java.util.Locale.ROOT, "%.1f", c) : String.valueOf(Math.round(c))) + " ¢";
+    }
+
     private float goalRow(Ui6Context ui, float x, float y, String label, String value) {
         ui.textMiddle(AiLook.ui(), label, x + 34.0F, y, 15.0F, AiLook.muted());
-        AiKit.text(ui, AiLook.ui(), ui.canvas().fit(AiLook.ui(), value, 15.0F, 260.0F), x + 452.0F, y - 9.0F, 15.0F, AiLook.ink(),
+        AiKit.text(ui, AiLook.ui(), ui.canvas().fit(AiLook.ui(), value, 15.0F, 310.0F), x + 452.0F, y - 9.0F, 15.0F, AiLook.ink(),
                 Ui6Canvas.Align.RIGHT);
         return y + 30.0F;
     }

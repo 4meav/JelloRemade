@@ -52,16 +52,21 @@ final class GoalAgentPrompt {
     private static List<ModelCall.Tool> tools() {
         List<ModelCall.Tool> t = new ArrayList<>();
         JsonObject step = props(
-                "label", string("A few words: \"Mine 8 ancient debris\"."),
-                "detail", string("Optional second line: where or why."),
-                "icon", string("Optional item id shown beside it, such as minecraft:ancient_debris."));
+                "label", string("2 to 6 words, a thing to do: \"Go through to the Nether\", \"Mine 8 ancient debris\". "
+                        + "Never a sentence or a step that needs nothing."),
+                "detail", string("A short second line: where, how or what for (\"Y 15, then a branch mine\")."),
+                "icon", string("A Minecraft item id shown beside it: minecraft:obsidian for a portal, the block mined, "
+                        + "the item crafted."));
         JsonObject stepSchema = object(step, "label");
         JsonObject steps = new JsonObject();
         steps.addProperty("type", "array");
         steps.add("items", stepSchema);
         steps.addProperty("description", "The whole step list, done steps included, at most 16.");
-        t.add(tool(PLAN, "Write or change the step list the player sees. Call it with an action, never alone.",
-                props("steps", steps, "current", integer("Index (from 0) of the step you are on now.")), "steps", "current"));
+        t.add(tool(PLAN, "Write or change the step list the player sees. Call it with an action, never alone, except "
+                        + "on the planning call before the start.",
+                props("steps", steps, "current", integer("Index (from 0) of the step you are on now."),
+                        "minutes_low", integer("How long the rest could take at best, in minutes of play."),
+                        "minutes_high", integer("How long it could take at worst, in minutes of play.")), "steps", "current"));
 
         t.add(action("mine", "Dig blocks until the bag has count more of what they drop. way nearest digs the nearest "
                         + "ones Jello knows of (it sees every loaded block); branch digs a branch mine at y.",
