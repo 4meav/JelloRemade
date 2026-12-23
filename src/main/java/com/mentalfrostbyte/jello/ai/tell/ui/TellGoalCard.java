@@ -120,7 +120,7 @@ final class TellGoalCard {
             ry += ROW_H;
         }
 
-        StartResult result = away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, true,
+        StartResult result = away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, true, false,
                 JelloText.t("ai.goal.away.note", "Before each step Jello looks in your bag and skips what you already have. "
                         + "Nothing waits for an answer while you're away; every stop picks the choice above and goes in the night's log."));
         return result;
@@ -211,14 +211,15 @@ final class TellGoalCard {
             }
         }
 
-        return away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, !planning,
-                JelloText.t("ai.agent.card.note", "Jello asks the model again after every step, with what happened, so the "
-                        + "plan changes when something goes wrong. Lava, low health, players and deaths are still handled by Jello itself."));
+        return away(ui, owner, plan, i, goal, lx + lw + 24.0F, ly, sx, sy, sw, sh, !planning, true,
+                JelloText.t("ai.agent.card.noteShort", "Jello asks the model again after every step, so the plan changes "
+                        + "when something goes wrong. Lava, low health and deaths stay with Jello."));
     }
 
     /** The right column: what happens while the player is away, then Run overnight and Add to queue. */
     private static @Nullable StartResult away(Ui6Context ui, Object owner, TellPlan plan, int i, JobSpec.Goal goal, float rx,
-                                              float ly, float sx, float sy, float sw, float sh, boolean canRun, String note) {
+                                              float ly, float sx, float sy, float sw, float sh, boolean canRun, boolean agent,
+                                              String note) {
         float rw = sx + sw - PAD - rx;
         JobSpec.Away away = goal.away();
         JobSpec.Away changed = away;
@@ -253,7 +254,22 @@ final class TellGoalCard {
         int time = pick(ui, owner, "stopBy", JelloText.t("ai.goal.away.stopBy", "Stop by"), rx, fy, rw, times, timeOn);
         changed = new JobSpec.Away(changed.whenDone(), dies == 0, players == 0, stuck == 0, STOP_TIMES[time]);
         fy += 82.0F;
-        AiKit.para(ui, note, rx, fy, rw, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
+        fy += AiKit.para(ui, note, rx, fy, rw, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4);
+        if (agent) {
+            // A goal sends far more than a typed request: say so where Run overnight is pressed (board: privacy line).
+            fy += 10.0F;
+            AiIcon.EYE.draw(ui.canvas(), rx, fy + 1.0F, 16.0F, AiLook.accent());
+            TellJello tell = TellJello.get();
+            String sent = switch (tell.provider()) {
+                case OLLAMA -> JelloText.t("ai.agent.card.sentLocal", "**Nothing leaves this computer:** Ollama runs here, "
+                        + "even though each step reads your coordinates, bag and what's within 16 blocks.");
+                case ANTHROPIC -> JelloText.t("ai.agent.card.sent", "**Sent to {0} on every step:** your coordinates, your bag and "
+                        + "what's within 16 blocks, other players' names too. More in Settings › Tell Jello.", "Anthropic");
+                case OPENAI -> JelloText.t("ai.agent.card.sent", "**Sent to {0} on every step:** your coordinates, your bag and "
+                        + "what's within 16 blocks, other players' names too. More in Settings › Tell Jello.", tell.serviceName());
+            };
+            AiKit.para(ui, sent, rx + 24.0F, fy, rw - 24.0F, 13.0F, 18.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 4, AiLook.ui());
+        }
 
         if (!changed.equals(away)) {
             JobSpec.Goal next = goal.withAway(changed);

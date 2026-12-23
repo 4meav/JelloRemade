@@ -108,7 +108,7 @@ final class TellFirstUse implements AiScreen.AiDialog {
         this.setup.capRow(ui, tell, lx, at + 64.0F, L, JelloText.t("ai.tell.first.cap",
                 "Jello stops sending once this game session has cost this much, and asks before going on. $1 is more than 1,000 requests on Haiku 5.5."));
 
-        TellSentBox.draw(ui, x + 770.0F, y + 168.0F, 450.0F, 520.0F, TellSetup.keyLine(tell, true), settings.inventory());
+        TellSentBox.draw(ui, x + 770.0F, y + 168.0F, 450.0F, 560.0F, TellSetup.keyLine(tell, true), settings.inventory());
 
         float ty = y + H - 70.0F;
         float tw = AiKit.text(ui, AiLook.ui(), terms(tell), lx, ty, 13.0F, AiLook.muted());
