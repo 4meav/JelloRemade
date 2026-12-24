@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class AiGrammar {
     public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore",
-            "put", "store", "take", "pause", "resume", "stop", "queue", "engine", "report");
+            "put", "store", "take", "design", "pause", "resume", "stop", "queue", "engine", "report");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
@@ -178,6 +178,7 @@ public final class AiGrammar {
             case "explore" -> this.explore(args);
             case "put", "store" -> this.chest(false, args);
             case "take" -> this.chest(true, args);
+            case "design" -> new Error(JelloText.t("ai.cmd.design.alone", "Put “design” on a line of its own."));
             case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
             case "queue" -> this.queue(args);
             case "engine" -> this.engine(args);

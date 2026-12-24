@@ -113,6 +113,13 @@ final class FakeTellWorld implements TellWorld {
         return this.facing;
     }
 
+    @Nullable String design;
+
+    @Override
+    public @Nullable String design() {
+        return this.design;
+    }
+
     @Override
     public @Nullable String inventorySummary() {
         return this.inventory;

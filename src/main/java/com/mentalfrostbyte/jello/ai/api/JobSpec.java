@@ -22,7 +22,8 @@ public sealed interface JobSpec {
      * {@link Permission.Activity#FARM}, the rest WALK.
      */
     default Permission.Activity activity() {
-        return this instanceof Mine || this instanceof Area || this instanceof Build || this instanceof Goal ? Permission.Activity.MINE
+        return this instanceof Mine || this instanceof Area || this instanceof Build || this instanceof Goal
+                || this instanceof Design d && d.action() == Design.Action.BUILD ? Permission.Activity.MINE
                 : this instanceof Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
     }
 
@@ -298,6 +299,18 @@ public sealed interface JobSpec {
      * @param clearAir also take away what stands where the schematic has air
      */
     record Build(boolean clearAir, String label) implements JobSpec {
+    }
+
+    /**
+     * Design a building from words, change the design that is up, or build it ({@code ai.design.Designer}). Never a
+     * running job: starting it shows a preview, or starts a {@link Build}.
+     *
+     * @param label the player's words; for {@link Action#BUILD} the design's name
+     */
+    record Design(Action action, String label) implements JobSpec {
+        public enum Action {
+            NEW, CHANGE, BUILD
+        }
     }
 
     /**

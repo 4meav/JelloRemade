@@ -322,6 +322,17 @@ public final class SchematicManager {
         }
     }
 
+    /** The placement of {@code relative} in this world, active or not, or null. */
+    public @Nullable Placement placement(String relative) {
+        return Minecraft.getInstance().level == null ? null : this.store().find(relative, worldKey());
+    }
+
+    /** Forgets one placement, active or not. */
+    public void remove(Placement placement) {
+        this.store().remove(placement);
+        this.changed();
+    }
+
     /** Call after changing a placement: saves shortly after (debounced). */
     public void changed() {
         this.saveIn = SAVE_DELAY_TICKS;

@@ -18,6 +18,7 @@ public final class TellPrompt {
     public static final String FILL_BOX = "fill_box";
     public static final String STASH = "stash";
     public static final String GOAL = "goal";
+    public static final String DESIGN = "design";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
 
@@ -36,6 +37,11 @@ public final class TellPrompt {
             - When the player wants a result that takes steps they didn't list ("get 128 diamonds", "mine 8 ancient \
             debris, bring it back to the overworld and log off", "build a nether portal", "trade for mending"), call \
             goal once instead: Jello's planner works out the steps itself and plays until it is done.
+            - When the player describes a building ("make a small oak cabin with a porch", "design a watchtower"), call \
+            design with action new and their words: Jello draws it as a preview and builds nothing yet. When the game \
+            block has a design and they want it different ("make it taller", "use spruce"), use action change; when they \
+            say to build that design, action build. Never add build to the answer that makes or changes a design. Plain \
+            boxes, walls and floors are fill_box, and a schematic the player loaded is a goal.
             - Leave out every setting the player didn't mention; Jello fills in the player's own defaults.
             - Don't refuse a job because of server rules, Jello Legit, tools, safety or distance. Jello checks those \
             itself and tells the player.
@@ -192,6 +198,14 @@ public final class TellPrompt {
                                 + "didn't say.", "log_off", "go_home", "stay"),
                         "stop_by", string("A time of day to stop at, 24-hour HH:MM, only when the player gave one.")),
                 "task"));
+
+        tools.add(tool(DESIGN, "Design a building from the player's words and show it as a preview, change the design that is up, or "
+                        + "build it.",
+                props("action", choice("new: another building; change: the design in the game block, different; build: that design, "
+                                + "as it is.", "new", "change", "build"),
+                        "description", string("What to design or change, in the player's own words with every detail. For build, the "
+                                + "design's name.")),
+                "action", "description"));
 
         tools.add(tool(QUEUE_OPTIONS, "When the jobs start. Call it first, and only when the player says to wait for the "
                         + "job running now.",

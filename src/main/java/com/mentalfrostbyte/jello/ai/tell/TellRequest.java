@@ -38,6 +38,9 @@ public final class TellRequest {
         if (facts.inventory() != null) {
             game.addProperty("inventory", facts.inventory());
         }
+        if (facts.design() != null) {
+            game.addProperty("design", TellText.cut(facts.design(), 40));
+        }
         return "<game>\n" + GSON.toJson(game) + "\n</game>\n<request>" + cleanText(typed) + "</request>";
     }
 

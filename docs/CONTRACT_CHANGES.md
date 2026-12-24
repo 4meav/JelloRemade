@@ -1351,3 +1351,10 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **New package** `ai.report` with `AiReports` as its only entry point, wired in `JelloAiStartup`. When the game closes, the order is `closing()`, engine `shutdown()`, `close()`. The screens wait for boards R11 and R12.
 - **New verb** `.ai report`. **New files:** `jello/ai/reports/`, `jello/ai/report.json`.
 - **Discord:** off by default. The webhook's address is only in `TokenVault`, under `Jello/ai-report/discord`; coordinates, server and names are left out unless switched on.
+
+## CR-B5-AI-DESIGN: build from a description (2026-12-24; the user: "build from description")
+- **Contract, `ai/api/JobSpec.java`, additive:** `record Design(Action action, String label)`, `enum Action { NEW, CHANGE, BUILD }`. Never a running job: `start` and `enqueue` hand it to `ai.design.Designer`, which shows a preview, or starts a `Build`.
+- **Contract, `ai/design/Designer.java` and `DesignView.java`, new:** `view()`, `design`, `change`, `build`, `discard`, `cancel` for the screen (board R3).
+- **How:** a model answers in a small JSON building language (`DesignParser`, strict; at most 48 x 48 x 48 and 20,000 blocks), with one repair round. Without a model Jello draws a cabin, house, tower, wall, bridge, pen or platform (`BuiltInDesigns`). The result is a normal file in `schematics/designs/`, selected as the placement. Nothing is built until the player says so.
+- **Chat:** `.ai design <text>`, `design change <text>`, `design build`, `design discard`. Tell Jello has a strict `design` tool, both parameters required. The game block names the design that is up.
+- **`SchematicManager`, additive:** `placement(String)`, `remove(Placement)`. `schematic/format/SpongeWriter` is shared with map art.

@@ -8,6 +8,8 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.design.Designer;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -142,6 +144,7 @@ public final class TellParser {
         int leftOut = Math.max(0, drafts.size() - MAX_JOBS);
         List<Draft> kept = new ArrayList<>(drafts.subList(0, Math.min(MAX_JOBS, drafts.size())));
         chainWhenDone(kept);
+        lookFirst(kept);
         return new Result(kept, mode, null, leftOut);
     }
 
@@ -191,12 +194,47 @@ public final class TellParser {
                 case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
                 case TellPrompt.GOAL -> this.goal(input);
+                case TellPrompt.DESIGN -> this.design(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
                         JelloText.t("ai.tell.refuse.unknownTool", "Jello AI has no job like that"));
             };
         } catch (BadInput e) {
             return refused(call.name(), JelloText.t("ai.tell.title.unreadable", "A job Jello couldn't read"),
                     JelloText.t("ai.tell.refuse.unreadable", "Jello couldn't read this job"));
+        }
+    }
+
+    // ---- Design ------------------------------------------------------------------------------------------------
+
+    private Draft design(JsonObject in) throws BadInput {
+        String current = this.world.design();
+        JobSpec.Design.Action action = switch (text(in, "action")) {
+            case "new" -> JobSpec.Design.Action.NEW;
+            case "change" -> JobSpec.Design.Action.CHANGE;
+            case "build" -> JobSpec.Design.Action.BUILD;
+            default -> throw new BadInput();
+        };
+        String words = TellText.oneLine(text(in, "description"), Designer.MAX_WORDS);
+        if (action == JobSpec.Design.Action.BUILD && current != null) {
+            words = current;
+        }
+        JobSpec.Design spec = new JobSpec.Design(action, words);
+        String title = AiWords.jobName(spec);
+        return action != JobSpec.Design.Action.NEW && current == null ? refused(TellPrompt.DESIGN, title, Designer.none())
+                : ready(TellPrompt.DESIGN, title, spec, List.of());
+    }
+
+    /** A design is looked at before it is built: no build in the answer that makes or changes it. */
+    private static void lookFirst(List<Draft> drafts) {
+        boolean drawn = false;
+        for (int i = 0; i < drafts.size(); i++) {
+            if (drafts.get(i).spec() instanceof JobSpec.Design d) {
+                if (d.action() == JobSpec.Design.Action.BUILD && drawn) {
+                    drafts.set(i, refused(TellPrompt.DESIGN, drafts.get(i).title(),
+                            JelloText.t("ai.design.lookFirst", "Look at the preview first, then say “build it”.")));
+                }
+                drawn |= d.action() != JobSpec.Design.Action.BUILD;
+            }
         }
     }
 

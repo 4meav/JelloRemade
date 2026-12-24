@@ -49,6 +49,23 @@ class TellParserTest {
         return result.drafts().get(0);
     }
 
+    // ---- design ------------------------------------------------------------------------------------------------
+
+    @Test
+    void designShowsAndOnlyBuildsWhatIsThere() {
+        TellParser.Draft made = this.one("design", "{\"action\":\"new\",\"description\":\"a small oak cabin\"}");
+        assertEquals(new JobSpec.Design(JobSpec.Design.Action.NEW, "a small oak cabin"), made.spec());
+        assertTrue(this.one("design", "{\"action\":\"change\",\"description\":\"taller\"}").refused(), "nothing to change");
+        assertTrue(this.one("design", "{\"action\":\"build\",\"description\":\"x\"}").refused());
+        assertTrue(this.one("design", "{\"action\":\"explode\",\"description\":\"x\"}").refused());
+        this.world.design = "Oak cabin";
+        assertEquals(new JobSpec.Design(JobSpec.Design.Action.BUILD, "Oak cabin"),
+                this.one("design", "{\"action\":\"build\",\"description\":\"it\"}").spec());
+        TellParser.Result both = this.parse("design", "{\"action\":\"new\",\"description\":\"a tower\"}", "design",
+                "{\"action\":\"build\",\"description\":\"tower\"}");
+        assertTrue(both.drafts().get(1).refused(), "looked at first");
+    }
+
     // ---- go_to -------------------------------------------------------------------------------------------------
 
     @Test

@@ -13,9 +13,10 @@ import java.util.Set;
 /**
  * Everything from the game that goes into a request, and nothing else (PLAN.md section 3): place names in this
  * dimension (no coordinates), recent place names, the dimension, and the inventory summary only when the player
- * switched it on.
+ * switched it on. The name of the building design that is up, when there is one.
  */
-public record GameFacts(String dimension, List<String> places, List<String> recent, @Nullable String inventory) {
+public record GameFacts(String dimension, List<String> places, List<String> recent, @Nullable String inventory,
+                        @Nullable String design) {
     public static final int MAX_PLACES = 40;
     public static final int MAX_PLACE_NAME = 32;
     public static final int MAX_RECENT = 5;
@@ -51,7 +52,7 @@ public record GameFacts(String dimension, List<String> places, List<String> rece
             }
         }
         return new GameFacts(dimensionName(dimension), new ArrayList<>(names), recent,
-                inventory ? world.inventorySummary() : null);
+                inventory ? world.inventorySummary() : null, world.design());
     }
 
     /** "overworld", "the_nether", "the_end", or "other" (a modded dimension's name is not sent). */
