@@ -1344,3 +1344,10 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Mods folder:** the store's record is `.jello-plugins.json`; waiting updates are `.jello-store-*.new`. Only jars in that record with the same SHA-256 are ever replaced or removed.
 - **Loaded jars:** swapped by `StoreSwap`, a small Java process started as the game closes.
 - **Commands:** `.plugins store|install|update|remove`, also in Jello Legit.
+
+## CR-B5-AI-REPORT: the overnight report (2026-12-24; the user: "Also add the overnight report")
+- **`AiListener`:** `died(jobId, at)` and `answered(jobId, choice)`, both default methods.
+- **`JelloAi.history()`** is kept between starts, per world: `JelloAiEngine.clearHistory()` and `historyFrom(older)`; restored records get new ids. `JelloAiEngine.origin()`, `bag()` and `chatLine()` are public.
+- **New package** `ai.report` with `AiReports` as its only entry point, wired in `JelloAiStartup`. When the game closes, the order is `closing()`, engine `shutdown()`, `close()`. The screens wait for boards R11 and R12.
+- **New verb** `.ai report`. **New files:** `jello/ai/reports/`, `jello/ai/report.json`.
+- **Discord:** off by default. The webhook's address is only in `TokenVault`, under `Jello/ai-report/discord`; coordinates, server and names are left out unless switched on.
