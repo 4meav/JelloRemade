@@ -334,6 +334,23 @@ class TellParserTest {
     }
 
     @Test
+    void trading() {
+        JobSpec.Trade buy = assertInstanceOf(JobSpec.Trade.class, this.one("trade",
+                "{\"action\":\"buy\",\"item\":\"minecraft:enchanted_book\",\"enchantment\":\"minecraft:mending\",\"max_price\":20,\"reroll\":true}").spec());
+        assertEquals("minecraft:mending", buy.enchantment());
+        assertEquals(1, buy.count());
+        assertEquals(20, buy.maxPrice());
+        assertTrue(buy.buy() && buy.reroll() && !buy.each());
+        JobSpec.Trade sell = assertInstanceOf(JobSpec.Trade.class, this.one("trade", "{\"action\":\"sell\",\"item\":\"minecraft:stick\"}").spec());
+        assertTrue(!sell.buy() && sell.count() == 0);
+        assertTrue(this.one("trade", "{\"action\":\"buy\",\"item\":\"minecraft:bread\",\"max_price\":0}").refused(), "0 is no missing price");
+        assertTrue(this.one("trade", "{\"action\":\"steal\",\"item\":\"minecraft:bread\"}").refused());
+        assertTrue(this.one("trade", "{\"action\":\"buy\",\"item\":\"minecraft:gizmo\"}").refused());
+        this.ai.legit = true;
+        assertTrue(this.one("trade", "{\"action\":\"buy\",\"item\":\"minecraft:bread\"}").refused());
+    }
+
+    @Test
     void stashAtAPlace() {
         TellParser.Draft draft = this.one("stash", "{\"place\":\"home\"}");
         JobSpec.Stash stash = assertInstanceOf(JobSpec.Stash.class, draft.spec());

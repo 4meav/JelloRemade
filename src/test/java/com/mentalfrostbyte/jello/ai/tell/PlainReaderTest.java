@@ -82,6 +82,25 @@ class PlainReaderTest {
     }
 
     @Test
+    void trading() {
+        this.all("get me a Mending book", "Buy Mending book",
+                "buy 16 ender pearls", "Buy 16 × ender pearl",
+                "sell all my sticks", "Sell every stick",
+                "please sell 64 paper to the librarian, then go home", "Sell 64 × paper | Go to Home",
+                "could you buy an efficiency 5 book for at most 40 emeralds", "Buy Efficiency V book",
+                "buy 16 ender pearls and a clock", "Buy 16 × ender pearl | Buy clock",
+                "sell my rotten flesh and buy 4 bread", "Sell every rotten flesh | Buy 4 × bread");
+        assertEquals("{\"action\":\"buy\",\"item\":\"minecraft:enchanted_book\",\"enchantment\":\"minecraft:mending\",\"count\":1,"
+                + "\"max_price\":20,\"price_each\":false,\"reroll\":true}", this.input("get me a mending book for 20 emeralds, reroll if needed"));
+        assertTrue(this.input("buy 16 ender pearls for no more than 5 emeralds each").contains("\"max_price\":5,\"price_each\":true"));
+        // Not guessed at: which of the two is the price for?
+        assertTrue(this.cards("buy 16 ender pearls and a clock for 20 emeralds").startsWith("? "));
+        assertTrue(this.cards("sell everything but my sticks").startsWith("? "));
+        assertTrue(this.cards("buy 5 emeralds").startsWith("? "));
+        assertTrue(this.cards("sell all my logs").startsWith("? "));
+    }
+
+    @Test
     void goals() {
         this.all("Mine 128 diamonds and put in the chest and log off when done", "128 diamonds, into the chest, then log off",
                 "Hey Jello, could you please get me a hundred and twenty eight diamonds?", "128 diamonds",

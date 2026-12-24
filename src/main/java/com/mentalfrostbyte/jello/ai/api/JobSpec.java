@@ -344,6 +344,30 @@ public sealed interface JobSpec {
     }
 
     /**
+     * Buy an item from villagers, or sell one to them (CR-B5-AI-TRADE). Goes to the best villager it knows, else looks at
+     * the trades of villagers near the player. Trades in whole steps, never past {@code count} or {@code maxPrice}.
+     * WALK rules; Jello only: Jello Legit never runs one.
+     *
+     * @param buy         buy {@code item} from villagers; false sells it to them
+     * @param item        item id ("minecraft:enchanted_book" for a book with {@code enchantment})
+     * @param enchantment buying: the enchantment it must have ("minecraft:mending"), or null
+     * @param level       the lowest level of {@code enchantment} that will do; 0 for any
+     * @param count       how many items; 0 when selling: every one in the bag
+     * @param maxPrice    buying: the most emeralds to pay, 0 for no limit
+     * @param each        {@code maxPrice} is for one item; false: for all of them together
+     * @param reroll      when no villager has the book, reroll a librarian that was never traded with (breaks its lectern
+     *                    and puts it back)
+     */
+    record Trade(boolean buy, String item, @Nullable String enchantment, int level, int count, int maxPrice, boolean each,
+                 boolean reroll, String label) implements JobSpec {
+        public Trade {
+            count = Math.max(buy ? 1 : 0, count);
+            level = Math.max(0, level);
+            maxPrice = Math.max(0, maxPrice);
+        }
+    }
+
+    /**
      * A named spot (an Atlas place or waypoint) as it was when the spec was made.
      */
     record Place(String name, BlockPos pos, ResourceKey<Level> dimension) {

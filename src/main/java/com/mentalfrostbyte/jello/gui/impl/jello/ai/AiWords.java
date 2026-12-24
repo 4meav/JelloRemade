@@ -205,6 +205,7 @@ public final class AiWords {
                 case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
+            case JobSpec.Trade tr -> tr.buy() ? t("ai.job.buy", "Buying {0}", tr.label()) : t("ai.job.sell", "Selling {0}", tr.label());
         };
     }
 
@@ -254,6 +255,7 @@ public final class AiWords {
                 case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
+            case JobSpec.Trade tr -> tr.buy() ? t("ai.name.buy", "Buy {0}", tr.label()) : t("ai.name.sell", "Sell {0}", tr.label());
         };
     }
 
@@ -277,6 +279,11 @@ public final class AiWords {
             case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
                     + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
+            case JobSpec.Trade tr -> !tr.buy() ? t("ai.detail.sell", "To the villager that pays the most")
+                    : (tr.maxPrice() == 0 ? t("ai.detail.buy", "From the cheapest villager")
+                    : tr.each() ? t("ai.detail.buy_each", "For {0} emeralds each at most", num(tr.maxPrice()))
+                    : t("ai.detail.buy_max", "For {0} emeralds at most", num(tr.maxPrice())))
+                    + (tr.reroll() ? " · " + t("ai.detail.buy_reroll", "rerolls a librarian if needed") : "");
         };
     }
 
@@ -366,6 +373,7 @@ public final class AiWords {
             case JobSpec.Goal g -> g.item();
             case JobSpec.Fill f -> f.block();
             case JobSpec.Build b -> "minecraft:bricks";
+            case JobSpec.Trade tr -> tr.item();
         };
     }
 
@@ -621,6 +629,7 @@ public final class AiWords {
                     case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
                 };
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
+                case JobSpec.Trade tr -> jobName(tr);
             };
         }
 
@@ -630,6 +639,9 @@ public final class AiWords {
     /** Why a mining or area job ended short ("No more known iron ore nearby", "3 blocks left"), or null. */
     public static @Nullable String shortReason(JobRecord record) {
         AiStatus.Mining mined = record.mining();
+        if (record.outcome() == JobRecord.Outcome.DONE && record.spec() instanceof JobSpec.Trade) {
+            return record.reason(); // "Bought 16 × ender pearl for 80 emeralds"
+        }
         if (record.outcome() == JobRecord.Outcome.DONE && record.spec() instanceof JobSpec.Area) {
             return record.reason(); // "3 blocks left"
         }

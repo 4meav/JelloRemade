@@ -17,6 +17,7 @@ public final class TellPrompt {
     public static final String CLEAR_AREA = "clear_area";
     public static final String FILL_BOX = "fill_box";
     public static final String STASH = "stash";
+    public static final String TRADE = "trade";
     public static final String GOAL = "goal";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
@@ -34,7 +35,7 @@ public final class TellPrompt {
             nothing else.
             - Make only the jobs the player asked for. Don't add steps of your own.
             - When the player wants a result that takes steps they didn't list ("get 128 diamonds", "mine 8 ancient \
-            debris, bring it back to the overworld and log off", "build a nether portal", "trade for mending"), call \
+            debris, bring it back to the overworld and log off", "build a nether portal"), call \
             goal once instead: Jello's planner works out the steps itself and plays until it is done.
             - Leave out every setting the player didn't mention; Jello fills in the player's own defaults.
             - Don't refuse a job because of server rules, Jello Legit, tools, safety or distance. Jello checks those \
@@ -176,6 +177,20 @@ public final class TellPrompt {
                 "action");
         stash.addProperty("strict", false); // see fill_box
         tools.add(stash);
+
+        JsonObject trade = tool(TRADE, "Buy an item from villagers, or sell one to them. An enchanted book the player wants (\"get me "
+                        + "a Mending book\") is bought here too. One call for each kind of item.",
+                props("action", choice("buy from villagers, or sell to them.", "buy", "sell"),
+                        "item", string("The item, as a Minecraft id or name; minecraft:enchanted_book for a book with an enchantment."),
+                        "enchantment", string("When buying something enchanted: the enchantment, such as minecraft:mending."),
+                        "level", integer("The enchantment's level, only when the player gave one."),
+                        "count", integer("How many items. Leave out for one when buying, and for all of them when selling."),
+                        "max_price", integer("The most emeralds to pay, only when the player gave a limit."),
+                        "price_each", bool("True when max_price is for each item and not for all together."),
+                        "reroll", bool("True only when the player says a librarian may be rerolled for the book.")),
+                "action", "item");
+        trade.addProperty("strict", false); // see fill_box
+        tools.add(trade);
 
         tools.add(tool(GOAL, "Anything that takes steps the player didn't list: Jello's planner works out the steps "
                         + "(tools, food, travel, portals, crafting, chests, trading) and plays until it is done, without "

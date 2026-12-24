@@ -180,6 +180,21 @@ final class GoalActs {
                     String no = ai.refuses(fill);
                     yield no != null ? new Now(no) : new Run(ai.goalChild(fill), what);
                 }
+                case "trade" -> {
+                    String action = String.valueOf(GoalAgent.text(in, "action"));
+                    if (!action.equals("buy") && !action.equals("sell")) {
+                        yield new Now("action has to be buy or sell");
+                    }
+                    TradeWords.Read read = TradeWords.of(action.equals("buy"), GoalAgent.text(in, "item"),
+                            GoalAgent.text(in, "enchantment"), num(in, "level", 0), num(in, "count", 0),
+                            in.has("max_price") && num(in, "max_price", 1) < 1 ? -1 : num(in, "max_price", 0),
+                            in.has("price_each") && in.get("price_each").getAsBoolean(), in.has("reroll") && in.get("reroll").getAsBoolean());
+                    if (read.trade() == null) {
+                        yield new Now(String.valueOf(read.error()));
+                    }
+                    String no = ai.refuses(read.trade());
+                    yield no != null ? new Now(no) : new Run(ai.goalChild(read.trade()), what);
+                }
                 case "break_block" -> {
                     BlockPos p = pos(in);
                     if (player.level().getBlockState(p).isAir()) {
