@@ -22,6 +22,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.schematic.SchematicHelper;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.render.SchematicPicture;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -439,9 +441,8 @@ public final class AiDesignScreen extends AiScreen {
             }
             case "move" -> AiScreens.build();
             case "materials" -> {
-                SchematicHelper.Result result = SchematicHelper.get().gather();
-                this.tell(result.ok() ? null : result.text());
-                if (result.ok()) {
+                PlacementView view = SchematicManager.get().activeView(); // only gets them: nothing is placed until Build
+                if (view != null && AiActions.run(JobSpec.Build.materials(view.schematic().name()), queue) && !queue) {
                     this.minecraft.gui.setScreen(null);
                 }
             }

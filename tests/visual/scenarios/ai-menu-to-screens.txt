@@ -22,7 +22,10 @@ cmd /item replace block 25 150 27 container.5 with cobblestone 64
 cmd /item replace block 25 150 27 container.6 with lantern 8
 cmd /gamemode survival
 cmd /clear @s
-cmd /tp @s 20.5 150 30.5 180 5
+cmd /tp @s 22.5 150 27.5 -90 25
+sleep-real 1500
+ai farmchest Storage
+cmd /tp @s 20.5 150 32.5 180 5
 sleep-real 1500
 ai open hub
 sleep-real 1200
@@ -86,6 +89,7 @@ capture mj_09_discarded
 mouse 430 869
 sleep-real 200
 ui6 click
+sleep-real 500
 ui6 type a small oak cabin with a porch
 sleep-real 300
 ui6 key 40
@@ -101,6 +105,13 @@ capture mj_11_got
 ai open design
 sleep-real 1500
 capture mj_12_have_it
+mouse 1675 869
+sleep-real 300
+ui6 click
+sleep-real 2000
+sleep-job 200000
+sleep-real 1000
+capture mj_12b_built
 ui6 style 5
 ai open hub
 sleep-real 1200
