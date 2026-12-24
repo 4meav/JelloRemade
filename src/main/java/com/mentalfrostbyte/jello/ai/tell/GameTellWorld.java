@@ -160,6 +160,11 @@ public final class GameTellWorld implements TellWorld {
     }
 
     @Override
+    public @Nullable String design() {
+        return com.mentalfrostbyte.jello.ai.design.Designer.get().currentName();
+    }
+
+    @Override
     public @Nullable String inventorySummary() {
         if (this.mc.player == null) {
             return null;

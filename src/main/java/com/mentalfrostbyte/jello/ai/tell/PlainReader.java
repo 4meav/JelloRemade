@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.ai.tell;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.design.DesignWords;
 import com.mentalfrostbyte.jello.ai.jobs.AiItems;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.core.BlockPos;
@@ -58,7 +60,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue");
+            "equip", "open", "queue", "design");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -157,7 +159,7 @@ public final class PlainReader {
     }
 
     /** "a hundred and twenty" → 120, "two stacks of" → 128, "half a stack" → 32, "a dozen" → 12. */
-    static String numbers(String text) {
+    public static String numbers(String text) {
         String[] w = text.split(" ");
         List<String> out = new ArrayList<>();
         for (int i = 0; i < w.length; ) {
@@ -411,6 +413,15 @@ public final class PlainReader {
         }
         String verb = w.removeFirst();
         String rest = String.join(" ", w);
+        String asked = wanted && verb.equals("get") ? "make" : verb; // "I want a small cabin"
+        JobSpec.Design.Action design = DesignWords.action(asked, rest, this.world.design());
+        if (design != null) {
+            JsonObject in = new JsonObject();
+            in.addProperty("action", design.name().toLowerCase(Locale.ROOT));
+            in.addProperty("description", this.shown(DesignWords.text(asked, rest)));
+            acts.add(new Act(TellPrompt.DESIGN, in));
+            return;
+        }
         try {
             switch (verb) {
                 case "go", "goto", "walk", "run", "head", "travel", "return", "come", "navigate", "take", "bring" -> {

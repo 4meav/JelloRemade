@@ -56,6 +56,19 @@ class PlainReaderTest {
         assertEquals("{\"blocks\":[\"minecraft:stone\"],\"y\":11,\"keep_other_ores\":true}", this.input("mine stone at y 11 and keep other ores"));
     }
 
+    @Test
+    void designs() {
+        this.all("make a small oak cabin with a porch", "Design: make a small oak cabin with a porch",
+                "Design me a watchtower, 12 blocks high", "Design: me a watchtower, 12 blocks high",
+                "I want a birch house with a flat roof", "Design: make a birch house with a flat roof",
+                "mine 20 oak logs, then build a bridge", "Mine 20 Oak Log | Design: build a bridge",
+                "build a wall of oak planks 10 long and 4 high", "Fill 10×4×1");
+        this.world.design = "Oak cabin";
+        this.all("make it taller and use spruce", "Change the design: make it taller and use spruce",
+                "build it", "Build Oak cabin",
+                "design a tower and build it", "Design: a tower | refused: Build Oak cabin");
+    }
+
     private String input(String typed) {
         List<ModelReply.ToolCall> calls = this.reply(typed).calls();
         assertEquals(1, calls.size(), typed);

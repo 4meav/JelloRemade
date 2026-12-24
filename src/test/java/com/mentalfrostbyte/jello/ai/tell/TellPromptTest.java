@@ -31,7 +31,7 @@ class TellPromptTest {
             assertFalse(object.get("description").getAsString().isBlank());
         }
         assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "fill_box", "stash", "goal",
-                "queue_options", "cannot_do"), names);
+                "design", "queue_options", "cannot_do"), names);
         assertTrue(tools.size() <= 20, "at most 20 strict tools");
     }
 
@@ -68,7 +68,7 @@ class TellPromptTest {
     void toolsAreACopy() {
         JsonArray first = TellPrompt.tools();
         first.remove(0);
-        assertEquals(11, TellPrompt.tools().size());
+        assertEquals(12, TellPrompt.tools().size());
     }
 
     private static int optionalCount(JsonObject schema) {

@@ -20,6 +20,7 @@ import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.design.DesignChat;
 import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
@@ -1181,6 +1182,9 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public StartResult start(JobSpec spec, Origin origin) {
+        if (spec instanceof JobSpec.Design design) {
+            return DesignChat.start(design, false, this.chat);
+        }
         StartResult check = this.admit(spec);
         if (check.outcome() != StartResult.Outcome.STARTED && check.outcome() != StartResult.Outcome.GUIDING) {
             return check;
@@ -1198,6 +1202,9 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public StartResult enqueue(JobSpec spec, Origin origin) {
+        if (spec instanceof JobSpec.Design design) {
+            return DesignChat.start(design, true, this.chat);
+        }
         if (this.job == null) {
             return this.start(spec, origin);
         }
@@ -1394,6 +1401,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
             case JobSpec.Build b -> new BuildJob(this, b, false);
+            case JobSpec.Design d -> throw new IllegalStateException("A design is no job"); // start and enqueue take it first
             case JobSpec.Fill f -> new BuildJob(this, f, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
         };
@@ -2260,12 +2268,17 @@ public final class JelloAiEngine implements JelloAi {
             this.chat.accept(JelloText.t("ai.end.notInWorld", "Not in a world"));
             return false;
         }
+        DesignChat.Line design = DesignChat.read(line);
+        if (design != null) {
+            return DesignChat.run(design, this.chat);
+        }
         return AiChat.run(this, this.grammar, line, player.getBlockY(), this.chat);
     }
 
     @Override
     public List<String> complete(String partial) {
-        return Minecraft.getInstance().player == null ? List.of() : this.grammar.complete(partial);
+        return Minecraft.getInstance().player == null ? List.of()
+                : DesignChat.read(partial) != null ? DesignChat.complete(partial) : this.grammar.complete(partial);
     }
 
     /** Where {@code .ai} replies go; chat by default. */

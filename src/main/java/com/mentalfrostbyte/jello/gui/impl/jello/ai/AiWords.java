@@ -205,6 +205,7 @@ public final class AiWords {
                 case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
+            case JobSpec.Design d -> jobName(d);
         };
     }
 
@@ -254,6 +255,11 @@ public final class AiWords {
                 case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
+            case JobSpec.Design d -> switch (d.action()) {
+                case NEW -> t("ai.name.design", "Design: {0}", d.label());
+                case CHANGE -> t("ai.name.design_change", "Change the design: {0}", d.label());
+                case BUILD -> t("ai.name.build", "Build {0}", d.label());
+            };
         };
     }
 
@@ -277,6 +283,8 @@ public final class AiWords {
             case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
                     + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
+            case JobSpec.Design d -> d.action() == JobSpec.Design.Action.BUILD ? t("ai.detail.design_build", "The design in the preview")
+                    : t("ai.detail.design", "Shows a preview, builds nothing yet");
         };
     }
 
@@ -366,6 +374,7 @@ public final class AiWords {
             case JobSpec.Goal g -> g.item();
             case JobSpec.Fill f -> f.block();
             case JobSpec.Build b -> "minecraft:bricks";
+            case JobSpec.Design d -> "minecraft:oak_door";
         };
     }
 
@@ -621,6 +630,7 @@ public final class AiWords {
                     case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
                 };
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
+                case JobSpec.Design d -> jobName(d);
             };
         }
 

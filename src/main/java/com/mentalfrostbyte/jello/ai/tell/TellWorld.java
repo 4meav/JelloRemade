@@ -74,6 +74,11 @@ public interface TellWorld {
     /** The horizontal way the player faces. */
     Direction facing();
 
+    /** The name of the building design that is up ({@code ai.design.Designer}), or null. */
+    default @Nullable String design() {
+        return null;
+    }
+
     /** "pickaxe: iron, free slots: 5-9, torches: yes, food: yes", or null when not in a world. */
     @Nullable String inventorySummary();
 }
