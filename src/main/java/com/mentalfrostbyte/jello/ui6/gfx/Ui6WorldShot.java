@@ -77,6 +77,11 @@ public final class Ui6WorldShot {
         }
     }
 
+    /** Copies {@code source}, a picture drawn like the world (row 0 at the bottom), the right way up for the UI canvas. */
+    public static void flip(GpuTextureView source, GpuTextureView destination) {
+        Ui6Backdrop.pass(Ui6Pipelines.KAWASE_FLIP, source, destination);
+    }
+
     private static void release() {
         GpuTexture oldTexture = texture;
         GpuTextureView oldView = view;

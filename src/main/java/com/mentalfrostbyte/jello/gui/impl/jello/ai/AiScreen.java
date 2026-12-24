@@ -32,7 +32,7 @@ public abstract class AiScreen extends Ui6Screen {
     @Override
     protected final void draw(Ui6Context ui) {
         if (this.alwaysSix()) {
-            AiLook.inSix(() -> this.drawAll(ui));
+            com.mentalfrostbyte.jello.ui6.JelloUi.jello6(() -> this.drawAll(ui));
         } else {
             this.drawAll(ui);
         }

@@ -1392,3 +1392,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   has been traded with; it breaks only that villager's lectern, from where it can put it back, and says so if the
   lectern is left out.
 - `TradeMemory.note`, `profession` and `offers` are public.
+
+## CR-B6-DESIGN-SCREEN: the Design a build screen and pictures of schematics (2026-12-24; the user approved the mockups R1 to R13)
+
+- `AiScreens.design(parent)` opens `AiDesignScreen` (board R3). It reads `Designer` each frame and keeps no design itself.
+- `Designer`: `said()` is the talk since the last new design, `undo()`, `canUndo()` and `changes()` take changes back (the last 20).
+- `SchematicPicture` draws a `PlacementView` with its real blocks in any Jello screen: drag turns it, the wheel zooms. Its faces are
+  made off the render thread; past 220,000 faces the top layers are left out and `layersLeftOut()` says how many.
+- `AiScreen.alwaysSix()`: a screen that is new in Jello 6 returns true and keeps that look in both UI styles.
+- `Ui6WorldShot.flip` turns a rendered target the right way up for the canvas.

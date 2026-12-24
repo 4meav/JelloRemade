@@ -1,0 +1,42 @@
+# The Design a build screen (board R3) without a model: first time, a design, a change, undo, a refusal, discard, then UI style 5.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /give @s oak_planks 64
+cmd /give @s oak_log 12
+cmd /tp @s 20.5 150 30.5 180 5
+sleep-real 1500
+ai open design
+sleep-real 1500
+capture ds_01_first
+ai engine exec design a small oak cabin with a porch
+sleep-real 3000
+capture ds_02_design
+ai engine exec design change make it taller and use spruce
+sleep-real 3000
+capture ds_03_changed
+ai engine exec design change add a moat
+sleep-real 1500
+capture ds_04_refused
+ui6 style 5
+sleep-real 1000
+capture ds_05_style5
+ui6 style 6
+cmd /time set 18000
+sleep-real 2000
+capture ds_06_night
+ai engine exec design discard
+sleep-real 1000
+capture ds_07_discarded
+quit

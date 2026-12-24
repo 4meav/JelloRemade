@@ -68,6 +68,33 @@ public final class Designer {
         }
     }
 
+    /**
+     * One line of the talk about the design that is up.
+     *
+     * @param mine    the player said it; otherwise Jello did
+     * @param model   who designed it, "" for Jello's own shapes and for the player's lines
+     * @param seconds how long it took, or -1 when that isn't worth saying
+     * @param change  which change this was, from 1; 0 for a new design and for anything that failed
+     * @param failed  it says why nothing came of the request
+     */
+    public record Said(boolean mine, String text, String model, double dollars, boolean costKnown, int seconds, int change, boolean failed) {
+        static Said player(String text) {
+            return new Said(true, text, "", 0, true, -1, 0, false);
+        }
+    }
+
+    /** Lines kept of one talk. */
+    private static final int MAX_SAID = 60;
+    /** Changes that can be undone. */
+    private static final int MAX_UNDO = 20;
+
+    /** The talk since the last new design; a screen that is opened again still shows it. */
+    private final List<Said> said = new ArrayList<>();
+    /** What the design was before each change, the latest last. */
+    private final java.util.ArrayDeque<Current> undo = new java.util.ArrayDeque<>();
+    private int changes;
+    private long askedAt;
+
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "Jello Design");
         thread.setDaemon(true);
@@ -136,6 +163,9 @@ public final class Designer {
         }
         boolean was = this.busy != DesignView.State.NONE;
         this.busy = DesignView.State.NONE;
+        if (was) {
+            this.say(new Said(false, JelloText.t("ai.design.stopped", "Stopped. Nothing changed."), "", 0, true, -1, 0, false));
+        }
         return was;
     }
 
@@ -179,6 +209,53 @@ public final class Designer {
         return result;
     }
 
+    /** The talk about the design, oldest first. */
+    public List<Said> said() {
+        return java.util.Collections.unmodifiableList(this.said);
+    }
+
+    /** Changes made to the design that is up; the number of the one {@link #undo()} takes back. */
+    public int changes() {
+        return this.changes;
+    }
+
+    /** True when {@link #undo()} has a change to take back. */
+    public boolean canUndo() {
+        return !this.undo.isEmpty() && this.busy == DesignView.State.NONE && this.current != null && !building();
+    }
+
+    /** Takes the last change back; the design stays where it is. Returns why it can't, or null. */
+    public @Nullable String undo() {
+        if (!this.canUndo()) {
+            return building() ? busyBuilding() : this.busy != DesignView.State.NONE ? waiting() : JelloText.t("ai.design.noUndo", "There is no change to take back.");
+        }
+        Current now = this.current;
+        Current earlier = this.undo.removeLast();
+        this.error = null;
+        this.words = "";
+        this.done = null;
+        this.undoing = true;
+        try {
+            this.ready(earlier.design(), earlier.built(), earlier.spec(), earlier.model(), now);
+        } finally {
+            this.undoing = false;
+        }
+        if (this.error == null) {
+            this.changes--;
+            this.say(new Said(false, JelloText.t("ai.design.undone", "Took the last change back."), "", 0, true, -1, 0, false));
+        }
+        return this.error;
+    }
+
+    private boolean undoing;
+
+    private void say(Said line) {
+        this.said.add(line);
+        if (this.said.size() > MAX_SAID) {
+            this.said.removeFirst();
+        }
+    }
+
     /**
      * Drops the design: its preview goes, its file too unless the player changed it, and the schematic that was active
      * before it is active again. Blocks already built stay. Returns why it can't, or null.
@@ -198,6 +275,9 @@ public final class Designer {
         this.current = null;
         this.error = null;
         this.words = "";
+        this.said.clear();
+        this.undo.clear();
+        this.changes = 0;
         return null;
     }
 
@@ -242,6 +322,11 @@ public final class Designer {
         this.words = said;
         this.change = change;
         this.error = null;
+        if (!change) {
+            this.said.clear();
+        }
+        this.say(Said.player(said));
+        this.askedAt = System.nanoTime();
         this.calls = 0;
         this.dollars = 0;
         this.costKnown = true;
@@ -312,6 +397,9 @@ public final class Designer {
 
     private void failed(String why) {
         this.error = why;
+        if (!this.undoing) {
+            this.say(new Said(false, why, "", this.dollars, this.costKnown, -1, 0, true));
+        }
         this.tell();
     }
 
@@ -377,7 +465,34 @@ public final class Designer {
         String earlier = before != null ? before.earlier() : active == null || active.file().equals(saved.relative()) ? null : active.file();
         this.current = new Current(design, built, spec, saved, earlier, Materials.compute(new PlacementView(schematic, placement), null, null), notes,
                 model, false);
+        if (!this.undoing) {
+            this.remember(before);
+        }
         this.tell();
+    }
+
+    /** Notes the design that is ready in the talk, and what it was before for {@link #undo()}. */
+    private void remember(@Nullable Current before) {
+        Current c = java.util.Objects.requireNonNull(this.current);
+        if (before == null) {
+            this.undo.clear();
+            this.changes = 0;
+        } else {
+            this.undo.addLast(before);
+            if (this.undo.size() > MAX_UNDO) {
+                this.undo.removeFirst();
+            }
+            this.changes++;
+        }
+        Schematic s = c.schematic();
+        String size = JelloText.t("ai.design.size", "{0} × {1}, {2} high, {3} blocks", s.sizeX(), s.sizeZ(), s.sizeY(), String.format("%,d", s.blockCount()));
+        StringBuilder text = new StringBuilder(before == null ? JelloText.t("ai.design.said.new", "{0}: {1}.", c.design().name(), size)
+                : JelloText.t("ai.design.said.changed", "Done. {0} is now {1}.", c.design().name(), size));
+        for (String note : c.notes()) {
+            text.append(' ').append(note);
+        }
+        int seconds = c.model().isEmpty() ? -1 : (int) Math.max(1, Math.round((System.nanoTime() - this.askedAt) / 1.0E9));
+        this.say(new Said(false, text.toString(), c.model(), this.dollars, this.costKnown, seconds, before == null ? 0 : this.changes, false));
     }
 
     private static String blockName(String id) {
