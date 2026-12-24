@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
@@ -38,7 +39,9 @@ public final class ReportSettings {
         /** Attaches the job's last picture. */
         SEND_PICTURE(false),
         /** Takes pictures for the reports. */
-        PICTURES(true);
+        PICTURES(true),
+        /** "While you were away" when the player moves again: a line in chat and the card in Jello AI's menu. */
+        AWAY_CARD(true);
 
         private final boolean first;
 
@@ -56,8 +59,12 @@ public final class ReportSettings {
         }
     }
 
+    /** How many reports a world can keep, the most first. */
+    public static final List<Integer> KEEP = List.of(100, 50, 20);
+
     private final @Nullable Path file;
     private final Executor disk;
+    private int keep = KEEP.getFirst();
     private final Map<Switch, Boolean> values = new EnumMap<>(Switch.class);
 
     /** @param file null keeps them in memory (tests) */
@@ -74,6 +81,26 @@ public final class ReportSettings {
             JsonElement value = json == null ? null : json.get(s.key());
             this.values.put(s, value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() ? value.getAsBoolean() : s.first);
         }
+        JsonElement kept = json == null ? null : json.get("keepReports");
+        if (kept != null && kept.isJsonPrimitive() && kept.getAsJsonPrimitive().isNumber() && KEEP.contains(kept.getAsInt())) {
+            this.keep = kept.getAsInt();
+        }
+    }
+
+    /** How many reports each world keeps. */
+    public synchronized int keep() {
+        return this.keep;
+    }
+
+    /** One of {@link #KEEP}. The older ones go when the next report is written, not before. */
+    public synchronized void setKeep(int reports) {
+        if (!KEEP.contains(reports)) {
+            throw new IllegalArgumentException("Not one of " + KEEP);
+        }
+        if (this.keep != reports) {
+            this.keep = reports;
+            this.save();
+        }
     }
 
     public synchronized boolean on(Switch s) {
@@ -81,11 +108,18 @@ public final class ReportSettings {
     }
 
     public synchronized void set(Switch s, boolean on) {
-        if (this.values.put(s, on) == on || this.file == null) {
+        if (this.values.put(s, on) != on) {
+            this.save();
+        }
+    }
+
+    private void save() {
+        if (this.file == null) {
             return;
         }
         JsonObject json = new JsonObject();
         this.values.forEach((key, value) -> json.addProperty(key.key(), value));
+        json.addProperty("keepReports", this.keep);
         Path to = this.file;
         this.disk.execute(() -> {
             try {

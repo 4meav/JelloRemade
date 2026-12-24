@@ -654,7 +654,7 @@ public final class TellParser {
         String enchantment = optText(in, "enchantment");
         com.mentalfrostbyte.jello.ai.jobs.TradeWords.Read read = com.mentalfrostbyte.jello.ai.jobs.TradeWords.of(buy, item,
                 enchantment == null ? null : TellText.oneLine(enchantment, 48), small(level), count != null && count < 1 ? -1 : small(count),
-                price != null && price < 1 ? -1 : small(price), optBool(in, "price_each"), optBool(in, "reroll"));
+                price != null && price < 1 ? -1 : small(price), optBool(in, "price_each"), optBool(in, "reroll")).sellFirst(optBool(in, "sell_first"));
         JobSpec.Trade trade = read.trade();
         if (trade == null) {
             return refused(TellPrompt.TRADE, buy ? JelloText.t("ai.name.buy", "Buy {0}", item) : JelloText.t("ai.name.sell", "Sell {0}", item),

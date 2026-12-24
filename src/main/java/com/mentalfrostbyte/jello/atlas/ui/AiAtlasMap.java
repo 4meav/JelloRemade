@@ -25,6 +25,10 @@ final class AiAtlasMap {
     }
 
     static void draw(Paint p, MapPane map, AtlasScreen screen, float x, float y, float w, float h) {
+        if (!screen.way().isEmpty()) {
+            way(p, map, screen.way());
+        }
+
         JelloAi ai = JelloAi.get();
         if (!ai.available()) {
             return;
@@ -57,6 +61,20 @@ final class AiAtlasMap {
                 AiAtlas.tag(p, AiAtlas.t("ai.atlas.you", "You"), px, py - 26);
             }
         }
+    }
+
+    /** The way a job went: one line, a ring where it began and the pin where it ended. */
+    private static void way(Paint p, MapPane map, List<BlockPos> path) {
+        float[][] line = points(map, path);
+        int n = line[0].length;
+        if (n > 1) {
+            p.polyline(line[0], line[1], n, 9, Ui6Color.withAlpha(0xFFFFFFFF, 0.95F), 0, 0);
+            p.polyline(line[0], line[1], n, 4, Style.accent(), 0, 0);
+        }
+
+        p.circle(line[0][0], line[1][0], 7, Style.card());
+        p.circle(line[0][0], line[1][0], 4.5F, Style.accent());
+        pin(p, line[0][n - 1], line[1][n - 1]);
     }
 
     /**

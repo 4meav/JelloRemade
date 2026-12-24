@@ -56,8 +56,10 @@ public final class AiSettingsScreen extends AiScreen {
     public static final int ELYTRA = 5;
     public static final int KEYS = 6;
     public static final int RULES = 7;
-    /** Another lane's page after Server rules ({@link AiHooks#settingsPage()}): Tell Jello. */
-    public static final int EXTRA = 8;
+    /** What reports keep, and messages to Discord (board r12). */
+    public static final int REPORTS = 8;
+    /** Another lane's page after Reports ({@link AiHooks#settingsPage()}): Tell Jello. */
+    public static final int EXTRA = 9;
 
     private static final float X = 200.0F;
     private static final float Y = 196.0F;
@@ -65,9 +67,10 @@ public final class AiSettingsScreen extends AiScreen {
     private static final float H = 724.0F;
     private static final float NAV_W = 286.0F;
     private static final AiIcon[] ICONS = {AiIcon.GEAR, AiIcon.NAV, AiIcon.SHIELD, AiIcon.BOX, AiIcon.EYE, AiIcon.WING, AiIcon.KEYBOARD,
-            AiIcon.LOCK};
+            AiIcon.LOCK, AiIcon.CLOCK};
 
     private int page;
+    private final AiReportsPage reports = new AiReportsPage();
     private final Ui6TextModel search = new Ui6TextModel().maxLength(40);
     /** The open list on Mining rules: "stash" or "junk". */
     private @Nullable String menu;
@@ -77,8 +80,14 @@ public final class AiSettingsScreen extends AiScreen {
         this.page = Math.max(0, Math.min(pages() - 1, page));
     }
 
+    @Override
+    public void removed() {
+        this.reports.release();
+        super.removed();
+    }
+
     private static int pages() {
-        return AiHooks.settingsPage() != null ? EXTRA + 1 : RULES + 1;
+        return AiHooks.settingsPage() != null ? EXTRA + 1 : REPORTS + 1;
     }
 
     /** Whether page {@code i} is in the nav: Elytra Autopilot is a Jello module, so Jello Legit doesn't list it. */
@@ -99,7 +108,8 @@ public final class AiSettingsScreen extends AiScreen {
     private static String[] names() {
         return new String[]{AiWords.t("ai.set.engine", "Engine"), AiWords.t("ai.set.movement", "Movement"),
                 AiWords.t("ai.set.safety", "Safety"), AiWords.t("ai.set.mining", "Mining rules"), AiWords.t("ai.set.look", "Look and path"),
-                AiWords.t("ai.set.elytra", "Elytra"), AiWords.t("ai.set.keys", "Keys and commands"), AiWords.t("ai.set.rules", "Server rules")};
+                AiWords.t("ai.set.elytra", "Elytra"), AiWords.t("ai.set.keys", "Keys and commands"), AiWords.t("ai.set.rules", "Server rules"),
+                AiWords.t("ai.reports.title", "Reports")};
     }
 
     /** Words each page holds, for the search field. */
@@ -111,7 +121,8 @@ public final class AiSettingsScreen extends AiScreen {
             "look path waymarks ribbon world beam break place preview card toasts chat trip strip compass",
             "elytra autopilot fly flying cruise height nether roof rockets fireworks spare swap land",
             "keys commands bind hub go mine pause stop next chat .ai",
-            "server rules allow ask bots auto walking mining"};
+            "server rules allow ask bots auto walking mining",
+            "reports keep pictures while you were away card discord webhook message test coordinates server address player names"};
 
     @Override
     protected void drawBoard(Ui6Context ui) {
@@ -134,6 +145,7 @@ public final class AiSettingsScreen extends AiScreen {
             case ELYTRA -> elytra(ui, cx, y);
             case KEYS -> this.keys(ui, cx, y);
             case RULES -> this.serverRules(ui, cx, y);
+            case REPORTS -> this.reports.draw(ui, cx, y);
             default -> {
                 if (extra != null) {
                     extra.draw(ui, cx, y, 1160.0F, H);

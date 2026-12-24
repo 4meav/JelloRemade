@@ -28,6 +28,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,8 +42,7 @@ import java.util.regex.Pattern;
  * {@link #load} says so. What can't be read is left out, and goes when it is the oldest.
  */
 final class ReportStore {
-    /** Reports kept for each world. */
-    static final int MAX_REPORTS = 100;
+
     /** All worlds together. */
     static final long MAX_BYTES = 64L * 1024 * 1024;
     static final int MAX_PICTURES = 6;
@@ -56,17 +56,22 @@ final class ReportStore {
     private static final Logger LOGGER = LogManager.getLogger("Jello AI");
 
     private final Path root;
-    private final int maxReports;
+    /** Reports kept for each world. */
+    private final IntSupplier maxReports;
     private final long maxBytes;
     private final String owner;
     private final Predicate<String> running;
 
-    ReportStore(Path root) {
-        this(root, MAX_REPORTS, MAX_BYTES, owner(ProcessHandle.current()), ReportStore::alive);
+    ReportStore(Path root, IntSupplier maxReports) {
+        this(root, maxReports, MAX_BYTES, owner(ProcessHandle.current()), ReportStore::alive);
+    }
+
+    ReportStore(Path root, int maxReports, long maxBytes, String owner, Predicate<String> running) {
+        this(root, () -> maxReports, maxBytes, owner, running);
     }
 
     /** @param running whether the run of the game that wrote a report ({@code owner}) still goes */
-    ReportStore(Path root, int maxReports, long maxBytes, String owner, Predicate<String> running) {
+    ReportStore(Path root, IntSupplier maxReports, long maxBytes, String owner, Predicate<String> running) {
         this.root = root;
         this.maxReports = maxReports;
         this.maxBytes = maxBytes;
@@ -252,7 +257,7 @@ final class ReportStore {
     private void prune(String world, String keep) {
         List<Path> here = this.reports(world);
         here.sort(Comparator.comparing(p -> p.getFileName().toString()));
-        for (int i = 0; i < here.size() - this.maxReports; i++) {
+        for (int i = 0; i < here.size() - this.maxReports.getAsInt(); i++) {
             this.drop(here.get(i), keep);
         }
         List<Path> worlds = new ArrayList<>();

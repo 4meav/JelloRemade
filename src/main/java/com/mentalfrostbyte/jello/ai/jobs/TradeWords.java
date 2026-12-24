@@ -47,6 +47,8 @@ public final class TradeWords {
             + "(\\d{1,6})(?: ?(?:emeralds?|ems?|e))?( each| apiece| per (?:one|item|piece|book))?(?= |$)");
     private static final Pattern REROLL = Pattern.compile("(?:^| )(?:and |with |or )?(?:reroll(?:ing|s)?|re-roll)(?: (?:it|if needed|for it|a librarian|the librarian|librarians?|allowed))?(?= |$)");
 
+    private static final Pattern SELL_FIRST = Pattern.compile("(?:^| )(?:and |with |or )?(?:sell(?:ing)?(?: things| stuff| some things)? first|get(?:ting)?(?: the)? emeralds first)(?= |$)");
+
     /** The sellers' and buyers' professions: profession | what it sells | what it buys. "*_x" is every item ending in "_x". */
     private static final String[] PROFESSIONS = {
             "armorer|bell chainmail_boots chainmail_chestplate chainmail_helmet chainmail_leggings diamond_boots diamond_chestplate diamond_helmet "
@@ -74,6 +76,11 @@ public final class TradeWords {
         private static Read no(String error) {
             return new Read(null, error);
         }
+
+        /** The same buy, selling things first when emeralds are short. */
+        public Read sellFirst(boolean on) {
+            return on && this.trade != null ? new Read(this.trade.withSellFirst(true), null) : this;
+        }
     }
 
     /** An item, and the enchantment asked for on it. */
@@ -81,8 +88,8 @@ public final class TradeWords {
     }
 
     /**
-     * Reads what comes after "buy" or "sell": {@code [count|all] item [level] [count] [for|max|under price [each]] [reroll]}.
-     * "mending book" and "efficiency 5 book" are enchanted books. Without a count: one when buying, all when selling.
+     * Reads what comes after "buy" or "sell": {@code [count|all] item [level] [count] [for|max|under price [each]] [reroll]
+     * [sell first]}. "mending book" and "efficiency 5 book" are enchanted books. Without a count: one when buying, all when selling.
      */
     public static Read parse(boolean buy, String typed) {
         String text = typed.toLowerCase(Locale.ROOT).replaceAll("[.,!?“”\"’']", "").replaceAll("\\s+", " ").strip();
@@ -90,6 +97,12 @@ public final class TradeWords {
         Matcher m = REROLL.matcher(text);
         if (m.find()) {
             reroll = true;
+            text = cut(text, m);
+        }
+        boolean sellFirst = false;
+        m = SELL_FIRST.matcher(text);
+        if (buy && m.find()) {
+            sellFirst = true;
             text = cut(text, m);
         }
         int price = 0;
@@ -135,7 +148,7 @@ public final class TradeWords {
         if (count > MOST || count == 0 && buy) {
             return Read.no(JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}", String.format(Locale.ROOT, "%,d", MOST)));
         }
-        return check(buy, thing.item(), thing.enchantment(), thing.level(), count < 0 ? 0 : (int) count, price, each, reroll);
+        return check(buy, thing.item(), thing.enchantment(), thing.level(), count < 0 ? 0 : (int) count, price, each, reroll).sellFirst(sellFirst);
     }
 
     /** What is named, without the highest price and rerolling, which {@code extras} holds. */
@@ -145,7 +158,7 @@ public final class TradeWords {
     /** Takes "for 20 emeralds" and "reroll" out of a sentence, so the rest can be read as items. */
     public static Split split(String text) {
         String extras = "";
-        for (Pattern p : List.of(REROLL, PRICE)) {
+        for (Pattern p : List.of(REROLL, SELL_FIRST, PRICE)) {
             Matcher m = p.matcher(text);
             if (m.find()) {
                 extras += " " + m.group().strip();
@@ -183,7 +196,7 @@ public final class TradeWords {
     }
 
     /** The trade for these parts, or why they make none. {@code item} and {@code enchantment} are ids. */
-    static Read check(boolean buy, String item, @Nullable String enchantment, int level, int count, int price, boolean each, boolean reroll) {
+    public static Read check(boolean buy, String item, @Nullable String enchantment, int level, int count, int price, boolean each, boolean reroll) {
         if (item.equals(TradePick.EMERALD)) {
             return Read.no(buy ? JelloText.t("ai.trade.noBuyEmeralds", "Say what to sell for emeralds, like “sell 64 stick”")
                     : JelloText.t("ai.trade.noSellEmeralds", "Say what to buy with the emeralds, like “buy 16 ender_pearl”"));

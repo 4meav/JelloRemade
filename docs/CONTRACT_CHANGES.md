@@ -1423,3 +1423,15 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - `StoreListing` has six more components, all optional in the list: `kind`, `icon`, `featured`, `about`, `changes`, `uses`. The schema stays
   `jello-plugins/1`; older clients ignore them.
 - `PluginManager.turn(plugin, on)` is the switch that Settings and the store use.
+
+## CR-B6-TRADE-REPORT-SCREENS: Trade, Reports, their settings and the menu (2026-12-24; boards R10 to R13)
+
+- `JobSpec.Trade` has `sellFirst` and `villager` (the 9-argument constructor stays), with `withSellFirst` and `withVillager`.
+  Chat: `.ai buy ... sell first`; off by default.
+- `SellFirst` decides what a buy may sell: never tools, armour, enchanted or named items, food, torches, building blocks, diamonds or the keep list.
+- `TradeDesk.plan`, `read`, `thing`, `range`, `mostRerolls` and `noReroll` are public for the screen.
+- `AiScreens.trade(parent, queue)`, `reports(parent)`, `reports(parent, id)`.
+- `ReportSettings`: the away card's switch, keep 20, 50 or 100. `AiReports.awayCard`, `awaySeen`, `preview`; `stage` works only in a capture run.
+- `AtlasEntry.way` opens the Atlas with a recorded way drawn.
+- Settings: page 8 is Reports, Tell Jello is page 9.
+- Harness: `ai open trade [buy|sell] [text]`, `ai open reports`, `ai reports`, `ai place`, `ai webhook` (a made-up address).

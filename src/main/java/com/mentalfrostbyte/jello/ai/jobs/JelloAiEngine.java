@@ -1416,7 +1416,7 @@ public final class JelloAiEngine implements JelloAi {
     private record Waiting(long id, JobSpec spec, Origin origin, boolean fromQueue) {
     }
 
-    private java.util.Map<String, Integer> keepList() {
+    java.util.Map<String, Integer> keepList() {
         var store = com.mentalfrostbyte.jello.ai.storage.StorageStore.current();
         return store == null ? java.util.Map.of() : store.keep();
     }

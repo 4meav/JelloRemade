@@ -413,13 +413,31 @@ public sealed interface JobSpec {
      * @param each        {@code maxPrice} is for one item; false: for all of them together
      * @param reroll      when no villager has the book, reroll a librarian that was never traded with (breaks its lectern
      *                    and puts it back)
+     * @param sellFirst   buying: when the bag and known chests are short of emeralds, first sell things from the bag to
+     *                    known villagers, just enough for the price
+     * @param villager    only with this one, which has to be known; null for the best there is
      */
     record Trade(boolean buy, String item, @Nullable String enchantment, int level, int count, int maxPrice, boolean each,
-                 boolean reroll, String label) implements JobSpec {
+                 boolean reroll, boolean sellFirst, java.util.@Nullable UUID villager, String label) implements JobSpec {
         public Trade {
             count = Math.max(buy ? 1 : 0, count);
             level = Math.max(0, level);
             maxPrice = Math.max(0, maxPrice);
+            sellFirst = sellFirst && buy;
+        }
+
+        /** From the best villager, without selling anything first. */
+        public Trade(boolean buy, String item, @Nullable String enchantment, int level, int count, int maxPrice, boolean each,
+                     boolean reroll, String label) {
+            this(buy, item, enchantment, level, count, maxPrice, each, reroll, false, null, label);
+        }
+
+        public Trade withSellFirst(boolean on) {
+            return new Trade(this.buy, this.item, this.enchantment, this.level, this.count, this.maxPrice, this.each, this.reroll, on, this.villager, this.label);
+        }
+
+        public Trade withVillager(java.util.@Nullable UUID only) {
+            return new Trade(this.buy, this.item, this.enchantment, this.level, this.count, this.maxPrice, this.each, this.reroll, this.sellFirst, only, this.label);
         }
     }
 

@@ -1,0 +1,236 @@
+# Trade (r10), Get emeralds first with real results, Reports (r11) with a real job's report and the board's, report settings (r12)
+# and the menu's "While you were away" card (r13). Read "jello last:" and "items:" for the trade.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-trade-screens.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+unpin
+cmd /weather clear
+cmd /time set 3000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 9.5 150 14.5 180 20
+ai place Village 22 150 14
+log step 1 nothing seen yet
+ai open trade
+frames 30
+capture trade_01_empty
+open none
+unpin
+cmd /give @s emerald 4
+cmd /give @s stick 640
+cmd /give @s wheat 60
+cmd /give @s book 1
+cmd /give @s bread 16
+cmd /give @s iron_pickaxe
+cmd /give @s diamond_sword[custom_name="Old friend"]
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:emerald",count:4},{Slot:3b,id:"minecraft:cobblestone",count:9}]}
+cmd /summon minecraft:villager 20.5 150 8.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:cleric",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:redstone",count:2},maxUses:12},{buy:{id:"minecraft:emerald",count:4},sell:{id:"minecraft:ender_pearl",count:1},maxUses:12}]}}
+cmd /summon minecraft:villager 8.5 150 26.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:fletcher",level:1,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:stick",count:32},sell:{id:"minecraft:emerald",count:1},maxUses:16}]}}
+cmd /summon minecraft:villager 16.5 150 30.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Xp:10,VillagerData:{profession:"minecraft:librarian",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:19},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:mending":1}}},maxUses:12}]}}
+cmd /summon minecraft:villager 30.5 150 30.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:librarian",level:1,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:11},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:unbreaking":2}}},maxUses:12},{buy:{id:"minecraft:emerald",count:38},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:mending":1}}},maxUses:12,uses:12}]}}
+cmd /summon minecraft:villager 24.5 150 20.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:wheat",count:20},sell:{id:"minecraft:emerald",count:1},maxUses:16},{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:6},uses:16,maxUses:16}]}}
+sleep-real 1500
+log step 2 the chest and the villagers get known
+ai engine exec take 1 emerald
+sleep-job 20000
+ai engine exec sell 32 stick
+sleep-job 60000
+ai engine status
+ai engine exec sell 20 wheat
+sleep-job 60000
+ai engine status
+ai engine exec buy mending book max 5
+sleep-job 60000
+ai engine status
+ai engine exec buy ender_pearl max 1
+sleep-job 60000
+ai engine status
+log step 3 the screen
+ai open trade buy
+frames 30
+capture trade_02_all
+ai open trade buy mending book
+frames 30
+capture trade_03_mending
+# Get emeralds first
+mouse 1707 451
+frames 5
+ui6 click
+frames 30
+capture trade_04_sell_first
+# two of them
+mouse 1714 339
+frames 5
+ui6 click
+frames 40
+capture trade_05_two
+mouse 1596 339
+frames 5
+ui6 click
+frames 5
+ai open trade sell
+frames 40
+capture trade_06_sell
+ai open trade buy diamond pickaxe
+frames 30
+capture trade_07_nobody
+log step 4 Get it, with sell first on
+ai open trade buy mending book
+frames 10
+mouse 1707 451
+frames 5
+ui6 click
+frames 20
+mouse 1690 869
+frames 5
+ui6 click
+sleep-real 4000
+capture trade_08_run
+sleep-job 150000
+sleep-real 1500
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 5 a small mine job, for its pictures
+cmd /setblock 14 150 20 iron_ore
+cmd /setblock 18 150 22 iron_ore
+cmd /setblock 22 150 20 iron_ore
+ai engine exec mine iron_ore 3 nearest
+sleep-job 60000
+sleep-real 2500
+mouse 0 0
+log step 6 the reports
+ai open reports
+sleep-real 1000
+capture report_01_real
+# the second one
+mouse 340 370
+frames 5
+ui6 click
+sleep-real 600
+capture report_02_second
+# Queue and history, and back
+mouse 1590 150
+frames 5
+ui6 click
+frames 20
+capture report_03_queue
+ai reports
+ai open hub
+frames 30
+capture hub_01_away_j6
+# See the report
+mouse 370 758
+frames 5
+ui6 click
+sleep-real 1000
+mouse 0 0
+frames 10
+capture report_04_night
+# the later pictures
+mouse 1378 444
+frames 5
+ui6 click
+frames 10
+capture report_05_pictures
+# Delete, which asks
+mouse 1254 869
+frames 5
+ui6 click
+frames 20
+capture report_06_delete
+ui6 key 41
+frames 10
+# Show the way on the Atlas
+mouse 1440 869
+frames 5
+ui6 click
+sleep-real 3000
+capture report_07_way
+open none
+unpin
+frames 10
+# Delete, and yes
+ai open reports
+sleep-real 600
+mouse 1254 869
+frames 5
+ui6 click
+frames 20
+mouse 1118 595
+frames 5
+ui6 click
+sleep-real 600
+capture report_08_deleted
+open none
+unpin
+frames 10
+ai open hub
+frames 20
+capture hub_02_after_j6
+# the Trade tile, Esc back to the menu, then "Queue, history and reports" and Reports
+mouse 880 486
+frames 5
+ui6 click
+frames 30
+capture hub_03_trade_tile
+# the sold-out Mending of the librarian at home: Get it stays off
+mouse 500 842
+frames 5
+ui6 click
+frames 20
+capture trade_10_sold_out
+ui6 key 41
+frames 20
+mouse 980 860
+frames 5
+ui6 click
+frames 30
+mouse 1725 150
+frames 5
+ui6 click
+sleep-real 600
+capture hub_04_reports
+log step 7 report settings
+ai open settings 8
+frames 30
+capture settings_01_none
+ai webhook
+# Send messages, Coordinates, A picture
+mouse 1657 293
+frames 5
+ui6 click
+mouse 1311 584
+frames 5
+ui6 click
+mouse 1311 734
+frames 5
+ui6 click
+# Keep 50
+mouse 876 318
+frames 5
+ui6 click
+sleep-real 600
+capture settings_02_on
+log step 8 Jello 5 style
+ui6 style 5
+ai open settings 8
+frames 30
+capture settings_03_j5
+ai open trade buy mending book
+frames 30
+capture trade_09_j5
+ai open queue
+frames 30
+capture queue_j5
+log step end
+quit

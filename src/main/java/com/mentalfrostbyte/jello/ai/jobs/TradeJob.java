@@ -51,7 +51,8 @@ import java.util.UUID;
  * Buys an item from villagers or sells one to them (CR-B5-AI-TRADE). It goes to the best villager {@link TradeMemory}
  * knows, else looks at the trades of loaded villagers with the right job, and with {@code reroll} at last rerolls a
  * librarian nobody has traded with. Trades one whole step at a time and counts what really came once the screen is closed.
- * What the bag lacks to pay comes from chests Jello knows. Never hits a villager and digs no way through a village.
+ * What the bag lacks to pay comes from chests Jello knows, and with {@code sellFirst} then from selling what
+ * {@link SellFirst} allows, each sale a trade of its own inside this one. Never hits a villager and digs no way through a village.
  */
 final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
     /** How far a remembered villager may be. */
@@ -69,7 +70,7 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
     private static final int PACE = 2;
 
     private enum Stage {
-        PICK, FETCH, WALK, OPEN, READ, TRADE, SETTLE, REROLL
+        PICK, FETCH, SELL, WALK, OPEN, READ, TRADE, SETTLE, REROLL
     }
 
     private final JobSpec.Trade trade;
@@ -101,6 +102,11 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
     private final Set<BlockPos> badChests = new HashSet<>();
     /** The bag was full on the last fetch: trade with what it holds first. */
     private boolean noFetch;
+
+    /** Selling something for the emeralds that are missing, what that sold, and items it doesn't work for. */
+    private @Nullable TradeJob sale;
+    private final Map<String, Integer> sold = new LinkedHashMap<>();
+    private final Set<String> noSale = new HashSet<>();
 
     /** The visit: the bag before it, and what the clicks should have brought so far. */
     private @Nullable Map<String, Integer> before;
@@ -150,6 +156,7 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         TradeDesk.Step step = switch (this.stage) {
             case PICK, WALK -> TradeDesk.Step.WALKING;
             case FETCH -> TradeDesk.Step.FETCHING;
+            case SELL -> TradeDesk.Step.SELLING;
             case OPEN, READ -> TradeDesk.Step.OPENING;
             case TRADE, SETTLE -> TradeDesk.Step.TRADING;
             case REROLL -> TradeDesk.Step.REROLLING;
@@ -174,11 +181,17 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
 
     @Override
     @Nullable Trip trip() {
+        if (this.sale != null) {
+            return this.sale.trip();
+        }
         return this.stage == Stage.FETCH && this.chest != null ? this.chest.trip() : this.trip;
     }
 
     @Override
     @Nullable Long goal() {
+        if (this.sale != null) {
+            return this.sale.goal();
+        }
         BlockPos p = this.stage == Stage.FETCH && this.chestAt != null ? this.chestAt.pos() : this.targetAt;
         return p == null ? null : Pos.pack(p.getX(), p.getY(), p.getZ());
     }
@@ -191,6 +204,9 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
 
     @Override
     RouteView route() {
+        if (this.sale != null) {
+            return this.sale.route();
+        }
         return this.stage == Stage.FETCH && this.chest != null && this.chestAt != null
                 ? StashJob.route(this.ai, this.chest.trip(), this.chestAt.pos()) : super.route();
     }
@@ -213,6 +229,7 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         return switch (this.stage) {
             case PICK -> this.pick(player, level);
             case FETCH -> this.fetch();
+            case SELL -> this.selling();
             case WALK -> this.walkThere(player, level);
             case OPEN -> this.open(player, level);
             case READ -> this.read(player, level);
@@ -262,6 +279,9 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
                 cost.keySet().forEach(id -> have.merge(id, this.stocked(level, player, id), Integer::sum));
             }
             int steps = TradePick.payable(c.offer(), c.steps(), have);
+            if (steps < c.steps() && this.trade.sellFirst() && this.raise(player, level, c, bag, have)) {
+                return Tick.RUNNING;
+            }
             if (steps == 0) {
                 if (unpaid == null) {
                     Map.Entry<String, Integer> short_ = TradePick.missing(c.offer(), 1, have);
@@ -282,13 +302,13 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         if (unpaid != null) {
             return this.finish(unpaid);
         }
-        Villager look = this.unknown(player, level);
+        Villager look = this.trade.villager() != null ? null : this.unknown(player, level);
         if (look != null) {
             this.ai.message(JelloText.t("ai.trade.looking", "Looking at what the villagers here offer"));
             this.goTo(look.getUUID(), look.blockPosition());
             return Tick.RUNNING;
         }
-        if (this.trade.reroll() && this.rerollEnd == null) {
+        if (this.trade.reroll() && this.trade.villager() == null && this.rerollEnd == null) {
             Tick tick = this.startReroll(player, level, bag);
             if (tick != null) {
                 return tick;
@@ -308,13 +328,7 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
             if (v == TradePick.Verdict.OK) {
                 continue; // skipped: said below
             }
-            return switch (v) {
-                case PRICE -> JelloText.t("ai.trade.tooDear", "The cheapest {0} costs {1}", thing, TradeWords.amounts(TradePick.payment(c.offer(), 1)));
-                case STEP -> this.trade.buy()
-                        ? JelloText.t("ai.trade.byStep", "They come {0} at a time", TradePick.perStep(this.trade, c.offer()))
-                        : JelloText.t("ai.trade.takeStep", "Villagers take {0} at a time", TradePick.perStep(this.trade, c.offer()));
-                default -> JelloText.t("ai.trade.outOfStock", "Out of stock: the villagers restock while they work, twice a day");
-            };
+            return refusal(this.trade, c);
         }
         if (this.skipped != null) {
             return this.skipped;
@@ -325,6 +339,18 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
                     : JelloText.t("ai.trade.noSeller", "No villager here sells {0}", thing);
         }
         return JelloText.t("ai.trade.noBuyer", "No villager here buys {0}", thing);
+    }
+
+    /** Why {@code c}, an offer that fits, can't be used now. */
+    static String refusal(JobSpec.Trade trade, TradePick.Choice c) {
+        return switch (c.verdict()) {
+            case PRICE -> JelloText.t("ai.trade.tooDear", "The cheapest {0} costs {1}", TradeWords.thing(trade.item(), trade.enchantment(), trade.level()),
+                    TradeWords.amounts(TradePick.payment(c.offer(), 1)));
+            case STEP -> trade.buy()
+                    ? JelloText.t("ai.trade.byStep", "They come {0} at a time", TradePick.perStep(trade, c.offer()))
+                    : JelloText.t("ai.trade.takeStep", "Villagers take {0} at a time", TradePick.perStep(trade, c.offer()));
+            default -> JelloText.t("ai.trade.outOfStock", "Out of stock: the villagers restock while they work, twice a day");
+        };
     }
 
     /** Ends with what was traded, or why nothing was. */
@@ -338,6 +364,9 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         String n = all ? AiWords.num(this.done) : JelloText.t("ai.trade.ofAll", "{0} of {1}", AiWords.num(this.done), AiWords.num(this.wanted));
         String line = this.trade.buy() ? JelloText.t("ai.trade.bought", "Bought {0} × {1} for {2}", n, thing, TradeWords.amounts(this.spent))
                 : JelloText.t("ai.trade.sold", "Sold {0} × {1} for {2}", n, thing, TradeWords.amounts(this.gained));
+        if (!this.sold.isEmpty()) {
+            line += " " + JelloText.t("ai.trade.afterSelling", "after selling {0}", TradeWords.amounts(this.sold));
+        }
         if (this.tries > 0) {
             line += " " + JelloText.t("ai.trade.afterTries", "after {0} rerolls", this.tries);
         }
@@ -349,9 +378,13 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
 
     /** How many of {@code id} known chests hold. */
     private int stocked(ClientLevel level, LocalPlayer player, String id) {
+        return stocked(level, player, id, this.badChests);
+    }
+
+    static int stocked(ClientLevel level, LocalPlayer player, String id, Set<BlockPos> without) {
         int n = 0;
         for (ContainerCache.Entry e : ContainerCache.all()) {
-            if (e.dimension().equals(level.dimension()) && e.pos().closerThan(player.blockPosition(), KnownStock.RANGE) && !this.badChests.contains(e.pos())) {
+            if (e.dimension().equals(level.dimension()) && e.pos().closerThan(player.blockPosition(), KnownStock.RANGE) && !without.contains(e.pos())) {
                 for (ItemStack stack : e.items()) {
                     n += !stack.isEmpty() && Bag.id(stack).equals(id) ? stack.getCount() : 0;
                 }
@@ -385,6 +418,52 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         }
         this.ai.executor().input().release();
         this.chest = null;
+        this.stage = Stage.PICK;
+        this.wait = 4;
+        return Tick.RUNNING;
+    }
+
+    // ---- payment from selling ----
+
+    /** Gets the emeralds {@code c} is short of: the chests' first, then sells. False when that doesn't pay for more of it. */
+    private boolean raise(LocalPlayer player, ClientLevel level, TradePick.Choice c, Map<String, Integer> bag, Map<String, Integer> have) {
+        Map<String, Integer> spare = spare(player, this.ai.keepList(), c.offer());
+        spare.keySet().removeAll(this.noSale);
+        SellFirst.Plan plan = SellFirst.plan(c.offer(), c.steps(), have, spare, TradeMemory.all(), level.dimension(), player.blockPosition(), RANGE,
+                System.currentTimeMillis());
+        if (plan.sales().isEmpty()) {
+            return false;
+        }
+        int short_ = TradePick.payment(c.offer(), plan.steps()).getOrDefault(TradePick.EMERALD, 0) - bag.getOrDefault(TradePick.EMERALD, 0);
+        if (!this.noFetch && this.stocked(level, player, TradePick.EMERALD) > 0 && this.fetchFrom(player, TradePick.EMERALD, short_)) {
+            return true;
+        }
+        SellFirst.Sale first = plan.sales().getFirst();
+        this.sale = new TradeJob(this.ai, first.spec());
+        this.stage = Stage.SELL;
+        this.ai.message(JelloText.t("ai.trade.sellingFirst", "Short of emeralds: selling {0} first", TradeWords.amounts(Map.of(first.item(), first.count()))));
+        return true;
+    }
+
+    /** What the player's bag can spare to pay for {@code offer}. */
+    static Map<String, Integer> spare(LocalPlayer player, Map<String, Integer> keep, TradeMemory.Offer offer) {
+        return SellFirst.spare(player.getInventory().getNonEquipmentItems(), keep.keySet(), TradePick.payment(offer, 1).keySet());
+    }
+
+    private Tick selling() {
+        TradeJob sale = java.util.Objects.requireNonNull(this.sale);
+        Tick tick = sale.tick();
+        running = this;
+        if (tick.kind() != Kind.DONE && tick.kind() != Kind.FAILED) {
+            return tick;
+        }
+        if (sale.done > 0) {
+            this.sold.merge(sale.trade.item(), sale.done, Integer::sum);
+        } else {
+            this.noSale.add(sale.trade.item());
+        }
+        sale.end();
+        this.sale = null;
         this.stage = Stage.PICK;
         this.wait = 4;
         return Tick.RUNNING;
@@ -1002,7 +1081,9 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
     @Override
     void pause() {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) {
+        if (this.sale != null) {
+            this.sale.pause();
+        } else if (player != null) {
             if (this.stage == Stage.TRADE) {
                 this.leave(player);
             } else if (this.stage == Stage.READ) {
@@ -1023,6 +1104,10 @@ final class TradeJob extends WalkJobs.TripJob implements AgentSteps.Says {
         }
         LocalPlayer player = Minecraft.getInstance().player;
         ClientLevel level = Minecraft.getInstance().level;
+        if (this.sale != null) {
+            this.sale.end();
+            this.sale = null;
+        }
         if (this.chest != null) {
             this.chest.stop();
         }

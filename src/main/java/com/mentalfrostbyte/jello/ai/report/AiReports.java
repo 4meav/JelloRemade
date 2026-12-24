@@ -122,8 +122,8 @@ public final class AiReports {
 
     private AiReports(Path folder, JelloAiEngine engine) {
         this.engine = engine;
-        this.store = new ReportStore(folder.resolve("reports"));
         this.settings = new ReportSettings(folder.resolve("report.json"), this.disk);
+        this.store = new ReportStore(folder.resolve("reports"), this.settings::keep);
         this.camera = new PictureTaker(this.disk);
         this.discord = new DiscordSender(this::address, DiscordSender.Timing.REAL);
         this.disk.execute(() -> {
@@ -180,6 +180,72 @@ public final class AiReports {
         return summary == null || summary.jobs().isEmpty() ? null : summary;
     }
 
+    /**
+     * The "While you were away" card: {@link #away()} when the player has moved since, was away for a while and hasn't seen
+     * it yet ({@link #awaySeen}); null when there is nothing to tell, or the card is switched off.
+     */
+    public @Nullable AwaySummary awayCard() {
+        AwaySummary away = this.settings.on(ReportSettings.Switch.AWAY_CARD) && this.clock != null ? this.away() : null;
+        return away == null || away.toMs() == Long.MAX_VALUE || away.toMs() - away.fromMs() < LONG_AWAY_MS || this.clock.seen(away.fromMs()) ? null : away;
+    }
+
+    /** The card was read or put away: it doesn't come back for the same time away. */
+    public void awaySeen(AwaySummary away) {
+        if (this.clock != null) {
+            this.clock.see(away.fromMs());
+            this.saveAway(System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * What a message on Discord looks like with the settings as they are now.
+     *
+     * @param title   its first line's bold part ("Jello AI is done")
+     * @param rest    what comes after that on the first line
+     * @param lines   the lines below
+     * @param example no job has ended here yet that is worth a message: a made-up one
+     * @param picture the picture that would go with it, or null
+     */
+    public record Preview(String title, String rest, List<String> lines, boolean example, @Nullable Path picture) {
+    }
+
+    /** The newest job's message, written by what writes the real ones. */
+    public Preview preview() {
+        this.gatherNames();
+        JobReport report = this.ended.stream().filter(r -> DiscordMessage.kind(r.end()) != null).findFirst().orElse(null);
+        boolean example = report == null;
+        if (example) {
+            report = example();
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        BlockPos at = this.lastAt != null || player == null ? this.lastAt : player.blockPosition();
+        Scrub scrub = this.scrub();
+        String[] text = DiscordMessage.write(java.util.Objects.requireNonNull(DiscordMessage.kind(report.end())), report, scrub, at, this.server).split("\n");
+        int end = text[0].indexOf("**", 2);
+        JobReport.Picture last = null;
+        if (this.settings.on(ReportSettings.Switch.SEND_PICTURE)) {
+            for (JobReport.Picture p : report.pictures()) {
+                last = scrub.names() || !p.people() ? p : last;
+            }
+        }
+        return new Preview(DiscordMessage.shown(text[0].substring(2, end)), DiscordMessage.shown(text[0].substring(end + 2).replaceFirst("^: ", "")),
+                java.util.Arrays.stream(text).skip(1).map(DiscordMessage::shown).toList(), example, last == null ? null : last.file());
+    }
+
+    private static JobReport example() {
+        long now = System.currentTimeMillis();
+        long took = (5 * 60 + 12) * 60_000L;
+        JobSpec.Goal goal = new JobSpec.Goal("minecraft:diamond", 128, null, JobSpec.Away.DEFAULTS, "128 diamonds");
+        return new JobReport("example", new JobRecord(0, goal, JobRecord.Outcome.DONE, null, "Jello AI", now - took, now,
+                net.minecraft.world.level.Level.OVERWORLD, 6_400, Map.of(), null, List.of()), JobReport.End.DONE, List.of(),
+                Map.of("minecraft:diamond", 128), List.of(), List.of(), Map.of(), List.of(), null, List.of());
+    }
+
+    private Scrub scrub() {
+        return new Scrub(this.settings.on(ReportSettings.Switch.SEND_COORDINATES), this.settings.on(ReportSettings.Switch.SEND_SERVER),
+                this.settings.on(ReportSettings.Switch.SEND_NAMES), Set.copyOf(this.servers), Set.copyOf(this.names));
+    }
+
     public ReportSettings settings() {
         return this.settings;
     }
@@ -187,6 +253,15 @@ public final class AiReports {
     /** Goes up whenever a report, a picture or the webhook changed: a screen looks again then. */
     public long changes() {
         return this.changes;
+    }
+
+    /** The capture harness's own reports in place of the world's, and when the player was away. Nothing goes to disk. */
+    public void stage(List<JobReport> made, long awayFromMs, long awayToMs) {
+        if (TEST_RUN) {
+            this.ended = List.copyOf(made);
+            this.clock = new AwayClock(new AwayClock.Saved(awayToMs, awayFromMs, awayToMs));
+            this.changes++;
+        }
     }
 
     /** Deletes a report and its pictures. False for one that is gone, or whose job still runs. */
@@ -401,7 +476,7 @@ public final class AiReports {
         List<JobReport> all = new ArrayList<>(this.ended.size() + 1);
         all.add(report);
         all.addAll(this.ended);
-        this.ended = List.copyOf(all.subList(0, Math.min(all.size(), ReportStore.MAX_REPORTS)));
+        this.ended = List.copyOf(all.subList(0, Math.min(all.size(), this.settings.keep())));
         this.changes++;
         this.save(report);
         DiscordMessage.Kind kind = DiscordMessage.kind(report.end());
@@ -487,8 +562,7 @@ public final class AiReports {
             return;
         }
         this.gatherNames();
-        Scrub scrub = new Scrub(this.settings.on(ReportSettings.Switch.SEND_COORDINATES), this.settings.on(ReportSettings.Switch.SEND_SERVER),
-                this.settings.on(ReportSettings.Switch.SEND_NAMES), Set.copyOf(this.servers), Set.copyOf(this.names));
+        Scrub scrub = this.scrub();
         String text = DiscordMessage.write(kind, report, scrub, this.lastAt, this.server);
         String here = this.world;
         boolean picture = this.settings.on(ReportSettings.Switch.SEND_PICTURE) && here != null;
@@ -669,7 +743,7 @@ public final class AiReports {
             return;
         }
         this.saveAway(now);
-        if (away.toMs() - away.fromMs() >= LONG_AWAY_MS) {
+        if (away.toMs() - away.fromMs() >= LONG_AWAY_MS && this.settings.on(ReportSettings.Switch.AWAY_CARD)) {
             JelloAiEngine.chatLine(ReportWords.awayHead(AwaySummary.of(away, this.reports()), now) + ". "
                     + JelloText.t("ai.report.away.hint", "Say .ai report away for the rest."));
         }
