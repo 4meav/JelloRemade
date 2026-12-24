@@ -1335,3 +1335,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Junk:** `MineRules.junk` is dropped only as far as the job itself picked it up (a goal: since the goal began). As many of each item as the bag held then stay, for an area that keeps nothing too. A goal whose full bag has nothing of its own to drop ends and says so. The goal agent's `drop` follows the same rule for items on the junk list.
 - **Safety stops:** an unplanned fall no longer stops a job: it lands, plans again and goes on. A low-health stop eats while too hungry to heal and goes on by itself two hearts over the line (at least 70 % health), for every job; not in Jello Legit, and not once the player has moved. Stairs taken at a run count as one planned drop.
 - **Known blocks:** what a pass found is forgotten once unused for 3 seconds or from more than 4 chunks away, and "No more known" is only said after a new look. A mine job picks up what its ores dropped. Explore looks up to 64 chunks out for something new.
+
+## CR-PLUGIN-STORE: the plugin store (2026-12-24; the user: "Create a plugin store")
+- **New package** `plugin.store`: `PluginStore` (`view`, `refresh`, `reload`, `install`, `update`, `remove`), `StoreView`, `StoreEntry`, `StoreListing`. The screen waits for boards R1 and R2.
+- **Jello data:** new part kind `plugins` (`plugins.json`, `jello-plugins/1`), built and checked by `make-release.ps1 -Data`. The client fetches it at start. The launcher ignores it.
+- **`JelloData`, additive:** `PLUGINS`, `refresh(Runnable)`, `offline()`.
+- **`PluginManager`:** `checkCompatible` is public; `pluginsFolder()` follows `-Dfabric.modsFolder`.
+- **Mods folder:** the store's record is `.jello-plugins.json`; waiting updates are `.jello-store-*.new`. Only jars in that record with the same SHA-256 are ever replaced or removed.
+- **Loaded jars:** swapped by `StoreSwap`, a small Java process started as the game closes.
+- **Commands:** `.plugins store|install|update|remove`, also in Jello Legit.
