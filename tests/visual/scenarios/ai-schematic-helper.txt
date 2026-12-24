@@ -1,0 +1,54 @@
+# The schematic helper: a hut in spruce instead of oak, twice with a gap, built from a chest of logs and what is crafted from them.
+# Needs "Test hut.nbt" (5x5x5): copy it from tests/visual/schematics to run/schematics first.
+# Read "[schem]": the needs, then correct = total and wrong = 0 at the end; blocks must name spruce, no oak.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe
+cmd /item replace entity @s hotbar.1 with diamond_axe
+cmd /item replace entity @s hotbar.2 with dirt 32
+cmd /setblock 6 150 20 chest{Items:[{Slot:0b,id:"minecraft:spruce_log",count:64},{Slot:1b,id:"minecraft:cobblestone",count:64},{Slot:2b,id:"minecraft:torch",count:5},{Slot:3b,id:"minecraft:spruce_log",count:20},{Slot:4b,id:"minecraft:glass",count:4}]}
+cmd /tp @s 14 150 14 -90 20
+sleep-real 1500
+ai farmchest Storage
+ai schem load 24 150 24 Test hut.nbt
+sleep-real 2500
+cmd /tp @s 20 152 38 -160 15
+sleep-real 800
+capture helper_01_as_it_is
+ai schem swap oak spruce
+ai schem repeat 2 east 1
+sleep-real 2500
+capture helper_02_swapped_twice
+ai schem open
+sleep-real 1500
+capture helper_03_materials
+key escape
+cmd /tp @s 14 150 14 -90 20
+sleep-real 1500
+ai schem needs
+sleep-real 3000
+ai schem gather
+sleep-real 12000
+capture helper_04_getting
+sleep-job 215000
+ai engine status
+sleep-real 1500
+ai schem log
+capture helper_05_built
+cmd /tp @s 20 152 38 -160 15
+sleep-real 800
+ai engine blocks 24 150 24 34 154 28
+capture helper_06_outside
+quit

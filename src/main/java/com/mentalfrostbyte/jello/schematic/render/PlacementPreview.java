@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -19,7 +20,7 @@ import java.util.List;
 
 /**
  * The in-world preview of the active placement, drawn in Sigma's world pass ({@link EventRender3D}): the box of the
- * visible layers (seen through walls) with its origin marked, and, near the player, ghost blocks: blue where a block is
+ * visible layers (seen through walls; each copy's own box in a repeat) with its origin marked, and, near the player, ghost blocks: blue where a block is
  * still missing, red where the wrong block (or orientation) stands, orange where the schematic wants air. Ghosts are
  * depth tested and refreshed every few ticks, not every frame.
  */
@@ -28,6 +29,7 @@ public final class PlacementPreview {
     private static final int MAX_GHOSTS = 2048;
     private static final int REFRESH_TICKS = 5;
     private static final int BOX_COLOR = 0xFF2A9BF7;
+    private static final int COPY_COLOR = 0x802A9BF7;
     private static final int ORIGIN_COLOR = 0xFFFFD000;
     private static final int MISSING_COLOR = 0x382A9BF7;
     private static final int WRONG_COLOR = 0x50FF4040;
@@ -117,6 +119,14 @@ public final class PlacementPreview {
         try (Ui6World world = Ui6World.begin()) {
             world.lineWidth(2.0F).wireBox(new AABB(min.getX() - cam.x, min.getY() - cam.y, min.getZ() - cam.z,
                     max.getX() + 1 - cam.x, max.getY() + 1 - cam.y, max.getZ() + 1 - cam.z), BOX_COLOR);
+            if (!view.repeat().isNone()) {
+                BlockPos from = view.firstMin();
+                BlockPos to = view.firstMax();
+                for (Vec3i copy : view.copies()) {
+                    world.wireBox(new AABB(from.getX() + copy.getX() - cam.x, from.getY() + copy.getY() - cam.y, from.getZ() + copy.getZ() - cam.z,
+                            to.getX() + 1 + copy.getX() - cam.x, to.getY() + 1 + copy.getY() - cam.y, to.getZ() + 1 + copy.getZ() - cam.z), COPY_COLOR);
+                }
+            }
             BlockPos origin = view.placement().origin();
             world.wireBox(new AABB(origin.getX() + 0.3 - cam.x, origin.getY() + 0.3 - cam.y, origin.getZ() + 0.3 - cam.z,
                     origin.getX() + 0.7 - cam.x, origin.getY() + 0.7 - cam.y, origin.getZ() + 0.7 - cam.z), ORIGIN_COLOR);

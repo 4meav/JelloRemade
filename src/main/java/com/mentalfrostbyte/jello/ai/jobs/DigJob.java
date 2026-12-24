@@ -346,7 +346,8 @@ final class DigJob extends Job {
         boolean known = this.targetMode() && this.ai.known().ready(this.blocks.get(0));
         if (known && (this.ai.ticks() >= this.nextScan || this.targets.isEmpty())) {
             this.nextScan = this.ai.ticks() + RESCAN_TICKS;
-            this.targets.scanned(this.ai.known().positions(this.blocks, this.ai.seenOrNull()));
+            this.targets.scanned(java.util.Arrays.stream(this.ai.known().positions(this.blocks, this.ai.seenOrNull()))
+                    .filter(pos -> !this.ai.protects(pos)).toArray());
         }
         long[] next = this.targets.next(feet, 1);
         if (this.dropsUntil != 0 && (next.length == 0 || Pos.dist(feet, next[0]) > VEIN_RANGE) && this.oreDrops()) {
@@ -1358,6 +1359,9 @@ final class DigJob extends Job {
 
     /** A block worth mining when a break uncovers it: a target, or with "keep other ores" any ore. */
     private boolean isVeinBlock(long pos) {
+        if (this.ai.protects(pos)) {
+            return false;
+        }
         String id = this.ai.blockId(pos);
         if (this.blockSet.contains(id)) {
             return true;

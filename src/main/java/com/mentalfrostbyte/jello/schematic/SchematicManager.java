@@ -392,6 +392,7 @@ public final class SchematicManager {
                 this.preview.clear();
             }
         }
+        SchematicHelper.get().tick();
         SchematicBuilder.get().tick(current != null && this.progress.view() == current ? this.progress.progress() : BuildProgress.EMPTY);
     }
 }

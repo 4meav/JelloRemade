@@ -204,6 +204,7 @@ public final class AiWords {
                 case SHELL -> t("ai.job.shell", "Building a shell");
                 case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
             };
+            case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
         };
     }
@@ -253,6 +254,7 @@ public final class AiWords {
                 case SHELL -> t("ai.name.shell", "Shell round {0}", f.label());
                 case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
             };
+            case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
         };
     }
@@ -276,6 +278,7 @@ public final class AiWords {
             case JobSpec.Goal g -> AiGoalWords.how(g);
             case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
                     + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
+            case JobSpec.Build b when b.gather() -> t("ai.detail.build_gather", "The loaded schematic · gets what it needs first");
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
         };
     }
@@ -620,6 +623,7 @@ public final class AiWords {
                     case SHELL -> t("ai.done.shell", "Shell built");
                     case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
                 };
+                case JobSpec.Build b when b.change() != null -> b.label();
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
             };
         }

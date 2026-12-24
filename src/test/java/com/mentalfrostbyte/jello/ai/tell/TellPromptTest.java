@@ -20,17 +20,17 @@ class TellPromptTest {
             "multipleOf", "minLength", "maxLength", "pattern", "format", "maxItems", "anyOf", "oneOf", "allOf", "$ref");
 
     @Test
-    void toolsInPlanOrderAndStrictButTwo() {
+    void toolsInPlanOrderAndStrictButThree() {
         JsonArray tools = TellPrompt.tools();
         List<String> names = new ArrayList<>();
         for (JsonElement tool : tools) {
             JsonObject object = tool.getAsJsonObject();
             names.add(object.get("name").getAsString());
-            assertEquals(!List.of("fill_box", "stash").contains(object.get("name").getAsString()), object.get("strict").getAsBoolean(),
+            assertEquals(!List.of("fill_box", "stash", "schematic").contains(object.get("name").getAsString()), object.get("strict").getAsBoolean(),
                     object.get("name").getAsString());
             assertFalse(object.get("description").getAsString().isBlank());
         }
-        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "fill_box", "stash", "goal",
+        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "fill_box", "stash", "goal", "schematic",
                 "queue_options", "cannot_do"), names);
         assertTrue(tools.size() <= 20, "at most 20 strict tools");
     }
@@ -68,7 +68,7 @@ class TellPromptTest {
     void toolsAreACopy() {
         JsonArray first = TellPrompt.tools();
         first.remove(0);
-        assertEquals(11, TellPrompt.tools().size());
+        assertEquals(12, TellPrompt.tools().size());
     }
 
     private static int optionalCount(JsonObject schema) {

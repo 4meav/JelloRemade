@@ -296,8 +296,16 @@ public sealed interface JobSpec {
      * Build the loaded schematic where it is placed ({@code SchematicManager}'s active one when the job starts).
      *
      * @param clearAir also take away what stands where the schematic has air
+     * @param gather   get what it needs first, from chests, by mining, crafting and smelting; false: build from the bag
+     *                 and the chests, and ask for the rest. Not in Jello Legit
+     * @param change   don't build: change the placement like this, swaps or a repeat (Tell Jello's "use spruce instead of
+     *                 oak"). {@code JelloAi.start} does it at once and leaves the running job alone
      */
-    record Build(boolean clearAir, String label) implements JobSpec {
+    record Build(boolean clearAir, String label, boolean gather,
+                 com.mentalfrostbyte.jello.schematic.@Nullable SchematicChange change) implements JobSpec {
+        public Build(boolean clearAir, String label) {
+            this(clearAir, label, false, null);
+        }
     }
 
     /**

@@ -95,6 +95,11 @@ public interface PathingBackend {
         return false;
     }
 
+    /** CR-B6-SCHEM-HELPER: gets the placed schematic's materials, then builds it. False when the backend can't. */
+    default boolean gatherAndBuild(String name) {
+        return false;
+    }
+
     default boolean isBuilding() {
         return false;
     }

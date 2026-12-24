@@ -62,6 +62,11 @@ public interface TellWorld {
     /** The chest "the chest" means for a put or a take of {@code items} (all when empty); null when there is none. */
     @Nullable Place chest(boolean take, List<String> items);
 
+    /** The name of the schematic placed in this world, or null. */
+    default @Nullable String schematic() {
+        return null;
+    }
+
     /** Lowest block Y in this dimension. */
     int minY();
 

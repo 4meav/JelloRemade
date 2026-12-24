@@ -146,6 +146,15 @@ public final class AiDevHarness {
             }
             case "build" -> com.mojang.logging.LogUtils.getLogger().info("[schem] build started: {}",
                     com.mentalfrostbyte.jello.schematic.build.SchematicBuilder.get().start(manager.activeView(), false));
+            // {@code ai schem swap oak spruce}, {@code repeat 2 east 1}, {@code gather}, {@code needs}: as .schematic has them
+            case "swap" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get()
+                    .swap(a[2], a[3], a.length > 4));
+            case "repeat" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get()
+                    .repeat(com.mentalfrostbyte.jello.schematic.Repeat.row(net.minecraft.core.Direction.byName(a[3]), Integer.parseInt(a[2]),
+                            a.length > 4 ? Integer.parseInt(a[4]) : 0)));
+            case "gather" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get().gather());
+            case "needs" -> com.mentalfrostbyte.jello.schematic.SchematicHelper.get().whenReady(plan -> plan.rows().forEach(row ->
+                    com.mojang.logging.LogUtils.getLogger().info("[schem] needs {} {}: {}", row.need(), row.item(), row.text())));
             case "open" -> mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder(
                     net.minecraft.network.chat.Component.literal("Schematics")));
             case "log" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {} {} job {}", manager.progress(),

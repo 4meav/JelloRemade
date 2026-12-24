@@ -393,7 +393,9 @@ final class Workbench {
                 this.waited = 0;
                 return State.WORKING;
             }
-            if (countMade(player.getInventory(), r) <= this.before && ++this.waited < RESULT_TICKS) {
+            // All of the batch, not only the first: the client makes one by itself, and what the server says of the rest is
+            // lost for good when the screen closes before it comes.
+            if (countMade(player.getInventory(), r) < this.before + this.batch * r.makes() && ++this.waited < RESULT_TICKS) {
                 return State.WORKING;
             }
             // Whatever is left in the grid (a craft that made fewer) goes back to the bag.

@@ -108,6 +108,8 @@ final class BuildJob extends Job {
     private final LongOpenHashSet left = new LongOpenHashSet();
     /** Items the player said to build without. */
     private final Set<Item> without = new HashSet<>();
+    /** Items it may run out of: built as far as they go, then left out. */
+    private final Set<Item> mayLack = new HashSet<>();
     private final Map<Item, Integer> missing = new LinkedHashMap<>();
     /** The missing items' counts in the bag when it asked, and at the last look since. */
     private Map<Item, Integer> askedWith = Map.of();
@@ -135,6 +137,20 @@ final class BuildJob extends Job {
         super(ai, spec);
         this.child = child;
         this.turner = new Turner(ai.turning(), new Random());
+    }
+
+    /** Builds without {@code item} once there is none left, and doesn't end for it. */
+    void mayLack(Item item) {
+        this.mayLack.add(item);
+    }
+
+    /** It ended because the bag and the chests have no more of something. */
+    boolean ranOut() {
+        return !this.missing.isEmpty();
+    }
+
+    int placed() {
+        return this.placed;
     }
 
     // ---- tick ----
@@ -852,6 +868,11 @@ final class BuildJob extends Job {
             });
             this.ai.message(JelloText.t("ai.build.fetching", "Getting blocks from a chest"));
             this.step = Step.CHEST;
+            return Tick.RUNNING;
+        }
+        if (this.child && this.mayLack.containsAll(this.missing.keySet())) {
+            this.without.addAll(this.missing.keySet());
+            this.missing.clear();
             return Tick.RUNNING;
         }
         if (this.child) {

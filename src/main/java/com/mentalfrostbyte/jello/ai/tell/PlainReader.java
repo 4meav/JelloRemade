@@ -58,7 +58,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue");
+            "equip", "open", "queue", "use", "repeat");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -405,6 +405,22 @@ public final class PlainReader {
         }
         if (w.isEmpty()) {
             return;
+        }
+        boolean about = !acts.isEmpty() && acts.getLast().tool().equals(TellPrompt.SCHEMATIC);
+        try {
+            JsonObject schematic = PlainSchematic.read(String.join(" ", w), this::direction, about);
+            if (schematic != null) {
+                boolean builds = about && acts.getLast().in().get("action").getAsString().equals("gather_and_build")
+                        && schematic.get("action").getAsString().equals("build"); // "get what it needs, then build it" is one job
+                if (!builds) {
+                    acts.add(new Act(TellPrompt.SCHEMATIC, schematic));
+                }
+                return;
+            }
+        } catch (NumberFormatException e) {
+            throw unclear(said);
+        } catch (IllegalArgumentException e) {
+            throw new Unclear(e.getMessage());
         }
         if (wanted && !VERBS.contains(w.getFirst())) { // "I need 64 iron"
             w.addFirst("get");

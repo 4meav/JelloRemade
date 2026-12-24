@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.schematic.SchematicChange;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -191,6 +192,7 @@ public final class TellParser {
                 case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
                 case TellPrompt.GOAL -> this.goal(input);
+                case TellPrompt.SCHEMATIC -> this.schematic(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
                         JelloText.t("ai.tell.refuse.unknownTool", "Jello AI has no job like that"));
             };
@@ -607,6 +609,49 @@ public final class TellParser {
         TellWorld.Place chest = this.world.chest(take, items);
         return chest != null ? new Resolved(chest, chest.name(), null)
                 : new Resolved(null, JelloText.t("ai.tell.label.chest", "a chest"), com.mentalfrostbyte.jello.ai.jobs.AiGrammar.noChest(take, items));
+    }
+
+    // ---- The placed schematic (CR-B6-SCHEM-HELPER) -------------------------------------------------------------
+
+    private Draft schematic(JsonObject in) throws BadInput {
+        String action = text(in, "action").toLowerCase(Locale.ROOT);
+        String name = this.world.schematic();
+        JobSpec.Build build;
+        switch (action) {
+            case "build", "gather_and_build" -> build = new JobSpec.Build(false, name == null ? "" : name, action.startsWith("gather"), null);
+            case "swap" -> build = change(SchematicChange.swap(TellText.oneLine(text(in, "from"), 48), TellText.oneLine(text(in, "to"), 48), optBool(in, "all")));
+            case "own_blocks" -> build = change(SchematicChange.of(SchematicChange.Kind.CLEAR_SWAPS));
+            case "repeat_off" -> build = change(SchematicChange.of(SchematicChange.Kind.REPEAT_OFF));
+            case "repeat" -> {
+                Long times = optLong(in, "times");
+                Direction way = Direction.byName(String.valueOf(optText(in, "direction")).toLowerCase(Locale.ROOT));
+                if (times == null || way == null) {
+                    throw new BadInput();
+                }
+                Long gap = optLong(in, "gap");
+                Long times2 = optLong(in, "times2");
+                Long gap2 = optLong(in, "gap2");
+                try {
+                    build = change(SchematicChange.repeat(times, way, gap == null ? 0 : gap, times2 == null ? 1 : times2,
+                            Direction.byName(String.valueOf(optText(in, "direction2")).toLowerCase(Locale.ROOT)), gap2 == null ? 0 : gap2));
+                } catch (IllegalArgumentException e) {
+                    return refused(TellPrompt.SCHEMATIC, JelloText.t("ai.tell.title.repeat", "Repeat the schematic"), e.getMessage());
+                }
+            }
+            default -> throw new BadInput();
+        }
+        String title = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(build);
+        if (name == null) {
+            return refused(TellPrompt.SCHEMATIC, title.strip(), JelloText.t("ai.build.none", "Load a schematic first"));
+        }
+        if (build.gather() && this.ai.legit()) {
+            return refused(TellPrompt.SCHEMATIC, title, JelloText.t("ai.gather.notLegit", "Jello gets a build's materials in Jello, not in Jello Legit"));
+        }
+        return ready(TellPrompt.SCHEMATIC, title, build, build.gather() ? List.of(JelloText.t("ai.tell.note.gather", "Gets what it needs first")) : List.of());
+    }
+
+    private static JobSpec.Build change(SchematicChange change) {
+        return new JobSpec.Build(false, change.label(), false, change);
     }
 
     // ---- Goal (CR-B5-AI-GOAL) ----------------------------------------------------------------------------------
