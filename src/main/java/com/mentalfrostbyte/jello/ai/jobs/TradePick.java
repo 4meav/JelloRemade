@@ -42,7 +42,10 @@ final class TradePick {
         STEP
     }
 
-    /** One offer of one villager. {@code steps}: whole trades that stay inside the count and the highest price. */
+    /**
+     * One offer of one villager. {@code steps}: whole trades that stay inside the count, the highest price and what the
+     * villager has left.
+     */
     record Choice(TradeMemory.Seen villager, int index, Verdict verdict, int steps) {
         TradeMemory.Offer offer() {
             return this.villager.offers().get(this.index);
@@ -140,7 +143,8 @@ final class TradePick {
                 TradeMemory.Offer o = seen.offers().get(i);
                 if (fits(t, o)) {
                     Verdict v = verdict(t, o, left, spent, stale);
-                    out.add(new Choice(seen, i, v, v == Verdict.OK ? steps(t, o, left, spent) : 0));
+                    int steps = v == Verdict.OK ? steps(t, o, left, spent) : 0;
+                    out.add(new Choice(seen, i, v, stale || o.left() <= 0 ? steps : Math.min(steps, o.left())));
                 }
             }
         }

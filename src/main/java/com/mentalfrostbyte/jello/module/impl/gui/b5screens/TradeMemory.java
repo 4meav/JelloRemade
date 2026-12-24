@@ -65,8 +65,14 @@ public final class TradeMemory {
     /** Farther than this the game closes a trade screen. */
     private static final double REACH = 8.0;
 
-    /** One trade as it was last seen. {@code costB} is empty when the trade asks for one thing. */
-    public record Offer(ItemStack costA, ItemStack costB, ItemStack result, boolean outOfStock) {
+    /**
+     * One trade as it was last seen. {@code costB} is empty when the trade asks for one thing. {@code left}: how often it
+     * could still be made before the villager restocks, or -1 when that isn't known (remembered by an older Jello).
+     */
+    public record Offer(ItemStack costA, ItemStack costB, ItemStack result, boolean outOfStock, int left) {
+        public Offer(ItemStack costA, ItemStack costB, ItemStack result, boolean outOfStock) {
+            this(costA, costB, result, outOfStock, -1);
+        }
     }
 
     /** One villager: its profession (registry id), where it was, when, and what it sold. */
@@ -192,7 +198,8 @@ public final class TradeMemory {
     public static List<Offer> offers(List<MerchantOffer> from) {
         List<Offer> offers = new ArrayList<>();
         for (MerchantOffer offer : from) {
-            offers.add(new Offer(offer.getCostA().copy(), offer.getCostB().copy(), offer.getResult().copy(), offer.isOutOfStock()));
+            offers.add(new Offer(offer.getCostA().copy(), offer.getCostB().copy(), offer.getResult().copy(), offer.isOutOfStock(),
+                    Math.max(0, offer.getMaxUses() - offer.getUses())));
         }
         return List.copyOf(offers);
     }
@@ -308,7 +315,8 @@ public final class TradeMemory {
                     ItemStack a = stack(ops, offer.get("a"));
                     ItemStack result = stack(ops, offer.get("result"));
                     if (!a.isEmpty() && !result.isEmpty()) {
-                        offers.add(new Offer(a, stack(ops, offer.get("b")), result, offer.has("out") && offer.get("out").getAsBoolean()));
+                        offers.add(new Offer(a, stack(ops, offer.get("b")), result, offer.has("out") && offer.get("out").getAsBoolean(),
+                                offer.has("left") ? offer.get("left").getAsInt() : -1));
                     }
                 }
                 seen.put(id, new Seen(id, object.get("profession").getAsString(), object.get("level").getAsInt(),
@@ -361,6 +369,9 @@ public final class TradeMemory {
                 ItemStack.CODEC.encodeStart(ops, offer.result()).result().ifPresent(json -> o.add("result", json));
                 if (offer.outOfStock()) {
                     o.addProperty("out", true);
+                }
+                if (offer.left() >= 0) {
+                    o.addProperty("left", offer.left());
                 }
                 offers.add(o);
             }

@@ -94,6 +94,20 @@ class TradePickTest {
     }
 
     @Test
+    void neverMoreThanTheVillagerHasLeft() {
+        JobSpec.Trade t = trade(false, "all sticks");
+        TradeMemory.Offer sticks = new TradeMemory.Offer(stack(Items.STICK, 32), ItemStack.EMPTY, stack(Items.EMERALD, 1), false, 16);
+        assertEquals(16, steps(t, 608, villager(2, NOW, sticks)));
+        assertEquals(3, steps(t, 100, villager(2, NOW, sticks)));
+        assertEquals(19, steps(t, 608, villager(2, NOW - TradePick.RESTOCK_MILLIS - 1, sticks)), "it has restocked since");
+        assertEquals(19, steps(t, 608, villager(2, NOW, offer(Items.STICK, 32, Items.EMERALD, 1, false))), "not known");
+    }
+
+    private static int steps(JobSpec.Trade t, int left, TradeMemory.Seen known) {
+        return TradePick.order(t, List.of(known), Level.OVERWORLD, HERE, 256, left, 0, NOW).getFirst().steps();
+    }
+
+    @Test
     void neverPastTheCountOrTheHighestPrice() {
         TradeMemory.Offer bread = offer(Items.EMERALD, 3, Items.BREAD, 6, false);
         assertEquals(2, TradePick.steps(trade(true, "16 bread"), bread, 16, 0));
