@@ -1,0 +1,114 @@
+# Rerolling a librarian that was never traded with (CR-B5-AI-TRADE), in a pen: the AutoLibrarian module, then the job, a
+# stop (the lectern has to stand), a wanted book that comes up (put there by /data) and is bought, and a librarian that
+# has been traded with, which is left alone. Read "jello last:", "blocks" and "items:".
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-trade-reroll.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /weather clear
+cmd /time set 3000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 9.5 150 14.5 180 20
+cmd /give @s emerald 64
+cmd /give @s book 3
+cmd /fill 28 150 28 34 152 34 glass
+cmd /fill 29 150 29 33 152 33 air
+cmd /setblock 31 150 33 lectern
+cmd /tp @s 31.5 150 30.5 0 20
+cmd /summon minecraft:villager 30.5 150 31.5 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:librarian",level:1,type:"minecraft:plains"}}
+cmd /give @s lectern 2
+cmd /give @s iron_axe
+sleep-real 3000
+log step 1 the module
+enable AutoLibrarian
+sleep-real 14000
+disable AutoLibrarian
+sleep-real 500
+cmd /setblock 31 150 33 lectern
+sleep-real 9000
+cmd /kill @e[type=item]
+cmd /give @s lectern 2
+sleep-real 500
+log step 2 the job, stopped
+ai engine exec buy silk touch book reroll
+sleep-job 30000
+ai engine status
+ai engine exec stop
+sleep-real 1500
+ai engine status
+ai engine blocks 29 150 29 33 151 33
+log step 3 the book comes up
+sleep-real 3000
+ai engine exec buy silk touch book reroll
+sleep-job 8000
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+cmd /data merge entity @e[type=villager,limit=1] {Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:15},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:silk_touch":1}}},maxUses:12}]}}
+sleep-real 400
+sleep-job 20000
+ai engine status
+ai engine blocks 29 150 29 33 151 33
+log step 4 traded with: left alone
+sleep-real 1500
+ai engine exec buy mending book reroll
+sleep-job 20000
+ai engine status
+ai engine blocks 29 150 29 33 151 33
+log step end
+quit

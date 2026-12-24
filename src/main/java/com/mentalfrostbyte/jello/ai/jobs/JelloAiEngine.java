@@ -1264,7 +1264,8 @@ public final class JelloAiEngine implements JelloAi {
     /** Jobs that can be shown for the player to do: walks as a line, a farm as marks. */
     static boolean guides(JobSpec spec) {
         return spec instanceof JobSpec.Farm || spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
-                && !(spec instanceof JobSpec.Fly) && !(spec instanceof JobSpec.Sort) && !(spec instanceof JobSpec.Restock);
+                && !(spec instanceof JobSpec.Fly) && !(spec instanceof JobSpec.Sort) && !(spec instanceof JobSpec.Restock)
+                && !(spec instanceof JobSpec.Trade);
     }
 
     private static String offHere() {
@@ -1338,6 +1339,11 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Stash s -> {
                 if (!s.place().dimension().equals(here)) {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+            }
+            case JobSpec.Trade t -> {
+                if (this.legit()) {
+                    return JelloText.t("ai.trade.notLegit", "Trading runs in Jello, not in Jello Legit");
                 }
             }
             case JobSpec.Sort s -> {
@@ -1468,6 +1474,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Design d -> throw new IllegalStateException("A design is no job"); // start and enqueue take it first
             case JobSpec.Fill f -> new BuildJob(this, f, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
+            case JobSpec.Trade t -> new TradeJob(this, t);
         };
     }
 

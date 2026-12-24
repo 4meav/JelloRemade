@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.design.DesignWords;
 import com.mentalfrostbyte.jello.ai.jobs.AiItems;
+import com.mentalfrostbyte.jello.ai.jobs.TradeWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -60,7 +61,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock", "use", "repeat");
+            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock", "use", "repeat", "buy", "purchase", "sell");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -518,6 +519,8 @@ public final class PlainReader {
                     }
                     acts.add(new Act(LOG_OFF, new JsonObject()));
                 }
+                case "buy", "purchase" -> this.trade(true, rest, acts);
+                case "sell" -> this.trade(false, rest, acts);
                 case "farm" -> throw new Unclear(JelloText.t("ai.plain.farm", "To farm, type “.ai farm” in chat or use Farm in Jello AI."));
                 case "stop", "pause", "resume" -> throw new Unclear(JelloText.t("ai.plain.control", "To {0} the job, type “.ai {0}” in chat or use its button.", verb));
                 case "kill", "attack", "fight", "sleep", "eat", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
@@ -890,6 +893,10 @@ public final class PlainReader {
             this.chest(true, rest, acts);
             return;
         }
+        if (!verb.matches("make|craft|smelt") && TradeWords.enchanted(TradeWords.split(rest).things())) { // "get me a Mending book"
+            this.trade(true, rest, acts);
+            return;
+        }
         this.plainOnly(rest);
         for (String phrase : phrases(rest)) {
             Matcher m = Pattern.compile("(?:(\\d+) )?(.+)").matcher(phrase);
@@ -912,6 +919,45 @@ public final class PlainReader {
             } else {
                 throw new Unclear(JelloText.t("ai.plain.needsModel", "Getting {0} takes an AI model to plan; pick one in Settings › Tell Jello.", what));
             }
+        }
+    }
+
+    // ---- Trading -----------------------------------------------------------------------------------------------
+
+    /** "16 ender pearls", "a mending book for 20 emeralds, reroll", "all my sticks and 64 paper". */
+    private void trade(boolean buy, String said, List<Act> acts) throws Unclear {
+        TradeWords.Split split = TradeWords.split(said.replaceFirst("^(?:me|us) ", ""));
+        this.plainOnly(split.things());
+        List<String> things = phrases(split.things());
+        if (things.isEmpty() || things.size() > 1 && !split.extras().isEmpty()) { // which of them is the price for?
+            throw unclear((buy ? "buy " : "sell ") + this.shown(said));
+        }
+        for (String thing : things) {
+            TradeWords.Read read = TradeWords.parse(buy, thing + " " + split.extras());
+            JobSpec.Trade trade = read.trade();
+            if (trade == null) {
+                throw new Unclear(this.shown(String.valueOf(read.error())));
+            }
+            JsonObject in = new JsonObject();
+            in.addProperty("action", buy ? "buy" : "sell");
+            in.addProperty("item", trade.item());
+            if (trade.enchantment() != null) {
+                in.addProperty("enchantment", trade.enchantment());
+            }
+            if (trade.level() > 0) {
+                in.addProperty("level", trade.level());
+            }
+            if (trade.count() > 0) {
+                in.addProperty("count", trade.count());
+            }
+            if (trade.maxPrice() > 0) {
+                in.addProperty("max_price", trade.maxPrice());
+                in.addProperty("price_each", trade.each());
+            }
+            if (trade.reroll()) {
+                in.addProperty("reroll", true);
+            }
+            acts.add(new Act(TellPrompt.TRADE, in));
         }
     }
 

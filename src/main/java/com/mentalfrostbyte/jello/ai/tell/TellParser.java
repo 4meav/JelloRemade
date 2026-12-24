@@ -194,6 +194,7 @@ public final class TellParser {
                 case TellPrompt.CLEAR_AREA -> this.clearArea(input);
                 case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
+                case TellPrompt.TRADE -> this.trade(input);
                 case TellPrompt.SORT_STORAGE -> {
                     JobSpec.Sort sort = new JobSpec.Sort(this.world.storage());
                     yield ready(TellPrompt.SORT_STORAGE, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(sort), sort, List.of());
@@ -638,6 +639,35 @@ public final class TellParser {
                 take, items, count == null || items.isEmpty() ? 0 : count.intValue());
         return ready(TellPrompt.STASH, take || !items.isEmpty() ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(stash)
                 : JelloText.t("ai.tell.title.stash", "Stash at {0}", place.name()), stash, List.of());
+    }
+
+    private Draft trade(JsonObject in) throws BadInput {
+        String action = text(in, "action");
+        boolean buy = "buy".equalsIgnoreCase(action);
+        if (!buy && !"sell".equalsIgnoreCase(action)) {
+            return refused(TellPrompt.TRADE, JelloText.t("ai.name.trade", "Trade"), JelloText.t("ai.trade.buyOrSell", "Say whether to buy or to sell"));
+        }
+        Long level = optLong(in, "level");
+        Long count = optLong(in, "count");
+        Long price = optLong(in, "max_price");
+        String item = TellText.oneLine(text(in, "item"), 64);
+        String enchantment = optText(in, "enchantment");
+        com.mentalfrostbyte.jello.ai.jobs.TradeWords.Read read = com.mentalfrostbyte.jello.ai.jobs.TradeWords.of(buy, item,
+                enchantment == null ? null : TellText.oneLine(enchantment, 48), small(level), count != null && count < 1 ? -1 : small(count),
+                price != null && price < 1 ? -1 : small(price), optBool(in, "price_each"), optBool(in, "reroll"));
+        JobSpec.Trade trade = read.trade();
+        if (trade == null) {
+            return refused(TellPrompt.TRADE, buy ? JelloText.t("ai.name.buy", "Buy {0}", item) : JelloText.t("ai.name.sell", "Sell {0}", item),
+                    String.valueOf(read.error()));
+        }
+        String title = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(trade);
+        return this.ai.legit() ? refused(TellPrompt.TRADE, title, JelloText.t("ai.trade.notLegit", "Trading runs in Jello, not in Jello Legit"))
+                : ready(TellPrompt.TRADE, title, trade, List.of());
+    }
+
+    /** A count as an int; 0 for none. */
+    private static int small(@Nullable Long n) {
+        return n == null ? 0 : (int) Math.max(0, Math.min(1_000_000, n));
     }
 
     private static Draft restock(JsonObject in) throws BadInput {

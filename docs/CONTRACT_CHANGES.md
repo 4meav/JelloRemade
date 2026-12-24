@@ -1378,3 +1378,17 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Tell Jello:** new tool `schematic` (not `strict`); `TellWorld.schematic()` defaults to null.
 - **Jobs:** `Job.protects(pos)`: digs never take blocks of the build itself. `Executor` sneaks while it climbs from a block that opens a screen. `Workbench` waits for the whole batch of a craft.
 - **Chat:** `.schematic swap <from> <to> [all]|clear`, `.schematic repeat <n> <direction> [gap] ...|off`, `.schematic needs`, `.schematic gather`.
+
+## CR-B5-AI-TRADE: Jello AI trades with villagers (2026-12-24; the user: "villager trading")
+
+- `JobSpec.Trade(buy, item, enchantment, level, count, maxPrice, each, reroll, label)`: `count` 0 sells everything;
+  `maxPrice` 0 is no limit, and is for the whole job unless `each`. Runs as `TradeJob`; refused in Jello Legit.
+- The job takes the cheapest known villager in stock, then the nearest, else looks at the villagers near. It pays from
+  the bag and known chests, trades in whole steps, never goes past the count or the highest price, and reports what
+  really arrived.
+- `TradeDesk` is the API for a screen: `read`, `offers`, `view`.
+- `.ai buy` and `.ai sell`, built-in reader sentences, the Tell Jello tool `trade` (not strict), the goal agent tool `trade`.
+- `LibrarianReroll` is the one reroll for AutoLibrarian and the job. At most 200 tries in a job, never a librarian that
+  has been traded with; it breaks only that villager's lectern, from where it can put it back, and says so if the
+  lectern is left out.
+- `TradeMemory.note`, `profession` and `offers` are public.

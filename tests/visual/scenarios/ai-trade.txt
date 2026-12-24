@@ -1,0 +1,75 @@
+# Trading with villagers from one line (CR-B5-AI-TRADE), with real results: buy from two villagers with the payment from a
+# chest, sell, a highest price, out of stock and Tell Jello's reader. Read "jello last:" and "items:".
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-trade.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /weather clear
+cmd /time set 3000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 9.5 150 14.5 180 20
+cmd /give @s emerald 30
+cmd /give @s stick 100
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:emerald",count:64},{Slot:1b,id:"minecraft:emerald",count:40},{Slot:2b,id:"minecraft:book",count:9},{Slot:3b,id:"minecraft:cobblestone",count:9}]}
+cmd /summon minecraft:villager 20.5 150 8.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:cleric",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:redstone",count:2},maxUses:12},{buy:{id:"minecraft:emerald",count:4},sell:{id:"minecraft:ender_pearl",count:1},maxUses:12}]}}
+cmd /summon minecraft:villager 32.5 150 12.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:cleric",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:5},sell:{id:"minecraft:ender_pearl",count:1},maxUses:12}]}}
+cmd /summon minecraft:villager 8.5 150 26.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:fletcher",level:1,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:stick",count:32},sell:{id:"minecraft:emerald",count:1},maxUses:16}]}}
+cmd /summon minecraft:villager 16.5 150 30.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Xp:10,VillagerData:{profession:"minecraft:librarian",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:paper",count:24},sell:{id:"minecraft:emerald",count:1},maxUses:16},{buy:{id:"minecraft:emerald",count:23},buyB:{id:"minecraft:book",count:1},sell:{id:"minecraft:enchanted_book",count:1,components:{"minecraft:stored_enchantments":{"minecraft:mending":1}}},maxUses:12}]}}
+cmd /summon minecraft:villager 24.5 150 20.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:6},uses:16,maxUses:16}]}}
+sleep-real 1500
+log step 1 a chest it knows (2 emeralds, so 32 in the bag)
+ai engine exec take 2 emerald
+sleep-job 20000
+log step 2 buy 16 ender pearls: 12 for 4 and 4 for 5 emeralds is 68
+ai engine exec buy 16 ender_pearl
+sleep-job 60000
+sleep-real 1500
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 3 sell all sticks: 96 of 100 for 3 emeralds
+ai engine exec sell all stick
+sleep-job 40000
+sleep-real 1500
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 4 a mending book for at most 20: refused at 23
+ai engine exec buy mending book max 20
+sleep-job 40000
+sleep-real 1000
+ai engine status
+log step 5 Tell Jello's reader: get me a Mending book
+tell real
+tell on
+tell provider builtin
+ai open hub
+sleep-real 800
+tell send get me a Mending book
+sleep-real 1200
+capture trade_01_card
+mouse 354 701
+frames 3
+ui6 click
+sleep-real 1500
+capture trade_02_run
+open none
+sleep-job 40000
+sleep-real 1500
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 6 bread is out of stock
+ai engine exec buy 6 bread
+sleep-job 30000
+sleep-real 1000
+ai engine status
+log step end
+quit

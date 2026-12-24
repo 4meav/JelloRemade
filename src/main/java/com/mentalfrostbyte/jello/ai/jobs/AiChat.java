@@ -66,6 +66,8 @@ final class AiChat {
                             : started(job.spec(), result, feetY));
                     if (job.spec() instanceof JobSpec.Farm) {
                         ai.addListener(new FarmReply(ai, result.jobId(), say));
+                    } else if (job.spec() instanceof JobSpec.Trade) {
+                        ai.addListener(new TradeReply(ai, result.jobId(), say));
                     }
                     first = false;
                 }
@@ -199,6 +201,7 @@ final class AiChat {
             case JobSpec.Fill f -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(f);
             case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> JelloText.t("ai.cmd.what.build", "Build {0}", b.label());
+            case JobSpec.Trade t -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(t);
             case JobSpec.Design d -> AiWords.jobName(d);
         };
     }
@@ -247,6 +250,19 @@ final class AiChat {
         BlockPos chest = f.chest() != null ? f.chest() : scan.nearestChest();
         return line + " " + (chest == null ? JelloText.t("ai.cmd.farm.noChest", "No chest there: it stops when your inventory is full.")
                 : JelloText.t("ai.cmd.farm.stores", "Stores in {0} when full.", AiFarmWords.theChest(chest)));
+    }
+
+    /** "Bought 16 × ender pearl for 80 emeralds." once a trade that chat started is over, or why it is. */
+    private record TradeReply(JelloAi ai, long jobId, Consumer<String> say) implements AiListener {
+        @Override
+        public void jobFinished(JobRecord r) {
+            if (r.id() == this.jobId) {
+                this.ai.removeListener(this);
+                if (r.reason() != null) {
+                    this.say.accept(r.reason() + ".");
+                }
+            }
+        }
     }
 
     /** "Harvested 170 crops, replanted 138." once a farm job that chat started is done. */

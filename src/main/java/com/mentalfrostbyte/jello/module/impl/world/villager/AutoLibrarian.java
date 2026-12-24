@@ -5,9 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.world.construct.BlockBreaker;
-import com.mentalfrostbyte.jello.module.impl.world.construct.BlockPlacer;
-import com.mentalfrostbyte.jello.module.impl.world.construct.ConstructInventory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -49,10 +46,6 @@ import java.util.Locale;
  */
 public class AutoLibrarian extends Module {
 	private static final double VILLAGER_RANGE = 6.0;
-	private static final int OFFERS_TIMEOUT = 60;
-	private static final int JOB_TIMEOUT = 600;
-
-	private enum Stage { OPEN, WAIT_OFFERS, BREAK, WAIT_JOBLESS, PLACE, WAIT_JOB }
 
 	private final StringListSetting books;
 	private final NumberSetting<Float> maxPrice;
@@ -60,13 +53,8 @@ public class AutoLibrarian extends Module {
 	private final BooleanSetting lockTrade;
 	private final BooleanSetting rotate;
 
-	private final BlockBreaker breaker = new BlockBreaker();
 	private volatile @Nullable ClientboundMerchantOffersPacket offers;
-	private @Nullable Villager villager;
-	private @Nullable BlockPos lectern;
-	private Stage stage = Stage.OPEN;
-	private int stageTicks;
-	private int rerolls;
+	private volatile @Nullable LibrarianReroll reroll;
 
 	public AutoLibrarian() {
 		super(ModuleCategory.WORLD, "AutoLibrarian", "Rerolls a librarian until it offers the book you want");
@@ -79,24 +67,24 @@ public class AutoLibrarian extends Module {
 
 	@Override
 	public void onEnable() {
-		this.villager = null;
-		this.lectern = null;
+		this.reroll = null;
 		this.offers = null;
-		this.rerolls = 0;
-		this.setStage(Stage.OPEN);
 	}
 
 	@Override
 	public void onDisable() {
-		this.breaker.abort(mc, mc.player, mc.level);
-		this.villager = null;
-		this.lectern = null;
+		LibrarianReroll reroll = this.reroll;
+		if (reroll != null) {
+			reroll.stop(mc.player, mc.level);
+		}
+		this.reroll = null;
 	}
 
 	@EventTarget
 	public void onReceive(EventReceivePacket event) {
 		// Netty thread: hand the offers to the next tick.
-		if (event.getPacket() instanceof ClientboundMerchantOffersPacket packet && this.stage == Stage.WAIT_OFFERS) {
+		LibrarianReroll reroll = this.reroll;
+		if (event.getPacket() instanceof ClientboundMerchantOffersPacket packet && reroll != null && reroll.reading()) {
 			this.offers = packet;
 		}
 	}
@@ -108,124 +96,81 @@ public class AutoLibrarian extends Module {
 		if (!event.isPre() || player == null || level == null || mc.gameMode == null) {
 			return;
 		}
-		if (this.villager == null || this.lectern == null) {
-			if (!this.findSetup(player, level)) {
-				WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.setup", "stand next to a villager and its lectern, with spare lecterns"));
-				this.setEnabled(false);
+		LibrarianReroll reroll = this.reroll;
+		if (reroll == null) {
+			reroll = this.findSetup(player, level);
+			if (reroll == null) {
+				this.end(JelloText.t("modtext.autolibrarian.setup", "stand next to a villager and its lectern, with spare lecterns"));
 				return;
 			}
+			this.reroll = reroll;
 		}
-		Villager target = this.villager;
-		BlockPos lecternPos = this.lectern;
-		if (target.isRemoved() || player.distanceTo(target) > VILLAGER_RANGE) {
-			WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.lost", "lost the villager"));
-			this.setEnabled(false);
-			return;
-		}
-		this.stageTicks++;
-
-		switch (this.stage) {
-			case OPEN -> {
-				if (!this.isLibrarian(target)) {
-					this.setStage(Stage.WAIT_JOB);
-					return;
-				}
-				if (!WorldActions.canReach(player, target, player.entityInteractionRange())) {
-					return;
-				}
-				this.offers = null;
-				this.aim(event, target.getEyePosition());
-				event.attackPost(() -> WorldActions.interact(player, target));
-				this.setStage(Stage.WAIT_OFFERS);
+		switch (reroll.tick(player, level, new MotionHands(event))) {
+			case RUNNING -> {
 			}
-			case WAIT_OFFERS -> {
-				ClientboundMerchantOffersPacket packet = this.offers;
-				if (packet == null) {
-					if (this.stageTicks > OFFERS_TIMEOUT) {
-						this.setStage(Stage.OPEN);
-					}
-					return;
+			case LOST -> this.end(JelloText.t("modtext.autolibrarian.lost", "lost the villager"));
+			case KEEPS_JOB -> this.end(JelloText.t("modtext.autolibrarian.keepsJob", "the villager keeps its job; it has probably been traded with"));
+			case NO_LECTERN -> this.end(JelloText.t("modtext.autolibrarian.noLectern", "no lectern in the inventory"));
+			case NO_TAKE -> this.end(JelloText.t("modtext.autolibrarian.noTake", "the villager did not take the lectern"));
+			case FIXED -> this.end(JelloText.t("modtext.autolibrarian.fixed", "this villager has been traded with, so its offers are fixed"));
+			case FOUND -> {
+				WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.found", "found {0} for {1} emeralds after {2} tries", reroll.match(),
+						reroll.price(), reroll.tries()));
+				if (this.lockTrade.getCurrentValue()) {
+					this.buy(player, reroll.containerId(), reroll.index());
 				}
-				this.offers = null;
-				this.checkOffers(player, packet);
+				this.setEnabled(false);
 			}
-			case BREAK -> {
-				if (!level.getBlockState(lecternPos).is(Blocks.LECTERN)) {
-					this.breaker.abort(mc, player, level);
-					this.setStage(Stage.WAIT_JOBLESS);
-					return;
-				}
-				this.aim(event, Vec3.atCenterOf(lecternPos));
-				if (this.breaker.isActive()) {
-					event.attackPost(() -> this.breaker.tick(mc, player, level));
-				} else {
-					WorldActions.holdSlot(player, ConstructInventory.toolFor(player, level.getBlockState(lecternPos), 1));
-					event.attackPost(() -> this.breaker.start(mc, player, level, lecternPos, WorldActions.faceToward(player, lecternPos)));
-				}
-			}
-			case WAIT_JOBLESS -> {
-				if (!this.isLibrarian(target)) {
-					this.setStage(Stage.PLACE);
-				} else if (this.stageTicks > JOB_TIMEOUT) {
-					WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.keepsJob", "the villager keeps its job; it has probably been traded with"));
-					this.setEnabled(false);
-				}
-			}
-			case PLACE -> {
-				if (level.getBlockState(lecternPos).is(Blocks.LECTERN)) {
-					this.setStage(Stage.WAIT_JOB);
-					return;
-				}
-				if (!WorldActions.has(player, stack -> stack.is(Items.LECTERN))) {
-					if (this.stageTicks > 100) {
-						WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.noLectern", "no lectern in the inventory"));
-						this.setEnabled(false);
-					}
-					return;
-				}
-				BlockPlacer.Target place = WorldActions.placeTarget(player, lecternPos, false);
-				if (place == null || !WorldActions.canPlaceAt(level, lecternPos) || !WorldActions.hold(player, stack -> stack.is(Items.LECTERN))) {
-					return;
-				}
-				this.aim(event, place.hit());
-				event.attackPost(() -> WorldActions.place(player, place));
-			}
-			case WAIT_JOB -> {
-				if (this.isLibrarian(target)) {
-					this.setStage(Stage.OPEN);
-				} else if (!level.getBlockState(lecternPos).is(Blocks.LECTERN)) {
-					this.setStage(Stage.PLACE);
-				} else if (this.stageTicks > JOB_TIMEOUT) {
-					WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.noTake", "the villager did not take the lectern"));
-					this.setEnabled(false);
-				}
-			}
+			case NO_LUCK, BLOCKED -> this.setEnabled(false); // the module sets no limits
 		}
 	}
 
-	private void checkOffers(LocalPlayer player, ClientboundMerchantOffersPacket packet) {
-		if (packet.getVillagerXp() > 0) {
-			WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.fixed", "this villager has been traded with, so its offers are fixed"));
-			this.setEnabled(false);
-			return;
+	private void end(String why) {
+		WorldActions.chat(this.getName(), why);
+		this.setEnabled(false);
+	}
+
+	/** Turns and clicks with the movement packet, and reads the offers from their packet. */
+	private final class MotionHands implements LibrarianReroll.Hands {
+		private final EventMotion event;
+
+		MotionHands(EventMotion event) {
+			this.event = event;
 		}
-		this.rerolls++;
-		MerchantOffers list = packet.getOffers();
-		for (int index = 0; index < list.size(); index++) {
-			MerchantOffer offer = list.get(index);
-			String match = this.matchingBook(offer);
-			if (match != null) {
-				WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.found", "found {0} for {1} emeralds after {2} tries", match, offer.getCostA().getCount(), this.rerolls));
-				if (this.lockTrade.getCurrentValue()) {
-					this.buy(player, packet.getContainerId(), index);
-				}
-				this.setEnabled(false);
-				return;
+
+		@Override
+		public boolean aim(Vec3 target) {
+			if (AutoLibrarian.this.rotate.getCurrentValue()) {
+				WorldActions.aim(this.event, target);
 			}
+			return true;
 		}
-		WorldActions.chat(this.getName(), JelloText.t("modtext.autolibrarian.try", "try {0}: {1}", this.rerolls, this.describeBooks(list)));
-		player.closeContainer();
-		this.setStage(Stage.BREAK);
+
+		@Override
+		public void act(Runnable click) {
+			this.event.attackPost(click);
+		}
+
+		@Override
+		public void open(LocalPlayer player, Villager villager) {
+			AutoLibrarian.this.offers = null;
+			this.event.attackPost(() -> WorldActions.interact(player, villager));
+		}
+
+		@Override
+		public LibrarianReroll.@Nullable Trades trades() {
+			ClientboundMerchantOffersPacket packet = AutoLibrarian.this.offers;
+			if (packet == null) {
+				return null;
+			}
+			AutoLibrarian.this.offers = null;
+			return new LibrarianReroll.Trades(packet.getVillagerXp(), packet.getOffers(), packet.getContainerId());
+		}
+
+		@Override
+		public void tried(int tries, MerchantOffers offers) {
+			WorldActions.chat(AutoLibrarian.this.getName(), JelloText.t("modtext.autolibrarian.try", "try {0}: {1}", tries, AutoLibrarian.this.describeBooks(offers)));
+		}
 	}
 
 	/**
@@ -295,12 +240,8 @@ public class AutoLibrarian extends Module {
 		return id.contains(":") ? id : "minecraft:" + id;
 	}
 
-	private boolean isLibrarian(Villager villager) {
-		return villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN);
-	}
-
 	/** The nearest unemployed or librarian villager and the lectern nearest to it within reach. */
-	private boolean findSetup(LocalPlayer player, ClientLevel level) {
+	private @Nullable LibrarianReroll findSetup(LocalPlayer player, ClientLevel level) {
 		Villager best = null;
 		double bestDistance = VILLAGER_RANGE;
 		for (Villager candidate : level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(VILLAGER_RANGE))) {
@@ -315,7 +256,7 @@ public class AutoLibrarian extends Module {
 			}
 		}
 		if (best == null) {
-			return false;
+			return null;
 		}
 		BlockPos feet = player.blockPosition();
 		BlockPos lecternPos = null;
@@ -329,22 +270,6 @@ public class AutoLibrarian extends Module {
 				}
 			}
 		}
-		if (lecternPos == null) {
-			return false;
-		}
-		this.villager = best;
-		this.lectern = lecternPos;
-		return true;
-	}
-
-	private void aim(EventMotion event, Vec3 target) {
-		if (this.rotate.getCurrentValue()) {
-			WorldActions.aim(event, target);
-		}
-	}
-
-	private void setStage(Stage stage) {
-		this.stage = stage;
-		this.stageTicks = 0;
+		return lecternPos == null ? null : new LibrarianReroll(best, lecternPos, this::matchingBook, VILLAGER_RANGE, 0, false);
 	}
 }

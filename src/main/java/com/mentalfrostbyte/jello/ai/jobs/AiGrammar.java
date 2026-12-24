@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class AiGrammar {
     public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore",
-            "put", "store", "take", "sort", "storage", "keep", "restock", "design", "pause", "resume", "stop", "queue", "engine", "report");
+            "put", "store", "take", "buy", "sell", "sort", "storage", "keep", "restock", "design", "pause", "resume", "stop", "queue", "engine", "report");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
@@ -183,6 +183,7 @@ public final class AiGrammar {
             case "explore" -> this.explore(args);
             case "put", "store" -> this.chest(false, args);
             case "take" -> this.chest(true, args);
+            case "buy", "sell" -> trade(verb.equals("buy"), args);
             case "design" -> new Error(JelloText.t("ai.cmd.design.alone", "Put “design” on a line of its own."));
             case "sort", "storage", "keep", "restock" -> StorageGrammar.piece(verb, args, this.world);
             case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
@@ -197,6 +198,11 @@ public final class AiGrammar {
 
     private static Error extra(String verb) {
         return new Error(JelloText.t("ai.cmd.noArgs", "{0} takes nothing after it", verb));
+    }
+
+    private static Piece trade(boolean buy, List<String> args) {
+        TradeWords.Read read = TradeWords.parse(buy, String.join(" ", args));
+        return read.trade() != null ? new Job(read.trade()) : new Error(String.valueOf(read.error()));
     }
 
     // ---- goto ----
@@ -887,6 +893,19 @@ public final class AiGrammar {
                 } else {
                     if (!done.contains(link)) {
                         out.add(link);
+                    }
+                    out.add("then");
+                }
+            }
+            case "buy", "sell" -> {
+                if (n == 1) {
+                    out.addAll(verb.equals("buy") ? TradeWords.BUY : TradeWords.SELL);
+                } else {
+                    if (verb.equals("buy") && !done.contains("max") && !done.contains("for")) {
+                        out.add("max");
+                    }
+                    if (verb.equals("buy") && !done.contains("reroll")) {
+                        out.add("reroll");
                     }
                     out.add("then");
                 }

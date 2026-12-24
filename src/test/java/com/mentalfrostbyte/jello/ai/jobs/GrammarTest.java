@@ -149,6 +149,19 @@ class GrammarTest {
     }
 
     @Test
+    void buyAndSell() {
+        JobSpec.Trade buy = assertInstanceOf(JobSpec.Trade.class, this.job("buy mending book max 20 reroll"));
+        assertEquals("minecraft:mending", buy.enchantment());
+        assertEquals(20, buy.maxPrice());
+        assertTrue(buy.reroll());
+        JobSpec.Trade sell = assertInstanceOf(JobSpec.Trade.class, this.job("sell all stick"));
+        assertFalse(sell.buy());
+        assertEquals(0, sell.count());
+        assertEquals(2, this.grammar.parse("sell 64 paper then buy 16 ender_pearl").size());
+        assertInstanceOf(AiGrammar.Error.class, this.grammar.parse("buy").getFirst());
+    }
+
+    @Test
     void puttingAndTaking() {
         JobSpec.Stash put = assertInstanceOf(JobSpec.Stash.class, this.job("put 32 cobble in Old Mine"));
         assertFalse(put.take());

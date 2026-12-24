@@ -34,8 +34,8 @@ final class GoalAgentPrompt {
             shapeless recipe can be laid out in any shape that fits. Crafting needs the ingredients in the bag; \
             Jello puts a crafting table down for 3 x 3 recipes and picks it up again.
             - Prefer the long actions (mine, go_to, craft, smelt, chest_put, chest_take, use_portal, attack, \
-            build_schematic, fill_box): they walk, dig, build and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
-            does: levers, buttons, beds, trading, anvils, brewing.
+            build_schematic, fill_box, trade): they walk, dig, build, fight and trade by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
+            does: levers, buttons, beds, anvils, brewing.
             - To work a screen: open it with use_block or use_entity, read_screen, click_slot, then close_screen.
             - To build the loaded schematic (Schematic in the state): first get what it says is still missing from the bag, \
             leaving out what known chests hold (build_schematic fetches that itself), then one step that builds it, with \
@@ -138,6 +138,18 @@ final class GoalAgentPrompt {
                         "take_out_first", bool("Swap what is already there for the new block; else it stays."),
                         "clear_inside", bool("For walls and shell: also empty the inside.")),
                 "mode", "block", "x1", "y1", "z1", "x2", "y2", "z2"));
+        t.add(action("trade", "Buy an item from villagers or sell one to them: goes to the cheapest one known, else looks at the "
+                        + "trades of the villagers near, pays from the bag and from chests Jello knows, and ends saying what was "
+                        + "bought and spent. Have the emeralds (and for enchanted books a plain book each) first.",
+                props("action", choice("buy or sell.", "buy", "sell"),
+                        "item", string("Item id; minecraft:enchanted_book for a book."),
+                        "enchantment", string("Buying: the enchantment it must have, such as minecraft:mending."),
+                        "level", integer("The lowest level of it that will do."),
+                        "count", integer("How many items; leave out for one when buying, all when selling."),
+                        "max_price", integer("Buying: the most emeralds to pay in all."),
+                        "price_each", bool("max_price is for one item instead."),
+                        "reroll", bool("If no villager has the book, reroll a librarian nobody traded with (needs a spare lectern).")),
+                "action", "item"));
         t.add(action("sort_storage", "Sort the player's storage room: every kind of item into the chest it belongs in. Only when "
                 + "the goal asks for it.", props()));
         t.add(action("restock", "Fetch what is missing of the things the player keeps on them (torches, food), from chests Jello "

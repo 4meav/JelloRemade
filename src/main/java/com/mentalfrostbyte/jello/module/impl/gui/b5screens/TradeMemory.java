@@ -162,16 +162,39 @@ public final class TradeMemory {
         if (villager == null) {
             return; // a wandering trader, or a trade screen from a server's own menu
         }
+        open = villager.getUUID();
+        note(villager, packet.getVillagerLevel(), packet.getOffers());
+    }
+
+    /**
+     * Remembers what {@code villager} offers now. For whoever opened its trades and knows it for sure (Jello AI's trade
+     * job), Trade Finder on or off. Null when there is no world to keep it for.
+     */
+    public static @Nullable Seen note(Villager villager, int traderLevel, List<MerchantOffer> offers) {
+        Map<UUID, Seen> current = current();
+        if (current == null) {
+            return null;
+        }
+        Seen seen = new Seen(villager.getUUID(), profession(villager), traderLevel, villager.blockPosition(), villager.level().dimension(),
+                System.currentTimeMillis(), offers(offers));
+        current.put(villager.getUUID(), seen);
+        MISSED.remove(villager.getUUID());
+        changed();
+        return seen;
+    }
+
+    /** The villager's profession as a registry id. */
+    public static String profession(Villager villager) {
+        return villager.getVillagerData().profession().unwrapKey().map(key -> key.identifier().toString()).orElse("minecraft:none");
+    }
+
+    /** The game's offers as they are kept here, in the same order. */
+    public static List<Offer> offers(List<MerchantOffer> from) {
         List<Offer> offers = new ArrayList<>();
-        for (MerchantOffer offer : packet.getOffers()) {
+        for (MerchantOffer offer : from) {
             offers.add(new Offer(offer.getCostA().copy(), offer.getCostB().copy(), offer.getResult().copy(), offer.isOutOfStock()));
         }
-        String profession = villager.getVillagerData().profession().unwrapKey().map(key -> key.identifier().toString()).orElse("minecraft:none");
-        current.put(villager.getUUID(), new Seen(villager.getUUID(), profession, packet.getVillagerLevel(), villager.blockPosition(),
-                level.dimension(), System.currentTimeMillis(), List.copyOf(offers)));
-        MISSED.remove(villager.getUUID());
-        open = villager.getUUID();
-        changed();
+        return List.copyOf(offers);
     }
 
     /** The villager within reach the player faces most directly: whose screen this is when the click went unseen. */
