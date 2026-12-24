@@ -1413,3 +1413,13 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - `RESTOCK_DURING`: a job that runs out of something on the keep list fetches it from the room (same dimension, at most 200 blocks away)
   and goes on; once per item, never in Jello Legit, never for what the job itself collects.
 - Chat: `.ai restock during on|off`, `.ai storage look`. Sorting also tidies inside chests unless switched off.
+
+## CR-B6-STORE-SCREENS: the plugin store's screen (2026-12-24; boards R1 and R2)
+
+- `PluginStoreScreen` opens from the main menu ("Plugins") and from Jello Settings, Plugins.
+- `PluginStore` gains `cancel(id)`, `busy(id)`, `refreshing()`, `offline()`, `checkedAt()`, `minecraft()`, `power(id)` and `turn(id, on)`.
+  A second `install` or `update` of a plugin already on its way answers `ok = false`. New record `StorePower`.
+- `StoreHost` gains the default methods `checkedAt`, `power` and `turn`; `JelloData.checkedAt()` is new.
+- `StoreListing` has six more components, all optional in the list: `kind`, `icon`, `featured`, `about`, `changes`, `uses`. The schema stays
+  `jello-plugins/1`; older clients ignore them.
+- `PluginManager.turn(plugin, on)` is the switch that Settings and the store use.

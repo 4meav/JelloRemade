@@ -20,10 +20,16 @@ import org.jspecify.annotations.Nullable;
  * @param page      its page on the web, for credits and the source
  * @param notes     what the player should know before getting it (what it reads or sends), or ""
  * @param legitSafe it only adds what Jello Legit allows
+ * @param kind      what it is about: {@code world}, {@code hud}, {@code combat}, {@code music} or {@code ai}, or ""
+ * @param icon      the picture on its tile, one of the store screen's words ({@code map}, {@code chat}, ...), or ""
+ * @param featured  it may have the big place at the top of the store
+ * @param about     what it does, in a few sentences, or "" (the summary is shown then)
+ * @param changes   what changed in this version, as its maker wrote it, or ""
+ * @param uses      what it can use, in the store screen's words ({@code atlas}, {@code screens}, {@code online}, ...)
  */
 public record StoreListing(String id, String title, String summary, String author, String version, String minecraft, String jelloMin,
                            int pluginApi, String file, String url, String sha256, long size, String license, String page, String notes,
-                           boolean legitSafe) {
+                           boolean legitSafe, String kind, String icon, boolean featured, String about, String changes, List<String> uses) {
     /** Bigger jars are never downloaded. */
     public static final long MAX_SIZE = 32L << 20;
 
@@ -46,7 +52,8 @@ public record StoreListing(String id, String title, String summary, String autho
                 return "a title, summary, author or licence is missing";
             }
         }
-        if (!plain(this.title, 60) || !plain(this.summary, 300) || !plain(this.author, 200) || !plain(this.license, 80) || !plain(this.notes, 1000)) {
+        if (!plain(this.title, 60) || !plain(this.summary, 300) || !plain(this.author, 200) || !plain(this.license, 80) || !plain(this.notes, 1000)
+                || !plain(this.about, 2000) || !plain(this.changes, 2000)) {
             return "a text is too long or has characters that don't belong";
         }
         if (!versionOk(this.version) || !this.jelloMin.isEmpty() && !versionOk(this.jelloMin)) {

@@ -17,7 +17,13 @@
       "license": "MIT",
       "page": "https://github.com/4meav/SeedcrackerX",
       "notes": "Based on SeedcrackerX. Check that your server allows it.",
-      "legit_safe": false
+      "legit_safe": false,
+      "kind": "world",
+      "icon": "map",
+      "featured": true,
+      "about": "Looks at the structures and dungeons you come across, and at the biomes of the land you explored, and narrows the seed down. Once it's found, Jello Atlas can show land and structures you haven't been to yet, and OreSim, SlimeChunks and .locate use it.",
+      "changes": "The first version for Jello.",
+      "uses": ["atlas", "modules", "screens", "world", "offline"]
     }
   ]
 }

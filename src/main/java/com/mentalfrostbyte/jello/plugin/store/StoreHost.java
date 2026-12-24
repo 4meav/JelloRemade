@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.plugin.store;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.data.JelloData;
+import com.mentalfrostbyte.jello.plugin.LoadedPlugin;
 import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import java.io.IOException;
@@ -39,6 +40,20 @@ interface StoreHost {
 
     /** The last look for a newer list got no answer. */
     boolean offline();
+
+    /** When the list was last checked online, in epoch milliseconds; 0 when it never was. */
+    default long checkedAt() {
+        return 0L;
+    }
+
+    /** The switch of the plugin {@code id} the game runs, or null when it runs no such plugin. */
+    default @Nullable StorePower power(String id) {
+        return null;
+    }
+
+    /** Turns the plugin {@code id} on or off. */
+    default void turn(String id, boolean on) {
+    }
 
     /** The running game and the Jello data. */
     final class Game implements StoreHost {
@@ -112,6 +127,26 @@ interface StoreHost {
         @Override
         public boolean offline() {
             return JelloData.offline();
+        }
+
+        @Override
+        public long checkedAt() {
+            return JelloData.checkedAt();
+        }
+
+        @Override
+        public @Nullable StorePower power(String id) {
+            LoadedPlugin plugin = PluginManager.byId(id);
+            return plugin == null ? null : StorePower.of(plugin.state(), plugin.info().legitSafe(), plugin.isWanted(), plugin.isAllowedInLegit(),
+                    this.legit(), plugin.incompatibility());
+        }
+
+        @Override
+        public void turn(String id, boolean on) {
+            LoadedPlugin plugin = PluginManager.byId(id);
+            if (plugin != null) {
+                PluginManager.turn(plugin, on);
+            }
         }
     }
 }

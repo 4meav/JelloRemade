@@ -9,6 +9,8 @@ import java.nio.file.FileAlreadyExistsException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -20,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>For a screen: call {@link #refresh()} when it opens, read {@link #view()} every frame (it only hands over the last
  * answer) and call {@link #install}, {@link #update} or {@link #remove} on the player's click, never by itself. All the
- * work happens on the store's own thread.
+ * work happens on the store's own thread. {@link #cancel} ends a download; {@link #power} and {@link #turn} are the
+ * switch of a plugin that runs.
  *
  * <p>What it never does: get anything that is not in the list, use a file whose size or SHA-256 differs from the list,
  * or touch a jar it did not put there (the player's own, or the launcher's).
@@ -49,7 +52,18 @@ public final class PluginStore {
         }
     }
 
+    /** An install or update that was asked for and isn't done. Its lock guards {@code thread}, {@code cancelled} and {@code over}. */
+    private static final class Download {
+        volatile float progress;
+        volatile boolean cancelled;
+        /** The thread that waits for the server, while it does. */
+        @Nullable Thread thread;
+        /** The jar is here (or isn't coming): too late to cancel. */
+        boolean over;
+    }
+
     private static final PluginStore INSTANCE = new PluginStore(new StoreHost.Game(), StoreFetcher.HTTPS);
+    private static volatile PluginStore current = INSTANCE;
 
     private final StoreHost host;
     private final StoreFetcher fetcher;
@@ -61,9 +75,10 @@ public final class PluginStore {
     });
     private final Map<String, String> failures = new ConcurrentHashMap<>();
     private volatile StoreView view = new StoreView(StoreView.Source.LOADING, List.of());
-    /** The plugin whose jar is on its way, and how much of it has arrived. */
-    private volatile @Nullable String downloading;
-    private volatile float progress;
+    /** The installs and updates on their way, by plugin. */
+    private final Map<String, Download> downloads = new ConcurrentHashMap<>();
+    private final Set<String> removing = ConcurrentHashMap.newKeySet();
+    private volatile boolean refreshing;
 
     // Only on the worker:
     private @Nullable StoreFolder folder;
@@ -77,7 +92,12 @@ public final class PluginStore {
     }
 
     public static PluginStore get() {
-        return INSTANCE;
+        return current;
+    }
+
+    /** Dev captures: {@link #get()} hands out {@code store} until this is called with null. */
+    static void use(@Nullable PluginStore store) {
+        current = store == null ? INSTANCE : store;
     }
 
     /** At game start: settles what the last session left, and makes the waiting changes when the game closes. */
@@ -94,23 +114,80 @@ public final class PluginStore {
     /** What to show now. Cheap: call it every frame. */
     public StoreView view() {
         StoreView now = this.view;
-        String id = this.downloading;
-        if (id == null) {
+        if (this.downloads.isEmpty()) {
             return now;
         }
         List<StoreEntry> plugins = new ArrayList<>(now.plugins());
-        plugins.replaceAll(p -> !p.id().equals(id) ? p : new StoreEntry(id, p.title(), p.listing(), StoreEntry.State.DOWNLOADING, "",
-                this.progress, p.installed(), null, false, false, false));
+        plugins.replaceAll(p -> {
+            Download download = this.downloads.get(p.id());
+            return download == null ? p : new StoreEntry(p.id(), p.title(), p.listing(), StoreEntry.State.DOWNLOADING, "",
+                    download.progress, p.installed(), null, false, false, false);
+        });
         return new StoreView(now.source(), List.copyOf(plugins));
     }
 
     /** Looks for a newer list, in the background. Offline, the last good one stays. */
     public void refresh() {
+        this.refreshing = true;
         this.reload();
         this.host.refresh(() -> this.worker.execute(() -> {
             this.looked = true;
             this.load();
+            this.refreshing = false;
         }));
+    }
+
+    /** A look for a newer list is on its way. */
+    public boolean refreshing() {
+        return this.refreshing;
+    }
+
+    /** The last look for a newer list got no answer. */
+    public boolean offline() {
+        return this.host.offline();
+    }
+
+    /** When the list was last checked online, in epoch milliseconds; 0 when it never was. */
+    public long checkedAt() {
+        return this.host.checkedAt();
+    }
+
+    /** The Minecraft version this is, as the list writes it. */
+    public String minecraft() {
+        return this.host.minecraft();
+    }
+
+    /** The switch of the plugin {@code id}, or null when the game doesn't run it (yet). Client thread. */
+    public @Nullable StorePower power(String id) {
+        return this.host.power(id);
+    }
+
+    /** Turns the plugin {@code id} on or off, as its switch in Jello Settings does. Client thread. */
+    public void turn(String id, boolean on) {
+        this.host.turn(id, on);
+    }
+
+    /** An action for {@code id} was asked for and isn't done. */
+    public boolean busy(String id) {
+        return this.downloads.containsKey(id) || this.removing.contains(id);
+    }
+
+    /** Stops the download of {@code id}; nothing of it stays. False when there is none, or it has already arrived. */
+    public boolean cancel(String id) {
+        Download download = this.downloads.get(id);
+        if (download == null) {
+            return false;
+        }
+        synchronized (download) {
+            if (download.over) {
+                return false;
+            }
+            download.cancelled = true;
+            if (download.thread != null) {
+                download.thread.interrupt();
+            }
+            return true;
+        }
     }
 
     /** Reads the list in the cache and the mods folder again (the mode, the language or the data changed). */
@@ -120,17 +197,18 @@ public final class PluginStore {
 
     /** Gets {@code id} from the list and puts it in the mods folder. Only on the player's click. */
     public CompletableFuture<Result> install(String id) {
-        return this.act(id, () -> this.installNow(id));
+        return this.get(id, () -> this.installNow(id));
     }
 
     /** Gets the newer version of {@code id}; it replaces the old one when the game has closed. Only on the player's click. */
     public CompletableFuture<Result> update(String id) {
-        return this.act(id, () -> this.updateNow(id));
+        return this.get(id, () -> this.updateNow(id));
     }
 
     /** Takes {@code id} away, when the game has closed if it is loaded. Its settings and files in {@code jello/} stay. */
     public CompletableFuture<Result> remove(String id) {
-        return this.act(id, () -> this.removeNow(id));
+        this.removing.add(id);
+        return this.act(id, () -> this.removeNow(id), () -> this.removing.remove(id));
     }
 
     // =====================================================================================================
@@ -141,7 +219,16 @@ public final class PluginStore {
         String run() throws Refused, IOException;
     }
 
-    private CompletableFuture<Result> act(String id, Action action) {
+    /** An action that may download: only one at a time for a plugin. */
+    private CompletableFuture<Result> get(String id, Action action) {
+        if (this.downloads.putIfAbsent(id, new Download()) != null) {
+            return CompletableFuture.completedFuture(new Result(false, JelloText.t("store.fail.busy", "It is already on its way.")));
+        }
+        return this.act(id, action, () -> this.downloads.remove(id));
+    }
+
+    /** {@code done} runs when the view shows how it ended. */
+    private CompletableFuture<Result> act(String id, Action action, Runnable done) {
         CompletableFuture<Result> answer = new CompletableFuture<>();
         this.worker.execute(() -> {
             Result result;
@@ -159,13 +246,12 @@ public final class PluginStore {
             } catch (IOException | RuntimeException e) {
                 PluginManager.LOGGER.warn("Plugin store: {} failed", forLog(id), e);
                 result = new Result(false, JelloText.t("store.fail.folder", "Couldn't change the mods folder. The log says why."));
-            } finally {
-                this.downloading = null;
             }
             if (!result.ok && failed && this.view.plugin(id) != null) {
                 this.failures.put(id, result.message);
             }
             this.load();
+            done.run();
             answer.complete(result);
         });
         return answer;
@@ -261,14 +347,36 @@ public final class PluginStore {
 
     /** The jar of {@code listing}: exactly its size and SHA-256, and really that plugin. */
     private byte[] download(StoreListing listing) throws Refused {
-        this.progress = 0;
-        this.downloading = listing.id();
+        Download download = this.downloads.get(listing.id());
+        synchronized (download) {
+            if (download.cancelled) {
+                throw cancelled(listing);
+            }
+            download.thread = Thread.currentThread();
+        }
         byte[] jar;
         try {
-            jar = this.fetcher.get(listing.url(), listing.size(), fraction -> this.progress = Math.min(1, fraction));
+            jar = this.fetcher.get(listing.url(), listing.size(), fraction -> {
+                if (download.cancelled) {
+                    throw new CancellationException();
+                }
+                download.progress = Math.min(1, fraction);
+            });
         } catch (IOException | RuntimeException e) {
+            if (download.cancelled) {
+                throw cancelled(listing);
+            }
             PluginManager.LOGGER.warn("Plugin store: couldn't download {} ({})", listing.file(), e.toString());
             throw new Refused(JelloText.t("store.fail.download", "Couldn't download {0}. Try again later.", listing.title()), true);
+        } finally {
+            synchronized (download) {
+                download.thread = null;
+                download.over = true;
+                Thread.interrupted(); // a cancel that came as it ended must not stop the next action
+            }
+        }
+        if (download.cancelled) {
+            throw cancelled(listing);
         }
         if (jar.length != listing.size() || !StoreSwap.sha256(jar).equals(listing.sha256())) {
             PluginManager.LOGGER.warn("Plugin store: {} is not the file in the list ({} bytes)", listing.file(), jar.length);
@@ -280,6 +388,11 @@ public final class PluginStore {
             throw new Refused(JelloText.t("store.fail.other", "The download isn't {0} {1}, so it wasn't used.", listing.title(), listing.version()), true);
         }
         return jar;
+    }
+
+    /** The player stopped it: not a failure. */
+    private static Refused cancelled(StoreListing listing) {
+        return new Refused(JelloText.t("store.cancelled", "Stopped getting {0}.", listing.title()));
     }
 
     /** Why {@code listing} can't run here, or null. */

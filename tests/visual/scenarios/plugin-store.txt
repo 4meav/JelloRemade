@@ -1,0 +1,217 @@
+# The plugin store (boards r01 and r02) with the made-up list of StoreFake: every card state, a download with its
+# progress and Cancel, the installed plugins' pages, search and kinds, the empty, loading and offline states, a long list,
+# the dialogs. Nothing goes online; the plugins folder is a temporary one.
+# tests/visual/new-client-run.sh tests/visual/scenarios/plugin-store.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /time set 2500
+cmd /gamerule advance_time false
+cmd /weather clear
+sleep-real 4000
+ai store board
+ai open store
+sleep-real 900
+frames 5
+capture r1_store
+# hover and open the Seed Cracker card, then come back
+mouse 598 540
+frames 3
+sleep-real 300
+capture r1_hover
+ui6 click
+sleep-real 600
+mouse 0 0
+frames 3
+capture r2_available
+ui6 key 41
+sleep-real 400
+capture r2_esc_back
+# Install, held at 64%
+ai store hold 0.64
+mouse 840 565
+frames 3
+ui6 click
+sleep-real 1200
+mouse 0 0
+frames 3
+capture r1_downloading
+mouse 598 540
+frames 3
+ui6 click
+sleep-real 700
+mouse 0 0
+frames 3
+capture r2_downloading
+# Cancel
+mouse 1680 297
+frames 3
+ui6 click
+sleep-real 700
+mouse 0 0
+frames 3
+capture r2_cancelled
+# Install from the page, all the way
+ai store hold 1
+mouse 1680 297
+frames 3
+ui6 click
+sleep-real 1500
+mouse 0 0
+frames 3
+capture r2_restart_to_finish
+# "Restart to finish" asks before it closes the game; Esc is no
+ai open store example-camera
+sleep-real 500
+capture r2_waiting
+ai open store example-bosses
+sleep-real 500
+capture r2_update
+ai open store example-old
+sleep-real 500
+capture r2_not_here
+ai open store example-chat
+sleep-real 500
+capture r2_on
+# Turn off, then Remove and its question
+mouse 1560 297
+frames 3
+ui6 click
+sleep-real 400
+mouse 0 0
+frames 3
+capture r2_off
+mouse 1680 297
+frames 3
+ui6 click
+sleep-real 500
+capture r2_remove_asks
+ui6 key 41
+sleep-real 400
+frames 3
+capture r2_remove_no
+# yes: it goes when the game closes, and can be kept
+mouse 1680 297
+frames 3
+ui6 click
+sleep-real 500
+mouse 1080 594
+frames 3
+ui6 click
+sleep-real 900
+mouse 0 0
+frames 3
+capture r2_removed
+ai open store example-bosses
+sleep-real 400
+mouse 1457 297
+frames 3
+ui6 click
+sleep-real 900
+mouse 0 0
+frames 3
+capture r2_updated
+# a file that isn't the checked one
+ai store board
+ai store break
+ai open store jello-seedcracker
+sleep-real 400
+mouse 1680 297
+frames 3
+ui6 click
+sleep-real 1500
+mouse 0 0
+frames 3
+capture r2_failed
+ui6 key 41
+sleep-real 500
+capture r1_failed
+# search, kinds, sections
+ai store board
+ai open store
+sleep-real 500
+mouse 320 242
+frames 3
+ui6 click
+sleep-real 200
+ui6 type boss
+sleep-real 500
+capture r1_search
+ui6 type zzz
+sleep-real 500
+capture r1_search_nothing
+mouse 260 350
+frames 3
+ui6 click
+sleep-real 500
+capture r1_installed
+mouse 260 398
+frames 3
+ui6 click
+sleep-real 500
+capture r1_updates
+mouse 260 302
+frames 3
+ui6 click
+sleep-real 300
+mouse 260 536
+frames 3
+ui6 click
+sleep-real 500
+capture r1_kind_hud
+mouse 260 624
+frames 3
+ui6 click
+sleep-real 500
+capture r1_kind_nothing
+# the restart row asks before it closes the game
+ai open store
+sleep-real 500
+mouse 540 796
+frames 3
+ui6 click
+sleep-real 500
+capture r1_close_asks
+ui6 key 41
+sleep-real 300
+# a long list scrolls, the restart row stays
+ai store many
+ai open store
+sleep-real 700
+capture r1_many
+mouse 1100 700
+frames 3
+ui6 wheel -30
+run 1000
+capture r1_many_end
+ai store offline
+ai open store
+sleep-real 500
+capture r1_offline
+ai store unreachable
+ai open store
+sleep-real 500
+capture r1_unreachable
+ai store loading
+ai open store
+sleep-real 500
+capture r1_loading
+ai store empty
+ai open store
+sleep-real 500
+capture r1_empty
+ui6 style 5
+ai store board
+ai open store
+sleep-real 700
+capture r1_style5
+ai open store jello-seedcracker
+sleep-real 500
+capture r2_style5
+ai store real
+ai open store
+sleep-real 900
+capture r1_real
+log plugin-store: done
+quit

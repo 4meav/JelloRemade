@@ -121,6 +121,8 @@ public final class JelloData {
     private static volatile @Nullable Path cacheOverride;
     private static volatile @Nullable String clientVersion;
     private static volatile boolean offline;
+    /** When the newest index was last read online (by this game or the launcher), in epoch milliseconds; 0 when it never was. */
+    private static volatile long checkedAt;
 
     private JelloData() {
     }
@@ -162,6 +164,11 @@ public final class JelloData {
         return offline;
     }
 
+    /** When the data was last checked online (by this game or the launcher), in epoch milliseconds; 0 when it never was. */
+    public static long checkedAt() {
+        return checkedAt;
+    }
+
     /** Called after the index or a part changed (on the data thread: hand screen work to the render thread). */
     public static void addListener(Runnable listener) {
         LISTENERS.add(listener);
@@ -188,6 +195,8 @@ public final class JelloData {
             if (Files.exists(file)) {
                 Index cached = parseIndex(Files.readString(file, StandardCharsets.UTF_8));
                 if (cached != null && index == null) {
+                    // Every answer writes the file, so its time is the last answer's.
+                    checkedAt = Files.getLastModifiedTime(file).toMillis();
                     use(cached);
                 }
             }
@@ -210,6 +219,7 @@ public final class JelloData {
                 return;
             }
             answered = true;
+            checkedAt = System.currentTimeMillis();
             Index old = index;
             if (old != null && old.revision() > fresh.revision()) {
                 return;
