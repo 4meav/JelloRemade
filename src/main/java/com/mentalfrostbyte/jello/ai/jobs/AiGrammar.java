@@ -907,6 +907,9 @@ public final class AiGrammar {
                     if (verb.equals("buy") && !done.contains("reroll")) {
                         out.add("reroll");
                     }
+                    if (verb.equals("buy") && !done.contains("first")) {
+                        out.add("sell first");
+                    }
                     out.add("then");
                 }
             }

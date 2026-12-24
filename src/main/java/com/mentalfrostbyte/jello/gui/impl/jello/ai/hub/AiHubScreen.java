@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai.hub;
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
-import com.mentalfrostbyte.jello.ai.api.EngineCard;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -11,6 +10,8 @@ import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.report.AiReports;
+import com.mentalfrostbyte.jello.ai.report.AwaySummary;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiFarmWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiGoalWords;
@@ -25,6 +26,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiMap;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiReportWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
@@ -32,9 +34,9 @@ import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
-import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Avatar;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
@@ -66,6 +68,11 @@ public final class AiHubScreen extends AiScreen {
     /** The safety-stop or stuck answer picked in the list; reset when the question changes. */
     private int picked;
     private @Nullable Object pickedFor;
+    /** "While you were away", until it was read or put off. */
+    private @Nullable AwaySummary away;
+    private int reports;
+    private long readAt;
+    private long readChanges = -1L;
 
     public AiHubScreen(@Nullable Screen parent) {
         super("Jello AI", parent);
@@ -78,13 +85,21 @@ public final class AiHubScreen extends AiScreen {
         float cx = this.ox + CX;
         float cy = this.oy + CY;
 
+        this.readReports();
+        // Back after a job ran: the card first, what the job itself has to say after it.
+        boolean back = this.away != null && !st.active();
         this.header(ui, ai, st, cx, cy);
         AiKit.card(ui, cx, cy, CW, CH);
         AiKit.divV(ui, cx + COL_A, cy + 28.0F, CH - 56.0F);
         AiKit.divV(ui, cx + COL_B, cy + 28.0F, CH - 56.0F);
 
-        this.columnA(ui, ai, st, cx, cy);
-        AiStatus.GoalRun goal = st.goal();
+        if (back) {
+            this.idle(ui, ai, cx, cy);
+        } else {
+            this.columnA(ui, ai, st, cx, cy);
+        }
+
+        AiStatus.GoalRun goal = back ? null : st.goal();
         if (goal != null) {
             // Board G2: a goal's steps and the night's log, also once it is done (to read in the morning).
             AiGoalHub.steps(ui, goal, cx + COL_A, cy, COL_B - COL_A, CH);
@@ -103,6 +118,20 @@ public final class AiHubScreen extends AiScreen {
                 AiKeysText.stop(), AiWords.t("ai.hub.key_stop", "Stop"),
                 AiKeysText.spotlight(), AiWords.t("ai.hub.key_spotlight", "Spotlight: “mine diamonds”"),
                 "Esc", AiWords.t("ai.hub.key_close", "Close"));
+    }
+
+    /** How many reports there are, and the away card: looked at once a second, and when one changed. */
+    private void readReports() {
+        AiReports all = AiReports.get();
+        long now = System.currentTimeMillis();
+        if (all == null || all.changes() == this.readChanges && now - this.readAt < 1000L) {
+            return;
+        }
+
+        this.readChanges = all.changes();
+        this.readAt = now;
+        this.reports = all.reports().size();
+        this.away = all.awayCard();
     }
 
     // ------------------------------------------------------------------------------------------------ header
@@ -173,19 +202,21 @@ public final class AiHubScreen extends AiScreen {
         Ui6Canvas c = ui.canvas();
         c.circle(x + 243.0F, circleTop + 60.0F, 60.0F, AiLook.accentSoft());
         AiIcon.NAV.drawCentered(c, x + 243.0F, circleTop + 60.0F, 54.0F, AiLook.accent());
-        float titleTop = circleTop + 146.0F;
+        float titleTop = circleTop + (guide ? 132.0F : 140.0F);
         AiKit.h2(ui, AiWords.t("ai.hub.nothing", "Nothing running"), x + 243.0F, titleTop, Ui6Canvas.Align.CENTER);
         String text = ai.available()
-                ? AiWords.t("ai.hub.idle_body", "Pick something on the right, look at a spot and press {0}, or type **.ai** in chat.", AiKeysText.go())
+                ? AiWords.t("ai.hub.idle_text", "Pick something, look at a spot and press {0}, or type **.ai** in chat.", AiKeysText.go())
                 : ai.unavailableReason() != null ? ai.unavailableReason() : "";
-        AiKit.para(ui, text, x + 63.0F, titleTop + AiLook.h2() * 1.2F + 8.0F, 360.0F, 15.0F, 22.0F, AiLook.muted(),
-                Ui6Canvas.Align.CENTER, 4);
+        AiKit.para(ui, text, x + 34.0F, titleTop + AiLook.h2() * 1.2F + 6.0F, 418.0F, 15.0F, 22.0F, AiLook.muted(),
+                Ui6Canvas.Align.CENTER, 3);
 
         List<JobRecord> history = ai.history();
-        if (!history.isEmpty() && !guide) {
+        if (this.away != null) {
+            this.awayCard(ui, this.away, x + 34.0F, guide ? y + 440.0F : y + 400.0F);
+        } else if (!history.isEmpty() && !guide) {
             JobRecord last = history.getFirst();
             float tx = x + 34.0F;
-            float ty = y + 470.0F;
+            float ty = y + 400.0F;
             AiKit.tile(ui, tx, ty, 418.0F, 96.0F);
             AiKit.sect(ui, AiWords.t("ai.hub.last_job", "Last job"), tx + 18.0F, ty + 16.0F);
             float chipW = AiKit.chipSmall(ui, AiWords.outcome(last.outcome()), AiWords.outcomeChip(last.outcome()), false, tx + 18.0F, ty + 41.0F);
@@ -194,10 +225,26 @@ public final class AiHubScreen extends AiScreen {
             AiKit.textFit(ui, AiLook.ui(), AiWords.recordTitle(last), tx + 28.0F + chipW, ty + 52.0F - 9.6F, 16.0F, AiLook.ink(),
                     400.0F - whenW - 16.0F - (28.0F + chipW));
         }
+    }
 
-        AiKit.Flow flow = new AiKit.Flow(x + 34.0F, y + CH - 76.0F, 12.0F);
-        flow.button(ui, "pause", Btn.SEC, AiWords.t("ai.btn.pause", "Pause"), AiIcon.PAUSE, false, false);
-        flow.button(ui, "stop", Btn.DAN, AiWords.t("ai.btn.stop", "Stop"), AiIcon.STOP, false, false);
+    /** "While you were away" (board r13): what the jobs brought, and the way to the report. */
+    private void awayCard(Ui6Context ui, AwaySummary a, float x, float y) {
+        AiKit.tile(ui, x, y, 418.0F, 190.0F);
+        AiKit.sect(ui, AiWords.t("ai.away.title", "While you were away"), x + 18.0F, y + 18.0F);
+        AiKit.item(ui, AiReportWords.awayIcon(a), x + 18.0F, y + 46.0F, 40.0F);
+        AiKit.textFit(ui, AiLook.medium(), AiReportWords.awayTitle(a), x + 72.0F, y + 47.0F, 18.0F, AiLook.ink(), 328.0F);
+        AiKit.textFit(ui, AiLook.ui(), AiReportWords.awaySub(a), x + 72.0F, y + 69.0F, 13.5F, AiLook.muted(), 328.0F);
+        AiReports all = AiReports.get();
+        AiKit.Flow flow = new AiKit.Flow(x + 18.0F, y + 123.0F, 10.0F);
+        boolean see = flow.button(ui, "awaySee", Btn.PRI, AiWords.t("ai.away.see", "See the report"), null, true, true);
+        boolean later = flow.button(ui, "awayLater", Btn.SEC, AiWords.t("ai.away.later", "Later"), null, true, true);
+        if (all != null && (see || later)) {
+            all.awaySeen(a);
+            this.away = null;
+            if (see) {
+                AiScreens.reports(this, a.jobs().getFirst().id());
+            }
+        }
     }
 
     private void chips(Ui6Context ui, AiStatus st, float x, float y, @Nullable String second) {
@@ -859,147 +906,119 @@ public final class AiHubScreen extends AiScreen {
         boolean farmGuide = farming == Permission.Value.GUIDE_ONLY;
         String off = AiWords.t("ai.hub.off_here", "Off on this server");
         this.tile(ui, 0, x, y, "minecraft:compass", AiWords.t("ai.tile.goto", "Go to"),
-                guide ? AiWords.t("ai.tile.goto_guide", "Shows the route") : AiWords.t("ai.tile.goto_sub", "Place, block, player or spot"),
+                guide ? AiWords.t("ai.tile.goto_guide", "Shows the route") : AiWords.t("ai.tile.goto_short", "Place, player or spot"),
                 guide ? "guide" : null, true, () -> AiScreens.goTo(this, shift()));
         this.tile(ui, 1, x, y, "minecraft:diamond_pickaxe", AiWords.t("ai.tile.mine", "Mine"),
-                mineOff ? off : AiWords.t("ai.tile.mine_sub", "Ores, strip or branch mining"), mineOff ? "lock" : null, !mineOff,
+                mineOff ? off : AiWords.t("ai.tile.mine_short", "Ores, strip or branch"), mineOff ? "lock" : null, !mineOff,
                 () -> AiScreens.mine(this, shift()));
         this.tile(ui, 2, x, y, "minecraft:wheat", AiWords.t("ai.farming.title", "Farm"),
-                farmOff ? off : farmGuide ? AiWords.t("ai.tile.farm_guide", "Marks the ripe crops") : AiWords.t("ai.tile.farm_sub", "Harvest and replant crops"),
+                farmOff ? off : farmGuide ? AiWords.t("ai.tile.farm_guide", "Marks the ripe crops") : AiWords.t("ai.tile.farm_short", "Harvest and replant"),
                 farmOff ? "lock" : farmGuide ? "guide" : null, !farmOff,
                 () -> AiScreens.farm(this, shift()));
         this.tile(ui, 3, x, y, "minecraft:diamond_shovel", AiWords.t("ai.tile.area", "Area"),
-                mineOff ? off : AiWords.t("ai.tile.area_sub", "Clear or quarry a box"), mineOff ? "lock" : null, !mineOff,
+                mineOff ? off : AiWords.t("ai.tile.area_short", "Clear, fill or wall a box"), mineOff ? "lock" : null, !mineOff,
                 () -> AiScreens.area(this, shift()));
-        this.tile(ui, 4, x, y, "minecraft:lead", AiWords.t("ai.tile.follow", "Follow"),
+        boolean noTrade = guide || ai.legit();
+        this.tile(ui, 4, x, y, "minecraft:emerald", AiWords.t("ai.name.trade", "Trade"),
+                guide ? off : noTrade ? AiWords.t("ai.tile.not_legit", "Not in Jello Legit") : AiWords.t("ai.tile.trade_sub", "Buy and sell with villagers"),
+                noTrade ? "lock" : null, !noTrade, () -> AiScreens.trade(this, shift()));
+        this.tile(ui, 5, x, y, "minecraft:chest", AiWords.t("ai.tile.storage", "Storage"), AiWords.t("ai.tile.storage_sub", "Find, sort and restock"),
+                null, true, () -> AiScreens.storage(this));
+        this.tile(ui, 6, x, y, null, AiWords.t("ai.tile.follow", "Follow"),
                 guide ? off : AiWords.t("ai.tile.follow_sub", "A player or a mob"), guide ? "lock" : null, !guide,
                 () -> AiScreens.follow(this, shift()));
-        this.tile(ui, 5, x, y, "minecraft:filled_map", AiWords.t("ai.tile.explore", "Explore"),
+        this.tile(ui, 7, x, y, "minecraft:filled_map", AiWords.t("ai.tile.explore", "Explore"),
                 guide ? off : AiWords.t("ai.tile.explore_sub", "Walk into new chunks"), guide ? "lock" : null, !guide,
                 () -> AiActions.run(new JobSpec.Explore(null, 0, AiWords.t("ai.tile.explore", "Explore")), shift()));
 
-        AiKit.divH(ui, x + 34.0F, y + 438.0F, 412.0F);
-        float ry = y + 448.0F;
-        this.navRow(ui, "build", x, ry, "minecraft:writable_book", null, AiWords.t("ai.tile.build", "Build"), null,
-                buildLine(), true, AiScreens::build);
+        AiKit.divH(ui, x + 34.0F, y + 416.0F, 418.0F);
+        float ry = y + 426.0F;
+        this.navRow(ui, "design", x, ry, AiIcon.SPARK, AiWords.t("ai.hub.design", "Design a build"),
+                AiWords.t("ai.hub.design_sub", "Describe it, see it, build it"), () -> AiScreens.design(this));
+        ry += NAV_ROW;
+        this.navRow(ui, "build", x, ry, AiIcon.BOX, AiWords.t("ai.tile.build_sub", "Schematics"), buildLine(), AiScreens::build);
         ry += NAV_ROW;
         Runnable module = AiHooks.buildModule();
         if (module != null) {
-            this.navRow(ui, "module", x, ry, null, AiIcon.SPARK, AiWords.t("ai.hub.module", "Build a module"), null,
-                    AiWords.t("ai.hub.module_sub", "Jello AI writes a new module from a chat"), true, module);
+            this.navRow(ui, "module", x, ry, AiIcon.SPARK, AiWords.t("ai.hub.module", "Build a module"),
+                    AiWords.t("ai.hub.module_sub", "Jello AI writes a new module from a chat"), module);
             ry += NAV_ROW;
         }
 
         int routines = Routines.all().size();
-        this.navRow(ui, "routines", x, ry, null, AiIcon.LIST, AiWords.t("ai.hub.routines", "Routines"), null,
+        this.navRow(ui, "routines", x, ry, AiIcon.LIST, AiWords.t("ai.hub.routines", "Routines"),
                 routines == 0 ? AiWords.t("ai.hub.routines_none", "Chain jobs and run them on a trigger")
-                        : AiWords.t("ai.hub.routines_n", "{0} saved", routines), true, AiScreens::routines);
+                        : AiWords.t("ai.hub.routines_n", "{0} saved", routines), AiScreens::routines);
         ry += NAV_ROW;
-        this.navRow(ui, "queue", x, ry, null, AiIcon.CLOCK, AiWords.t("ai.hub.queue_history", "Queue and history"), null,
-                historyLine(ai), true, () -> AiScreens.queue(this));
-        ry += NAV_ROW;
-        this.navRow(ui, "settings", x, ry, null, AiIcon.GEAR, AiWords.t("ai.hub.settings", "Settings"), null,
-                AiWords.t("ai.hub.settings_line", "Engine, safety, mining and farming rules, keys"), true, () -> AiScreens.settings(this, 0));
+        this.navRow(ui, "queue", x, ry, AiIcon.CLOCK, AiWords.t("ai.hub.queue_reports", "Queue, history and reports"),
+                this.reports == 0 ? AiWords.t("ai.hub.reports_none", "No reports yet") : this.reports == 1 ? AiWords.t("ai.hub.reports_one", "1 report")
+                        : AiWords.t("ai.hub.reports_n", "{0} reports", this.reports), () -> AiScreens.queue(this));
     }
 
-    private static String historyLine(JelloAi ai) {
-        long weekAgo = System.currentTimeMillis() - 7L * 24L * 3600L * 1000L;
-        int jobs = 0;
-        int safety = 0;
-        for (JobRecord record : ai.history()) {
-            if (record.endedAtMs() >= weekAgo) {
-                jobs++;
-                if (record.safetyStops() > 0) {
-                    safety++;
-                }
-            }
-        }
-
-        if (jobs == 0) {
-            return AiWords.t("ai.hub.history_none", "Nothing yet this week");
-        }
-
-        String line = jobs == 1 ? AiWords.t("ai.hub.history_one", "1 job this week") : AiWords.t("ai.hub.history_n", "{0} jobs this week", jobs);
-        return safety > 0 ? line + " · " + AiWords.t("ai.hub.history_safety", "{0} with a safety stop", safety) : line;
-    }
-
-    private void tile(Ui6Context ui, int i, float colX, float colY, String item, String title, String sub, @Nullable String badge,
+    /** {@code item} null: the player's own face. */
+    private void tile(Ui6Context ui, int i, float colX, float colY, @Nullable String item, String title, String sub, @Nullable String badge,
                       boolean enabled, Runnable action) {
         float x = colX + 34.0F + (i % 2) * 214.0F;
-        float y = colY + 70.0F + (i / 2) * 118.0F;
+        float y = colY + 62.0F + (i / 2) * 86.0F;
         Ui6Canvas c = ui.canvas();
         c.push();
         if (!enabled) {
             c.opacity(0.5F);
         }
 
-        Ui6Input.State st = AiKit.tileButton(ui, AiKit.part("tile", i), x, y, 200.0F, 104.0F, enabled);
-        AiKit.item(ui, item, x + 16.0F, y + 16.0F, 34.0F);
+        Ui6Input.State st = AiKit.tileButton(ui, AiKit.part("tile", i), x, y, 204.0F, 76.0F, enabled);
+        if (item != null) {
+            AiKit.item(ui, item, x + 14.0F, y + 22.0F, 32.0F);
+        } else if (this.minecraft.player != null) {
+            Ui6Avatar.head(ui, this.minecraft.player.getSkin().body().texturePath(), x + 14.0F, y + 22.0F, 32.0F);
+        } else {
+            AiKit.item(ui, "minecraft:lead", x + 14.0F, y + 22.0F, 32.0F);
+        }
+
+        float room = 134.0F;
         if ("guide".equals(badge)) {
             String text = AiWords.t("ai.hub.guide_chip", "Guide");
-            float w = AiKit.chipWidth(ui, text, false, 12.0F);
-            AiKit.chipSmall(ui, text, Chip.AC, false, x + 188.0F - w, y + 12.0F);
+            float w = AiKit.chipWidth(ui, text, false, 11.5F);
+            AiKit.chip(ui, text, Chip.AC, false, x + 196.0F - w, y + 8.0F, 20.0F, 11.5F);
+            room -= w;
         } else if ("lock".equals(badge)) {
-            AiIcon.LOCK.draw(c, x + 172.0F, y + 12.0F, 16.0F, AiLook.faint());
+            AiIcon.LOCK.draw(c, x + 180.0F, y + 9.0F, 15.0F, AiLook.faint());
+            room -= 14.0F;
         }
 
-        // a long line takes a second line, with the title up a little, before it is cut; one a hair too long is 12 tall
-        float size = ui.textWidth(AiLook.ui(), sub, 13.0F) <= 172.0F ? 13.0F : 12.0F;
-        if (ui.textWidth(AiLook.ui(), sub, size) <= 172.0F) {
-            AiKit.text(ui, AiLook.medium(), title, x + 16.0F, y + 61.0F, 18.0F, AiLook.ink());
-            AiKit.text(ui, AiLook.ui(), sub, x + 16.0F, y + 84.6F + (13.0F - size), size, AiLook.muted());
-        } else {
-            AiKit.text(ui, AiLook.medium(), title, x + 16.0F, y + 51.0F, 18.0F, AiLook.ink());
-            AiKit.para(ui, sub, x + 16.0F, y + 71.0F, 172.0F, 12.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
-        }
-
+        // the two lines sit in the middle of the tile, three when the second is long
+        boolean two = ui.textWidth(AiLook.ui(), sub, 12.0F) > 134.0F;
+        float top = y + (two ? 13.5F : 21.0F);
+        AiKit.textFit(ui, AiLook.ui(), title, x + 58.0F, top, 16.0F, AiLook.ink(), room);
+        AiKit.para(ui, sub, x + 58.0F, top + 19.0F, 134.0F, 12.0F, 15.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
         c.pop();
         if (st.clicked()) {
             action.run();
         }
     }
 
-    /** The list under the tiles: five rows between the line at 438 and the card's edge (board f01). */
-    private static final float NAV_ROW = 48.0F;
+    /** The list under the tiles: five rows between the line at 416 and the card's edge (board r13). */
+    private static final float NAV_ROW = 49.0F;
 
-    /** "Schematics · Starter house, 62% built", or only the first word with nothing loaded (board P5). */
+    /** "Starter house, 62% built", or what the row is for with nothing loaded. */
     private static String buildLine() {
-        String schematics = AiWords.t("ai.tile.build_sub", "Schematics");
         PlacementView view = SchematicManager.get().activeView();
         if (view == null) {
-            return schematics;
+            return AiWords.t("ai.hub.schematics_none", "Load one and build it");
         }
 
         BuildProgress progress = SchematicManager.get().progress();
         String name = view.schematic().name();
-        return schematics + " · " + (progress.total() == 0L ? name
-                : AiWords.t("ai.tile.build_done", "{0}, {1}% built", name, Math.round(progress.fraction() * 100.0F)));
+        return progress.total() == 0L ? name : AiWords.t("ai.tile.build_done", "{0}, {1}% built", name, Math.round(progress.fraction() * 100.0F));
     }
 
-    private void navRow(Ui6Context ui, Object id, float colX, float y, @Nullable String item, @Nullable AiIcon icon, String title,
-                        @Nullable String chip, String sub, boolean enabled, Runnable action) {
+    private void navRow(Ui6Context ui, Object id, float colX, float y, AiIcon icon, String title, String sub, Runnable action) {
         float x = colX + 34.0F;
-        Ui6Canvas c = ui.canvas();
-        Ui6Input.State st = AiKit.row(ui, id, x - 8.0F, y, 428.0F, 46.0F, false, enabled);
-        c.push();
-        if (!enabled) {
-            c.opacity(0.5F);
-        }
-
-        if (item != null) {
-            AiKit.item(ui, item, x, y + 11.0F, 24.0F);
-        } else if (icon != null) {
-            icon.draw(c, x, y + 11.0F, 24.0F, AiLook.accent());
-        }
-
-        float tw = AiKit.text(ui, AiLook.medium(), title, x + 36.0F, y + 5.2F, 18.0F, AiLook.ink());
-        if (chip != null) {
-            AiKit.chip(ui, chip, Chip.NEU, false, x + 44.0F + tw, y + 5.0F, 20.0F, 11.5F);
-        }
-
-        AiKit.textFit(ui, AiLook.ui(), sub, x + 36.0F, y + 25.2F, 13.0F, AiLook.muted(), 350.0F);
-        (enabled ? AiIcon.CHEVRON : AiIcon.LOCK).draw(c, x + 394.0F, y + 14.0F, 18.0F, AiLook.faint());
-        c.pop();
+        Ui6Input.State st = AiKit.row(ui, id, x - 12.0F, y, 436.0F, 46.0F, false, true);
+        icon.draw(ui.canvas(), x, y + 13.0F, 20.0F, AiLook.accent());
+        AiKit.textFit(ui, AiLook.ui(), title, x + 34.0F, y + 5.5F, 16.0F, AiLook.ink(), 350.0F);
+        AiKit.textFit(ui, AiLook.ui(), sub, x + 34.0F, y + 25.0F, 12.5F, AiLook.muted(), 350.0F);
+        AiIcon.CHEVRON.draw(ui.canvas(), x + 396.0F, y + 15.0F, 16.0F, AiLook.faint());
         if (st.clicked()) {
             action.run();
         }
@@ -1009,30 +1028,22 @@ public final class AiHubScreen extends AiScreen {
 
     private void columnC(Ui6Context ui, JelloAi ai, AiStatus st, float x, float y) {
         AiKit.sect(ui, AiWords.t("ai.hub.queue", "Queue"), x + 34.0F, y + 34.0F);
-        String link = AiWords.t("ai.hub.queue_link", "Queue and history ›");
-        float lw = ui.textWidth(AiLook.ui(), link, 14.0F);
-        Ui6Input.State linkSt = ui.input.widget("queueLink", x + 404.0F - lw, y + 28.0F, lw, 22.0F, true);
-        if (linkSt.hovered()) {
-            ui.cursor(com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND);
-        }
-
-        AiKit.text(ui, AiLook.ui(), link, x + 404.0F, y + 30.0F, 14.0F,
-                linkSt.hovered() ? Ui6Color.darken(AiLook.accent(), 0.12F) : AiLook.accent(), Ui6Canvas.Align.RIGHT);
-        if (linkSt.clicked()) {
-            AiScreens.queue(this);
-        }
-
         List<QueuedJob> queue = ai.queue();
         JobSpec now = st.active() ? st.job() : null;
         if (now == null && queue.isEmpty()) {
-            AiKit.dashedBox(ui, x + 34.0F, y + 70.0F, 366.0F, 150.0F, AiLook.rTile(), 1.5F, AiLook.six() ? 0x29000000 : 0x38000000);
-            ui.textMiddle(AiLook.ui(), AiWords.t("ai.hub.nothing_queued", "Nothing queued"), x + 217.0F, y + 126.0F, 16.0F,
+            AiKit.dashedBox(ui, x + 34.0F, y + 62.0F, 366.0F, 120.0F, AiLook.rTile(), 1.5F, AiLook.six() ? 0x29000000 : 0x38000000);
+            ui.textMiddle(AiLook.ui(), AiWords.t("ai.hub.nothing_queued", "Nothing queued"), x + 217.0F, y + 113.0F, 16.0F,
                     AiLook.ink(), Ui6Canvas.Align.CENTER);
-            AiKit.para(ui, AiWords.t("ai.hub.queue_hint", "Shift-click a start tile, or end a command with “then”, to line jobs up."),
-                    x + 67.0F, y + 143.0F, 300.0F, 13.0F, 16.0F, AiLook.muted(), Ui6Canvas.Align.CENTER, 3);
+            AiKit.para(ui, AiWords.t("ai.hub.queue_short", "Shift-click a start tile to line jobs up"),
+                    x + 50.0F, y + 127.0F, 334.0F, 13.0F, 16.0F, AiLook.muted(), Ui6Canvas.Align.CENTER, 2, AiLook.ui());
         } else {
-            float ry = y + 66.0F;
+            float ry = y + 58.0F;
             int rows = 0;
+            int more = queue.size() + (now != null ? 1 : 0) - 3;
+            if (more > 0) {
+                AiKit.text(ui, AiLook.ui(), AiWords.t("ai.hub.queue_more", "+{0} more", more), x + 400.0F, y + 32.0F, 13.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
+            }
+
             boolean dim = st.phase() == AiStatus.Phase.STUCK;
             if (now != null) {
                 String sub = AiWords.phase(st) + (st.etaTicks() >= 0 ? " · " + AiWords.t("ai.hub.left_time", "{0} left", AiWords.eta(st.etaTicks())) : "");
@@ -1049,8 +1060,14 @@ public final class AiHubScreen extends AiScreen {
             }
         }
 
-        this.recentPlaces(ui, ai, x, y);
-        this.engineTile(ui, ai, x + 24.0F, y + CH - 150.0F);
+        int rows = Math.min(3, queue.size() + (now != null ? 1 : 0));
+        this.recentPlaces(ui, ai, x, y + (rows == 3 ? 26.0F : 0.0F));
+        Ui6Input.State settings = AiKit.row(ui, "settings", x + 24.0F, y + 626.0F, 386.0F, 40.0F, false, true);
+        AiIcon.GEAR.draw(ui.canvas(), x + 34.0F, y + 636.0F, 20.0F, AiLook.accent());
+        AiKit.textFit(ui, AiLook.ui(), AiWords.t("ai.hub.settings", "Settings"), x + 64.0F, y + 637.0F, 15.0F, AiLook.muted(), 330.0F);
+        if (settings.clicked()) {
+            AiScreens.settings(this, 0);
+        }
     }
 
     private void queueRow(Ui6Context ui, Object id, float colX, float y, @Nullable String number, JobSpec spec, String title, String sub,
@@ -1150,91 +1167,25 @@ public final class AiHubScreen extends AiScreen {
             return;
         }
 
-        AiKit.sect(ui, AiWords.t("ai.hub.recent", "Recent places"), x + 34.0F, y + 268.0F);
-        float ry = y + 296.0F;
+        AiKit.sect(ui, AiWords.t("ai.hub.recent", "Recent places"), x + 34.0F, y + 220.0F);
+        float ry = y + 246.0F;
         for (int i = 0; i < places.size(); i++) {
             Place p = places.get(i);
-            Ui6Input.State st = AiKit.row(ui, AiKit.part("place", i), x + 26.0F, ry - 4.0F, 382.0F, 48.0F, false, true);
-            AiIcon.PIN.draw(ui.canvas(), x + 34.0F, ry + 10.0F, 20.0F, p.color());
+            Ui6Input.State st = AiKit.row(ui, AiKit.part("place", i), x + 24.0F, ry - 4.0F, 386.0F, 46.0F, false, true);
+            AiIcon.PIN.draw(ui.canvas(), x + 34.0F, ry + 8.5F, 21.0F, p.color());
             double d = W2Services.distanceTo(p.pos(), p.dim(), p.yKnown());
             String dist = d >= 0 ? AiWords.distance(d) : AiWords.dimension(p.dim());
-            float dw = ui.textMiddle(AiLook.ui(), dist, x + 400.0F, ry + 20.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
+            float dw = ui.textMiddle(AiLook.ui(), dist, x + 400.0F, ry + 19.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
             float tw = 400.0F - 66.0F - dw - 12.0F;
-            AiKit.textFit(ui, AiLook.ui(), p.name(), x + 66.0F, ry + 3.2F, 16.0F, AiLook.ink(), tw);
-            AiKit.textFit(ui, AiLook.ui(), AiWords.dimension(p.dim()) + " · " + AiWords.coords(p.pos(), p.yKnown()),
-                    x + 66.0F, ry + 22.4F, 12.0F, AiLook.muted(), tw);
+            AiKit.textFit(ui, AiLook.ui(), p.name(), x + 67.0F, ry + 1.5F, 16.0F, AiLook.ink(), tw);
+            AiKit.textFit(ui, AiLook.ui(), AiWords.dimension(p.dim()), x + 67.0F, ry + 21.0F, 12.5F, AiLook.muted(), tw);
             if (st.clicked()) {
                 JobSpec.GoTo spec = new JobSpec.GoTo(p.pos(), p.dim(), p.yKnown(), p.name(),
                         p.yKnown() ? JobSpec.Precision.NEAR : JobSpec.Precision.COLUMN, 2, false, false);
                 AiActions.run(spec, shift());
             }
 
-            ry += 48.0F;
-        }
-    }
-
-    private void engineTile(Ui6Context ui, JelloAi ai, float x, float y) {
-        Ui6Input.State st = AiKit.tileButton(ui, "engines", x, y, 386.0F, 112.0F, true);
-        AiSettings.Engine mode = ai.settings().engine();
-        List<EngineCard> engines = ai.engines();
-        float ry = y + 14.0F;
-        for (int i = 0; i < Math.min(2, engines.size()); i++) {
-            EngineCard e = engines.get(i);
-            String state;
-            Chip kind;
-            switch (e.state()) {
-                case IN_USE, READY -> {
-                    state = AiWords.t("ai.engine.ready", "Ready");
-                    kind = Chip.OK;
-                }
-                case STANDBY -> {
-                    state = AiWords.t("ai.engine.standby", "Standby");
-                    kind = Chip.NEU;
-                }
-                case NOT_INSTALLED -> {
-                    state = AiWords.t("ai.engine.missing", "Not installed");
-                    kind = Chip.NEU;
-                }
-                default -> {
-                    state = AiWords.t("ai.engine.off_here", "Off here");
-                    kind = Chip.NEU;
-                }
-            }
-
-            float cw = AiKit.chipSmall(ui, state, kind, true, x + 16.0F, ry);
-            String name = e.version() != null ? e.name() + " " + e.version() : e.name();
-            String role = e.builtIn() ? AiWords.t("ai.engine.built_in", "built in") : AiWords.t("ai.engine.add_on", "add-on");
-            boolean picked = e.engine() == mode || (mode == AiSettings.Engine.AUTO && e.builtIn());
-            if (picked && e.state() != EngineCard.State.NOT_INSTALLED) {
-                role += " · " + AiWords.t("ai.engine.in_use", "in use");
-            } else if (mode == AiSettings.Engine.AUTO && !e.builtIn() && e.state() != EngineCard.State.NOT_INSTALLED) {
-                role += " · " + AiWords.t("ai.engine.for_schematics", "for schematics");
-            }
-
-            // a long version keeps its place: the words on the right go down to the last ones first
-            float room = 328.0F - cw;
-            float nw = ui.textWidth(AiLook.ui(), name, 16.0F);
-            if (nw + ui.textWidth(AiLook.ui(), role, 13.0F) > room && role.contains(" · ")) {
-                role = role.substring(role.lastIndexOf(" · ") + 3);
-            }
-
-            float rw = ui.textMiddle(AiLook.ui(), role, x + 370.0F, ry + 11.0F, 13.0F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
-            AiKit.textFit(ui, AiLook.ui(), nw + rw > room ? e.name() : name, x + 26.0F + cw, ry + 11.0F - 9.6F, 16.0F, AiLook.ink(), room - rw);
-            ry += 32.0F;
-        }
-
-        boolean hasBaritone = W2Services.hasBaritone();
-        String foot = switch (mode) {
-            case AUTO -> hasBaritone ? AiWords.t("ai.engine.auto_line", "Auto: Jello AI first, Baritone for what it can’t do yet.")
-                    : AiWords.t("ai.engine.auto_line_alone", "Auto: Jello AI does every job it can; Baritone isn’t running.");
-            case JELLO_AI -> AiWords.t("ai.engine.jello_line", "Jello AI does every job; Baritone is not used.");
-            case BARITONE -> hasBaritone ? AiWords.t("ai.engine.baritone_line", "Baritone does every job it can.")
-                    : AiWords.t("ai.engine.baritone_line_alone", "Baritone isn’t running, so Jello AI does the jobs.");
-        };
-        float fh = AiKit.paraHeight(ui, foot, 354.0F, 12.0F, 14.0F, 2, AiLook.ui());
-        AiKit.para(ui, foot, x + 16.0F, y + (fh > 14.0F ? 76.0F : 78.0F), 354.0F, 12.0F, 14.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
-        if (st.clicked()) {
-            AiScreens.settings(this, 0);
+            ry += 50.0F;
         }
     }
 }

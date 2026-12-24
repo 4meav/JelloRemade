@@ -9,8 +9,11 @@ import java.util.List;
  * remembered, so "while you were away" stays readable after they are back and walking.
  */
 final class AwayClock {
-    /** On disk: the last move, and the last time away (0 and 0 for none). */
-    record Saved(long lastMoveMs, long fromMs, long toMs) {
+    /** On disk: the last move, the last time away (0 and 0 for none), and when the one the player has seen began. */
+    record Saved(long lastMoveMs, long fromMs, long toMs, long seenMs) {
+        Saved(long lastMoveMs, long fromMs, long toMs) {
+            this(lastMoveMs, fromMs, toMs, 0);
+        }
     }
 
     /** @param toMs when they came back; {@link Long#MAX_VALUE} while they are still away */
@@ -32,6 +35,7 @@ final class AwayClock {
 
     private long lastMove;
     private @Nullable Window before;
+    private long seen;
 
     AwayClock(long now) {
         this.lastMove = now;
@@ -40,6 +44,16 @@ final class AwayClock {
     AwayClock(Saved saved) {
         this.lastMove = saved.lastMoveMs();
         this.before = saved.toMs() > 0 ? new Window(saved.fromMs(), saved.toMs()) : null;
+        this.seen = saved.seenMs();
+    }
+
+    /** The player was told of the time away that began at {@code fromMs}. */
+    void see(long fromMs) {
+        this.seen = fromMs;
+    }
+
+    boolean seen(long fromMs) {
+        return this.seen == fromMs;
     }
 
     long lastMove() {
@@ -64,6 +78,6 @@ final class AwayClock {
     }
 
     Saved saved() {
-        return new Saved(this.lastMove, this.before == null ? 0 : this.before.fromMs(), this.before == null ? 0 : this.before.toMs());
+        return new Saved(this.lastMove, this.before == null ? 0 : this.before.fromMs(), this.before == null ? 0 : this.before.toMs(), this.seen);
     }
 }

@@ -206,7 +206,11 @@ class DiscordTest {
         }
         s.set(ReportSettings.Switch.DISCORD, true);
         s.set(ReportSettings.Switch.WHEN_DIED, false);
+        assertEquals(100, s.keep());
+        s.setKeep(20);
+        assertThrows(IllegalArgumentException.class, () -> s.setKeep(0));
         ReportSettings again = new ReportSettings(folder.resolve("report.json"), Runnable::run);
+        assertEquals(20, again.keep());
         assertTrue(again.on(ReportSettings.Switch.DISCORD));
         assertFalse(again.on(ReportSettings.Switch.WHEN_DIED));
         assertFalse(again.on(ReportSettings.Switch.SEND_NAMES));

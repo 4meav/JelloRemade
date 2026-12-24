@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -41,6 +42,14 @@ public final class AtlasEntry {
         AtlasScreen screen = open(Minecraft.getInstance());
         if (screen != null) {
             screen.showAt(dimension, x, z);
+        }
+    }
+
+    /** Opens the Atlas on the way a job went, for its report. */
+    public static void way(ResourceKey<Level> dimension, List<BlockPos> path) {
+        AtlasScreen screen = path.isEmpty() ? null : open(Minecraft.getInstance());
+        if (screen != null) {
+            screen.showWay(dimension, path);
         }
     }
 

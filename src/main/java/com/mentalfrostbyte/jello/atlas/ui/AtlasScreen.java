@@ -303,6 +303,24 @@ public final class AtlasScreen extends Screen {
         this.camera.center(x, z);
     }
 
+    /** A way a job went, drawn on the map of its dimension; null for none. */
+    private @Nullable ResourceKey<Level> wayDim;
+    private java.util.List<BlockPos> way = java.util.List.of();
+
+    /** Shows the way a job went, all of it on the map (Jello AI's report). */
+    public void showWay(ResourceKey<Level> dimension, java.util.List<BlockPos> path) {
+        this.wayDim = dimension;
+        this.way = java.util.List.copyOf(path);
+        net.minecraft.world.level.levelgen.structure.BoundingBox box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(path).orElseThrow();
+        this.showDimension(dimension);
+        this.camera.jump(box.getCenter().getX(), box.getCenter().getZ());
+        this.camera.jumpZoom(Math.min(4, Math.min(1000.0 / box.getXSpan(), 640.0 / box.getZSpan())));
+    }
+
+    java.util.List<BlockPos> way() {
+        return this.dim.equals(this.wayDim) ? this.way : java.util.List.of();
+    }
+
     void select(Waypoint waypoint, boolean center) {
         this.showDimension(waypoint.dim());
         this.selected = waypoint.id();

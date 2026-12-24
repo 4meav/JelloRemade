@@ -9,6 +9,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.settings.AiSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiQueueScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiReportsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiTradeScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import net.minecraft.client.Minecraft;
@@ -61,6 +63,29 @@ public final class AiScreens {
         Minecraft.getInstance().gui.setScreen(new AiAreaScreen(parent, queue));
     }
 
+    /** Trade (board r10); {@code queue}: its main button queues. */
+    public static void trade(@Nullable Screen parent, boolean queue) {
+        Minecraft.getInstance().gui.setScreen(new AiTradeScreen(parent, queue));
+    }
+
+    /** Reports (board r11), on the newest one. */
+    public static void reports(@Nullable Screen parent) {
+        reports(parent, null);
+    }
+
+    /** Reports, on the one with that id. */
+    public static void reports(@Nullable Screen parent, @Nullable String report) {
+        Minecraft.getInstance().gui.setScreen(new AiReportsScreen(parent, report));
+    }
+
+    /** Storage room (boards r07 to r09): a place for it only, the storage screens' own change brings the real one. */
+    public static void storage(@Nullable Screen parent) {
+    }
+
+    /** Design a build (board r03): a place for it only, the design screen's own change brings the real one. */
+    public static void design(@Nullable Screen parent) {
+    }
+
     /** Farm setup (board f02). */
     public static void farm(@Nullable Screen parent, boolean queue) {
         Minecraft.getInstance().gui.setScreen(new AiFarmScreen(parent, queue));
@@ -68,7 +93,7 @@ public final class AiScreens {
 
     /**
      * Opens the screen that sets up {@code spec}, filled in from it (Tell Jello's Edit): Go to when its spot is a saved
-     * place, Mine setup, Area, Farm setup. {@code queue}: its main button queues. Returns false, and opens nothing, for the kinds
+     * place, Mine setup, Area, Farm setup, Trade. {@code queue}: its main button queues. Returns false, and opens nothing, for the kinds
      * with no screen in beta 5 yet (follow, explore, nearest block, stash) and for a spot that is no saved place.
      */
     public static boolean edit(@Nullable Screen parent, JobSpec spec, boolean queue) {
@@ -81,6 +106,7 @@ public final class AiScreens {
             case JobSpec.Area a -> new AiAreaScreen(parent, queue).fill(a);
             case JobSpec.Fill f -> new AiAreaScreen(parent, queue).fill(f);
             case JobSpec.Farm f -> new AiFarmScreen(parent, queue).fill(f);
+            case JobSpec.Trade t -> new AiTradeScreen(parent, queue).fill(t);
             default -> null;
         };
         if (screen == null) {
@@ -106,7 +132,7 @@ public final class AiScreens {
         Minecraft.getInstance().gui.setScreen(new AiQueueScreen(parent));
     }
 
-    /** Settings at page {@code page} (0 Engine, 1 Movement, 2 Safety, 3 Mining rules, 4 Look and path, 5 Elytra, 6 Keys, 7 Server rules). */
+    /** Settings at page {@code page} (0 Engine, 1 Movement, 2 Safety, 3 Mining rules, 4 Look and path, 5 Elytra, 6 Keys, 7 Server rules, 8 Reports). */
     public static void settings(Screen parent, int page) {
         Minecraft.getInstance().gui.setScreen(new AiSettingsScreen(parent, page));
     }

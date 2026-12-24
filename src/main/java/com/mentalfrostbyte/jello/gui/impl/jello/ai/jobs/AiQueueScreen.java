@@ -54,7 +54,11 @@ public final class AiQueueScreen extends AiScreen {
         JelloAi ai = JelloAi.get();
         float x = this.ox + X;
         float y = this.oy + Y;
-        AiKit.engineFrame(ui, AiWords.t("ai.queue.title", "Queue and history"), x, y, W, H);
+        if (AiReportsScreen.header(ui, x, y, W, H, false)) {
+            this.open(new AiReportsScreen(this.parent, null));
+            return;
+        }
+
         float after = this.queue(ui, ai, x, y);
         AiKit.divV(ui, x + 664.0F, y + 24.0F, H - 48.0F);
         this.history(ui, ai, x, y);
@@ -364,7 +368,9 @@ public final class AiQueueScreen extends AiScreen {
             AiActions.handle(() -> ai.runAgain(r.id()), r.spec());
         } else if (st.clicked()) {
             BlockPos at = !r.route().isEmpty() ? r.route().getLast() : goal(r.spec());
-            if (at != null) {
+            if (r.dimension() != null && r.route().size() > 1) {
+                AtlasEntry.way(r.dimension(), r.route());
+            } else if (at != null) {
                 AtlasEntry.show(r.dimension(), at.getX() + 0.5, at.getZ() + 0.5);
             }
         }

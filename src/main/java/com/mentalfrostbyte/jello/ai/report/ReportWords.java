@@ -123,7 +123,8 @@ public final class ReportWords {
         };
     }
 
-    static String clock(long ms) {
+    /** "23:48". */
+    public static String clock(long ms) {
         return DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
     }
 

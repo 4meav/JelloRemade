@@ -107,6 +107,19 @@ class ReportStoreTest {
     }
 
     @Test
+    void keepingFewerTakesTheOldOnesWithTheNextReport() throws IOException {
+        int[] keep = {100};
+        ReportStore store = new ReportStore(this.root, () -> keep[0], 1 << 20, "me", o -> false);
+        for (int i = 0; i < 4; i++) {
+            store.save(WORLD, Reports.report(id(i), JobReport.End.DONE, T0 + i, T0 + i));
+        }
+        keep[0] = 2;
+        assertEquals(4, store.load(WORLD).size(), "changing your mind costs nothing");
+        store.save(WORLD, Reports.report(id(9), JobReport.End.DONE, T0 + 9, T0 + 9));
+        assertEquals(List.of(T0 + 9, T0 + 3), store.load(WORLD).stream().map(JobReport::startedAtMs).toList());
+    }
+
+    @Test
     void theOldestGoOverTheSizeInAllWorldsWithTheirPictures() throws IOException {
         ReportStore store = this.store(100, 50_000, "me");
         String other = ReportStore.world("local/Old");

@@ -298,7 +298,8 @@ public final class AiWords {
                     : (tr.maxPrice() == 0 ? t("ai.detail.buy", "From the cheapest villager")
                     : tr.each() ? t("ai.detail.buy_each", "For {0} emeralds each at most", num(tr.maxPrice()))
                     : t("ai.detail.buy_max", "For {0} emeralds at most", num(tr.maxPrice())))
-                    + (tr.reroll() ? " · " + t("ai.detail.buy_reroll", "rerolls a librarian if needed") : "");
+                    + (tr.reroll() ? " · " + t("ai.detail.buy_reroll", "rerolls a librarian if needed") : "")
+                    + (tr.sellFirst() ? " · " + t("ai.detail.buy_sell_first", "sells things first if short of emeralds") : "");
             case JobSpec.Design d -> d.action() == JobSpec.Design.Action.BUILD ? t("ai.detail.design_build", "The design in the preview")
                     : t("ai.detail.design", "Shows a preview, builds nothing yet");
         };

@@ -36,6 +36,8 @@ import java.util.Map;
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
  *   <li>{@code ai mob fight|around|away|low|long [plan]}: the engine's message about a mob on the job that runs.</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
+ *   <li>{@code ai reports}: made-up reports and a time away, for the Reports screen and the menu's card; {@code ai place <name> <x>
+ *       <y> <z>}: a saved place.</li>
  * </ul>
  */
 public final class AiDevHarness {
@@ -61,6 +63,11 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "place" -> WaypointStore.current().add(Waypoint.create(a[1], new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]),
+                    Integer.parseInt(a[4])), AiFakeEngine.OVERWORLD, 0xFF34C759, WaypointIcons.PIN, Waypoint.Type.MANUAL));
+            case "webhook" -> com.mentalfrostbyte.jello.ai.report.AiReports.get().setWebhook("https://discord.com/api/webhooks/100000000000000000/"
+                    + "NOT-A-REAL-WEBHOOK-".repeat(4)); // a made-up address: a capture run keeps it in memory and never sends
+            case "reports" -> AiReportFakes.stage(mc); // the Reports screen's board (r11), with the pictures real jobs here took
             case "pick" -> pick(mc, a);
             case "schem" -> schem(mc, a, arg);
             case "mob" -> mob(mc, a.length > 1 ? a[1] : "fight", a.length > 2);
@@ -195,6 +202,14 @@ public final class AiDevHarness {
                         List.of(JobSpec.Crop.WHEAT, JobSpec.Crop.CARROTS), true, null, false, true, ""), false);
             }
             case "queue" -> AiScreens.queue(AiScreens.hub(null));
+            case "reports" -> AiScreens.reports(AiScreens.hub(null));
+            case "trade" -> { // "ai open trade buy mending book", "ai open trade sell"
+                AiScreens.trade(AiScreens.hub(null), false);
+                if (pick != null && Minecraft.getInstance().gui.screen() instanceof com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiTradeScreen screen) {
+                    String[] parts = pick.trim().split("\\s+", 2);
+                    screen.type(!parts[0].equals("sell"), parts.length > 1 ? parts[1] : "");
+                }
+            }
             case "settings" -> AiScreens.settings(AiScreens.hub(null), pick == null ? 0 : Integer.parseInt(pick.trim()));
             case "area" -> {
                 AiScreens.area(AiScreens.hub(null), false);

@@ -196,7 +196,8 @@ public final class TellPrompt {
                         "count", integer("How many items. Leave out for one when buying, and for all of them when selling."),
                         "max_price", integer("The most emeralds to pay, only when the player gave a limit."),
                         "price_each", bool("True when max_price is for each item and not for all together."),
-                        "reroll", bool("True only when the player says a librarian may be rerolled for the book.")),
+                        "reroll", bool("True only when the player says a librarian may be rerolled for the book."),
+                        "sell_first", bool("Buying: true only when the player says to sell things first to get the emeralds.")),
                 "action", "item");
         trade.addProperty("strict", false); // see fill_box
         tools.add(trade);

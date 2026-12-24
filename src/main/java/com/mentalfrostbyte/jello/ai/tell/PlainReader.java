@@ -957,6 +957,9 @@ public final class PlainReader {
             if (trade.reroll()) {
                 in.addProperty("reroll", true);
             }
+            if (trade.sellFirst()) {
+                in.addProperty("sell_first", true);
+            }
             acts.add(new Act(TellPrompt.TRADE, in));
         }
     }

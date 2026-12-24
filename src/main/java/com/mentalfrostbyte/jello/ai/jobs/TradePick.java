@@ -125,14 +125,14 @@ final class TradePick {
     }
 
     /**
-     * Every offer that fits, of villagers in {@code dimension} within {@code range} blocks: usable ones first, then the
+     * Every offer that fits, of villagers in {@code dimension} within {@code range} blocks (or of the one the trade names): usable ones first, then the
      * cheapest, then the nearest.
      */
     static List<Choice> order(JobSpec.Trade t, Collection<TradeMemory.Seen> known, ResourceKey<Level> dimension, BlockPos at, int range,
                               int left, int spent, long now) {
         List<Choice> out = new ArrayList<>();
         for (TradeMemory.Seen seen : known) {
-            if (!seen.dimension().equals(dimension) || !seen.pos().closerThan(at, range)) {
+            if (!seen.dimension().equals(dimension) || !seen.pos().closerThan(at, range) || t.villager() != null && !t.villager().equals(seen.id())) {
                 continue;
             }
             boolean stale = now - seen.seenAt() > RESTOCK_MILLIS;

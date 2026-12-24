@@ -102,6 +102,11 @@ record DiscordMessage(String text, @Nullable Path picture) {
         return scrub.clean(AiWords.jobName(spec));
     }
 
+    /** A message's line as Discord shows it: without the marks of {@link #plain}. */
+    static String shown(String line) {
+        return line.replaceAll("\\\\([\\\\*_~`|>\\[\\]()<#@])", "$1");
+    }
+
     private static @Nullable String why(Kind kind, JobReport r, Scrub scrub) {
         if (kind == Kind.DIED) {
             return null;
