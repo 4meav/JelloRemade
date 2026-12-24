@@ -452,6 +452,7 @@ public final class Executor {
                 } else if (onTarget && hit.getDirection().get3DDataValue() == this.intent.actFace) {
                     if (mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
                         swing(player, false);
+                        this.breaks.placed(pos);
                     }
                     this.placeWait = this.options.legit() ? 4 + this.random.nextInt(3) : 4;
                     this.obstructed = 0;

@@ -26,6 +26,12 @@ final class SameBlock {
         this.last.put(pos, now);
     }
 
+    /** The player put a block there: no wonder it is back. A pillar often stands where the one before it did. */
+    void placed(long pos) {
+        this.times.remove(pos);
+        this.last.remove(pos);
+    }
+
     /** {@code pos} is there again after {@link #TIMES} breaks. */
     boolean tooOften(long pos, int now) {
         return !this.old(pos, now) && this.times.get(pos) >= TIMES;

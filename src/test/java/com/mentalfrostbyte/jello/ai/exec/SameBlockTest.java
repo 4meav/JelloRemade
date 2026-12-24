@@ -31,6 +31,16 @@ class SameBlockTest {
     }
 
     @Test
+    void aPillarPutThereAgainIsNoBlockThatComesBack() {
+        SameBlock s = new SameBlock();
+        for (int i = 0; i < 10; i++) {
+            s.placed(5);
+            assertFalse(s.tooOften(5, i * 40), "pillar " + i);
+            s.broke(5, i * 40);
+        }
+    }
+
+    @Test
     void aLongJobForgetsOldBlocksOnly() {
         SameBlock s = new SameBlock();
         for (int i = 0; i < 5000; i++) {

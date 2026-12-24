@@ -441,7 +441,8 @@ final class BuildJob extends Job {
         int again = this.tries.get(this.target);
         // Each try stands somewhere else: nearer, and the last may break its way out of what it built (built again after).
         double reach = again == 0 ? 4.0 : again == 1 ? 2.8 : 3.4;
-        LongOpenHashSet seen = step == Step.TO_BREAK && this.phase == Phase.PLACE ? this.standsToSee(this.target) : null;
+        // What it puts right or tidies up may be behind a wall it built: near is not enough once that has failed.
+        LongOpenHashSet seen = step == Step.TO_BREAK && (this.phase == Phase.PLACE || again > 0) ? this.standsToSee(this.target) : null;
         if (seen != null && !seen.isEmpty()) {
             Goal near = Goals.reach(x, y, z, reach);
             this.goTo(step, (radius, column) -> new Goal() {
@@ -465,7 +466,7 @@ final class BuildJob extends Job {
         this.goTo(step, (radius, column) -> Goals.reach(x, y, z, reach));
     }
 
-    /** Feet a swap of a block didn't work from: its next try stands somewhere else. */
+    /** Feet a block couldn't be taken out from: its next try stands somewhere else. */
     private final Map<Long, LongOpenHashSet> badStands = new HashMap<>();
 
     private boolean badStand(long pos, long feet) {
@@ -474,9 +475,7 @@ final class BuildJob extends Job {
     }
 
     private void standFailed() {
-        if (this.phase == Phase.PLACE) {
-            this.badStands.computeIfAbsent(this.target, p -> new LongOpenHashSet()).add(this.ai.feet());
-        }
+        this.badStands.computeIfAbsent(this.target, p -> new LongOpenHashSet()).add(this.ai.feet());
     }
 
     /** Where to stand to hit the block at {@code pos}: others may be in front of it. */
@@ -486,6 +485,7 @@ final class BuildJob extends Job {
         if (level == null) {
             return stands;
         }
+        AreaPattern only = new AreaPattern(pos, pos, pos, false, false);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int dy = -5; dy <= 2; dy++) {
             for (int dx = -4; dx <= 4; dx++) {
@@ -498,7 +498,7 @@ final class BuildJob extends Job {
                             || open(level, at.set(x, y - 1, z))) {
                         continue;
                     }
-                    if (this.box.batch(x + 0.5, y, y + 1.62, z + 0.5, pos, p -> p == pos && this.inTheWay(p),
+                    if (only.batch(x + 0.5, y, y + 1.62, z + 0.5, pos, p -> true,
                             (px, py, pz) -> this.ai.liveEntry(Pos.pack(px, py, pz))).length > 0) {
                         stands.add(Pos.pack(x, y, z));
                     }
