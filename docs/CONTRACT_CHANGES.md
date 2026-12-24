@@ -1435,3 +1435,15 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - `AtlasEntry.way` opens the Atlas with a recorded way drawn.
 - Settings: page 8 is Reports, Tell Jello is page 9.
 - Harness: `ai open trade [buy|sell] [text]`, `ai open reports`, `ai reports`, `ai place`, `ai webhook` (a made-up address).
+
+## CR-B6-SCHEMATICS-SCREEN: the new Schematics screen and mirrored repeats (2026-12-24; boards R4 to R6)
+
+- `AiSchematicsScreen` replaces `SchematicsScreen`. Open it with `AiScreens.schematics(parent)`; `AiScreens.swap` turns `SchematicsHolder` into it.
+  `MapArtScreen.open(back)` returns to `back`.
+- `Repeat` has a 7th part, `mirrored` (the 6-argument constructor stays), plus `mirrored(boolean)` and `mirrorAxis()`. Saved as `"mirror": true`, only when on.
+- `PlacementView.mirrored(offset)` says whether a copy is mirrored. `boxes()` gives each copy's box in build order.
+- `BuildPlan.parts()`: `BuildJob` builds these one after the other. `BuildJob` never breaks the build's own glass to get out.
+- `JobSpec.Build` has a 5th part, `only` (older constructors stay). `Build.materials(label)` gets the materials without building.
+- `NeedsPlan.Stack` and `Step.from`: what a craft or smelt uses. `NeedsLook`: the Materials tab's lines, steps and time.
+- `SchematicHelper`: `parts()`, `swapOwn(own, to)`, `wholeWood(wood)`, `wood(view)`, `wooden(view)`. `SwapFinder`: `woods()`, `fits(from, to)`. `FileIcons.of(file)`.
+- Chat: `.schematic repeat <n> <dir> [gap] mirror`.

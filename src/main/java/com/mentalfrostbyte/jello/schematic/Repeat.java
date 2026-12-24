@@ -11,10 +11,12 @@ import org.jspecify.annotations.Nullable;
  * world's, so turning the schematic turns each copy but not the row. {@link PlacementView} does the folding: to everyone
  * else the row is one bigger schematic, and the gaps are "leave it as it is".
  *
- * @param way2   the grid's other way, or null for a single row
- * @param times2 rows of the grid, 1 for a single row
+ * @param way2     the grid's other way, or null for a single row
+ * @param times2   rows of the grid, 1 for a single row
+ * @param mirrored every second copy is the mirror image of the first along {@link #mirrorAxis()}, in a grid like the dark
+ *                 squares of a chessboard; false where nothing goes sideways
  */
-public record Repeat(Direction way, int times, int gap, @Nullable Direction way2, int times2, int gap2) {
+public record Repeat(Direction way, int times, int gap, @Nullable Direction way2, int times2, int gap2, boolean mirrored) {
     /** Copies in all, and empty blocks between two. */
     public static final int MAX_COPIES = 100;
     public static final int MAX_GAP = 64;
@@ -33,10 +35,34 @@ public record Repeat(Direction way, int times, int gap, @Nullable Direction way2
         }
         times2 = Math.clamp(times2, 1, MAX_COPIES);
         gap2 = Math.clamp(gap2, 0, MAX_GAP);
+        mirrored &= times * times2 > 1 && sideways(way, way2) != null;
+    }
+
+    public Repeat(Direction way, int times, int gap, @Nullable Direction way2, int times2, int gap2) {
+        this(way, times, gap, way2, times2, gap2, false);
     }
 
     public static Repeat row(Direction way, int times, int gap) {
         return new Repeat(way, times, gap, null, 1, 0);
+    }
+
+    public Repeat mirrored(boolean mirrored) {
+        return new Repeat(this.way, this.times, this.gap, this.way2, this.times2, this.gap2, mirrored);
+    }
+
+    /** The axis mirrored copies are flipped along: the row's, for one that goes up the grid's other; null when not mirrored. */
+    public Direction.@Nullable Axis mirrorAxis() {
+        return this.mirrored ? sideways(this.way, this.way2) : null;
+    }
+
+    /** The first of the ways that isn't up or down, or null: only such a row can be mirrored, nothing turns upside down. */
+    static Direction.@Nullable Axis sideways(Direction way, @Nullable Direction way2) {
+        return way.getAxis().isHorizontal() ? way.getAxis() : way2 != null && way2.getAxis().isHorizontal() ? way2.getAxis() : null;
+    }
+
+    /** How many of the {@link #copies()} are mirrored. */
+    int mirroredCopies() {
+        return this.mirrored ? this.copies() / 2 : 0;
     }
 
     public int copies() {
@@ -88,6 +114,9 @@ public record Repeat(Direction way, int times, int gap, @Nullable Direction way2
             json.addProperty("times2", this.times2);
             json.addProperty("gap2", this.gap2);
         }
+        if (this.mirrored) {
+            json.addProperty("mirror", true);
+        }
         return json;
     }
 
@@ -98,7 +127,8 @@ public record Repeat(Direction way, int times, int gap, @Nullable Direction way2
             return NONE;
         }
         return new Repeat(way, number(json, "times", 1), number(json, "gap", 0),
-                json.has("way2") ? Direction.byName(json.get("way2").getAsString()) : null, number(json, "times2", 1), number(json, "gap2", 0));
+                json.has("way2") ? Direction.byName(json.get("way2").getAsString()) : null, number(json, "times2", 1), number(json, "gap2", 0),
+                json.has("mirror") && json.get("mirror").getAsBoolean());
     }
 
     private static int number(JsonObject json, String key, int otherwise) {

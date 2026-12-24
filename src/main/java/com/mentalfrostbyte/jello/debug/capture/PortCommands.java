@@ -80,7 +80,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.mine.MineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings.BaritoneSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.target.GotoScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.JelloMultiplayerScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DemoMusicSource;
@@ -161,6 +160,8 @@ final class PortCommands {
             case "screen" -> {
                 if (arg.equals("wardrobe")) {
                     WardrobeScreen.open();
+                } else if (arg.equals("schematics")) {
+                    com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens.schematics(null);
                 } else {
                     SigmaScreenHost.open(screen(arg));
                 }
@@ -456,7 +457,6 @@ final class PortCommands {
             case "bsettings" -> new BaritoneSettingsScreen();
             case "chains" -> new ChainScreen(true);
             case "multiplayer" -> new JelloMultiplayerScreen();
-            case "schematics" -> new SchematicsScreen();
             case "skins" -> new SkinsScreen();
             case "settings" -> new JelloSettingsScreen();
             case "classicalt" -> new ClassicAltScreen();

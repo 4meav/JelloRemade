@@ -9,12 +9,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Property;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.function.Consumer;
@@ -138,6 +146,131 @@ public final class SchematicHelper {
         return new Result(true, JelloText.t("schematic.swap.cleared", "The schematic has its own blocks again"));
     }
 
+    /**
+     * One of the file's own blocks, for the Swap blocks tab.
+     *
+     * @param now   what stands for it, itself when it isn't swapped
+     * @param count items of it in every copy
+     * @param turns it lies, faces or hangs some way, and what stands for it does the same
+     */
+    public record Part(Block own, Block now, long count, boolean turns) {
+        public boolean swapped() {
+            return this.own != this.now;
+        }
+    }
+
+    /** What the file is built of, wood first, then the most of. Blocks of one item (a torch, a torch on a wall) are one. */
+    public List<Part> parts() {
+        PlacementView view = SchematicManager.get().activeView();
+        return view == null ? List.of() : parts(view);
+    }
+
+    static List<Part> parts(PlacementView view) {
+        Map<Item, Block> first = new LinkedHashMap<>();
+        Map<Item, Long> counts = new HashMap<>();
+        List<BlockState> palette = view.schematic().palette();
+        long[] cells = view.paletteCounts();
+        for (int i = 0; i < cells.length; i++) {
+            BlockState own = palette.get(i % palette.size());
+            Item item = Materials.itemFor(own);
+            long n = cells[i] * Materials.itemCount(own);
+            if (!(item instanceof BlockItem) || n == 0) {
+                continue;
+            }
+            counts.merge(item, n, Long::sum);
+            first.merge(item, own.getBlock(), (a, b) -> ((BlockItem) item).getBlock() == b ? b : a);
+        }
+        List<Part> out = new ArrayList<>();
+        first.forEach((item, own) -> {
+            Block now = view.placement().swaps().blocks().getOrDefault(own, own);
+            out.add(new Part(own, now, counts.get(item), turns(own, now)));
+        });
+        out.sort(Comparator.comparing((Part p) -> SwapFinder.woodOf(p.own()) == null).thenComparing(p -> -p.count()).thenComparing(p -> Swaps.id(p.own())));
+        return out;
+    }
+
+    private static boolean turns(Block own, Block now) {
+        BlockState a = own.defaultBlockState();
+        BlockState b = now.defaultBlockState();
+        for (Property<?> p : List.of(BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS, BlockStateProperties.FACING,
+                BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING_HOPPER, BlockStateProperties.ROTATION_16)) {
+            if (a.hasProperty(p) && b.hasProperty(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Swaps the file's own block {@code own} for {@code to}; itself takes the swap back. Other rows stay as they are. */
+    public Result swapOwn(Block own, Block to) {
+        PlacementView view = SchematicManager.get().activeView();
+        if (view == null) {
+            return none();
+        }
+        if (own != to && !SwapFinder.fits(own, to)) {
+            return this.swap(own, to); // says why
+        }
+        Placement placement = view.placement();
+        placement.setSwaps(placement.swaps().set(SwapFinder.withWallOnes(own, to, owned(view))));
+        SchematicManager.get().changed();
+        return new Result(true, own == to ? JelloText.t("schematic.swap.back", "{0} is itself again", SwapFinder.name(own))
+                : JelloText.t("schematic.swap.done", "Swapped {0}", SwapFinder.name(own) + " → " + SwapFinder.name(to)));
+    }
+
+    /** Every wooden block of the file in one wood; what that wood doesn't have stays as the file has it. */
+    public Result wholeWood(String wood) {
+        PlacementView view = SchematicManager.get().activeView();
+        if (view == null) {
+            return none();
+        }
+        Placement placement = view.placement();
+        Map<Block, Block> own = new LinkedHashMap<>();
+        List<Block> without = new ArrayList<>();
+        for (Block block : owned(view)) {
+            if (SwapFinder.woodOf(block) != null) {
+                Block to = SwapFinder.inWood(block, wood);
+                own.put(block, to == null ? block : to);
+                if (to == null) {
+                    without.add(block);
+                }
+            }
+        }
+        if (own.isEmpty()) {
+            return new Result(false, JelloText.t("schematic.swap.noWood", "There is no wood in this build"));
+        }
+        placement.setSwaps(placement.swaps().set(own));
+        SchematicManager.get().changed();
+        return new Result(true, without.isEmpty() ? "" : JelloText.t("schematic.swap.stay", "These stay as they are: {0}", SwapFinder.names(without)));
+    }
+
+    /** The wood all its wooden blocks are in now, as {@link #wholeWood} leaves them; null for a mix, or without any. */
+    public static @Nullable String wood(PlacementView view) {
+        List<Block> wooden = owned(view).stream().filter(b -> SwapFinder.woodOf(b) != null).toList();
+        if (wooden.isEmpty()) {
+            return null;
+        }
+        Map<Block, Block> swaps = view.placement().swaps().blocks();
+        return SwapFinder.woods().stream().filter(wood -> wooden.stream().allMatch(b -> {
+            Block to = SwapFinder.inWood(b, wood);
+            return swaps.getOrDefault(b, b) == (to == null ? b : to);
+        }) && wooden.stream().anyMatch(b -> SwapFinder.inWood(b, wood) != null)).findFirst().orElse(null);
+    }
+
+    /** Something in the file is made of wood. */
+    public static boolean wooden(PlacementView view) {
+        return owned(view).stream().anyMatch(b -> SwapFinder.woodOf(b) != null);
+    }
+
+    private static Set<Block> owned(PlacementView view) {
+        Set<Block> out = new LinkedHashSet<>();
+        for (BlockState state : view.schematic().palette()) {
+            if (!Schematic.isAirOrIgnored(state)) {
+                out.add(state.getBlock());
+            }
+        }
+        return out;
+    }
+
     /** The blocks it is built of as it looks now, for a picker. */
     public List<Block> blocks() {
         PlacementView view = SchematicManager.get().activeView();
@@ -195,13 +328,14 @@ public final class SchematicHelper {
         return new Result(true, JelloText.t("schematic.repeat.off", "The schematic stands there once"));
     }
 
-    /** "5 in a row, east, 2 blocks apart", "5 × 3, east and south". */
+    /** "5 in a row, east, 2 blocks apart", "5 × 3, east and south, every other one mirrored". */
     static String describe(Repeat r) {
         String gap = r.gap() == 0 && r.gap2() == 0 ? "" : r.way2() != null && r.gap() != r.gap2()
                 ? ", " + JelloText.t("schematic.repeat.gaps", "{0} and {1} blocks apart", r.gap(), r.gap2())
                 : ", " + (r.gap() == 1 ? JelloText.t("schematic.repeat.gap.one", "1 block apart") : JelloText.t("schematic.repeat.gap", "{0} blocks apart", r.gap()));
         return (r.way2() == null ? JelloText.t("schematic.repeat.row", "{0} in a row, {1}", r.times(), wayName(r.way()))
-                : JelloText.t("schematic.repeat.grid", "{0} × {1}, {2} and {3}", r.times(), r.times2(), wayName(r.way()), wayName(r.way2()))) + gap;
+                : JelloText.t("schematic.repeat.grid", "{0} × {1}, {2} and {3}", r.times(), r.times2(), wayName(r.way()), wayName(r.way2()))) + gap
+                + (r.mirrored() ? ", " + JelloText.t("schematic.repeat.mirrored", "every other one mirrored") : "");
     }
 
     private static String wayName(Direction way) {

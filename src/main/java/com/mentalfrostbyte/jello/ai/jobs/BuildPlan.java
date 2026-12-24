@@ -8,13 +8,21 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 /** What a {@link BuildJob} builds. {@link #desiredAt} is asked on the planner's thread too, so it never looks at the world. */
 interface BuildPlan {
     BlockPos min();
 
     BlockPos max();
+
+    /** What is built one after the other, each from the ground up: the copies of a repeated schematic. */
+    default List<BoundingBox> parts() {
+        return List.of(BoundingBox.fromCorners(this.min(), this.max()));
+    }
 
     /** What should be there: null for "leave it as it is", air for "nothing". */
     @Nullable BlockState desiredAt(int x, int y, int z);
@@ -69,6 +77,11 @@ interface BuildPlan {
         @Override
         public BlockPos max() {
             return this.view.max();
+        }
+
+        @Override
+        public List<BoundingBox> parts() {
+            return this.view.boxes();
         }
 
         @Override

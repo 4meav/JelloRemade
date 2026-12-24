@@ -172,21 +172,21 @@ public class Schematics extends Command {
 		return SchematicChange.swap(pair[0], pair[1], all);
 	}
 
-	/** {@code <n> <direction> [gap]}, the same again across for a grid; {@code off}. */
+	/** {@code <n> <direction> [gap]}, the same again across for a grid; {@code mirror} at the end; {@code off}. */
 	static SchematicChange repeat(String typed) throws CommandException {
 		String said = typed.strip().toLowerCase(Locale.ROOT);
 		if (said.equals("off")) {
 			return SchematicChange.of(SchematicChange.Kind.REPEAT_OFF);
 		}
 		String row = "(\\d{1,6}) (north|south|east|west|up|down)(?: (\\d{1,6}))?";
-		Matcher m = Pattern.compile(row + "(?: " + row + ")?").matcher(said.replaceAll("\\s+", " "));
+		Matcher m = Pattern.compile(row + "(?: " + row + ")?( mirror)?").matcher(said.replaceAll("\\s+", " "));
 		if (!m.matches()) {
 			throw new CommandException(JelloText.t("command.schematic.usageRepeat",
-					"Usage : .schematic repeat <n> <direction> [gap] | off (a second <n> <direction> [gap] makes a grid)"));
+					"Usage : .schematic repeat <n> <direction> [gap] [mirror] | off (a second <n> <direction> [gap] makes a grid)"));
 		}
 		try {
 			return SchematicChange.repeat(Long.parseLong(m.group(1)), Direction.byName(m.group(2)), number(m.group(3), 0), number(m.group(4), 1),
-					m.group(5) == null ? null : Direction.byName(m.group(5)), number(m.group(6), 0));
+					m.group(5) == null ? null : Direction.byName(m.group(5)), number(m.group(6), 0), m.group(7) != null);
 		} catch (IllegalArgumentException e) {
 			throw new CommandException(e.getMessage());
 		}

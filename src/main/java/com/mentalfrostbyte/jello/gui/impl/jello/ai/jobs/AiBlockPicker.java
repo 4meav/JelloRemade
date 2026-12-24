@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.schematic.SwapFinder;
 import com.mentalfrostbyte.jello.schematic.build.KnownStock;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -20,6 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -58,6 +60,11 @@ final class AiBlockPicker {
     private boolean focus;
     private List<Entry> bag = List.of();
     private List<Entry> chests = List.of();
+    /** Picking what stands for this block of a schematic: only what fits there, itself and its likes first. Else null. */
+    private @Nullable Block swaps;
+    private List<Entry> own = List.of();
+    private List<Entry> like = List.of();
+    private List<Entry> fitting = List.of();
 
     AiBlockPicker() {
         this(false);
@@ -71,7 +78,35 @@ final class AiBlockPicker {
         return this.open;
     }
 
+    /** What {@code own}, a block of a schematic, can become (board R4); picking {@code own} itself keeps it. */
+    void openFor(Block own) {
+        List<Entry> likes = new ArrayList<>();
+        List<Entry> all = new ArrayList<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (item instanceof BlockItem places && SwapFinder.fits(own, places.getBlock())
+                    && BuiltInRegistries.ITEM.getKey(item).equals(BuiltInRegistries.BLOCK.getKey(places.getBlock()))) {
+                Entry e = new Entry(BuiltInRegistries.ITEM.getKey(item).toString(), 0);
+                all.add(e);
+                // Doors with doors, stairs with stairs: a kind of block with a class of its own.
+                if (own.getClass() != Block.class && (own.getClass().isInstance(places.getBlock()) || places.getBlock().getClass().isInstance(own))
+                        && places.getBlock().getClass() != Block.class) {
+                    likes.add(e);
+                }
+            }
+        }
+
+        this.open();
+        this.swaps = own;
+        this.own = List.of(new Entry(BuiltInRegistries.BLOCK.getKey(own).toString(), 0));
+        this.like = List.copyOf(likes);
+        this.fitting = List.copyOf(all);
+        java.util.Set<String> fits = new java.util.HashSet<>(all.stream().map(Entry::id).toList());
+        this.bag = this.carried.stream().filter(e -> fits.contains(e.id())).toList();
+        this.chests = this.stored.stream().filter(e -> fits.contains(e.id())).toList();
+    }
+
     void open() {
+        this.swaps = null;
         this.open = true;
         this.focus = true;
         this.search.setText("");
@@ -88,9 +123,14 @@ final class AiBlockPicker {
             KnownStock.near(player).forEach((item, held) -> stored.put(item, held.count()));
         }
 
-        this.bag = this.most(carried);
-        this.chests = this.most(stored);
+        this.carried = this.every(carried);
+        this.stored = this.every(stored);
+        this.bag = this.most(this.carried);
+        this.chests = this.most(this.stored);
     }
+
+    private List<Entry> carried = List.of();
+    private List<Entry> stored = List.of();
 
     void close() {
         this.open = false;
@@ -106,16 +146,17 @@ final class AiBlockPicker {
         return id.equals(BuiltInRegistries.BLOCK.getKey(places.getBlock())) && FillLook.placeable(id.toString()) ? id.toString() : null;
     }
 
-    private @Nullable String id(Item item) {
-        return this.items ? BuiltInRegistries.ITEM.getKey(item).toString() : block(item);
+    /** Those Jello can fill a box with; every one where any item will do. */
+    private List<Entry> most(List<Entry> from) {
+        return this.items ? from : from.stream().filter(e -> FillLook.placeable(e.id())).toList();
     }
 
-    private List<Entry> most(Map<Item, Integer> counts) {
+    private List<Entry> every(Map<Item, Integer> counts) {
         List<Entry> out = new ArrayList<>();
         counts.forEach((item, n) -> {
-            String id = this.id(item);
-            if (id != null) {
-                out.add(new Entry(id, n));
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            if (this.items || item instanceof BlockItem places && id.equals(BuiltInRegistries.BLOCK.getKey(places.getBlock()))) {
+                out.add(new Entry(id.toString(), n));
             }
         });
         out.sort(Comparator.comparingInt((Entry e) -> -e.count()).thenComparing(Entry::id));
@@ -149,12 +190,17 @@ final class AiBlockPicker {
 
     private List<Section> sections() {
         List<Section> out = new ArrayList<>();
+        if (this.swaps != null) {
+            this.section(out, AiWords.t("ai.blocks.keep", "Keep it"), this.own);
+            this.section(out, AiWords.t("ai.blocks.like", "The same kind"), this.like);
+        }
+
         this.section(out, AiWords.t("ai.blocks.bag", "In your bag"), this.bag);
         this.section(out, AiWords.t("ai.blocks.chests", "In your chests"), this.chests);
         if (this.items) {
             this.section(out, AiWords.t("ai.items.all", "All items"), everyItem());
         } else {
-            this.section(out, AiWords.t("ai.blocks.all", "All blocks"), every());
+            this.section(out, AiWords.t("ai.blocks.all", "All blocks"), this.swaps != null ? this.fitting : every());
         }
 
         return out;

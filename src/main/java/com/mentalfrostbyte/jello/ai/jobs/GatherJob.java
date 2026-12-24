@@ -29,7 +29,8 @@ import java.util.function.Predicate;
 /**
  * Builds the loaded schematic and gets what it needs first: out of known chests, by mining, crafting and smelting, by the
  * {@link NeedsPlan}, which it works out again after every step. What it can't get it says before it starts, and waits
- * for an answer. A build that takes more than the bag holds goes in rounds, the lowest layers first.
+ * for an answer. A build that takes more than the bag holds goes in rounds, the lowest layers first. "Only get them"
+ * ({@link JobSpec.Build#only}) ends with the first bagful instead of building.
  */
 final class GatherJob extends Job {
     private enum Stage {
@@ -61,6 +62,8 @@ final class GatherJob extends Job {
     private Map<String, Integer> round = Map.of();
     /** Everything the placement takes, by item. */
     private Set<String> wanted = Set.of();
+    private Map<String, Integer> total = Map.of();
+    private final boolean only;
     private @Nullable Job child;
     /** What the child is for ("mine minecraft:sand"), the items it should bring, and how many there were before. */
     private String doing = "";
@@ -81,6 +84,7 @@ final class GatherJob extends Job {
 
     GatherJob(JelloAiEngine ai, JobSpec.Build spec) {
         super(ai, spec);
+        this.only = spec.only();
     }
 
     @Override
@@ -106,7 +110,7 @@ final class GatherJob extends Job {
             case LOOK, ROUND -> this.look(player, level, this.view);
             case GATHER -> this.gather(player, this.view);
             case ASK -> this.ask(player);
-            case BUILD -> this.build();
+            case BUILD -> this.only ? this.got(player) : this.build();
         };
     }
 
@@ -149,6 +153,7 @@ final class GatherJob extends Job {
         this.scan = null;
         this.waited = 0;
         this.wanted = Set.copyOf(found.keySet());
+        this.total = found;
         this.tell(plan);
         this.missing = this.lacks(plan);
         this.stage = this.missing.isEmpty() ? Stage.ROUND : Stage.ASK;
@@ -173,7 +178,8 @@ final class GatherJob extends Job {
         this.told = true;
         List<String> steps = plan.steps().stream().map(NeedsPlan.Step::text).toList();
         String text = String.join(", ", steps.subList(0, Math.min(6, steps.size())));
-        this.ai.say(JelloText.t("ai.gather.first", "Before it builds: {0}", steps.size() > 6 ? text + ", …" : text));
+        text = steps.size() > 6 ? text + ", …" : text;
+        this.ai.say(this.only ? JelloText.t("ai.gather.only", "For the build: {0}", text) : JelloText.t("ai.gather.first", "Before it builds: {0}", text));
     }
 
     private Map<String, Integer> lacks(NeedsPlan plan) {
@@ -319,6 +325,14 @@ final class GatherJob extends Job {
     }
 
     // ---- building it ------------------------------------------------------------------------------------------
+
+    /** The end of "only get them": all of it, or as much as goes into the bag. */
+    private Tick got(LocalPlayer player) {
+        Map<String, Integer> bag = BuildNeeds.counts(player, List.copyOf(this.total.keySet()));
+        boolean all = player.hasInfiniteMaterials()
+                || this.total.entrySet().stream().allMatch(e -> this.skip.contains(e.getKey()) || bag.get(e.getKey()) >= e.getValue());
+        return all ? Tick.DONE : Tick.done(JelloText.t("ai.gather.bagFull", "As much as your bag holds: build with it, then get the rest"));
+    }
 
     private Tick build() {
         this.doing = "build";

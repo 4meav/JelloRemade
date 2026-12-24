@@ -336,11 +336,21 @@ public sealed interface JobSpec {
      *                 and the chests, and ask for the rest. Not in Jello Legit
      * @param change   don't build: change the placement like this, swaps or a repeat (Tell Jello's "use spruce instead of
      *                 oak"). {@code JelloAi.start} does it at once and leaves the running job alone
+     * @param only     with {@code gather}: only get it, as much as the bag holds, and build nothing
      */
     record Build(boolean clearAir, String label, boolean gather,
-                 com.mentalfrostbyte.jello.schematic.@Nullable SchematicChange change) implements JobSpec {
+                 com.mentalfrostbyte.jello.schematic.@Nullable SchematicChange change, boolean only) implements JobSpec {
         public Build(boolean clearAir, String label) {
             this(clearAir, label, false, null);
+        }
+
+        public Build(boolean clearAir, String label, boolean gather, com.mentalfrostbyte.jello.schematic.@Nullable SchematicChange change) {
+            this(clearAir, label, gather, change, false);
+        }
+
+        /** Get what the schematic needs into the bag, and leave building it for later. */
+        public static Build materials(String label) {
+            return new Build(false, label, true, null, true);
         }
     }
 

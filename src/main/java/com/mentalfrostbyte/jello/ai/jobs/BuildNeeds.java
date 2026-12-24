@@ -16,6 +16,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -28,7 +29,7 @@ import java.util.function.Predicate;
 /** The {@link NeedsPlan} of the placed schematic, from the bag, the known chests and the loaded chunks. Client thread. */
 public final class BuildNeeds {
     /** Dug out of the ground anywhere in the Overworld, seen or not. */
-    private static final Set<String> UNDERGROUND = Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate");
+    static final Set<String> UNDERGROUND = Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate");
 
     private BuildNeeds() {
     }
@@ -132,7 +133,8 @@ public final class BuildNeeds {
     }
 
     /**
-     * What the world still lacks of a placement, a slice a tick: items to counts, those of the lowest layers first. Stops
+     * What the world still lacks of a placement, a slice a tick: items to counts, in the order they are built (one copy
+     * after the other, the lowest layers first). Stops
      * once it has {@code stacks} of them, as many as the bag takes in one go.
      */
     static final class Scan {
@@ -141,19 +143,22 @@ public final class BuildNeeds {
         private final int stacks;
         private final Map<Item, Integer> found = new LinkedHashMap<>();
         private final BlockPos.MutableBlockPos at;
+        private int box;
         private int taken;
         private boolean done;
 
         Scan(PlacementView view, int stacks) {
             this.view = view;
             this.stacks = stacks;
-            this.at = view.min().mutable();
+            this.at = corner(view.boxes().getFirst());
+        }
+
+        private static BlockPos.MutableBlockPos corner(BoundingBox box) {
+            return new BlockPos.MutableBlockPos(box.minX(), box.minY(), box.minZ());
         }
 
         /** True once it is through. */
         boolean tick(ClientLevel level) {
-            BlockPos min = this.view.min();
-            BlockPos max = this.view.max();
             for (int n = 0; n < CELLS && !this.done; n++) {
                 BlockState want = this.view.desiredAt(this.at);
                 int count = want == null ? 0 : Materials.itemCount(want);
@@ -171,12 +176,15 @@ public final class BuildNeeds {
                         this.found.put(item, now);
                     }
                 }
-                if (this.at.getX() < max.getX()) {
+                BoundingBox in = this.view.boxes().get(this.box);
+                if (this.at.getX() < in.maxX()) {
                     this.at.setX(this.at.getX() + 1);
-                } else if (this.at.getZ() < max.getZ()) {
-                    this.at.set(min.getX(), this.at.getY(), this.at.getZ() + 1);
-                } else if (this.at.getY() < max.getY()) {
-                    this.at.set(min.getX(), this.at.getY() + 1, min.getZ());
+                } else if (this.at.getZ() < in.maxZ()) {
+                    this.at.set(in.minX(), this.at.getY(), this.at.getZ() + 1);
+                } else if (this.at.getY() < in.maxY()) {
+                    this.at.set(in.minX(), this.at.getY() + 1, in.minZ());
+                } else if (this.box + 1 < this.view.boxes().size()) {
+                    this.at.set(corner(this.view.boxes().get(++this.box)));
                 } else {
                     this.done = true;
                 }

@@ -208,6 +208,7 @@ public final class AiWords {
                 case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b when b.change() != null -> b.label();
+            case JobSpec.Build b when b.only() -> t("ai.job.materials", "Getting what {0} needs", b.label());
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
             case JobSpec.Trade tr -> tr.buy() ? t("ai.job.buy", "Buying {0}", tr.label()) : t("ai.job.sell", "Selling {0}", tr.label());
             case JobSpec.Design d -> jobName(d);
@@ -263,6 +264,7 @@ public final class AiWords {
                 case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
             };
             case JobSpec.Build b when b.change() != null -> b.label();
+            case JobSpec.Build b when b.only() -> t("ai.name.materials", "Materials for {0}", b.label());
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
             case JobSpec.Trade tr -> tr.buy() ? t("ai.name.buy", "Buy {0}", tr.label()) : t("ai.name.sell", "Sell {0}", tr.label());
             case JobSpec.Design d -> switch (d.action()) {
@@ -295,6 +297,7 @@ public final class AiWords {
             case JobSpec.Goal g -> AiGoalWords.how(g);
             case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
                     + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
+            case JobSpec.Build b when b.only() -> t("ai.detail.build_only", "What the loaded schematic still needs, without building it");
             case JobSpec.Build b when b.gather() -> t("ai.detail.build_gather", "The loaded schematic · gets what it needs first");
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
             case JobSpec.Trade tr -> !tr.buy() ? t("ai.detail.sell", "To the villager that pays the most")
@@ -414,7 +417,7 @@ public final class AiWords {
 
     /** It places blocks from the bag and chests: a schematic, or a box. */
     public static boolean builds(@Nullable JobSpec job) {
-        return job instanceof JobSpec.Build || job instanceof JobSpec.Fill;
+        return job instanceof JobSpec.Build b && !b.only() || job instanceof JobSpec.Fill;
     }
 
     public static boolean isMining(@Nullable JobSpec job) {
@@ -667,6 +670,7 @@ public final class AiWords {
                     case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
                 };
                 case JobSpec.Build b when b.change() != null -> b.label();
+                case JobSpec.Build b when b.only() -> t("ai.done.materials", "Got what {0} needs", b.label());
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
                 case JobSpec.Trade tr -> jobName(tr);
                 case JobSpec.Design d -> jobName(d);

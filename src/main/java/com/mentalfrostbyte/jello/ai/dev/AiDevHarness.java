@@ -162,12 +162,12 @@ public final class AiDevHarness {
             }
             case "build" -> com.mojang.logging.LogUtils.getLogger().info("[schem] build started: {}",
                     com.mentalfrostbyte.jello.schematic.build.SchematicBuilder.get().start(manager.activeView(), false));
-            // {@code ai schem swap oak spruce}, {@code repeat 2 east 1}, {@code gather}, {@code needs}: as .schematic has them
+            // {@code ai schem swap oak spruce}, {@code repeat 2 east 1 [mirror]}, {@code gather}, {@code needs}: as .schematic has them
             case "swap" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get()
                     .swap(a[2], a[3], a.length > 4));
             case "repeat" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get()
                     .repeat(com.mentalfrostbyte.jello.schematic.Repeat.row(net.minecraft.core.Direction.byName(a[3]), Integer.parseInt(a[2]),
-                            a.length > 4 ? Integer.parseInt(a[4]) : 0)));
+                            a.length > 4 ? Integer.parseInt(a[4]) : 0).mirrored(a.length > 5)));
             case "gather" -> com.mojang.logging.LogUtils.getLogger().info("[schem] {}", com.mentalfrostbyte.jello.schematic.SchematicHelper.get().gather());
             case "needs" -> com.mentalfrostbyte.jello.schematic.SchematicHelper.get().whenReady(plan -> plan.rows().forEach(row ->
                     com.mojang.logging.LogUtils.getLogger().info("[schem] needs {} {}: {}", row.need(), row.item(), row.text())));
@@ -205,6 +205,10 @@ public final class AiDevHarness {
             case "hub" -> AiScreens.openHub();
             case "mine" -> AiScreens.mine(AiScreens.hub(null), false);
             case "farm" -> AiScreens.farm(AiScreens.hub(null), false);
+            // {@code ai open schematics [swap|repeat|materials]}
+            case "schematics" -> Minecraft.getInstance().gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen(AiScreens.hub(null))
+                    .tab(pick == null ? com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen.Tab.PLACE
+                            : com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen.Tab.valueOf(pick.trim().toUpperCase(java.util.Locale.ROOT))));
             case "farmbox" -> { // Farm setup on Box, with the farm the dev world has
                 BlockPos at = Minecraft.getInstance().player.blockPosition();
                 AiScreens.edit(AiScreens.hub(null), new JobSpec.Farm(at.offset(-14, -2, 3), at.offset(13, 2, 19),

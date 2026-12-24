@@ -159,6 +159,47 @@ public final class SwapFinder {
         return new Found(pairs, without, List.of(), null);
     }
 
+    // ---- for the Swap blocks tab ----
+
+    /** The woods by the word in their blocks' names ("oak", "dark_oak"), in the game's order. */
+    public static List<String> woods() {
+        List<String> out = new ArrayList<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (path(block).endsWith("_planks")) {
+                out.add(path(block).substring(0, path(block).length() - "_planks".length()));
+            }
+        }
+        return out;
+    }
+
+    /** The wood {@code block} is made of, or null. */
+    static @Nullable String woodOf(Block block) {
+        return wordIn(path(block), Kinds.WOODS);
+    }
+
+    /** A wooden block in another wood: itself where it has that one already, null where that wood has none. */
+    static @Nullable Block inWood(Block block, String wood) {
+        String own = woodOf(block);
+        Block out = own == null ? null : own.equals(wood) ? block : counterpart(path(block), own, wood);
+        return out != null && (out == block || problem(block, out) == null) ? out : null;
+    }
+
+    /** {@code to} can stand where {@code from} is. */
+    public static boolean fits(Block from, Block to) {
+        return from != to && problem(from, to) == null;
+    }
+
+    /** {@code to} for {@code own}, and for the others of {@code used} its item places too (a torch on a wall). */
+    static Map<Block, Block> withWallOnes(Block own, Block to, Collection<Block> used) {
+        Map<Block, Block> out = new LinkedHashMap<>();
+        for (Block block : used) {
+            if (block == own || sameItem(block, own)) {
+                out.put(block, block == own ? to : sameItem(own, to) ? block : like(block, to));
+            }
+        }
+        return out;
+    }
+
     /** {@code from} and what is made of it, as {@code to} and the same things made of that. */
     private static Found madeOf(Block from, Block to, Collection<Block> used) {
         BlockFamily a = familyOf(from);
