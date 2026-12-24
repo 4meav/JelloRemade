@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class AiGrammar {
     public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore",
-            "put", "store", "take", "pause", "resume", "stop", "queue", "engine");
+            "put", "store", "take", "sort", "storage", "keep", "restock", "pause", "resume", "stop", "queue", "engine");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
@@ -62,6 +62,11 @@ public final class AiGrammar {
 
         /** The chest "put" and "take" mean when no place is named ({@link KnownChests#pick}); null when there is none. */
         JobSpec.@Nullable Place chest(boolean take, List<String> items);
+
+        /** What the storage room is called. */
+        default String storage() {
+            return JelloText.t("ai.storage.name", "Storage");
+        }
     }
 
     /** A saved place. {@code home} for the place marked as home. */
@@ -178,6 +183,7 @@ public final class AiGrammar {
             case "explore" -> this.explore(args);
             case "put", "store" -> this.chest(false, args);
             case "take" -> this.chest(true, args);
+            case "sort", "storage", "keep", "restock" -> StorageGrammar.piece(verb, args, this.world);
             case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
             case "queue" -> this.queue(args);
             case "engine" -> this.engine(args);
@@ -883,6 +889,7 @@ public final class AiGrammar {
                     out.add("then");
                 }
             }
+            case "sort", "storage", "keep", "restock" -> out.addAll(StorageGrammar.next(verb, done));
             case "explore" -> {
                 if (n == 1) {
                     out.addAll(DIRECTIONS);

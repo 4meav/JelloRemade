@@ -62,6 +62,11 @@ public interface TellWorld {
     /** The chest "the chest" means for a put or a take of {@code items} (all when empty); null when there is none. */
     @Nullable Place chest(boolean take, List<String> items);
 
+    /** What the player's storage room is called. */
+    default String storage() {
+        return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.storage.name", "Storage");
+    }
+
     /** Lowest block Y in this dimension. */
     int minY();
 

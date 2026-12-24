@@ -63,6 +63,24 @@ class PlainReaderTest {
     }
 
     @Test
+    void storage() {
+        this.all("sort my storage", "Sort Storage",
+                "please organize the chests", "Sort Storage",
+                "tidy up my storage room then go home", "Sort Storage | Go to Home",
+                "restock", "Restock",
+                "keep 64 torches on me", "Restock",
+                "mine 20 iron and keep 64 torches on me", "Mine 20 Iron Ore | Restock",
+                "sort my inventory", "? “sort my inventory” isn't clear.",
+                "keep 3 blorps on me", "? “keep 3 blorps on” isn't clear.");
+        assertEquals("{\"items\":[{\"item\":\"torches\",\"count\":64},{\"item\":\"steak\",\"count\":32}]}",
+                this.input("keep a stack of torches and 32 steak on me"));
+        TellParser.Draft d = new TellParser(this.world, new FakeJelloAi()).parse(this.reply("keep 64 torches and 32 steak on me")).drafts().getFirst();
+        assertEquals(new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock(List.of(
+                new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock.Keep("minecraft:torch", 64),
+                new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock.Keep("minecraft:cooked_beef", 32)), false), d.spec());
+    }
+
+    @Test
     void chests() {
         this.all("mine 20 iron and 10 coal, put it in the chest, then go home",
                 "Mine 20 Iron Ore | Mine 10 Coal Ore | Put raw iron and coal in Chest | Go to Home",

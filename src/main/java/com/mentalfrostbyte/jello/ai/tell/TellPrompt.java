@@ -17,6 +17,8 @@ public final class TellPrompt {
     public static final String CLEAR_AREA = "clear_area";
     public static final String FILL_BOX = "fill_box";
     public static final String STASH = "stash";
+    public static final String SORT_STORAGE = "sort_storage";
+    public static final String RESTOCK = "restock";
     public static final String GOAL = "goal";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
@@ -176,6 +178,25 @@ public final class TellPrompt {
                 "action");
         stash.addProperty("strict", false); // see fill_box
         tools.add(stash);
+
+        tools.add(tool(SORT_STORAGE, "Sort the player's storage room: open its chests and move every kind of item to the chest "
+                + "it belongs in. Not for the inventory.", props()));
+
+        JsonObject keep = described("array", "What the player wants to have on them from now on. Leave out when they only say to restock.");
+        JsonObject one = typed("object");
+        one.add("properties", props("item", string("A Minecraft item id or name."), "count", integer("How many to have on them.")));
+        JsonArray both = new JsonArray();
+        both.add("item");
+        both.add("count");
+        one.add("required", both);
+        one.addProperty("additionalProperties", false);
+        keep.add("items", one);
+        JsonObject restock = tool(RESTOCK, "Keep amounts of items on the player (\"keep 64 torches and 32 steak on me\") and fetch what is "
+                        + "missing from chests Jello knows.",
+                props("items", keep,
+                        "put_away", bool("True when the player also wants the rest of the inventory put in the storage.")));
+        restock.addProperty("strict", false); // see fill_box
+        tools.add(restock);
 
         tools.add(tool(GOAL, "Anything that takes steps the player didn't list: Jello's planner works out the steps "
                         + "(tools, food, travel, portals, crafting, chests, trading) and plays until it is done, without "

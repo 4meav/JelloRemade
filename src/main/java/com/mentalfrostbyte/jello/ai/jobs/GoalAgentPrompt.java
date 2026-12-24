@@ -138,6 +138,10 @@ final class GoalAgentPrompt {
                         "take_out_first", bool("Swap what is already there for the new block; else it stays."),
                         "clear_inside", bool("For walls and shell: also empty the inside.")),
                 "mode", "block", "x1", "y1", "z1", "x2", "y2", "z2"));
+        t.add(action("sort_storage", "Sort the player's storage room: every kind of item into the chest it belongs in. Only when "
+                + "the goal asks for it.", props()));
+        t.add(action("restock", "Fetch what is missing of the things the player keeps on them (torches, food), from chests Jello "
+                + "knows.", props()));
         t.add(action("break_block", "Walk up and break the block at x y z, picking up the drop.",
                 props("x", integer("X"), "y", integer("Y"), "z", integer("Z")), "x", "y", "z"));
         t.add(action("use_item", "Use the held item on the air (eat, drink, throw, shoot), after holding one.",

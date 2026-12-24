@@ -143,6 +143,7 @@ final class AiChat {
                             PathingService.get().backendName()));
                 }
             }
+            case "sort", "storage", "keep", "restock" -> StorageChat.act(action, say);
             default -> {
             }
         }
@@ -189,6 +190,8 @@ final class AiChat {
             case JobSpec.Area a -> JelloText.t("ai.cmd.what.area", "Clear an area of {0}", a.label());
             case JobSpec.Stash s when s.take() || !s.items().isEmpty() -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(s);
             case JobSpec.Stash s -> JelloText.t("ai.cmd.what.stash", "Stash at {0}", s.label());
+            case JobSpec.Sort s -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(s);
+            case JobSpec.Restock r -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(r);
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> g.label();

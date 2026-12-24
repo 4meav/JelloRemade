@@ -140,6 +140,11 @@ public final class GameTellWorld implements TellWorld {
     }
 
     @Override
+    public String storage() {
+        return com.mentalfrostbyte.jello.ai.storage.Storage.label();
+    }
+
+    @Override
     public int minY() {
         return this.mc.level != null ? this.mc.level.getMinY() : -64;
     }
