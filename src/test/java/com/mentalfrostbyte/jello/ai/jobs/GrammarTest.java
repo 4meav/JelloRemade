@@ -114,6 +114,40 @@ class GrammarTest {
         return assertInstanceOf(AiGrammar.Error.class, this.grammar.parse(line).getFirst(), line).why();
     }
 
+    private String action(String line) {
+        AiGrammar.Action a = assertInstanceOf(AiGrammar.Action.class, this.grammar.parse(line).getFirst(), line);
+        return a.verb() + (a.arg() == null ? "" : " " + a.arg());
+    }
+
+    @Test
+    void storage() {
+        assertEquals(new JobSpec.Sort("Storage"), this.job("sort"));
+        assertEquals(new JobSpec.Sort("Storage"), this.job("sort my storage"));
+        assertEquals("sort plan", this.action("sort plan"));
+        assertTrue(this.error("sort potatoes").contains("sort plan"));
+        assertEquals(new JobSpec.Restock(List.of(), false), this.job("restock"));
+        assertEquals(new JobSpec.Restock(List.of(), true), this.job("restock away"));
+        assertEquals("restock on", this.action("restock auto on"));
+        assertEquals("keep", this.action("keep"));
+        assertEquals("keep minecraft:torch=64,minecraft:cooked_beef=32", this.action("keep 64 torches and 32 steak"));
+        assertEquals("keep minecraft:torch=0", this.action("keep 0 torches"));
+        assertTrue(this.error("keep torches").contains("keep 64 torches"));
+        assertTrue(this.error("keep 64 logs").contains("one kind"));
+        assertEquals("Not an item: blorps", this.error("keep 3 blorps"));
+        assertEquals("storage", this.action("storage"));
+        assertEquals("storage around 12", this.action("storage set 12"));
+        assertTrue(this.error("storage set 100").contains("48"));
+        assertEquals("Choose an area first", this.error("storage set sel"));
+        assertEquals("storage name The Vault", this.action("storage name The Vault"));
+        assertEquals("storage skip 5 63 5", this.action("storage skip"));
+        assertEquals("storage rule ores 5 63 5", this.action("storage rule ores"));
+        assertEquals("storage rule minecraft:cobblestone", this.action("storage rule cobble off"));
+        this.world.look = null;
+        assertTrue(this.error("storage use").startsWith("Look at"));
+        assertEquals(List.of("storage set"), this.grammar.complete("storage se"));
+        assertEquals(List.of("sort plan"), this.grammar.complete("sort p"));
+    }
+
     @Test
     void puttingAndTaking() {
         JobSpec.Stash put = assertInstanceOf(JobSpec.Stash.class, this.job("put 32 cobble in Old Mine"));

@@ -193,6 +193,11 @@ public final class TellParser {
                 case TellPrompt.CLEAR_AREA -> this.clearArea(input);
                 case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
+                case TellPrompt.SORT_STORAGE -> {
+                    JobSpec.Sort sort = new JobSpec.Sort(this.world.storage());
+                    yield ready(TellPrompt.SORT_STORAGE, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(sort), sort, List.of());
+                }
+                case TellPrompt.RESTOCK -> restock(input);
                 case TellPrompt.GOAL -> this.goal(input);
                 case TellPrompt.DESIGN -> this.design(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
@@ -631,6 +636,35 @@ public final class TellParser {
                 take, items, count == null || items.isEmpty() ? 0 : count.intValue());
         return ready(TellPrompt.STASH, take || !items.isEmpty() ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(stash)
                 : JelloText.t("ai.tell.title.stash", "Stash at {0}", place.name()), stash, List.of());
+    }
+
+    private static Draft restock(JsonObject in) throws BadInput {
+        String title = JelloText.t("ai.name.restock", "Restock");
+        List<JobSpec.Restock.Keep> keep = new ArrayList<>();
+        if (in.get("items") instanceof JsonArray list) {
+            for (JsonElement element : list) {
+                if (!(element instanceof JsonObject one)) {
+                    throw new BadInput();
+                }
+                String name = TellText.oneLine(text(one, "item"), 48);
+                List<String> ids = com.mentalfrostbyte.jello.ai.jobs.AiItems.ids(name);
+                Long count = optLong(one, "count");
+                if (ids.isEmpty()) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.tell.refuse.noItem", "Jello doesn't know an item called “{0}”", name));
+                }
+                if (com.mentalfrostbyte.jello.ai.jobs.AiItems.groupName(ids) != null) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.cmd.keep.which", "Name one kind of {0}, such as {1}", name,
+                            ids.getFirst().replace("minecraft:", "")));
+                }
+                if (count == null || count < 0 || count > com.mentalfrostbyte.jello.ai.storage.StorageStore.MOST) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}",
+                            number(com.mentalfrostbyte.jello.ai.storage.StorageStore.MOST)));
+                }
+                keep.add(new JobSpec.Restock.Keep(ids.getFirst(), count.intValue()));
+            }
+        }
+        JobSpec.Restock restock = new JobSpec.Restock(keep, optBool(in, "put_away"));
+        return ready(TellPrompt.RESTOCK, title, restock, List.of(com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobDetail(restock)));
     }
 
     /** A saved place, or for "the chest" and no name at all, the chest {@link TellWorld#chest} picks. */

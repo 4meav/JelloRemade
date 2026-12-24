@@ -60,7 +60,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue", "design");
+            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -282,7 +282,8 @@ public final class PlainReader {
                     next++;
                 }
                 cut = next < w.size() && VERBS.contains(w.get(next))
-                        && (!w.get(next).equals("log") || next + 1 < w.size() && w.get(next + 1).matches("off|out"));
+                        && (!w.get(next).equals("log") || next + 1 < w.size() && w.get(next + 1).matches("off|out"))
+                        && (!w.get(next).equals("keep") || next + 1 < w.size() && w.get(next + 1).matches("\\d+")); // "and keep other ores"
             }
             if (cut) {
                 out.add(current);
@@ -473,6 +474,19 @@ public final class PlainReader {
                     }
                 }
                 case "store", "stash", "deposit", "dump", "unload", "drop" -> this.chest(false, rest.replaceFirst("^off ", ""), acts);
+                case "sort", "organize", "organise", "tidy" -> {
+                    if (!rest.matches("(?:up |out )?(?:(?:my|the|our|all|of) )*(?:storage(?: room| area| chests)?|chests|chest room|store ?room|stash)(?: up| out)?")) {
+                        throw unclear(said);
+                    }
+                    acts.add(new Act(TellPrompt.SORT_STORAGE, new JsonObject()));
+                }
+                case "restock" -> {
+                    if (!rest.matches("(?:(?:on|my|the) ?)*(?:supplies|inventory|bag|stuff|things)?")) {
+                        throw unclear(said);
+                    }
+                    acts.add(new Act(TellPrompt.RESTOCK, new JsonObject()));
+                }
+                case "keep" -> acts.add(keep(rest, said));
                 case "log", "logout", "logoff", "disconnect", "quit", "leave" -> {
                     if (!rest.matches("(?:off|out)?(?: ?(?:of |from )?(?:the |this )?(?:game|server|world))?")) {
                         throw unclear(said);
@@ -488,6 +502,24 @@ public final class PlainReader {
         } catch (NumberFormatException e) {
             throw unclear(said);
         }
+    }
+
+    /** "keep 64 torches and 32 steak on me" */
+    private static Act keep(String rest, String said) throws Unclear {
+        JsonArray items = new JsonArray();
+        for (String part : rest.replaceFirst(" (?:on|with)(?: me)?(?: at all times)?$| in my (?:inventory|bag)$", "").split(" (?:and|,|&)(?: and)? ")) {
+            Matcher m = Pattern.compile("(?:at least )?(\\d{1,5}) (.+)").matcher(part);
+            if (!m.matches() || AiItems.ids(m.group(2)).isEmpty()) {
+                throw unclear(said);
+            }
+            JsonObject one = new JsonObject();
+            one.addProperty("item", m.group(2));
+            one.addProperty("count", Integer.parseInt(m.group(1)));
+            items.add(one);
+        }
+        JsonObject in = new JsonObject();
+        in.add("items", items);
+        return new Act(TellPrompt.RESTOCK, in);
     }
 
     /** What the player typed, with the place names put back. */

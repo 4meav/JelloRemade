@@ -1,0 +1,102 @@
+# A messy storage room (two chests, a double chest with a sign, one with an item frame that only opens from the front, a
+# barrel, a trapped chest to leave alone) sorted by Jello AI, then sorted again (nothing to move), more things put in and
+# sorted, and a restock. Compare the "container" and "items:" lines before and after: every count must add up. The player's
+# own cobblestone and pickaxe stay in the bag.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-storage-sort.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /item replace entity @s hotbar.1 with cobblestone 10
+cmd /item replace entity @s hotbar.2 with cooked_beef 3
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64},{Slot:1b,id:"minecraft:iron_ingot",count:20},{Slot:2b,id:"minecraft:oak_log",count:30},{Slot:3b,id:"minecraft:bread",count:7},{Slot:4b,id:"minecraft:cobblestone",count:50},{Slot:5b,id:"minecraft:stone",count:64},{Slot:9b,id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":3}}},{Slot:10b,id:"minecraft:diamond_sword",count:1}]}
+cmd /setblock 9 150 8 chest{Items:[{Slot:0b,id:"minecraft:cooked_beef",count:60},{Slot:1b,id:"minecraft:cobblestone",count:33},{Slot:2b,id:"minecraft:birch_planks",count:64},{Slot:3b,id:"minecraft:torch",count:64},{Slot:4b,id:"minecraft:torch",count:50},{Slot:5b,id:"minecraft:redstone",count:40},{Slot:6b,id:"minecraft:raw_iron",count:64}]}
+cmd /setblock 12 150 8 barrel{Items:[{Slot:0b,id:"minecraft:oak_log",count:64},{Slot:1b,id:"minecraft:oak_log",count:64},{Slot:2b,id:"minecraft:iron_ingot",count:12},{Slot:3b,id:"minecraft:bread",count:20},{Slot:4b,id:"minecraft:repeater",count:9},{Slot:5b,id:"minecraft:andesite",count:64}]}
+cmd /setblock 15 150 8 chest[facing=south,type=right]
+cmd /setblock 16 150 8 chest[facing=south,type=left]
+cmd /setblock 15 150 9 oak_wall_sign[facing=south]{front_text:{messages:["Ores","","",""]}}
+cmd /setblock 18 150 8 trapped_chest{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:5}]}
+cmd /setblock 20 150 8 chest
+cmd /summon item_frame 20 150 9 {Facing:3b,Item:{id:"minecraft:bread",count:1}}
+cmd /fill 19 150 8 19 151 8 stone
+cmd /fill 21 150 8 21 151 8 stone
+cmd /fill 19 150 7 21 151 7 stone
+cmd /setblock 20 151 8 glass_pane
+cmd /tp @s 11.5 150 14.5 180 20
+sleep-real 1500
+log step 1 before
+ai engine blocks 6 150 8 20 150 8
+ai engine exec storage set 14
+ai engine exec sort plan
+capture sort_00_room
+log step 2 sort
+ai engine exec sort
+sleep-job 5000
+sleep-real 500
+capture sort_01_running
+sleep-job 60000
+sleep-real 1000
+sleep-job 60000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+ai engine exec storage
+log step 3 sort again, nothing to move
+ai engine exec sort
+sleep-job 60000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+log step 4 restock
+ai engine exec keep 64 torches and 32 steak
+ai engine exec restock
+sleep-job 40000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+ai engine exec keep
+log step 5 put the rest away
+cmd /give @s dirt 20
+cmd /give @s gold_ingot 11
+sleep-real 500
+ai engine exec restock away
+sleep-job 40000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+log step 6 more put in
+cmd /item replace block 6 150 8 container.20 with emerald 17
+cmd /item replace block 9 150 8 container.21 with lapis_lazuli 23
+cmd /item replace block 12 150 8 container.22 with coal 31
+ai engine blocks 6 150 8 20 150 8
+ai engine exec sort
+sleep-job 15000
+sleep-real 200
+ai engine exec stop
+sleep-real 500
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+log step 7 jobs restock first
+ai engine exec restock auto on
+cmd /clear @s torch
+sleep-real 500
+ai engine exec mine stone 3 nearest
+sleep-job 40000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 20 150 8
+log step end
+quit

@@ -1259,7 +1259,7 @@ public final class JelloAiEngine implements JelloAi {
     /** Jobs that can be shown for the player to do: walks as a line, a farm as marks. */
     static boolean guides(JobSpec spec) {
         return spec instanceof JobSpec.Farm || spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
-                && !(spec instanceof JobSpec.Fly);
+                && !(spec instanceof JobSpec.Fly) && !(spec instanceof JobSpec.Sort) && !(spec instanceof JobSpec.Restock);
     }
 
     private static String offHere() {
@@ -1332,6 +1332,13 @@ public final class JelloAiEngine implements JelloAi {
                     return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
                 }
             }
+            case JobSpec.Sort s -> {
+                return this.legit() ? notInLegit() : com.mentalfrostbyte.jello.ai.storage.Storage.room() == null
+                        ? com.mentalfrostbyte.jello.ai.storage.Storage.noRoom() : null;
+            }
+            case JobSpec.Restock r -> {
+                return this.legit() ? notInLegit() : r.keep().isEmpty() && this.keepList().isEmpty() ? RestockJob.noList() : null;
+            }
             case JobSpec.Goal g -> {
                 if (this.legit()) {
                     return JelloText.t("ai.goal.notLegit", "Goals run in Jello, not in Jello Legit");
@@ -1360,7 +1367,40 @@ public final class JelloAiEngine implements JelloAi {
         return null;
     }
 
+    private static String notInLegit() {
+        return JelloText.t("ai.storage.notLegit", "Sorting and restocking run in Jello, not in Jello Legit");
+    }
+
+    /** The job that waits while the bag is restocked for it, or null. */
+    private @Nullable Waiting waiting;
+
+    private record Waiting(long id, JobSpec spec, Origin origin, boolean fromQueue) {
+    }
+
+    private java.util.Map<String, Integer> keepList() {
+        var store = com.mentalfrostbyte.jello.ai.storage.StorageStore.current();
+        return store == null ? java.util.Map.of() : store.keep();
+    }
+
+    /** The player switched it on, the job is work and not just a walk, and a known chest has something that is missing. */
+    private boolean restockFirst(JobSpec spec, boolean guide) {
+        var store = com.mentalfrostbyte.jello.ai.storage.StorageStore.current();
+        LocalPlayer player = Minecraft.getInstance().player;
+        boolean work = spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area || spec instanceof JobSpec.Farm || spec instanceof JobSpec.Fill
+                || spec instanceof JobSpec.Build || spec instanceof JobSpec.Goal || spec instanceof JobSpec.Explore;
+        return work && !guide && !this.legit() && player != null && store != null && store.restockFirst() && RestockJob.worthIt(player, store.keep());
+    }
+
     private void begin(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
+        if (this.restockFirst(spec, guide)) {
+            this.run(this.nextId++, new JobSpec.Restock(List.of(), false), origin, false, fromQueue);
+            this.waiting = new Waiting(id, spec, origin, fromQueue);
+            return;
+        }
+        this.run(id, spec, origin, guide, fromQueue);
+    }
+
+    private void run(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
         if (this.job != null) {
             this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.replaced", "Another job started"), false);
         }
@@ -1412,6 +1452,8 @@ public final class JelloAiEngine implements JelloAi {
                     m.branchLength(), m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules(), m.label()) : m);
             case JobSpec.Area a -> new DigJob(this, a);
             case JobSpec.Stash s -> new StashJob(this, s);
+            case JobSpec.Sort s -> new SortJob(this, s);
+            case JobSpec.Restock r -> new RestockJob(this, r);
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
             case JobSpec.Build b -> new BuildJob(this, b, false);
@@ -1562,6 +1604,16 @@ public final class JelloAiEngine implements JelloAi {
         this.route = RouteView.NONE;
         this.listeners.forEach(l -> l.jobFinished(record));
         this.refresh(true);
+        Waiting waits = this.waiting;
+        this.waiting = null;
+        if (next && waits != null) {
+            StartResult check = this.admit(waits.spec());
+            if (check.outcome() == StartResult.Outcome.STARTED) {
+                this.run(waits.id(), waits.spec(), waits.origin(), false, waits.fromQueue());
+                return;
+            }
+            this.message(check.reason());
+        }
         if (next) {
             this.after(job.spec, outcome);
         }
@@ -2431,6 +2483,11 @@ public final class JelloAiEngine implements JelloAi {
         public JobSpec.@Nullable Place chest(boolean take, List<String> items) {
             return KnownChests.pick(take, items);
         }
+
+        @Override
+        public String storage() {
+            return com.mentalfrostbyte.jello.ai.storage.Storage.label();
+        }
     }
 
     /** The home place: one with the home icon, else one called "home". */
@@ -2630,6 +2687,11 @@ public final class JelloAiEngine implements JelloAi {
      */
     public static String noAirReason() {
         return JelloText.t("ai.trip.noAir", "No way there with air to breathe");
+    }
+
+    /** A line in chat, where the replies to {@code .ai} go. */
+    void say(String text) {
+        this.chat.accept(text);
     }
 
     /** A short note for the status line ("Recalculating"). */

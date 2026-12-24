@@ -171,6 +171,37 @@ public sealed interface JobSpec {
     }
 
     /**
+     * Sort the storage room of this dimension (CR-B5-AI-STORAGE): what is in its containers goes where it belongs. See
+     * {@link com.mentalfrostbyte.jello.ai.storage.Storage}. Not in Jello Legit.
+     *
+     * @param label the room's name
+     */
+    record Sort(String label) implements JobSpec {
+    }
+
+    /**
+     * Fetch what is missing of the things the player keeps on them, from chests that were opened before. Not in Jello
+     * Legit.
+     *
+     * @param keep    goes on the player's list first, 0 taking an item off it; empty: the list as it is
+     * @param putAway puts the rest of the bag in the storage room before that
+     */
+    record Restock(List<Keep> keep, boolean putAway) implements JobSpec {
+        /** {@code count} of an item id on the player. */
+        public record Keep(String item, int count) {
+        }
+
+        public Restock {
+            keep = List.copyOf(keep);
+        }
+
+        @Override
+        public String label() {
+            return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.name.restock", "Restock");
+        }
+    }
+
+    /**
      * Fly there with the elytra (Go to's "Fly there"; lane b5-elytra's autopilot flies, see {@link ElytraFlight}).
      * {@link ElytraFlight.TakeOff#HIGH_SPOT_FIRST} walks to {@link ElytraFlight#takeOffSpot} first when there is one.
      * The flight lands near {@code pos}: {@code yKnown} and the y are only a hint. WALK rules; no guide line.

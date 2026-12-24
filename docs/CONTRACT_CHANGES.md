@@ -1358,3 +1358,14 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **How:** a model answers in a small JSON building language (`DesignParser`, strict; at most 48 x 48 x 48 and 20,000 blocks), with one repair round. Without a model Jello draws a cabin, house, tower, wall, bridge, pen or platform (`BuiltInDesigns`). The result is a normal file in `schematics/designs/`, selected as the placement. Nothing is built until the player says so.
 - **Chat:** `.ai design <text>`, `design change <text>`, `design build`, `design discard`. Tell Jello has a strict `design` tool, both parameters required. The game block names the design that is up.
 - **`SchematicManager`, additive:** `placement(String)`, `remove(Placement)`. `schematic/format/SpongeWriter` is shared with map art.
+
+## CR-B5-AI-STORAGE: a storage room that sorts itself, and things kept on you (2026-12-24; the user: "Add storage manager.")
+- **Contract, `ai/api/JobSpec.java`, additive:** `record Sort(String label)` and `record Restock(List<Keep> keep, boolean putAway)` with `record Keep(String item, int count)`. An empty list means the world's own keep list.
+- **For the screen, `ai/storage/Storage`** (boards R7 to R9): `view()` (`StorageView`), `preview()` (`StoragePreview`), the setters (they return what is wrong, or null), `sort()` and `restock(putAway)`. Client thread only.
+- **The room:** one box per world and dimension, saved in `jello/ai/storage/<world>.json` with its rules, the containers left out, and the keep list. Chests (double ones as one), barrels and shulker boxes; never trapped chests, hoppers, furnaces or ender chests.
+- **Where things go:** a rule of the player's, then a sign or item frame on the container, then what it mostly holds, then groups (`StorageGroups`).
+- **Safety:** nothing is dropped. The player's own things stay in the bag. Counts are checked before and after. A sort that is stopped says what is still in the bag, and the next sort puts that away. A container that is gone or won't open is left out and named.
+- **Restock first:** opt-in, off by default. Mine, Area, Farm, Fill, Build, Goal and Explore fetch what is missing from known chests before they start (`JelloAiEngine.begin` is split into `begin` and `run` for it).
+- **Jello Legit:** sorting and restocking are refused.
+- **Chat:** `.ai sort [plan]`, `.ai storage [set|name|skip|use|rule|forget]`, `.ai keep`, `.ai restock [away|auto on|off]`. Tell Jello and the goal agent have `sort_storage` and `restock`; Tell Jello's `restock` is not `strict`.
+- **Chests with a sign or item frame on the front:** `ChestTrip` looks past it to open them, for every job.
