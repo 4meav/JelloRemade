@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.jobs.AreaLook;
+import com.mentalfrostbyte.jello.ai.jobs.FillLook;
 import com.mentalfrostbyte.jello.ai.render.AiAreaPick;
 import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
@@ -13,6 +14,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.Chip;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6WorldShot;
@@ -36,8 +38,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Area (boards 10 and P4): two corners, typed, picked in the world ({@link AiAreaPick}) or on the Atlas, how to dig the
- * box, and a picture of it: the world from where the player stands, or a turnable drawing when the box isn't in view.
+ * Area (boards 10, P4 and Q1 to Q4): what to do with a box ({@link AiAreaMode}: clear it, or build in it), its two corners, typed, picked in the world ({@link AiAreaPick}) or on the Atlas, how to do
+ * it, and a picture of it: the world from where the player stands, or a turnable drawing when the box isn't in view.
  */
 public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     private static final float X = 160.0F;
@@ -52,6 +54,8 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     private @Nullable BlockPos corner1;
     private @Nullable BlockPos corner2;
     private final Ui6TextModel[][] fields = new Ui6TextModel[2][3];
+    private AiAreaMode mode = AiAreaMode.CLEAR;
+    private final AiAreaBuild build = new AiAreaBuild();
     private JobSpec.AreaOrder order = JobSpec.AreaOrder.LAYERS;
     private JobSpec.Keep keep = JobSpec.Keep.ORES;
     private boolean staircase;
@@ -78,11 +82,20 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
 
     /** Everything set from {@code spec} (Tell Jello's Edit): corners, order, what to keep, staircase, seal. */
     public AiAreaScreen fill(JobSpec.Area spec) {
+        this.mode = AiAreaMode.CLEAR;
         this.corners(spec.corner1(), spec.corner2());
         this.order = spec.order();
         this.keep = spec.keep();
         this.staircase = spec.staircase();
         this.seal = spec.seal();
+        return this;
+    }
+
+    /** Everything set from a box to build in. */
+    public AiAreaScreen fill(JobSpec.Fill spec) {
+        this.mode = AiAreaMode.of(spec.shape());
+        this.corners(spec.corner1(), spec.corner2());
+        this.build.fill(spec);
         return this;
     }
 
@@ -123,12 +136,12 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     }
 
     /** The job as set up, or null until both corners are there. */
-    private JobSpec.@Nullable Area spec() {
-        return this.corner1 == null || this.corner2 == null ? null : this.area(this.corner1, this.corner2);
+    private @Nullable JobSpec spec() {
+        return this.corner1 == null || this.corner2 == null ? null : this.job(this.corner1, this.corner2);
     }
 
     private void start(boolean queueIt) {
-        JobSpec.Area spec = this.spec();
+        JobSpec spec = this.spec();
         if (spec != null && AiActions.run(spec, queueIt)) {
             if (queueIt) {
                 this.onClose();
@@ -141,13 +154,43 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     // ---- the corner picks in the world (boards P1 to P3)
 
     @Override
-    public JobSpec.Area area(BlockPos corner1, BlockPos corner2) {
-        JobSpec.Area draft = new JobSpec.Area(corner1, corner2, this.order, this.keep, this.staircase, this.seal,
-                JelloAi.get().settings().mineRules(), "");
-        // the size alone: job titles say "Clear {label}"
-        String label = AiWords.t("ai.area.label", "{0} × {1} × {2}", draft.sizeX(), draft.sizeY(), draft.sizeZ());
-        return new JobSpec.Area(corner1, corner2, this.order, this.keep, this.staircase, this.seal,
-                JelloAi.get().settings().mineRules(), label);
+    public JobSpec job(BlockPos corner1, BlockPos corner2) {
+        return this.mode != AiAreaMode.CLEAR ? this.build.job(this.mode, corner1, corner2)
+                : new JobSpec.Area(corner1, corner2, this.order, this.keep, this.staircase, this.seal,
+                JelloAi.get().settings().mineRules(), size(corner1, corner2));
+    }
+
+    /** "7 × 4 × 5": the size alone, job titles say "Clear {label}". */
+    static String size(BlockPos a, BlockPos b) {
+        return AiWords.t("ai.area.label", "{0} × {1} × {2}", Math.abs(a.getX() - b.getX()) + 1, Math.abs(a.getY() - b.getY()) + 1,
+                Math.abs(a.getZ() - b.getZ()) + 1);
+    }
+
+    static long volume(BlockPos a, BlockPos b) {
+        return (Math.abs(a.getX() - b.getX()) + 1L) * (Math.abs(a.getY() - b.getY()) + 1L) * (Math.abs(a.getZ() - b.getZ()) + 1L);
+    }
+
+    /** "140 blocks to place", "94 blocks to swap". */
+    public static String count(JobSpec.Fill job) {
+        return AiAreaBuild.size(job, AiAreaPick.count(job));
+    }
+
+    @Override
+    public void turn(int by) {
+        this.mode = this.mode.turn(by);
+    }
+
+    @Override
+    public void hold(ItemStack stack) {
+        String block = AiBlockPicker.block(stack.getItem());
+        if (block != null) {
+            this.build.hold(block);
+        }
+    }
+
+    @Override
+    public AiAreaMode mode() {
+        return this.mode;
     }
 
     @Override
@@ -169,16 +212,30 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         float y = this.oy + Y;
         AiKit.engineFrame(ui, AiWords.t("ai.area.title", "Area"), x, y, W, H);
         this.readFields();
-        JobSpec.Area spec = this.spec();
-        AreaLook look = spec == null ? null : AiAreaPick.count(spec);
-        this.box(ui, ai, spec, look, x, y);
+        this.mode = AiAreaBuild.tiles(ui, this.mode, x + 30.0F, y + 26.0F);
+        JobSpec spec = this.spec();
+        JobSpec.Fill fill = spec instanceof JobSpec.Fill f ? f : null;
+        AreaLook look = spec instanceof JobSpec.Area a ? AiAreaPick.count(a) : null;
+        FillLook filled = fill == null ? null : AiAreaPick.count(fill);
+        String size = look != null ? AiWords.blocksToClear(look.blocks()) : filled != null ? AiAreaBuild.size(fill, filled) : null;
+        this.box(ui, size, x, y);
+        if (this.mode == AiAreaMode.CLEAR) {
+            this.clearing(ui, ai, x, y);
+        } else {
+            this.build.options(ui, this.mode, fill, x + 30.0F, y + 346.0F, x + 590.0F);
+        }
+
         AiKit.divV(ui, x + 620.0F, y + 24.0F, H - 48.0F);
         this.picture(ui, spec, x + 650.0F, y + 26.0F, 920.0F, 560.0F);
-        this.facts(ui, look, x + 650.0F, y + 606.0F);
+        if (this.mode == AiAreaMode.CLEAR) {
+            this.facts(ui, look, x + 650.0F, y + 606.0F);
+        } else {
+            this.build.facts(ui, fill, filled, x + 650.0F, y + 606.0F);
+        }
 
         float by = y + H - 72.0F;
         float right = x + W - 30.0F;
-        boolean ready = look != null && look.blocks() > 0;
+        boolean ready = look != null && look.blocks() > 0 || AiAreaBuild.ready(fill, filled);
         String main = this.queue ? AiWords.t("ai.goto.add_queue", "Add to queue") : AiWords.t("ai.area.start", "Start");
         AiIcon mainIcon = this.queue ? AiIcon.PLUS : AiIcon.PLAY;
         String second = this.queue ? AiWords.t("ai.area.start", "Start") : AiWords.t("ai.goto.add_queue", "Add to queue");
@@ -199,15 +256,17 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
                 && this.corner1 != null && this.corner2 != null) {
             AiAreaPick.show(this, this.corner1, this.corner2);
         }
+
+        this.build.popup(ui);
     }
 
-    private void box(Ui6Context ui, JelloAi ai, JobSpec.@Nullable Area spec, @Nullable AreaLook look, float x, float y) {
-        AiKit.sect(ui, AiWords.t("ai.area.box", "Box"), x + 30.0F, y + 28.0F);
+    /** The corners, how to pick them, and the box's size with {@code count} behind it. */
+    private void box(Ui6Context ui, @Nullable String count, float x, float y) {
         Ui6Canvas c = ui.canvas();
         String[] labels = {AiWords.t("ai.area.corner1", "Corner 1"), AiWords.t("ai.area.corner2", "Corner 2")};
         String select = AiWords.t("ai.pick.select", "Select");
         for (int i = 0; i < 2; i++) {
-            float ry = y + 62.0F + i * 52.0F;
+            float ry = y + 126.0F + i * 48.0F;
             c.circle(x + 37.0F, ry + 18.0F, 7.0F, i == 0 ? C1_COLOR : C2_COLOR);
             AiKit.textFit(ui, AiLook.ui(), labels[i], x + 54.0F, ry + 8.0F, 16.0F, AiLook.ink(), 84.0F);
             for (int a = 0; a < 3; a++) {
@@ -222,58 +281,62 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         }
 
         String both = AiWords.t("ai.area.pick_both", "Pick both in the world");
-        if (AiKit.button(ui, "both", x + 30.0F, y + 170.0F, Btn.PRI, both, AiIcon.EYE, true, this.minecraft.player != null)) {
+        if (AiKit.button(ui, "both", x + 30.0F, y + 224.0F, Btn.PRI, both, AiIcon.EYE, true, this.minecraft.player != null)) {
             AiAreaPick.both(this);
         }
 
-        if (AiKit.button(ui, "atlas", x + 40.0F + AiKit.buttonWidth(ui, Btn.PRI, both, AiIcon.EYE, true), y + 170.0F, Btn.SEC,
+        if (AiKit.button(ui, "atlas", x + 40.0F + AiKit.buttonWidth(ui, Btn.PRI, both, AiIcon.EYE, true), y + 224.0F, Btn.SEC,
                 AiWords.t("ai.area.pick_atlas", "Pick on the Atlas"), AiIcon.MAP, true, true)) {
-            AtlasEntry.open();
+            AtlasEntry.area(this.corner1, this.corner2, (a, b) -> {
+                this.corners(a, b);
+                this.minecraft.gui.setScreen(this);
+            });
         }
 
-        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.area.size", "Size"), x + 30.0F, y + 226.0F, 13.0F, AiLook.muted());
-        if (spec != null && look != null) {
-            float sw = AiKit.text(ui, AiLook.medium(), spec.label(), x + 30.0F, y + 243.0F, 24.0F, AiLook.ink());
-            ui.textMiddle(AiLook.light(), " · " + AiWords.blocksToClear(look.blocks()), x + 30.0F + sw + 4.0F,
-                    y + 243.0F + 24.0F * 0.6F + 1.0F, 16.0F, AiLook.muted());
+        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.area.size", "Size"), x + 30.0F, y + 272.0F, 13.0F, AiLook.muted());
+        if (count != null && this.corner1 != null && this.corner2 != null) {
+            float sw = AiKit.text(ui, AiLook.medium(), size(this.corner1, this.corner2), x + 30.0F, y + 289.0F, 24.0F, AiLook.ink());
+            ui.textMiddle(AiLook.light(), " · " + count, x + 30.0F + sw + 4.0F, y + 289.0F + 24.0F * 0.6F + 1.0F, 16.0F, AiLook.muted());
         } else {
-            AiKit.textFit(ui, AiLook.light(), AiWords.t("ai.area.no_corners", "Pick two corners first"), x + 30.0F, y + 247.0F, 18.0F,
+            AiKit.textFit(ui, AiLook.light(), AiWords.t("ai.area.no_corners", "Pick two corners first"), x + 30.0F, y + 293.0F, 18.0F,
                     AiLook.muted(), 560.0F);
         }
+    }
 
+    private void clearing(Ui6Context ui, JelloAi ai, float x, float y) {
         float ox = x + 30.0F;
         float right = x + 590.0F;
-        this.option(ui, ox, y + 312.0F, AiWords.t("ai.area.order", "Order"), this.order == JobSpec.AreaOrder.LAYERS
+        this.option(ui, ox, y + 346.0F, AiWords.t("ai.area.order", "Order"), this.order == JobSpec.AreaOrder.LAYERS
                 ? AiWords.t("ai.area.order_layers", "Top layer first, so you never stand over a hole")
                 : AiWords.t("ai.area.order_columns", "One column at a time, top to bottom"));
         String[] orders = {AiWords.t("ai.area.layers", "Layers"), AiWords.t("ai.area.columns", "Columns")};
         float ow = AiKit.segWidth(ui, orders, 14.0F);
-        int o = AiKit.seg(ui, "order", right - ow, y + 312.0F + 4.0F, orders, this.order.ordinal());
+        int o = AiKit.seg(ui, "order", right - ow, y + 346.0F + 4.0F, orders, this.order.ordinal());
         this.order = JobSpec.AreaOrder.values()[o];
 
-        this.option(ui, ox, y + 368.0F, AiWords.t("ai.area.keep", "Keep"), AiWords.t("ai.area.keep_sub", "What goes into your inventory"));
+        this.option(ui, ox, y + 404.0F, AiWords.t("ai.area.keep", "Keep"), AiWords.t("ai.area.keep_sub", "What goes into your inventory"));
         String[] keeps = {AiWords.t("ai.area.ores", "Ores"), AiWords.t("ai.area.everything", "Everything"), AiWords.t("ai.area.nothing", "Nothing")};
         float kw = AiKit.segWidth(ui, keeps, 14.0F);
-        int k = AiKit.seg(ui, "keep", right - kw, y + 368.0F + 4.0F, keeps, this.keep.ordinal());
+        int k = AiKit.seg(ui, "keep", right - kw, y + 404.0F + 4.0F, keeps, this.keep.ordinal());
         this.keep = JobSpec.Keep.values()[k];
 
-        this.option(ui, ox, y + 424.0F, AiWords.t("ai.area.stairs", "Leave a staircase"),
+        this.option(ui, ox, y + 462.0F, AiWords.t("ai.area.stairs", "Leave a staircase"),
                 AiWords.t("ai.area.stairs_sub", "A way out of a deep pit · off clears every block"));
-        this.staircase = AiKit.toggle(ui, "staircase", right - 46.0F, y + 424.0F + 8.5F, this.staircase, true);
+        this.staircase = AiKit.toggle(ui, "staircase", right - 46.0F, y + 462.0F + 8.5F, this.staircase, true);
         int cobble = this.count(Items.COBBLESTONE.getDefaultInstance()) + this.count(Items.COBBLED_DEEPSLATE.getDefaultInstance());
-        this.option(ui, ox, y + 480.0F, AiWords.t("ai.area.seal", "Seal lava and water"), cobble > 0
+        this.option(ui, ox, y + 520.0F, AiWords.t("ai.area.seal", "Seal lava and water"), cobble > 0
                 ? AiWords.t("ai.area.seal_sub", "With cobblestone · you have {0}", cobble)
                 : AiWords.t("ai.area.seal_none", "With cobblestone · you have none yet; the box gives plenty"));
-        this.seal = AiKit.toggle(ui, "seal", right - 46.0F, y + 480.0F + 8.5F, this.seal, true);
-        this.option(ui, ox, y + 536.0F, AiWords.t("ai.area.containers", "Never mine containers"),
+        this.seal = AiKit.toggle(ui, "seal", right - 46.0F, y + 520.0F + 8.5F, this.seal, true);
+        this.option(ui, ox, y + 578.0F, AiWords.t("ai.area.containers", "Never mine containers"),
                 AiWords.t("ai.area.containers_sub", "Chests, barrels, shulkers, beds, spawners and signs stay"));
         boolean locked = ai.settings().neverMineContainers();
-        AiIcon.LOCK.draw(c, right - 46.0F - 24.0F, y + 536.0F + 14.0F, 16.0F, AiLook.faint());
-        AiKit.toggleLocked(ui, "containers", right - 46.0F, y + 536.0F + 8.5F, locked);
+        AiIcon.LOCK.draw(ui.canvas(), right - 46.0F - 24.0F, y + 578.0F + 14.0F, 16.0F, AiLook.faint());
+        AiKit.toggleLocked(ui, "containers", right - 46.0F, y + 578.0F + 8.5F, locked);
     }
 
     /** The box in the world from where the player stands; drawn as a model when it isn't in view, a hint before there is one. */
-    private void picture(Ui6Context ui, JobSpec.@Nullable Area spec, float x, float y, float w, float h) {
+    private void picture(Ui6Context ui, @Nullable JobSpec spec, float x, float y, float w, float h) {
         Ui6Canvas c = ui.canvas();
         if (spec == null) {
             c.roundRect(x, y, w, h, AiLook.rTile(), AiLook.tile());
@@ -285,7 +348,7 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
 
         float[] at = this.minecraft.level == null ? null : AiAreaPick.onScreen(spec);
         if (at == null) {
-            this.preview(ui, spec, x, y, w, h);
+            this.preview(ui, x, y, w, h);
             return;
         }
 
@@ -332,7 +395,7 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         }
     }
 
-    private void option(Ui6Context ui, float x, float y, String title, String sub) {
+    static void option(Ui6Context ui, float x, float y, String title, String sub) {
         AiKit.text(ui, AiLook.ui(), title, x, y + 3.0F, 16.0F, AiLook.ink());
         AiKit.textFit(ui, AiLook.ui(), sub, x, y + 23.0F, 12.5F, AiLook.muted(), 360.0F);
     }
@@ -404,7 +467,7 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
 
     // ------------------------------------------------------------------------------------------------ the box
 
-    private void preview(Ui6Context ui, JobSpec.Area spec, float x, float y, float w, float h) {
+    private void preview(Ui6Context ui, float x, float y, float w, float h) {
         Ui6Canvas c = ui.canvas();
         c.roundRect(x, y, w, h, AiLook.rTile(), AiLook.tile());
         Ui6Input.State drag = ui.input.widget("turn", x, y, w, h, false);
@@ -416,12 +479,19 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
             ui.cursor(CursorTypes.RESIZE_EW);
         }
 
-        int sx = spec.sizeX();
-        int sy = spec.sizeY();
-        int sz = spec.sizeZ();
-        int layers = this.order == JobSpec.AreaOrder.LAYERS ? sy : sx * sz;
+        int sx = Math.abs(this.corner1.getX() - this.corner2.getX()) + 1;
+        int sy = Math.abs(this.corner1.getY() - this.corner2.getY()) + 1;
+        int sz = Math.abs(this.corner1.getZ() - this.corner2.getZ()) + 1;
+        boolean builds = this.mode != AiAreaMode.CLEAR;
+        boolean byLayer = builds || this.order == JobSpec.AreaOrder.LAYERS;
+        int layers = byLayer ? sy : sx * sz;
         int step = (int) (((System.currentTimeMillis() - this.opened) / LAYER_MS) % Math.max(1, Math.min(layers, 64)));
-        int rem = this.order == JobSpec.AreaOrder.LAYERS ? sy - step : sy;
+        int rem = this.mode == AiAreaMode.REPLACE ? sy : builds ? step + 1 : byLayer ? sy - step : sy;
+        // stone to dig, or the block it builds with
+        int stone = builds ? 0xFF000000 | net.minecraft.world.level.block.Block.byItem(AiKit.stack(this.build.block()).getItem())
+                .defaultMapColor().col : 0xFFA3A3A3;
+        int dark = builds ? Ui6Color.darken(stone, 0.32F) : 0xFF6E6E6E;
+        int mid = builds ? Ui6Color.darken(stone, 0.15F) : 0xFF8B8B8B;
 
         float cos = (float) Math.cos(this.yaw);
         float sin = (float) Math.sin(this.yaw);
@@ -460,15 +530,15 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         boolean zPlus = cos > 0.0F;
         if (rem > 0) {
             if (xPlus) {
-                this.quad(c, p, sx, rem, 0, sx, rem, sz, sx, 0, sz, sx, 0, 0, 0xFF6E6E6E);
+                this.quad(c, p, sx, rem, 0, sx, rem, sz, sx, 0, sz, sx, 0, 0, dark);
             } else {
-                this.quad(c, p, 0, rem, 0, 0, rem, sz, 0, 0, sz, 0, 0, 0, 0xFF6E6E6E);
+                this.quad(c, p, 0, rem, 0, 0, rem, sz, 0, 0, sz, 0, 0, 0, dark);
             }
 
             if (zPlus) {
-                this.quad(c, p, 0, rem, sz, sx, rem, sz, sx, 0, sz, 0, 0, sz, 0xFF8B8B8B);
+                this.quad(c, p, 0, rem, sz, sx, rem, sz, sx, 0, sz, 0, 0, sz, mid);
             } else {
-                this.quad(c, p, 0, rem, 0, sx, rem, 0, sx, 0, 0, 0, 0, 0, 0xFF8B8B8B);
+                this.quad(c, p, 0, rem, 0, sx, rem, 0, sx, 0, 0, 0, 0, 0, mid);
             }
 
             int lines = Math.min(rem, 40);
@@ -480,12 +550,19 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
                 c.polyline(new float[]{p.x(zx, yy, 0), p.y(zx, yy, 0), p.x(zx, yy, sz), p.y(zx, yy, sz)}, 1.0F, 0.0F, 0.0F, 0x26000000);
             }
 
-            this.quad(c, p, 0, rem, 0, sx, rem, 0, sx, rem, sz, 0, rem, sz, 0xFFA3A3A3);
-            this.ores(c, p, spec, rem);
+            this.quad(c, p, 0, rem, 0, sx, rem, 0, sx, rem, sz, 0, rem, sz, stone);
+            if (this.mode.hollow() && sx > 2 && sz > 2 && (this.mode == AiAreaMode.WALLS || rem > 1 && rem < sy)) {
+                this.quad(c, p, 1, rem, 1, sx - 1, rem, 1, sx - 1, rem, sz - 1, 1, rem, sz - 1, Ui6Color.darken(stone, 0.55F)); // open inside
+            }
+
+            if (!builds) {
+                this.ores(c, p, sx, sy, sz, rem);
+            }
+
             // the layer Jello mines next
             float[] top = {p.x(0, rem, 0), p.y(0, rem, 0), p.x(sx, rem, 0), p.y(sx, rem, 0), p.x(sx, rem, sz), p.y(sx, rem, sz),
                     p.x(0, rem, sz), p.y(0, rem, sz), p.x(0, rem, 0), p.y(0, rem, 0)};
-            if (this.order == JobSpec.AreaOrder.LAYERS) {
+            if (byLayer) {
                 c.polyline(top, 2.5F, 0.0F, 0.0F, 0xFFFFFFFF);
             } else {
                 int col = step;
@@ -507,7 +584,7 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
                     2.5F, 7.0F, 5.0F, accent);
         }
 
-        if (this.staircase && rem < sy) {
+        if (!builds && this.staircase && rem < sy) {
             for (int s = 0; s < Math.min(4, sy - rem); s++) {
                 float px = p.x(0.2F, rem + s + 1, sz - 1 - s);
                 float py = p.y(0.2F, rem + s + 1, sz - 1 - s);
@@ -517,8 +594,8 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         }
 
         // the corners, where the player put them: corner 1 is the box's top at its own x/z
-        float[] a = this.cornerAt(p, spec, this.corner1);
-        float[] b = this.cornerAt(p, spec, this.corner2);
+        float[] a = this.cornerAt(p, this.corner1);
+        float[] b = this.cornerAt(p, this.corner2);
         c.circle(a[0], a[1], 10.5F, 0xFFFFFFFF);
         c.circle(a[0], a[1], 8.0F, C1_COLOR);
         c.circle(b[0], b[1], 10.5F, 0xFFFFFFFF);
@@ -527,27 +604,29 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         ui.textMiddle(AiLook.medium(), AiWords.t("ai.area.corner2", "Corner 2"), b[0], b[1] + 25.0F, 14.0F, AiLook.ink(), Ui6Canvas.Align.CENTER);
         c.pop();
 
-        String chip = this.order == JobSpec.AreaOrder.LAYERS
+        String chip = this.mode == AiAreaMode.REPLACE ? this.mode.title() : byLayer
                 ? AiWords.t("ai.area.layer_n", "Layer {0} of {1}", step + 1, sy)
                 : AiWords.t("ai.area.column_n", "Column {0} of {1}", step + 1, sx * sz);
         float cw = AiKit.chip(ui, chip, Chip.AC, false, x + 22.0F, y + 18.0F);
         AiKit.chip(ui, AiWords.t("ai.area.preview", "Preview"), Chip.NEU, false, x + 22.0F + cw + 8.0F, y + 18.0F);
-        AiKit.text(ui, AiLook.ui(), AiWords.t("ai.area.drag", "Drag to turn · the white outline is the layer Jello mines next"),
+        AiKit.text(ui, AiLook.ui(), this.mode == AiAreaMode.REPLACE ? AiWords.t("ai.area.drag_only", "Drag to turn") : builds
+                        ? AiWords.t("ai.area.drag_build", "Drag to turn · the white outline is the layer Jello builds next")
+                        : AiWords.t("ai.area.drag", "Drag to turn · the white outline is the layer Jello mines next"),
                 x + 22.0F, y + h - 42.0F, 13.0F, AiLook.muted());
     }
 
-    private float[] cornerAt(Proj p, JobSpec.Area spec, BlockPos corner) {
+    private float[] cornerAt(Proj p, BlockPos corner) {
         BlockPos min = new BlockPos(Math.min(this.corner1.getX(), this.corner2.getX()), Math.min(this.corner1.getY(), this.corner2.getY()),
                 Math.min(this.corner1.getZ(), this.corner2.getZ()));
-        float cx = corner.getX() == min.getX() ? 0 : spec.sizeX();
-        float cy = corner.getY() == min.getY() ? 0 : spec.sizeY();
-        float cz = corner.getZ() == min.getZ() ? 0 : spec.sizeZ();
+        float cx = corner.getX() == min.getX() ? 0 : p.sx();
+        float cy = corner.getY() == min.getY() ? 0 : p.sy();
+        float cz = corner.getZ() == min.getZ() ? 0 : p.sz();
         return new float[]{p.x(cx, cy, cz), p.y(cx, cy, cz)};
     }
 
     /** Marks for the ores the world shows on the layer about to be dug (loaded chunks only). */
-    private void ores(Ui6Canvas c, Proj p, JobSpec.Area spec, int rem) {
-        if (this.minecraft.level == null || spec.volume() > 400_000L) {
+    private void ores(Ui6Canvas c, Proj p, int sx, int sy, int sz, int rem) {
+        if (this.minecraft.level == null || (long) sx * sy * sz > 400_000L) {
             return;
         }
 
@@ -556,9 +635,9 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         if (!min.equals(this.oresFor) || this.ores == null) {
             this.oresFor = min;
             this.ores = new ArrayList<>();
-            for (int dy = 0; dy < spec.sizeY() && this.ores.size() < 200; dy++) {
-                for (int dx = 0; dx < spec.sizeX(); dx++) {
-                    for (int dz = 0; dz < spec.sizeZ(); dz++) {
+            for (int dy = 0; dy < sy && this.ores.size() < 200; dy++) {
+                for (int dx = 0; dx < sx; dx++) {
+                    for (int dz = 0; dz < sz; dz++) {
                         BlockPos at = min.offset(dx, dy, dz);
                         if (!this.minecraft.level.isLoaded(at)) {
                             continue;
@@ -617,8 +696,9 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
         float cy = p.y(x2, y2, z2);
         float dx = p.x(x3, y3, z3);
         float dy = p.y(x3, y3, z3);
-        c.triangle(ax, ay, bx, by, cx, cy, 0.0F, color);
-        c.triangle(ax, ay, cx, cy, dx, dy, 0.0F, color);
+        float over = color >>> 24 == 255 ? 0.6F : 0.0F; // a little over, or the seam between the halves shows
+        c.triangle(ax, ay, bx, by, cx, cy, over, color);
+        c.triangle(ax, ay, cx, cy, dx, dy, over, color);
     }
 
     /** Box space (0..size, y up) to the tile: a turn about the box's centre, then a tilted top-down view. */

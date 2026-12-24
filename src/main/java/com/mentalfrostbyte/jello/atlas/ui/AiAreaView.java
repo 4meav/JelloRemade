@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 
 import static com.mentalfrostbyte.jello.atlas.ui.AiAtlas.t;
 
@@ -38,6 +39,10 @@ final class AiAreaView extends View {
     private int bottomY;
     private JobSpec.Keep keep = JobSpec.Keep.ORES;
     private boolean seal = true;
+    /** Opened from the Area screen: it hears the corners, and starts the job itself. */
+    private @Nullable BiConsumer<@Nullable BlockPos, @Nullable BlockPos> back;
+    private @Nullable BlockPos before1;
+    private @Nullable BlockPos before2;
     private JobSpec.@Nullable Area estimated;
     private Estimate estimate = Estimate.UNKNOWN;
 
@@ -52,6 +57,21 @@ final class AiAreaView extends View {
         this.bottomY = Math.max(min, at.getY() - 32);
         this.top.set(String.valueOf(this.topY));
         this.bottom.set(String.valueOf(this.bottomY));
+    }
+
+    AiAreaView(AtlasScreen screen, BlockPos at, @Nullable BlockPos corner1, @Nullable BlockPos corner2,
+               BiConsumer<@Nullable BlockPos, @Nullable BlockPos> back) {
+        this(screen, at);
+        this.back = back;
+        this.before1 = corner1;
+        this.before2 = corner2;
+        if (corner1 != null && corner2 != null) {
+            this.box(corner1.getX(), corner1.getZ(), corner2.getX(), corner2.getZ());
+            this.topY = Math.max(corner1.getY(), corner2.getY());
+            this.bottomY = Math.min(corner1.getY(), corner2.getY());
+            this.top.set(String.valueOf(this.topY));
+            this.bottom.set(String.valueOf(this.bottomY));
+        }
     }
 
     void box(int x1, int z1, int x2, int z2) {
@@ -135,7 +155,7 @@ final class AiAreaView extends View {
         this.depth(p, x, y + 127, w, t("ai.atlas.from_y", "From Y"), t("ai.atlas.from_y_sub", "Top of the box"), this.top);
         this.depth(p, x, y + 161, w, t("ai.atlas.down_to", "Down to Y"), t("ai.atlas.down_to_sub", "Bottom of the box"), this.bottom);
 
-        Estimate e = this.estimate(spec);
+        Estimate e = this.back != null ? Estimate.UNKNOWN : this.estimate(spec);
         p.mid(t("ai.atlas.size", "Size"), x + 19, y + 198, 10.5F, Style.ink3(), Paint.Weight.LIGHT);
         String size = spec.sizeX() + " × " + spec.sizeY() + " × " + spec.sizeZ();
         float sw = p.textWidth(size, 17, Paint.Weight.LIGHT);
@@ -145,6 +165,12 @@ final class AiAreaView extends View {
                 Paint.Weight.LIGHT);
 
         float next = y + 237;
+        if (this.back != null) {
+            this.screen.widgets.tinted(p, "ai-area-use", x + 19, next + 8, w - 38, 28, "cube", t("ai.atlas.use_box", "Use this box"), Style.accent(),
+                    Style.onAccent(), () -> this.back.accept(spec.corner1(), spec.corner2()));
+            return;
+        }
+
         if (blocks >= BIG_BLOCKS || e.etaTicks() >= BIG_TICKS) {
             next += this.warning(p, x + 19, next, w - 38, e) + 18;
         }
@@ -317,6 +343,11 @@ final class AiAreaView extends View {
     @Override
     boolean key(int key) {
         if (key == InputConstants.KEY_ESCAPE) {
+            if (this.back != null) {
+                this.back.accept(this.before1, this.before2);
+                return true;
+            }
+
             AiAtlas.leave(this.screen);
             return true;
         }

@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventMouse;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -163,6 +164,14 @@ public final class AiHud {
             }
 
             if (AiAreaPick.key(event.getKey()) || AiToasts.key(event.getKey()) || AiHudBars.Preview.key(event.getKey())) {
+                event.setCancelled(true);
+            }
+        }
+
+        /** The wheel goes through what to do with a picked box instead of the hotbar. */
+        @EventTarget
+        public void onScroll(EventMouse event) {
+            if (Minecraft.getInstance().gui.screen() == null && AiAreaPick.scroll(event.getScroll())) {
                 event.setCancelled(true);
             }
         }

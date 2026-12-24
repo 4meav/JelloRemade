@@ -402,6 +402,13 @@ public final class AiSettingsScreen extends AiScreen {
             s.setMaxDrop(drop + 2);
         }
 
+        v = toggleRow(ui, "bucket", x, ry += 58.0F, w, AiWords.t("ai.set.bucket", "Land with a water bucket"), JelloAi.get().legit()
+                ? AiWords.t("ai.set.bucket_legit", "Not used in Jello Legit")
+                : AiWords.t("ai.set.bucket_sub", "Drops up to 64 blocks, and picks the water up again"), s.landWithBucket());
+        if (v != s.landWithBucket()) {
+            s.setLandWithBucket(v);
+        }
+
         v = toggleRow(ui, "doors", x, ry += 58.0F, w, AiWords.t("ai.set.doors", "Doors, gates and trapdoors"),
                 AiWords.t("ai.set.doors_sub", "Opens them, and closes them behind you"), s.doors());
         if (v != s.doors()) {
@@ -988,9 +995,13 @@ public final class AiSettingsScreen extends AiScreen {
             e.setCruiseHeight(cruise);
         }
 
-        String[] nether = {AiWords.t("elytra.settings.refuse", "Refuse"), AiWords.t("elytra.settings.roof", "Above roof only")};
-        row(ui, x, y + 158.0F, w, AiWords.t("elytra.settings.nether", "Nether"),
-                AiWords.t("elytra.settings.nether_sub", "Above the roof: cruises the set height over it, lands on it"));
+        String[] nether = {AiWords.t("elytra.settings.refuse", "Refuse"), AiWords.t("elytra.settings.roof", "Above roof only"),
+                AiWords.t("elytra.settings.inside", "Inside too")};
+        row(ui, x, y + 158.0F, w, AiWords.t("elytra.settings.nether", "Nether"), switch (e.nether()) {
+            case REFUSE -> AiWords.t("elytra.settings.nether_refuse", "No flights in the Nether");
+            case ABOVE_ROOF_ONLY -> AiWords.t("elytra.settings.nether_above", "Cruises above the roof, lands on it");
+            case INSIDE_TOO -> AiWords.t("elytra.settings.nether_inside", "Under the roof too, past rock and lava");
+        });
         float sw = AiKit.segWidth(ui, nether, 14.0F);
         int was = e.nether().ordinal();
         int picked = AiKit.seg(ui, "el_nether", x + w - sw, y + 162.0F, nether, was, 14.0F, on);

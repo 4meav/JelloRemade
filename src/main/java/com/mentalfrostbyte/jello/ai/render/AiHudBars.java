@@ -196,7 +196,7 @@ public final class AiHudBars {
 
         static boolean showing() {
             RouteView preview = JelloAi.get().previewRoute();
-            if (JelloAi.get().previewSpec() instanceof JobSpec.Area) {
+            if (AiAreaPick.isBox(JelloAi.get().previewSpec())) {
                 return false; // AiAreaPick shows it, with its own bar
             }
 

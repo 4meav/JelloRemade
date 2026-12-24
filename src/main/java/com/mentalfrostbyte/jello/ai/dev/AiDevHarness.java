@@ -108,8 +108,13 @@ public final class AiDevHarness {
         }
     }
 
-    /** {@code ai pick 1|2|both|show|fill [x y z x y z]}: the Area screen open now, its corners set, then its Select, Pick both or Show. */
+    /** {@code ai pick wheel <by>}, {@code ai pick 1|2|both|show|fill [x y z x y z]}: the Area screen open now, its corners set, then its Select, Pick both or Show. */
     private static void pick(Minecraft mc, String[] a) {
+        if (a[1].equals("wheel")) { // the mouse wheel over the game, through the event the mouse handler sends
+            team.sdhq.eventBus.EventBus.call(new com.mentalfrostbyte.jello.event.impl.game.action.EventMouse(Double.parseDouble(a[2])));
+            return;
+        }
+
         if (!(mc.gui.screen() instanceof AiAreaScreen screen)) {
             throw new IllegalStateException("no Area screen");
         }

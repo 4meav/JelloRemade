@@ -79,6 +79,7 @@ public final class AiScreens {
             }
             case JobSpec.Mine m -> new AiMineScreen(parent, queue).fill(m);
             case JobSpec.Area a -> new AiAreaScreen(parent, queue).fill(a);
+            case JobSpec.Fill f -> new AiAreaScreen(parent, queue).fill(f);
             case JobSpec.Farm f -> new AiFarmScreen(parent, queue).fill(f);
             default -> null;
         };

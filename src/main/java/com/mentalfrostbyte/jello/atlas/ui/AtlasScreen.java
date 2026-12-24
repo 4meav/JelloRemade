@@ -134,6 +134,13 @@ public final class AtlasScreen extends Screen {
         AiAtlas.open(this, new AiFarmView(this, farm, back));
     }
 
+    /** Jello AI's Area panel on a box for the Area screen; {@code back} hears the corners, the ones given after Esc. */
+    public void showArea(@Nullable BlockPos corner1, @Nullable BlockPos corner2,
+                         java.util.function.BiConsumer<@Nullable BlockPos, @Nullable BlockPos> back) {
+        BlockPos here = this.minecraft.player == null ? BlockPos.ZERO : this.minecraft.player.blockPosition();
+        AiAtlas.open(this, new AiAreaView(this, here, corner1, corner2, back));
+    }
+
     /** Back from 3D (or the poster) to the flat board it came from. */
     void flat() {
         this.show(this.flatBoard);

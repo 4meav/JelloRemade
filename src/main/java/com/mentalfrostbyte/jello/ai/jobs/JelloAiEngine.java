@@ -1843,9 +1843,8 @@ public final class JelloAiEngine implements JelloAi {
             if (plan == null) {
                 return Estimate.UNKNOWN;
             }
-            long toBreak = plan.toBreak(level);
-            long toPlace = plan.toPlace(level);
-            return new Estimate(toBreak, toBreak * Costs.BREAK + toPlace * BuildJob.TICKS_EACH, (int) toBreak, 0, (int) toPlace, false);
+            FillLook look = FillLook.of(plan, level, this::liveEntry);
+            return new Estimate(look.toBreak(), look.etaTicks(), (int) look.toBreak(), 0, (int) look.toPlace(), false);
         }
         if (spec instanceof JobSpec.Mine m && m.quantity() > 0) {
             return new Estimate(m.quantity(), -1, m.quantity(), 0, 0, false);
@@ -2170,7 +2169,12 @@ public final class JelloAiEngine implements JelloAi {
 
         @Override
         public JobSpec.@Nullable Area selection() {
-            return JelloAiEngine.this.previewSpec instanceof JobSpec.Area area ? area : null;
+            return switch (JelloAiEngine.this.previewSpec) {
+                case JobSpec.Area area -> area;
+                case JobSpec.Fill f -> new JobSpec.Area(f.corner1(), f.corner2(), JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, false, true,
+                        JelloAiEngine.this.settings.mineRules(), f.label());
+                case null, default -> null;
+            };
         }
 
         @Override

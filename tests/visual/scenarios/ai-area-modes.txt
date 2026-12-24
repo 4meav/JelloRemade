@@ -1,0 +1,175 @@
+# Area's five choices (boards Q1 to Q7): Fill, Walls, Replace and the block picker on the screen, the wheel in the world,
+# walls going up, the Atlas handing a box back, and the two settings rows. Read "jello last:" and "blocks Block" at the end.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-area-modes.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /time set 2500
+cmd /gamerule advance_time false
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 5000
+cmd /tp @s 19.5 141 7.5 0 17
+sleep-real 6000
+cmd /fill 3 136 1 35 138 37 minecraft:dirt
+cmd /fill 3 139 1 35 139 37 minecraft:grass_block
+cmd /fill 3 140 1 35 152 37 minecraft:air
+cmd /fill 17 143 15 20 143 17 minecraft:air
+cmd /fill 18 140 14 18 141 14 minecraft:air
+cmd /setblock 27 142 6 minecraft:grass_block
+cmd /kill @e[type=!player]
+cmd /give @s diamond_pickaxe
+cmd /gamemode survival
+cmd /clear @s
+cmd /give @s cobblestone 64
+cmd /give @s oak_planks 40
+cmd /give @s dirt 12
+cmd /give @s sand 9
+cmd /give @s diamond_axe 1
+cmd /setblock 26 140 3 chest{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64},{Slot:1b,id:"minecraft:cobblestone",count:64},{Slot:2b,id:"minecraft:cobblestone",count:64},{Slot:3b,id:"minecraft:cobblestone",count:20},{Slot:4b,id:"minecraft:oak_planks",count:57},{Slot:5b,id:"minecraft:stone_bricks",count:30},{Slot:6b,id:"minecraft:glass",count:22}]}
+cmd /tp @s 26.5 140 5.5 180 30
+enable ContainerSearch
+sleep-real 1500
+ai farmchest Storage
+gamehold use on
+sleep-real 150
+gamehold use off
+sleep-real 1200
+open none
+cmd /tp @s 27.5 140 6.5 42 5
+sleep-real 1500
+ai open area
+sleep-real 500
+ai pick fill 21 143 14 15 140 18
+sleep-real 500
+mouse 356 263
+frames 3
+ui6 click
+sleep-real 900
+frames 10
+log step q1
+capture q1_fill
+mouse 620 565
+frames 3
+ui6 click
+sleep-real 900
+capture q4_picker
+ui6 type oak pl
+sleep-real 900
+capture q4_search
+mouse 412 712
+frames 3
+ui6 click
+sleep-real 500
+mouse 470 263
+frames 3
+ui6 click
+sleep-real 900
+frames 10
+log step q2
+capture q2_walls
+mouse 583 263
+frames 3
+ui6 click
+sleep-real 900
+capture q2_shell
+mouse 243 263
+frames 3
+ui6 click
+sleep-real 900
+capture q0_clear
+mouse 470 263
+frames 3
+ui6 click
+sleep-real 300
+ai pick show 21 143 14 15 140 18
+sleep-real 900
+frames 10
+log step q5
+capture q5_world_walls
+ai pick wheel -1
+sleep-real 500
+capture q5_world_shell
+ai pick wheel -1
+sleep-real 500
+capture q5_world_replace
+ai pick wheel -1
+sleep-real 500
+capture q5_world_clear
+ai pick wheel -2
+sleep-real 500
+gamekey enter
+sleep-real 14000
+frames 5
+log step q6
+capture q6_hud
+sleep-job 90000
+ai engine status
+ai engine blocks 15 140 14 21 143 18
+log step replace
+cmd /fill 15 140 14 21 143 18 minecraft:mossy_stone_bricks hollow
+cmd /fill 17 143 15 20 143 17 minecraft:air
+cmd /setblock 16 141 14 minecraft:dirt
+cmd /setblock 17 141 14 minecraft:dirt
+cmd /tp @s 27.5 143 6.5 42 15
+sleep-real 1200
+ai open area
+sleep-real 400
+ai pick fill 21 143 14 15 140 18
+mouse 697 263
+frames 3
+ui6 click
+sleep-real 1200
+frames 10
+log step q3
+capture q3_replace
+mouse 600 678
+frames 3
+ui6 click
+sleep-real 700
+capture q3_picker
+ui6 key 41
+sleep-real 300
+mouse 477 436
+frames 3
+ui6 click
+sleep-real 3000
+capture q8_atlas
+ui6 key 41
+sleep-real 900
+frames 5
+capture q8_back
+cmd /tp @s 27.5 143 6.5 222 15
+sleep-real 900
+mouse 470 263
+frames 3
+ui6 click
+sleep-real 900
+capture q9_drawn
+ai open settings 1
+sleep-real 700
+capture q7_settings_a
+ai open settings 2
+sleep-real 700
+capture q7_settings_b
+ai open settings 5
+sleep-real 700
+capture q7_elytra
+mouse 1025 376
+frames 3
+ui6 click
+run 600
+capture q7_elytra_inside
+ui6 style 5
+ai open area
+sleep-real 400
+ai pick fill 21 143 14 15 140 18
+mouse 470 263
+frames 3
+ui6 click
+run 600
+capture q2_walls_j5
+log step end
+quit

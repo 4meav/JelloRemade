@@ -6,8 +6,12 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.LookTarget;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.jobs.AreaLook;
+import com.mentalfrostbyte.jello.ai.jobs.FillLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiAreaMode;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiAreaScreen;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
@@ -18,6 +22,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,10 +37,11 @@ import java.util.List;
 import static com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.t;
 
 /**
- * Picking Clear area's corners in the world (boards P1 to P3; the user: "you click select, look around then select the block
+ * Picking a box's corners in the world (boards P1 to P3, and Q5 for the boxes to build in; the user: "you click select, look around then select the block
  * you want for one position. Then after, you render the full selection of blocks"). The Area screen steps aside, the block
  * under the crosshair lights up and a click takes it; with both corners the whole selection stands in the world, to start
- * from there. The click never reaches the game. The same box stays while the job clears it, round what is left.
+ * from there. The click never reaches the game. The mouse wheel goes through what to do with the box, and the
+ * blocks to place show one by one. The same box stays while the job works, round what is left.
  */
 public final class AiAreaPick implements SigmaHudElement {
     static final int C1 = 0x3D99F6;
@@ -47,8 +55,17 @@ public final class AiAreaPick implements SigmaHudElement {
 
     /** Who asked for the corners: the Area screen, with the rest of the job's options. */
     public interface Host {
-        /** The job over these corners. */
-        JobSpec.Area area(BlockPos corner1, BlockPos corner2);
+        /** The job over these corners: a {@link JobSpec.Area}, or a {@link JobSpec.Fill}. */
+        JobSpec job(BlockPos corner1, BlockPos corner2);
+
+        /** What it does with the box. */
+        AiAreaMode mode();
+
+        /** The next thing to do with the box, or the one before for -1. */
+        void turn(int by);
+
+        /** The player took {@code stack} in hand: that is the block to build with, when it is one. */
+        void hold(ItemStack stack);
 
         /** New corners to show; null for one not picked yet. */
         void picked(@Nullable BlockPos corner1, @Nullable BlockPos corner2);
@@ -70,12 +87,19 @@ public final class AiAreaPick implements SigmaHudElement {
     /** The block under the crosshair this frame. */
     private static @Nullable BlockPos looked;
 
-    private static JobSpec.@Nullable Area screenArea;
+    /** What was in hand when the selection stood: something else taken in hand since is what it builds with. */
+    private static Item held = Items.AIR;
+    private static double wheel;
+
+    private static @Nullable JobSpec screenBox;
     private static long screenAt;
 
     private static JobSpec.@Nullable Area countedFor;
     private static AreaLook counted = new AreaLook(0, null, null, 0, false);
     private static long countedAt;
+    private static JobSpec.@Nullable Fill lookedFor;
+    private static FillLook lookedOver = new FillLook(0, 0, 0, null, null, null, false);
+    private static long lookedAt;
 
     // ------------------------------------------------------------------------------------------------ the picks
 
@@ -113,10 +137,37 @@ public final class AiAreaPick implements SigmaHudElement {
     private static void done() {
         stage = Stage.DONE;
         pickedAt = System.currentTimeMillis();
-        JobSpec.Area area = area();
-        if (area != null) {
-            JelloAi.get().preview(area); // what "the area I picked" means to Tell Jello
+        wheel = 0.0;
+        held = inHand();
+        shown();
+    }
+
+    private static void shown() {
+        JobSpec job = job();
+        if (job != null) {
+            JelloAi.get().preview(job); // what "the area I picked" means to Tell Jello
         }
+    }
+
+    private static Item inHand() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player == null ? Items.AIR : mc.player.getMainHandItem().getItem();
+    }
+
+    /** The mouse wheel with no screen open; true when it was the selection's. Down is the next choice, as on the hotbar. */
+    static boolean scroll(double by) {
+        if (stage != Stage.DONE || host == null) {
+            return false;
+        }
+
+        wheel += by;
+        while (Math.abs(wheel) >= 1.0) {
+            host.turn(wheel > 0.0 ? -1 : 1);
+            wheel -= Math.signum(wheel);
+            shown();
+        }
+
+        return true;
     }
 
     public static boolean active() {
@@ -124,7 +175,7 @@ public final class AiAreaPick implements SigmaHudElement {
     }
 
     private static void end() {
-        if (JelloAi.get().previewSpec() instanceof JobSpec.Area) {
+        if (isBox(JelloAi.get().previewSpec())) {
             JelloAi.get().cancelPreview();
         }
 
@@ -188,13 +239,40 @@ public final class AiAreaPick implements SigmaHudElement {
         stage = Stage.CORNER1;
     }
 
-    private static JobSpec.@Nullable Area area() {
-        return host == null || corner1 == null || corner2 == null ? null : host.area(corner1, corner2);
+    private static @Nullable JobSpec job() {
+        return host == null || corner1 == null || corner2 == null ? null : host.job(corner1, corner2);
+    }
+
+    /** A job over a box, picked like Clear area's. */
+    public static boolean isBox(@Nullable JobSpec job) {
+        return job instanceof JobSpec.Area || job instanceof JobSpec.Fill;
+    }
+
+    private static BlockPos corner1(JobSpec box) {
+        return box instanceof JobSpec.Fill f ? f.corner1() : ((JobSpec.Area) box).corner1();
+    }
+
+    private static BlockPos corner2(JobSpec box) {
+        return box instanceof JobSpec.Fill f ? f.corner2() : ((JobSpec.Area) box).corner2();
+    }
+
+    /** Blocks to clear, place or swap (or only to take out). */
+    private static long blocks(JobSpec box) {
+        if (box instanceof JobSpec.Fill f) {
+            FillLook look = count(f);
+            return look.toPlace() > 0 ? look.toPlace() : look.toBreak();
+        }
+
+        return count((JobSpec.Area) box).blocks();
+    }
+
+    private static double ticks(JobSpec box) {
+        return box instanceof JobSpec.Fill f ? count(f).etaTicks() : count((JobSpec.Area) box).etaTicks();
     }
 
     private static void start(boolean queue) {
-        JobSpec.Area area = area();
-        if (area != null && count(area).blocks() > 0 && AiActions.run(area, queue)) {
+        JobSpec job = job();
+        if (job != null && blocks(job) > 0 && AiActions.run(job, queue)) {
             end();
         }
     }
@@ -257,9 +335,10 @@ public final class AiAreaPick implements SigmaHudElement {
         JelloAi ai = JelloAi.get();
         if (stage == Stage.OFF) {
             // An area shown by something else (Tell Jello's Show): the same selection, with its options behind Esc.
-            if (ai.previewSpec() instanceof JobSpec.Area a && mc.gui.screen() == null) {
-                Host from = new com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiAreaScreen(null, false).fill(a);
-                show(from, a.corner1(), a.corner2());
+            if (mc.gui.screen() == null && isBox(ai.previewSpec())) {
+                AiAreaScreen from = new AiAreaScreen(null, false);
+                JobSpec box = ai.previewSpec();
+                show(box instanceof JobSpec.Fill f ? from.fill(f) : from.fill((JobSpec.Area) box), corner1(box), corner2(box));
             }
 
             return;
@@ -270,6 +349,12 @@ public final class AiAreaPick implements SigmaHudElement {
             return;
         }
 
+        if (stage == Stage.DONE && host != null && inHand() != held) {
+            held = inHand();
+            host.hold(mc.player.getMainHandItem());
+            shown();
+        }
+
         // Started or queued from the rules question.
         if (stage == Stage.DONE && (same(ai.status().active() ? ai.status().job() : null)
                 || ai.queue().stream().map(QueuedJob::spec).anyMatch(AiAreaPick::same))) {
@@ -278,14 +363,14 @@ public final class AiAreaPick implements SigmaHudElement {
     }
 
     private static boolean same(@Nullable JobSpec job) {
-        return job instanceof JobSpec.Area a && a.corner1().equals(corner1) && a.corner2().equals(corner2);
+        return job != null && isBox(job) && corner1(job).equals(corner1) && corner2(job).equals(corner2);
     }
 
     // ------------------------------------------------------------------------------------------------ the box
 
     /** The Area screen shows this box in its picture of the world: call every frame. */
-    public static void fromScreen(JobSpec.Area area) {
-        screenArea = area;
+    public static void fromScreen(JobSpec box) {
+        screenBox = box;
         screenAt = System.currentTimeMillis();
     }
 
@@ -301,13 +386,25 @@ public final class AiAreaPick implements SigmaHudElement {
         return counted;
     }
 
+    /** The same for a box to build in. */
+    public static FillLook count(JobSpec.Fill fill) {
+        long now = System.currentTimeMillis();
+        if (!fill.equals(lookedFor) || now - lookedAt > (fill.volume() > 20_000L ? 3000L : 500L)) {
+            lookedFor = fill;
+            lookedOver = FillLook.of(fill);
+            lookedAt = System.currentTimeMillis();
+        }
+
+        return lookedOver;
+    }
+
     /**
      * Where the box is on the screen from where the player stands: left, top, right, bottom as parts of the screen (0 to 1);
      * null when it isn't in view as a whole.
      */
-    public static float @Nullable [] onScreen(JobSpec.Area area) {
-        BlockPos a = area.corner1();
-        BlockPos b = area.corner2();
+    public static float @Nullable [] onScreen(JobSpec box) {
+        BlockPos a = corner1(box);
+        BlockPos b = corner2(box);
         AiWorld.Projector p = new AiWorld.Projector();
         float[] out = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         for (int i = 0; i < 8; i++) {
@@ -332,15 +429,15 @@ public final class AiAreaPick implements SigmaHudElement {
         looked = target == null ? null : target.block();
     }
 
-    /** The running (or paused) area job here, or null. */
-    private static JobSpec.@Nullable Area running() {
+    /** The running (or paused) job over a box, or null. */
+    private static @Nullable JobSpec running() {
         AiStatus s = JelloAi.get().status();
-        return s.active() && s.job() instanceof JobSpec.Area a ? a : null;
+        return s.active() && isBox(s.job()) ? s.job() : null;
     }
 
     static boolean draws() {
         return stage != Stage.OFF || running() != null
-                || screenArea != null && System.currentTimeMillis() - screenAt < SCREEN_MS;
+                || screenBox != null && System.currentTimeMillis() - screenAt < SCREEN_MS;
     }
 
     /** In the world pass. */
@@ -365,21 +462,44 @@ public final class AiAreaPick implements SigmaHudElement {
         }
 
         boolean done = stage == Stage.DONE;
-        JobSpec.Area shown = done ? area() : screenArea != null && System.currentTimeMillis() - screenAt < SCREEN_MS ? screenArea : null;
+        JobSpec shown = done ? job() : screenBox != null && System.currentTimeMillis() - screenAt < SCREEN_MS ? screenBox : null;
         if (shown != null) {
-            cuboid(w, cam, shown.corner1(), shown.corner2(), 0.24F, 3.0F);
-            block(w, cam, shown.corner1(), C1, 0.55F);
-            block(w, cam, shown.corner2(), C2, 0.55F);
+            boolean each = shown instanceof JobSpec.Fill f && ghosts(w, cam, f, false);
+            cuboid(w, cam, corner1(shown), corner2(shown), each ? 0.04F : 0.24F, 3.0F);
+            block(w, cam, corner1(shown), C1, 0.55F);
+            block(w, cam, corner2(shown), C2, 0.55F);
             return;
         }
 
-        JobSpec.Area job = running();
-        if (job != null) {
-            AreaLook left = count(job);
+        JobSpec job = running();
+        if (job instanceof JobSpec.Fill f) {
+            FillLook left = count(f);
+            if (left.min() != null && left.max() != null && !ghosts(w, cam, f, true)) {
+                cuboid(w, cam, left.min(), left.max(), 0.10F, 3.0F);
+            }
+        } else if (job instanceof JobSpec.Area a) {
+            AreaLook left = count(a);
             if (left.min() != null && left.max() != null) {
                 cuboid(w, cam, left.min(), left.max(), 0.10F, 3.0F);
             }
         }
+    }
+
+    /** Every block still to place, one by one; false where the box alone has to say it (swaps, and very many blocks). */
+    private static boolean ghosts(Ui6World w, Vec3 cam, JobSpec.Fill fill, boolean working) {
+        BlockPos[] cells = fill.shape() == JobSpec.Fill.Shape.REPLACE ? null : count(fill).cells();
+        if (cells == null || cells.length == 0) {
+            return false;
+        }
+
+        w.depth(working).lineWidth(1.1F); // while it works: only what the blocks already up don't hide
+        for (BlockPos p : cells) {
+            AABB box = new AABB(p).move(-cam.x, -cam.y, -cam.z).inflate(-0.05);
+            w.box(box, AiWorld.argb(C1, working ? 0.03F : 0.06F));
+            w.wireBox(box, AiWorld.argb(C1, 0.6F));
+        }
+
+        return true;
     }
 
     /** A box round both blocks: seen through the world, its hidden edges faint. */
@@ -402,16 +522,16 @@ public final class AiAreaPick implements SigmaHudElement {
     /** The tag over the block looked at, or over the whole selection. */
     static void labels(Ui6Canvas c, AiWorld.Projector p) {
         if (stage == Stage.DONE) {
-            JobSpec.Area area = area();
-            if (area == null) {
+            JobSpec job = job();
+            if (job == null) {
                 return;
             }
 
-            BlockPos a = area.corner1();
-            BlockPos b = area.corner2();
+            BlockPos a = corner1(job);
+            BlockPos b = corner2(job);
             float[] at = p.at((a.getX() + b.getX() + 1) / 2.0, Math.max(a.getY(), b.getY()) + 1.9, (a.getZ() + b.getZ() + 1) / 2.0);
             if (at != null) {
-                sized(c, at[0], Math.max(8.0F, Math.min(p.height() - 240.0F, at[1] - 44.0F)), C1, size(a, b), toClear(area));
+                sized(c, at[0], Math.max(8.0F, Math.min(p.height() - 240.0F, at[1] - 44.0F)), C1, size(a, b), todo(job));
             }
 
             return;
@@ -452,21 +572,30 @@ public final class AiAreaPick implements SigmaHudElement {
                 Math.abs(a.getZ() - b.getZ()) + 1);
     }
 
-    private static String toClear(JobSpec.Area area) {
-        return AiWords.blocksToClear(count(area).blocks());
+    /** "96 blocks to clear", "80 oak planks", "94 blocks to swap". */
+    private static String todo(JobSpec job) {
+        if (!(job instanceof JobSpec.Fill f)) {
+            return AiWords.blocksToClear(count((JobSpec.Area) job).blocks());
+        }
+
+        long place = count(f).toPlace();
+        return f.shape() == JobSpec.Fill.Shape.REPLACE || place == 0 || count(f).tooBig() ? AiAreaScreen.count(f)
+                : AiWords.num(place) + " " + AiWords.lowerName(AiKit.itemName(f.block()));
     }
 
     // ------------------------------------------------------------------------------------------------ the bar
 
     /** What the bar says now. */
-    private record Bar(int square, String title, String value, List<String[]> keys, int width) {
+    private record Bar(int square, @Nullable String block, String title, String value, List<String[]> keys, int width) {
     }
 
     private static Bar bar() {
         List<String[]> keys = new ArrayList<>();
         if (stage == Stage.DONE) {
-            JobSpec.Area area = area();
-            long blocks = area == null ? 0 : count(area).blocks();
+            JobSpec job = job();
+            AiAreaMode mode = host == null ? AiAreaMode.CLEAR : host.mode();
+            long blocks = job == null ? 0 : blocks(job);
+            keys.add(new String[]{t("ai.pick.scroll", "Scroll"), t("ai.pick.scroll_fill", "Fill, walls, shell…")});
             if (blocks > 0) {
                 keys.add(new String[]{"Enter", t("ai.area.start", "Start")});
                 keys.add(new String[]{"Shift Enter", t("ai.preview.queue", "Queue")});
@@ -474,10 +603,11 @@ public final class AiAreaPick implements SigmaHudElement {
 
             keys.add(new String[]{t("ai.pick.right", "Right click"), t("ai.pick.again", "Pick again")});
             keys.add(new String[]{"Esc", t("ai.pick.options", "Options")});
-            String value = area == null || blocks == 0 ? t("ai.pick.nothing", "Nothing to clear here")
+            String value = job == null || blocks == 0 ? job instanceof JobSpec.Fill f ? AiAreaScreen.count(f) : t("ai.pick.nothing", "Nothing to clear here")
                     : AiHudWords.join(blocks == 1 ? t("ai.pick.block", "1 block") : t("ai.area.blocks", "{0} blocks", AiWords.num(blocks)),
-                    AiWords.roughly(count(area).etaTicks()));
-            return new Bar(0, t("ai.pick.clear", "Clear area"), value, keys, 1080);
+                    AiWords.roughly(ticks(job)));
+            return new Bar(0, job instanceof JobSpec.Fill f ? f.block() : null,
+                    mode == AiAreaMode.CLEAR ? t("ai.pick.clear", "Clear area") : mode.title(), value, keys, 1240);
         }
 
         boolean first = stage == Stage.CORNER1;
@@ -500,13 +630,13 @@ public final class AiAreaPick implements SigmaHudElement {
             value = mc.level.getBlockState(at).getBlock().getName().getString();
         }
 
-        return new Bar(0xFF000000 | (first ? C1 : C2), first ? t("ai.pick.pick1", "Pick corner 1") : t("ai.pick.pick2", "Pick corner 2"),
+        return new Bar(0xFF000000 | (first ? C1 : C2), null, first ? t("ai.pick.pick1", "Pick corner 1") : t("ai.pick.pick2", "Pick corner 2"),
                 value, keys, other == null ? 640 : 940);
     }
 
     /** As wide as its board; wider only when a language's words need it. */
     private static int width(Bar bar) {
-        float words = 18.0F + (bar.square != 0 ? 24.0F : 0.0F) + HudUx.advance(HudUx.LIGHT18, bar.title) + 12.0F + 150.0F + 24.0F
+        float words = 18.0F + (bar.square != 0 ? 24.0F : bar.block != null ? 34.0F : 0.0F) + HudUx.advance(HudUx.LIGHT18, bar.title) + 12.0F + 150.0F + 24.0F
                 + AiHudBars.Preview.keysWidth(bar.keys) + 18.0F;
         return Math.max(bar.width, Math.round(words));
     }
@@ -559,6 +689,9 @@ public final class AiAreaPick implements SigmaHudElement {
             if (bar.square != 0) {
                 c.rect(x, (H - 12.0F) / 2.0F, 12.0F, 12.0F, bar.square);
                 x += 24.0F;
+            } else if (bar.block != null) {
+                c.item(AiKit.stack(bar.block), x, (H - 24.0F) / 2.0F, 24.0F);
+                x += 34.0F;
             }
 
             HudUx.text(font, x, ty, bar.title, 0xFFFFFFFF);

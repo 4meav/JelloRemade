@@ -1101,7 +1101,7 @@ final class BuildJob extends Job {
         if (this.view == null || level == null) {
             return -1;
         }
-        double each = this.placed >= 10 ? (double) this.worked / this.placed : TICKS_EACH;
+        double each = this.placed >= 4 ? (double) this.worked / this.placed : TICKS_EACH;
         return (int) Math.min(Integer.MAX_VALUE, (this.view.total() - this.view.correct(level)) * each);
     }
 

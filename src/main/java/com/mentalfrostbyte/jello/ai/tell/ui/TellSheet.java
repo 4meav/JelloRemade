@@ -468,7 +468,7 @@ final class TellSheet implements AiScreen.AiDialog {
 
     /** Kinds Jello AI has a screen for (Go to a saved place, Mine, Area); {@link AiScreens#edit} says no to the rest. */
     private static boolean editable(@Nullable JobSpec spec) {
-        return spec instanceof JobSpec.GoTo || spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area;
+        return spec instanceof JobSpec.GoTo || spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area || spec instanceof JobSpec.Fill;
     }
 
     private static @Nullable String estimate(Estimate estimate) {
