@@ -11,11 +11,25 @@ import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
  * (Jello 6) and {@code .s5} (Jello 5) roots (beta5/ai/gen/common.py). The accent follows the player's accent colour.
  */
 public final class AiLook {
+    /** A screen with no Jello 5 version is being drawn: it keeps the Jello 6 look in both styles. */
+    private static boolean alwaysSix;
+
     private AiLook() {
     }
 
     public static boolean six() {
-        return JelloUi.isUi6();
+        return alwaysSix || JelloUi.isUi6();
+    }
+
+    /** Draws {@code body} in the Jello 6 look whatever the style is. */
+    static void inSix(Runnable body) {
+        boolean before = alwaysSix;
+        alwaysSix = true;
+        try {
+            body.run();
+        } finally {
+            alwaysSix = before;
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ colours

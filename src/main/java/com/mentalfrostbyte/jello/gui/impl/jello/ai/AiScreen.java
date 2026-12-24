@@ -31,6 +31,19 @@ public abstract class AiScreen extends Ui6Screen {
 
     @Override
     protected final void draw(Ui6Context ui) {
+        if (this.alwaysSix()) {
+            AiLook.inSix(() -> this.drawAll(ui));
+        } else {
+            this.drawAll(ui);
+        }
+    }
+
+    /** True for screens that never had a Jello 5 version: they keep the Jello 6 look in both styles. */
+    protected boolean alwaysSix() {
+        return false;
+    }
+
+    private void drawAll(Ui6Context ui) {
         this.ox = Math.round((ui.width() - AiKit.BOARD_W) * 0.5F);
         this.oy = Math.round((ui.height() - AiKit.BOARD_H) * 0.5F);
         AiKit.background(ui);
