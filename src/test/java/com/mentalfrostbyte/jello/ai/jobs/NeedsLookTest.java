@@ -65,6 +65,16 @@ class NeedsLookTest {
     }
 
     @Test
+    void creativeNeedsNothing() {
+        Map<String, Integer> needs = items("glass", 6);
+        NeedsLook look = NeedsLook.creative(plan(needs, needs, Map.of()), 48);
+        assertEquals(List.of("HAVE | Creative gives it | "), said(look));
+        assertEquals(List.of("Build it"), look.steps());
+        assertEquals(48, look.ticks());
+        assertTrue(!look.fetches());
+    }
+
+    @Test
     void saysHowItGetsEachThing() {
         Map<String, Integer> chests = items("spruce_planks", 103, "cobblestone", 212, "coal", 5, "furnace", 1);
         NeedsPlan plan = plan(items("spruce_planks", 167, "spruce_log", 24, "cobblestone", 169, "glass", 6, "bell", 2),
@@ -77,6 +87,12 @@ class NeedsLookTest {
                 "GET | Smelt 6 sand | Digs the sand, uses 1 coal · about 2 min",
                 "LACKS | Can't get this by itself | Put 2 in your bag, or it leaves them out"), said(look));
         assertEquals(List.of("Take from Storage", "Chop 24 spruce log", "Dig sand and smelt glass", "Come back and build"), look.steps());
+    }
+
+    @Test
+    void whatOtherCraftsUseTooHasNoCount() {
+        NeedsPlan plan = plan(items("spruce_planks", 4, "spruce_stairs", 4), items("crafting_table", 1, "spruce_log", 64), Map.of());
+        assertEquals("GET | Craft 4 | From spruce log", said(NeedsLook.of(plan, world(Map.of(), true), 0)).getFirst());
     }
 
     @Test

@@ -219,6 +219,7 @@ final class AiSchematicSwap {
             case "dark_oak" -> AiWords.t("ai.schem.wood.dark_oak", "Dark oak");
             case "pale_oak" -> AiWords.t("ai.schem.wood.pale_oak", "Pale oak");
             case "mangrove" -> AiWords.t("ai.schem.wood.mangrove", "Mangrove");
+            case "poplar" -> AiWords.t("ai.schem.wood.poplar", "Poplar");
             case "bamboo" -> AiWords.t("ai.schem.wood.bamboo", "Bamboo");
             case "crimson" -> AiWords.t("ai.schem.wood.crimson", "Crimson");
             case "warped" -> AiWords.t("ai.schem.wood.warped", "Warped");

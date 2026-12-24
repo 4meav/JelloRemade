@@ -131,8 +131,4 @@ public final class AiScreens {
     public static void schematics(@Nullable Screen parent) {
         Minecraft.getInstance().gui.setScreen(new AiSchematicsScreen(parent));
     }
-
-    /** "Design a new one". Its screen isn't here yet: this opens nothing until it is. */
-    public static void design(@Nullable Screen parent) {
-    }
 }

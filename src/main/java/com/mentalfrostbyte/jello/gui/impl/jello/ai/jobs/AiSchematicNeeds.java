@@ -93,8 +93,9 @@ final class AiSchematicNeeds {
         List<String> steps = this.look.lines().isEmpty() ? List.of() : this.look.steps();
         float top = y + 52.0F;
         float h = 262.0F;
+        float step = steps.size() == 6 ? 43.0F : STEP; // six still fit, closer together
         Ui6Scroll scroll = Ui6Scroll.of(ui, "schem-steps");
-        float at = top + 6.0F - scroll.begin(ui, "schem-steps", x + 4.0F, top, 412.0F, h, steps.size() * STEP + 4.0F);
+        float at = top + 6.0F - scroll.begin(ui, "schem-steps", x + 4.0F, top, 412.0F, h, steps.size() * step + 4.0F);
         for (int i = 0; i < steps.size(); i++) {
             if (at + 28.0F > top && at < top + h) {
                 ui.canvas().roundRect(x + 26.0F, at, 28.0F, 28.0F, 14.0F, AiLook.accentSoft());
@@ -102,7 +103,7 @@ final class AiSchematicNeeds {
                 AiKit.textFit(ui, AiLook.ui(), steps.get(i), x + 68.0F, at + 4.0F, 16.0F, AiLook.ink(), 330.0F);
             }
 
-            at += STEP;
+            at += step;
         }
 
         scroll.end(ui);

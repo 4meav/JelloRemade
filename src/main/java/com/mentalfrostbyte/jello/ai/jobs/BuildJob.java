@@ -528,6 +528,11 @@ final class BuildJob extends Job {
         return this.view != null && this.outsideFailed < 2 && this.view.encloses(pos);
     }
 
+    /** Broken, it is gone: glass, ice, glowstone. No way out goes through it, there would be none left to put back. */
+    static boolean shatters(BlockState state) {
+        return state.getSounds().map(key -> key.identifier().getPath().equals("glass")).orElse(false);
+    }
+
     private static Goal notInside(Goal goal, BuildPlan view) {
         return new Goal() {
             @Override
@@ -556,11 +561,12 @@ final class BuildJob extends Job {
             goals = (radius, column) -> notInside(all.goal(radius, column), view);
         }
         Trip next = new Trip(this.ai, goals, false, false, false, false);
-        if (again < TRIES - 1 && view != null) {
+        if (view != null) {
             // Asked on the planner's thread: the schematic only, never the world.
+            boolean all = again < TRIES - 1;
             next.keep(p -> {
                 BlockState want = view.desiredAt(Pos.x(p), Pos.y(p), Pos.z(p));
-                return want != null && !want.isAir();
+                return want != null && !want.isAir() && (all || shatters(want));
             });
         }
         if (again == 0) {

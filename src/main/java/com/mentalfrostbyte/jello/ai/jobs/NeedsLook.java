@@ -99,6 +99,8 @@ public record NeedsLook(List<Line> lines, List<String> steps, double ticks) {
     static NeedsLook of(NeedsPlan plan, World world, double build) {
         Map<String, NeedsPlan.Step> made = new HashMap<>();
         Set<String> dug = new HashSet<>();
+        Set<String> used = new HashSet<>(); // up for something else too: its step makes more than the line says
+        plan.steps().forEach(s -> s.from().forEach(f -> used.add(f.item())));
         for (NeedsPlan.Step s : plan.steps()) {
             if (s.how() == NeedsPlan.How.SMELT || s.how() == NeedsPlan.How.CRAFT) {
                 made.put(s.item(), s);
@@ -108,14 +110,14 @@ public record NeedsLook(List<Line> lines, List<String> steps, double ticks) {
         }
         List<Line> lines = new ArrayList<>();
         for (NeedsPlan.Row row : plan.rows()) {
-            lines.add(line(row, made.get(row.item()), dug, world));
+            lines.add(line(row, made.get(row.item()), dug, used, world));
         }
         return new NeedsLook(lines, steps(plan, dug), ticks(plan, world, build));
     }
 
     // ---- the lines --------------------------------------------------------------------------------------------
 
-    private static Line line(NeedsPlan.Row row, NeedsPlan.@Nullable Step made, Set<String> dug, World world) {
+    private static Line line(NeedsPlan.Row row, NeedsPlan.@Nullable Step made, Set<String> dug, Set<String> used, World world) {
         if (row.missing() > 0) {
             String put = row.missing() == 1 ? JelloText.t("ai.look.put_one", "Put 1 in your bag, or it leaves it out")
                     : JelloText.t("ai.look.put", "Put {0} in your bag, or it leaves them out", row.missing());
@@ -179,7 +181,7 @@ public record NeedsLook(List<Line> lines, List<String> steps, double ticks) {
                         time(sub, dig < 0 ? -1 : dig + input.count() * SMELT);
                     } else if (made != null && !made.from().isEmpty()) {
                         sub.add(JelloText.t("ai.look.made_from", "From {0}", String.join(", ",
-                                made.from().stream().map(s -> s.count() + " " + name(s.item())).toList())));
+                                made.from().stream().map(s -> used.contains(row.item()) ? name(s.item()) : s.count() + " " + name(s.item())).toList())));
                     }
                 }
             }

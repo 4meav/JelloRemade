@@ -121,6 +121,10 @@ public final class AiSchematicsScreen extends AiScreen {
 
         if (this.tab != Tab.MATERIALS) {
             this.picture.draw(ui, "schem-picture", view, x + 916.0F, y + 82.0F, 654.0F, 540.0F, AiLook.rTile());
+            if (this.picture.layersLeftOut() > 0) {
+                AiKit.chip(ui, AiWords.t("ai.designscreen.left_out", "Too big to show whole: the top {0} layers are left out", this.picture.layersLeftOut()),
+                        Chip.WA, false, x + 934.0F, y + 582.0F);
+            }
         }
 
         this.bottom(ui, view, x, y);
@@ -189,12 +193,17 @@ public final class AiSchematicsScreen extends AiScreen {
             case STRUCTURE -> "minecraft:structure_block";
             case MCEDIT -> "minecraft:book";
         }, x + 12.0F, y + 14.0F, 26.0F);
-        AiKit.textFit(ui, AiLook.ui(), file.displayName(), x + 50.0F, y + 9.0F, 16.0F, AiLook.ink(), 194.0F);
+        AiKit.textFit(ui, AiLook.ui(), name(file.relative(), file.displayName()), x + 50.0F, y + 9.0F, 16.0F, AiLook.ink(), 194.0F);
         AiKit.textFit(ui, AiLook.ui(), sub(file), x + 50.0F, y + 29.0F, 12.0F, AiLook.muted(), 194.0F);
         ui.tooltip(AiKit.part("schem-file-tip", file.relative()), st.hovered(), file.relative() + " · " + size(file.size()));
         if (st.clicked() && this.minecraft.level != null) {
             this.manager.select(file.relative(), null);
         }
+    }
+
+    /** A design's file as its name again: "oak-cabin-2" is "Oak cabin 2". */
+    static String name(String relative, String file) {
+        return !relative.startsWith(DESIGNS) || file.isEmpty() ? file : file.substring(0, 1).toUpperCase(Locale.ROOT) + file.substring(1).replace('-', ' ');
     }
 
     /** "Designed with Jello · today", "Structure", "Litematica · castles". */
