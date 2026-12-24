@@ -977,6 +977,7 @@
   "ai.goal.log.diedSomewhere": "Died",
   "ai.goal.log.dropJunk": "Dropped junk to make room",
   "ai.goal.log.full": "Bag full",
+  "ai.goal.log.fullKept": "The bag is full, and nothing in it is the goal's own junk",
   "ai.goal.log.gaveUp": "{0}: logging off",
   "ai.goal.log.hurtBy": "{0} hurt it: logging off",
   "ai.goal.log.lava": "Lava ahead: sealed it and went on",

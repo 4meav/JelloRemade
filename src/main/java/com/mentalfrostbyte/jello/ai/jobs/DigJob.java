@@ -101,6 +101,8 @@ final class DigJob extends Job {
     private net.minecraft.world.phys.@Nullable Vec3 throwAt;
     private AgentSteps.@Nullable Looker looker;
     private long lastJunkDrop;
+    /** The bag at the start (the goal's, for a goal's dig): that much of each item is the player's and stays. */
+    private Bag.@Nullable Had had;
     private int broken;
     private int trips;
     private boolean sealNext;
@@ -147,6 +149,11 @@ final class DigJob extends Job {
         this.blockSet = Set.of();
         this.counted = Set.of();
         this.target = "";
+    }
+
+    /** A goal's dig: what counts as the player's own is what the bag held when the goal began. */
+    void had(Bag.Had had) {
+        this.had = had;
     }
 
     private int sinceToolCheck;
@@ -240,6 +247,9 @@ final class DigJob extends Job {
         Inventory inventory = player.getInventory();
         if (this.tally == null) {
             this.tally = new Bag.Tally(inventory, this.counted, this.rules.junk());
+            if (this.had == null) {
+                this.had = new Bag.Had(inventory);
+            }
             this.ai.executor().takeBroken(); // a goal's walk here broke those
         }
         this.noteBroken();
@@ -868,6 +878,9 @@ final class DigJob extends Job {
         if (rule == MineRules.FullRule.STASH && this.stashSomewhere() || this.dropJunk(inventory) || this.stashSomewhere()) {
             return null;
         }
+        if (this.area != null && this.area.keep() == JobSpec.Keep.NOTHING) {
+            return null; // nothing of its own to throw out: what it digs stays on the ground
+        }
         this.noRoom.clear(); // the player may empty one before going on
         return Tick.ask(AiStatus.SafetyStop.Reason.INVENTORY_FULL);
     }
@@ -922,8 +935,8 @@ final class DigJob extends Job {
             return false;
         }
         // A minute between these, so stacks walked over again on the way back can't keep it throwing.
-        return System.currentTimeMillis() - this.lastJunkDrop > 60_000L
-                && Bag.droppable(inventory, new HashSet<>(this.rules.junk()), this.counted).length >= JUNK_STACKS;
+        return this.had != null && System.currentTimeMillis() - this.lastJunkDrop > 60_000L
+                && Bag.droppable(inventory, new HashSet<>(this.rules.junk()), this.counted, this.had).length >= JUNK_STACKS;
     }
 
     private boolean dropJunk(Inventory inventory) {
@@ -932,7 +945,7 @@ final class DigJob extends Job {
         if (junk != null && this.area != null && this.area.keep() == JobSpec.Keep.EVERYTHING) {
             return false;
         }
-        int[] slots = Bag.droppable(inventory, junk, this.counted);
+        int[] slots = this.had == null ? new int[0] : Bag.droppable(inventory, junk, this.counted, this.had);
         if (slots.length == 0) {
             return false;
         }
@@ -1010,6 +1023,9 @@ final class DigJob extends Job {
             this.stash = null;
             if (this.tally != null) {
                 this.tally.stashed(inventory);
+            }
+            if (this.had != null) {
+                this.had.lower(inventory);
             }
             JobSpec.Place place = this.stashPlace;
             if (place != null && (stash.moved() == 0 || stash.full())) {

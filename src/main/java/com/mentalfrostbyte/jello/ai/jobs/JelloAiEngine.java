@@ -1347,16 +1347,18 @@ public final class JelloAiEngine implements JelloAi {
         return true;
     }
 
-    /** Throws out the stacks of {@code junk} in the bag (a goal with no chest and a full bag). */
-    void dropJunk(LocalPlayer player, List<String> junk) {
+    /** Throws out the stacks of {@code junk} that came since {@code had} (a goal with no chest and a full bag); how many. */
+    int dropJunk(LocalPlayer player, List<String> junk, Bag.Had had) {
         if (player.containerMenu != player.inventoryMenu) {
-            return;
+            return 0;
         }
-        for (int index : Bag.droppable(player.getInventory(), Set.copyOf(junk), Set.of())) {
+        int[] slots = Bag.droppable(player.getInventory(), Set.copyOf(junk), Set.of(), had);
+        for (int index : slots) {
             int slot = index < 9 ? 36 + index : index;
             com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil.click(player.inventoryMenu.containerId, slot, 1,
                     net.minecraft.world.inventory.ContainerInput.THROW);
         }
+        return slots.length;
     }
 
     /** The goal is done: log off at the next frame ({@link #frame}). */

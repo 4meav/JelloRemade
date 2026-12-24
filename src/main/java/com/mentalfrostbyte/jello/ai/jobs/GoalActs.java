@@ -193,7 +193,7 @@ final class GoalActs {
                     String why = AgentSteps.hold(player, id(GoalAgent.text(in, "item")));
                     yield new Now(why != null ? why : "Holding " + GoalSight.stack(player.getMainHandItem()));
                 }
-                case "drop" -> new Now(drop(player, id(GoalAgent.text(in, "item")), num(in, "count", 0)));
+                case "drop" -> new Now(drop(goal, player, id(GoalAgent.text(in, "item")), num(in, "count", 0)));
                 case "look_around" -> new Now(GoalSight.lookAround(num(in, "radius", 32)));
                 case "find_blocks" -> new Now(GoalSight.findBlocks(ids(in, "blocks"), num(in, "radius", 64)));
                 case "read_screen" -> new Now(GoalSight.readScreen());
@@ -294,7 +294,7 @@ final class GoalActs {
                 + (menu.getCarried().isEmpty() ? "" : "; on the cursor: " + GoalSight.stack(menu.getCarried()));
     }
 
-    private static String drop(LocalPlayer player, @Nullable String item, int count) {
+    private static String drop(GoalJob goal, LocalPlayer player, @Nullable String item, int count) {
         if (item == null) {
             return "Name the item to drop";
         }
@@ -303,23 +303,34 @@ final class GoalActs {
         }
         int left = count <= 0 ? Integer.MAX_VALUE : count;
         int dropped = 0;
+        boolean kept = false;
+        Map<Integer, Integer> own = goal.ownJunk(player.getInventory(), item);
         for (int i = 0; i < Bag.SLOTS && left > 0; i++) {
             ItemStack s = player.getInventory().getItem(i);
             if (s.isEmpty() || !Bag.id(s).equals(item)) {
                 continue;
             }
+            int n = Math.min(left, own == null ? s.getCount() : Math.min(s.getCount(), Bag.Had.left(own, s)));
+            kept |= n < Math.min(left, s.getCount());
+            if (n == 0) {
+                continue;
+            }
+            if (own != null) {
+                Bag.Had.take(own, s, n);
+            }
             int slot = i < 9 ? 36 + i : i;
-            if (s.getCount() <= left) {
-                left -= s.getCount();
-                dropped += s.getCount();
+            if (n == s.getCount()) {
                 ItemModuleUtil.click(player.inventoryMenu.containerId, slot, 1, ContainerInput.THROW);
             } else {
-                for (int k = 0; k < left; k++) {
+                for (int k = 0; k < n; k++) {
                     ItemModuleUtil.click(player.inventoryMenu.containerId, slot, 0, ContainerInput.THROW);
                 }
-                dropped += left;
-                left = 0;
             }
+            left -= n;
+            dropped += n;
+        }
+        if (kept) {
+            return "Dropped " + dropped + " " + item + "; the rest was the player's before the goal and stays in the bag (it can go into a chest)";
         }
         return dropped == 0 ? "No " + item + " in the bag" : "Dropped " + dropped + " " + item;
     }

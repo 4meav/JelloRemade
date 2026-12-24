@@ -10,7 +10,7 @@ import java.util.List;
  * @param whenFull        what happens when only {@code slotsLeft} free slots remain
  * @param slotsLeft       free slots that trigger {@code whenFull}
  * @param stash           where STASH takes items; null = no stash place (falls back to dropping junk, then stopping)
- * @param junk            item ids dropped by DROP_JUNK
+ * @param junk            item ids dropped by DROP_JUNK: only what the job itself picked up
  * @param fortune         use a Fortune tool on ores
  * @param silkTouch       block ids mined with Silk Touch (empty: never)
  * @param neverBreakTool  swap before a tool breaks

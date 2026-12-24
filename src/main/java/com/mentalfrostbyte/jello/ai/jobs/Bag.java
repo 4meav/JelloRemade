@@ -54,8 +54,12 @@ final class Bag {
                 || ToolPicker.throwaway(stack);
     }
 
-    /** Main inventory indexes of stacks to drop: junk ids, or everything not kept when {@code junk} is null. */
-    static int[] droppable(Inventory inventory, @Nullable Set<String> junk, Set<String> counted) {
+    /**
+     * Main inventory indexes of stacks to drop: junk ids, or everything not kept when {@code junk} is null. Only what came
+     * since {@code had}: the player keeps as many of each item as there were then.
+     */
+    static int[] droppable(Inventory inventory, @Nullable Set<String> junk, Set<String> counted, Had had) {
+        Map<Integer, Integer> since = had.since(inventory);
         int[] out = new int[SLOTS];
         int n = 0;
         boolean keptBlocks = false;
@@ -72,7 +76,7 @@ final class Bag {
                 }
             }
             String id = id(stack);
-            if (junk != null ? junk.contains(id) : !counted.contains(id)) {
+            if ((junk != null ? junk.contains(id) : !counted.contains(id)) && Had.take(since, stack, stack.getCount())) {
                 out[n++] = i;
             }
         }
@@ -108,6 +112,54 @@ final class Bag {
         int throwaways = ToolPicker.throwaways(inventory, hotbarOnly);
         return new AiStatus.Supplies(used(inventory), SLOTS, tool, left, max, null, torches, food, foodCount, throwaway,
                 throwaways);
+    }
+
+    /** What the bag held when a job or goal began: the player's own, which is never dropped as junk. */
+    static final class Had {
+        /** Counts by item and components, so a renamed stack isn't taken for a plain one. */
+        private final Map<Integer, Integer> had;
+
+        Had(Inventory inventory) {
+            this.had = byKind(inventory);
+        }
+
+        private static Map<Integer, Integer> byKind(Inventory inventory) {
+            Map<Integer, Integer> out = new HashMap<>();
+            for (int i = 0; i < SLOTS; i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (!stack.isEmpty()) {
+                    out.merge(ItemStack.hashItemAndComponents(stack), stack.getCount(), Integer::sum);
+                }
+            }
+            return out;
+        }
+
+        /** After a chest took some: what is there now is the most that can still be the player's. */
+        void lower(Inventory inventory) {
+            Map<Integer, Integer> now = byKind(inventory);
+            this.had.replaceAll((kind, n) -> Math.min(n, now.getOrDefault(kind, 0)));
+        }
+
+        /** How many of each came since, to be used up with {@link #take}. */
+        Map<Integer, Integer> since(Inventory inventory) {
+            Map<Integer, Integer> out = byKind(inventory);
+            out.replaceAll((kind, n) -> Math.max(0, n - this.had.getOrDefault(kind, 0)));
+            return out;
+        }
+
+        static int left(Map<Integer, Integer> since, ItemStack stack) {
+            return since.getOrDefault(ItemStack.hashItemAndComponents(stack), 0);
+        }
+
+        /** Uses up {@code count} of them; false (and nothing used) when fewer came since. */
+        static boolean take(Map<Integer, Integer> since, ItemStack stack, int count) {
+            int left = left(since, stack);
+            if (count > left) {
+                return false;
+            }
+            since.put(ItemStack.hashItemAndComponents(stack), left - count);
+            return true;
+        }
     }
 
     /** Counts of what a job is after and what else it kept, against the counts at its start. */

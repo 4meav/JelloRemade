@@ -73,6 +73,11 @@ final class GoalJob extends Job {
     private int ticks;
     private boolean saved;
     private @Nullable String gaveUp;
+    /** The bag when the goal began: that much of each item is the player's, and never dropped as junk. */
+    private Bag.@Nullable Had had;
+    /** Full bags in a row with nothing in them to drop; the last safety stop was one. */
+    private int fullBags;
+    private boolean bagFull;
 
     // ---- the agent (CR-B5-AI-AGENT) ----
     /** The model that plans and drives the goal; null: the built-in planner ({@link GoalPlan}) runs it. */
@@ -156,6 +161,9 @@ final class GoalJob extends Job {
                     ? Tick.failed(JelloText.t("ai.goal.cantPlan", "Jello can't plan for that item")) : Tick.RUNNING;
         }
         this.ticks++;
+        if (this.had == null) {
+            this.had = new Bag.Had(player.getInventory());
+        }
         if (this.back) {
             return Tick.done(JelloText.t("ai.goal.back", "You were back, so it didn't log off"));
         }
@@ -166,6 +174,9 @@ final class GoalJob extends Job {
                 return Tick.done(this.leaveWhy);
             }
             return Tick.RUNNING;
+        }
+        if (this.gaveUp != null) {
+            return Tick.failed(this.gaveUp);
         }
         String away = this.awayCheck(level, player);
         if (away != null) {
@@ -192,6 +203,9 @@ final class GoalJob extends Job {
         if (child == null) {
             Supplier<@Nullable Job> part = this.parts.poll();
             child = part == null ? null : part.get();
+            if (child instanceof DigJob dig) {
+                dig.had(this.had);
+            }
             this.child = child;
             if (child == null) {
                 // Nothing to do in that part (nothing to smelt): on to the next one.
@@ -204,6 +218,9 @@ final class GoalJob extends Job {
         Tick tick = child.tick();
         if (tick.kind() == Job.Kind.DONE || tick.kind() == Job.Kind.FAILED || tick.kind() == Job.Kind.STOPPED) {
             this.track(player.getInventory()); // while it is still known whose doing it was
+            if (child instanceof StashJob) {
+                this.had.lower(player.getInventory());
+            }
         }
         return switch (tick.kind()) {
             case RUNNING -> Tick.RUNNING;
@@ -453,6 +470,11 @@ final class GoalJob extends Job {
                 MineRules.WhenDone.STAY);
     }
 
+    /** Of the player's mining junk, what came since the goal began; null for any other item, which may all be dropped. */
+    @Nullable Map<Integer, Integer> ownJunk(Inventory inventory, String item) {
+        return this.had == null || !this.ai.settings().mineRules().junk().contains(item) ? null : this.had.since(inventory);
+    }
+
     private void stepDone() {
         String label = this.stepLabel;
         if (label != null) {
@@ -460,6 +482,7 @@ final class GoalJob extends Job {
         }
         this.step = null;
         this.stepLabel = null;
+        this.fullBags = 0;
         this.fails = 0;
         this.stucks = 0;
         this.otherWay = false;
@@ -775,6 +798,7 @@ final class GoalJob extends Job {
 
     /** A safety stop with nobody to answer: what it answers, and a line in the log. Null: work the plan out again. */
     @Nullable AiChoice safetyAnswer(AiStatus.SafetyStop.Reason reason) {
+        this.bagFull = reason == AiStatus.SafetyStop.Reason.INVENTORY_FULL;
         if (this.agent != null) {
             this.agent.heard("Safety stop: " + reason.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
                     + (reason == AiStatus.SafetyStop.Reason.INVENTORY_FULL || reason == AiStatus.SafetyStop.Reason.TOOL_WORN
@@ -812,10 +836,13 @@ final class GoalJob extends Job {
             this.childWhat = null;
             return;
         }
-        if (player != null && Bag.SLOTS - Bag.used(player.getInventory()) <= 1) {
-            // A full bag with no chest to empty it in: the junk goes, then the bag is looked at again.
+        // A full bag with no chest to empty it in: the junk goes, then the bag is looked at again.
+        if (player != null && this.had != null && Bag.SLOTS - Bag.used(player.getInventory()) <= 1
+                && this.ai.dropJunk(player, this.rules().junk(), this.had) > 0) {
             this.note(AiStatus.GoalLog.Kind.NOTE, JelloText.t("ai.goal.log.dropJunk", "Dropped junk to make room"));
-            this.ai.dropJunk(player, this.rules().junk());
+            this.fullBags = 0;
+        } else if (this.bagFull && ++this.fullBags >= 2) {
+            this.giveUp(JelloText.t("ai.goal.log.fullKept", "The bag is full, and nothing in it is the goal's own junk"));
         }
     }
 
