@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class AiGrammar {
     public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore",
-            "put", "store", "take", "pause", "resume", "stop", "queue", "engine");
+            "put", "store", "take", "pause", "resume", "stop", "queue", "engine", "report");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
@@ -181,6 +181,7 @@ public final class AiGrammar {
             case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
             case "queue" -> this.queue(args);
             case "engine" -> this.engine(args);
+            case "report" -> new Action(verb, args.isEmpty() ? null : String.join(" ", args));
             default -> new Error(JelloText.t("ai.cmd.unknown2",
                     "Not a Jello AI command: {0}. Try goto, mine, tunnel, area, follow, explore, put, take, pause, resume, stop, queue or engine.",
                     w.getFirst()));
@@ -899,6 +900,7 @@ public final class AiGrammar {
                     out.addAll(List.of("auto", "jello", "baritone"));
                 }
             }
+            case "report" -> out.addAll(com.mentalfrostbyte.jello.ai.report.ReportCommand.complete(done.subList(1, n)));
             case "pause", "resume", "stop" -> out.add("then");
             default -> {
             }

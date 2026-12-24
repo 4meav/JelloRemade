@@ -143,6 +143,7 @@ final class AiChat {
                             PathingService.get().backendName()));
                 }
             }
+            case "report" -> com.mentalfrostbyte.jello.ai.report.ReportCommand.run(action.arg(), say);
             default -> {
             }
         }

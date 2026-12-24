@@ -26,6 +26,19 @@ public interface AiListener {
     default void autoAnswered(long jobId, AiChoice choice, String why) {
     }
 
+    /**
+     * The player died while a job ran (CR-B5-AI-REPORT). A goal that goes back for its things carries on; every other
+     * job ends right after this.
+     *
+     * @param at where, or null when unknown
+     */
+    default void died(long jobId, net.minecraft.core.@org.jspecify.annotations.Nullable BlockPos at) {
+    }
+
+    /** A safety stop or a stuck job got {@code choice} as its answer, from the player or from Jello AI itself. */
+    default void answered(long jobId, AiChoice choice) {
+    }
+
     /** The preview was planned, failed, or was dropped. */
     default void previewChanged(RouteView preview) {
     }
