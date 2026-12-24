@@ -102,6 +102,11 @@ public final class AiScreens {
         }
     }
 
+    /** Design a build (board R3). */
+    public static void design(@Nullable Screen parent) {
+        Minecraft.getInstance().gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiDesignScreen(parent));
+    }
+
     public static void queue(Screen parent) {
         Minecraft.getInstance().gui.setScreen(new AiQueueScreen(parent));
     }

@@ -195,6 +195,7 @@ public final class AiDevHarness {
                         List.of(JobSpec.Crop.WHEAT, JobSpec.Crop.CARROTS), true, null, false, true, ""), false);
             }
             case "queue" -> AiScreens.queue(AiScreens.hub(null));
+            case "design" -> AiScreens.design(AiScreens.hub(null));
             case "settings" -> AiScreens.settings(AiScreens.hub(null), pick == null ? 0 : Integer.parseInt(pick.trim()));
             case "area" -> {
                 AiScreens.area(AiScreens.hub(null), false);
