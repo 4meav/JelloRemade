@@ -432,6 +432,13 @@ public final class JelloAiBackend implements PathingBackend {
                 JelloText.t("ai.backend.building", "{0} · Building", JelloAiEngine.NAME));
     }
 
+    /** CR-B6-SCHEM-HELPER. */
+    @Override
+    public boolean gatherAndBuild(String name) {
+        return this.begin(new JobSpec.Build(false, name, true, null), false, false,
+                JelloText.t("ai.backend.building", "{0} · Building", JelloAiEngine.NAME));
+    }
+
     @Override
     public boolean isBuilding() {
         AiStatus status = this.ai().status();

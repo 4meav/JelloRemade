@@ -140,6 +140,17 @@ public final class GameTellWorld implements TellWorld {
     }
 
     @Override
+    public String storage() {
+        return com.mentalfrostbyte.jello.ai.storage.Storage.label();
+    }
+
+    @Override
+    public @Nullable String schematic() {
+        com.mentalfrostbyte.jello.schematic.PlacementView view = com.mentalfrostbyte.jello.schematic.SchematicManager.get().activeView();
+        return view == null ? null : view.schematic().name();
+    }
+
+    @Override
     public int minY() {
         return this.mc.level != null ? this.mc.level.getMinY() : -64;
     }
@@ -157,6 +168,11 @@ public final class GameTellWorld implements TellWorld {
     @Override
     public Direction facing() {
         return this.mc.player != null ? this.mc.player.getDirection() : Direction.NORTH;
+    }
+
+    @Override
+    public @Nullable String design() {
+        return com.mentalfrostbyte.jello.ai.design.Designer.get().currentName();
     }
 
     @Override

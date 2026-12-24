@@ -28,7 +28,16 @@ public final class TellChecker {
                 cards.add(new TellCard(draft.tool(), draft.title(), null, draft.refusal(), draft.notes(), null, Estimate.UNKNOWN));
                 continue;
             }
-            boolean mining = spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area;
+            if (spec instanceof JobSpec.Design design && design.action() != JobSpec.Design.Action.BUILD) { // only a preview
+                cards.add(new TellCard(draft.tool(), draft.title(), spec, null, draft.notes(), null, Estimate.UNKNOWN));
+                continue;
+            }
+            if (spec instanceof JobSpec.Build b && b.change() != null) { // only the preview changes, no server rule is about it
+                cards.add(new TellCard(draft.tool(), draft.title(), spec, null, draft.notes(), Permission.Value.ALLOWED, Estimate.UNKNOWN));
+                continue;
+            }
+            boolean mining = spec instanceof JobSpec.Build || spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area
+                    || spec instanceof JobSpec.Design;
             Permission permission;
             if (mining) {
                 permission = mine != null ? mine : (mine = ai.permission(Permission.Activity.MINE));

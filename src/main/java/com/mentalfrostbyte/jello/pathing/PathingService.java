@@ -111,6 +111,14 @@ public interface PathingService {
 		return false;
 	}
 
+	/**
+	 * The same, but gets what the build needs first (chests, mining, crafting, smelting). Jello AI only; false when it
+	 * can't run here. CR-B6-SCHEM-HELPER.
+	 */
+	default boolean gatherAndBuild(String name) {
+		return false;
+	}
+
 	/** The engine the player picked for schematics. CR-B5-AI-BUILD. */
 	default BuildEngine buildEngine() {
 		return BuildEngine.AUTO;

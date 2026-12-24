@@ -124,6 +124,7 @@ public class CommandManager extends Manager {
 		this.register(new com.mentalfrostbyte.jello.command.impl.Stats());
 		// Render wave: Marker's building guides
 		this.register(new com.mentalfrostbyte.jello.command.impl.MarkerCommand());
+		this.register(new com.mentalfrostbyte.jello.command.impl.Plugins()); // the plugin store
 	}
 
 	/**
@@ -133,7 +134,7 @@ public class CommandManager extends Manager {
 	 */
 	private static final Set<String> LEGIT_COMMANDS = Set.of(
 			"bind", "help", "friend", "enemy", "toggle", "config", "panic", "clearchat", "waypoint", "hud", "server",
-			"peek", "dismount", "save-map", "stats");
+			"peek", "dismount", "save-map", "stats", "plugins");
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
 	public void register(Command command) {

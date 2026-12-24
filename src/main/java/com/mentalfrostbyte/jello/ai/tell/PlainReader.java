@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ai.tell;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.design.DesignWords;
 import com.mentalfrostbyte.jello.ai.jobs.AiItems;
 import com.mentalfrostbyte.jello.ai.jobs.TradeWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
@@ -60,7 +61,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue", "buy", "purchase", "sell");
+            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock", "use", "repeat", "buy", "purchase", "sell");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -99,6 +100,7 @@ public final class PlainReader {
     private static final Pattern QUEUE_START = Pattern.compile("^(?:queue(?: up)?|add to (?:the )?queue)\\s*,?\\s+(?=\\S)");
     private static final Pattern STOP_BY = Pattern.compile("(?:,\\s*)?(?:\\band\\s+)?\\b(?:(?:stop|finish|quit|be done) (?:by|at|before)|by|until|till) "
             + "(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?(?=\\s|$)");
+    private static final Pattern SWAPS = Pattern.compile("^use [^;]*\\b(?:instead|in place|rather|own|original|normal)\\b");
     private static final Pattern DIMS = Pattern.compile("(?<![\\w-])(\\d+) x (\\d+)(?: x (\\d+))?(?![\\w])");
     private static final Pattern SIDE = Pattern.compile("(?<![\\w-])(\\d+) (?:blocks? )?(wide|long|high|tall|deep|down|up)(?![\\w])");
     private static final Pattern CORNERS = Pattern.compile("(?:from |between )?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+) (?:to|and|through) (-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)(?![\\w])");
@@ -159,7 +161,7 @@ public final class PlainReader {
     }
 
     /** "a hundred and twenty" → 120, "two stacks of" → 128, "half a stack" → 32, "a dozen" → 12. */
-    static String numbers(String text) {
+    public static String numbers(String text) {
         String[] w = text.split(" ");
         List<String> out = new ArrayList<>();
         for (int i = 0; i < w.length; ) {
@@ -237,7 +239,7 @@ public final class PlainReader {
                 .replaceAll("\\bas (?:much|many) as (?:you can|possible)\\b", "").replaceAll("\\s+", " ").strip();
 
         List<Act> acts = new ArrayList<>();
-        for (List<String> clause : clauses(text)) {
+        for (List<String> clause : clauses(text, this.world.design() != null)) {
             this.clause(clause, acts);
         }
         if (acts.isEmpty()) {
@@ -268,8 +270,11 @@ public final class PlainReader {
         return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
     }
 
-    /** Parts between ";", and between "and" or "," when a new verb follows. */
-    private static List<List<String>> clauses(String text) {
+    /**
+     * Parts between ";", and between "and" or "," when a new verb follows. "and use" starts a new part only for a swap in
+     * the schematic: with a {@code design} up, "make it taller and use spruce" is one wish.
+     */
+    private static List<List<String>> clauses(String text, boolean design) {
         List<List<String>> out = new ArrayList<>();
         List<String> w = List.of(text.split(" "));
         List<String> current = new ArrayList<>();
@@ -282,7 +287,9 @@ public final class PlainReader {
                     next++;
                 }
                 cut = next < w.size() && VERBS.contains(w.get(next))
-                        && (!w.get(next).equals("log") || next + 1 < w.size() && w.get(next + 1).matches("off|out"));
+                        && (!w.get(next).equals("log") || next + 1 < w.size() && w.get(next + 1).matches("off|out"))
+                        && (!w.get(next).equals("keep") || next + 1 < w.size() && w.get(next + 1).matches("\\d+")) // "and keep other ores"
+                        && (!w.get(next).equals("use") || !design && SWAPS.matcher(String.join(" ", w.subList(next, w.size()))).find());
             }
             if (cut) {
                 out.add(current);
@@ -408,11 +415,40 @@ public final class PlainReader {
         if (w.isEmpty()) {
             return;
         }
+        boolean about = !acts.isEmpty() && acts.getLast().tool().equals(TellPrompt.SCHEMATIC);
+        try {
+            JsonObject schematic = PlainSchematic.read(String.join(" ", w), this::direction, about);
+            if (schematic != null && schematic.get("action").getAsString().equals("swap")
+                    && DesignWords.action(w.getFirst(), String.join(" ", w.subList(1, w.size())), this.world.design()) == JobSpec.Design.Action.CHANGE) {
+                schematic = null; // "change the roof to a flat one": with a design up, the designer's
+            }
+            if (schematic != null) {
+                boolean builds = about && acts.getLast().in().get("action").getAsString().equals("gather_and_build")
+                        && schematic.get("action").getAsString().equals("build"); // "get what it needs, then build it" is one job
+                if (!builds) {
+                    acts.add(new Act(TellPrompt.SCHEMATIC, schematic));
+                }
+                return;
+            }
+        } catch (NumberFormatException e) {
+            throw unclear(said);
+        } catch (IllegalArgumentException e) {
+            throw new Unclear(e.getMessage());
+        }
         if (wanted && !VERBS.contains(w.getFirst())) { // "I need 64 iron"
             w.addFirst("get");
         }
         String verb = w.removeFirst();
         String rest = String.join(" ", w);
+        String asked = wanted && verb.equals("get") ? "make" : verb; // "I want a small cabin"
+        JobSpec.Design.Action design = DesignWords.action(asked, rest, this.world.design());
+        if (design != null) {
+            JsonObject in = new JsonObject();
+            in.addProperty("action", design.name().toLowerCase(Locale.ROOT));
+            in.addProperty("description", this.shown(DesignWords.text(asked, rest)));
+            acts.add(new Act(TellPrompt.DESIGN, in));
+            return;
+        }
         try {
             switch (verb) {
                 case "go", "goto", "walk", "run", "head", "travel", "return", "come", "navigate", "take", "bring" -> {
@@ -464,6 +500,19 @@ public final class PlainReader {
                     }
                 }
                 case "store", "stash", "deposit", "dump", "unload", "drop" -> this.chest(false, rest.replaceFirst("^off ", ""), acts);
+                case "sort", "organize", "organise", "tidy" -> {
+                    if (!rest.matches("(?:up |out )?(?:(?:my|the|our|all|of) )*(?:storage(?: room| area| chests)?|chests|chest room|store ?room|stash)(?: up| out)?")) {
+                        throw unclear(said);
+                    }
+                    acts.add(new Act(TellPrompt.SORT_STORAGE, new JsonObject()));
+                }
+                case "restock" -> {
+                    if (!rest.matches("(?:(?:on|my|the) ?)*(?:supplies|inventory|bag|stuff|things)?")) {
+                        throw unclear(said);
+                    }
+                    acts.add(new Act(TellPrompt.RESTOCK, new JsonObject()));
+                }
+                case "keep" -> acts.add(keep(rest, said));
                 case "log", "logout", "logoff", "disconnect", "quit", "leave" -> {
                     if (!rest.matches("(?:off|out)?(?: ?(?:of |from )?(?:the |this )?(?:game|server|world))?")) {
                         throw unclear(said);
@@ -481,6 +530,24 @@ public final class PlainReader {
         } catch (NumberFormatException e) {
             throw unclear(said);
         }
+    }
+
+    /** "keep 64 torches and 32 steak on me" */
+    private static Act keep(String rest, String said) throws Unclear {
+        JsonArray items = new JsonArray();
+        for (String part : rest.replaceFirst(" (?:on|with)(?: me)?(?: at all times)?$| in my (?:inventory|bag)$", "").split(" (?:and|,|&)(?: and)? ")) {
+            Matcher m = Pattern.compile("(?:at least )?(\\d{1,5}) (.+)").matcher(part);
+            if (!m.matches() || AiItems.ids(m.group(2)).isEmpty()) {
+                throw unclear(said);
+            }
+            JsonObject one = new JsonObject();
+            one.addProperty("item", m.group(2));
+            one.addProperty("count", Integer.parseInt(m.group(1)));
+            items.add(one);
+        }
+        JsonObject in = new JsonObject();
+        in.add("items", items);
+        return new Act(TellPrompt.RESTOCK, in);
     }
 
     /** What the player typed, with the place names put back. */

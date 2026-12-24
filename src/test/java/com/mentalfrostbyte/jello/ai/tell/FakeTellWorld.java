@@ -46,6 +46,13 @@ final class FakeTellWorld implements TellWorld {
         return this.recent;
     }
 
+    @Nullable String schematic = "House";
+
+    @Override
+    public @Nullable String schematic() {
+        return this.schematic;
+    }
+
     @Override
     public BlockKind blockKind(String blockId) {
         return switch (blockId) {
@@ -111,6 +118,13 @@ final class FakeTellWorld implements TellWorld {
     @Override
     public Direction facing() {
         return this.facing;
+    }
+
+    @Nullable String design;
+
+    @Override
+    public @Nullable String design() {
+        return this.design;
     }
 
     @Override

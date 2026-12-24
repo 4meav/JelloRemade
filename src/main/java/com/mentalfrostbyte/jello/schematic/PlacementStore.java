@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Every placement the user made, per world, plus the active one per world and the ghost-preview switch, in
  * {@code <gameDir>/jello/schematics/placements.json}:
- * <pre>{"version": 1, "preview": true, "ghosts": true, "active": {"&lt;world&gt;": "&lt;id&gt;"}, "placements": [{id, file, world, origin, rotation, mirror, layerMin, layerMax?}]}</pre>
+ * <pre>{"version": 1, "preview": true, "ghosts": true, "active": {"&lt;world&gt;": "&lt;id&gt;"}, "placements": [{id, file, world, origin, rotation, mirror, layerMin, layerMax?, swaps?, repeat?}]}</pre>
  * Client thread only.
  */
 public final class PlacementStore {

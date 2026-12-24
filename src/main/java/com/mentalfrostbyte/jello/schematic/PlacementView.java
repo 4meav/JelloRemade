@@ -2,13 +2,19 @@ package com.mentalfrostbyte.jello.schematic;
 
 import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * A schematic seen through one revision of its {@link Placement}: what should be at each world position. States are
- * already mirrored and rotated, and cells outside the visible layers, outside the volume or structure void answer
+ * already swapped ({@link Swaps}), mirrored and rotated, a {@link Repeat} is folded in (the row or grid reads as one
+ * bigger schematic), and cells outside the visible layers, outside the volume, in the gaps between
+ * copies or structure void answer
  * {@code null} ("don't care"). Immutable; build a new one when {@link #isCurrent()} turns false. It is the
  * {@link BuildSpec} that "Build with Baritone" hands to {@code PathingService.buildSchematic} (CR-SCHEM-1).
  */
@@ -22,6 +28,11 @@ public final class PlacementView implements BuildSpec {
     private final int layerMax;
     private final BlockPos min;
     private final BlockPos max;
+    private final Repeat repeat;
+    /** The box of the placement itself, before repeating; and from one copy to the next, per axis. */
+    private final BlockPos firstMin;
+    private final BlockPos firstMax;
+    private final Vec3i step;
     private long visibleBlocks = -1L;
     private long @Nullable [] counts;
 
@@ -32,15 +43,27 @@ public final class PlacementView implements BuildSpec {
         this.transform = placement.transform();
         this.palette = new BlockState[schematic.palette().size()];
         for (int i = 0; i < this.palette.length; i++) {
-            this.palette[i] = this.transform.apply(schematic.palette().get(i));
+            this.palette[i] = this.transform.apply(placement.swaps().apply(schematic.palette().get(i)));
         }
         int top = schematic.sizeY() - 1;
         this.layerMin = Math.min(placement.layerMin(), top);
         this.layerMax = Math.max(this.layerMin, Math.min(placement.layerMax(), top));
         BlockPos[] box = this.transform.worldBox(schematic.minX(), schematic.minY() + this.layerMin, schematic.minZ(),
                 schematic.sizeX(), this.layerMax - this.layerMin + 1, schematic.sizeZ());
-        this.min = box[0];
-        this.max = box[1];
+        this.firstMin = box[0];
+        this.firstMax = box[1];
+        int sizeX = this.firstMax.getX() - this.firstMin.getX() + 1;
+        int sizeZ = this.firstMax.getZ() - this.firstMin.getZ() + 1;
+        // The file may have grown since the row was made: one copy then, rather than a box no scan gets through.
+        Repeat wanted = placement.repeat();
+        this.repeat = wanted.refusal(sizeX, schematic.sizeY(), sizeZ) == null ? wanted : Repeat.NONE;
+        // Whole copies stand on each other, whatever layers show.
+        this.step = new Vec3i(this.repeat.step(Direction.Axis.X, sizeX), this.repeat.step(Direction.Axis.Y, schematic.sizeY()),
+                this.repeat.step(Direction.Axis.Z, sizeZ));
+        BlockPos last = new BlockPos(this.step.getX() * (this.repeat.times(Direction.Axis.X) - 1), this.step.getY() * (this.repeat.times(Direction.Axis.Y) - 1),
+                this.step.getZ() * (this.repeat.times(Direction.Axis.Z) - 1));
+        this.min = this.firstMin.offset(Math.min(0, last.getX()), Math.min(0, last.getY()), Math.min(0, last.getZ()));
+        this.max = this.firstMax.offset(Math.max(0, last.getX()), Math.max(0, last.getY()), Math.max(0, last.getZ()));
     }
 
     public Schematic schematic() {
@@ -70,7 +93,38 @@ public final class PlacementView implements BuildSpec {
         return this.layerMax;
     }
 
-    /** Minimum world corner of the visible layers. */
+    /** How often it stands here ({@link Repeat#NONE} for once). */
+    public Repeat repeat() {
+        return this.repeat;
+    }
+
+    /** Where each copy is, as an offset from the first one: just zero without a repeat. */
+    public List<Vec3i> copies() {
+        if (this.repeat.isNone()) {
+            return List.of(Vec3i.ZERO);
+        }
+        List<Vec3i> out = new ArrayList<>();
+        for (int y = 0; y < this.repeat.times(Direction.Axis.Y); y++) {
+            for (int z = 0; z < this.repeat.times(Direction.Axis.Z); z++) {
+                for (int x = 0; x < this.repeat.times(Direction.Axis.X); x++) {
+                    out.add(new Vec3i(this.step.getX() * x, this.step.getY() * y, this.step.getZ() * z));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Minimum world corner of the first copy's visible layers. */
+    public BlockPos firstMin() {
+        return this.firstMin;
+    }
+
+    /** Maximum world corner of the first copy's visible layers (inclusive). */
+    public BlockPos firstMax() {
+        return this.firstMax;
+    }
+
+    /** Minimum world corner of the visible layers, every copy in it. */
     @Override
     public BlockPos min() {
         return this.min;
@@ -97,6 +151,15 @@ public final class PlacementView implements BuildSpec {
         if (!this.inBox(x, y, z)) {
             return -1;
         }
+        if (this.repeat != Repeat.NONE) {
+            x = fold(x, this.firstMin.getX(), this.firstMax.getX(), this.step.getX());
+            y = fold(y, this.firstMin.getY(), this.firstMax.getY(), this.step.getY());
+            z = fold(z, this.firstMin.getZ(), this.firstMax.getZ(), this.step.getZ());
+            if (x > this.firstMax.getX() || y > this.firstMax.getY() || z > this.firstMax.getZ()
+                    || x < this.firstMin.getX() || y < this.firstMin.getY() || z < this.firstMin.getZ()) {
+                return -1; // between two copies
+            }
+        }
         int lx = this.transform.localX(x, z);
         int ly = y - this.placement.origin().getY();
         int lz = this.transform.localZ(x, z);
@@ -105,6 +168,11 @@ public final class PlacementView implements BuildSpec {
         }
         int index = this.schematic.paletteIndex(lx, ly, lz);
         return Schematic.isIgnored(this.palette[index]) ? -1 : index;
+    }
+
+    /** A coordinate inside the row moved back by whole copies: into the first one, or into the gap after it. */
+    private static int fold(int at, int min, int max, int step) {
+        return step > 0 ? min + (at - min) % step : step < 0 ? max - (max - at) % -step : at;
     }
 
     /** The wanted state at a world position (transformed), or null for "not part of the schematic". */
@@ -127,11 +195,11 @@ public final class PlacementView implements BuildSpec {
         return this.palette.length;
     }
 
-    /** Non-air, non-void cells in the visible layers (counted once, on first call). */
+    /** Non-air, non-void cells in the visible layers of every copy (counted once, on first call). */
     public long visibleBlockCount() {
         if (this.visibleBlocks < 0L) {
             if (this.layerMin == 0 && this.layerMax == this.schematic.sizeY() - 1) {
-                this.visibleBlocks = this.schematic.blockCount();
+                this.visibleBlocks = this.schematic.blockCount() * this.repeat.copies();
             } else {
                 long[] counts = this.paletteCounts();
                 long total = 0L;
@@ -146,10 +214,13 @@ public final class PlacementView implements BuildSpec {
         return this.visibleBlocks;
     }
 
-    /** How many cells of each palette entry the visible layers hold (counted once; do not modify). */
+    /** How many cells of each palette entry the visible layers of every copy hold (counted once; do not modify). */
     public long[] paletteCounts() {
         if (this.counts == null) {
             this.counts = this.countPalette();
+            for (int i = 0; i < this.counts.length; i++) {
+                this.counts[i] *= this.repeat.copies();
+            }
         }
         return this.counts;
     }

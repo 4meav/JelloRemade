@@ -41,7 +41,12 @@ public final class JelloAiStartup {
                 created.tickWithoutPlayer();
             }
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> created.shutdown());
+        com.mentalfrostbyte.jello.ai.report.AiReports reports = com.mentalfrostbyte.jello.ai.report.AiReports.start(folder.resolve("ai"), created);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            reports.closing();
+            created.shutdown();
+            reports.close();
+        });
     }
 
     /** A job plans or works: no screen and no lost focus pauses the world ({@link JelloAiEngine#keepsWorldRunning}). */

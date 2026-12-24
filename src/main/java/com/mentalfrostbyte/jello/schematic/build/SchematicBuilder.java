@@ -8,6 +8,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.function.Predicate;
+
 /**
  * Build: hands the active placement to {@link PathingService#buildSchematic} (CR-SCHEM-1; Jello AI builds it, or
  * Baritone when that is the engine) and tracks it. Progress comes from Jello's own scan ({@link BuildProgress}).
@@ -69,12 +71,21 @@ public final class SchematicBuilder {
 
     /** Starts (or restarts) building {@code view}; false when there is no engine for it or it refused. */
     public boolean start(PlacementView view, boolean clearAir) {
+        return this.start(view, pathing -> pathing.buildSchematic(view.schematic().name(), view, clearAir));
+    }
+
+    /** Gets what {@code view} still needs, then builds it (Jello AI only, not in Jello Legit); false when it can't. */
+    public boolean gather(PlacementView view) {
+        return this.start(view, pathing -> pathing.gatherAndBuild(view.schematic().name()));
+    }
+
+    private boolean start(PlacementView view, Predicate<PathingService> how) {
         PathingService pathing = pathing();
         if (!pathing.isAvailable()) {
             return false;
         }
         try {
-            if (!pathing.buildSchematic(view.schematic().name(), view, clearAir)) {
+            if (!how.test(pathing)) {
                 return false;
             }
         } catch (RuntimeException e) {

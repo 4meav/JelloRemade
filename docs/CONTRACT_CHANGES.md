@@ -1335,3 +1335,60 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Junk:** `MineRules.junk` is dropped only as far as the job itself picked it up (a goal: since the goal began). As many of each item as the bag held then stay, for an area that keeps nothing too. A goal whose full bag has nothing of its own to drop ends and says so. The goal agent's `drop` follows the same rule for items on the junk list.
 - **Safety stops:** an unplanned fall no longer stops a job: it lands, plans again and goes on. A low-health stop eats while too hungry to heal and goes on by itself two hearts over the line (at least 70 % health), for every job; not in Jello Legit, and not once the player has moved. Stairs taken at a run count as one planned drop.
 - **Known blocks:** what a pass found is forgotten once unused for 3 seconds or from more than 4 chunks away, and "No more known" is only said after a new look. A mine job picks up what its ores dropped. Explore looks up to 64 chunks out for something new.
+
+## CR-PLUGIN-STORE: the plugin store (2026-12-24; the user: "Create a plugin store")
+- **New package** `plugin.store`: `PluginStore` (`view`, `refresh`, `reload`, `install`, `update`, `remove`), `StoreView`, `StoreEntry`, `StoreListing`. The screen waits for boards R1 and R2.
+- **Jello data:** new part kind `plugins` (`plugins.json`, `jello-plugins/1`), built and checked by `make-release.ps1 -Data`. The client fetches it at start. The launcher ignores it.
+- **`JelloData`, additive:** `PLUGINS`, `refresh(Runnable)`, `offline()`.
+- **`PluginManager`:** `checkCompatible` is public; `pluginsFolder()` follows `-Dfabric.modsFolder`.
+- **Mods folder:** the store's record is `.jello-plugins.json`; waiting updates are `.jello-store-*.new`. Only jars in that record with the same SHA-256 are ever replaced or removed.
+- **Loaded jars:** swapped by `StoreSwap`, a small Java process started as the game closes.
+- **Commands:** `.plugins store|install|update|remove`, also in Jello Legit.
+
+## CR-B5-AI-REPORT: the overnight report (2026-12-24; the user: "Also add the overnight report")
+- **`AiListener`:** `died(jobId, at)` and `answered(jobId, choice)`, both default methods.
+- **`JelloAi.history()`** is kept between starts, per world: `JelloAiEngine.clearHistory()` and `historyFrom(older)`; restored records get new ids. `JelloAiEngine.origin()`, `bag()` and `chatLine()` are public.
+- **New package** `ai.report` with `AiReports` as its only entry point, wired in `JelloAiStartup`. When the game closes, the order is `closing()`, engine `shutdown()`, `close()`. The screens wait for boards R11 and R12.
+- **New verb** `.ai report`. **New files:** `jello/ai/reports/`, `jello/ai/report.json`.
+- **Discord:** off by default. The webhook's address is only in `TokenVault`, under `Jello/ai-report/discord`; coordinates, server and names are left out unless switched on.
+
+## CR-B5-AI-DESIGN: build from a description (2026-12-24; the user: "build from description")
+- **Contract, `ai/api/JobSpec.java`, additive:** `record Design(Action action, String label)`, `enum Action { NEW, CHANGE, BUILD }`. Never a running job: `start` and `enqueue` hand it to `ai.design.Designer`, which shows a preview, or starts a `Build`.
+- **Contract, `ai/design/Designer.java` and `DesignView.java`, new:** `view()`, `design`, `change`, `build`, `discard`, `cancel` for the screen (board R3).
+- **How:** a model answers in a small JSON building language (`DesignParser`, strict; at most 48 x 48 x 48 and 20,000 blocks), with one repair round. Without a model Jello draws a cabin, house, tower, wall, bridge, pen or platform (`BuiltInDesigns`). The result is a normal file in `schematics/designs/`, selected as the placement. Nothing is built until the player says so.
+- **Chat:** `.ai design <text>`, `design change <text>`, `design build`, `design discard`. Tell Jello has a strict `design` tool, both parameters required. The game block names the design that is up.
+- **`SchematicManager`, additive:** `placement(String)`, `remove(Placement)`. `schematic/format/SpongeWriter` is shared with map art.
+
+## CR-B5-AI-STORAGE: a storage room that sorts itself, and things kept on you (2026-12-24; the user: "Add storage manager.")
+- **Contract, `ai/api/JobSpec.java`, additive:** `record Sort(String label)` and `record Restock(List<Keep> keep, boolean putAway)` with `record Keep(String item, int count)`. An empty list means the world's own keep list.
+- **For the screen, `ai/storage/Storage`** (boards R7 to R9): `view()` (`StorageView`), `preview()` (`StoragePreview`), the setters (they return what is wrong, or null), `sort()` and `restock(putAway)`. Client thread only.
+- **The room:** one box per world and dimension, saved in `jello/ai/storage/<world>.json` with its rules, the containers left out, and the keep list. Chests (double ones as one), barrels and shulker boxes; never trapped chests, hoppers, furnaces or ender chests.
+- **Where things go:** a rule of the player's, then a sign or item frame on the container, then what it mostly holds, then groups (`StorageGroups`).
+- **Safety:** nothing is dropped. The player's own things stay in the bag. Counts are checked before and after. A sort that is stopped says what is still in the bag, and the next sort puts that away. A container that is gone or won't open is left out and named.
+- **Restock first:** opt-in, off by default. Mine, Area, Farm, Fill, Build, Goal and Explore fetch what is missing from known chests before they start (`JelloAiEngine.begin` is split into `begin` and `run` for it).
+- **Jello Legit:** sorting and restocking are refused.
+- **Chat:** `.ai sort [plan]`, `.ai storage [set|name|skip|use|rule|forget]`, `.ai keep`, `.ai restock [away|auto on|off]`. Tell Jello and the goal agent have `sort_storage` and `restock`; Tell Jello's `restock` is not `strict`.
+- **Chests with a sign or item frame on the front:** `ChestTrip` looks past it to open them, for every job.
+
+## CR-B6-SCHEM-HELPER: swaps, repeat and gathering for schematics (2026-12-24; the user: "schematic helper")
+- **Placement:** keeps `swaps` and `repeat` (optional JSON fields, version stays 1). `PlacementView` applies both, so its min/max and counts cover all copies. The schematic file never changes.
+- **`SchematicHelper`** is the API for screens and commands: `view`, `blocks`, `needs`, `swap`, `unswap`, `clearSwaps`, `repeat`, `repeatOff`, `gather`.
+- **`JobSpec.Build(clearAir, label, gather, change)`:** `gather` gets the materials first (Jello only, refused in Jello Legit); `change` changes the placement instead of building, and `JelloAi.start` does that at once without a job. The old constructor stays.
+- **Pathing:** new `PathingService.gatherAndBuild(name)` and `PathingBackend.gatherAndBuild(name)`, both false by default.
+- **Tell Jello:** new tool `schematic` (not `strict`); `TellWorld.schematic()` defaults to null.
+- **Jobs:** `Job.protects(pos)`: digs never take blocks of the build itself. `Executor` sneaks while it climbs from a block that opens a screen. `Workbench` waits for the whole batch of a craft.
+- **Chat:** `.schematic swap <from> <to> [all]|clear`, `.schematic repeat <n> <direction> [gap] ...|off`, `.schematic needs`, `.schematic gather`.
+
+## CR-B5-AI-TRADE: Jello AI trades with villagers (2026-12-24; the user: "villager trading")
+
+- `JobSpec.Trade(buy, item, enchantment, level, count, maxPrice, each, reroll, label)`: `count` 0 sells everything;
+  `maxPrice` 0 is no limit, and is for the whole job unless `each`. Runs as `TradeJob`; refused in Jello Legit.
+- The job takes the cheapest known villager in stock, then the nearest, else looks at the villagers near. It pays from
+  the bag and known chests, trades in whole steps, never goes past the count or the highest price, and reports what
+  really arrived.
+- `TradeDesk` is the API for a screen: `read`, `offers`, `view`.
+- `.ai buy` and `.ai sell`, built-in reader sentences, the Tell Jello tool `trade` (not strict), the goal agent tool `trade`.
+- `LibrarianReroll` is the one reroll for AutoLibrarian and the job. At most 200 tries in a job, never a librarian that
+  has been traded with; it breaks only that villager's lectern, from where it can put it back, and says so if the
+  lectern is left out.
+- `TradeMemory.note`, `profession` and `offers` are public.

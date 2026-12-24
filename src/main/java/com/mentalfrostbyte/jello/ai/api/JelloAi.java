@@ -178,7 +178,7 @@ public interface JelloAi {
 
     void clearQueue();
 
-    /** This world's finished jobs, most recent first, at most 100 (memory only in beta 5). */
+    /** This world's finished jobs, most recent first, at most 100; kept between starts (CR-B5-AI-REPORT). */
     List<JobRecord> history();
 
     /** Starts a finished job's spec again. */

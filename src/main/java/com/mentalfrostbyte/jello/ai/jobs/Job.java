@@ -108,6 +108,11 @@ abstract class Job {
         return false;
     }
 
+    /** {@code pos} isn't to be dug for its block: it is part of what the job builds. */
+    boolean protects(long pos) {
+        return false;
+    }
+
     /** Items gained, for history. */
     java.util.Map<String, Integer> loot() {
         return java.util.Map.of();
@@ -137,6 +142,9 @@ abstract class Job {
     boolean canPause() {
         return true;
     }
+
+    /** {@link #etaTicks()}: nobody can say, and the route's time isn't it either. */
+    static final int NO_ETA = -2;
 
     /** Ticks to go when the job knows better than its route (a flight), else -1. */
     int etaTicks() {

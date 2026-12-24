@@ -14,11 +14,13 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import java.util.function.Predicate;
 
@@ -69,6 +72,15 @@ final class ChestTrip {
     private int lastSlot = -1;
     private int lastCount;
     private @Nullable String failure;
+    /** Moves things its own way while the chest is open (a sort, a restock); null for the plain put and take. */
+    private @Nullable ChestHands hands;
+
+    /** Goes to the chest and lets {@code hands} do the moving. */
+    static ChestTrip with(JelloAiEngine ai, JobSpec.Place place, ChestHands hands) {
+        ChestTrip out = new ChestTrip(ai, place, stack -> true);
+        out.hands = hands;
+        return out;
+    }
 
     ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep) {
         this(ai, place, keep, null, Integer.MAX_VALUE);
@@ -129,12 +141,40 @@ final class ChestTrip {
     /** Nothing between the eyes and the chest, which is where it will look to open it. */
     private boolean sees() {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) {
+        return player != null && this.lookAt(player) != null;
+    }
+
+    /** Where on the chest to look: its middle, else past the sign or item frame on its front; null when none of it is in sight. */
+    private @Nullable Vec3 lookAt(LocalPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 middle = Vec3.atCenterOf(this.chest);
+        if (this.clear(player, eye, middle)) {
+            return middle;
+        }
+        for (double y : new double[]{0.04, 0.45, 0.82}) {
+            for (double x : new double[]{0.08, 0.5, 0.92}) {
+                for (double z : new double[]{0.08, 0.5, 0.92}) {
+                    Vec3 at = new Vec3(this.chest.getX() + x, this.chest.getY() + y, this.chest.getZ() + z);
+                    if (this.clear(player, eye, at)) {
+                        return at;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean clear(LocalPlayer player, Vec3 eye, Vec3 at) {
+        BlockHitResult hit = player.level().clip(new ClipContext(eye, at, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.MISS && !hit.getBlockPos().equals(this.chest)) {
             return false;
         }
-        BlockHitResult hit = player.level().clip(new ClipContext(player.getEyePosition(), Vec3.atCenterOf(this.chest),
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(this.chest);
+        for (HangingEntity frame : player.level().getEntitiesOfClass(HangingEntity.class, new AABB(this.chest).inflate(1))) {
+            if (frame.getBoundingBox().clip(eye, at).isPresent()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** From the tunnel under a chest there is reach but no view of it: on to one of its sides, digging if it has to. */
@@ -182,9 +222,10 @@ final class ChestTrip {
         double ex = player.getX();
         double ey = player.getEyeY();
         double ez = player.getZ();
-        double dx = this.chest.getX() + 0.5 - ex;
-        double dy = this.chest.getY() + 0.5 - ey;
-        double dz = this.chest.getZ() + 0.5 - ez;
+        Vec3 look = Objects.requireNonNullElse(this.lookAt(player), Vec3.atCenterOf(this.chest));
+        double dx = look.x - ex;
+        double dy = look.y - ey;
+        double dz = look.z - ez;
         float yaw = Aim.yaw(dx, dz);
         float pitch = Aim.pitch(dx, dy, dz);
         this.turner.turn(player.getYRot(), player.getXRot(), yaw, pitch);
@@ -212,6 +253,9 @@ final class ChestTrip {
                 this.clicked = false;
                 this.lastSlot = -1;
                 this.clicks.clear();
+                if (this.hands != null) {
+                    this.hands.closed();
+                }
                 return;
             }
             this.state = this.moved > 0 ? State.DONE : State.FAILED;
@@ -222,6 +266,12 @@ final class ChestTrip {
         }
         if (this.wait > 0) {
             this.wait--;
+            return;
+        }
+        if (this.hands != null) {
+            if (this.hands.tick(player, menu)) {
+                this.close(player, menu);
+            }
             return;
         }
         if (!this.clicks.isEmpty()) {
@@ -325,7 +375,12 @@ final class ChestTrip {
         this.ai.executor().input().release();
         AiMenu.expect(false);
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && this.state == State.MOVING && AiMenu.opened(player) != null) {
+        AbstractContainerMenu menu = player != null && this.state == State.MOVING ? AiMenu.opened(player) : null;
+        if (player != null && menu != null) {
+            if (this.hands != null && this.hands.opened()) {
+                this.hands.look(player, menu);
+                com.mentalfrostbyte.jello.containersearch.ContainerCache.saw(this.chest, menu);
+            }
             player.closeContainer();
         }
     }

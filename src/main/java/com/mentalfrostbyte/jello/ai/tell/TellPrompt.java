@@ -18,7 +18,11 @@ public final class TellPrompt {
     public static final String FILL_BOX = "fill_box";
     public static final String STASH = "stash";
     public static final String TRADE = "trade";
+    public static final String SORT_STORAGE = "sort_storage";
+    public static final String RESTOCK = "restock";
     public static final String GOAL = "goal";
+    public static final String DESIGN = "design";
+    public static final String SCHEMATIC = "schematic";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
 
@@ -37,6 +41,11 @@ public final class TellPrompt {
             - When the player wants a result that takes steps they didn't list ("get 128 diamonds", "mine 8 ancient \
             debris, bring it back to the overworld and log off", "build a nether portal"), call \
             goal once instead: Jello's planner works out the steps itself and plays until it is done.
+            - When the player describes a building ("make a small oak cabin with a porch", "design a watchtower"), call \
+            design with action new and their words: Jello draws it as a preview and builds nothing yet. When the game \
+            block has a design and they want it different ("make it taller", "use spruce"), use action change; when they \
+            say to build that design, action build. Never add build to the answer that makes or changes a design. Plain \
+            boxes, walls and floors are fill_box, and a schematic the player loaded is a goal.
             - Leave out every setting the player didn't mention; Jello fills in the player's own defaults.
             - Don't refuse a job because of server rules, Jello Legit, tools, safety or distance. Jello checks those \
             itself and tells the player.
@@ -192,6 +201,25 @@ public final class TellPrompt {
         trade.addProperty("strict", false); // see fill_box
         tools.add(trade);
 
+        tools.add(tool(SORT_STORAGE, "Sort the player's storage room: open its chests and move every kind of item to the chest "
+                + "it belongs in. Not for the inventory.", props()));
+
+        JsonObject keep = described("array", "What the player wants to have on them from now on. Leave out when they only say to restock.");
+        JsonObject one = typed("object");
+        one.add("properties", props("item", string("A Minecraft item id or name."), "count", integer("How many to have on them.")));
+        JsonArray both = new JsonArray();
+        both.add("item");
+        both.add("count");
+        one.add("required", both);
+        one.addProperty("additionalProperties", false);
+        keep.add("items", one);
+        JsonObject restock = tool(RESTOCK, "Keep amounts of items on the player (\"keep 64 torches and 32 steak on me\") and fetch what is "
+                        + "missing from chests Jello knows.",
+                props("items", keep,
+                        "put_away", bool("True when the player also wants the rest of the inventory put in the storage.")));
+        restock.addProperty("strict", false); // see fill_box
+        tools.add(restock);
+
         tools.add(tool(GOAL, "Anything that takes steps the player didn't list: Jello's planner works out the steps "
                         + "(tools, food, travel, portals, crafting, chests, trading) and plays until it is done, without "
                         + "asking, then logs off or goes home if the player asks.",
@@ -207,6 +235,32 @@ public final class TellPrompt {
                                 + "didn't say.", "log_off", "go_home", "stay"),
                         "stop_by", string("A time of day to stop at, 24-hour HH:MM, only when the player gave one.")),
                 "task"));
+
+        tools.add(tool(DESIGN, "Design a building from the player's words and show it as a preview, change the design that is up, or "
+                        + "build it.",
+                props("action", choice("new: another building; change: the design in the game block, different; build: that design, "
+                                + "as it is.", "new", "change", "build"),
+                        "description", string("What to design or change, in the player's own words with every detail. For build, the "
+                                + "design's name.")),
+                "action", "description"));
+        JsonObject schematic = tool(SCHEMATIC, "The schematic the player has placed in the world: build it, get its materials first, build it "
+                        + "of other blocks, or repeat it in a row or a grid. One call for each thing.",
+                props(
+                        "action", choice("build: with what the player has; gather_and_build: get what it needs first, then build; "
+                                + "swap: another block or wood in place of one of its own; own_blocks: undo every swap; repeat: a row or a "
+                                + "grid of it; repeat_off: once again.", "build", "gather_and_build", "swap", "own_blocks", "repeat", "repeat_off"),
+                        "from", string("For swap: the block, wood or colour to replace, such as oak_stairs, oak or white."),
+                        "to", string("For swap: what goes in its place, of the same kind."),
+                        "all", bool("For swap of one block: true when its stairs, slabs, walls and so on change too."),
+                        "times", integer("For repeat: how many stand in the row, the first one included."),
+                        "direction", choice("For repeat: the way the row goes.", "north", "east", "south", "west", "up", "down"),
+                        "gap", integer("For repeat: empty blocks between two of them. Leave out for none."),
+                        "times2", integer("For a grid: how many the other way."),
+                        "direction2", choice("For a grid: the other way.", "north", "east", "south", "west", "up", "down"),
+                        "gap2", integer("For a grid: empty blocks between two of them that way.")),
+                "action");
+        schematic.addProperty("strict", false); // see fill_box
+        tools.add(schematic);
 
         tools.add(tool(QUEUE_OPTIONS, "When the jobs start. Call it first, and only when the player says to wait for the "
                         + "job running now.",

@@ -22,7 +22,8 @@ public sealed interface JobSpec {
      * {@link Permission.Activity#FARM}, the rest WALK.
      */
     default Permission.Activity activity() {
-        return this instanceof Mine || this instanceof Area || this instanceof Build || this instanceof Goal ? Permission.Activity.MINE
+        return this instanceof Mine || this instanceof Area || this instanceof Build || this instanceof Goal
+                || this instanceof Design d && d.action() == Design.Action.BUILD ? Permission.Activity.MINE
                 : this instanceof Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
     }
 
@@ -170,6 +171,37 @@ public sealed interface JobSpec {
     }
 
     /**
+     * Sort the storage room of this dimension (CR-B5-AI-STORAGE): what is in its containers goes where it belongs. See
+     * {@link com.mentalfrostbyte.jello.ai.storage.Storage}. Not in Jello Legit.
+     *
+     * @param label the room's name
+     */
+    record Sort(String label) implements JobSpec {
+    }
+
+    /**
+     * Fetch what is missing of the things the player keeps on them, from chests that were opened before. Not in Jello
+     * Legit.
+     *
+     * @param keep    goes on the player's list first, 0 taking an item off it; empty: the list as it is
+     * @param putAway puts the rest of the bag in the storage room before that
+     */
+    record Restock(List<Keep> keep, boolean putAway) implements JobSpec {
+        /** {@code count} of an item id on the player. */
+        public record Keep(String item, int count) {
+        }
+
+        public Restock {
+            keep = List.copyOf(keep);
+        }
+
+        @Override
+        public String label() {
+            return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.name.restock", "Restock");
+        }
+    }
+
+    /**
      * Fly there with the elytra (Go to's "Fly there"; lane b5-elytra's autopilot flies, see {@link ElytraFlight}).
      * {@link ElytraFlight.TakeOff#HIGH_SPOT_FIRST} walks to {@link ElytraFlight#takeOffSpot} first when there is one.
      * The flight lands near {@code pos}: {@code yKnown} and the y are only a hint. WALK rules; no guide line.
@@ -296,8 +328,28 @@ public sealed interface JobSpec {
      * Build the loaded schematic where it is placed ({@code SchematicManager}'s active one when the job starts).
      *
      * @param clearAir also take away what stands where the schematic has air
+     * @param gather   get what it needs first, from chests, by mining, crafting and smelting; false: build from the bag
+     *                 and the chests, and ask for the rest. Not in Jello Legit
+     * @param change   don't build: change the placement like this, swaps or a repeat (Tell Jello's "use spruce instead of
+     *                 oak"). {@code JelloAi.start} does it at once and leaves the running job alone
      */
-    record Build(boolean clearAir, String label) implements JobSpec {
+    record Build(boolean clearAir, String label, boolean gather,
+                 com.mentalfrostbyte.jello.schematic.@Nullable SchematicChange change) implements JobSpec {
+        public Build(boolean clearAir, String label) {
+            this(clearAir, label, false, null);
+        }
+    }
+
+    /**
+     * Design a building from words, change the design that is up, or build it ({@code ai.design.Designer}). Never a
+     * running job: starting it shows a preview, or starts a {@link Build}.
+     *
+     * @param label the player's words; for {@link Action#BUILD} the design's name
+     */
+    record Design(Action action, String label) implements JobSpec {
+        public enum Action {
+            NEW, CHANGE, BUILD
+        }
     }
 
     /**

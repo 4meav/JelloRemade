@@ -62,6 +62,16 @@ public interface TellWorld {
     /** The chest "the chest" means for a put or a take of {@code items} (all when empty); null when there is none. */
     @Nullable Place chest(boolean take, List<String> items);
 
+    /** What the player's storage room is called. */
+    default String storage() {
+        return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.storage.name", "Storage");
+    }
+
+    /** The name of the schematic placed in this world, or null. */
+    default @Nullable String schematic() {
+        return null;
+    }
+
     /** Lowest block Y in this dimension. */
     int minY();
 
@@ -73,6 +83,11 @@ public interface TellWorld {
 
     /** The horizontal way the player faces. */
     Direction facing();
+
+    /** The name of the building design that is up ({@code ai.design.Designer}), or null. */
+    default @Nullable String design() {
+        return null;
+    }
 
     /** "pickaxe: iron, free slots: 5-9, torches: yes, food: yes", or null when not in a world. */
     @Nullable String inventorySummary();

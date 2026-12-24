@@ -195,6 +195,12 @@ final class GoalActs {
                     String no = ai.refuses(read.trade());
                     yield no != null ? new Now(no) : new Run(ai.goalChild(read.trade()), what);
                 }
+                case "sort_storage", "restock" -> {
+                    JobSpec job = name.equals("restock") ? new JobSpec.Restock(List.of(), false)
+                            : new JobSpec.Sort(com.mentalfrostbyte.jello.ai.storage.Storage.label());
+                    String no = ai.refuses(job);
+                    yield no != null ? new Now(no) : new Run(ai.goalChild(job), what);
+                }
                 case "break_block" -> {
                     BlockPos p = pos(in);
                     if (player.level().getBlockState(p).isAir()) {

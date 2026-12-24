@@ -8,7 +8,10 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.design.Designer;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.schematic.SchematicChange;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -142,6 +145,7 @@ public final class TellParser {
         int leftOut = Math.max(0, drafts.size() - MAX_JOBS);
         List<Draft> kept = new ArrayList<>(drafts.subList(0, Math.min(MAX_JOBS, drafts.size())));
         chainWhenDone(kept);
+        lookFirst(kept);
         return new Result(kept, mode, null, leftOut);
     }
 
@@ -191,13 +195,54 @@ public final class TellParser {
                 case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
                 case TellPrompt.TRADE -> this.trade(input);
+                case TellPrompt.SORT_STORAGE -> {
+                    JobSpec.Sort sort = new JobSpec.Sort(this.world.storage());
+                    yield ready(TellPrompt.SORT_STORAGE, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(sort), sort, List.of());
+                }
+                case TellPrompt.RESTOCK -> restock(input);
                 case TellPrompt.GOAL -> this.goal(input);
+                case TellPrompt.DESIGN -> this.design(input);
+                case TellPrompt.SCHEMATIC -> this.schematic(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
                         JelloText.t("ai.tell.refuse.unknownTool", "Jello AI has no job like that"));
             };
         } catch (BadInput e) {
             return refused(call.name(), JelloText.t("ai.tell.title.unreadable", "A job Jello couldn't read"),
                     JelloText.t("ai.tell.refuse.unreadable", "Jello couldn't read this job"));
+        }
+    }
+
+    // ---- Design ------------------------------------------------------------------------------------------------
+
+    private Draft design(JsonObject in) throws BadInput {
+        String current = this.world.design();
+        JobSpec.Design.Action action = switch (text(in, "action")) {
+            case "new" -> JobSpec.Design.Action.NEW;
+            case "change" -> JobSpec.Design.Action.CHANGE;
+            case "build" -> JobSpec.Design.Action.BUILD;
+            default -> throw new BadInput();
+        };
+        String words = TellText.oneLine(text(in, "description"), Designer.MAX_WORDS);
+        if (action == JobSpec.Design.Action.BUILD && current != null) {
+            words = current;
+        }
+        JobSpec.Design spec = new JobSpec.Design(action, words);
+        String title = AiWords.jobName(spec);
+        return action != JobSpec.Design.Action.NEW && current == null ? refused(TellPrompt.DESIGN, title, Designer.none())
+                : ready(TellPrompt.DESIGN, title, spec, List.of());
+    }
+
+    /** A design is looked at before it is built: no build in the answer that makes or changes it. */
+    private static void lookFirst(List<Draft> drafts) {
+        boolean drawn = false;
+        for (int i = 0; i < drafts.size(); i++) {
+            if (drafts.get(i).spec() instanceof JobSpec.Design d) {
+                if (d.action() == JobSpec.Design.Action.BUILD && drawn) {
+                    drafts.set(i, refused(TellPrompt.DESIGN, drafts.get(i).title(),
+                            JelloText.t("ai.design.lookFirst", "Look at the preview first, then say “build it”.")));
+                }
+                drawn |= d.action() != JobSpec.Design.Action.BUILD;
+            }
         }
     }
 
@@ -625,6 +670,35 @@ public final class TellParser {
         return n == null ? 0 : (int) Math.max(0, Math.min(1_000_000, n));
     }
 
+    private static Draft restock(JsonObject in) throws BadInput {
+        String title = JelloText.t("ai.name.restock", "Restock");
+        List<JobSpec.Restock.Keep> keep = new ArrayList<>();
+        if (in.get("items") instanceof JsonArray list) {
+            for (JsonElement element : list) {
+                if (!(element instanceof JsonObject one)) {
+                    throw new BadInput();
+                }
+                String name = TellText.oneLine(text(one, "item"), 48);
+                List<String> ids = com.mentalfrostbyte.jello.ai.jobs.AiItems.ids(name);
+                Long count = optLong(one, "count");
+                if (ids.isEmpty()) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.tell.refuse.noItem", "Jello doesn't know an item called “{0}”", name));
+                }
+                if (com.mentalfrostbyte.jello.ai.jobs.AiItems.groupName(ids) != null) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.cmd.keep.which", "Name one kind of {0}, such as {1}", name,
+                            ids.getFirst().replace("minecraft:", "")));
+                }
+                if (count == null || count < 0 || count > com.mentalfrostbyte.jello.ai.storage.StorageStore.MOST) {
+                    return refused(TellPrompt.RESTOCK, title, JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}",
+                            number(com.mentalfrostbyte.jello.ai.storage.StorageStore.MOST)));
+                }
+                keep.add(new JobSpec.Restock.Keep(ids.getFirst(), count.intValue()));
+            }
+        }
+        JobSpec.Restock restock = new JobSpec.Restock(keep, optBool(in, "put_away"));
+        return ready(TellPrompt.RESTOCK, title, restock, List.of(com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobDetail(restock)));
+    }
+
     /** A saved place, or for "the chest" and no name at all, the chest {@link TellWorld#chest} picks. */
     private Resolved resolveChest(@Nullable String asked, boolean take, List<String> items) {
         String name = TellText.oneLine(asked, 64).toLowerCase(Locale.ROOT).replaceFirst("^(the|my|a|this|that) ", "").replaceFirst("^(nearest|closest) ", "");
@@ -637,6 +711,49 @@ public final class TellParser {
         TellWorld.Place chest = this.world.chest(take, items);
         return chest != null ? new Resolved(chest, chest.name(), null)
                 : new Resolved(null, JelloText.t("ai.tell.label.chest", "a chest"), com.mentalfrostbyte.jello.ai.jobs.AiGrammar.noChest(take, items));
+    }
+
+    // ---- The placed schematic (CR-B6-SCHEM-HELPER) -------------------------------------------------------------
+
+    private Draft schematic(JsonObject in) throws BadInput {
+        String action = text(in, "action").toLowerCase(Locale.ROOT);
+        String name = this.world.schematic();
+        JobSpec.Build build;
+        switch (action) {
+            case "build", "gather_and_build" -> build = new JobSpec.Build(false, name == null ? "" : name, action.startsWith("gather"), null);
+            case "swap" -> build = change(SchematicChange.swap(TellText.oneLine(text(in, "from"), 48), TellText.oneLine(text(in, "to"), 48), optBool(in, "all")));
+            case "own_blocks" -> build = change(SchematicChange.of(SchematicChange.Kind.CLEAR_SWAPS));
+            case "repeat_off" -> build = change(SchematicChange.of(SchematicChange.Kind.REPEAT_OFF));
+            case "repeat" -> {
+                Long times = optLong(in, "times");
+                Direction way = Direction.byName(String.valueOf(optText(in, "direction")).toLowerCase(Locale.ROOT));
+                if (times == null || way == null) {
+                    throw new BadInput();
+                }
+                Long gap = optLong(in, "gap");
+                Long times2 = optLong(in, "times2");
+                Long gap2 = optLong(in, "gap2");
+                try {
+                    build = change(SchematicChange.repeat(times, way, gap == null ? 0 : gap, times2 == null ? 1 : times2,
+                            Direction.byName(String.valueOf(optText(in, "direction2")).toLowerCase(Locale.ROOT)), gap2 == null ? 0 : gap2));
+                } catch (IllegalArgumentException e) {
+                    return refused(TellPrompt.SCHEMATIC, JelloText.t("ai.tell.title.repeat", "Repeat the schematic"), e.getMessage());
+                }
+            }
+            default -> throw new BadInput();
+        }
+        String title = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(build);
+        if (name == null) {
+            return refused(TellPrompt.SCHEMATIC, title.strip(), JelloText.t("ai.build.none", "Load a schematic first"));
+        }
+        if (build.gather() && this.ai.legit()) {
+            return refused(TellPrompt.SCHEMATIC, title, JelloText.t("ai.gather.notLegit", "Jello gets a build's materials in Jello, not in Jello Legit"));
+        }
+        return ready(TellPrompt.SCHEMATIC, title, build, build.gather() ? List.of(JelloText.t("ai.tell.note.gather", "Gets what it needs first")) : List.of());
+    }
+
+    private static JobSpec.Build change(SchematicChange change) {
+        return new JobSpec.Build(false, change.label(), false, change);
     }
 
     // ---- Goal (CR-B5-AI-GOAL) ----------------------------------------------------------------------------------

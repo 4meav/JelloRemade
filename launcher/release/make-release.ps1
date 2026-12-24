@@ -50,8 +50,8 @@
   - The client jar must have been built as -Version (gradlew build -PjelloRelease=<version>): its
     META-INF/jello/release.txt must say -Version, since the client reads its own version there for the Jello data.
   - -Data (schema jello-data/1, PLAN of the online data): one part per release/data/addons/<minecraft>.json (the
-    compatible-mods.json of that Minecraft version, its client_min in release/data/data.json), news.json,
-    notices.json, the client's assets/sigma/jello/server-rules.json and every language but English of the launcher
+    compatible-mods.json of that Minecraft version, its client_min in release/data/data.json), plugins.json (the
+    client's plugin store, schema jello-plugins/1), news.json, notices.json, the client's assets/sigma/jello/server-rules.json and every language but English of the launcher
     (crates/jello-launcher/locales) and the client (src/main/resources/assets/sigma/i18n), each with its done and
     reviewed percentages counted as the apps count them. Part files are named with the revision (news.r4.json) and
     copied byte for byte.
@@ -245,6 +245,24 @@ if ($Data) {
         if (-not $mins -or -not $mins.ContainsKey($mc) -or $mins[$mc] -notmatch $semver) { Fail "release/data/data.json names no client_min for Minecraft $mc" }
         Add-Part $f.FullName "addons-$mc.r$Revision.json" ([ordered]@{ kind = 'addons'; minecraft = $mc; client_min = $mins[$mc] })
     }
+    # the client's plugin store: the checks of its StoreListing, and a plugin the add-on list has too is the same file there
+    $store = Read-Json (Join-Path $src 'plugins.json')
+    if ($store.schema -ne 'jello-plugins/1') { Fail 'release/data/plugins.json is not jello-plugins/1' }
+    foreach ($p in @($store.plugins)) {
+        $where = "release/data/plugins.json: $($p['id']) $($p['version'])"
+        foreach ($k in 'id', 'title', 'summary', 'author', 'version', 'minecraft', 'plugin_api', 'file', 'url', 'sha256', 'size', 'license', 'page') {
+            if (-not $p[$k]) { Fail "$where has no $k" }
+        }
+        if ($p.sha256 -cnotmatch '^[0-9a-f]{64}$' -or [long]$p.size -le 0 -or [long]$p.size -gt 32MB) { Fail "$where has no SHA-256, or a size the client refuses" }
+        if ($p.file -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._+()-]*\.jar$') { Fail "$where : file name $($p.file) is not a plain jar name" }
+        if ($p.url -cnotmatch '^https://(cdn\.modrinth\.com/data/|github\.com/[^/]+/[^/]+/releases/download/)[^?#@\\ ]+$') { Fail "$where : $($p.url) is not an address the client downloads from" }
+        $listFile = Join-Path $src "addons/$($p.minecraft).json"
+        if (-not (Test-Path -LiteralPath $listFile)) { Fail "$where is for Minecraft $($p.minecraft), which has no add-on list" }
+        foreach ($m in @((Read-Json $listFile)['plugins'] | Where-Object { $_ -and $_.id -eq $p.id -and $_.version -eq $p.version })) {
+            if ($m.file -ne $p.file -or $m.url -ne $p.url -or $m.sha256 -ne $p.sha256 -or [long]$m.size -ne [long]$p.size) { Fail "$where is another file in $(Split-Path -Leaf $listFile)" }
+        }
+    }
+    Add-Part (Join-Path $src 'plugins.json') "plugins.r$Revision.json" ([ordered]@{ kind = 'plugins' })
     # What's new
     $news = Read-Json (Join-Path $src 'news.json')
     if ($news.schema -ne 'jello-news/1' -or -not $news.id -or -not $news.headline.en -or -not $news.text.en) { Fail 'release/data/news.json is not jello-news/1 with an id and English headline and text' }
@@ -310,7 +328,7 @@ if ($Data) {
     Get-ChildItem -LiteralPath $out -File | Sort-Object Name | ForEach-Object { '  {0,-40} {1,10:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
     Write-Host ''
     Write-Host 'To publish it (only with the OK for this revision): the parts first, the index last.'
-    Write-Host "  gh release view data --repo $repo *> `$null; if (`$LASTEXITCODE -ne 0) { gh release create data --repo $repo --title 'Jello data' --notes 'Add-on lists, news, notices, server rules and language packs for the Jello launcher and client.' --latest=false }"
+    Write-Host "  gh release view data --repo $repo *> `$null; if (`$LASTEXITCODE -ne 0) { gh release create data --repo $repo --title 'Jello data' --notes 'Add-on lists, the plugin store, news, notices, server rules and language packs for the Jello launcher and client.' --latest=false }"
     Write-Host "  gh release upload data --repo $repo $((($parts | ForEach-Object { '"' + (Join-Path $out $_.file) + '"' }) -join ' '))"
     Write-Host "  gh release upload data --repo $repo `"$(Join-Path $out 'jello-data.json')`" --clobber"
     Write-Host 'Then the parts of the revisions before the previous one (the previous stays until the next):'

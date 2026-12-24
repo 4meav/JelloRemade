@@ -286,6 +286,12 @@ public final class SigmaPathingService implements PathingService {
         return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), legit -> this.router.pickBuild(legit), backend -> backend.buildSchematic(name, spec, clearAir));
     }
 
+    /** CR-B6-SCHEM-HELPER. */
+    @Override
+    public boolean gatherAndBuild(String name) {
+        return this.startProcess(JelloText.t("pathing.process.building", "Building {0}", name), legit -> this.router.pickGather(legit), backend -> backend.gatherAndBuild(name));
+    }
+
     @Override
     public BuildEngine buildEngine() {
         return this.config.buildEngine();

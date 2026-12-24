@@ -195,6 +195,8 @@ public final class AiWords {
             case JobSpec.Stash s when s.take() -> t("ai.job.take", "Taking {0} from {1}", chestItems(s), s.label());
             case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.job.put", "Putting {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
+            case JobSpec.Sort s -> t("ai.job.sort", "Sorting {0}", s.label());
+            case JobSpec.Restock r -> t("ai.job.restock", "Restocking");
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> jobName(f);
             case JobSpec.Goal g -> t("ai.job.goal", "{0} overnight", g.label());
@@ -204,8 +206,10 @@ public final class AiWords {
                 case SHELL -> t("ai.job.shell", "Building a shell");
                 case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
             };
+            case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
             case JobSpec.Trade tr -> tr.buy() ? t("ai.job.buy", "Buying {0}", tr.label()) : t("ai.job.sell", "Selling {0}", tr.label());
+            case JobSpec.Design d -> jobName(d);
         };
     }
 
@@ -245,6 +249,8 @@ public final class AiWords {
             case JobSpec.Stash s when s.take() -> t("ai.name.take", "Take {0} from {1}", chestItems(s), s.label());
             case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.name.put", "Put {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
+            case JobSpec.Sort s -> t("ai.name.sort", "Sort {0}", s.label());
+            case JobSpec.Restock r -> t("ai.name.restock", "Restock");
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> t("ai.name.goal", "Get {0}", g.label());
@@ -254,8 +260,14 @@ public final class AiWords {
                 case SHELL -> t("ai.name.shell", "Shell round {0}", f.label());
                 case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
             };
+            case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
             case JobSpec.Trade tr -> tr.buy() ? t("ai.name.buy", "Buy {0}", tr.label()) : t("ai.name.sell", "Sell {0}", tr.label());
+            case JobSpec.Design d -> switch (d.action()) {
+                case NEW -> t("ai.name.design", "Design: {0}", d.label());
+                case CHANGE -> t("ai.name.design_change", "Change the design: {0}", d.label());
+                case BUILD -> t("ai.name.build", "Build {0}", d.label());
+            };
         };
     }
 
@@ -271,6 +283,8 @@ public final class AiWords {
             case JobSpec.Mine m -> mineHow(m);
             case JobSpec.Area a -> t("ai.detail.area", "{0} × {1} × {2} · {3} blocks", a.sizeX(), a.sizeY(), a.sizeZ(), num(a.volume()));
             case JobSpec.Stash s -> dimension(s.place().dimension()) + " · " + coords(s.place().pos());
+            case JobSpec.Sort s -> t("ai.detail.sort", "Every chest in the storage room");
+            case JobSpec.Restock r -> restock(r);
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
                     + (f.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
@@ -278,13 +292,27 @@ public final class AiWords {
             case JobSpec.Goal g -> AiGoalWords.how(g);
             case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
                     + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
+            case JobSpec.Build b when b.gather() -> t("ai.detail.build_gather", "The loaded schematic · gets what it needs first");
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
             case JobSpec.Trade tr -> !tr.buy() ? t("ai.detail.sell", "To the villager that pays the most")
                     : (tr.maxPrice() == 0 ? t("ai.detail.buy", "From the cheapest villager")
                     : tr.each() ? t("ai.detail.buy_each", "For {0} emeralds each at most", num(tr.maxPrice()))
                     : t("ai.detail.buy_max", "For {0} emeralds at most", num(tr.maxPrice())))
                     + (tr.reroll() ? " · " + t("ai.detail.buy_reroll", "rerolls a librarian if needed") : "");
+            case JobSpec.Design d -> d.action() == JobSpec.Design.Action.BUILD ? t("ai.detail.design_build", "The design in the preview")
+                    : t("ai.detail.design", "Shows a preview, builds nothing yet");
         };
+    }
+
+    /** "Keeps 64 × torch, 32 × steak on you". */
+    private static String restock(JobSpec.Restock r) {
+        if (r.keep().isEmpty()) {
+            return r.putAway() ? t("ai.detail.restock_away", "Puts the rest away, then fetches what is missing")
+                    : t("ai.detail.restock", "Fetches what is missing on you");
+        }
+        List<String> items = new java.util.ArrayList<>();
+        r.keep().forEach(k -> items.add(num(k.count()) + " × " + lowerName(blockName(k.item()))));
+        return t("ai.detail.restock_keep", "Keeps {0} on you", String.join(", ", items));
     }
 
     /** "Branch mine at Y −58" → "branch mine at Y −58": only the first letter. */
@@ -368,12 +396,15 @@ public final class AiWords {
             case JobSpec.Mine m -> m.blocks().isEmpty() ? "minecraft:iron_pickaxe" : m.blocks().getFirst();
             case JobSpec.Area a -> "minecraft:diamond_shovel";
             case JobSpec.Stash s -> "minecraft:chest";
+            case JobSpec.Sort s -> "minecraft:barrel";
+            case JobSpec.Restock r -> r.keep().isEmpty() ? "minecraft:chest" : r.keep().getFirst().item();
             case JobSpec.Fly f -> "minecraft:elytra";
             case JobSpec.Farm f -> "minecraft:wheat";
             case JobSpec.Goal g -> g.item();
             case JobSpec.Fill f -> f.block();
             case JobSpec.Build b -> "minecraft:bricks";
             case JobSpec.Trade tr -> tr.item();
+            case JobSpec.Design d -> "minecraft:oak_door";
         };
     }
 
@@ -619,6 +650,8 @@ public final class AiWords {
                 case JobSpec.Stash s when s.take() -> t("ai.done.take", "Took {0} from {1}", chestItems(s), s.label());
                 case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.done.put", "Put {0} in {1}", chestItems(s), s.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
+                case JobSpec.Sort s -> t("ai.done.sort", "Sorted {0}", s.label());
+                case JobSpec.Restock r -> t("ai.done.restock", "Restocked");
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
                 case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
                 case JobSpec.Goal g -> t("ai.done.goal", "Got {0}", g.label());
@@ -628,8 +661,10 @@ public final class AiWords {
                     case SHELL -> t("ai.done.shell", "Shell built");
                     case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
                 };
+                case JobSpec.Build b when b.change() != null -> b.label();
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
                 case JobSpec.Trade tr -> jobName(tr);
+                case JobSpec.Design d -> jobName(d);
             };
         }
 

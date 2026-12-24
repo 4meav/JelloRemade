@@ -56,10 +56,43 @@ class PlainReaderTest {
         assertEquals("{\"blocks\":[\"minecraft:stone\"],\"y\":11,\"keep_other_ores\":true}", this.input("mine stone at y 11 and keep other ores"));
     }
 
+    @Test
+    void designs() {
+        this.all("make a small oak cabin with a porch", "Design: make a small oak cabin with a porch",
+                "Design me a watchtower, 12 blocks high", "Design: me a watchtower, 12 blocks high",
+                "I want a birch house with a flat roof", "Design: make a birch house with a flat roof",
+                "mine 20 oak logs, then build a bridge", "Mine 20 Oak Log | Design: build a bridge",
+                "build a wall of oak planks 10 long and 4 high", "Fill 10×4×1");
+        this.world.design = "Oak cabin";
+        this.all("make it taller and use spruce", "Change the design: make it taller and use spruce",
+                "make it wider and use spruce instead of oak", "Change the design: make it wider and use spruce instead of oak",
+                "change the walls to spruce", "Change the design: change the walls to spruce",
+                "build it", "Build Oak cabin",
+                "design a tower and build it", "Design: a tower | refused: Build Oak cabin");
+    }
+
     private String input(String typed) {
         List<ModelReply.ToolCall> calls = this.reply(typed).calls();
         assertEquals(1, calls.size(), typed);
         return String.valueOf(calls.getFirst().input());
+    }
+
+    @Test
+    void storage() {
+        this.all("sort my storage", "Sort Storage",
+                "please organize the chests", "Sort Storage",
+                "tidy up my storage room then go home", "Sort Storage | Go to Home",
+                "restock", "Restock",
+                "keep 64 torches on me", "Restock",
+                "mine 20 iron and keep 64 torches on me", "Mine 20 Iron Ore | Restock",
+                "sort my inventory", "? “sort my inventory” isn't clear.",
+                "keep 3 blorps on me", "? “keep 3 blorps on” isn't clear.");
+        assertEquals("{\"items\":[{\"item\":\"torches\",\"count\":64},{\"item\":\"steak\",\"count\":32}]}",
+                this.input("keep a stack of torches and 32 steak on me"));
+        TellParser.Draft d = new TellParser(this.world, new FakeJelloAi()).parse(this.reply("keep 64 torches and 32 steak on me")).drafts().getFirst();
+        assertEquals(new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock(List.of(
+                new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock.Keep("minecraft:torch", 64),
+                new com.mentalfrostbyte.jello.ai.api.JobSpec.Restock.Keep("minecraft:cooked_beef", 32)), false), d.spec());
     }
 
     @Test
@@ -98,6 +131,32 @@ class PlainReaderTest {
         assertTrue(this.cards("sell everything but my sticks").startsWith("? "));
         assertTrue(this.cards("buy 5 emeralds").startsWith("? "));
         assertTrue(this.cards("sell all my logs").startsWith("? "));
+    }
+
+    @Test
+    void schematics() {
+        this.all("use spruce instead of oak", "Use spruce instead of oak",
+                "please use stone bricks instead of the cobblestone, then build it", "Use stone bricks instead of cobblestone | Build House",
+                "change the oak stairs to birch stairs", "Use birch stairs instead of oak stairs",
+                "replace oak with spruce in the schematic", "Use spruce instead of oak",
+                "use the original blocks again", "Use the schematic’s own blocks",
+                "repeat it 5 times to the east", "5 in a row, east",
+                "repeat the build three times north with 2 blocks between them", "3 in a row, north, 2 blocks apart",
+                "repeat it 3 by 2 to the east and south", "3 × 2, east and south",
+                "repeat it 4 times to the right", "4 in a row, east",
+                "build the schematic once", "Build it once",
+                "get what the build needs", "Build House",
+                "use spruce instead of oak and repeat it 2 times up and get the materials for the build and then build it",
+                "Use spruce instead of oak | 2 in a row, up | Build House",
+                "repeat it 5 times", "? Say how often and which way, like “repeat it 5 times to the east”.",
+                "repeat it 500 times east", "refused: Repeat the schematic",
+                "repeat it 5 times east but not yet", "? “repeat it 5 times east but not yet” isn't clear.");
+        assertEquals("{\"action\":\"gather_and_build\"}", this.input("gather everything the schematic needs"));
+        assertEquals("{\"action\":\"swap\",\"from\":\"oak planks\",\"to\":\"spruce planks\",\"all\":true}",
+                this.input("use spruce planks instead of everything made of oak planks"));
+        assertEquals("fill_box", this.reply("replace the dirt with stone from 0 60 0 to 4 60 4").calls().getFirst().name());
+        this.world.schematic = null;
+        assertEquals("refused: Use spruce instead of oak", this.cards("use spruce instead of oak"));
     }
 
     @Test

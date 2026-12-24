@@ -1,0 +1,69 @@
+# The storage room's own settings: a rule (diamonds go in the empty chest at 18), a chest that is left out, a shulker box,
+# then the plain take and put, and Jello Legit, where neither a sort nor a restock runs.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-storage-rules.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /setblock 6 150 8 chest[facing=south]{Items:[{Slot:0b,id:"minecraft:sand",count:64},{Slot:1b,id:"minecraft:bread",count:20},{Slot:2b,id:"minecraft:diamond",count:10},{Slot:3b,id:"minecraft:redstone",count:12}]}
+cmd /setblock 9 150 8 chest[facing=south]{Items:[{Slot:0b,id:"minecraft:wheat",count:30},{Slot:1b,id:"minecraft:bread",count:9},{Slot:2b,id:"minecraft:diamond",count:4},{Slot:3b,id:"minecraft:gravel",count:21}]}
+cmd /setblock 12 150 8 purple_shulker_box[facing=up]{Items:[{Slot:0b,id:"minecraft:redstone",count:50},{Slot:1b,id:"minecraft:sand",count:6}]}
+cmd /setblock 15 150 8 chest[facing=south]{Items:[{Slot:0b,id:"minecraft:bread",count:33},{Slot:1b,id:"minecraft:diamond",count:2}]}
+cmd /setblock 18 150 8 chest[facing=south]
+cmd /tp @s 18.5 150 10.5 180 40
+sleep-real 1500
+log step 1 before
+ai engine blocks 6 150 8 18 150 8
+ai engine exec storage set 14
+ai engine exec storage rule diamond
+cmd /tp @s 15.5 150 10.5 180 40
+sleep-real 1000
+ai engine exec storage skip
+log step 2 sort
+ai engine exec sort
+sleep-job 60000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 18 150 8
+ai engine exec storage
+log step 3 take
+cmd /tp @s 12.5 150 14.5 0 0
+sleep-real 1000
+ai engine exec take 5 bread
+sleep-job 30000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 18 150 8
+log step 4 put
+cmd /tp @s 12.5 150 14.5 0 0
+sleep-real 1000
+ai engine exec put 3 bread
+sleep-job 30000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 18 150 8
+log step 5 legit
+mode legit
+open none
+sleep-real 1000
+ai engine exec keep 8 bread
+ai engine exec sort
+ai engine exec restock
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 18 150 8
+log step end
+quit

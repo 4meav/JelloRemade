@@ -285,6 +285,43 @@ keep their shapes stable.
   `config.json` yet, so a switch turned off before the first run holds. Ids that are not installed are logged and
   skipped. If a listed plugin already has an entry, the flag still sets it off.
 
+## The plugin store
+
+`com.mentalfrostbyte.jello.plugin.store` gets, updates and removes the plugins of one list. In chat: `.plugins store`,
+`.plugins install <id>`, `.plugins update <id>`, `.plugins remove <id>`. Its screen reads `PluginStore.get().view()`.
+
+**The list** is `launcher/release/data/plugins.json`, published as the part `plugins` of the Jello data (the index has its size
+and SHA-256; `make-release.ps1 -Data` checks it). A listing that fails a check is left out.
+
+```json
+{
+  "schema": "jello-plugins/1",
+  "plugins": [{
+    "id": "my-plugin", "title": "My Plugin", "summary": "What it adds, in one line", "author": "You",
+    "version": "1.0.0", "minecraft": "26.4.1", "jello_min": "6.0.0-beta.5", "plugin_api": 2,
+    "file": "my-plugin-1.0.0.jar",
+    "url": "https://github.com/you/my-plugin/releases/download/v1.0.0/my-plugin-1.0.0.jar",
+    "sha256": "<64 hex digits>", "size": 12345,
+    "license": "MIT", "page": "https://github.com/you/my-plugin",
+    "notes": "What the player should know first", "legit_safe": false
+  }]
+}
+```
+
+- `jello_min` and `notes` may be left out. `id`, `version` and the `jello` entrypoint must be the jar's own.
+- `url` is a file on `cdn.modrinth.com/data/` or of a GitHub release. At most 32 MB.
+- A plugin may be listed once per Minecraft version, and again in an older version for older Jello releases: the newest that
+  runs is offered.
+
+**What it touches:** only jars it put in the mods folder itself, which it names with their SHA-256 in `.jello-plugins.json` there.
+A jar the player added, changed or renamed is the player's; one in the launcher's `.jello-client.json` is the launcher's.
+Profiles that share a mods folder share its plugins.
+
+**Restarts:** a new jar goes into the folder at once and starts at the next start. A jar the game has open can't be replaced or
+deleted on Windows, so an update waits next to it as `.jello-store-*.new` (which Fabric skips) and a removal waits in the
+record. As the game closes it starts a small Java process (`StoreSwap`) that waits for the game to be gone, makes the change
+and ends. If that didn't happen, the change keeps waiting and is tried again the next time the game closes.
+
 ## Where plugins show up
 
 - **Jello Settings → Plugins**, between Visuals and About, only when a plugin is installed: each plugin's icon, name,

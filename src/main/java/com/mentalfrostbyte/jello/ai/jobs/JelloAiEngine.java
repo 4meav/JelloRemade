@@ -20,6 +20,7 @@ import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.design.DesignChat;
 import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
@@ -290,6 +291,8 @@ public final class JelloAiEngine implements JelloAi {
         if (!goalLives && this.job != null && died(player.isDeadOrDying(), before != null && before != player,
                 before != null && before.connection == player.connection && before.level().dimension().equals(level.dimension()))) {
             // Paused and stopped jobs too: where they were is not where the player wakes up.
+            this.died(player.isDeadOrDying() ? player.blockPosition()
+                    : player.getLastDeathLocation().map(net.minecraft.core.GlobalPos::pos).orElse(null));
             this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.died", "You died"), false);
         }
         this.live.level(level);
@@ -382,6 +385,7 @@ public final class JelloAiEngine implements JelloAi {
             if (this.deadSince < 0) {
                 this.deadSince = this.ticks;
                 this.letGo(player);
+                this.died(player.blockPosition());
             }
             long dead = this.ticks - this.deadSince;
             if (dead == RESPAWN_TICKS || dead > RESPAWN_TICKS && dead % 100 == 0) {
@@ -398,6 +402,9 @@ public final class JelloAiEngine implements JelloAi {
         if (!back) {
             return false;
         }
+        if (this.deadSince < 0) { // respawned at once: nobody saw them dead
+            this.died(player.getLastDeathLocation().map(net.minecraft.core.GlobalPos::pos).orElse(null));
+        }
         this.deadSince = -1;
         if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
             mc.gui.setScreen(null);
@@ -412,6 +419,11 @@ public final class JelloAiEngine implements JelloAi {
         this.fighter.forget();
         this.setPhase(AiStatus.Phase.RUNNING);
         return false;
+    }
+
+    private void died(@Nullable BlockPos at) {
+        long id = this.jobId;
+        this.listeners.forEach(l -> l.died(id, at));
     }
 
     /** Pauses what runs: the job, or the errand it waits for. */
@@ -693,6 +705,9 @@ public final class JelloAiEngine implements JelloAi {
                     this.senses.start(player, false);
                     goal.crossed(player, from != null ? from : Level.OVERWORLD);
                     return true;
+                }
+                if (player.isDeadOrDying()) {
+                    this.died(player.blockPosition());
                 }
                 this.finish(JobRecord.Outcome.STOPPED, player.isDeadOrDying()
                         ? JelloText.t("ai.end.died", "You died")
@@ -1181,6 +1196,14 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public StartResult start(JobSpec spec, Origin origin) {
+        if (spec instanceof JobSpec.Design design) {
+            return DesignChat.start(design, false, this.chat);
+        }
+        if (spec instanceof JobSpec.Build b && b.change() != null) {
+            // Only the placement changes: no job, and what runs goes on.
+            com.mentalfrostbyte.jello.schematic.SchematicHelper.Result did = b.change().apply();
+            return did.ok() ? new StartResult(StartResult.Outcome.STARTED, 0, null, null) : StartResult.refused(did.text());
+        }
         StartResult check = this.admit(spec);
         if (check.outcome() != StartResult.Outcome.STARTED && check.outcome() != StartResult.Outcome.GUIDING) {
             return check;
@@ -1198,6 +1221,9 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public StartResult enqueue(JobSpec spec, Origin origin) {
+        if (spec instanceof JobSpec.Design design) {
+            return DesignChat.start(design, true, this.chat);
+        }
         if (this.job == null) {
             return this.start(spec, origin);
         }
@@ -1238,7 +1264,8 @@ public final class JelloAiEngine implements JelloAi {
     /** Jobs that can be shown for the player to do: walks as a line, a farm as marks. */
     static boolean guides(JobSpec spec) {
         return spec instanceof JobSpec.Farm || spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
-                && !(spec instanceof JobSpec.Fly) && !(spec instanceof JobSpec.Trade);
+                && !(spec instanceof JobSpec.Fly) && !(spec instanceof JobSpec.Sort) && !(spec instanceof JobSpec.Restock)
+                && !(spec instanceof JobSpec.Trade);
     }
 
     private static String offHere() {
@@ -1300,6 +1327,9 @@ public final class JelloAiEngine implements JelloAi {
                 if (com.mentalfrostbyte.jello.schematic.SchematicManager.get().activeView() == null) {
                     return JelloText.t("ai.build.none", "Load a schematic first");
                 }
+                if (b.gather() && this.legit()) {
+                    return JelloText.t("ai.gather.notLegit", "Jello gets a build's materials in Jello, not in Jello Legit");
+                }
             }
             case JobSpec.GoToBlock g -> {
                 if (KnownBlocks.block(g.blockId()) == null) {
@@ -1315,6 +1345,13 @@ public final class JelloAiEngine implements JelloAi {
                 if (this.legit()) {
                     return JelloText.t("ai.trade.notLegit", "Trading runs in Jello, not in Jello Legit");
                 }
+            }
+            case JobSpec.Sort s -> {
+                return this.legit() ? notInLegit() : com.mentalfrostbyte.jello.ai.storage.Storage.room() == null
+                        ? com.mentalfrostbyte.jello.ai.storage.Storage.noRoom() : null;
+            }
+            case JobSpec.Restock r -> {
+                return this.legit() ? notInLegit() : r.keep().isEmpty() && this.keepList().isEmpty() ? RestockJob.noList() : null;
             }
             case JobSpec.Goal g -> {
                 if (this.legit()) {
@@ -1344,7 +1381,40 @@ public final class JelloAiEngine implements JelloAi {
         return null;
     }
 
+    private static String notInLegit() {
+        return JelloText.t("ai.storage.notLegit", "Sorting and restocking run in Jello, not in Jello Legit");
+    }
+
+    /** The job that waits while the bag is restocked for it, or null. */
+    private @Nullable Waiting waiting;
+
+    private record Waiting(long id, JobSpec spec, Origin origin, boolean fromQueue) {
+    }
+
+    private java.util.Map<String, Integer> keepList() {
+        var store = com.mentalfrostbyte.jello.ai.storage.StorageStore.current();
+        return store == null ? java.util.Map.of() : store.keep();
+    }
+
+    /** The player switched it on, the job is work and not just a walk, and a known chest has something that is missing. */
+    private boolean restockFirst(JobSpec spec, boolean guide) {
+        var store = com.mentalfrostbyte.jello.ai.storage.StorageStore.current();
+        LocalPlayer player = Minecraft.getInstance().player;
+        boolean work = spec instanceof JobSpec.Mine || spec instanceof JobSpec.Area || spec instanceof JobSpec.Farm || spec instanceof JobSpec.Fill
+                || spec instanceof JobSpec.Build || spec instanceof JobSpec.Goal || spec instanceof JobSpec.Explore;
+        return work && !guide && !this.legit() && player != null && store != null && store.restockFirst() && RestockJob.worthIt(player, store.keep());
+    }
+
     private void begin(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
+        if (this.restockFirst(spec, guide)) {
+            this.run(this.nextId++, new JobSpec.Restock(List.of(), false), origin, false, fromQueue);
+            this.waiting = new Waiting(id, spec, origin, fromQueue);
+            return;
+        }
+        this.run(id, spec, origin, guide, fromQueue);
+    }
+
+    private void run(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
         if (this.job != null) {
             this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.replaced", "Another job started"), false);
         }
@@ -1396,9 +1466,12 @@ public final class JelloAiEngine implements JelloAi {
                     m.branchLength(), m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules(), m.label()) : m);
             case JobSpec.Area a -> new DigJob(this, a);
             case JobSpec.Stash s -> new StashJob(this, s);
+            case JobSpec.Sort s -> new SortJob(this, s);
+            case JobSpec.Restock r -> new RestockJob(this, r);
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
-            case JobSpec.Build b -> new BuildJob(this, b, false);
+            case JobSpec.Build b -> b.change() != null ? new SchematicChangeJob(this, b) : b.gather() ? new GatherJob(this, b) : new BuildJob(this, b, false);
+            case JobSpec.Design d -> throw new IllegalStateException("A design is no job"); // start and enqueue take it first
             case JobSpec.Fill f -> new BuildJob(this, f, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
             case JobSpec.Trade t -> new TradeJob(this, t);
@@ -1409,7 +1482,7 @@ public final class JelloAiEngine implements JelloAi {
 
     /** A job a goal runs as one of its steps. */
     Job goalChild(JobSpec spec) {
-        return spec instanceof JobSpec.Build || spec instanceof JobSpec.Fill ? new BuildJob(this, spec, true) : this.create(spec);
+        return spec instanceof JobSpec.Build b && !b.gather() && b.change() == null || spec instanceof JobSpec.Fill ? new BuildJob(this, spec, true) : this.create(spec);
     }
 
     @Nullable BlockPos homeHere() {
@@ -1546,6 +1619,16 @@ public final class JelloAiEngine implements JelloAi {
         this.route = RouteView.NONE;
         this.listeners.forEach(l -> l.jobFinished(record));
         this.refresh(true);
+        Waiting waits = this.waiting;
+        this.waiting = null;
+        if (next && waits != null) {
+            StartResult check = this.admit(waits.spec());
+            if (check.outcome() == StartResult.Outcome.STARTED) {
+                this.run(waits.id(), waits.spec(), waits.origin(), false, waits.fromQueue());
+                return;
+            }
+            this.message(check.reason());
+        }
         if (next) {
             this.after(job.spec, outcome);
         }
@@ -1726,6 +1809,8 @@ public final class JelloAiEngine implements JelloAi {
         if (job == null || !this.choices.contains(choice)) {
             return false;
         }
+        long answered = this.jobId;
+        this.listeners.forEach(l -> l.answered(answered, choice));
         this.choices = List.of();
         this.takeOver();
         this.safetyStop = null;
@@ -1825,7 +1910,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             int eta = job.etaTicks();
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
-                    eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
+                    eta >= 0 ? eta : eta == Job.NO_ETA ? -1 : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
                     this.stuck, null, this.againstRules, this.choices, job.farming(), job.goalRun(), job.building());
         }
@@ -2096,6 +2181,35 @@ public final class JelloAiEngine implements JelloAi {
         return this.history.list();
     }
 
+    // ---- what the report needs (CR-B5-AI-REPORT) ----
+
+    /** Another world: its history starts empty; {@link #historyFrom} brings what was kept. */
+    public void clearHistory() {
+        this.history.clear();
+    }
+
+    /** Jobs kept from before, most recent first, behind the ones already here. Returns them with their ids of this start. */
+    public List<JobRecord> historyFrom(List<JobRecord> older) {
+        List<JobRecord> out = new ArrayList<>(older.size());
+        for (JobRecord r : older) {
+            out.add(new JobRecord(this.nextId++, r.spec(), r.outcome(), r.reason(), r.engine(), r.startedAtMs(), r.endedAtMs(),
+                    r.dimension(), r.walked(), r.loot(), r.mining(), r.route(), r.origin()));
+        }
+        this.history.addOlder(out);
+        return out;
+    }
+
+    /** Who asked for the running (or last) job. */
+    public Origin origin() {
+        return this.origin;
+    }
+
+    /** Items by id in the player's main and hotbar slots; empty without a player. */
+    public static Map<String, Integer> bag() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null ? Map.of() : Bag.counts(player.getInventory());
+    }
+
     @Override
     public StartResult runAgain(long recordId) {
         JobRecord record = this.history.find(recordId);
@@ -2266,12 +2380,17 @@ public final class JelloAiEngine implements JelloAi {
             this.chat.accept(JelloText.t("ai.end.notInWorld", "Not in a world"));
             return false;
         }
+        DesignChat.Line design = DesignChat.read(line);
+        if (design != null) {
+            return DesignChat.run(design, this.chat);
+        }
         return AiChat.run(this, this.grammar, line, player.getBlockY(), this.chat);
     }
 
     @Override
     public List<String> complete(String partial) {
-        return Minecraft.getInstance().player == null ? List.of() : this.grammar.complete(partial);
+        return Minecraft.getInstance().player == null ? List.of()
+                : DesignChat.read(partial) != null ? DesignChat.complete(partial) : this.grammar.complete(partial);
     }
 
     /** Where {@code .ai} replies go; chat by default. */
@@ -2279,7 +2398,7 @@ public final class JelloAiEngine implements JelloAi {
         this.chat = Objects.requireNonNull(chat);
     }
 
-    private static void chatLine(String text) {
+    public static void chatLine(String text) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui == null || mc.level == null) {
             return;
@@ -2378,6 +2497,11 @@ public final class JelloAiEngine implements JelloAi {
         @Override
         public JobSpec.@Nullable Place chest(boolean take, List<String> items) {
             return KnownChests.pick(take, items);
+        }
+
+        @Override
+        public String storage() {
+            return com.mentalfrostbyte.jello.ai.storage.Storage.label();
         }
     }
 
@@ -2580,6 +2704,11 @@ public final class JelloAiEngine implements JelloAi {
         return JelloText.t("ai.trip.noAir", "No way there with air to breathe");
     }
 
+    /** A line in chat, where the replies to {@code .ai} go. */
+    void say(String text) {
+        this.chat.accept(text);
+    }
+
     /** A short note for the status line ("Recalculating"). */
     void message(@Nullable String text) {
         this.message = text;
@@ -2595,6 +2724,11 @@ public final class JelloAiEngine implements JelloAi {
         if (place != null) {
             this.listeners.forEach(l -> l.stashed(items, place));
         }
+    }
+
+    /** {@code pos} is part of what the running job builds: no dig of it takes that. */
+    boolean protects(long pos) {
+        return this.job != null && this.job.protects(pos);
     }
 
     /** The live world's nav entry at a block (doors and water in the route look). */

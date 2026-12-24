@@ -1,6 +1,9 @@
 package com.mentalfrostbyte.jello.command.impl;
 
 import com.mentalfrostbyte.jello.managers.util.command.CommandException;
+import com.mentalfrostbyte.jello.schematic.Repeat;
+import com.mentalfrostbyte.jello.schematic.SchematicChange;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,6 +33,25 @@ class SchematicsTest {
 		assertEquals(List.of("lr"), Schematics.complete("mirror L", FILES).candidates());
 		assertEquals(List.of(), Schematics.complete("origin 1 2", FILES).candidates());
 		assertEquals(List.of(), Schematics.complete("build x", FILES).candidates());
+	}
+
+	@Test
+	void readsSwaps() throws CommandException {
+		assertEquals(SchematicChange.swap("oak", "spruce", false), Schematics.swap("oak spruce"));
+		assertEquals(SchematicChange.swap("oak planks", "stone bricks", true), Schematics.swap("Oak planks to  stone bricks all"));
+		assertEquals(SchematicChange.of(SchematicChange.Kind.CLEAR_SWAPS), Schematics.swap("clear"));
+		assertThrows(CommandException.class, () -> Schematics.swap("oak"));
+		assertThrows(CommandException.class, () -> Schematics.swap(""));
+	}
+
+	@Test
+	void readsRepeats() throws CommandException {
+		assertEquals(SchematicChange.repeat(Repeat.row(Direction.EAST, 5, 2)), Schematics.repeat("5 east 2"));
+		assertEquals(SchematicChange.repeat(new Repeat(Direction.EAST, 3, 1, Direction.SOUTH, 2, 0)), Schematics.repeat("3 east 1 2 south"));
+		assertEquals(SchematicChange.of(SchematicChange.Kind.REPEAT_OFF), Schematics.repeat("off"));
+		for (String wrong : List.of("", "5", "5 left", "500 east", "0 east", "50 east 3 south", "2 east 999", "2 east 2 west")) {
+			assertThrows(CommandException.class, () -> Schematics.repeat(wrong), wrong);
+		}
 	}
 
 	@Test

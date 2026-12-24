@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.command.impl;
 
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.jobs.NeedsPlan;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
@@ -15,7 +16,9 @@ import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.Placement;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.Schematic;
+import com.mentalfrostbyte.jello.schematic.SchematicChange;
 import com.mentalfrostbyte.jello.schematic.SchematicFormat;
+import com.mentalfrostbyte.jello.schematic.SchematicHelper;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.schematic.dev.SchemDevHarness;
@@ -24,16 +27,21 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -44,17 +52,20 @@ import java.util.stream.Collectors;
  */
 public class Schematics extends Command {
 	static final List<String> SUBCOMMANDS = List.of("list", "load", "origin", "rotate", "mirror", "layers", "build", "pause", "resume", "stop",
-			"print", "info", "hide");
+			"print", "info", "hide", "swap", "repeat", "needs", "gather");
 	private static final Map<String, Rotation> ROTATIONS = Map.of("0", Rotation.NONE, "90", Rotation.CLOCKWISE_90, "180", Rotation.CLOCKWISE_180,
 			"270", Rotation.COUNTERCLOCKWISE_90);
 	private static final Map<String, Mirror> MIRRORS = Map.of("none", Mirror.NONE, "lr", Mirror.LEFT_RIGHT, "fb", Mirror.FRONT_BACK);
+	/** Lines {@code needs} prints at most. */
+	private static final int MOST_ROWS = 14;
 	/** Fixed options of the subcommands that take one word. */
 	private static final Map<String, List<String>> OPTIONS = Map.of("origin", List.of("here", "look"), "rotate", List.of("0", "90", "180", "270"),
-			"mirror", List.of("none", "lr", "fb"), "layers", List.of("all"));
+			"mirror", List.of("none", "lr", "fb"), "layers", List.of("all"),
+			"swap", List.of("clear"), "repeat", List.of("off"));
 
 	public Schematics() {
 		super("schematic", () -> JelloText.t("command.schematic.desc", "Load, place, build and print schematics"), "schem");
-		this.registerSubCommands("list/load/origin/rotate/mirror/layers/build/pause/resume/stop/print/info/hide");
+		this.registerSubCommands("list/load/origin/rotate/mirror/layers/build/pause/resume/stop/print/info/hide/swap/repeat/needs/gather");
 		// TODO(release-remove): commands exist before a mode is picked, the Printer (its other caller) only after.
 		SchemDevHarness.installIfRequested();
 	}
@@ -88,6 +99,19 @@ public class Schematics extends Command {
 						: JelloText.t("command.schematic.printerOff", "Printer disabled"));
 			}
 			case "info" -> this.info(manager, active(manager), executor);
+			case "swap", "repeat" -> {
+				view(manager, active(manager));
+				said((sub.equals("swap") ? swap(join(rest)) : repeat(join(rest))).apply(), executor);
+			}
+			case "needs" -> {
+				view(manager, active(manager));
+				executor.send(JelloText.t("command.schematic.needsLooking", "Looking at what the build still needs"));
+				SchematicHelper.get().whenReady(plan -> needs(plan).forEach(executor::send));
+			}
+			case "gather" -> {
+				view(manager, active(manager));
+				said(SchematicHelper.get().gather(), executor);
+			}
 			case "origin" -> {
 				Placement placement = active(manager);
 				placement.setOrigin(origin(rest));
@@ -124,6 +148,76 @@ public class Schematics extends Command {
 			}
 			default -> throw new CommandException();
 		}
+	}
+
+	private static void said(SchematicHelper.Result did, ChatCommandExecutor executor) throws CommandException {
+		if (!did.ok()) {
+			throw new CommandException(did.text());
+		}
+		executor.send(did.text());
+	}
+
+	/** {@code <from> <to> [all]}, or with names of more words {@code <from> to <to> [all]}; {@code clear}. */
+	static SchematicChange swap(String typed) throws CommandException {
+		String said = typed.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+		if (said.equals("clear")) {
+			return SchematicChange.of(SchematicChange.Kind.CLEAR_SWAPS);
+		}
+		boolean all = said.endsWith(" all");
+		said = all ? said.substring(0, said.length() - " all".length()) : said;
+		String[] pair = said.contains(" to ") ? said.split(" to ", 2) : said.split(" ");
+		if (pair.length != 2) {
+			throw new CommandException(JelloText.t("command.schematic.usageSwap", "Usage : .schematic swap <from> <to> [all] | clear"));
+		}
+		return SchematicChange.swap(pair[0], pair[1], all);
+	}
+
+	/** {@code <n> <direction> [gap]}, the same again across for a grid; {@code off}. */
+	static SchematicChange repeat(String typed) throws CommandException {
+		String said = typed.strip().toLowerCase(Locale.ROOT);
+		if (said.equals("off")) {
+			return SchematicChange.of(SchematicChange.Kind.REPEAT_OFF);
+		}
+		String row = "(\\d{1,6}) (north|south|east|west|up|down)(?: (\\d{1,6}))?";
+		Matcher m = Pattern.compile(row + "(?: " + row + ")?").matcher(said.replaceAll("\\s+", " "));
+		if (!m.matches()) {
+			throw new CommandException(JelloText.t("command.schematic.usageRepeat",
+					"Usage : .schematic repeat <n> <direction> [gap] | off (a second <n> <direction> [gap] makes a grid)"));
+		}
+		try {
+			return SchematicChange.repeat(Long.parseLong(m.group(1)), Direction.byName(m.group(2)), number(m.group(3), 0), number(m.group(4), 1),
+					m.group(5) == null ? null : Direction.byName(m.group(5)), number(m.group(6), 0));
+		} catch (IllegalArgumentException e) {
+			throw new CommandException(e.getMessage());
+		}
+	}
+
+	private static long number(String typed, long otherwise) {
+		return typed == null ? otherwise : Long.parseLong(typed);
+	}
+
+	/** The plan's lines, what can't be got first. */
+	static List<String> needs(NeedsPlan plan) {
+		if (plan.rows().isEmpty()) {
+			return List.of(JelloText.t("command.schematic.needsNothing", "The build needs nothing more"));
+		}
+		List<String> out = new ArrayList<>();
+		List<NeedsPlan.Row> rows = plan.rows().stream().sorted(Comparator.comparing((NeedsPlan.Row r) -> r.missing() == 0)).toList();
+		for (NeedsPlan.Row row : rows.subList(0, Math.min(MOST_ROWS, rows.size()))) {
+			out.add("§f" + row.need() + " " + NeedsPlan.name(row.item()) + "§7 " + row.text());
+		}
+		if (rows.size() > MOST_ROWS) {
+			out.add(JelloText.t("command.schematic.needsMore", "and {0} more kinds", rows.size() - MOST_ROWS));
+		}
+		if (plan.looking()) {
+			out.add(JelloText.t("command.schematic.needsStill", "Still looking around: more may turn up"));
+		}
+		if (!plan.unopened().isEmpty()) {
+			out.add(JelloText.t("command.schematic.needsUnopened", "Not opened yet, so not counted: {0}", String.join(", ", plan.unopened())));
+		}
+		out.add(plan.complete() ? JelloText.t("command.schematic.needsAll", "Jello can get all of it: .schematic gather")
+				: JelloText.t("command.schematic.needsNot", "Jello can't get by itself: {0}", plan.missingText(6)));
+		return out;
 	}
 
 	private void list(SchematicManager manager, String filter, ChatCommandExecutor executor) {
@@ -201,6 +295,10 @@ public class Schematics extends Command {
 		executor.send(JelloText.t("command.schematic.size", "Size {0} x {1} x {2}, {3} blocks", schematic.sizeX(), schematic.sizeY(), schematic.sizeZ(), schematic.blockCount()));
 		executor.send(JelloText.t("command.schematic.originInfo", "Origin {0} {1} {2}, rotation {3}, mirror {4}", origin.getX(), origin.getY(), origin.getZ(),
 				Placement.rotationLabel(placement.rotation()), Placement.mirrorLabel(placement.mirror())));
+		SchematicHelper.View now = SchematicHelper.get().view();
+		if (now != null && (now.copies() > 1 || !now.swaps().isEmpty())) {
+			executor.send(JelloText.t("command.schematic.changed", "{0} copies, {1} blocks in all, {2} blocks swapped", now.copies(), now.blocks(), now.swaps().size()));
+		}
 		executor.send(JelloText.t("command.schematic.built", "Built {0}% ({1} of {2}), {3} missing, {4} wrong{5}",
 				String.format(Locale.ROOT, "%.1f", progress.fraction() * 100.0F), progress.correct(), progress.total(), progress.missing(), progress.wrong(),
 				progress.complete() ? "" : JelloText.t("command.schematic.stillScanning", ", still scanning")));

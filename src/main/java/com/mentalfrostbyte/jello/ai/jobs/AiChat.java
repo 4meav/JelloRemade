@@ -145,6 +145,8 @@ final class AiChat {
                             PathingService.get().backendName()));
                 }
             }
+            case "report" -> com.mentalfrostbyte.jello.ai.report.ReportCommand.run(action.arg(), say);
+            case "sort", "storage", "keep", "restock" -> StorageChat.act(action, say);
             default -> {
             }
         }
@@ -191,12 +193,16 @@ final class AiChat {
             case JobSpec.Area a -> JelloText.t("ai.cmd.what.area", "Clear an area of {0}", a.label());
             case JobSpec.Stash s when s.take() || !s.items().isEmpty() -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(s);
             case JobSpec.Stash s -> JelloText.t("ai.cmd.what.stash", "Stash at {0}", s.label());
+            case JobSpec.Sort s -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(s);
+            case JobSpec.Restock r -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(r);
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> g.label();
             case JobSpec.Fill f -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(f);
+            case JobSpec.Build b when b.change() != null -> b.label();
             case JobSpec.Build b -> JelloText.t("ai.cmd.what.build", "Build {0}", b.label());
             case JobSpec.Trade t -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(t);
+            case JobSpec.Design d -> AiWords.jobName(d);
         };
     }
 

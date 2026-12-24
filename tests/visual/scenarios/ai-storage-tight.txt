@@ -1,0 +1,99 @@
+# Sorting with little room: three containers full to the last slot and an empty one, 4 free slots in the bag, a stop halfway
+# with things in the bag, then the rest of it, someone changing a chest and breaking another meanwhile, and a full bag.
+# Compare the "container" and "items:" lines before and after: every count must add up.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-storage-tight.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /item replace entity @s hotbar.1 with cobblestone 10
+cmd /item replace entity @s hotbar.3 with wooden_sword
+cmd /item replace entity @s hotbar.4 with wooden_sword
+cmd /item replace entity @s hotbar.5 with wooden_sword
+cmd /item replace entity @s hotbar.6 with wooden_sword
+cmd /item replace entity @s hotbar.7 with wooden_sword
+cmd /item replace entity @s hotbar.8 with wooden_sword
+cmd /item replace entity @s inventory.0 with wooden_sword
+cmd /item replace entity @s inventory.1 with wooden_sword
+cmd /item replace entity @s inventory.2 with wooden_sword
+cmd /item replace entity @s inventory.3 with wooden_sword
+cmd /item replace entity @s inventory.4 with wooden_sword
+cmd /item replace entity @s inventory.5 with wooden_sword
+cmd /item replace entity @s inventory.6 with wooden_sword
+cmd /item replace entity @s inventory.7 with wooden_sword
+cmd /item replace entity @s inventory.8 with wooden_sword
+cmd /item replace entity @s inventory.9 with wooden_sword
+cmd /item replace entity @s inventory.10 with wooden_sword
+cmd /item replace entity @s inventory.11 with wooden_sword
+cmd /item replace entity @s inventory.12 with wooden_sword
+cmd /item replace entity @s inventory.13 with wooden_sword
+cmd /item replace entity @s inventory.14 with wooden_sword
+cmd /item replace entity @s inventory.15 with wooden_sword
+cmd /item replace entity @s inventory.16 with wooden_sword
+cmd /item replace entity @s inventory.17 with wooden_sword
+cmd /item replace entity @s inventory.18 with wooden_sword
+cmd /item replace entity @s inventory.19 with wooden_sword
+cmd /item replace entity @s inventory.20 with wooden_sword
+cmd /item replace entity @s inventory.21 with wooden_sword
+cmd /item replace entity @s inventory.22 with wooden_sword
+cmd /item replace entity @s inventory.23 with wooden_sword
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:birch_planks",count:51},{Slot:1b,id:"minecraft:stone",count:57},{Slot:2b,id:"minecraft:ender_pearl",count:10},{Slot:3b,id:"minecraft:stone",count:36},{Slot:4b,id:"minecraft:cobblestone",count:57},{Slot:5b,id:"minecraft:string",count:50},{Slot:6b,id:"minecraft:dirt",count:35},{Slot:7b,id:"minecraft:birch_planks",count:55},{Slot:8b,id:"minecraft:iron_ingot",count:43},{Slot:9b,id:"minecraft:wheat_seeds",count:38},{Slot:10b,id:"minecraft:iron_ingot",count:45},{Slot:11b,id:"minecraft:iron_axe",count:1},{Slot:12b,id:"minecraft:wheat_seeds",count:48},{Slot:13b,id:"minecraft:dirt",count:49},{Slot:14b,id:"minecraft:birch_planks",count:42},{Slot:15b,id:"minecraft:iron_ingot",count:50},{Slot:16b,id:"minecraft:glass",count:55},{Slot:17b,id:"minecraft:stone",count:53},{Slot:18b,id:"minecraft:glass",count:56},{Slot:19b,id:"minecraft:string",count:47},{Slot:20b,id:"minecraft:oak_log",count:47},{Slot:21b,id:"minecraft:ender_pearl",count:12},{Slot:22b,id:"minecraft:stone",count:51},{Slot:23b,id:"minecraft:cobblestone",count:50},{Slot:24b,id:"minecraft:repeater",count:51},{Slot:25b,id:"minecraft:wheat_seeds",count:64},{Slot:26b,id:"minecraft:birch_planks",count:58}]}
+cmd /setblock 9 150 8 chest{Items:[{Slot:0b,id:"minecraft:bread",count:50},{Slot:1b,id:"minecraft:bread",count:60},{Slot:2b,id:"minecraft:oak_log",count:46},{Slot:3b,id:"minecraft:iron_ingot",count:48},{Slot:4b,id:"minecraft:wheat_seeds",count:34},{Slot:5b,id:"minecraft:stone",count:34},{Slot:6b,id:"minecraft:ender_pearl",count:12},{Slot:7b,id:"minecraft:string",count:62},{Slot:8b,id:"minecraft:red_wool",count:53},{Slot:9b,id:"minecraft:oak_log",count:44},{Slot:10b,id:"minecraft:stone",count:58},{Slot:11b,id:"minecraft:iron_axe",count:1},{Slot:12b,id:"minecraft:glass",count:60},{Slot:13b,id:"minecraft:iron_ingot",count:43},{Slot:14b,id:"minecraft:raw_gold",count:59},{Slot:15b,id:"minecraft:red_wool",count:52},{Slot:16b,id:"minecraft:glass",count:44},{Slot:17b,id:"minecraft:iron_axe",count:1},{Slot:18b,id:"minecraft:stone",count:35},{Slot:19b,id:"minecraft:red_wool",count:46},{Slot:20b,id:"minecraft:iron_ingot",count:47},{Slot:21b,id:"minecraft:stone",count:53},{Slot:22b,id:"minecraft:iron_axe",count:1},{Slot:23b,id:"minecraft:iron_ingot",count:61},{Slot:24b,id:"minecraft:cobblestone",count:34},{Slot:25b,id:"minecraft:raw_gold",count:37},{Slot:26b,id:"minecraft:iron_axe",count:1}]}
+cmd /setblock 12 150 8 barrel{Items:[{Slot:0b,id:"minecraft:red_wool",count:52},{Slot:1b,id:"minecraft:cobblestone",count:52},{Slot:2b,id:"minecraft:iron_ingot",count:52},{Slot:3b,id:"minecraft:oak_log",count:58},{Slot:4b,id:"minecraft:wheat_seeds",count:36},{Slot:5b,id:"minecraft:iron_ingot",count:44},{Slot:6b,id:"minecraft:iron_axe",count:1},{Slot:7b,id:"minecraft:iron_ingot",count:40},{Slot:8b,id:"minecraft:iron_ingot",count:56},{Slot:9b,id:"minecraft:repeater",count:42},{Slot:10b,id:"minecraft:raw_gold",count:32},{Slot:11b,id:"minecraft:raw_gold",count:34},{Slot:12b,id:"minecraft:ender_pearl",count:10},{Slot:13b,id:"minecraft:raw_gold",count:55},{Slot:14b,id:"minecraft:iron_ingot",count:38},{Slot:15b,id:"minecraft:ender_pearl",count:11},{Slot:16b,id:"minecraft:bread",count:45},{Slot:17b,id:"minecraft:stone",count:35},{Slot:18b,id:"minecraft:cobblestone",count:35},{Slot:19b,id:"minecraft:red_wool",count:42},{Slot:20b,id:"minecraft:repeater",count:41},{Slot:21b,id:"minecraft:repeater",count:34},{Slot:22b,id:"minecraft:string",count:63},{Slot:23b,id:"minecraft:repeater",count:47},{Slot:24b,id:"minecraft:raw_gold",count:34},{Slot:25b,id:"minecraft:stone",count:50},{Slot:26b,id:"minecraft:dirt",count:58}]}
+cmd /setblock 15 150 8 chest
+cmd /tp @s 11.5 150 14.5 180 20
+sleep-real 1500
+log step 1 before
+ai engine blocks 6 150 8 15 150 8
+ai engine exec storage set 14
+ai engine exec sort
+sleep-job 14000
+sleep-real 100
+ai engine status
+ai engine exec stop
+sleep-real 600
+log step 2 stopped
+ai engine blocks 6 150 8 15 150 8
+log step 3 the rest
+ai engine exec sort
+sleep-job 60000
+sleep-job 60000
+sleep-job 60000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 15 150 8
+log step 4 changed meanwhile
+cmd /setblock 18 150 8 chest{Items:[{Slot:0b,id:"minecraft:glass",count:44},{Slot:1b,id:"minecraft:ender_pearl",count:11},{Slot:2b,id:"minecraft:birch_planks",count:60},{Slot:3b,id:"minecraft:bread",count:63},{Slot:4b,id:"minecraft:cobblestone",count:46},{Slot:5b,id:"minecraft:bread",count:60}]}
+cmd /setblock 19 150 10 chest{Items:[{Slot:0b,id:"minecraft:birch_planks",count:59},{Slot:1b,id:"minecraft:wheat_seeds",count:45}]}
+sleep-real 300
+ai engine blocks 6 150 8 19 150 10
+ai engine exec sort
+sleep-job 6500
+cmd /item replace block 15 150 8 container.26 with emerald 7
+cmd /setblock 19 150 10 air
+cmd /kill @e[type=item]
+sleep-job 60000
+sleep-real 1000
+ai engine status
+ai engine blocks 6 150 8 19 150 10
+log step 5 full bag
+cmd /give @s wooden_sword 4
+sleep-real 300
+ai engine exec sort
+sleep-real 1500
+ai engine status
+log step end
+quit

@@ -150,6 +150,10 @@ final class GoalAgentPrompt {
                         "price_each", bool("max_price is for one item instead."),
                         "reroll", bool("If no villager has the book, reroll a librarian nobody traded with (needs a spare lectern).")),
                 "action", "item"));
+        t.add(action("sort_storage", "Sort the player's storage room: every kind of item into the chest it belongs in. Only when "
+                + "the goal asks for it.", props()));
+        t.add(action("restock", "Fetch what is missing of the things the player keeps on them (torches, food), from chests Jello "
+                + "knows.", props()));
         t.add(action("break_block", "Walk up and break the block at x y z, picking up the drop.",
                 props("x", integer("X"), "y", integer("Y"), "z", integer("Z")), "x", "y", "z"));
         t.add(action("use_item", "Use the held item on the air (eat, drink, throw, shoot), after holding one.",
