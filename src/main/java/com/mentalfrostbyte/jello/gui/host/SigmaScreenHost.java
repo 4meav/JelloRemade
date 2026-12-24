@@ -1,8 +1,11 @@
 package com.mentalfrostbyte.jello.gui.host;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -213,7 +216,7 @@ public class SigmaScreenHost extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return this.pause;
+        return this.pause && JelloHub.content(this) == null;
     }
 
     @Override
@@ -242,10 +245,17 @@ public class SigmaScreenHost extends Screen {
             return;
         }
 
+        HubContent hub = JelloHub.content(this);
+        if (hub != null) {
+            JelloHub.draw(graphics, hub);
+        }
+
         if (this.root instanceof ClickGuiScreen || this.root instanceof NowPlayingScreen) {
             // the ClickGUI and the music player keep their Jello 5 look in either style (user, 2026-12-17); input is
             // drained and laid out here too, so hit boxes match what is drawn
             JelloUi.jello5(() -> this.frame(graphics));
+        } else if (hub != null) {
+            JelloUi.jello6(() -> this.frame(graphics));
         } else {
             this.frame(graphics);
         }
@@ -254,6 +264,27 @@ public class SigmaScreenHost extends Screen {
     }
 
     private void frame(GuiGraphicsExtractor graphics) {
+        float zoom = this.zoom();
+        if (zoom > 1.0F) {
+            SigmaFrame.scaleFactorOverride = Ui6Scale.pixelRatio() * zoom;
+        }
+        try {
+            this.pass(graphics);
+        } finally {
+            if (zoom > 1.0F) {
+                SigmaFrame.scaleFactorOverride = -1.0F;
+                GuiManager.updateScaleFactor();
+            }
+        }
+    }
+
+    /** Above 1 for a page of the Jello Hub that is drawn bigger on a big screen. */
+    private float zoom() {
+        HubContent hub = JelloHub.content(this);
+        return hub != null && hub.hubZooms() ? JelloHub.zoom() : 1.0F;
+    }
+
+    private void pass(GuiGraphicsExtractor graphics) {
         SigmaFrame.begin(graphics, false);
         GuiManager.scaleFactor = SigmaFrame.scaleFactor;
         try {
@@ -328,8 +359,9 @@ public class SigmaScreenHost extends Screen {
     private void pollMouse() {
         Window window = this.minecraft.getWindow();
         int[] mouse = GuiManager.get().field41354;
-        mouse[0] = Math.max(0, Math.min(window.getScreenWidth(), (int) MouseCompat.xpos(this.minecraft.mouseHandler)));
-        mouse[1] = Math.max(0, Math.min(window.getScreenHeight(), (int) MouseCompat.ypos(this.minecraft.mouseHandler)));
+        float zoom = this.zoom();
+        mouse[0] = Math.max(0, Math.min(window.getScreenWidth(), (int) (MouseCompat.xpos(this.minecraft.mouseHandler) / zoom)));
+        mouse[1] = Math.max(0, Math.min(window.getScreenHeight(), (int) (MouseCompat.ypos(this.minecraft.mouseHandler) / zoom)));
     }
 
     /** SDL only delivers typed characters while text input is on; turn it on while a Sigma text field has focus. */

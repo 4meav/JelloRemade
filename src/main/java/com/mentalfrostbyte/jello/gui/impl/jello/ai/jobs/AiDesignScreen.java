@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -76,6 +77,16 @@ public final class AiDesignScreen extends AiScreen {
     public AiDesignScreen words(String text) {
         this.composer.setText(text);
         return this;
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.BUILDS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.designscreen.title", "Design a build");
     }
 
     @Override
@@ -326,7 +337,7 @@ public final class AiDesignScreen extends AiScreen {
         }
     }
 
-    private boolean ask(String words) {
+    boolean ask(String words) {
         Designer designer = Designer.get();
         boolean change = designer.currentName() != null;
         int before = designer.said().size();

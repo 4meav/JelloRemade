@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.report.AiReports;
 import com.mentalfrostbyte.jello.ai.report.JobReport;
 import com.mentalfrostbyte.jello.ai.report.ReportWords;
@@ -105,6 +106,10 @@ public final class AiReportsScreen extends AiScreen {
     /** The title and the card, with "Queue and history" and "Reports" on the right; true when the other one was clicked. */
     static boolean header(Ui6Context ui, float x, float y, float w, float h, boolean reports) {
         AiKit.frame(ui, AiWords.t("ai.set.section", "Jello AI"), null, x, y, w, h);
+        if (AiKit.paged()) {
+            return false; // the Jello Hub has a tab for each
+        }
+
         String[] names = {AiWords.t("ai.queue.title", "Queue and history"), AiWords.t("ai.reports.title", "Reports")};
         float right = x + w;
         float middle = y - 46.0F;
@@ -131,6 +136,11 @@ public final class AiReportsScreen extends AiScreen {
     }
 
     @Override
+    public HubPage hubPage() {
+        return HubPage.REPORTS;
+    }
+
+    @Override
     protected void drawBoard(Ui6Context ui) {
         this.read();
         float x = this.ox + X;
@@ -141,7 +151,10 @@ public final class AiReportsScreen extends AiScreen {
         }
 
         JobReport r = this.shown;
-        AiKit.h2(ui, AiWords.t("ai.reports.title", "Reports"), x + 24.0F, y + 26.0F, Ui6Canvas.Align.LEFT);
+        if (!this.inHub()) {
+            AiKit.h2(ui, AiWords.t("ai.reports.title", "Reports"), x + 24.0F, y + 26.0F, Ui6Canvas.Align.LEFT);
+        }
+
         if (r == null) {
             float cx = x + W * 0.5F;
             ui.canvas().circle(cx, y + 290.0F, 44.0F, AiLook.accentSoft());

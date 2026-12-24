@@ -1447,3 +1447,23 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - `NeedsPlan.Stack` and `Step.from`: what a craft or smelt uses. `NeedsLook`: the Materials tab's lines, steps and time.
 - `SchematicHelper`: `parts()`, `swapOwn(own, to)`, `wholeWood(wood)`, `wood(view)`, `wooden(view)`. `SwapFinder`: `woods()`, `fits(from, to)`. `FileIcons.of(file)`.
 - Chat: `.schematic repeat <n> <dir> [gap] mirror`.
+
+## CR-B6-HUB: the Jello Hub, one window for Jello's in-game screens (2026-12-24; the user approved the mockups S1 to S8)
+
+- `gui/impl/jello/hub`: `HubPage` (every page and its menu row), `HubContent` (a screen that is a page), `JelloHub` (the window, menu,
+  header, `go(page)`, `toggle()`, `available(page)`), `HubHomeScreen`, `HubNews`, `HubUse` (hub.json in Jello's folder).
+  Only in a world: on the main menu the same screens open as before.
+- Y opens and closes it, J opens Friends. Esc goes back from a job's page and closes from any other. Old keys, commands and Spotlight
+  entries open the matching page. Spotlight has "Open Jello" and an entry for each page without one of its own.
+- Pause menu: one "Jello" button (`JelloButton` with a key: accent fill in Jello 6) in place of Jello Options, Wardrobe, Screenshots and Jello Studio.
+- `StudioScreen`, `NetScreen` (`paintPage`, `pageScale`, `inHub`), `AiScreen` (`Board`) and `SigmaScreenHost` draw the hub first and keep its Jello 6 look in both styles.
+  Hub pages never pause the game.
+- `HubContent.hubZooms()`: Music, Screenshots and Stats have fixed pixel sizes and are drawn `JelloHub.zoom()` times as big past 1080p, through
+  `SigmaFrame.scaleFactorOverride`. `SigmaFrame.transform()` is now over the window's own ratio, so UI 6 drawing follows the override.
+- `JelloSettingsScreen` in a world: Look, HUD, Keys, Notifications, Performance, Visuals, Music, Servers and proxies, Language, About; the plugins are a page of
+  their own. `openCategory(id)`; "Screens" and "Interface" lead to Look and Language. `JelloUi.chosen()` is the saved style while another is pinned.
+- `KeyboardHolder` and `CreditsHolder` take an optional way back, used by Esc.
+- `ServerRulesScreen`, opened from the hub, is a page of it. `PingsPage.draw` has `titled`. `JelloCard.bare` draws no card.
+- `MineRules.WhenDone.LOG_OFF`: leaves the world 10 seconds after a mining job is done.
+- `SchematicPicture.own/still/release`: a picture with a target of its own, for the Builds cards.
+- Harness: `ai page <HubPage>`, `ui6 oskey <key code>` (through the keyboard handler).

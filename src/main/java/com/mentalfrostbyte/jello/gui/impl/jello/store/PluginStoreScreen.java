@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.store;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
@@ -86,6 +87,11 @@ public final class PluginStoreScreen extends AiScreen {
     public void show(String id) {
         this.open = id;
         this.answer = "";
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.STORE;
     }
 
     @Override

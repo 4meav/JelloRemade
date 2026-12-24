@@ -120,6 +120,11 @@ public final class JelloUi {
         return current;
     }
 
+    /** The style the player chose, also while another one is pinned. */
+    public static Style chosen() {
+        return saved();
+    }
+
     /** True when the Jello 6 style is active. */
     public static boolean isUi6() {
         return style() == Style.JELLO6;

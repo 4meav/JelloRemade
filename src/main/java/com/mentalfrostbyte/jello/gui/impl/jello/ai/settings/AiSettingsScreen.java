@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.settings;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.ElytraSettings;
@@ -123,6 +124,11 @@ public final class AiSettingsScreen extends AiScreen {
             "keys commands bind hub go mine pause stop next chat .ai",
             "server rules allow ask bots auto walking mining",
             "reports keep pictures while you were away card discord webhook message test coordinates server address player names"};
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.SETUP;
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {
@@ -658,7 +664,8 @@ public final class AiSettingsScreen extends AiScreen {
         }
 
         ry += 64.0F;
-        String[] done = {AiWords.t("ai.set.done_stay", "Stay"), AiWords.t("ai.set.done_home", "Go home"), AiWords.t("ai.set.done_next", "Next job")};
+        String[] done = {AiWords.t("ai.set.done_stay", "Stay"), AiWords.t("ai.set.done_home", "Go home"), AiWords.t("ai.set.done_next", "Next job"),
+                AiWords.t("ai.set.done_logoff", "Log off")};
         r.whenDone = MineRules.WhenDone.values()[segRow(ui, "done", x, ry, w, AiWords.t("ai.mine.when_done", "When done"),
                 AiWords.t("ai.set.when_done_sub", "After the last block"), done, r.whenDone.ordinal())];
 

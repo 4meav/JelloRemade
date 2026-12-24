@@ -19,6 +19,7 @@ public final class UxClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(UxRuntime::tick);
+        com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub.register();
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !UxRuntime.jelloReady() || !StatusPill.INSTANCE.click(mouseX(mc), mouseY(mc)));

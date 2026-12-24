@@ -1,0 +1,244 @@
+# The Jello Hub: every page of its menu and tabs, opened by its key and by clicking.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+ai places
+ai page home
+sleep-real 2500
+capture hub_01_home
+mouse 189 269
+sleep-real 300
+ui6 osclick
+sleep-real 1500
+capture hub_02_jobs
+ai page builds
+sleep-real 2500
+capture hub_03_builds
+ai page storage
+sleep-real 1500
+capture hub_04_storage
+ai page trade
+sleep-real 1000
+capture hub_05_trade
+ai page reports
+sleep-real 1000
+capture hub_06_reports
+ai page setup
+sleep-real 1000
+capture hub_07_setup
+ai page jobs
+sleep-real 700
+mouse 800 270
+sleep-real 300
+ui6 click
+sleep-real 1500
+capture hub_08_mine
+ui6 key 41
+sleep-real 700
+capture hub_09_back
+ui6 key 41
+sleep-real 500
+# Mock Orbit (-Djello.network.mock=true) fills Friends.
+ai page friends
+sleep-real 1200
+capture hub_friends
+ai page party
+sleep-real 1200
+capture hub_party
+ai page profile
+sleep-real 1200
+capture hub_profile
+ai page privacy
+sleep-real 1200
+capture hub_privacy
+fixture shots
+fixture skins
+player demo
+studio prefs
+studio save
+sleep-real 1500
+ai page videos
+sleep-real 2500
+capture hub_01_videos
+ai page screenshots
+sleep-real 1500
+capture hub_02_shots
+ai page music
+sleep-real 1200
+capture hub_03_music
+ai page skins
+sleep-real 1200
+capture hub_04_skins
+ai page installed
+sleep-real 1200
+capture hub_05_installed
+ai page settings
+sleep-real 1200
+capture hub_06_look
+mouse 400 267
+sleep-real 200
+click
+sleep-real 700
+capture hub_07_set_hud
+mouse 400 316
+sleep-real 200
+click
+sleep-real 700
+capture hub_08_set_keys
+mouse 400 365
+sleep-real 200
+click
+sleep-real 700
+capture hub_09_set_notifications
+mouse 400 414
+sleep-real 200
+click
+sleep-real 700
+capture hub_10_set_performance
+mouse 400 463
+sleep-real 200
+click
+sleep-real 700
+capture hub_11_set_visuals
+mouse 400 512
+sleep-real 200
+click
+sleep-real 700
+capture hub_12_set_music
+mouse 400 561
+sleep-real 200
+click
+sleep-real 700
+capture hub_13_set_servers
+mouse 400 610
+sleep-real 200
+click
+sleep-real 700
+capture hub_14_set_language
+mouse 400 659
+sleep-real 200
+click
+sleep-real 700
+capture hub_15_set_about
+mouse 400 561
+sleep-real 200
+click
+sleep-real 700
+mouse 1770 262
+sleep-real 200
+click
+sleep-real 1200
+capture hub_16_rules
+ui6 key 41
+sleep-real 800
+capture hub_17_rules_back
+mouse 400 218
+sleep-real 200
+click
+sleep-real 700
+mouse 1080 310
+sleep-real 200
+click
+sleep-real 700
+capture hub_18_style5
+key escape
+sleep-real 500
+pause
+sleep-real 1000
+capture hub_19_pause5
+ui6 style 6
+sleep-real 500
+capture hub_20_pause6
+mouse 960 1000
+sleep-real 200
+ui6 osclick
+sleep-real 1200
+capture hub_21_from_pause
+ui6 key 41
+sleep-real 700
+ui6 oskey 28
+sleep-real 900
+capture hub_k01_y_opens
+ui6 oskey 28
+sleep-real 900
+capture hub_k02_y_closes
+ui6 oskey 13
+sleep-real 900
+capture hub_k03_j_friends
+ui6 oskey 41
+sleep-real 900
+capture hub_k04_esc_closes
+ai page jobs
+sleep-real 700
+mouse 800 270
+sleep-real 250
+ui6 click
+sleep-real 900
+mouse 380 768
+sleep-real 250
+ui6 click
+sleep-real 900
+capture hub_k05_more
+ui6 oskey 41
+sleep-real 900
+mouse 1150 270
+sleep-real 250
+ui6 click
+sleep-real 1500
+capture hub_k06_farm
+ui6 oskey 28
+sleep-real 900
+ai page settings
+sleep-real 700
+mouse 400 316
+sleep-real 250
+click
+sleep-real 900
+mouse 1796 578
+sleep-real 250
+click
+sleep-real 1200
+capture hub_k07_keyboard
+key escape
+sleep-real 1000
+capture hub_k08_back_keys
+mouse 400 659
+sleep-real 250
+click
+sleep-real 900
+mouse 1796 529
+sleep-real 250
+click
+sleep-real 1500
+capture hub_k09_credits
+key escape
+sleep-real 1000
+capture hub_k10_back_about
+ai page home
+sleep-real 700
+mouse 1720 148
+sleep-real 250
+ui6 osclick
+sleep-real 1200
+capture hub_k11_search
+ui6 key 41
+sleep-real 700
+ai page jobs
+sleep-real 700
+mouse 1150 390
+sleep-real 300
+ui6 click
+sleep-real 3000
+ai page jobs
+sleep-real 700
+mouse 1762 221
+sleep-real 300
+ui6 click
+sleep-real 900
+capture hub_k12_details

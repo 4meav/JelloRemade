@@ -1,10 +1,11 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons;
 
-import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.JelloOptionsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -15,7 +16,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 
-/** The pause menu with the "Jello Options" button (GuiManager swaps vanilla's PauseScreen for this). */
+/** The pause menu with the "Jello" button (GuiManager swaps vanilla's PauseScreen for this). */
 public class JelloOptionsButton extends PauseScreen {
     public static Date field4622 = new Date(0L);
 
@@ -40,11 +41,9 @@ public class JelloOptionsButton extends PauseScreen {
     @Override
     protected void init() {
         if (Client.getInstance().clientMode.isJello()) {
-            this.addRenderableWidget(new JelloButton(this.width / 2 - 102, this.height - 45, 100, 20,
-                    Component.literal(JelloText.t("screens.jelloOptions.button", "Jello Options")), var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())));
-            // Lane M7: the Wardrobe shares the row, half each.
-            this.addRenderableWidget(new JelloButton(this.width / 2 + 2, this.height - 45, 100, 20,
-                    Component.literal(JelloText.t("screens.jelloOptions.wardrobe", "Wardrobe")), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open()));
+            // The Jello Hub (board S8): it has what Jello Options, Wardrobe, Screenshots and Jello Studio were buttons for.
+            this.addRenderableWidget(new JelloButton(this.width / 2 - 102, this.height - 45, 204, 20, Component.literal("Jello"),
+                    AiKeysText::hub, button -> JelloHub.go(HubPage.HOME)));
         }
 
         super.init();

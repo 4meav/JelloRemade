@@ -42,7 +42,9 @@ public record MineRules(FullRule whenFull, int slotsLeft, JobSpec.@Nullable Plac
     }
 
     public enum WhenDone {
-        STAY, GO_HOME, NEXT_IN_QUEUE
+        STAY, GO_HOME, NEXT_IN_QUEUE,
+        /** Logs off, 10 seconds after the last block; starting or stopping anything before that keeps the player in. */
+        LOG_OFF
     }
 
     public MineRules withStash(JobSpec.@Nullable Place place) {

@@ -50,11 +50,14 @@ public final class SchematicPicture {
     private static final int SUPERSAMPLE = 2;
     private static final int MAX_SIDE = 3072;
 
-    /** Only one picture is on screen at a time, so all share the textures. */
+    /** Only one big picture is on screen at a time, so all of them share the textures. */
     private static @Nullable Target target;
     private static @Nullable SchematicPicture drawn;
     private static boolean failed;
 
+    /** This one has its own textures, for several pictures beside each other ({@link #own()}). */
+    private boolean own;
+    private @Nullable Target ownTarget;
     private @Nullable PlacementView wanted;
     private volatile int build;
     private @Nullable CompletableFuture<@Nullable SchematicMesh> building;
@@ -74,40 +77,77 @@ public final class SchematicPicture {
         return this.mesh == null ? 0 : this.mesh.sizeY - this.mesh.layers;
     }
 
+    /** A picture that can be drawn beside others with {@link #still}; {@link #release()} it when its screen closes. */
+    public static SchematicPicture own() {
+        SchematicPicture picture = new SchematicPicture();
+        picture.own = true;
+        return picture;
+    }
+
+    /** Only the build, without a sky and without taking the pointer; false while there is nothing to show yet. */
+    public boolean still(Ui6Context ui, PlacementView view, float x, float y, float w, float h, float radius) {
+        this.update(view);
+        return this.paint(ui, x, y, w, h, radius);
+    }
+
+    public void release() {
+        this.build++;
+        if (this.ownTarget != null) {
+            this.ownTarget.retire();
+            this.ownTarget = null;
+        }
+    }
+
     /** Draws {@code view} (null: just the sky) in a rounded box, and takes the drag and scroll over it. */
     public void draw(Ui6Context ui, Object id, @Nullable PlacementView view, float x, float y, float w, float h, float radius) {
         this.update(view);
         this.input(ui, id, x, y, w, h);
         ui.canvas().gradientV(x, y, w, h, radius, SKY_TOP, SKY_LOW);
+        if (view != null) {
+            this.paint(ui, x, y, w, h, radius);
+        }
+    }
+
+    private boolean paint(Ui6Context ui, float x, float y, float w, float h, float radius) {
         SchematicMesh shown = this.mesh;
-        if (shown == null || failed || view == null) {
-            return;
+        if (shown == null || failed) {
+            return false;
         }
 
         float px = ui.canvas().unit() * SUPERSAMPLE;
         float fit = Math.min(1.0F, MAX_SIDE / (Math.max(w, h) * px));
         int tw = Math.max(16, Math.round(w * px * fit));
         int th = Math.max(16, Math.round(h * px * fit));
+        Target to;
         try {
-            if (target == null || target.width != tw || target.height != th) {
-                if (target != null) {
-                    target.retire();
+            to = this.own ? this.ownTarget : target;
+            if (to == null || to.width != tw || to.height != th) {
+                if (to != null) {
+                    to.retire();
                 }
-                target = new Target(tw, th);
+                to = new Target(tw, th);
+                if (this.own) {
+                    this.ownTarget = to;
+                } else {
+                    target = to;
+                }
                 this.dirty = true;
             }
-            if (this.dirty || drawn != this) {
-                this.render(shown, target);
-                drawn = this;
+            if (this.dirty || !this.own && drawn != this) {
+                this.render(shown, to);
+                if (!this.own) {
+                    drawn = this;
+                }
                 this.dirty = false;
             }
         } catch (RuntimeException e) {
             LogUtils.getLogger().error("The picture of a schematic failed", e);
             failed = true;
-            return;
+            return false;
         }
-        ui.canvas().texture(target.shownView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), 0.0F, 0.0F, 1.0F, 1.0F,
+        ui.canvas().texture(to.shownView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), 0.0F, 0.0F, 1.0F, 1.0F,
                 x, y, w, h, radius, -1);
+        return true;
     }
 
     /** Has the faces of {@code view} built when it isn't the build they were made for. */

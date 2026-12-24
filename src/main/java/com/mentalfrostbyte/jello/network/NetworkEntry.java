@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.network;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticsClient;
 import com.mentalfrostbyte.jello.cosmetics.EmoteWheel;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
@@ -102,7 +104,7 @@ public final class NetworkEntry {
 
         while (FRIENDS.consumeClick()) {
             if (active && mc.player != null && mc.gui.screen() == null) {
-                mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, null));
+                JelloHub.go(HubPage.FRIENDS);
             }
         }
 

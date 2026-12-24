@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.stats;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
@@ -31,7 +33,7 @@ import java.util.Map;
  * Today / All time switch at the top left, the leave-summary switch and Reset (with a confirm) at the top right.
  * Numbers count up when the screen opens or the span changes. Reads {@link StatsTracker} only; refreshes once a second.
  */
-public class StatsScreen extends JelloCardScreen {
+public class StatsScreen extends JelloCardScreen implements HubContent {
     public static final int WIDTH = 900;
     public static final int HEIGHT = 540;
     private static Span lastSpan = Span.SESSION;
@@ -52,6 +54,16 @@ public class StatsScreen extends JelloCardScreen {
         ServerStats current = StatsTracker.get().current();
         this.card.subtitle = current != null ? current.name : JelloText.t("screens.stats.noWorld", "Not in a world");
         this.card.addToList(new Dashboard(this.card, "dashboard", 0, 0, this.card.getWidthA(), this.card.getHeightA()));
+    }
+
+    @Override
+    public boolean hubZooms() {
+        return true;
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.STATS;
     }
 
     /** The card height cap: 540, or less so the title above the card stays inside a small window. */

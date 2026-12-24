@@ -175,6 +175,8 @@ public final class JelloAiEngine implements JelloAi {
     private AiStatus.@Nullable GoalRun finishedGoal;
     /** A goal is done and logs off at the next frame, outside the tick. */
     private boolean logOffPending;
+    /** When a job's "when done: log off" happens, or 0. */
+    private long logOffAtMs;
     /** A goal's player died at this tick (it respawns them); -1 when alive. */
     private long deadSince = -1;
     /** A goal's safety stop answers itself at this tick. */
@@ -1431,6 +1433,7 @@ public final class JelloAiEngine implements JelloAi {
     }
 
     private void begin(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
+        this.logOffAtMs = 0L;
         if (this.restockFirst(spec, guide)) {
             this.run(this.nextId++, new JobSpec.Restock(List.of(), com.mentalfrostbyte.jello.ai.storage.Storage.is(
                     com.mentalfrostbyte.jello.ai.storage.StorageSwitch.PUT_AWAY)), origin, false, fromQueue);
@@ -1551,10 +1554,14 @@ public final class JelloAiEngine implements JelloAi {
 
     /** Once a frame, outside the tick: a goal's log off (as the pause screen does it). */
     public void frame() {
+        if (this.logOffAtMs > 0L && System.currentTimeMillis() >= this.logOffAtMs) {
+            this.logOffPending = true;
+        }
         if (!this.logOffPending) {
             return;
         }
         this.logOffPending = false;
+        this.logOffAtMs = 0L;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
@@ -1671,6 +1678,11 @@ public final class JelloAiEngine implements JelloAi {
         if (outcome == JobRecord.Outcome.DONE && rules != null && rules.whenDone() == MineRules.WhenDone.STAY) {
             return;
         }
+        if (outcome == JobRecord.Outcome.DONE && rules != null && rules.whenDone() == MineRules.WhenDone.LOG_OFF) {
+            this.logOffAtMs = System.currentTimeMillis() + 10_000L;
+            this.message(JelloText.t("ai.logOff.soon", "Logging off in 10 seconds. Start or stop anything to stay."));
+            return;
+        }
         QueuedJob next = this.queue.poll();
         if (next != null) {
             this.listeners.forEach(AiListener::queueChanged);
@@ -1762,6 +1774,7 @@ public final class JelloAiEngine implements JelloAi {
 
     @Override
     public void stop() {
+        this.logOffAtMs = 0L;
         boolean cleared = this.queue.clear();
         this.finish(JobRecord.Outcome.STOPPED, null, false);
         if (cleared) {

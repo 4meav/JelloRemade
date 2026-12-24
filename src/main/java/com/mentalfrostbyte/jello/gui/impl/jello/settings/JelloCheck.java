@@ -19,8 +19,9 @@ final class JelloCheck extends Checkbox {
     private float clipTop;
     private float clipBottom = -1.0F;
 
-    JelloCheck(CustomGuiScreen parent, String name, int x, int y, int size) {
-        super(parent, name, x, y, size, size);
+    /** Wider than high, it is a switch (the Jello Hub's settings). */
+    JelloCheck(CustomGuiScreen parent, String name, int x, int y, int width, int size) {
+        super(parent, name, x, y, width, size);
     }
 
     /** Draws only between {@code top} and {@code bottom} (window pixels), as the scrolled rows; a negative bottom clips nothing. */
@@ -43,6 +44,16 @@ final class JelloCheck extends Checkbox {
     private void drawCheck(float alpha) {
         float on = 1.0F - this.field21370.calcPercent();
         boolean hover = this.method13212();
+        if (this.widthA > this.heightA) {
+            float h = this.heightA;
+            int off = hover ? 0xFFB9BFCB : 0xFFC7CCD6;
+            UxRender.round(this.xA, this.yA, this.widthA, h, h / 2.0F, RenderUtil2.applyAlpha(UxRender.mix(off, UxRender.ACCENT, on), alpha));
+            float knob = h / 2.0F - 2.5F;
+            float kx = this.xA + h / 2.0F + (this.widthA - h) * on;
+            UxRender.circle(kx, this.yA + h / 2.0F + 1.0F, knob, RenderUtil2.applyAlpha(0xFF1B2430, 0.14F * alpha));
+            UxRender.circle(kx, this.yA + h / 2.0F, knob, RenderUtil2.applyAlpha(UxRender.WHITE, alpha));
+            return;
+        }
         float size = this.widthA;
         float cx = this.xA + size / 2.0F;
         float cy = this.yA + size / 2.0F;

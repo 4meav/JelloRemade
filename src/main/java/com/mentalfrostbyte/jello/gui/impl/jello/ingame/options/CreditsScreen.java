@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.CreditsHolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -62,7 +63,9 @@ public class CreditsScreen extends Screen {
    public void keyPressed(int keyCode) {
       super.keyPressed(keyCode);
       if (keyCode == 256) { //escape key
-         Minecraft.getInstance().gui.setScreen(new JelloOptionsHolder());
+         if (!CreditsHolder.goBack()) {
+            Minecraft.getInstance().gui.setScreen(new JelloOptionsHolder());
+         }
       }
    }
 }

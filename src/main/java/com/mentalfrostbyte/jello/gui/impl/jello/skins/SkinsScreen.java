@@ -1,5 +1,9 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.skins;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -67,7 +71,7 @@ import com.mentalfrostbyte.compat.DynamicTextures;
  * Sizes run from a compact layout at Minecraft's default 854x480 window to the full one at 1920x1080 and up, as Jello
  * Settings does.
  */
-public class SkinsScreen extends Screen {
+public class SkinsScreen extends Screen implements HubContent {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final int ACCENT = UxRender.ACCENT;
@@ -251,7 +255,7 @@ public class SkinsScreen extends Screen {
             ClientTickEvents.END_CLIENT_TICK.register(SkinsScreen::tickActive);
         }
         this.inWorld = this.mc.level != null;
-        if (this.inWorld) {
+        if (this.inWorld && !this.inHub()) {
             UxRender.blur();
         }
         this.measure(this.getWidthA(), this.getHeightA());
@@ -287,20 +291,34 @@ public class SkinsScreen extends Screen {
         this.readAccount();
     }
 
+    @Override
+    public HubPage hubPage() {
+        return HubPage.SKINS;
+    }
+
+    private boolean inHub() {
+        return JelloHub.shown(this);
+    }
+
     // =====================================================================================================
     // Sizes
     // =====================================================================================================
 
+    /** {@link #k} above 1 is the hub on a screen past 1080p, that many times as big. */
+    private float size(int compact, int full) {
+        return this.k <= 1.0F ? compact + (full - compact) * this.k : (compact + (full - compact) * 0.6F) * this.k;
+    }
+
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(this.size(compact, full));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        return nearest(LIGHT_SIZES, LIGHT, compact + (full - compact) * this.k);
+        return nearest(LIGHT_SIZES, LIGHT, this.size(compact, full));
     }
 
     private TrueTypeFont medium(int compact, int full) {
-        return nearest(MEDIUM_SIZES, MEDIUM, compact + (full - compact) * this.k);
+        return nearest(MEDIUM_SIZES, MEDIUM, this.size(compact, full));
     }
 
     private static TrueTypeFont nearest(int[] sizes, TrueTypeFont[] fonts, float size) {
@@ -317,6 +335,10 @@ public class SkinsScreen extends Screen {
     private void measure(int w, int h) {
         float scale = Math.min(w / 1920.0F, h / 1080.0F);
         this.k = Math.max(0.0F, Math.min(1.0F, (scale - SMALL) / (1.0F - SMALL)));
+        if (this.inHub()) {
+            // The hub's own text is smaller than a screen's.
+            this.k = scale > 1.0F ? scale : this.k * 0.6F;
+        }
         this.titleFont = this.medium(25, 50);
         this.subtitleFont = this.light(14, 20);
         this.headingFont = this.light(24, 36);
@@ -334,6 +356,13 @@ public class SkinsScreen extends Screen {
         this.cardX = (w - this.cardW) / 2;
         this.cardY = Math.max(top, Math.min((h - this.cardH) / 2 + this.m(30, 71), h - bottom - this.cardH));
         this.cardR = this.m(10, 14);
+        if (this.inHub()) {
+            JelloHub.Pane pane = JelloHub.sigmaPane();
+            this.cardX = Math.round(pane.x());
+            this.cardY = Math.round(pane.y());
+            this.cardW = Math.round(pane.w());
+            this.cardH = Math.round(pane.h());
+        }
         this.titleUp = this.m(62, 128);
         this.escUp = this.m(48, 92);
         this.subtitleUp = this.m(28, 56);
@@ -1084,6 +1113,15 @@ public class SkinsScreen extends Screen {
         if (this.closing) {
             return;
         }
+        if (this.inHub()) {
+            this.drawColumn();
+            this.drawLibrary();
+            this.drawBar();
+            super.draw(partialTicks);
+            this.drawMenu();
+            return;
+        }
+
         this.drawBackground();
         String esc = JelloText.t("screens.skins.escClose", "Esc to close");
         int escW = GuiUx.width(this.subtitleFont, esc);
@@ -1107,6 +1145,9 @@ public class SkinsScreen extends Screen {
         int y = this.cardY;
         int h = this.cardH;
         int r = this.cardR;
+        if (this.inHub()) {
+            UxRender.round(x, y, this.columnW, h, 16.0F, AiLook.tile());
+        } else {
         UxRender.round(x, y, this.columnW + r, 2 * r, r, PANEL_TOP);
         int step = 3;
         for (int sy = y + r; sy < y + h - r; sy += step) {
@@ -1115,6 +1156,7 @@ public class SkinsScreen extends Screen {
         }
         UxRender.round(x, y + h - 2 * r, this.columnW + r, 2 * r, r, PANEL_BOTTOM);
         UxRender.rect(x + this.columnW, y, r, h, WHITE);
+        }
 
         Skin skin = this.selected;
         boolean slim = skin != null ? skin.slim : DefaultPlayerSkin.get(this.mc.getUser().getProfileId()).model() == PlayerModelType.SLIM;

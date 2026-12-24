@@ -806,6 +806,11 @@ public final class CaptureRunner {
                         mc.mouseHandler.onButton(mc.getWindow().handle(), button, 1);
                         mc.mouseHandler.onButton(mc.getWindow().handle(), button, 0);
                     }
+                    case "oskey" -> { // ui6 oskey <key code>: through the keyboard handler, so key binds and Fabric's key events fire
+                        var key = new net.minecraft.client.input.KeyEvent(Integer.parseInt(u[1]), 0, 0, false);
+                        mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, key);
+                        mc.keyboardHandler.keyPress(mc.getWindow().handle(), 0, key);
+                    }
                     case "sample" -> {
                         gallery = null;
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);

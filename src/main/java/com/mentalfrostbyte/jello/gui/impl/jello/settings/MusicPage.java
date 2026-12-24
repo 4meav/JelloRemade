@@ -105,11 +105,11 @@ public final class MusicPage implements SettingsPage {
     }
 
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(JelloSettingsScreen.size(compact, full, this.k));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        float size = compact + (full - compact) * this.k;
+        float size = JelloSettingsScreen.size(compact, full, this.k);
         int best = 0;
         for (int i = 1; i < LIGHT_SIZES.length; i++) {
             if (Math.abs(LIGHT_SIZES[i] - size) < Math.abs(LIGHT_SIZES[best] - size)) {

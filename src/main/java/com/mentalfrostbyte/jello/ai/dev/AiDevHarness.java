@@ -64,6 +64,8 @@ public final class AiDevHarness {
                 fake = null;
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
+            case "page" -> com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub.go( // ai page <HubPage>: the Jello Hub
+                    com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage.valueOf(a[1].toUpperCase(java.util.Locale.ROOT)));
             case "places" -> places();
             case "place" -> WaypointStore.current().add(Waypoint.create(a[1], new BlockPos(Integer.parseInt(a[2]), Integer.parseInt(a[3]),
                     Integer.parseInt(a[4])), AiFakeEngine.OVERWORLD, 0xFF34C759, WaypointIcons.PIN, Waypoint.Type.MANUAL));

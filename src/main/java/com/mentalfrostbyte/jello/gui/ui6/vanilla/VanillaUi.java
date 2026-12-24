@@ -67,6 +67,25 @@ public final class VanillaUi {
         c.pop();
     }
 
+    /** Jello 6: the button filled with the accent, its key after the label. */
+    static void accentButton(Ui6Canvas c, AbstractWidget widget, String key) {
+        float x = widget.getX(), y = widget.getY(), w = widget.getWidth(), h = widget.getHeight();
+        float size = Ui6Tokens.type("button").size() * BOARD;
+        String label = widget.getMessage().getString();
+        float labelW = c.textWidth(Ui6Context.medium(), label, size);
+        float gap = key.isEmpty() ? 0.0F : size * 0.5F;
+        float keyW = key.isEmpty() ? 0.0F : c.textWidth(Ui6Context.medium(), key, size);
+        boolean lit = widget.active && (widget.isHovered() || widget.isFocused());
+        float at = x + (w - labelW - gap - keyW) / 2.0F;
+        c.push();
+        c.opacity(widget.getAlpha() * (widget.active ? 1.0F : DISABLED));
+        c.roundRect(x, y, w, h, Math.min(Ui6Tokens.radius("button") * BOARD, h / 2.0F),
+                lit ? Ui6Color.lighten(Ui6Theme.accent(), 0.12F) : Ui6Theme.accent());
+        text(c, label, at, y, h, 0xFFFFFFFF, Ui6Canvas.Align.LEFT);
+        text(c, key, at + labelW + gap, y, h, 0xB3FFFFFF, Ui6Canvas.Align.LEFT);
+        c.pop();
+    }
+
     /** Jello 6: a slider on the same pill, the accent up to a slim handle and the value's name in the middle. */
     public static void slider(Ui6Canvas c, AbstractWidget widget, double value) {
         float x = widget.getX(), y = widget.getY(), w = widget.getWidth(), h = widget.getHeight();

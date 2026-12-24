@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.ui;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.ai.tell.TellFailure;
 import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.tell.TellLines;
@@ -49,6 +50,12 @@ public final class TellBox implements AiHooks.HubBox {
 
     public static TellBox get() {
         return INSTANCE;
+    }
+
+    /** On the Jello Hub's Jobs page rather than in the old title row. */
+    static boolean inHub() {
+        AiScreen host = host();
+        return host != null && JelloHub.shown(host);
     }
 
     // ---- Drawing -----------------------------------------------------------------------------------------------
@@ -123,9 +130,19 @@ public final class TellBox implements AiHooks.HubBox {
 
         TellIcons.spark(c, x + 30.0F, y + h * 0.5F, 11.0F, AiLook.accent());
         String key = this.sheet.showing() ? "Esc" : "Enter";
-        float keyW = AiKit.keycapWidth(ui, key);
         float right = x + w - 18.0F;
-        AiKit.keycap(ui, key, right - keyW, y + (h - 26.0F) * 0.5F);
+        float keyW;
+        boolean start = false;
+        if (inHub() && !this.sheet.showing()) {
+            String label = JelloText.t("ai.tell.start", "Start");
+            keyW = AiKit.buttonWidth(ui, AiKit.Btn.PRI, label, null, true);
+            start = AiKit.button(ui, AiKit.part(this, "start"), right - keyW, y + (h - AiKit.buttonHeight(true)) * 0.5F, AiKit.Btn.PRI, label, null, true,
+                    !tell.sending() && !this.model.text().isBlank());
+        } else {
+            keyW = AiKit.keycapWidth(ui, key);
+            AiKit.keycap(ui, key, right - keyW, y + (h - 26.0F) * 0.5F);
+        }
+
         String model = tell.sending() ? TellLines.asking(tell) : tell.modelName();
         float modelW = ui.textMiddle(AiLook.ui(), model, right - keyW - 10.0F, y + h * 0.5F, 14.0F,
                 tell.sending() ? AiLook.accent() : AiLook.muted(), Ui6Canvas.Align.RIGHT);
@@ -136,7 +153,7 @@ public final class TellBox implements AiHooks.HubBox {
                 AiLook.accent(0.25F));
         Ui6TextField.bareInput(ui, this.fieldId, this.model, tx, y, tw, h, look);
         Ui6TextField.bareDraw(ui, this.fieldId, this.model, tx, y, tw, h, TellLines.placeholder(), look);
-        if (this.model.submitted() && !tell.sending()) {
+        if ((this.model.submitted() || start) && !tell.sending()) {
             this.send(this.model.text());
         }
     }

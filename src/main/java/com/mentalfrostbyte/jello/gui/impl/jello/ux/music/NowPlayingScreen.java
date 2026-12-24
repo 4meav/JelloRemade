@@ -1,6 +1,10 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.music;
 
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.MusicPage;
@@ -39,7 +43,7 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  * covers the cover art. Spotify's art is still, with 8 px corners and nothing on it; the backdrop takes the art's
  * colours; controls Spotify won't take are dimmed or hidden; the like "+" sits beside the title (board 05).
  */
-public class NowPlayingScreen extends Screen {
+public class NowPlayingScreen extends Screen implements HubContent {
     public static final String SCREEN_NAME = "Now Playing";
     private static final float CARD_W = 880;
     private static final float CARD_H = 540;
@@ -81,8 +85,12 @@ public class NowPlayingScreen extends Screen {
         NowPlayingSource source = this.source();
         this.playMorph.snap(source.isPlaying() ? 1 : 0);
         this.artScale.snap(source.isPlaying() || source.strictArt() ? 1 : 0.86F);
-        UxRender.blur();
-        this.open.target(1);
+        if (this.inHub()) {
+            this.open.snap(1);
+        } else {
+            UxRender.blur();
+            this.open.target(1);
+        }
     }
 
     public static void open() {
@@ -103,21 +111,54 @@ public class NowPlayingScreen extends Screen {
         return SpotifyHub.allowed();
     }
 
+    // ---- the Jello Hub ----
+
+    @Override
+    public boolean hubZooms() {
+        return true;
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.MUSIC;
+    }
+
+    private boolean inHub() {
+        return JelloHub.shown(this);
+    }
+
     // ---- geometry ----
 
+    /** The player's side of the card; the queue has the rest. */
+    private float leftW() {
+        return this.inHub() ? Math.round(this.cardW() * 0.42F) : LEFT_W;
+    }
+
     private float cardW() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().w();
+        }
         return Math.min(CARD_W, this.widthA - 60);
     }
 
     private float cardH() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().h();
+        }
         return Math.min(CARD_H, this.heightA - 60);
     }
 
     private float cardX() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().x();
+        }
         return (this.widthA - this.cardW()) / 2.0F;
     }
 
     private float cardY() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().y();
+        }
         return (this.heightA - this.cardH()) / 2.0F;
     }
 
@@ -126,12 +167,15 @@ public class NowPlayingScreen extends Screen {
     }
 
     private float artSize() {
+        if (this.inHub()) {
+            return Math.max(120, Math.min(this.leftW() - 160, this.cardH() - 332));
+        }
         return chips() ? Math.min(208, this.cardH() - 332) : Math.min(232, this.cardH() - 300);
     }
 
     private float[] scrubRect() {
         float x = this.cardX() + 36, y = this.artTop() + this.artSize() + 92;
-        return new float[]{x, y - 8, LEFT_W - 72, 20};
+        return new float[]{x, y - 8, this.leftW() - 72, 20};
     }
 
     private float transportY() {
@@ -144,7 +188,7 @@ public class NowPlayingScreen extends Screen {
     }
 
     private float centerX() {
-        return this.cardX() + LEFT_W / 2.0F;
+        return this.cardX() + this.leftW() / 2.0F;
     }
 
     /** name to circle (cx, cy, r) for the round buttons. */
@@ -191,7 +235,7 @@ public class NowPlayingScreen extends Screen {
     }
 
     private float[] likeButton() {
-        return new float[]{this.cardX() + LEFT_W - 30 - 20, this.artTop() + this.artSize() + 20 + 14, 11};
+        return new float[]{this.cardX() + this.leftW() - 30 - 20, this.artTop() + this.artSize() + 20 + 14, 11};
     }
 
     private float[] sourceChip() {
@@ -208,15 +252,15 @@ public class NowPlayingScreen extends Screen {
 
     private float[] deviceChip() {
         float w = 12 + 16 + 6 + UxRender.width(UxRender.LIGHT14, this.deviceChipLabel()) + 8 + 8 + 12;
-        return new float[]{this.cardX() + LEFT_W - 22 - w, this.cardY() + 21, w, 28};
+        return new float[]{this.cardX() + this.leftW() - 22 - w, this.cardY() + 21, w, 28};
     }
 
     private float[] sourceMenuRect() {
-        return new float[]{this.cardX() + 22, this.cardY() + 58, LEFT_W, 292};
+        return new float[]{this.cardX() + 22, this.cardY() + 58, this.leftW(), 292};
     }
 
     private float upNextX() {
-        return this.cardX() + LEFT_W + 8;
+        return this.cardX() + this.leftW() + 8;
     }
 
     private float upNextY() {
@@ -321,7 +365,7 @@ public class NowPlayingScreen extends Screen {
         if (mouseX < cx || mouseX > cx + this.cardW() || mouseY < cy || mouseY > cy + this.cardH()) {
             if (this.sourceMenu) {
                 this.sourceMenu = false;
-            } else {
+            } else if (!this.inHub()) {
                 this.close();
             }
             return true;
@@ -347,7 +391,7 @@ public class NowPlayingScreen extends Screen {
                 return true;
             }
         }
-        if (mouseX > cx + LEFT_W && this.clickColumn(sp)) {
+        if (mouseX > cx + this.leftW() && this.clickColumn(sp)) {
             return true;
         }
         NowPlayingSource source = this.source();
@@ -517,7 +561,7 @@ public class NowPlayingScreen extends Screen {
         if (!this.showVolume()) {
             return;
         }
-        if (this.in(this.volumeRect()) || this.mouseX < this.cardX() + LEFT_W) {
+        if (this.in(this.volumeRect()) || this.mouseX < this.cardX() + this.leftW()) {
             this.source().setVolume(this.source().volume() + Math.round(scroll * 5));
         }
     }
@@ -566,7 +610,9 @@ public class NowPlayingScreen extends Screen {
     }
 
     private void close() {
-        if (!this.closed) {
+        if (this.inHub()) {
+            JelloHub.close();
+        } else if (!this.closed) {
             this.closed = true;
             UxScreens.beginClose(this.open);
         }
@@ -600,7 +646,9 @@ public class NowPlayingScreen extends Screen {
         this.playMorph.target(playing ? 1 : 0);
         this.artScale.target(playing || sp != null ? 1 : 0.86F);
 
-        this.drawBackdrop(title, a);
+        if (!this.inHub()) {
+            this.drawBackdrop(title, a);
+        }
 
         float cx = this.cardX(), cy = this.cardY(), cw = this.cardW(), ch = this.cardH();
         GL11.glPushMatrix();
@@ -608,8 +656,12 @@ public class NowPlayingScreen extends Screen {
         GL11.glTranslatef(cx + cw / 2, cy + ch / 2, 0);
         GL11.glScalef(s, s, 1);
         GL11.glTranslatef(-cx - cw / 2, -cy - ch / 2, 0);
-        UxRender.shadow(cx, cy, cw, ch, 20, 40, 10, 0.16F * a);
-        UxRender.round(cx, cy, cw, ch, 20, alpha(UxRender.WHITE, 0.9F * a));
+        if (this.inHub()) {
+            UxRender.round(cx, cy, cw, ch, 16, AiLook.tile());
+        } else {
+            UxRender.shadow(cx, cy, cw, ch, 20, 40, 10, 0.16F * a);
+            UxRender.round(cx, cy, cw, ch, 20, alpha(UxRender.WHITE, 0.9F * a));
+        }
         this.emptyButton = null;
         if (sp != null) {
             if (has) {
@@ -617,14 +669,14 @@ public class NowPlayingScreen extends Screen {
             } else {
                 this.drawSpotifyEmpty(remote, a);
             }
-            UxRender.rect(cx + LEFT_W, cy + 28, 1, ch - 56, alpha(UxRender.TEXT, 0.07F * a));
+            UxRender.rect(cx + this.leftW(), cy + 28, 1, ch - 56, alpha(UxRender.TEXT, 0.07F * a));
             this.drawColumn(a);
         } else if (!has) {
             EmptyState.draw(cx, cy, cw, ch, UxIcons.MUSIC, JelloText.t("music.nowPlaying.empty", "Nothing playing"),
                     JelloText.t("music.nowPlaying.empty.detail", "Pick a playlist in the Jello music player and it will show up here."), null, 0, a);
         } else {
             this.drawPlayer(title, a);
-            UxRender.rect(cx + LEFT_W, cy + 28, 1, ch - 56, alpha(UxRender.TEXT, 0.07F * a));
+            UxRender.rect(cx + this.leftW(), cy + 28, 1, ch - 56, alpha(UxRender.TEXT, 0.07F * a));
             this.drawColumn(a);
         }
         if (chips()) {
@@ -707,11 +759,11 @@ public class NowPlayingScreen extends Screen {
         }
 
         float ty = ay + art + 20;
-        int titleW = (int) LEFT_W - 72 - (sp != null ? 30 : 0);
+        int titleW = (int) this.leftW() - 72 - (sp != null ? 30 : 0);
         UxRender.textFit(UxRender.MEDIUM25, cx + 36, ty, title, titleW, alpha(UxRender.TEXT, 0.88F * a));
         String artist = source.artist();
         UxRender.textFit(UxRender.LIGHT20, cx + 36, ty + 30, artist.isEmpty() ? JelloText.t("music.source.jello", "Jello Music") : artist,
-                (int) LEFT_W - 72, alpha(UxRender.ACCENT, 0.9F * a));
+                (int) this.leftW() - 72, alpha(UxRender.ACCENT, 0.9F * a));
         if (sp != null) {
             this.drawLike(a);
         }
@@ -825,7 +877,7 @@ public class NowPlayingScreen extends Screen {
             body = JelloText.t("spotify.empty.nothing.detail", "Start a song in Spotify on any device, or pick a device to play on.");
         }
         float hover = this.hover("empty").target(this.in(this.emptyButton) ? 1 : 0).get();
-        this.emptyButton = EmptyState.draw(cx, cy, LEFT_W, this.cardH() - 80, UxIcons.MUSIC, title, body, button, hover, a);
+        this.emptyButton = EmptyState.draw(cx, cy, this.leftW(), this.cardH() - 80, UxIcons.MUSIC, title, body, button, hover, a);
     }
 
     /** No artwork: a gradient tile from the song's colours, a music glyph and a live spectrum along the bottom. */

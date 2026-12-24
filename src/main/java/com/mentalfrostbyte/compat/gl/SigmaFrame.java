@@ -81,11 +81,14 @@ public final class SigmaFrame {
         return depth > 0 && GlState.scissorTest ? GlState.scissorRect().clone() : null;
     }
 
-    /** The pass's current transform over the frame's own, for 2D: {@code {scaleX, scaleY, shiftX, shiftY}}, Sigma units. */
+    /**
+     * The pass's current transform for 2D, {@code {scaleX, scaleY, shiftX, shiftY}} in window pixels: over the frame's own,
+     * except that a {@link #scaleFactorOverride} (a page of the Jello Hub on a big screen) counts as part of it.
+     */
     public static float[] transform() {
         float[] m = new float[16];
         GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, m);
-        float base = scaleFactor / Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        float base = windowRatio() / Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
         return new float[]{m[0] / base, m[5] / base, m[12] / base, m[13] / base};
     }
 
@@ -287,12 +290,14 @@ public final class SigmaFrame {
             return;
         }
 
+        scaleFactor = windowRatio();
+    }
+
+    private static float windowRatio() {
         Window window = Minecraft.getInstance().getWindow();
         int winW = Math.max(1, window.getScreenWidth());
         int winH = Math.max(1, window.getScreenHeight());
-        scaleFactor = Math.max((float) window.getWidth() / winW, (float) window.getHeight() / winH);
-        if (!(scaleFactor > 0.0F)) {
-            scaleFactor = 1.0F;
-        }
+        float ratio = Math.max((float) window.getWidth() / winW, (float) window.getHeight() / winH);
+        return ratio > 0.0F ? ratio : 1.0F;
     }
 }

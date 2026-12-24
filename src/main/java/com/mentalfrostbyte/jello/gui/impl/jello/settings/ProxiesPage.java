@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import org.jspecify.annotations.Nullable;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyUi;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -80,6 +81,13 @@ public final class ProxiesPage implements SettingsPage {
         return TESTING.contains(id);
     }
 
+    /** Opens the server rules, from a row above the proxies (the Jello Hub's "Servers and proxies"); null leaves it out. */
+    private final @Nullable Runnable rules;
+
+    ProxiesPage(@Nullable Runnable rules) {
+        this.rules = rules;
+    }
+
     // Sizes for this window (measure()).
     private float k;
     private int width;
@@ -103,11 +111,11 @@ public final class ProxiesPage implements SettingsPage {
     }
 
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(JelloSettingsScreen.size(compact, full, this.k));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        float size = compact + (full - compact) * this.k;
+        float size = JelloSettingsScreen.size(compact, full, this.k);
         int best = 0;
         for (int i = 1; i < LIGHT_SIZES.length; i++) {
             if (Math.abs(LIGHT_SIZES[i] - size) < Math.abs(LIGHT_SIZES[best] - size)) {
@@ -134,7 +142,7 @@ public final class ProxiesPage implements SettingsPage {
         this.cardH = this.m(52, 92);
         int count = Math.max(1, ProxyStore.get().proxies().size());
         int noteLines = wrap(this.noteFont, rule(), width).size() + wrap(this.noteFont, ProxyUi.vaultLine(), width - this.m(14, 26)).size();
-        return this.headerH + count * this.rowH + 2 * this.gap + this.headerH + this.cardH + this.gap
+        return (this.rules != null ? this.headerH + this.rowH + this.gap : 0) + this.headerH + count * this.rowH + 2 * this.gap + this.headerH + this.cardH + this.gap
                 + noteLines * (this.noteFont.getHeight() + this.m(2, 5)) + 2 * this.gap;
     }
 
@@ -152,6 +160,17 @@ public final class ProxiesPage implements SettingsPage {
         this.hits.clear();
         int right = x + this.width;
         int y = top;
+        if (this.rules != null) {
+            GuiUx.text(this.headerFont, x, y + (this.headerH - this.headerFont.getHeight()) / 2.0F,
+                    JelloText.t("settings.servers.rules", "SERVER RULES"), UxRender.alpha(SUB, alpha));
+            y += this.headerH;
+            float open = this.button(right, y + (this.rowH - this.buttonH) / 2.0F, JelloText.t("settings.open", "Open"), false, false, alpha,
+                    mouseX, mouseY, hover, this.rules);
+            GuiUx.text(this.subFont, x, y + (this.rowH - this.subFont.getHeight()) / 2.0F, ProxyUi.fit(this.subFont,
+                    JelloText.t("settings.notifications.serverRules.sub", "What each server's own rules say about Jello Legit's modules"), open - this.gap - x),
+                    UxRender.alpha(INK, alpha));
+            y += this.rowH + this.gap;
+        }
         GuiUx.text(this.headerFont, x, y + (this.headerH - this.headerFont.getHeight()) / 2.0F,
                 JelloText.t("settings.proxies.yours", "YOUR PROXIES"), UxRender.alpha(SUB, alpha));
         this.button(right, y + (this.headerH - this.buttonH) / 2.0F, JelloText.t("settings.proxies.add", "Add proxy"), true, true, alpha,

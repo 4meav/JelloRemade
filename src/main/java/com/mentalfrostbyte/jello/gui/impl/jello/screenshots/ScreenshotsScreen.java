@@ -1,5 +1,10 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.screenshots;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.GL11;
@@ -44,7 +49,7 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  * Thumbnails load lazily, only for rows on screen. Delete moves to the Recycle Bin / Trash, never deletes outright.
  * Keys: Esc closes, arrows move, Ctrl+A picks all, Ctrl+C copies the image, Delete deletes (press twice).
  */
-public class ScreenshotsScreen extends Screen {
+public class ScreenshotsScreen extends Screen implements HubContent {
     private static final int INK = 0xFF1D1D1F;
     private static final int GREY = 0xFF6B6B72;
     private static final int BLUE = 0xFF3D99F6;
@@ -105,8 +110,12 @@ public class ScreenshotsScreen extends Screen {
     public ScreenshotsScreen() {
         super(Screenshots.SCREEN);
         this.setListening(false);
-        UxRender.blur();
-        this.open.target(1);
+        if (this.inHub()) {
+            this.open.snap(1);
+        } else {
+            UxRender.blur();
+            this.open.target(1);
+        }
         this.scrollSpring.snap(scroll);
         this.relist();
     }
@@ -198,6 +207,27 @@ public class ScreenshotsScreen extends Screen {
         return out;
     }
 
+    // ---- the Jello Hub ----
+
+    @Override
+    public boolean hubZooms() {
+        return true;
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.SCREENSHOTS;
+    }
+
+    @Override
+    public boolean hubModal() {
+        return confirming != null;
+    }
+
+    private boolean inHub() {
+        return JelloHub.shown(this);
+    }
+
     // ---- geometry ----
 
     private boolean small() {
@@ -225,18 +255,30 @@ public class ScreenshotsScreen extends Screen {
     }
 
     private float panelY() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().y();
+        }
         return this.subY() + UxRender.height(this.subFont()) + clamp(this.heightA * 0.04F, 12, 40);
     }
 
     private float panelX() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().x();
+        }
         return this.margin();
     }
 
     private float panelW() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().w();
+        }
         return this.widthA - 2 * this.margin();
     }
 
     private float panelH() {
+        if (this.inHub()) {
+            return JelloHub.zoomPane().h();
+        }
         return this.heightA - this.panelY() - clamp(this.heightA * 0.11F, 20, 100);
     }
 
@@ -245,6 +287,9 @@ public class ScreenshotsScreen extends Screen {
     }
 
     private float pad() {
+        if (this.inHub()) {
+            return 6;
+        }
         return this.small() ? 14 : 24;
     }
 
@@ -584,7 +629,11 @@ public class ScreenshotsScreen extends Screen {
     }
 
     private void close() {
-        if (!this.closed) {
+        if (this.inHub()) {
+            net.minecraft.client.gui.screens.Screen back = returnTo;
+            returnTo = null;
+            Minecraft.getInstance().gui.setScreen(back);
+        } else if (!this.closed) {
             this.closed = true;
             UxScreens.beginClose(this.open);
         }
@@ -609,6 +658,17 @@ public class ScreenshotsScreen extends Screen {
         float o = this.open.get();
         float a = clamp(o, 0, 1);
         this.buttons.clear();
+        if (this.inHub()) {
+            float x = this.panelX(), y = this.panelY(), w = this.panelW(), h = this.panelH(), side = this.sideW();
+            UxRender.round(x + w - side, y, side, h, 16, AiLook.tile());
+            this.drawPills(1);
+            this.drawGrid(1);
+            this.drawSide(x + w - side, y, side, h, 1);
+            if (confirming != null) {
+                this.drawConfirm(x, y, w, h, 1);
+            }
+            return;
+        }
 
         UxRender.rect(0, 0, this.widthA, this.heightA, alpha(0xFF05090C, 0.6F * a));
         float m = this.margin();
@@ -737,7 +797,9 @@ public class ScreenshotsScreen extends Screen {
         boolean hover = this.mouseX >= p.x() && this.mouseX <= p.x() + p.w() && this.mouseY >= p.y() && this.mouseY <= p.y() + p.h()
                 && in(this.gridBox(), this.mouseX, this.mouseY);
         Texture texture = Thumbnails.get(shot, Thumbnails.Kind.GRID);
-        if (texture != null) {
+        if (texture != null && this.inHub()) {
+            HudUx.frame(() -> HudUx.image(texture, p.x(), p.y(), p.w(), p.h(), r, 0xFFFFFFFF));
+        } else if (texture != null) {
             GuiUx.image(p.x(), p.y(), p.w(), p.h(), texture, alpha(0xFFFFFFFF, a));
             // round the corners: a paper band whose inner edge is the rounded rectangle
             UxRender.roundStroke(p.x() - r / 2, p.y() - r / 2, p.w() + r, p.h() + r, r * 1.5F, r, alpha(PAPER, a));
@@ -817,8 +879,12 @@ public class ScreenshotsScreen extends Screen {
             float k = Math.min(iw / tw, previewH / th);
             float dw = tw * k, dh = th * k;
             float dx = ix + (iw - dw) / 2, dy = cy + (previewH - dh) / 2;
-            GuiUx.image(dx, dy, dw, dh, texture, alpha(0xFFFFFFFF, a));
-            UxRender.roundStroke(ix - 5, cy - 5, iw + 10, previewH + 10, 15, 10, alpha(SIDE, a));
+            if (this.inHub()) {
+                HudUx.frame(() -> HudUx.image(texture, dx, dy, dw, dh, 10, 0xFFFFFFFF));
+            } else {
+                GuiUx.image(dx, dy, dw, dh, texture, alpha(0xFFFFFFFF, a));
+            }
+            if (!this.inHub()) UxRender.roundStroke(ix - 5, cy - 5, iw + 10, previewH + 10, 15, 10, alpha(SIDE, a));
         }
         // favourite toggle over the preview's corner
         boolean fav = ShotLibrary.favourite(shot.name());

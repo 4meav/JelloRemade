@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
@@ -339,6 +340,21 @@ public final class AiGoToScreen extends AiScreen {
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.JOBS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.goto.title", "Go to");
+    }
+
+    @Override
+    protected Board board() {
+        return new Board(X, Y, W, H);
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {

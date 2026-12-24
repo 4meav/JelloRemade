@@ -17,7 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Posters and preview strips, read off-thread and kept while a screen shows them. */
-final class Pictures {
+public final class Pictures {
 	private static final ExecutorService LOADER = Executors.newSingleThreadExecutor(r -> {
 		Thread thread = new Thread(r, "Jello-StudioPictures");
 		thread.setDaemon(true);
@@ -29,7 +29,7 @@ final class Pictures {
 	private final Map<Path, Boolean> loading = new HashMap<>();
 
 	/** The picture at {@code file}, or null while it loads and when there is none. */
-	@Nullable Ui6Texture get(Path file) {
+	public @Nullable Ui6Texture get(Path file) {
 		List<Ui6Texture> frames = this.frames(file, false);
 		return frames.isEmpty() ? null : frames.get(0);
 	}
@@ -84,7 +84,7 @@ final class Pictures {
 		this.loading.remove(file);
 	}
 
-	void release() {
+	public void release() {
 		this.loaded.values().forEach(list -> list.forEach(Ui6Texture::release));
 		this.loaded.clear();
 		this.loading.clear();

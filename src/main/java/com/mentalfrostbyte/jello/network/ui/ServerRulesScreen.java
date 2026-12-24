@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
@@ -86,6 +88,38 @@ public final class ServerRulesScreen extends NetScreen {
         return Client.getInstance().clientMode == ClientMode.LEGIT;
     }
 
+    /** Opened from the Jello Hub's settings it stays in the hub, a page of theirs. */
+    @Override
+    public @Nullable HubPage hubPage() {
+        return JelloHub.content(this.parent) != null ? HubPage.SETTINGS : null;
+    }
+
+    @Override
+    public String hubTitle() {
+        return JelloText.t("orbit.rules.title", "Server rules");
+    }
+
+    @Override
+    public String hubBackLabel() {
+        return JelloText.t("settings.servers", "Servers and proxies");
+    }
+
+    @Override
+    public void hubBack() {
+        this.onClose();
+    }
+
+    @Override
+    protected float pageScale() {
+        return JelloHub.PANE_H / (HEIGHT - 26.0F);
+    }
+
+    @Override
+    protected void paintPage(NetStyle.Ui ui, JelloHub.Pane pane) {
+        refresh();
+        content(ui, Math.round(pane.x() - 14.0F), Math.round(pane.y() - 24.0F));
+    }
+
     @Override
     public void onClose() {
         this.minecraft.gui.setScreen(this.parent);
@@ -167,6 +201,11 @@ public final class ServerRulesScreen extends NetScreen {
         c.shadow(x, y, WIDTH, HEIGHT, NetStyle.cardRadius() * 1.6F, NetStyle.panelShadow());
         c.roundRect(x, y, WIDTH, HEIGHT, NetStyle.cardRadius() * 1.6F, NetStyle.white());
 
+        content(ui, x, y);
+    }
+
+    private void content(NetStyle.Ui ui, float x, float y) {
+        Ui6Canvas c = ui.c();
         NetStyle.line(c, NetStyle.medium(), JelloText.t("orbit.rules.kicker", "JELLO LEGIT · SERVER RULES"), x + PAD, y + 28.0F, 9.5F, NetStyle.accentInk());
         String about = legit() ? JelloText.t("orbit.rules.about", "What each server's own rules say about Jello Legit's modules. Pins show party positions.")
                 : JelloText.t("orbit.rules.aboutJello", "What each server's own rules say about Jello Legit's modules. Pins show party positions. In Jello mode only party positions follow them.");

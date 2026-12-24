@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -94,6 +95,16 @@ public final class AiSchematicsScreen extends AiScreen {
     public void added() {
         super.added();
         this.manager.refresh(); // files saved while it was closed
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.BUILDS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.schem.title", "Schematics");
     }
 
     @Override
@@ -207,7 +218,7 @@ public final class AiSchematicsScreen extends AiScreen {
     }
 
     /** "Designed with Jello · today", "Structure", "Litematica · castles". */
-    private static String sub(SchematicManager.SchematicFile file) {
+    static String sub(SchematicManager.SchematicFile file) {
         if (file.relative().startsWith(DESIGNS)) {
             return AiWords.t("ai.schem.designed", "Designed with Jello · {0}", day(file.modified(), LocalDate.now(), ZoneId.systemDefault()));
         }

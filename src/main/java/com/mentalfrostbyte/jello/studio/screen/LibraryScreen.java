@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.studio.screen;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.i18n.JelloNumbers;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
@@ -171,7 +174,21 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	@Override
+	public HubPage hubPage() {
+		return HubPage.VIDEOS;
+	}
+
+	@Override
+	public boolean hubModal() {
+		return this.dialogOpen();
+	}
+
+	@Override
 	protected void draw(Ui ui) {
+		if (this.inHub()) {
+			this.drawPage(ui);
+			return;
+		}
 		Backdrop.draw(ui, this.dw, this.dh);
 		float cardX = 60.0F;
 		float cardY = 128.0F;
@@ -200,6 +217,221 @@ public final class LibraryScreen extends StudioScreen {
 		}
 		this.footer(ui, x0, x1, cardY + cardH - 64.0F);
 		this.overlays(ui);
+	}
+
+	// ---- the Jello Hub's page (board S6) ----
+
+	/** Kinds, sort and filters over the pictures by day, and what is being saved along the bottom. */
+	private void drawPage(Ui ui) {
+		JelloHub.Pane pane = JelloHub.pane(this.s);
+		float x0 = pane.x() + 6.0F;
+		float x1 = pane.x() + pane.w() - 6.0F;
+		float y = pane.y();
+
+		Section[] sections = Section.values();
+		float[] widths = new float[sections.length];
+		float total = 6.0F;
+		for (int i = 0; i < sections.length; i++) {
+			widths[i] = ui.width(this.pageLabel(sections[i]), 15.0F, Ui.Weight.MEDIUM) + 28.0F;
+			total += widths[i];
+		}
+		ui.round(x0, y, total, 36.0F, 18.0F, AiLook.field());
+		float at = x0 + 3.0F;
+		for (int i = 0; i < sections.length; i++) {
+			Section each = sections[i];
+			boolean on = this.section == each;
+			Object id = "kind:" + i;
+			if (on) {
+				ui.shadow(at, y + 3.0F, widths[i], 30.0F, 15.0F, "knob");
+				ui.round(at, y + 3.0F, widths[i], 30.0F, 15.0F, StudioStyle.surface());
+			}
+			ui.center(this.pageLabel(each), at + widths[i] / 2.0F, y + 18.0F, 15.0F, on || ui.hovered(id) ? AiLook.ink() : AiLook.muted(),
+					on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
+			ui.click(id, at, y, widths[i], 36.0F, () -> {
+				this.section = each;
+				this.scroll = 0.0F;
+			});
+			at += widths[i];
+		}
+		at += 18.0F;
+
+		boolean songs = this.section == Section.MUSIC;
+		if (!songs) {
+			String sort = this.sort == 0 ? JelloText.t("studio.library.newestFirst", "Newest first") : sorts()[this.sort];
+			at += this.textButton(ui, "sort", sort, at, y, () -> this.sort = (this.sort + 1) % sorts().length) + 18.0F;
+			boolean filtered = this.server != null || this.range != 0 || this.tag != null;
+			String filter = !filtered ? JelloText.t("studio.library.filter", "Filter")
+					: this.tag != null ? "#" + this.tag : this.server != null ? ui.fit(this.server, 15.0F, Ui.Weight.LIGHT, 130.0F) : ranges()[this.range];
+			float menuX = at;
+			this.textButton(ui, "filter", filter, at, y, () -> Ui.menu(this, menuX, y + 38.0F, this.filterRows()));
+		}
+
+		String make = JelloText.t("jellohub.newVideo", "New video");
+		float makeW = ui.width(make, 14.0F, Ui.Weight.MEDIUM) + 50.0F;
+		this.iconButton(ui, "new", Icons.PLUS, make, x1 - makeW, y, makeW, true, () -> {
+			this.picking = true;
+			this.pickerScroll = 0.0F;
+		});
+		String bring = JelloText.t("studio.library.import", "Import");
+		float bringW = ui.width(bring, 14.0F, Ui.Weight.MEDIUM) + 50.0F;
+		float bringX = x1 - makeW - 10.0F - bringW;
+		this.iconButton(ui, "import", Icons.FOLDER, bring, bringX, y, bringW, false, this::openImport);
+		if (!songs) {
+			ui.search("search", bringX - 210.0F, y, 200.0F, 36.0F, this.query, JelloText.t("studio.library.searchClipsAndTags", "Search clips and tags"), false, value -> {
+				this.query = value;
+				this.scroll = 0.0F;
+			});
+		}
+
+		float bottom = pane.y() + pane.h() - 72.0F;
+		this.cards.clear();
+		if (songs) {
+			this.musicList(ui, x0, x1, y + 58.0F, bottom);
+		} else {
+			this.days(ui, x0, x1, y + 52.0F, bottom);
+		}
+		this.pageFooter(ui, x0, x1, pane.y() + pane.h() - 56.0F);
+		this.overlays(ui);
+	}
+
+	private String pageLabel(Section each) {
+		return each == Section.LIBRARY ? JelloText.t("jellohub.everything", "Everything")
+				: each == Section.MUSIC ? JelloText.t("jellohub.songs", "Songs") : each.label();
+	}
+
+	private float textButton(Ui ui, Object id, String label, float x, float y, Runnable action) {
+		float w = ui.width(label, 15.0F, Ui.Weight.LIGHT) + 18.0F;
+		int ink = ui.hovered(id) ? AiLook.ink() : AiLook.muted();
+		ui.mid(label, x, y + 18.0F, 15.0F, ink);
+		ui.icon(Icons.DOWN, x + w - 12.0F, y + 12.5F, 11.0F, ink);
+		ui.click(id, x - 6.0F, y, w + 10.0F, 36.0F, action);
+		return w;
+	}
+
+	/** One time range, one server and one tag at most; picking what is on turns it off. */
+	private List<Ui6MenuItem> filterRows() {
+		List<Ui6MenuItem> rows = new ArrayList<>();
+		for (int i = 0; i < ranges().length; i++) {
+			int each = i;
+			rows.add(this.row((this.range == i ? "\u2713 " : "") + ranges()[i], () -> {
+				this.range = each;
+				this.scroll = 0.0F;
+			}));
+		}
+		for (String each : this.servers().stream().limit(6).toList()) {
+			boolean on = each.equals(this.server);
+			rows.add(this.row((on ? "\u2713 " : "") + each, () -> {
+				this.server = on ? null : each;
+				this.scroll = 0.0F;
+			}));
+		}
+		for (String each : this.topTags()) {
+			boolean on = each.equals(this.tag);
+			rows.add(this.row((on ? "\u2713 " : "") + "#" + each, () -> {
+				this.tag = on ? null : each;
+				this.scroll = 0.0F;
+			}));
+		}
+		return rows;
+	}
+
+	/** The pictures, four across; sorted by time they stand under their day. */
+	private void days(Ui ui, float x0, float x1, float top, float bottom) {
+		this.filter();
+		if (this.shown.isEmpty()) {
+			this.emptyText(ui, x0, x1, top, bottom);
+			return;
+		}
+		int columns = Math.max(2, Math.round((x1 - x0) / 370.0F));
+		float w = (x1 - x0 - (columns - 1) * 16.0F) / columns;
+		float thumb = w * 9.0F / 16.0F;
+		boolean byDay = this.sort <= 1;
+		boolean tags = this.shown.stream().anyMatch(item -> !item.tags.isEmpty());
+		float row = thumb + (tags ? 92.0F : 66.0F);
+		ui.scroll("grid", x0, top, x1 - x0, bottom - top, d -> this.scroll -= d * 60.0F);
+		ui.clip(x0 - 4.0F, top, x1 - x0 + 8.0F, bottom - top, () -> {
+			float y = top - this.scroll;
+			String day = null;
+			int column = 0;
+			for (Library.Item item : this.shown) {
+				String own = byDay ? this.day(item.createdAt) : "";
+				if (!own.equals(day)) {
+					if (day != null) {
+						y += row;
+					}
+					if (byDay) {
+						ui.text(own.toUpperCase(Locale.ROOT), x0, y + 6.0F, 12.5F, AiLook.faint());
+						y += 30.0F;
+					}
+					day = own;
+					column = 0;
+				} else if (column == columns) {
+					column = 0;
+					y += row;
+				}
+				float x = x0 + column * (w + 16.0F);
+				if (y + row >= top && y <= bottom) {
+					this.card(ui, item, x, y, w, thumb, false);
+					this.cards.add(new Card(item, x, Math.max(y, top), w, Math.min(y + row, bottom) - Math.max(y, top)));
+				}
+				column++;
+			}
+			this.contentHeight = y + row + this.scroll - top;
+		});
+		this.scroll = Math.max(0.0F, Math.min(Math.max(0.0F, this.contentHeight - (bottom - top)), this.scroll));
+	}
+
+	private String day(long at) {
+		LocalDate day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate();
+		return day.equals(LocalDate.now().minusDays(1)) ? JelloText.t("studio.library.yesterday", "Yesterday") : date(at);
+	}
+
+	private void pageFooter(Ui ui, float x0, float x1, float y) {
+		ui.round(x0, y, x1 - x0, 52.0F, 14.0F, AiLook.tile());
+		float cy = y + 26.0F;
+		float right = x1 - 18.0F;
+		String used = JelloText.t("studio.library.ofBudget", "{0} of 10 GB", BufferHud.megabytes(Library.totalBytes(this.items)));
+		ui.right(used, right, cy, 15.0F, AiLook.muted(), Ui.Weight.LIGHT);
+		right -= ui.width(used, 15.0F, Ui.Weight.LIGHT) + 24.0F;
+		String clean = JelloText.t("jellohub.cleanUp", "Clean up");
+		float cw = ui.width(clean, 15.0F, Ui.Weight.LIGHT);
+		ui.mid(clean, right - cw, cy, 15.0F, ui.hovered("clean") ? AiLook.ink() : AiLook.accent());
+		ui.click("clean", right - cw - 8.0F, y + 8.0F, cw + 16.0F, 36.0F, this::askCleanUp);
+		right -= cw + 24.0F;
+		String settings = JelloText.t("studio.library.replaySettings", "Replay settings");
+		float sw = ui.width(settings, 15.0F, Ui.Weight.LIGHT);
+		ui.mid(settings, right - sw, cy, 15.0F, ui.hovered("settings") ? AiLook.ink() : AiLook.accent());
+		ui.click("settings", right - sw - 8.0F, y + 8.0F, sw + 16.0F, 36.0F, StudioEntry::openSettings);
+
+		StudioPrefs prefs = StudioPrefs.get();
+		float at = x0 + 18.0F;
+		if (this.note != null && System.currentTimeMillis() < this.noteUntil) {
+			ui.mid(this.note, at, cy, 15.0F, AiLook.ink(), Ui.Weight.MEDIUM);
+			return;
+		}
+		ui.circle(at + 5.0F, cy, 5.0F, prefs.buffer ? Ui.accent() : AiLook.track());
+		at += 22.0F;
+		if (!prefs.buffer) {
+			ui.mid(JelloText.t("studio.library.replayBufferOff", "Replay buffer off"), at, cy, 15.0F, AiLook.ink(), Ui.Weight.MEDIUM);
+			return;
+		}
+		at += ui.mid(JelloText.t("jellohub.savingLast", "Saving the last {0}", BufferHud.seconds(prefs.bufferSeconds)), at, cy, 15.0F, AiLook.ink(), Ui.Weight.MEDIUM) + 14.0F;
+		at += ui.mid(JelloText.t("studio.library.press", "Press"), at, cy, 15.0F, AiLook.muted()) + 10.0F;
+		at += ui.keycap(at, y + 12.0F, StudioEntry.saveKeyName()) + 10.0F;
+		ui.mid(JelloText.t("jellohub.toKeepIt", "to keep it"), at, cy, 15.0F, AiLook.muted());
+	}
+
+	private void openImport() {
+		StudioPaths.ensure();
+		Blaze3D.openPath(this.section == Section.MUSIC ? StudioPaths.music() : StudioPaths.replays());
+		this.say(JelloText.t("studio.library.dropSreplayOrMusicFiles", "Drop .sreplay or music files into this folder, or onto this window"));
+	}
+
+	private void emptyText(Ui ui, float x0, float x1, float top, float bottom) {
+		String text = this.loading ? JelloText.t("studio.library.readingTheLibrary", "Reading the library") : this.items.isEmpty()
+				? JelloText.t("studio.library.nothingYet", "Nothing here yet. Press {0} in game to keep the last minute.", StudioEntry.saveKeyName())
+				: JelloText.t("studio.library.nothingMatchesTheseFilters", "Nothing matches these filters.");
+		ui.center(text, (x0 + x1) / 2.0F, (top + bottom) / 2.0F, 15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 	}
 
 	// ---- sidebar and header ----
@@ -265,11 +497,7 @@ public final class LibraryScreen extends StudioScreen {
 			this.pickerScroll = 0.0F;
 		});
 		float importX = newX - 109.0F;
-		this.iconButton(ui, "import", Icons.FOLDER, JelloText.t("studio.library.import", "Import"), importX, cardY + 45.0F, 99.0F, false, () -> {
-			StudioPaths.ensure();
-			Blaze3D.openPath(this.section == Section.MUSIC ? StudioPaths.music() : StudioPaths.replays());
-			this.say(JelloText.t("studio.library.dropSreplayOrMusicFiles", "Drop .sreplay or music files into this folder, or onto this window"));
-		});
+		this.iconButton(ui, "import", Icons.FOLDER, JelloText.t("studio.library.import", "Import"), importX, cardY + 45.0F, 99.0F, false, this::openImport);
 		if (this.section != Section.MUSIC) {
 			float searchX = importX - 210.0F;
 			ui.search("search", searchX, cardY + 45.0F, 200.0F, 36.0F, this.query, JelloText.t("studio.library.searchClipsAndTags", "Search clips and tags"), false, value -> {
@@ -283,7 +511,7 @@ public final class LibraryScreen extends StudioScreen {
 		boolean hover = ui.hovered(id);
 		if (primary) {
 			ui.shadow(x, y, w, 36.0F, 18.0F, "accent");
-			ui.round(x, y, w, 36.0F, 18.0F, Ui.mix(Ui.accent(), StudioStyle.darkBack(), hover ? 0.12F : 0.28F));
+			ui.round(x, y, w, 36.0F, 18.0F, Ui.mix(Ui.accent(), StudioStyle.darkBack(), this.inHub() ? hover ? 0.08F : 0.0F : hover ? 0.12F : 0.28F));
 		} else {
 			ui.box(x, y, w, 36.0F, 18.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
 		}
@@ -432,10 +660,7 @@ public final class LibraryScreen extends StudioScreen {
 	private void grid(Ui ui, float x0, float x1, float top, float bottom) {
 		this.filter();
 		if (this.shown.isEmpty()) {
-			String text = this.loading ? JelloText.t("studio.library.readingTheLibrary", "Reading the library") : this.items.isEmpty()
-					? JelloText.t("studio.library.nothingYet", "Nothing here yet. Press {0} in game to keep the last minute.", StudioEntry.saveKeyName())
-					: JelloText.t("studio.library.nothingMatchesTheseFilters", "Nothing matches these filters.");
-			ui.center(text, (x0 + x1) / 2.0F, (top + bottom) / 2.0F, 15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
+			this.emptyText(ui, x0, x1, top, bottom);
 			return;
 		}
 		int columns = Math.max(2, (int) ((x1 - x0 + 16.0F) / 264.0F));

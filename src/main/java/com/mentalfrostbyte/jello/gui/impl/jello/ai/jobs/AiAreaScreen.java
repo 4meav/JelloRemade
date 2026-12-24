@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.jobs.AreaLook;
@@ -204,6 +205,16 @@ public final class AiAreaScreen extends AiScreen implements AiAreaPick.Host {
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.JOBS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.area.title", "Area");
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {

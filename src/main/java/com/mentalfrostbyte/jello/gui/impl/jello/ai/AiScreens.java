@@ -14,6 +14,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiReportsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiTradeScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubUse;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,6 +45,7 @@ public final class AiScreens {
 
     /** Go to (board 07); {@code queue}: its main button queues. */
     public static void goTo(Screen parent, boolean queue) {
+        HubUse.used("goto");
         Minecraft.getInstance().gui.setScreen(new AiGoToScreen(parent, queue, AiGoToScreen.Source.PLACE));
     }
 
@@ -53,6 +55,7 @@ public final class AiScreens {
     }
 
     public static void mine(Screen parent, boolean queue) {
+        HubUse.used("mine");
         Minecraft.getInstance().gui.setScreen(new AiMineScreen(parent, queue));
     }
 
@@ -63,6 +66,7 @@ public final class AiScreens {
     }
 
     public static void area(Screen parent, boolean queue) {
+        HubUse.used("area");
         Minecraft.getInstance().gui.setScreen(new AiAreaScreen(parent, queue));
     }
 
@@ -83,6 +87,7 @@ public final class AiScreens {
 
     /** Farm setup (board f02). */
     public static void farm(@Nullable Screen parent, boolean queue) {
+        HubUse.used("farm");
         Minecraft.getInstance().gui.setScreen(new AiFarmScreen(parent, queue));
     }
 

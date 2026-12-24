@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -171,6 +172,21 @@ public final class AiFarmScreen extends AiScreen {
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.JOBS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.farming.title", "Farm");
+    }
+
+    @Override
+    protected Board board() {
+        return new Board(X, Y, W, H);
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
@@ -47,6 +48,16 @@ public final class AiQueueScreen extends AiScreen {
 
     public AiQueueScreen(@Nullable Screen parent) {
         super("Queue and history", parent);
+    }
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.JOBS;
+    }
+
+    @Override
+    public String hubTitle() {
+        return AiWords.t("ai.queue.word", "Queue");
     }
 
     @Override

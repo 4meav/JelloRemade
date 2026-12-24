@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.jobs.TradeDesk;
@@ -351,6 +352,11 @@ public final class AiTradeScreen extends AiScreen implements AiTradeWords.Names 
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.TRADE;
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {

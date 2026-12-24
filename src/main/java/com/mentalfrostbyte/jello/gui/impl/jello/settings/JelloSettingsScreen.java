@@ -1,5 +1,13 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.ai.keys.AiKeys;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
@@ -78,7 +86,7 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  * Every size and font runs from a compact layout at Minecraft's default 854x480 window to the design at 1920x1080 and
  * up ({@link #m}); text too long for its row is cut with "...", and the content scrolls if it is taller than the card.
  */
-public class JelloSettingsScreen extends Screen {
+public class JelloSettingsScreen extends Screen implements HubContent {
     /** Lane F2's Jello UI scale setting: the row stays hidden until it lands on main. */
     private static final boolean UI_SCALE_READY = false;
 
@@ -99,6 +107,8 @@ public class JelloSettingsScreen extends Screen {
     private static final TrueTypeFont[] MEDIUM = {ResourceRegistry.JelloMediumFont20, ResourceRegistry.JelloMediumFont25,
             ResourceRegistry.JelloMediumFont40, ResourceRegistry.JelloMediumFont50};
 
+    /** The hub's {@link #k} at 1080p: its text is smaller than a screen's. */
+    private static final float HUB_K = 0.3F;
     /** The compact sizes of {@link #m} are for Minecraft's default window, 854x480; the full ones for 1920x1080. */
     private static final float SMALL = 480.0F / 1080.0F;
     private static final int FADE_MS = 220;
@@ -118,7 +128,7 @@ public class JelloSettingsScreen extends Screen {
     private static final int LOCKED_OPTION = 0xFFB4B8BF;
     private static final PreferredGraphicsApi[] GRAPHICS = {PreferredGraphicsApi.DEFAULT, PreferredGraphicsApi.VULKAN, PreferredGraphicsApi.OPENGL};
 
-    enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE }
+    enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD, CHOICE, STYLE }
 
     /** One row of a category; positions are relative to the card's top. */
     static final class Row {
@@ -200,6 +210,8 @@ public class JelloSettingsScreen extends Screen {
     private static @Nullable JelloSettingsScreen active;
     private static boolean tickInstalled;
 
+    /** In a world it is the Jello Hub's Settings and Plugins pages (board S7): another list, and no window of its own. */
+    private final boolean hub = Minecraft.getInstance().level != null;
     private final List<Category> categories = new ArrayList<>();
     private int current;
     /** Interface, where the language choice opens. */
@@ -279,7 +291,11 @@ public class JelloSettingsScreen extends Screen {
     private int noteTextY;
     private int hairlineUp;
     private int check;
+    /** The check's width: a switch in the hub. */
+    private int checkW;
     private int checkVisual;
+    private int styleW;
+    private int styleH;
     private int sideY;
     private int resetUp;
     private int textGap;
@@ -326,23 +342,27 @@ public class JelloSettingsScreen extends Screen {
         this.footerVersion = "Jello " + Client.FULL_VERSION;
 
         GuiManager gui = Client.getInstance().guiManager;
+        Row mainMenu;
+        Category ui = null;
+        if (this.hub) {
+            mainMenu = this.hubCategories(gui);
+        } else {
         Category screens = this.category("Screens", JelloText.t("settings.screens", "Screens"),
                 JelloText.t("settings.screens.description", "Turn a Jello screen off to use Minecraft's own instead."));
         screens.resettable = true;
         this.thumbToggle(screens, THUMB_MULTIPLAYER, JelloText.t("settings.screens.multiplayer", "Multiplayer"),
                 JelloText.t("settings.screens.multiplayer.sub", "Server cards, ping graph and friends online"), JelloUiPrefs::customMultiplayer,
                 JelloUiPrefs::setCustomMultiplayer);
-        Row mainMenu = this.thumbToggle(screens, THUMB_MAIN_MENU, JelloText.t("settings.screens.mainMenu", "Main menu"),
+        mainMenu = this.thumbToggle(screens, THUMB_MAIN_MENU, JelloText.t("settings.screens.mainMenu", "Main menu"),
                 JelloText.t("settings.screens.mainMenu.sub", "Animated background and round buttons"),
                 () -> !GuiManager.isVanillaTitleScreen(), this::setMainMenu);
         this.header(screens, JelloText.t("settings.screens.behaviour", "Behaviour"));
         this.toggle(screens, JelloText.t("settings.screens.backgroundBlur", "Background blur"),
                 JelloText.t("settings.screens.backgroundBlur.sub", "Blur the world behind Jello screens"), true, gui::getGuiBlur, gui::setGuiBlur);
 
-        Category ui = this.category("Interface", JelloText.t("settings.interface", "Interface"),
+        ui = this.category("Interface", JelloText.t("settings.interface", "Interface"),
                 JelloText.t("settings.interface.description", "Language, blur and keys for the client's own screens."));
         ui.resettable = true;
-        this.interfaceCategory = ui;
         this.header(ui, JelloText.t("settings.language", "Language"));
         Row language = new Row(Kind.LINK, JelloText.t("settings.language", "Language"),
                 JelloText.t("settings.interface.language.sub", "Jello's menus, settings and messages. Module names stay English."));
@@ -367,6 +387,7 @@ public class JelloSettingsScreen extends Screen {
         key.link = JelloText.t("settings.change", "Change");
         key.action = this::openKeybinds;
         ui.rows.add(key);
+        }
 
         Category notifications = this.category("Notifications", JelloText.t("settings.notifications", "Notifications"),
                 JelloText.t("settings.notifications.description", "What pops up in the status pill at the top of the screen."));
@@ -381,19 +402,21 @@ public class JelloSettingsScreen extends Screen {
                     JelloText.t("settings.notifications.ruleMarks.sub", "Amber dots on modules a server's rules don't mention"), true,
                     com.mentalfrostbyte.jello.network.ServerLocks::marks, com.mentalfrostbyte.jello.network.ServerLocks::setMarks);
         }
+        if (!this.hub) {
         Row serverRules = new Row(Kind.LINK, JelloText.t("settings.notifications.serverRules", "Server rules"),
                 JelloText.t("settings.notifications.serverRules.sub", "What each server's own rules say about Jello Legit's modules"));
         serverRules.link = JelloText.t("settings.open", "Open");
         serverRules.action = () -> Minecraft.getInstance().gui.setScreen(
                 com.mentalfrostbyte.jello.network.ui.ServerRulesScreen.here(Minecraft.getInstance().gui.screen()));
         notifications.rows.add(serverRules);
+        }
         notifications.rows.add(new Row(Kind.NOTE, JelloText.t("settings.notifications.note", "Toasts, chat lines and Do Not Disturb are in the Notifier module."), ""));
 
         Category performance = this.category("Performance", JelloText.t("settings.performance", "Performance"),
                 JelloText.t("settings.performance.description", "Graphics and the speed-up mods that come with Jello. Changes need a restart."));
         this.performance = performance;
         int besideRoom = this.contentRight - this.contentX - this.statsWidth() - this.textGap;
-        this.statsBeside = GuiUx.width(this.descriptionFont, performance.description) <= besideRoom
+        this.statsBeside = !this.hub && GuiUx.width(this.descriptionFont, performance.description) <= besideRoom
                 && GuiUx.width(this.headingFont, performance.name) <= besideRoom;
         if (!this.statsBeside) {
             performance.rows.add(new Row(Kind.STATS, "", ""));
@@ -430,7 +453,15 @@ public class JelloSettingsScreen extends Screen {
         visuals.page = new VisualsPage();
         if (MusicPage.available()) { this.category(MusicPage.ID, MusicPage.categoryName(), MusicPage.categoryDescription()).page = new MusicPage(); } // b5-spotify: Music (board 15)
 
-        this.category(ProxiesPage.ID, ProxiesPage.categoryName(), ProxiesPage.categoryDescription()).page = new ProxiesPage(); // b5-proxy (board 01)
+        if (this.hub) {
+            this.category(ProxiesPage.ID, JelloText.t("settings.servers", "Servers and proxies"), "").page = new ProxiesPage(JelloSettingsScreen::openServerRules);
+            Category language = this.category("Language", JelloText.t("settings.language", "Language"), "");
+            language.page = new LanguagePage(null, this::chooseLanguage);
+            this.interfaceCategory = language;
+        } else {
+            this.category(ProxiesPage.ID, ProxiesPage.categoryName(), ProxiesPage.categoryDescription()).page = new ProxiesPage(null); // b5-proxy (board 01)
+            this.interfaceCategory = ui;
+        }
 
         // Plugins (lane j6-plugins): always, for Made by Jello (Studio, Orbit, Spotify), then any plugins by other people.
         this.plugins = new PluginsPage(this::askRestart);
@@ -462,7 +493,8 @@ public class JelloSettingsScreen extends Screen {
         Row credits = new Row(Kind.LINK, JelloText.t("settings.about.credits", "Credits"),
                 JelloText.t("settings.about.credits.sub", "The people behind Jello"));
         credits.link = JelloText.t("settings.open", "Open");
-        credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
+        credits.action = () -> Minecraft.getInstance().gui.setScreen(
+                new CreditsHolder(Component.literal("Credits"), this.hub ? () -> openCategory("About") : null));
         about.rows.add(credits);
         // Beta 5: only in a developer's launch, players see none of it.
         if (DevKeys.enabled()) {
@@ -492,7 +524,7 @@ public class JelloSettingsScreen extends Screen {
         this.vanillaMenuAlert.onPress(element -> {
             GuiManager.setVanillaTitleScreen(true);
             if (this.mainMenuBox != null) {
-                this.mainMenuBox.method13705(false, false);
+                this.mainMenuBox.method13705(this.hub, false);
             }
             save();
         });
@@ -508,10 +540,223 @@ public class JelloSettingsScreen extends Screen {
             Minecraft.getInstance().stop();
         });
 
-        this.multiplayerPreview = JelloMultiplayerScreen.preview();
-        this.menuPreview = new MainMenuScreen();
+        if (!this.hub) {
+            this.multiplayerPreview = JelloMultiplayerScreen.preview();
+            this.menuPreview = new MainMenuScreen();
+        }
         this.select(0);
         this.switchedAt = Util.getMillis() - FADE_MS;
+    }
+
+    // =====================================================================================================
+    // The Jello Hub (board S7)
+    // =====================================================================================================
+
+    @Override
+    public HubPage hubPage() {
+        return this.pluginsAlone() ? HubPage.INSTALLED : HubPage.SETTINGS;
+    }
+
+    @Override
+    public boolean hubModal() {
+        return this.alertOpen();
+    }
+
+    /** In the hub the plugins are a page of their own, without the list of categories. */
+    private boolean pluginsAlone() {
+        return this.hub && !this.categories.isEmpty() && this.isPlugins(this.current);
+    }
+
+    private boolean isPlugins(int index) {
+        return "Plugins".equals(this.categories.get(index).id);
+    }
+
+    /** Opens the settings on the category {@code id}, in the hub or outside it. */
+    public static void openCategory(String id) {
+        JelloSettingsScreen settings = new JelloSettingsScreen();
+        settings.showCategory(settings.categoryIndex(id));
+        SigmaScreenHost.open(settings);
+    }
+
+    private static void openServerRules() {
+        Minecraft.getInstance().gui.setScreen(com.mentalfrostbyte.jello.network.ui.ServerRulesScreen.here(Minecraft.getInstance().gui.screen()));
+    }
+
+    /** Look, HUD and Keys: what Jello Options, Screens and Interface had. Returns the title screen's row. */
+    private Row hubCategories(GuiManager gui) {
+        Category look = this.category("Look", JelloText.t("settings.look", "Look"), "");
+        look.resettable = true;
+        this.header(look, JelloText.t("settings.look.style", "Style"));
+        look.rows.add(new Row(Kind.STYLE, "", ""));
+        this.toggle(look, JelloText.t("settings.look.tinted", "Tinted glass"),
+                JelloText.t("settings.look.tinted.sub", "Cards take on the accent colour"), false, JelloUi::isGlassTinted, JelloUi::setGlassTinted);
+        this.toggle(look, JelloText.t("settings.interface.menuBlur", "Menu blur"),
+                JelloText.t("settings.interface.menuBlur.sub", "Blur behind the pause menu and inventories"), true, gui::getMenuBlur, gui::setMenuBlur);
+        this.toggle(look, JelloText.t("settings.screens.backgroundBlur", "Background blur"),
+                JelloText.t("settings.screens.backgroundBlur.sub", "Blur the world behind Jello screens"), true, gui::getGuiBlur, gui::setGuiBlur);
+        this.toggle(look, JelloText.t("settings.interface.gpuBlur", "GPU-accelerated blur"),
+                JelloText.t("settings.interface.gpuBlur.sub", "Higher quality blur behind in-game panels"), true, gui::getHqIngameBlur, gui::setHqIngameBlur);
+        this.toggle(look, JelloText.t("settings.look.multiplayer", "Jello multiplayer screen"),
+                JelloText.t("settings.screens.multiplayer.sub", "Server cards, ping graph and friends online"), true, JelloUiPrefs::customMultiplayer,
+                JelloUiPrefs::setCustomMultiplayer);
+        Row title = this.toggle(look, JelloText.t("settings.look.vanillaTitle", "Vanilla title screen"),
+                JelloText.t("settings.look.vanillaTitle.sub", "For modpacks"), false, GuiManager::isVanillaTitleScreen, on -> this.setMainMenu(!on));
+        look.rows.add(new Row(Kind.NOTE, JelloText.t("settings.look.note", "Modules and their settings stay in the Click GUI."), ""));
+
+        Category hud = this.category("HUD", JelloText.t("settings.hud", "HUD"), "");
+        this.link(hud, JelloText.t("settings.hud.layout", "HUD layout"),
+                JelloText.t("settings.hud.layout.sub", "Move, hide and layer what is on screen"), Ui6HudEditorScreen::open);
+        if (AtlasHudPanelScreen.available()) {
+            this.link(hud, JelloText.t("settings.hud.minimap", "Minimap"),
+                    JelloText.t("settings.hud.minimap.sub", "Its size, zoom and what it shows"),
+                    () -> AtlasHudPanelScreen.open(Minecraft.getInstance().gui.screen()));
+        }
+
+        Category keys = this.category("Keys", JelloText.t("settings.interface.keys", "Keys"), "");
+        this.key(keys, JelloText.t("settings.keys.hub", "Jello"), JelloText.t("settings.keys.hub.sub", "Opens and closes this window"),
+                AiKeys.HUB.text(), this::openControls);
+        this.key(keys, JelloText.t("settings.keys.friends", "Friends"), JelloText.t("settings.keys.friends.sub", "Opens this window on your friends"),
+                NetworkEntry.friendsKeyLabel(), this::openControls);
+        this.key(keys, JelloText.t("settings.keys.clickGui", "Click GUI"), JelloText.t("settings.keys.clickGui.sub", "Modules and their settings"),
+                screenKey(KeyManager.CLICK_GUI_SCREEN), this::openKeybinds);
+        this.key(keys, JelloText.t("settings.keys.search", "Search"), JelloText.t("settings.keys.search.sub", "Finds any module, page or setting"),
+                screenKey(KeyManager.SPOTLIGHT_SCREEN), this::openKeybinds);
+        this.key(keys, JelloText.t("settings.keys.map", "Map"), JelloText.t("settings.keys.map.sub", "The full-screen map"),
+                screenKey(KeyManager.MAPS_SCREEN), this::openKeybinds);
+        this.header(keys, JelloText.t("settings.keys.all", "All keys"));
+        this.link(keys, JelloText.t("settings.keys.manager", "Keybind Manager"),
+                JelloText.t("settings.keys.manager.sub", "A keyboard with every module and screen on it"), this::openKeybinds);
+        this.link(keys, JelloText.t("settings.keys.controls", "Minecraft's controls"),
+                JelloText.t("settings.keys.controls.sub", "Jello AI, Studio, emotes, pings and Friends have their keys there"), this::openControls);
+        return title;
+    }
+
+    private void link(Category category, String label, String sub, Runnable open) {
+        Row row = new Row(Kind.LINK, label, sub);
+        row.link = JelloText.t("settings.open", "Open");
+        row.action = () -> {
+            UxRender.sound("clicksound");
+            open.run();
+        };
+        category.rows.add(row);
+    }
+
+    private void key(Category category, String label, String sub, String key, Runnable change) {
+        Row row = new Row(Kind.KEY, label, sub);
+        row.value = key.isEmpty() ? JelloText.t("settings.interface.unbound", "Unbound") : key;
+        row.link = JelloText.t("settings.change", "Change");
+        row.action = change;
+        category.rows.add(row);
+    }
+
+    private static String screenKey(String screen) {
+        KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
+        String label = keys == null ? null : PaletteIndex.keyLabel(keys.getKeybindFor(screen));
+        return label == null ? "" : label;
+    }
+
+    private void openControls() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(mc.gui.screen(), mc.options));
+    }
+
+    /** The hub page's sizes: the hub's text is smaller than a screen's, and the list has no column of its own. */
+    private void measureHub() {
+        JelloHub.Pane pane = JelloHub.sigmaPane();
+        float s = pane.w() / JelloHub.PANE_W;
+        this.categoryFont = this.light(14, 26);
+        this.labelFont = this.light(14, 26);
+        this.cardX = Math.round(pane.x());
+        this.cardY = Math.round(pane.y());
+        this.cardW = Math.round(pane.w());
+        this.cardH = Math.round(pane.h());
+        this.columnW = Math.round(258.0F * s);
+        this.categoryTop = 0;
+        this.categoryStep = Math.min(Math.round(Math.max(33.0F, 49.0F * s)), this.cardH / 10);
+        this.categoryH = this.categoryStep - Math.max(1, Math.round(5.0F * s));
+        this.categoryTextX = Math.round(16.0F * s);
+        this.contentRight = this.cardX + this.cardW - Math.round(14.0F * s);
+        this.rowsTop = 0;
+        this.checkW = Math.round(this.check * 1.7F);
+        this.styleW = Math.min(Math.round(314.0F * s), (this.contentRight - this.cardX - this.columnW - Math.round(52.0F * s)) / 2);
+        this.styleH = Math.round(176.0F * s);
+    }
+
+    /** The two looks as small pictures, the one in use ringed. */
+    private void drawStyles(Row row, int x, int y, float alpha, boolean inView) {
+        float s = this.styleH / 176.0F;
+        int gap = Math.round(16.0F * s);
+        row.optionX = new int[]{x, x + this.styleW, x + this.styleW + gap, x + 2 * this.styleW + gap};
+        row.optionTop = inView ? y : -1;
+        JelloUi.Style chosen = JelloUi.chosen();
+        for (int i = 0; i < 2; i++) {
+            boolean six = i == 0;
+            boolean on = (chosen == JelloUi.Style.JELLO6) == six;
+            float cx = row.optionX[i * 2];
+            boolean over = !this.alertOpen() && this.mouseX >= cx && this.mouseX < cx + this.styleW && this.mouseY >= y && this.mouseY < y + this.styleH;
+            float r = 16.0F * s;
+            UxRender.round(cx, y, this.styleW, this.styleH, r, UxRender.alpha(0xFFFFFFFF, (on || over ? 0.72F : 0.55F) * alpha));
+            if (on) {
+                UxRender.roundStroke(cx, y, this.styleW, this.styleH, r, 2.5F * s, UxRender.alpha(ACCENT, alpha));
+            }
+            float px = cx + 14.0F * s;
+            float py = y + 14.0F * s;
+            float pw = this.styleW - 28.0F * s;
+            float ph = 92.0F * s;
+            int left = UxRender.alpha(0xFF7FB2E5, alpha);
+            int right = UxRender.alpha(0xFF5E9068, alpha);
+            GuiUx.gradient(px, py, pw, ph, six ? 10.0F * s : 0.0F, left, right, right, left);
+            float wx = px + 28.0F * s;
+            float wy = py + 18.0F * s;
+            float ww = Math.min(150.0F * s, pw - 40.0F * s);
+            float wh = ph - 18.0F * s;
+            if (six) {
+                UxRender.round(wx, wy, ww, wh, 10.0F * s, UxRender.alpha(0xFFFFFFFF, alpha));
+                UxRender.round(wx + 12.0F * s, wy + 14.0F * s, 60.0F * s, 9.0F * s, 4.5F * s, UxRender.alpha(ACCENT, alpha));
+            } else {
+                UxRender.rect(wx, wy, ww, wh, UxRender.alpha(0xFFFFFFFF, alpha));
+                UxRender.rect(wx + 12.0F * s, wy + 14.0F * s, 60.0F * s, 9.0F * s, UxRender.alpha(ACCENT, alpha));
+            }
+            float line = Math.min(110.0F * s, ww - 24.0F * s);
+            UxRender.rect(wx + 12.0F * s, wy + 34.0F * s, line, 6.0F * s, UxRender.alpha(0xFFD3D7DE, alpha));
+            UxRender.rect(wx + 12.0F * s, wy + 48.0F * s, line * 0.82F, 6.0F * s, UxRender.alpha(0xFFD3D7DE, alpha));
+
+            float ty = py + ph + 10.0F * s;
+            GuiUx.text(this.labelFont, px + 4.0F * s, ty, six ? "Jello 6" : "Jello 5", UxRender.alpha(INK, alpha));
+            GuiUx.text(this.sublineFont, px + 4.0F * s, ty + 22.0F * s, fit(this.sublineFont, six ? JelloText.t("settings.look.six", "Rounded, glass")
+                    : JelloText.t("settings.look.five", "The Sigma look"), Math.round(pw - 44.0F * s)), UxRender.alpha(SUB, alpha));
+            float dot = 11.0F * s;
+            float dx = px + pw - 4.0F * s - dot;
+            float dy = ty + 21.0F * s;
+            if (on) {
+                UxRender.circle(dx, dy, dot, UxRender.alpha(ACCENT, alpha));
+                GuiUx.image(dx - dot, dy - dot, dot * 2.0F, dot * 2.0F, Resources.checkPNG, UxRender.alpha(0xFFFFFFFF, alpha));
+            } else {
+                UxRender.roundStroke(dx - dot, dy - dot, dot * 2.0F, dot * 2.0F, dot, 1.6F * s, UxRender.alpha(0xFF9AA1AD, alpha));
+            }
+        }
+    }
+
+    /** The list on the hub's own glass: words, the shown one on a pale pill, and a thin line to the content. */
+    private void drawHubCategories() {
+        int room = this.columnW - this.categoryTextX - Math.round(this.categoryH * 0.8F);
+        int at = 0;
+        for (int i = 0; i < this.categories.size(); i++) {
+            if (this.isPlugins(i)) {
+                continue;
+            }
+            int top = this.cardY + this.categoryTop + at++ * this.categoryStep;
+            int w = this.columnW - Math.round(this.categoryH * 0.5F);
+            boolean selected = i == this.current;
+            boolean over = !selected && !this.alertOpen() && this.mouseX >= this.cardX && this.mouseX < this.cardX + w
+                    && this.mouseY >= top && this.mouseY < top + this.categoryH;
+            if (selected || over) {
+                UxRender.round(this.cardX, top, w, this.categoryH, this.categoryH * 0.25F, selected ? UxRender.alpha(ACCENT, 0.15F) : 0x0C000000);
+            }
+            GuiUx.text(this.categoryFont, this.cardX + this.categoryTextX, top + (this.categoryH - this.categoryFont.getHeight()) / 2.0F,
+                    fit(this.categoryFont, this.categories.get(i).name, room), selected ? ACCENT : INK);
+        }
+        UxRender.rect(this.cardX + this.columnW, this.cardY, 1.0F, this.cardH - this.m(8, 24), 0x1E1B2430);
     }
 
     // =====================================================================================================
@@ -519,16 +764,21 @@ public class JelloSettingsScreen extends Screen {
     // =====================================================================================================
 
     /** A size between its compact value (854x480 window) and its full one (1920x1080 and up). */
+    /** A size between the compact and the full one; {@code k} above 1 is the hub on a screen past 1080p, that many times as big. */
+    static float size(int compact, int full, float k) {
+        return k <= 1.0F ? compact + (full - compact) * k : (compact + (full - compact) * HUB_K) * k;
+    }
+
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(size(compact, full, this.k));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        return nearest(LIGHT_SIZES, LIGHT, compact + (full - compact) * this.k);
+        return nearest(LIGHT_SIZES, LIGHT, size(compact, full, this.k));
     }
 
     private TrueTypeFont medium(int compact, int full) {
-        return nearest(MEDIUM_SIZES, MEDIUM, compact + (full - compact) * this.k);
+        return nearest(MEDIUM_SIZES, MEDIUM, size(compact, full, this.k));
     }
 
     private static TrueTypeFont nearest(int[] sizes, TrueTypeFont[] fonts, float size) {
@@ -545,6 +795,10 @@ public class JelloSettingsScreen extends Screen {
     private void measure(int w, int h) {
         float scale = Math.min(w / 1920.0F, h / 1080.0F);
         this.k = Math.max(0.0F, Math.min(1.0F, (scale - SMALL) / (1.0F - SMALL)));
+        if (this.hub) {
+            float s = JelloHub.sigmaPane().w() / JelloHub.PANE_W;
+            this.k = s <= 1.0F ? Math.max(0.0F, HUB_K * (s - SMALL) / (1.0F - SMALL)) : s;
+        }
         this.titleFont = this.medium(25, 50);
         this.subtitleFont = this.light(14, 20);
         this.categoryFont = this.light(18, 25);
@@ -596,6 +850,7 @@ public class JelloSettingsScreen extends Screen {
         this.noteTextY = this.m(12, 18);
         this.hairlineUp = this.m(8, 10);
         this.check = this.m(24, 34);
+        this.checkW = this.check;
         this.checkVisual = this.m(38, 56);
         this.sideY = this.m(10, 16);
         this.resetUp = this.m(34, 52);
@@ -626,6 +881,14 @@ public class JelloSettingsScreen extends Screen {
         this.barUp = this.barH + this.m(12, 20);
         this.barPadX = this.m(12, 18);
         this.barR = this.m(7, 10);
+        if (this.hub) {
+            this.measureHub();
+        }
+    }
+
+    /** Where the content starts: right of the list, or at the page's edge without one. */
+    private int columnRight() {
+        return this.pluginsAlone() ? this.cardX : this.cardX + this.columnW;
     }
 
     /** {@code text} cut to {@code width} with "..."; the same string when it fits. */
@@ -692,7 +955,9 @@ public class JelloSettingsScreen extends Screen {
     /** Dev (capture runner): this screen on Interface with the language choice open. */
     public void devOpenLanguages() {
         this.showCategory(this.categoryIndex("Interface"));
-        this.openLanguages(false);
+        if (!this.hub) {
+            this.openLanguages(false);
+        }
     }
 
     /** Shows the language choice in place of Interface's rows; {@code fade}: with the category fade. */
@@ -732,7 +997,7 @@ public class JelloSettingsScreen extends Screen {
         }
         JelloSettingsScreen next = new JelloSettingsScreen();
         next.showCategory(next.categoryIndex("Interface"));
-        if (list) {
+        if (list && !this.hub) {
             next.openLanguages(false);
         }
         SigmaScreenHost.open(next);
@@ -838,16 +1103,17 @@ public class JelloSettingsScreen extends Screen {
                 case HEADER -> this.headerRow;
                 case NOTE -> this.noteRow;
                 case STATS -> this.statsH + this.statsRowGap;
+                case STYLE -> this.styleH + this.headerGap;
                 default -> row.thumb != THUMB_NONE ? this.thumbRow : this.rowH;
             };
             Row next = i + 1 < rows.size() ? rows.get(i + 1) : null;
-            row.hairline = row.kind != Kind.HEADER && row.kind != Kind.NOTE && row.kind != Kind.STATS && next != null && next.kind != Kind.HEADER
+            row.hairline = row.kind != Kind.HEADER && row.kind != Kind.NOTE && row.kind != Kind.STATS && row.kind != Kind.STYLE && next != null && next.kind != Kind.HEADER
                     && next.kind != Kind.NOTE;
             int visual = row.thumb != THUMB_NONE ? this.thumbH : this.checkVisual;
             row.checkY = row.y + (visual - this.check) / 2;
             if ((row.kind == Kind.TOGGLE || row.kind == Kind.MOD) && row.get != null && row.set != null) {
-                JelloCheck box = new JelloCheck(this, "setting " + category.id + " " + i, this.contentRight - this.check, this.cardY + row.checkY,
-                        this.check);
+                JelloCheck box = new JelloCheck(this, "setting " + category.id + " " + i, this.contentRight - this.checkW, this.cardY + row.checkY,
+                        this.checkW, this.check);
                 box.method13705(row.get.getAsBoolean(), false);
                 Consumer<Boolean> set = row.set;
                 BooleanSupplier get = row.get;
@@ -879,7 +1145,7 @@ public class JelloSettingsScreen extends Screen {
             return;
         }
         if (this.mainMenuBox != null) {
-            this.mainMenuBox.method13705(true, false);
+            this.mainMenuBox.method13705(!this.hub, false);
         }
         this.vanillaMenuAlert.setFocused(true);
         this.vanillaMenuAlert.method13603(true);
@@ -887,7 +1153,7 @@ public class JelloSettingsScreen extends Screen {
 
     private void openKeybinds() {
         save();
-        Minecraft.getInstance().gui.setScreen(new KeyboardHolder(Component.literal("Keybind Manager")));
+        Minecraft.getInstance().gui.setScreen(new KeyboardHolder(Component.literal("Keybind Manager"), this.hub ? () -> openCategory("Keys") : null));
     }
 
     /** "Reset to defaults": the current category's toggles (and the Spotlight key) back to how a fresh client has them. */
@@ -897,7 +1163,7 @@ public class JelloSettingsScreen extends Screen {
             if (row.box != null && row.set != null && row.box.method13703() != row.byDefault) {
                 row.box.method13705(row.byDefault, false);
                 row.set.accept(row.byDefault);
-            } else if (row.kind == Kind.KEY) {
+            } else if (row.kind == Kind.KEY && row.value.isEmpty()) {
                 KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
                 if (keys != null) {
                     keys.bindScreen(KeyManager.DEFAULT_SPOTLIGHT_KEY, KeyManager.SPOTLIGHT_SCREEN);
@@ -958,6 +1224,10 @@ public class JelloSettingsScreen extends Screen {
 
     /** The index of the category whose English name is {@code name}, or -1. */
     public int categoryIndex(String name) {
+        if (this.hub && (name.equals("Screens") || name.equals("Interface"))) {
+            // Where the hub keeps them.
+            name = name.equals("Screens") ? "Look" : "Language";
+        }
         for (int i = 0; i < this.categories.size(); i++) {
             if (this.categories.get(i).id.equals(name)) {
                 return i;
@@ -987,6 +1257,9 @@ public class JelloSettingsScreen extends Screen {
             }
         }
         this.current = index;
+        if (this.hub) {
+            this.contentX = this.columnRight() + (this.pluginsAlone() ? this.m(2, 14) : Math.round(this.columnW * 0.14F));
+        }
         for (int c = 0; c < this.categories.size(); c++) {
             Category category = this.categories.get(c);
             for (Row row : category.rows) {
@@ -1021,9 +1294,13 @@ public class JelloSettingsScreen extends Screen {
             return false;
         }
         // Categories.
-        if (mouseX >= this.cardX && mouseX < this.cardX + this.columnW) {
+        if (mouseX >= this.cardX && mouseX < this.columnRight()) {
+            int at = 0;
             for (int i = 0; i < this.categories.size(); i++) {
-                int top = this.cardY + this.categoryTop + i * this.categoryStep;
+                if (this.hub && this.isPlugins(i)) {
+                    continue;
+                }
+                int top = this.cardY + this.categoryTop + at++ * this.categoryStep;
                 if (mouseY >= top && mouseY < top + this.categoryH) {
                     if (i != this.current) {
                         UxRender.sound("clicksound");
@@ -1078,6 +1355,15 @@ public class JelloSettingsScreen extends Screen {
                     }
                 }
             }
+            if (row.kind == Kind.STYLE && row.optionTop >= 0 && mouseY >= row.optionTop && mouseY < row.optionTop + this.styleH) {
+                for (int i = 0; i < 2; i++) {
+                    if (mouseX >= row.optionX[i * 2] && mouseX < row.optionX[i * 2 + 1]) {
+                        UxRender.sound("clicksound");
+                        JelloUi.setStyle(i == 0 ? JelloUi.Style.JELLO6 : JelloUi.Style.JELLO5);
+                    }
+                }
+                return true;
+            }
             // A click anywhere on a toggle's row flips it, as on its check.
             int top = this.cardY + row.y - scrolled;
             if (row.box != null && mouseX >= this.contentX && mouseX < this.contentRight && mouseY >= top
@@ -1095,7 +1381,7 @@ public class JelloSettingsScreen extends Screen {
         if (this.alertOpen()) {
             return;
         }
-        if (this.mouseX >= this.cardX + this.columnW && this.mouseX < this.cardX + this.cardW && this.mouseY >= this.cardY
+        if (this.mouseX >= this.columnRight() && this.mouseX < this.cardX + this.cardW && this.mouseY >= this.cardY
                 && this.mouseY < this.cardY + this.cardH) {
             int max = this.maxScroll(this.categories.get(this.current));
             this.scrollTarget = Math.max(0.0F, Math.min(max, this.scrollTarget - amount * this.m(40, 60)));
@@ -1119,9 +1405,15 @@ public class JelloSettingsScreen extends Screen {
                 return;
             }
             save();
-            Minecraft.getInstance().gui.setScreen(new TitleScreen());
-        } else if (!this.alertOpen() && (keyCode == 264 || keyCode == 265)) {
-            this.select(this.current + (keyCode == 264 ? 1 : -1));
+            if (this.hub) {
+                JelloHub.close();
+            } else {
+                Minecraft.getInstance().gui.setScreen(new TitleScreen());
+            }
+        } else if (!this.alertOpen() && !this.pluginsAlone() && (keyCode == 264 || keyCode == 265)) {
+            int step = keyCode == 264 ? 1 : -1;
+            int next = this.current + step;
+            this.select(this.hub && next >= 0 && next < this.categories.size() && this.isPlugins(next) ? next + step : next);
         }
     }
 
@@ -1142,6 +1434,11 @@ public class JelloSettingsScreen extends Screen {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.hub) {
+            if (!this.pluginsAlone()) {
+                this.drawHubCategories();
+            }
+        } else {
         this.drawBackground();
         String esc = JelloText.t("settings.escToClose", "Esc to close");
         int escW = GuiUx.width(this.subtitleFont, esc);
@@ -1157,6 +1454,7 @@ public class JelloSettingsScreen extends Screen {
         UxRender.round(this.cardX + this.columnW, this.cardY, this.cardW - this.columnW, this.cardH, this.cardR, WHITE);
         UxRender.rect(this.cardX + this.columnW, this.cardY, this.cardR, this.cardH, WHITE);
         this.drawCategories();
+        }
 
         Category category = this.categories.get(this.current);
         SettingsPage page = shown(category);
@@ -1182,12 +1480,12 @@ public class JelloSettingsScreen extends Screen {
         int dy = Math.round((1.0F - alpha) * this.rise) - scrolled;
         int width = this.contentRight - this.contentX;
         if (clipped) {
-            UxRender.clip(this.cardX + this.columnW, this.cardY, this.cardW - this.columnW, viewBottom);
+            UxRender.clip(this.columnRight(), this.cardY, this.cardX + this.cardW - this.columnRight(), viewBottom);
         }
         boolean stats = category == this.performance && this.statsBeside;
         int headWidth = stats ? width - this.statsWidth() - this.textGap : width;
         boolean ownHeading = page != null && page.ownHeading();
-        if (!ownHeading) {
+        if (!ownHeading && !this.hub) {
             GuiUx.text(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
                     UxRender.alpha(INK, alpha));
             GuiUx.text(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
@@ -1302,7 +1600,7 @@ public class JelloSettingsScreen extends Screen {
         PerformanceMods.Mod mod = row.mod;
         int right = this.contentRight;
         if (row.box != null) {
-            right -= this.check + this.textGap;
+            right -= this.checkW + this.textGap;
         } else if (mod != null && PerformanceMods.loaded(mod)) {
             String always = JelloText.t("settings.performance.alwaysOn", "Always on");
             right -= GuiUx.width(this.linkFont, always);
@@ -1375,6 +1673,7 @@ public class JelloSettingsScreen extends Screen {
             case NOTE -> GuiUx.text(this.sublineFont, x, top + this.noteTextY, fit(this.sublineFont, row.label, width),
                     UxRender.alpha(SUB, alpha));
             case STATS -> this.drawStats(x, top, alpha);
+            case STYLE -> this.drawStyles(row, x, top, alpha, top + this.styleH / 2 >= this.cardY && top + this.styleH / 2 <= this.cardY + viewBottom);
             default -> {
                 boolean on = row.box == null || row.box.method13703();
                 int sideTop = top + this.sideY;
@@ -1389,7 +1688,7 @@ public class JelloSettingsScreen extends Screen {
                     boolean inView = segTop >= this.cardY && segTop + this.segH <= this.cardY + viewBottom;
                     right = this.drawChoice(row, segTop, locked, inView, alpha) - this.textGap;
                 } else if (row.box != null) {
-                    right = this.contentRight - this.check - this.textGap;
+                    right = this.contentRight - this.checkW - this.textGap;
                 } else if (row.kind == Kind.KEY) {
                     right = this.drawKeyRow(row, top, alpha, sideInView) - this.textGap;
                 } else if (row.kind == Kind.LINK) {
@@ -1440,7 +1739,7 @@ public class JelloSettingsScreen extends Screen {
             }
         }
         if (row.hairline) {
-            UxRender.hairline(this.contentX, top + row.height - this.hairlineUp, width, UxRender.alpha(HAIRLINE, alpha));
+            UxRender.hairline(this.contentX, top + row.height - this.hairlineUp, width, UxRender.alpha(this.hub ? 0x1A1B2430 : HAIRLINE, alpha));
         }
     }
 
@@ -1504,10 +1803,11 @@ public class JelloSettingsScreen extends Screen {
     /** The Spotlight key as a key cap, then "Change" (opens the Keybind Manager); returns the cap's left edge. */
     private int drawKeyRow(Row row, int top, float alpha, boolean inView) {
         this.drawLink(row, this.contentRight, top + this.sideY, alpha, inView);
-        int capW = GuiUx.width(this.sublineFont, this.spotlightKey) + this.capPad;
+        String key = row.value.isEmpty() ? this.spotlightKey : row.value;
+        int capW = GuiUx.width(this.sublineFont, key) + this.capPad;
         int capX = row.linkX1 - this.capGap - capW;
         UxRender.round(capX, top + this.capY, capW, this.capH, this.capR, UxRender.alpha(KEYCAP, alpha));
-        GuiUx.text(this.sublineFont, capX + this.capTextX, top + this.capTextY, this.spotlightKey, UxRender.alpha(INK, alpha));
+        GuiUx.text(this.sublineFont, capX + this.capTextX, top + this.capTextY, key, UxRender.alpha(INK, alpha));
         return capX;
     }
 

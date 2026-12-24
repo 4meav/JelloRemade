@@ -5,6 +5,8 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
@@ -108,7 +110,7 @@ public final class AiKeys {
     private static void tick(Minecraft mc) {
         boolean alt = mc.hasAltDown();
         while (HUB.consumeClick()) {
-            AiScreens.openHub();
+            JelloHub.go(HubPage.HOME);
         }
 
         boolean mine = false;

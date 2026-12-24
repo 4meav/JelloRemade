@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.KeyboardHolder;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Keyboard;
@@ -159,7 +160,9 @@ public class KeyboardScreen extends Screen {
       super.keyPressed(keyCode);
       if (keyCode == 256) {
          RenderUtil2.resetShaders();
-         field20953.gui.setScreen(null);
+         if (!KeyboardHolder.goBack()) {
+            field20953.gui.setScreen(null);
+         }
       }
    }
 

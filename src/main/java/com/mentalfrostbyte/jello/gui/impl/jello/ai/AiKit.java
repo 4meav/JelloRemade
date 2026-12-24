@@ -73,6 +73,24 @@ public final class AiKit {
 
     // ------------------------------------------------------------------------------------------------ screen
 
+    /** True while a page of the Jello Hub draws: the hub's window is its card and its header has the title. */
+    private static boolean page;
+
+    /** True while a page of the Jello Hub draws. */
+    public static boolean paged() {
+        return page;
+    }
+
+    /** Draws a screen as a page of the Jello Hub: {@link #title}, {@link #card} and what goes with them draw nothing. */
+    static void page(Runnable draw) {
+        page = true;
+        try {
+            draw.run();
+        } finally {
+            page = false;
+        }
+    }
+
     /** The blurred, lightly tinted world and the "Jello" wordmark in the corner. */
     public static void background(Ui6Context ui) {
         ui.dimWorld(0.22F);
@@ -81,6 +99,10 @@ public final class AiKit {
 
     /** {@code .scrtitle}: the screen's white title, its line box's top at {@code top}. */
     public static void title(Ui6Context ui, String text, float x, float top) {
+        if (page) {
+            return;
+        }
+
         Ui6Canvas c = ui.canvas();
         float center = top + 46.0F * 0.6F;
         float y = center - c.lineHeight(AiLook.medium(), 46.0F) * 0.5F;
@@ -90,11 +112,19 @@ public final class AiKit {
 
     /** {@code .scrright}: light white text, right-aligned at {@code right}, its line box's top at {@code top}. */
     public static void rightLabel(Ui6Context ui, String text, float right, float top) {
+        if (page) {
+            return;
+        }
+
         ui.textMiddle(AiLook.light(), text, right, top + 12.0F, 20.0F, AiLook.onWorld(0.78F), Ui6Canvas.Align.RIGHT);
     }
 
     /** {@code .card}: the glass card a screen sits on. */
     public static void card(Ui6Context ui, float x, float y, float w, float h) {
+        if (page) {
+            return;
+        }
+
         Ui6Canvas c = ui.canvas();
         float r = AiLook.rCard();
         c.shadow(x, y, w, h, r, AiLook.cardShadow());
@@ -119,6 +149,10 @@ public final class AiKit {
 
     /** With a mode word first: "Jello  ·  Engine  Jello AI  · Auto" (Mine and Area). */
     public static void engineLabel(Ui6Context ui, float right, float top, @Nullable String prefix) {
+        if (page) {
+            return;
+        }
+
         JelloAi ai = JelloAi.get();
         AiStatus st = ai.status();
         AiSettings.Engine mode = ai.settings().engine();
@@ -153,6 +187,10 @@ public final class AiKit {
 
     /** The row of keys under a screen's card: key, label, key, label... on the world. */
     public static void footerKeys(Ui6Context ui, float x, float y, String... keysAndLabels) {
+        if (page) {
+            return;
+        }
+
         float at = x;
         for (int i = 0; i + 1 < keysAndLabels.length; i += 2) {
             if (keysAndLabels[i].isEmpty() && keysAndLabels[i + 1].isEmpty()) {

@@ -1,5 +1,14 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.hub;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import com.mentalfrostbyte.jello.ai.render.AiHudWords;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Scroll;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
@@ -73,13 +82,32 @@ public final class AiHubScreen extends AiScreen {
     private int reports;
     private long readAt;
     private long readChanges = -1L;
+    /** In the Jello Hub: everything about the running job instead of the short card. */
+    private boolean details;
+    /** The queued job being dragged there, or -1. */
+    private long dragged = -1L;
 
     public AiHubScreen(@Nullable Screen parent) {
         super("Jello AI", parent);
     }
 
     @Override
+    public HubPage hubPage() {
+        return HubPage.JOBS;
+    }
+
+    @Override
+    protected Board board() {
+        return new Board(0.0F, 0.0F, JelloHub.PANE_W, JelloHub.PANE_H);
+    }
+
+    @Override
     protected void drawBoard(Ui6Context ui) {
+        if (this.inHub()) {
+            this.jobsPage(ui);
+            return;
+        }
+
         JelloAi ai = JelloAi.get();
         AiStatus st = ai.status();
         float cx = this.ox + CX;
@@ -132,6 +160,372 @@ public final class AiHubScreen extends AiScreen {
         this.readAt = now;
         this.reports = all.reports().size();
         this.away = all.awayCard();
+    }
+
+    // ------------------------------------------------------------------------------------------------ the Jello Hub's page
+
+    /** Board S2, the Jello Hub's Jobs: what can start on the left, what runs now and next on the right. */
+    private void jobsPage(Ui6Context ui) {
+        JelloAi ai = JelloAi.get();
+        AiStatus st = ai.status();
+        this.readReports();
+        boolean back = this.away != null && !st.active();
+        boolean asks = st.phase() == AiStatus.Phase.SAFETY_STOP || st.phase() == AiStatus.Phase.STUCK;
+        boolean done = !back && st.phase() == AiStatus.Phase.DONE;
+        boolean whole = back || asks || done || this.details && st.active();
+        float x = this.ox;
+        float y = this.oy;
+        float rx = x + JelloHub.PANE_W - COL_A;
+        float left = JelloHub.PANE_W - COL_A - 28.0F;
+        AiStatus.GoalRun goal = back ? null : st.goal();
+        if (goal != null && whole) {
+            // Board G2: a goal's steps and the night's log, also once it is done (to read in the morning).
+            AiKit.tile(ui, x, y, left, CH);
+            AiKit.divV(ui, x + COL_B - COL_A, y + 28.0F, CH - 56.0F);
+            AiGoalHub.steps(ui, goal, x, y, COL_B - COL_A, CH);
+            AiGoalHub.log(ui, goal, x + COL_B - COL_A, y, left - (COL_B - COL_A), CH);
+        } else {
+            this.start(ui, ai, x, y, left);
+        }
+
+        if (whole) {
+            AiKit.tile(ui, rx, y, COL_A, CH);
+            if (back) {
+                this.idle(ui, ai, rx, y);
+            } else {
+                this.columnA(ui, ai, st, rx, y);
+            }
+
+            if (done || this.details && !asks) {
+                Ui6Input.State close = ui.input.widget("detailsClose", rx + COL_A - 48.0F, y + 32.0F, 32.0F, 32.0F, true);
+                AiIcon.X.draw(ui.canvas(), rx + COL_A - 41.0F, y + 39.0F, 18.0F, close.hovered() || close.focusVisible() ? AiLook.ink() : AiLook.muted());
+                if (close.hovered()) {
+                    ui.cursor(CursorTypes.POINTING_HAND);
+                }
+
+                if (close.clicked()) {
+                    this.details = false;
+                    if (done) {
+                        ai.dismiss();
+                    }
+                }
+            }
+
+            return;
+        }
+
+        this.now(ui, ai, st, rx, y);
+        this.next(ui, ai, rx, y + 278.0F);
+        this.hubPlaces(ui, ai, rx, y + 506.0F);
+    }
+
+    private void start(Ui6Context ui, JelloAi ai, float x, float y, float w) {
+        AiKit.sect(ui, AiWords.t("ai.hub.start_job", "Start a job"), x, y);
+        boolean guide = guideOnly(ai);
+        boolean mineOff = ai.permission(Permission.Activity.MINE).value() == Permission.Value.OFF;
+        Permission.Value farming = ai.permission(Permission.Activity.FARM).value();
+        boolean farmOff = farming == Permission.Value.OFF;
+        boolean farmGuide = farming == Permission.Value.GUIDE_ONLY;
+        String off = AiWords.t("ai.hub.off_here", "Off on this server");
+        float tw = (w - 28.0F) / 3.0F;
+        float ty = y + 26.0F;
+        this.jobTile(ui, 0, x, ty, tw, "minecraft:compass", AiWords.t("ai.tile.goto", "Go to"),
+                guide ? AiWords.t("ai.tile.goto_guide", "Shows the route") : AiWords.t("ai.tile.goto_short", "Place, player or spot"),
+                guide ? "guide" : null, true, () -> AiScreens.goTo(this, shift()));
+        this.jobTile(ui, 1, x, ty, tw, "minecraft:diamond_pickaxe", AiWords.t("ai.tile.mine", "Mine"),
+                mineOff ? off : AiWords.t("ai.tile.mine_short", "Ores, strip or branch"), mineOff ? "lock" : null, !mineOff,
+                () -> AiScreens.mine(this, shift()));
+        this.jobTile(ui, 2, x, ty, tw, "minecraft:wheat", AiWords.t("ai.farming.title", "Farm"),
+                farmOff ? off : farmGuide ? AiWords.t("ai.tile.farm_guide", "Marks the ripe crops") : AiWords.t("ai.tile.farm_short", "Harvest and replant"),
+                farmOff ? "lock" : farmGuide ? "guide" : null, !farmOff, () -> AiScreens.farm(this, shift()));
+        this.jobTile(ui, 3, x, ty, tw, "minecraft:diamond_shovel", AiWords.t("ai.tile.area", "Area"),
+                mineOff ? off : AiWords.t("ai.tile.area_short", "Clear, fill or wall a box"), mineOff ? "lock" : null, !mineOff,
+                () -> AiScreens.area(this, shift()));
+        this.jobTile(ui, 4, x, ty, tw, null, AiWords.t("ai.tile.follow", "Follow"),
+                guide ? off : AiWords.t("ai.tile.follow_sub", "A player or a mob"), guide ? "lock" : null, !guide,
+                () -> AiScreens.follow(this, shift()));
+        this.jobTile(ui, 5, x, ty, tw, "minecraft:filled_map", AiWords.t("ai.tile.explore", "Explore"),
+                guide ? off : AiWords.t("ai.tile.explore_sub", "Walk into new chunks"), guide ? "lock" : null, !guide,
+                () -> AiActions.run(new JobSpec.Explore(null, 0, AiWords.t("ai.tile.explore", "Explore")), shift()));
+
+        float at = y + 262.0F;
+        AiHooks.HubBox box = AiHooks.hubBox();
+        if (box != null) {
+            AiKit.sect(ui, AiWords.t("ai.hub.say", "Or say it"), x, at);
+            box.draw(ui, x, at + 26.0F, w, 58.0F);
+            at += 112.0F;
+        }
+
+        this.routines(ui, x, at, w);
+    }
+
+    /** {@code item} null: the player's own face. */
+    private void jobTile(Ui6Context ui, int i, float left, float top, float w, @Nullable String item, String title, String sub,
+                         @Nullable String badge, boolean enabled, Runnable action) {
+        float x = left + (i % 3) * (w + 14.0F);
+        float y = top + (i / 3) * 112.0F;
+        Ui6Canvas c = ui.canvas();
+        c.push();
+        if (!enabled) {
+            c.opacity(0.5F);
+        }
+
+        Ui6Input.State st = AiKit.tileButton(ui, AiKit.part("job", i), x, y, w, 98.0F, enabled);
+        if (item != null) {
+            AiKit.item(ui, item, x + 22.0F, y + 30.0F, 38.0F);
+        } else if (this.minecraft.player != null) {
+            Ui6Avatar.head(ui, this.minecraft.player.getSkin().body().texturePath(), x + 22.0F, y + 30.0F, 38.0F);
+        }
+
+        float room = w - 98.0F;
+        if ("guide".equals(badge)) {
+            String text = AiWords.t("ai.hub.guide_chip", "Guide");
+            float cw = AiKit.chipWidth(ui, text, false, 11.5F);
+            AiKit.chip(ui, text, Chip.AC, false, x + w - 12.0F - cw, y + 12.0F, 20.0F, 11.5F);
+            room -= cw;
+        } else if ("lock".equals(badge)) {
+            AiIcon.LOCK.draw(c, x + w - 28.0F, y + 12.0F, 16.0F, AiLook.faint());
+            room -= 16.0F;
+        }
+
+        AiKit.textFit(ui, AiLook.ui(), title, x + 78.0F, y + 29.0F, 18.0F, AiLook.ink(), room);
+        AiKit.textFit(ui, AiLook.ui(), sub, x + 78.0F, y + 53.0F, 14.0F, AiLook.muted(), w - 92.0F);
+        c.pop();
+        if (st.clicked()) {
+            action.run();
+        }
+    }
+
+    private void routines(Ui6Context ui, float x, float y, float w) {
+        AiKit.sect(ui, AiWords.t("ai.hub.routines", "Routines"), x, y);
+        if (hubLink(ui, "newRoutine", AiWords.t("ai.hub.routine_new", "New routine"), true, x + w, y)) {
+            ChainScreen.open(true);
+        }
+
+        List<Routines.Routine> all = Routines.all();
+        float top = y + 26.0F;
+        if (all.isEmpty()) {
+            AiKit.dashedBox(ui, x, top, w, 96.0F, AiLook.rTile(), 1.5F, 0x29000000);
+            ui.textMiddle(AiLook.ui(), AiWords.t("ai.hub.routines_none", "Chain jobs and run them on a trigger"), x + w * 0.5F, top + 48.0F,
+                    15.0F, AiLook.muted(), Ui6Canvas.Align.CENTER);
+            return;
+        }
+
+        float h = this.oy + JelloHub.PANE_H - top;
+        Ui6Scroll scroll = Ui6Scroll.of(ui, "routines");
+        float at = top - scroll.begin(ui, "routines", x, top, w, h, all.size() * 70.0F - 10.0F);
+        for (Routines.Routine r : all) {
+            if (at + 60.0F > top && at < top + h) {
+                Ui6Input.State st = AiKit.tileButton(ui, AiKit.part("routine", r.name()), x, at, w, 60.0F, true);
+                boolean manual = r.trigger().manual();
+                float cw = 46.0F;
+                boolean control = false;
+                if (manual) {
+                    String run = AiWords.t("ai.hub.routine_run", "Run");
+                    cw = AiKit.buttonWidth(ui, Btn.SEC, run, AiIcon.PLAY, true);
+                    control = AiKit.button(ui, AiKit.part("routineRun", r.name()), x + w - 20.0F - cw, at + 14.0F, Btn.SEC, run, AiIcon.PLAY, true, true);
+                    if (control) {
+                        String why = ChainRunner.get().run(r.name(), r.steps());
+                        if (why != null) {
+                            AiActions.toast(AiWords.t("ai.toast.refused", "Jello AI can't do that"), why);
+                        }
+                    }
+                } else {
+                    boolean on = AiKit.toggle(ui, AiKit.part("routineOn", r.name()), x + w - 66.0F, at + 16.5F, r.armed(), true);
+                    control = on != r.armed();
+                    if (control) {
+                        Routines.setArmed(r.name(), on);
+                    }
+                }
+
+                AiKit.textFit(ui, AiLook.ui(), r.name(), x + 20.0F, at + 12.0F, 16.0F, AiLook.ink(), w - 60.0F - cw);
+                AiKit.textFit(ui, AiLook.ui(), r.sentence(), x + 20.0F, at + 33.0F, 13.5F, AiLook.muted(), w - 60.0F - cw);
+                if (st.clicked() && !control) {
+                    ChainScreen.openRoutine(r);
+                    scroll.end(ui);
+                    return;
+                }
+            }
+
+            at += 70.0F;
+        }
+
+        scroll.end(ui);
+    }
+
+    /** An accent link ending at {@code right}: "+ New routine", or "Map ›". */
+    private static boolean hubLink(Ui6Context ui, Object id, String text, boolean plus, float right, float y) {
+        float w = ui.textWidth(AiLook.ui(), text, 15.0F) + 20.0F;
+        Ui6Input.State st = ui.input.widget(id, right - w - 6.0F, y - 9.0F, w + 12.0F, 28.0F, true);
+        int ink = st.hovered() ? Ui6Color.darken(AiLook.accent(), 0.12F) : AiLook.accent();
+        if (st.hovered()) {
+            ui.cursor(CursorTypes.POINTING_HAND);
+        }
+
+        if (st.focusVisible()) {
+            ui.canvas().roundRect(right - w - 6.0F, y - 9.0F, w + 12.0F, 28.0F, 8.0F, 0, 2.0F, AiLook.accent(0.5F));
+        }
+
+        if (plus) {
+            AiIcon.PLUS.draw(ui.canvas(), right - w, y - 2.5F, 15.0F, ink);
+            ui.textMiddle(AiLook.ui(), text, right - w + 20.0F, y + 5.0F, 15.0F, ink);
+        } else {
+            ui.textMiddle(AiLook.ui(), text, right - w, y + 5.0F, 15.0F, ink);
+            AiIcon.CHEVRON.draw(ui.canvas(), right - 15.0F, y - 2.5F, 15.0F, ink);
+        }
+
+        return st.clicked();
+    }
+
+    /** What runs, in short: the card the HUD has too, with its buttons. */
+    private void now(Ui6Context ui, JelloAi ai, AiStatus st, float x, float y) {
+        AiKit.tile(ui, x, y, COL_A, 262.0F);
+        AiKit.sect(ui, AiWords.t("ai.hub.now", "Now"), x + 22.0F, y + 20.0F);
+        JobSpec job = st.job();
+        AiHudWords.Card card = st.active() ? AiHudWords.card(st, ai.route(), ai.legit(), ai.permission(Permission.Activity.WALK), System.currentTimeMillis()) : null;
+        if (card == null || job == null) {
+            Ui6Canvas c = ui.canvas();
+            c.circle(x + 50.0F, y + 82.0F, 28.0F, AiLook.accentSoft());
+            AiIcon.NAV.drawCentered(c, x + 50.0F, y + 82.0F, 26.0F, AiLook.accent());
+            AiKit.textFit(ui, AiLook.medium(), AiWords.t("ai.hub.nothing", "Nothing running"), x + 94.0F, y + 57.0F, 22.0F, AiLook.ink(), COL_A - 116.0F);
+            String text = ai.available() ? AiWords.t("ai.hub.idle_text", "Pick something, look at a spot and press {0}, or type **.ai** in chat.", AiKeysText.go())
+                    : ai.unavailableReason() != null ? ai.unavailableReason() : "";
+            AiKit.para(ui, text, x + 94.0F, y + 86.0F, COL_A - 116.0F, 14.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 3);
+            List<JobRecord> history = ai.history();
+            if (!history.isEmpty()) {
+                JobRecord last = history.getFirst();
+                AiKit.divH(ui, x + 22.0F, y + 166.0F, COL_A - 44.0F);
+                AiKit.item(ui, AiWords.jobIcon(last.spec()), x + 24.0F, y + 194.0F, 30.0F);
+                AiKit.textFit(ui, AiLook.ui(), AiWords.recordTitle(last), x + 70.0F, y + 189.0F, 16.0F, AiLook.ink(), COL_A - 92.0F);
+                AiKit.textFit(ui, AiLook.ui(), AiWords.outcome(last.outcome()) + " · " + AiWords.clock(last.durationMs()) + " · " + AiWords.ago(last.endedAtMs()),
+                        x + 70.0F, y + 211.0F, 13.5F, AiLook.muted(), COL_A - 92.0F);
+            }
+
+            return;
+        }
+
+        if (hubLink(ui, "details", AiWords.t("ai.hub.details", "Details"), false, x + COL_A - 22.0F, y + 20.0F)) {
+            this.details = true;
+        }
+
+        AiKit.item(ui, AiWords.jobIcon(job), x + 22.0F, y + 52.0F, 44.0F);
+        AiKit.textFit(ui, AiLook.medium(), card.title(), x + 84.0F, y + 51.0F, 22.0F, AiLook.ink(), COL_A - 106.0F);
+        String sub = card.status().isEmpty() || card.sub().startsWith(card.status()) ? card.sub() : card.sub().isEmpty() ? card.status() : card.status() + " · " + card.sub();
+        AiKit.textFit(ui, AiLook.ui(), sub, x + 84.0F, y + 79.0F, 15.0F, card.tone() == AiHudWords.Tone.WARN ? AiLook.warnInk() : AiLook.muted(), COL_A - 106.0F);
+        if (card.fraction() >= 0.0F) {
+            AiKit.bar(ui, x + 22.0F, y + 121.0F, COL_A - 44.0F, card.fraction());
+        }
+
+        String line = st.mining() != null && st.mining().wanted() > 0 ? AiWords.num(st.mining().gained()) + " " + AiWords.t("ai.hub.of", "of {0}", AiWords.num(st.mining().wanted()))
+                : !card.facts().isEmpty() ? card.facts() : st.message() != null ? st.message() : "";
+        if (st.againstRules()) {
+            line = AiWords.t("ai.hub.against_rules", "Against this server’s rules");
+        }
+
+        AiKit.textFit(ui, AiLook.ui(), line, x + 22.0F, y + 140.0F, 14.5F, st.againstRules() ? AiLook.danger() : AiLook.muted(), COL_A - 44.0F);
+        boolean paused = st.phase() == AiStatus.Phase.PAUSED;
+        boolean guiding = st.phase() == AiStatus.Phase.GUIDING;
+        List<AiKit.Button> row = new ArrayList<>();
+        if (!guiding) {
+            row.add(new AiKit.Button("pause", Btn.PRI, paused ? AiWords.t("ai.btn.resume", "Resume") : AiWords.t("ai.btn.pause", "Pause"),
+                    paused ? AiIcon.PLAY : AiIcon.PAUSE));
+        }
+
+        row.add(new AiKit.Button("stop", Btn.SEC, guiding ? AiWords.t("ai.btn.stop_guiding", "Stop guiding") : AiWords.t("ai.btn.stop", "Stop"), null));
+        Object hit = AiKit.buttons(ui, x + 22.0F, y + 198.0F, COL_A - 44.0F, 12.0F, row);
+        if ("pause".equals(hit)) {
+            ai.togglePause();
+        } else if ("stop".equals(hit)) {
+            ai.stop();
+        }
+    }
+
+    /** The queue: dragged into order, the cross takes one out. */
+    private void next(Ui6Context ui, JelloAi ai, float x, float y) {
+        AiKit.tile(ui, x, y, COL_A, 212.0F);
+        AiKit.sect(ui, AiWords.t("ai.hub.next", "Next"), x + 22.0F, y + 20.0F);
+        List<QueuedJob> queue = ai.queue();
+        if (hubLink(ui, "queue", queue.size() > 3 ? AiWords.t("ai.hub.next_all", "All {0} and history", queue.size()) : AiWords.t("ai.hub.next_history", "Queue and history"),
+                false, x + COL_A - 22.0F, y + 20.0F)) {
+            AiScreens.queue(this);
+            return;
+        }
+
+        if (queue.isEmpty()) {
+            this.dragged = -1L;
+            ui.textMiddle(AiLook.ui(), AiWords.t("ai.hub.nothing_queued", "Nothing queued"), x + COL_A * 0.5F, y + 106.0F, 16.0F, AiLook.ink(), Ui6Canvas.Align.CENTER);
+            ui.textMiddle(AiLook.ui(), ui.canvas().fit(AiLook.ui(), AiWords.t("ai.hub.queue_short", "Shift-click a start tile to line jobs up"), 13.5F, COL_A - 44.0F),
+                    x + COL_A * 0.5F, y + 131.0F, 13.5F, AiLook.muted(), Ui6Canvas.Align.CENTER);
+            return;
+        }
+
+        float top = y + 46.0F;
+        int shown = Math.min(3, queue.size());
+        int drop = Math.clamp((int) Math.floor((ui.input.pointerY() - top) / 49.0F), 0, shown - 1);
+        if (this.dragged >= 0L && !ui.input.isPointerDown()) {
+            ai.moveQueued(this.dragged, drop);
+            this.dragged = -1L;
+            queue = ai.queue();
+            shown = Math.min(3, queue.size());
+        }
+
+        for (int i = 0; i < shown; i++) {
+            QueuedJob q = queue.get(i);
+            boolean held = q.id() == this.dragged;
+            float ry = held ? Math.clamp(ui.input.pointerY() - 24.5F, top, top + (shown - 1) * 49.0F) : top + i * 49.0F;
+            float mid = ry + 24.5F;
+            Ui6Input.State grip = ui.input.widget(AiKit.part("grip", q.id()), x + 14.0F, ry + 6.0F, 32.0F, 37.0F, true);
+            AiIcon.DRAG.draw(ui.canvas(), x + 21.0F, mid - 9.0F, 18.0F, held || grip.hovered() ? AiLook.muted() : AiLook.faint());
+            if (grip.hovered() || held) {
+                ui.cursor(CursorTypes.RESIZE_NS);
+            }
+
+            if (grip.pressedNow() && this.dragged < 0L) {
+                this.dragged = q.id();
+            }
+
+            AiKit.item(ui, AiWords.jobIcon(q.spec()), x + 54.0F, mid - 13.0F, 26.0F);
+            AiKit.textFit(ui, AiLook.ui(), AiWords.jobName(q.spec()), x + 94.0F, mid - 9.6F, 16.0F, AiLook.ink(), COL_A - 150.0F);
+            Ui6Input.State remove = ui.input.widget(AiKit.part("unqueue", q.id()), x + COL_A - 46.0F, mid - 15.0F, 30.0F, 30.0F, true);
+            AiIcon.X.draw(ui.canvas(), x + COL_A - 38.0F, mid - 7.5F, 15.0F, remove.hovered() || remove.focusVisible() ? AiLook.danger() : AiLook.faint());
+            if (remove.hovered()) {
+                ui.cursor(CursorTypes.POINTING_HAND);
+            }
+
+            if (remove.clicked()) {
+                ai.removeQueued(q.id());
+            }
+        }
+    }
+
+    private void hubPlaces(Ui6Context ui, JelloAi ai, float x, float y) {
+        float h = JelloHub.PANE_H - 506.0F;
+        AiKit.tile(ui, x, y, COL_A, h);
+        AiKit.sect(ui, AiWords.t("ai.hub.places", "Places"), x + 22.0F, y + 20.0F);
+        if (hubLink(ui, "map", AiWords.t("ai.hub.map", "Map"), false, x + COL_A - 22.0F, y + 20.0F)) {
+            UxScreens.openByName(UxScreens.MAPS);
+            return;
+        }
+
+        List<Place> places = this.places(ai);
+        if (places.isEmpty()) {
+            ui.textMiddle(AiLook.ui(), AiWords.t("ai.hub.places_none", "Where it goes shows up here"), x + COL_A * 0.5F, y + h * 0.5F + 6.0F, 14.0F, AiLook.muted(),
+                    Ui6Canvas.Align.CENTER);
+        }
+
+        float ry = y + 44.0F;
+        for (int i = 0; i < places.size(); i++, ry += 52.0F) {
+            Place p = places.get(i);
+            Ui6Input.State st = AiKit.row(ui, AiKit.part("place", i), x + 10.0F, ry, COL_A - 20.0F, 48.0F, false, true);
+            AiIcon.PIN.draw(ui.canvas(), x + 22.0F, ry + 14.0F, 20.0F, p.color());
+            double d = W2Services.distanceTo(p.pos(), p.dim(), p.yKnown());
+            float dw = ui.textMiddle(AiLook.ui(), d >= 0 ? AiWords.distance(d) : AiWords.dimension(p.dim()), x + COL_A - 24.0F, ry + 24.0F, 14.0F, AiLook.muted(),
+                    Ui6Canvas.Align.RIGHT);
+            AiKit.textFit(ui, AiLook.ui(), p.name(), x + 56.0F, ry + 14.4F, 16.0F, AiLook.ink(), COL_A - 92.0F - dw);
+            if (st.clicked()) {
+                AiActions.run(new JobSpec.GoTo(p.pos(), p.dim(), p.yKnown(), p.name(), p.yKnown() ? JobSpec.Precision.NEAR : JobSpec.Precision.COLUMN, 2, false, false), shift());
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ header

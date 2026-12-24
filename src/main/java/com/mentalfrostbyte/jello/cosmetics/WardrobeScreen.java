@@ -1,5 +1,10 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
@@ -54,7 +59,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>
  * Coordinates are the board's 1920 x 1080 units; the screen scales down in a smaller window.
  */
-public final class WardrobeScreen extends Ui6Screen {
+public final class WardrobeScreen extends Ui6Screen implements HubContent {
     private static final float PANEL_W = 1440.0F;
     private static final float PANEL_H = 706.0F;
     private static final float PREVIEW_W = 560.0F;
@@ -133,7 +138,30 @@ public final class WardrobeScreen extends Ui6Screen {
     }
 
     @Override
+    public HubPage hubPage() {
+        return HubPage.COSMETICS;
+    }
+
+    @Override
+    public boolean hubTyping() {
+        return this.ui.input.isCapturingText();
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (JelloHub.shown(this)) {
+            JelloHub.draw(graphics, this);
+            JelloUi.jello6(() -> super.extractRenderState(graphics));
+        } else {
+            super.extractRenderState(graphics);
+        }
+    }
+
+    @Override
     protected float density() {
+        if (JelloHub.shown(this)) {
+            return JelloHub.density() * Math.min(JelloHub.PANE_W / PANEL_W, JelloHub.PANE_H / PANEL_H);
+        }
         float unit = Ui6Scale.get();
         float fit = Math.min(Ui6Scale.framebufferWidth() / unit / 1920.0F, Ui6Scale.framebufferHeight() / unit / 1080.0F);
         return Math.max(0.5F, Math.min(1.25F, fit));
@@ -221,6 +249,14 @@ public final class WardrobeScreen extends Ui6Screen {
         ui.setPalette(Ui6Palette.light());
         Ui6Canvas c = ui.canvas();
 
+        if (JelloHub.shown(this)) {
+            JelloHub.Pane pane = JelloHub.pane(ui.density());
+            float left = pane.x() + (pane.w() - PANEL_W) / 2.0F;
+            this.preview(ui, left, pane.y(), 0.0F);
+            this.side(ui, left + PREVIEW_W, pane.y());
+            return;
+        }
+
         this.background(ui);
         float px = Math.round((ui.width() - PANEL_W) / 2.0F);
         float py = Math.round((ui.height() - PANEL_H) / 2.0F) + 3.0F;
@@ -277,8 +313,13 @@ public final class WardrobeScreen extends Ui6Screen {
         Ui6Canvas c = ui.canvas();
         int top = this.six ? 0xFFF1F4F8 : 0xFFF5F5F5;
         int bottom = this.six ? 0xFFE5EAF1 : 0xFFE9E9E9;
-        c.gradientV(px, py, PREVIEW_W + r, PANEL_H, r, top, bottom);
-        c.rect(px + PREVIEW_W, py, r, PANEL_H, this.six ? 0xFFFFFFFF : 0xFFFEFEFE);
+        if (r > 0.0F) {
+            c.gradientV(px, py, PREVIEW_W + r, PANEL_H, r, top, bottom);
+            c.rect(px + PREVIEW_W, py, r, PANEL_H, this.six ? 0xFFFFFFFF : 0xFFFEFEFE);
+        } else {
+            // In the Jello Hub: a tile of its own on the glass.
+            c.roundRect(px, py, PREVIEW_W, PANEL_H, 16.0F, AiLook.tile());
+        }
 
         // Turning: drag anywhere over the player, the wheel zooms.
         Ui6Input.State turn = ui.input.widget("turn", px, py + 60.0F, PREVIEW_W, 520.0F, false);

@@ -24,6 +24,8 @@ public class JelloCard extends Element {
     public int sidebar;
     /** Section label at (30, 25) in the left column, like MapPanel's "Waypoints"; null for none. */
     public String sidebarLabel;
+    /** A page of the Jello Hub: the hub draws the glass and the title, the card only its children. */
+    public boolean bare;
 
     public JelloCard(CustomGuiScreen parent, String name, int x, int y, int width, int height, String title, int sidebar) {
         super(parent, name, x, y, width, height, false);
@@ -39,6 +41,13 @@ public class JelloCard extends Element {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.bare) {
+            GL11.glPushMatrix();
+            super.draw(partialTicks);
+            GL11.glPopMatrix();
+            return;
+        }
+
         float alpha = Client.getInstance().guiManager.getGuiBlur() ? 0.88F : 0.95F;
         float radius = GuiUx.six() ? GuiUx.radius("glass") : 14.0F;
         if (GuiUx.six()) {

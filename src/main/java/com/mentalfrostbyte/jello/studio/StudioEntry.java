@@ -6,7 +6,6 @@ import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder;
-import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
 import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import com.mentalfrostbyte.jello.studio.media.Library;
@@ -22,12 +21,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -39,7 +35,7 @@ import com.mentalfrostbyte.compat.HudCompat;
 import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
- * Where Jello Studio is entered: the save and open keys, the pause menu button, the instant replay's HUD, the Replays
+ * Where Jello Studio is entered: the save and open keys, the instant replay's HUD, the Replays
  * screen (which Studio replaces) and the launcher's "Open in Studio" request. Either style; Jello Studio is part of the
  * client, so with no Jello mode running (No Addons) it stays out of the way.
  * <p>
@@ -83,10 +79,6 @@ public final class StudioEntry {
 			}
 			ScreenCompat.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !BufferHud.click());
-			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
-				// under the Screenshots button
-				Screens.getWidgets(screen).add(new JelloButton(6, 30, 90, 20, Component.literal("Jello Studio"), b -> openLibrary()));
-			}
 		});
 	}
 

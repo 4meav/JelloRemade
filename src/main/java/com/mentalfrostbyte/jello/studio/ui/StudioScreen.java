@@ -1,5 +1,9 @@
 package com.mentalfrostbyte.jello.studio.ui;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.studio.play.StudioRender;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -28,7 +32,7 @@ import java.util.function.Consumer;
  * lists and timelines Studio draws itself register their own areas here. Both get every event, and each covers the other
  * in paint order, so only what is on top reacts.
  */
-public abstract class StudioScreen extends Screen {
+public abstract class StudioScreen extends Screen implements HubContent {
 	/** A press that can be dragged; positions are design px. */
 	public interface Drag {
 		default void press(float x, float y) {
@@ -125,6 +129,21 @@ public abstract class StudioScreen extends Screen {
 
 	protected abstract void draw(Ui ui);
 
+	/** Null: a screen of its own (the editor and the export stay full screen); the library is a page of the Jello Hub. */
+	@Override
+	public @Nullable HubPage hubPage() {
+		return null;
+	}
+
+	protected final boolean inHub() {
+		return JelloHub.shown(this);
+	}
+
+	@Override
+	public boolean hubTyping() {
+		return this.typing();
+	}
+
 	/** Switches to another board's size (a screen with more than one layout). */
 	protected void design(float width, float height) {
 		this.baseWidth = width;
@@ -167,7 +186,8 @@ public abstract class StudioScreen extends Screen {
 		this.lastFrame = now;
 		float rootW = Ui6Scale.framebufferWidth() / Ui6Scale.get();
 		float rootH = Ui6Scale.framebufferHeight() / Ui6Scale.get();
-		this.s = Math.min(rootW / this.baseWidth, rootH / this.baseHeight);
+		boolean hub = this.inHub();
+		this.s = hub ? JelloHub.density() : Math.min(rootW / this.baseWidth, rootH / this.baseHeight);
 		this.dw = rootW / this.s;
 		this.dh = rootH / this.s;
 		this.mx = Ui6Scale.mouseX() / this.s;
@@ -187,13 +207,22 @@ public abstract class StudioScreen extends Screen {
 		this.building = swap;
 		this.building.clear();
 		this.editingDrawn = false;
+		if (hub) {
+			JelloHub.draw(graphics, this);
+			JelloUi.jello6(() -> this.paint(graphics));
+		} else {
+			this.paint(graphics);
+		}
+		this.afterFrame();
+	}
+
+	private void paint(GuiGraphicsExtractor graphics) {
 		// The kit draws in the board's pixels too: the board's scale is its density.
 		if (this.kit.begin(graphics, this.s, this.mx, this.my)) {
 			this.kit.setPalette(this.kitPalette(this.dark()));
 			this.draw(new Ui(this.kit.canvas(), 1.0F, this));
 		}
 		this.kit.end();
-		this.afterFrame();
 	}
 
 	private void afterFrame() {
@@ -430,6 +459,10 @@ public abstract class StudioScreen extends Screen {
 	public void onClose() {
 		this.blur();
 		Minecraft mc = Minecraft.getInstance();
+		if (this.inHub()) {
+			JelloHub.leave(this, this.parent);
+			return;
+		}
 		// A pause menu of a world that has since been left is not somewhere to go back to.
 		mc.gui.setScreen(this.parent instanceof PauseScreen && mc.level == null ? null : this.parent);
 	}

@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
@@ -25,7 +27,7 @@ final class ScreenItems {
             java.util.Map.entry("open:orbit", "Open Orbit"), java.util.Map.entry("open:friends", "Friends"),
             java.util.Map.entry("open:studio", "Studio"), java.util.Map.entry("open:studio:replays", "Replays"),
             java.util.Map.entry("open:hub", "Open Jello AI"), java.util.Map.entry("music:now-playing", "Now Playing"),
-            java.util.Map.entry("tour", "Welcome tour"));
+            java.util.Map.entry("tour", "Welcome tour"), java.util.Map.entry("open:jello", "Open Jello"));
 
     private ScreenItems() {
     }
@@ -60,16 +62,43 @@ final class ScreenItems {
             items.add(replays);
         }
 
+        if (Minecraft.getInstance().level != null) {
+            PaletteItem jello = screen("open:jello", JelloText.t("spotlight.screen.jello", "Open Jello"),
+                    JelloText.t("spotlight.screen.jello.detail", "Jello AI, friends, library, wardrobe, plugins and settings"), "jello hub menu home",
+                    UxIcons.LIST, () -> JelloHub.go(HubPage.HOME));
+            jello.right = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText::hub;
+            jello.rightKeycap = true;
+            items.add(jello);
+            for (HubPage page : PAGES) {
+                if (JelloHub.available(page)) {
+                    items.add(page(page));
+                }
+            }
+        }
+
         // B5-AI: the hub is Jello AI's now (same key, so pins and recents carry over)
         PaletteItem hub = screen("open:hub", JelloText.t("spotlight.screen.ai", "Open Jello AI"), JelloText.t("spotlight.screen.ai.about", "Go to, mine, farm, queue and settings"), "jello ai hub baritone goto mine farm pathing",
                 UxIcons.GO, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens::openHub);
-        hub.right = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText::hub;
-        hub.rightKeycap = true;
         items.add(hub);
         items.add(screen("music:now-playing", JelloText.t("spotlight.screen.nowPlaying", "Now Playing"), JelloText.t("spotlight.screen.nowPlaying.detail", "Music player with Up Next"), "music player", UxIcons.MUSIC,
                 NowPlayingScreen::open));
         items.add(screen("tour", JelloText.t("spotlight.screen.tour", "Welcome tour"), JelloText.t("spotlight.screen.tour.detail", "Look, HUD, Orbit, replay and keys"), "tour introduction help welcome", UxIcons.INFO, Welcome::open));
         items.add(style());
+    }
+
+    /** Pages of the Jello Hub that have no entry of their own anywhere else. */
+    private static final List<HubPage> PAGES = List.of(HubPage.BUILDS, HubPage.STORAGE, HubPage.TRADE, HubPage.REPORTS, HubPage.PARTY,
+            HubPage.PROFILE, HubPage.PRIVACY, HubPage.SKINS, HubPage.INSTALLED, HubPage.STORE);
+
+    private static PaletteItem page(HubPage page) {
+        String name = page == HubPage.INSTALLED ? JelloText.t("jellohub.plugins", "Plugins")
+                : page == HubPage.STORE ? JelloText.t("store.title", "Plugin store") : page.label();
+        PaletteItem item = PaletteIndex.screen("hub:" + page.name().toLowerCase(java.util.Locale.ROOT), name,
+                JelloText.t("spotlight.screen.page", "Jello · {0}", page.section().label()), UxIcons.LIST, () -> JelloHub.go(page));
+        item.alt = "jello " + page.name().toLowerCase(java.util.Locale.ROOT) + " " + page.section().name().toLowerCase(java.util.Locale.ROOT);
+        item.english(page == HubPage.INSTALLED ? "Plugins" : page == HubPage.STORE ? "Plugin store"
+                : page.name().charAt(0) + page.name().substring(1).toLowerCase(java.util.Locale.ROOT));
+        return item;
     }
 
     private static PaletteItem screen(String key, String title, String subtitle, String alt, UxIcons icon, Runnable open) {

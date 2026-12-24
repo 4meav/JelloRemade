@@ -48,7 +48,7 @@ final class LanguagePage implements SettingsPage {
         }
     }
 
-    private final Runnable back;
+    private final @Nullable Runnable back;
     private final Consumer<@Nullable JelloLanguage> choose;
     private final List<Hit> hits = new ArrayList<>();
 
@@ -81,17 +81,17 @@ final class LanguagePage implements SettingsPage {
     private List<String> note = List.of();
 
     /** {@code back}: close the page; {@code choose}: the player picked a language (null: Same as Minecraft). */
-    LanguagePage(Runnable back, Consumer<@Nullable JelloLanguage> choose) {
+    LanguagePage(@Nullable Runnable back, Consumer<@Nullable JelloLanguage> choose) {
         this.back = back;
         this.choose = choose;
     }
 
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(JelloSettingsScreen.size(compact, full, this.k));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        float size = compact + (full - compact) * this.k;
+        float size = JelloSettingsScreen.size(compact, full, this.k);
         int best = 0;
         for (int i = 1; i < LIGHT_SIZES.length; i++) {
             if (Math.abs(LIGHT_SIZES[i] - size) < Math.abs(LIGHT_SIZES[best] - size)) {
@@ -121,6 +121,11 @@ final class LanguagePage implements SettingsPage {
         this.headingY = this.m(30, 54);
         this.descY = this.m(62, 102);
         this.listTop = this.m(92, 150);
+        if (this.back == null) {
+            // A category of its own (the Jello Hub): the list says its name.
+            this.descY = 0;
+            this.listTop = this.m(28, 44);
+        }
         this.sameH = this.m(56, 78);
         this.sameLabelY = this.m(4, 6);
         this.sameSubY = this.m(28, 40);
@@ -140,7 +145,7 @@ final class LanguagePage implements SettingsPage {
 
     @Override
     public boolean keyPressed(int keyCode) {
-        if (keyCode == 256) {
+        if (keyCode == 256 && this.back != null) {
             this.back.run();
             return true;
         }
@@ -158,6 +163,7 @@ final class LanguagePage implements SettingsPage {
         this.hits.clear();
         int right = x + this.width;
 
+        if (this.back != null) {
         // Back to Interface.
         String backLabel = JelloText.t("settings.interface", "Interface");
         int backTop = top + this.backY;
@@ -172,6 +178,7 @@ final class LanguagePage implements SettingsPage {
         }));
 
         GuiUx.text(this.headingFont, x, top + this.headingY, JelloText.t("settings.language", "Language"), UxRender.alpha(INK, alpha));
+        }
         GuiUx.text(this.descFont, x, top + this.descY, GuiUx.fit(this.descFont,
                 JelloText.t("settings.language.description", "Jello's own menus, settings and messages. Minecraft's screens follow its own language."),
                 this.width), UxRender.alpha(SUB, alpha));

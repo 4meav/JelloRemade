@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubContent;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -33,7 +35,21 @@ public abstract class JelloCardScreen extends Screen {
         int width = Math.max(300, Math.min(maxWidth, mc.getWindow().getScreenWidth() - 40));
         int height = Math.max(200, Math.min(maxHeight, mc.getWindow().getScreenHeight() - 80));
         this.addToList(this.card = new JelloCard(this, "card", (this.widthA - width) / 2, (this.heightA - height) / 2, width, height, title, sidebar));
-        RenderUtil2.blur();
+        if (this.inHub()) {
+            JelloHub.Pane pane = JelloHub.zoomPane();
+            this.card.setXA(Math.round(pane.x()));
+            this.card.setYA(Math.round(pane.y()));
+            this.card.setWidthA(Math.round(pane.w()));
+            this.card.setHeightA(Math.round(pane.h()));
+            this.card.bare = true;
+        } else {
+            RenderUtil2.blur();
+        }
+    }
+
+    /** A page of the Jello Hub now ({@link HubContent}): no veil, title or card of its own. */
+    protected final boolean inHub() {
+        return this instanceof HubContent page && JelloHub.shown(page);
     }
 
     @Override
@@ -79,6 +95,12 @@ public abstract class JelloCardScreen extends Screen {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.inHub()) {
+            super.method13224();
+            super.draw(1.0F);
+            return;
+        }
+
         partialTicks = (float) Math.min(200L, new Date().getTime() - this.openedAt.getTime()) / 200.0F;
         float scale = EasingFunctions.easeOutBack(partialTicks, 0.0F, 1.0F, 1.0F);
         this.method13279(0.8F + scale * 0.2F, 0.8F + scale * 0.2F);

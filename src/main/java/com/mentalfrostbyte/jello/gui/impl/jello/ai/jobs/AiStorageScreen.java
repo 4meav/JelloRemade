@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.storage.Storage;
@@ -210,6 +211,11 @@ public final class AiStorageScreen extends AiScreen {
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
+
+    @Override
+    public HubPage hubPage() {
+        return HubPage.STORAGE;
+    }
 
     @Override
     protected void drawBoard(Ui6Context ui) {

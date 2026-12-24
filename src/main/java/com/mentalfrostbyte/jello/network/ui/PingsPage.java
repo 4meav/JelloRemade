@@ -108,12 +108,15 @@ public final class PingsPage {
 
     // ------------------------------------------------------------------------------------------------ the page
 
-    void draw(NetStyle.Ui ui, Ui6Context kit, Screen hub, Runnable openParty, float x, float y) {
+    /** {@code titled} is false in the Jello Hub, whose header has the title. */
+    void draw(NetStyle.Ui ui, Ui6Context kit, Screen hub, Runnable openParty, boolean titled, float x, float y) {
         Ui6Canvas c = ui.c();
-        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.ping.settings.title", "Pings"), x, y + 38.0F, 27.0F,
-                NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.ping.settings.sub",
-                "Look at something and press a key: your party sees it at once"), x, y + 63.0F, 11.3F, NetStyle.sub());
+        if (titled) {
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.ping.settings.title", "Pings"), x, y + 38.0F, 27.0F,
+                    NetStyle.text());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.ping.settings.sub",
+                    "Look at something and press a key: your party sees it at once"), x, y + 63.0F, 11.3F, NetStyle.sub());
+        }
 
         caption(c, JelloText.t("orbit.ping.settings.your_key", "YOUR KEY"), x, y + 94.0F);
         keyRow(ui, kit, x, y + 104.0F);

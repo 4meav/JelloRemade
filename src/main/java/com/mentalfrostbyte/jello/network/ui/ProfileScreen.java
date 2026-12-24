@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.jello.cosmetics.Cosmetic;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendProfile;
@@ -33,6 +35,8 @@ public final class ProfileScreen extends NetScreen {
     private static final float WIDTH = 960.0F;
     private static final float HEIGHT = 600.0F;
     private static final float SIDE = 300.0F;
+    /** In the hub: board pixels per unit. */
+    private static final float HUB_SCALE = 1.15F;
     private static @Nullable Ui6Texture gradient;
 
     private final NetworkClient client = NetworkClient.get();
@@ -98,7 +102,45 @@ public final class ProfileScreen extends NetScreen {
     }
 
     @Override
+    public HubPage hubPage() {
+        return this.self ? HubPage.PROFILE : HubPage.FRIENDS;
+    }
+
+    @Override
+    public @Nullable String hubTitle() {
+        if (this.self) {
+            return null;
+        }
+
+        Friend friend = this.client.friend(this.uuid);
+        return friend == null ? "" : friend.name();
+    }
+
+    @Override
+    public void hubBack() {
+        onClose();
+    }
+
+    @Override
+    protected float pageScale() {
+        return HUB_SCALE;
+    }
+
+    @Override
     public void onClose() {
+        if (inHub()) {
+            // Your own is a tab; a friend's goes back to where it was opened, else to Friends.
+            if (this.self) {
+                JelloHub.close();
+                return;
+            }
+
+            if (this.parent == null) {
+                JelloHub.go(HubPage.FRIENDS);
+                return;
+            }
+        }
+
         this.minecraft.gui.setScreen(this.parent);
     }
 
@@ -115,10 +157,8 @@ public final class ProfileScreen extends NetScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         super.mouseClicked(event, doubleClick);
-        float x = (this.lastWidth - WIDTH) / 2.0F;
-        float y = cardTop(this.lastHeight);
-        if (event.button() == 0 && pointerX() >= x && pointerX() < x + SIDE && pointerY() > y + 56.0F
-                && pointerY() < y + HEIGHT - 56.0F) {
+        if (event.button() == 0 && pointerX() >= this.sideX && pointerX() < this.sideX + SIDE && pointerY() > this.sideY + 56.0F
+                && pointerY() < this.sideY + this.cardH - 56.0F) {
             this.turning = true;
             this.turnFrom = event.x();
         }
@@ -142,8 +182,11 @@ public final class ProfileScreen extends NetScreen {
         return true;
     }
 
-    private float lastWidth;
-    private float lastHeight;
+    /** Where the figure's side was drawn, and the size of the card: the hub's pane, or the screen's own. */
+    private float sideX;
+    private float sideY;
+    private float cardW = WIDTH;
+    private float cardH = HEIGHT;
 
     private static float cardTop(float height) {
         return Math.round((height - HEIGHT) / 2.0F - 8.0F);
@@ -151,8 +194,6 @@ public final class ProfileScreen extends NetScreen {
 
     @Override
     protected void paint(NetStyle.Ui ui, float width, float height) {
-        this.lastWidth = width;
-        this.lastHeight = height;
         Friend friend = this.self ? selfAsFriend() : this.client.friend(this.uuid);
         FriendProfile profile = this.self ? null : this.client.profile(this.uuid);
         if (friend == null) {
@@ -167,25 +208,42 @@ public final class ProfileScreen extends NetScreen {
         float y = cardTop(height);
         c.shadow(x, y, WIDTH, HEIGHT, NetStyle.cardRadius(), NetStyle.panelShadow());
         c.roundRect(x, y, WIDTH, HEIGHT, NetStyle.cardRadius(), NetStyle.white());
+        drawCard(ui, friend, profile, x, y);
+    }
+
+    @Override
+    protected void paintPage(NetStyle.Ui ui, JelloHub.Pane pane) {
+        Friend friend = this.self ? selfAsFriend() : this.client.friend(this.uuid);
+        if (friend == null) {
+            this.minecraft.execute(() -> JelloHub.go(HubPage.FRIENDS));
+            return;
+        }
+
+        this.cardW = pane.w() - 6.0F;
+        this.cardH = pane.h();
+        drawCard(ui, friend, this.self ? null : this.client.profile(this.uuid), pane.x() + 6.0F, pane.y());
+    }
+
+    private void drawCard(NetStyle.Ui ui, Friend friend, @Nullable FriendProfile profile, float x, float y) {
+        this.sideX = x;
+        this.sideY = y;
         Map<CosmeticCategory, Cosmetic> worn = this.self ? ownOutfit() : NetworkCosmetics.worn(
                 profile != null && profile.loadout() != null ? profile.loadout() : this.client.loadoutOf(this.uuid));
         drawSide(ui, friend, worn, x, y);
-        drawDetails(ui, friend, profile, x + SIDE + 34.0F, y);
+        drawDetails(ui, friend, profile, x + SIDE + 34.0F, inHub() ? y - 24.0F : y);
     }
 
     private void drawSide(NetStyle.Ui ui, Friend friend, Map<CosmeticCategory, Cosmetic> worn, float x, float y) {
         Ui6Canvas c = ui.c();
         c.push();
-        c.clip(x, y, SIDE, HEIGHT);
-        c.image(gradient(), x, y, SIDE + 28.0F, HEIGHT, 14.0F, Ui6Canvas.Fit.STRETCH, -1);
-        c.pop();
+        if (!inHub()) {
+            c.clip(x, y, SIDE, this.cardH);
+        }
 
-        Ui6Input.State back = ui.widget("profile.back", x + 12.0F, y + 10.0F, 92.0F, 28.0F);
-        int color = Ui6Color.lerp(NetStyle.sub(), NetStyle.text(), ui.hover("profile.back", back.hovered()));
-        NetIcons.BACK.draw(c, x + 17.0F, y + 17.0F, 14.0F, color);
-        NetStyle.line(c, NetStyle.body(), this.self ? "Orbit" : JelloText.t("orbit.friends.friends", "Friends"), x + 37.0F, y + 24.0F, 13.0F, color);
-        if (back.clicked()) {
-            onClose();
+        c.image(gradient(), x, y, inHub() ? SIDE : SIDE + 28.0F, this.cardH, 14.0F, Ui6Canvas.Fit.STRETCH, -1);
+        c.pop();
+        if (!inHub()) {
+            drawBack(ui, x, y);
         }
 
         // The model is a GUI element of its own: submit what is under it first. It takes logical units.
@@ -198,7 +256,7 @@ public final class ProfileScreen extends NetScreen {
         this.preview.draw(kit().graphics(), (x + SIDE / 2.0F) * d, (y + 430.0F) * d, 148.0F * d, this.yaw, worn);
 
         List<String> chips = worn.values().stream().map(ProfileScreen::chip).toList();
-        float chipY = y + HEIGHT - 46.0F;
+        float chipY = y + this.cardH - 46.0F;
         float total = 0.0F;
         int shown = 0;
         for (String chip : chips) {
@@ -217,6 +275,17 @@ public final class ProfileScreen extends NetScreen {
             c.roundRect(chipX, chipY, w, 26.0F, NetStyle.chipRadius(26.0F), NetStyle.white(), 1.0F, NetStyle.divider());
             NetStyle.line(c, NetStyle.body(), chips.get(i), chipX + 11.0F, chipY + 13.0F, 13.0F, NetStyle.text());
             chipX += w + 8.0F;
+        }
+    }
+
+    private void drawBack(NetStyle.Ui ui, float x, float y) {
+        Ui6Canvas c = ui.c();
+        Ui6Input.State back = ui.widget("profile.back", x + 12.0F, y + 10.0F, 92.0F, 28.0F);
+        int color = Ui6Color.lerp(NetStyle.sub(), NetStyle.text(), ui.hover("profile.back", back.hovered()));
+        NetIcons.BACK.draw(c, x + 17.0F, y + 17.0F, 14.0F, color);
+        NetStyle.line(c, NetStyle.body(), this.self ? "Orbit" : JelloText.t("orbit.friends.friends", "Friends"), x + 37.0F, y + 24.0F, 13.0F, color);
+        if (back.clicked()) {
+            onClose();
         }
     }
 
@@ -257,7 +326,7 @@ public final class ProfileScreen extends NetScreen {
 
     private void drawDetails(NetStyle.Ui ui, Friend friend, @Nullable FriendProfile profile, float x, float y) {
         Ui6Canvas c = ui.c();
-        float width = WIDTH - SIDE - 68.0F;
+        float width = this.cardW - SIDE - 68.0F;
         State state = friend.presence().state();
         Avatars.draw(c, friend.uuid(), x, y + 30.0F, 64.0F);
         NetStyle.statusDot(c, x + 58.0F, y + 88.0F, 19.0F, state, NetStyle.white());
@@ -285,6 +354,11 @@ public final class ProfileScreen extends NetScreen {
             float edit = Ui6Widgets.buttonWidth(kit(), Ui6Icon.STAR, JelloText.t("orbit.profile.editWardrobe", "Edit wardrobe"), 42.0F);
             if (Ui6Widgets.button(kit(), "profile.wardrobe", Ui6Icon.STAR, JelloText.t("orbit.profile.editWardrobe", "Edit wardrobe"), x, buttons, edit, 42.0F,
                     ButtonKind.TONAL)) {
+                if (inHub()) {
+                    JelloHub.go(HubPage.COSMETICS);
+                    return;
+                }
+
                 com.mentalfrostbyte.jello.network.NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
                 com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open();
             }
@@ -310,7 +384,7 @@ public final class ProfileScreen extends NetScreen {
                     }
                 });
 
-        drawSafety(ui, x, y + HEIGHT - 72.0F, width);
+        drawSafety(ui, x, this.sideY + this.cardH - 72.0F, width);
     }
 
     private float drawNow(NetStyle.Ui ui, Friend friend, float x, float top, float width) {

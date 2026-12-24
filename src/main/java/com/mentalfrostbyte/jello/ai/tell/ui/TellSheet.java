@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.ui;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
 import com.mentalfrostbyte.jello.ai.api.Estimate;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -137,6 +138,12 @@ final class TellSheet implements AiScreen.AiDialog {
         float sy = this.box.boxY + TellBox.CARD_GAP;
         float sw = TellBox.CARD_W;
         float sh = TellBox.CARD_H;
+        if (TellBox.inHub()) {
+            JelloHub.Pane pane = JelloHub.pane(ui.density());
+            sx = pane.x() + (pane.w() - sw) * 0.5F;
+            sy = pane.y();
+        }
+
         ui.input.block(this, sx, sy, sw, sh);
         ui.input.escapable(this);
         if (ui.input.escaped(this)) {

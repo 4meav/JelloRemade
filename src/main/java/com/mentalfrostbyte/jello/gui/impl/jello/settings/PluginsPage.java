@@ -155,6 +155,7 @@ final class PluginsPage implements SettingsPage {
     private int gap;
     private int noteGap;
     private int bannerTop;
+    private boolean hub;
     private int bannerPadX;
     private int bannerPadY;
     private int bannerIcon;
@@ -176,11 +177,11 @@ final class PluginsPage implements SettingsPage {
     // =====================================================================================================
 
     private int m(int compact, int full) {
-        return Math.round(compact + (full - compact) * this.k);
+        return Math.round(JelloSettingsScreen.size(compact, full, this.k));
     }
 
     private TrueTypeFont light(int compact, int full) {
-        float size = compact + (full - compact) * this.k;
+        float size = JelloSettingsScreen.size(compact, full, this.k);
         int best = 0;
         for (int i = 1; i < LIGHT_SIZES.length; i++) {
             if (Math.abs(LIGHT_SIZES[i] - size) < Math.abs(LIGHT_SIZES[best] - size)) {
@@ -233,6 +234,15 @@ final class PluginsPage implements SettingsPage {
         this.bannerPadY = this.m(10, 14);
         this.bannerIcon = this.m(18, 24);
         this.bannerR = this.m(8, 10);
+        this.hub = Minecraft.getInstance().level != null;
+        if (this.hub && this.open == null) {
+            // A page of the Jello Hub: its header has the name, and the store is the tab beside it.
+            this.descY = this.m(2, 4);
+            this.folderY = this.m(2, 4);
+            this.sectionY = this.m(32, 54);
+            this.rowsTop = this.sectionY + this.sectionGap;
+            this.bannerTop = this.m(28, 48);
+        }
         this.barH = this.m(34, 50);
         this.barUp = this.barH + this.m(12, 20);
         this.barPadX = this.m(12, 18);
@@ -510,12 +520,14 @@ final class PluginsPage implements SettingsPage {
     private void drawList(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
         boolean safeMode = PluginManager.isSafeMode();
         boolean legit = legit() && !safeMode;
-        GuiUx.text(this.headingFont, x, top + this.headingY, JelloText.t("settings.plugins", "Plugins"), UxRender.alpha(INK, alpha));
+        if (!this.hub) {
+            GuiUx.text(this.headingFont, x, top + this.headingY, JelloText.t("settings.plugins", "Plugins"), UxRender.alpha(INK, alpha));
+        }
         GuiUx.text(this.descFont, x, top + this.descY, fit(this.descFont,
                 JelloText.t("plugins.description", "Parts of Jello you can turn off, and add-ons made by other people."), this.width),
                 UxRender.alpha(SUB, alpha));
         int folderLeft = this.drawFolderLink(x + this.width, top + this.folderY, alpha, mouseX, mouseY, hover);
-        this.drawStoreButton(folderLeft - this.m(14, 24), top + this.folderY, alpha, mouseX, mouseY, hover);
+        if (!this.hub) this.drawStoreButton(folderLeft - this.m(14, 24), top + this.folderY, alpha, mouseX, mouseY, hover);
         if (safeMode) {
             this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, this.safeTitle(), this.safeBody(), INFO_INK, INFO_FILL,
                     JelloText.t("plugins.safeMode.restart", "Restart normally"), this.askRestart, alpha, mouseX, mouseY, hover);
@@ -593,7 +605,7 @@ final class PluginsPage implements SettingsPage {
         String adds() {
             return switch (this) {
                 case STUDIO -> JelloText.t("plugins.builtIn.studio.adds",
-                        "Instant replay, library, editor, export · buffer pill · pause menu button · Spotlight entries");
+                        "Instant replay, library, editor, export · buffer pill · a tab in Jello's Library · Spotlight entries");
                 case ORBIT -> JelloText.t("plugins.builtIn.orbit.adds",
                         "Friends, party, messages · party list · menu button · J key · Spotlight entries");
                 case SPOTIFY -> JelloText.t("plugins.builtIn.spotify.adds", "Spotify in the music player · now playing, controls, your playlists");
