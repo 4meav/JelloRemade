@@ -290,6 +290,8 @@ public final class JelloAiEngine implements JelloAi {
         if (!goalLives && this.job != null && died(player.isDeadOrDying(), before != null && before != player,
                 before != null && before.connection == player.connection && before.level().dimension().equals(level.dimension()))) {
             // Paused and stopped jobs too: where they were is not where the player wakes up.
+            this.died(player.isDeadOrDying() ? player.blockPosition()
+                    : player.getLastDeathLocation().map(net.minecraft.core.GlobalPos::pos).orElse(null));
             this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.died", "You died"), false);
         }
         this.live.level(level);
@@ -382,6 +384,7 @@ public final class JelloAiEngine implements JelloAi {
             if (this.deadSince < 0) {
                 this.deadSince = this.ticks;
                 this.letGo(player);
+                this.died(player.blockPosition());
             }
             long dead = this.ticks - this.deadSince;
             if (dead == RESPAWN_TICKS || dead > RESPAWN_TICKS && dead % 100 == 0) {
@@ -398,6 +401,9 @@ public final class JelloAiEngine implements JelloAi {
         if (!back) {
             return false;
         }
+        if (this.deadSince < 0) { // respawned at once: nobody saw them dead
+            this.died(player.getLastDeathLocation().map(net.minecraft.core.GlobalPos::pos).orElse(null));
+        }
         this.deadSince = -1;
         if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
             mc.gui.setScreen(null);
@@ -412,6 +418,11 @@ public final class JelloAiEngine implements JelloAi {
         this.fighter.forget();
         this.setPhase(AiStatus.Phase.RUNNING);
         return false;
+    }
+
+    private void died(@Nullable BlockPos at) {
+        long id = this.jobId;
+        this.listeners.forEach(l -> l.died(id, at));
     }
 
     /** Pauses what runs: the job, or the errand it waits for. */
@@ -693,6 +704,9 @@ public final class JelloAiEngine implements JelloAi {
                     this.senses.start(player, false);
                     goal.crossed(player, from != null ? from : Level.OVERWORLD);
                     return true;
+                }
+                if (player.isDeadOrDying()) {
+                    this.died(player.blockPosition());
                 }
                 this.finish(JobRecord.Outcome.STOPPED, player.isDeadOrDying()
                         ? JelloText.t("ai.end.died", "You died")
@@ -1720,6 +1734,8 @@ public final class JelloAiEngine implements JelloAi {
         if (job == null || !this.choices.contains(choice)) {
             return false;
         }
+        long answered = this.jobId;
+        this.listeners.forEach(l -> l.answered(answered, choice));
         this.choices = List.of();
         this.takeOver();
         this.safetyStop = null;
@@ -2090,6 +2106,35 @@ public final class JelloAiEngine implements JelloAi {
         return this.history.list();
     }
 
+    // ---- what the report needs (CR-B5-AI-REPORT) ----
+
+    /** Another world: its history starts empty; {@link #historyFrom} brings what was kept. */
+    public void clearHistory() {
+        this.history.clear();
+    }
+
+    /** Jobs kept from before, most recent first, behind the ones already here. Returns them with their ids of this start. */
+    public List<JobRecord> historyFrom(List<JobRecord> older) {
+        List<JobRecord> out = new ArrayList<>(older.size());
+        for (JobRecord r : older) {
+            out.add(new JobRecord(this.nextId++, r.spec(), r.outcome(), r.reason(), r.engine(), r.startedAtMs(), r.endedAtMs(),
+                    r.dimension(), r.walked(), r.loot(), r.mining(), r.route(), r.origin()));
+        }
+        this.history.addOlder(out);
+        return out;
+    }
+
+    /** Who asked for the running (or last) job. */
+    public Origin origin() {
+        return this.origin;
+    }
+
+    /** Items by id in the player's main and hotbar slots; empty without a player. */
+    public static Map<String, Integer> bag() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null ? Map.of() : Bag.counts(player.getInventory());
+    }
+
     @Override
     public StartResult runAgain(long recordId) {
         JobRecord record = this.history.find(recordId);
@@ -2273,7 +2318,7 @@ public final class JelloAiEngine implements JelloAi {
         this.chat = Objects.requireNonNull(chat);
     }
 
-    private static void chatLine(String text) {
+    public static void chatLine(String text) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui == null || mc.level == null) {
             return;

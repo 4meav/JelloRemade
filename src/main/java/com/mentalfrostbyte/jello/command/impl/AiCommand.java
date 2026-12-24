@@ -33,7 +33,7 @@ import java.util.concurrent.CompletableFuture;
 public class AiCommand extends Command {
     public AiCommand() {
         super("ai", () -> JelloText.t("command.ai.about", "Jello AI: go somewhere, mine, farm, clear an area, follow"), "jelloai");
-        this.registerSubCommands("goto", "mine", "area", "farm", "follow", "explore", "pause", "resume", "stop", "queue", "engine");
+        this.registerSubCommands("goto", "mine", "area", "farm", "follow", "explore", "pause", "resume", "stop", "queue", "engine", "report");
     }
 
     @Override
@@ -119,6 +119,7 @@ public class AiCommand extends Command {
             case "explore" -> AiWords.t("ai.cmd.help.explore", "a direction, or nothing for outward");
             case "queue" -> AiWords.t("ai.cmd.help.queue", "list · next · clear");
             case "engine" -> AiWords.t("ai.cmd.help.engine", "auto · jello · baritone");
+            case "report" -> AiWords.t("ai.cmd.help.report", "what the last job did · list · away · delete · discord");
             case "then" -> AiWords.t("ai.cmd.help.then", "queues the next job");
             case "branch" -> AiWords.t("ai.cmd.help.branch",
                     "a main tunnel with side branches every 3 blocks. Add then goto Home to queue the trip back.");

@@ -116,15 +116,18 @@ public final class Thumbnails {
             return null;
         }
         sizes.put(file, new int[]{source.getWidth(), source.getHeight()});
-        int sw = source.getWidth(), sh = source.getHeight();
         return switch (kind) {
             case GRID -> cover(source, GRID_W, GRID_H);
             case ICON -> cover(source, ICON, ICON);
-            case PREVIEW -> {
-                float s = Math.min(1.0F, Math.min(PREVIEW_W / (float) sw, PREVIEW_H / (float) sh));
-                yield scale(source, 0, 0, sw, sh, Math.max(1, Math.round(sw * s)), Math.max(1, Math.round(sh * s)));
-            }
+            case PREVIEW -> fit(source, PREVIEW_W, PREVIEW_H);
         };
+    }
+
+    /** The whole image, scaled down to fit a box; never up. */
+    public static BufferedImage fit(BufferedImage source, int maxW, int maxH) {
+        int sw = source.getWidth(), sh = source.getHeight();
+        float s = Math.min(1.0F, Math.min(maxW / (float) sw, maxH / (float) sh));
+        return scale(source, 0, 0, sw, sh, Math.max(1, Math.round(sw * s)), Math.max(1, Math.round(sh * s)));
     }
 
     private static BufferedImage cover(BufferedImage source, int w, int h) {
