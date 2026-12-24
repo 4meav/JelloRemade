@@ -862,6 +862,18 @@ public final class PluginManager {
         }
     }
 
+    /** A plugin's switch: turns it on or off, or in Jello Legit allows it there (and turns it on when it has to). */
+    public static void turn(LoadedPlugin plugin, boolean on) {
+        if (Client.getInstance().clientMode == ClientMode.LEGIT) {
+            if (on && !wanted(plugin)) {
+                setWanted(plugin, true);
+            }
+            setAllowedInLegit(plugin, on);
+        } else {
+            setWanted(plugin, on);
+        }
+    }
+
     private static void rebuild(LoadedPlugin plugin) {
         Client client = Client.getInstance();
         client.saveClientData();

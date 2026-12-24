@@ -64,6 +64,24 @@ class StoreCatalogueTest {
     }
 
     @Test
+    void whatTheStoresScreenShowsMayBeLeftOut() {
+        StoreListing bare = parse(entry()).listings().getFirst();
+        assertEquals("", bare.kind() + bare.icon() + bare.about() + bare.changes());
+        assertTrue(bare.uses().isEmpty() && !bare.featured());
+
+        JsonObject o = with("kind", "World");
+        o.addProperty("about", "What it does.");
+        o.addProperty("featured", true);
+        o.add("uses", JsonParser.parseString("[\"atlas\", 5, {}, \"atlas\", \"Offline\", \"no spaces\"]"));
+        StoreListing full = parse(o).listings().getFirst();
+        assertEquals("world", full.kind());
+        assertEquals("What it does.", full.about());
+        assertTrue(full.featured());
+        assertEquals(List.of("atlas", "offline"), full.uses());
+        assertTrue(parse(with("about", "x".repeat(2001)), with("changes", "two\nlines")).listings().isEmpty());
+    }
+
+    @Test
     void anotherFileIsNotAList() {
         for (String text : List.of("not json {", "[]", "{}", "{\"schema\":\"jello-plugins/2\",\"plugins\":[]}")) {
             assertNull(StoreCatalogue.parse(text.getBytes(StandardCharsets.UTF_8)), text);

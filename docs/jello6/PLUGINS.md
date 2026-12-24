@@ -288,7 +288,8 @@ keep their shapes stable.
 ## The plugin store
 
 `com.mentalfrostbyte.jello.plugin.store` gets, updates and removes the plugins of one list. In chat: `.plugins store`,
-`.plugins install <id>`, `.plugins update <id>`, `.plugins remove <id>`. Its screen reads `PluginStore.get().view()`.
+`.plugins install <id>`, `.plugins update <id>`, `.plugins remove <id>`. Its screen
+(`gui.impl.jello.store.PluginStoreScreen`, opened from Jello Settings → Plugins and from the main menu) reads `PluginStore.get().view()`.
 
 **The list** is `launcher/release/data/plugins.json`, published as the part `plugins` of the Jello data (the index has its size
 and SHA-256; `make-release.ps1 -Data` checks it). A listing that fails a check is left out.
@@ -303,12 +304,19 @@ and SHA-256; `make-release.ps1 -Data` checks it). A listing that fails a check i
     "url": "https://github.com/you/my-plugin/releases/download/v1.0.0/my-plugin-1.0.0.jar",
     "sha256": "<64 hex digits>", "size": 12345,
     "license": "MIT", "page": "https://github.com/you/my-plugin",
-    "notes": "What the player should know first", "legit_safe": false
+    "notes": "What the player should know first", "legit_safe": false,
+    "kind": "world", "icon": "map", "featured": false,
+    "about": "What it does, in a few sentences.", "changes": "What changed in this version.",
+    "uses": ["atlas", "modules", "screens", "world", "offline"]
   }]
 }
 ```
 
 - `jello_min` and `notes` may be left out. `id`, `version` and the `jello` entrypoint must be the jar's own.
+- The last six fields are for the store's screen and may be left out. `kind`: `world`, `hud`, `combat`, `music` or `ai`. `icon`: `map`,
+  `chat`, `clock`, `eye`, `shield`, `target`, `list`, `play`, `spark` or `box`. `uses`: `atlas`, `modules`, `screens`, `world`, `chat`, `acts`, and
+  `online` or `offline`; without either of the last two the page says that the plugin doesn't say whether it goes online. `about` and
+  `changes` are one paragraph each, at most 2000 characters. The first `featured` plugin has the big place at the top.
 - `url` is a file on `cdn.modrinth.com/data/` or of a GitHub release. At most 32 MB.
 - A plugin may be listed once per Minecraft version, and again in an older version for older Jello releases: the newest that
   runs is offered.
@@ -324,6 +332,7 @@ and ends. If that didn't happen, the change keeps waiting and is tried again the
 
 ## Where plugins show up
 
+- **Plugin store:** plugins of the store's list and every other installed one, each with its own page.
 - **Jello Settings → Plugins**, between Visuals and About, only when a plugin is installed: each plugin's icon, name,
   version, author, what it adds and its state, with its switch. A click on a row opens the plugin's page: the full-access
   warning, its settings, what it adds, its links, its file and how long it took to start.

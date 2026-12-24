@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
+import com.mentalfrostbyte.jello.gui.impl.jello.store.PluginStoreScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -423,15 +424,7 @@ final class PluginsPage implements SettingsPage {
     /** The switch on a row: turns the plugin on or off, or in Jello Legit allows it there. */
     private static void flip(LoadedPlugin plugin, Look look) {
         UxRender.sound("clicksound");
-        if (legit()) {
-            boolean allow = !look.on;
-            if (allow && !plugin.isWanted()) {
-                PluginManager.setWanted(plugin, true);
-            }
-            PluginManager.setAllowedInLegit(plugin, allow);
-        } else {
-            PluginManager.setWanted(plugin, !plugin.isWanted());
-        }
+        PluginManager.turn(plugin, legit() ? !look.on : !plugin.isWanted());
     }
 
     // =====================================================================================================
@@ -521,7 +514,8 @@ final class PluginsPage implements SettingsPage {
         GuiUx.text(this.descFont, x, top + this.descY, fit(this.descFont,
                 JelloText.t("plugins.description", "Parts of Jello you can turn off, and add-ons made by other people."), this.width),
                 UxRender.alpha(SUB, alpha));
-        this.drawFolderLink(x + this.width, top + this.folderY, alpha, mouseX, mouseY, hover);
+        int folderLeft = this.drawFolderLink(x + this.width, top + this.folderY, alpha, mouseX, mouseY, hover);
+        this.drawStoreButton(folderLeft - this.m(14, 24), top + this.folderY, alpha, mouseX, mouseY, hover);
         if (safeMode) {
             this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, this.safeTitle(), this.safeBody(), INFO_INK, INFO_FILL,
                     JelloText.t("plugins.safeMode.restart", "Restart normally"), this.askRestart, alpha, mouseX, mouseY, hover);
@@ -1217,8 +1211,25 @@ final class PluginsPage implements SettingsPage {
         return left;
     }
 
-    private void drawFolderLink(int right, int y, float alpha, int mouseX, int mouseY, boolean hover) {
-        this.drawFolderLink(right, y, alpha, mouseX, mouseY, hover, this.hits);
+    private int drawFolderLink(int right, int y, float alpha, int mouseX, int mouseY, boolean hover) {
+        return this.drawFolderLink(right, y, alpha, mouseX, mouseY, hover, this.hits);
+    }
+
+    /** "Plugin store", a small pill beside the folder link that ends at {@code right}; {@code y} is the link's. */
+    private void drawStoreButton(int right, int y, float alpha, int mouseX, int mouseY, boolean hover) {
+        String label = JelloText.t("store.title", "Plugin store");
+        int padX = this.m(10, 16);
+        int h = this.linkFont.getHeight() + this.m(8, 12);
+        int w = GuiUx.width(this.linkFont, label) + 2 * padX;
+        int left = right - w;
+        float by = y + (this.linkFont.getHeight() - h) / 2.0F;
+        boolean over = hover && mouseX >= left && mouseX < right && mouseY >= by && mouseY < by + h;
+        UxRender.round(left, by, w, h, h / 2.0F, UxRender.alpha(over ? UxRender.mix(ACCENT, 0xFF000000, 0.12F) : ACCENT, alpha));
+        GuiUx.text(this.linkFont, left + padX, y, label, UxRender.alpha(0xFFFFFFFF, alpha));
+        this.hits.add(new Hit(left, (int) by, right, (int) by + h, () -> {
+            UxRender.sound("clicksound");
+            Minecraft.getInstance().gui.setScreen(new PluginStoreScreen(Minecraft.getInstance().gui.screen()));
+        }));
     }
 
     /** A text link at ({@code x}, {@code y}); returns its right edge. */

@@ -16,7 +16,9 @@ public enum AiIcon {
     // a crossing by boat on the route
     BOAT,
     // the Hub's Build a module row (f01): the four-pointed star
-    SPARK;
+    SPARK,
+    // the plugin store's chat tile (r01): a speech bubble
+    CHAT;
 
     private static final float W = 2.0F;
 
@@ -178,6 +180,7 @@ public enum AiIcon {
                 c.triangle(3.0F, 12.0F, 12.0F, 9.4F, 12.0F, 14.6F, 0.0F, k);
                 c.triangle(21.0F, 12.0F, 12.0F, 14.6F, 12.0F, 9.4F, 0.0F, k);
             }
+            case CHAT -> path(c, k, 1.9F, 4.0F, 5.0F, 20.0F, 5.0F, 20.0F, 16.0F, 9.0F, 16.0F, 4.0F, 20.0F, 4.0F, 5.0F);
             case STRAIGHT -> {
                 path(c, k, 2.6F, 12.0F, 21.0F, 12.0F, 8.0F);
                 c.triangle(12.0F, 2.5F, 18.0F, 10.0F, 6.0F, 10.0F, 0.0F, k);

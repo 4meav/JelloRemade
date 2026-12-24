@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.plugin.store;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -48,7 +49,8 @@ record StoreCatalogue(List<StoreListing> listings) {
                 StoreListing listing = new StoreListing(str(o, "id"), str(o, "title"), str(o, "summary"), str(o, "author"), str(o, "version"),
                         str(o, "minecraft"), str(o, "jello_min"), (int) num(o, "plugin_api"), str(o, "file"), str(o, "url"),
                         str(o, "sha256").toLowerCase(Locale.ROOT), num(o, "size"), str(o, "license"), str(o, "page"), str(o, "notes"),
-                        "true".equals(str(o, "legit_safe")));
+                        "true".equals(str(o, "legit_safe")), word(str(o, "kind")), word(str(o, "icon")), "true".equals(str(o, "featured")),
+                        str(o, "about"), str(o, "changes"), words(o, "uses"));
                 String problem = listing.problem();
                 if (problem == null && listings.stream().anyMatch(l -> l.id().equals(listing.id()) && l.minecraft().equals(listing.minecraft())
                         && l.version().equals(listing.version()))) {
@@ -99,6 +101,23 @@ record StoreCatalogue(List<StoreListing> listings) {
     static String str(JsonObject o, String name) {
         JsonElement value = o.get(name);
         return value != null && value.isJsonPrimitive() ? value.getAsString().strip() : "";
+    }
+
+    private static String word(String text) {
+        return text.toLowerCase(Locale.ROOT);
+    }
+
+    /** A list of single words; anything else in it is skipped. */
+    private static List<String> words(JsonObject o, String name) {
+        List<String> words = new ArrayList<>();
+        if (o.get(name) instanceof JsonArray array) {
+            for (JsonElement element : array) {
+                if (element.isJsonPrimitive() && element.getAsString().matches("[A-Za-z_]{1,20}") && !words.contains(word(element.getAsString()))) {
+                    words.add(word(element.getAsString()));
+                }
+            }
+        }
+        return List.copyOf(words);
     }
 
     private static long num(JsonObject o, String name) {

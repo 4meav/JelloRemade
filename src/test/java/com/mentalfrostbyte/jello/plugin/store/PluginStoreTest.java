@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.data.JelloData;
+import com.mentalfrostbyte.jello.plugin.LoadedPlugin;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -23,6 +24,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -298,6 +301,96 @@ class PluginStoreTest {
         assertThrows(IOException.class, () -> StoreFetcher.HTTPS.get(url, 4, f -> {
         }));
         assertEquals(0, this.requests);
+    }
+
+    // ---- on its way
+
+    /** A download that stops halfway until it is interrupted or let go. */
+    private CountDownLatch slow(byte[] jar, CountDownLatch halfway) {
+        CountDownLatch go = new CountDownLatch(1);
+        this.store = new PluginStore(this.game, (url, size, progress) -> {
+            progress.accept(0.5F);
+            halfway.countDown();
+            try {
+                go.await();
+            } catch (InterruptedException e) {
+                throw new IOException("interrupted", e);
+            }
+            return jar;
+        });
+        return go;
+    }
+
+    @Test
+    void aDownloadShowsHowFarItIsAndIsAskedForOnce() throws Exception {
+        CountDownLatch halfway = new CountDownLatch(1);
+        CountDownLatch go = this.slow(this.publish("1.0.0"), halfway);
+        this.row();
+        CompletableFuture<PluginStore.Result> first = this.store.install(ID);
+        assertEquals(StoreEntry.State.DOWNLOADING, this.store.view().plugin(ID).state(), "at once, before the worker gets to it");
+        assertTrue(this.store.busy(ID));
+        assertTrue(halfway.await(10, TimeUnit.SECONDS));
+        assertEquals(0.5F, this.store.view().plugin(ID).progress());
+        assertFalse(this.install().ok(), "already on its way");
+        assertEquals(StoreEntry.State.DOWNLOADING, this.store.view().plugin(ID).state());
+
+        go.countDown();
+        assertTrue(first.get(10, TimeUnit.SECONDS).ok());
+        assertFalse(this.store.busy(ID));
+        assertEquals(StoreEntry.State.WAITING_FOR_RESTART, this.store.view().plugin(ID).state());
+        assertFalse(this.store.cancel(ID), "too late");
+    }
+
+    @Test
+    void aCancelledDownloadLeavesNothingAndIsNotAFailure() throws Exception {
+        CountDownLatch halfway = new CountDownLatch(1);
+        CountDownLatch go = this.slow(this.publish("1.0.0"), halfway);
+        this.row();
+        assertFalse(this.store.cancel(ID), "nothing to stop");
+        CompletableFuture<PluginStore.Result> answer = this.store.install(ID);
+        assertTrue(halfway.await(10, TimeUnit.SECONDS));
+        assertTrue(this.store.cancel(ID));
+        assertFalse(answer.get(10, TimeUnit.SECONDS).ok());
+        assertEquals(StoreEntry.State.AVAILABLE, this.row().state());
+        assertEquals("", this.row().message());
+        assertNoJar();
+
+        go.countDown();
+        assertTrue(this.install().ok(), "and again, whole");
+    }
+
+    @Test
+    void aDownloadCanBeCancelledBeforeItsTurn() throws Exception {
+        CountDownLatch halfway = new CountDownLatch(1);
+        byte[] jar = jar(ID, "1.0.0", true);
+        JsonObject other = this.list("1.0.0", jar);
+        other.addProperty("id", "other");
+        this.publish(other, this.list("1.0.0", jar));
+        CountDownLatch go = this.slow(jar, halfway);
+        this.row();
+        CompletableFuture<PluginStore.Result> first = this.store.install("other");
+        assertTrue(halfway.await(10, TimeUnit.SECONDS));
+        CompletableFuture<PluginStore.Result> second = this.store.install(ID);
+        assertTrue(this.store.cancel(ID));
+        go.countDown();
+        assertFalse(first.get(10, TimeUnit.SECONDS).ok(), "that jar is another plugin");
+        assertFalse(second.get(10, TimeUnit.SECONDS).ok());
+        assertEquals(StoreEntry.State.AVAILABLE, this.row().state());
+        assertNoJar();
+    }
+
+    @Test
+    void theSwitchSaysWhatItCanDo() {
+        StorePower off = StorePower.of(LoadedPlugin.State.OFF, true, false, false, false, null);
+        assertEquals(StorePower.State.OFF, off.state());
+        assertTrue(off.canTurn() && !off.on());
+        StorePower waits = StorePower.of(LoadedPlugin.State.RESTART_PENDING, true, true, false, false, null);
+        assertEquals(StorePower.State.RESTART, waits.state());
+        assertTrue(waits.on());
+        StorePower legit = StorePower.of(LoadedPlugin.State.NOT_IN_MODE, true, true, false, true, null);
+        assertTrue(legit.canTurn() && !legit.on(), "Jello Legit asks for its own yes");
+        assertFalse(StorePower.of(LoadedPlugin.State.NOT_IN_MODE, false, true, true, true, null).canTurn());
+        assertEquals("Too old.", StorePower.of(LoadedPlugin.State.INCOMPATIBLE, true, true, true, false, "Too old.").why());
     }
 
     // ---- other people's jars

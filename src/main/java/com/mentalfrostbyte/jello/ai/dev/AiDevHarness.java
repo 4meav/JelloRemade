@@ -36,6 +36,8 @@ import java.util.Map;
  *   <li>{@code ai real}: back to the installed engine (or the idle facade).</li>
  *   <li>{@code ai mob fight|around|away|low|long [plan]}: the engine's message about a mob on the job that runs.</li>
  *   <li>{@code ai open hub}: opens a Jello AI screen.</li>
+ *   <li>{@code ai store board|many|offline|empty|unreachable|loading|hold <0..1>|break|real}: the plugin store's made-up list;
+ *       {@code ai open store [id]} opens it.</li>
  * </ul>
  */
 public final class AiDevHarness {
@@ -103,6 +105,13 @@ public final class AiDevHarness {
                     ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.RIBBON
                     : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs.PathLook.WAYMARKS);
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
+            case "store" -> { // the plugin store with a made-up list: see StoreFake.run
+                try {
+                    com.mentalfrostbyte.jello.plugin.store.StoreFake.run(arg.trim().substring(6));
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
             case "engine" -> AiEngineDev.run(mc, arg.trim().substring(6)); // b5-ai-engine: the real engine
             default -> throw new UnsupportedOperationException("ai " + a[0]);
         }
@@ -210,6 +219,14 @@ public final class AiDevHarness {
                         screen.pick(part.trim());
                     }
                 }
+            }
+            case "store" -> { // the plugin store (r01), or one plugin's page (r02): "ai open store jello-seedcracker"
+                Minecraft mc = Minecraft.getInstance();
+                var store = new com.mentalfrostbyte.jello.gui.impl.jello.store.PluginStoreScreen(null);
+                if (pick != null) {
+                    store.show(pick.trim());
+                }
+                mc.gui.setScreen(store);
             }
             case "spotgo" -> { // Spotlight Go to (r2-g7/g8): "ai open spotgo vill|0" types "vill", selects row 0
                 String[] parts = pick == null ? new String[]{""} : pick.split("\\|");
