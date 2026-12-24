@@ -35,6 +35,7 @@ public final class SigmaMod implements ClientModInitializer {
 		// Plugins: read their metadata now (no plugin code runs); they start when a mode is picked.
 		EventBus.setErrorHandler(PluginManager::reportListenerError);
 		PluginManager.discover();
+		com.mentalfrostbyte.jello.plugin.store.PluginStore.start();
 		// The module classes load in the background now, so picking a mode doesn't load them one by one.
 		ModuleClassPreload.start();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {

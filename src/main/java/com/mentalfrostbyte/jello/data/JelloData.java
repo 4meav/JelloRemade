@@ -47,6 +47,7 @@ import org.slf4j.Logger;
  *   inside the jar ({@link com.mentalfrostbyte.jello.i18n.LanguagePacks}).</li>
  *   <li>{@code server_rules}: the Jello Legit rules; used when its revision is newer than the jar's.</li>
  *   <li>{@code addons}: the add-on list of one Minecraft version, for the ViaFabric hint.</li>
+ *   <li>{@code plugins}: the plugin store's list ({@link com.mentalfrostbyte.jello.plugin.store.PluginStore}).</li>
  * </ul>
  * Other kinds (news, notices) are the launcher's and are left alone here. Unknown kinds and fields are ignored.
  *
@@ -68,6 +69,8 @@ public final class JelloData {
     public static final String DEFAULT_URL = "https://github.com/4meav/JelloRemade/releases/download/data/jello-data.json";
     public static final String INDEX = "jello-data.json";
     static final String SCHEMA = "jello-data/1";
+    /** The kind of the plugin store's list. */
+    public static final String PLUGINS = "plugins";
     /** Part files carry their revision: {@code addons-26.4.1.r3.json}. */
     private static final Pattern REVISION_FILE = Pattern.compile(".*\\.r(\\d+)\\.json");
 
@@ -117,6 +120,7 @@ public final class JelloData {
     private static volatile @Nullable String minecraft;
     private static volatile @Nullable Path cacheOverride;
     private static volatile @Nullable String clientVersion;
+    private static volatile boolean offline;
 
     private JelloData() {
     }
@@ -140,10 +144,22 @@ public final class JelloData {
 
     /** Fetches the newest index (and the parts used at once) in the background. */
     public static void refresh() {
+        refresh(() -> {
+        });
+    }
+
+    /** {@link #refresh()}, then {@code after} on the data thread, whether anything new came or not. */
+    public static void refresh(Runnable after) {
         WORKER.execute(() -> {
             refreshNow();
             fetchWanted();
+            after.run();
         });
+    }
+
+    /** The last look for new data got no answer, so the last good copy is in use. */
+    public static boolean offline() {
+        return offline;
     }
 
     /** Called after the index or a part changed (on the data thread: hand screen work to the render thread). */
@@ -181,6 +197,7 @@ public final class JelloData {
     }
 
     private static void refreshNow() {
+        boolean answered = false;
         try {
             byte[] bytes = get(indexUrl(), -1, null);
             if (bytes == null) {
@@ -192,6 +209,7 @@ public final class JelloData {
                 LOGGER.warn("Jello data: the index isn't a {} file; keeping the last good one", SCHEMA);
                 return;
             }
+            answered = true;
             Index old = index;
             if (old != null && old.revision() > fresh.revision()) {
                 return;
@@ -203,17 +221,19 @@ public final class JelloData {
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.info("Jello data: couldn't check for new data ({}); using the last good copy", e.toString());
+        } finally {
+            offline = !answered;
         }
     }
 
-    /** The parts the client needs without being asked: the server rules and this Minecraft version's add-on list. */
+    /** The parts the client needs without being asked: the server rules, this Minecraft version's add-on list and the plugin store's list. */
     private static void fetchWanted() {
         Index current = index;
         if (current == null) {
             return;
         }
         for (Part part : current.parts()) {
-            if (part.kind().equals("server_rules") || part.kind().equals("addons") && part.str("minecraft").equals(minecraft)) {
+            if (part.kind().equals("server_rules") || part.kind().equals(PLUGINS) || part.kind().equals("addons") && part.str("minecraft").equals(minecraft)) {
                 if (!present(part)) {
                     fetchNow(part);
                 }

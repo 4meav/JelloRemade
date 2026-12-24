@@ -3,8 +3,9 @@
 //! One GitHub release with the fixed tag `data` holds an index, `jello-data.json` (schema `jello-data/1`), and the
 //! part files it names, each with its SHA-256 and size: the add-on list per Minecraft version (`addons`), the Home
 //! "What's new" card (`news`), short notices and pulled versions (`notices`), the client's server rules
-//! (`server_rules`, read by the client) and the language packs (`lang`, for the launcher and the client). Only text and
-//! lists come this way, never code, and every file is checked against the index before it is used.
+//! (`server_rules`) and its plugin store (`plugins`), both read by the client, and the language packs (`lang`, for the
+//! launcher and the client). Only text and lists come this way, never code, and every file is checked against the index
+//! before it is used.
 //!
 //! The launcher reads the index when it starts (in the background), on Check now and on Mods Refresh. Files go to a
 //! cache shared with the client (`JELLO_DATA_CACHE`, else the system's cache folder + `Jello/data`), written to a

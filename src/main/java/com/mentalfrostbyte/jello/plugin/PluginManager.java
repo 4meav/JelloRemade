@@ -22,6 +22,7 @@ import com.mentalfrostbyte.jello.plugin.api.JelloPluginApi;
 import com.mentalfrostbyte.jello.plugin.api.PluginInfo;
 import com.mentalfrostbyte.jello.plugin.api.PluginModule;
 import com.mentalfrostbyte.jello.plugin.api.PluginScreen;
+import com.mentalfrostbyte.jello.plugin.store.PluginStore;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -212,7 +213,7 @@ public final class PluginManager {
     }
 
     /** Why the plugin cannot run on this Jello, or null when it can. */
-    static String checkCompatible(PluginInfo info) {
+    public static String checkCompatible(PluginInfo info) {
         int api = info.apiVersion();
         if (api <= 0) {
             return JelloText.t("plugin.incompatible.noApi", "Its fabric.mod.json does not say which plugin API it was built for (\"{0}\": {\"api\": {1}}).",
@@ -283,6 +284,8 @@ public final class PluginManager {
             }
         }
         writeState();
+        // What the store offers depends on the mode (Jello Legit).
+        PluginStore.get().reload();
     }
 
     /**
@@ -915,9 +918,13 @@ public final class PluginManager {
         return true;
     }
 
-    /** Where plugins are installed: the game's {@code mods} folder (plugins are Fabric mods). */
+    /**
+     * Where plugins are installed: the folder Fabric loads mods from (plugins are Fabric mods). The launcher names it with
+     * {@code -Dfabric.modsFolder}, since profiles can share one; else it is the game folder's {@code mods}.
+     */
     public static Path pluginsFolder() {
-        return FabricLoader.getInstance().getGameDir().resolve("mods");
+        String named = System.getProperty("fabric.modsFolder");
+        return named != null && !named.isBlank() ? Path.of(named) : FabricLoader.getInstance().getGameDir().resolve("mods");
     }
 
     /** The game's current log, where plugin errors are written in full. */
