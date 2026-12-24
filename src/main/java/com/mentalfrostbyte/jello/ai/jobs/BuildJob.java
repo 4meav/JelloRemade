@@ -44,6 +44,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -100,6 +101,8 @@ final class BuildJob extends Job {
     private Phase phase = Phase.CLEAR;
     private @Nullable Trip trip;
     private int layer;
+    /** Which of {@link BuildPlan#parts()} it is at. */
+    private int part;
     private int round = 1;
     private int changedThisRound;
     private boolean anyUnsupported;
@@ -218,24 +221,32 @@ final class BuildJob extends Job {
                 return this.roundOver(level, view);
             }
             this.phase = Phase.PLACE;
-            this.layer = view.min().getY();
-            this.anyUnsupported = false;
+            this.toPart(view, 0);
         }
-        for (; this.layer <= view.max().getY(); this.layer++) {
-            Tick did = this.workOnLayer(player, level, view);
-            if (did != null) {
-                return did;
+        List<BoundingBox> parts = view.parts();
+        while (this.part < parts.size()) {
+            for (; this.layer <= parts.get(this.part).maxY(); this.layer++) {
+                Tick did = this.workOnLayer(player, level, view, parts.get(this.part));
+                if (did != null) {
+                    return did;
+                }
             }
-        }
-        if (this.anyUnsupported && this.changedThisRound > 0) {
-            // What had nothing to hold on to may have now.
-            this.anyUnsupported = false;
-            this.changedThisRound = 0;
-            this.layer = view.min().getY();
-            return Tick.RUNNING;
+            if (this.anyUnsupported && this.changedThisRound > 0) {
+                // What had nothing to hold on to may have now.
+                this.changedThisRound = 0;
+                this.toPart(view, this.part);
+                return Tick.RUNNING;
+            }
+            this.toPart(view, this.part + 1);
         }
         this.phase = Phase.TIDY;
         return Tick.RUNNING;
+    }
+
+    private void toPart(BuildPlan view, int part) {
+        this.part = part;
+        this.layer = part < view.parts().size() ? view.parts().get(part).minY() : view.max().getY() + 1;
+        this.anyUnsupported = false;
     }
 
     /** Everything was gone over once: again while there is something to put right, else done. */
@@ -277,11 +288,11 @@ final class BuildJob extends Job {
     }
 
     /** Places the next block of this layer or goes to where it can; null when the layer has nothing (more) to do now. */
-    private @Nullable Tick workOnLayer(LocalPlayer player, ClientLevel level, BuildPlan view) {
+    private @Nullable Tick workOnLayer(LocalPlayer player, ClientLevel level, BuildPlan view, BoundingBox part) {
         List<BlockPos> ready = new ArrayList<>();
         this.missing.clear();
         Map<Item, Integer> bag = new HashMap<>();
-        for (BlockPos p : BlockPos.betweenClosed(view.min().getX(), this.layer, view.min().getZ(), view.max().getX(), this.layer, view.max().getZ())) {
+        for (BlockPos p : BlockPos.betweenClosed(part.minX(), this.layer, part.minZ(), part.maxX(), this.layer, part.maxZ())) {
             BlockState want = view.desiredAt(p);
             if (want == null || want.isAir() || Materials.itemCount(want) == 0 || this.left.contains(pack(p))) {
                 continue;
@@ -901,11 +912,12 @@ final class BuildJob extends Job {
         return still && has.entrySet().stream().anyMatch(e -> e.getValue() > this.askedWith.getOrDefault(e.getKey(), 0));
     }
 
-    /** All the building still takes past what the bag holds, most wanted by the lowest layers first. */
+    /** All the building still takes past what the bag holds, what goes in next first. */
     private Map<Item, Integer> stillNeeded(LocalPlayer player, ClientLevel level, BuildPlan view) {
         Map<Item, Integer> need = new LinkedHashMap<>();
-        for (int y = this.layer; y <= view.max().getY(); y++) {
-            for (BlockPos p : BlockPos.betweenClosed(view.min().getX(), y, view.min().getZ(), view.max().getX(), y, view.max().getZ())) {
+        for (int i = this.part; i < view.parts().size(); i++) {
+            BoundingBox box = view.parts().get(i);
+            for (BlockPos p : BlockPos.betweenClosed(box.minX(), i == this.part ? this.layer : box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
                 BlockState want = view.desiredAt(p);
                 Item item = want == null || want.isAir() ? null : Materials.itemFor(want);
                 if (item instanceof BlockItem && !this.without.contains(item) && Materials.itemCount(want) > 0

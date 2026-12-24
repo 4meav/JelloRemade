@@ -2,7 +2,7 @@ package com.mentalfrostbyte.jello.schematic.dev;
 
 import com.mentalfrostbyte.jello.util.JelloFolder;
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.world.Printer;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -331,7 +331,7 @@ public final class SchemDevHarness {
             cmd(String.format("tp @s %.1f %d %.1f -45 30", min.getX() - 3.5, spawn.getY() + 1, min.getZ() - 2.5));
         }, null, 30, false);
         add("print done shot", () -> shot(mc, "print-done"), null, 10, false);
-        add("schematics screen", () -> Client.getInstance().guiManager.handleScreen(new SchematicsScreen()), null, 40, false);
+        add("schematics screen", () -> AiScreens.schematics(null), null, 40, false);
         add("schematics screen screenshot", () -> shot(mc, "screen"), null, 10, false);
         add("close screen", () -> mc.gui.setScreen(null), null, 20, false);
 

@@ -4,10 +4,13 @@ import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -23,6 +26,7 @@ public final class PlacementView implements BuildSpec {
     private final Placement placement;
     private final int revision;
     private final PlacementTransform transform;
+    /** The file's palette as it stands here; with mirrored copies the same again as they have it. */
     private final BlockState[] palette;
     private final int layerMin;
     private final int layerMax;
@@ -33,18 +37,17 @@ public final class PlacementView implements BuildSpec {
     private final BlockPos firstMin;
     private final BlockPos firstMax;
     private final Vec3i step;
+    /** What a mirrored copy is flipped along, or null without any. */
+    private final Direction.@Nullable Axis mirror;
     private long visibleBlocks = -1L;
     private long @Nullable [] counts;
+    private @Nullable List<BoundingBox> boxes;
 
     public PlacementView(Schematic schematic, Placement placement) {
         this.schematic = schematic;
         this.placement = placement;
         this.revision = placement.revision();
         this.transform = placement.transform();
-        this.palette = new BlockState[schematic.palette().size()];
-        for (int i = 0; i < this.palette.length; i++) {
-            this.palette[i] = this.transform.apply(placement.swaps().apply(schematic.palette().get(i)));
-        }
         int top = schematic.sizeY() - 1;
         this.layerMin = Math.min(placement.layerMin(), top);
         this.layerMax = Math.max(this.layerMin, Math.min(placement.layerMax(), top));
@@ -57,6 +60,15 @@ public final class PlacementView implements BuildSpec {
         // The file may have grown since the row was made: one copy then, rather than a box no scan gets through.
         Repeat wanted = placement.repeat();
         this.repeat = wanted.refusal(sizeX, schematic.sizeY(), sizeZ) == null ? wanted : Repeat.NONE;
+        this.mirror = this.repeat.mirrorAxis();
+        int entries = schematic.palette().size();
+        this.palette = new BlockState[this.mirror == null ? entries : entries * 2];
+        for (int i = 0; i < entries; i++) {
+            this.palette[i] = this.transform.apply(placement.swaps().apply(schematic.palette().get(i)));
+            if (this.mirror != null) {
+                this.palette[entries + i] = PlacementTransform.mirror(this.palette[i], this.mirror == Direction.Axis.X ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT);
+            }
+        }
         // Whole copies stand on each other, whatever layers show.
         this.step = new Vec3i(this.repeat.step(Direction.Axis.X, sizeX), this.repeat.step(Direction.Axis.Y, schematic.sizeY()),
                 this.repeat.step(Direction.Axis.Z, sizeZ));
@@ -114,6 +126,29 @@ public final class PlacementView implements BuildSpec {
         return out;
     }
 
+    /** The visible box of each copy in the order they are built, one after the other: the lowest first. Do not modify. */
+    public List<BoundingBox> boxes() {
+        if (this.boxes == null) {
+            this.boxes = this.copies().stream().sorted(Comparator.comparingInt(Vec3i::getY))
+                    .map(at -> BoundingBox.fromCorners(this.firstMin.offset(at), this.firstMax.offset(at))).toList();
+        }
+        return this.boxes;
+    }
+
+    /** Whether the copy {@code offset} away from the first one ({@link #copies()}) is its mirror image. */
+    public boolean mirrored(Vec3i offset) {
+        return this.mirror != null && odd(times(offset.getX(), this.step.getX()) + times(offset.getY(), this.step.getY())
+                + times(offset.getZ(), this.step.getZ()));
+    }
+
+    private static int times(int offset, int step) {
+        return step == 0 ? 0 : offset / step;
+    }
+
+    private static boolean odd(int copies) {
+        return (copies & 1) != 0;
+    }
+
     /** Minimum world corner of the first copy's visible layers. */
     public BlockPos firstMin() {
         return this.firstMin;
@@ -151,13 +186,22 @@ public final class PlacementView implements BuildSpec {
         if (!this.inBox(x, y, z)) {
             return -1;
         }
+        boolean flipped = false;
         if (this.repeat != Repeat.NONE) {
+            flipped = this.mirror != null && odd(copy(x, this.firstMin.getX(), this.firstMax.getX(), this.step.getX())
+                    + copy(y, this.firstMin.getY(), this.firstMax.getY(), this.step.getY())
+                    + copy(z, this.firstMin.getZ(), this.firstMax.getZ(), this.step.getZ()));
             x = fold(x, this.firstMin.getX(), this.firstMax.getX(), this.step.getX());
             y = fold(y, this.firstMin.getY(), this.firstMax.getY(), this.step.getY());
             z = fold(z, this.firstMin.getZ(), this.firstMax.getZ(), this.step.getZ());
             if (x > this.firstMax.getX() || y > this.firstMax.getY() || z > this.firstMax.getZ()
                     || x < this.firstMin.getX() || y < this.firstMin.getY() || z < this.firstMin.getZ()) {
                 return -1; // between two copies
+            }
+            if (flipped && this.mirror == Direction.Axis.X) {
+                x = this.firstMin.getX() + this.firstMax.getX() - x;
+            } else if (flipped) {
+                z = this.firstMin.getZ() + this.firstMax.getZ() - z;
             }
         }
         int lx = this.transform.localX(x, z);
@@ -166,13 +210,18 @@ public final class PlacementView implements BuildSpec {
         if (!this.schematic.contains(lx, ly, lz)) {
             return -1;
         }
-        int index = this.schematic.paletteIndex(lx, ly, lz);
+        int index = this.schematic.paletteIndex(lx, ly, lz) + (flipped ? this.palette.length / 2 : 0);
         return Schematic.isIgnored(this.palette[index]) ? -1 : index;
     }
 
     /** A coordinate inside the row moved back by whole copies: into the first one, or into the gap after it. */
     private static int fold(int at, int min, int max, int step) {
         return step > 0 ? min + (at - min) % step : step < 0 ? max - (max - at) % -step : at;
+    }
+
+    /** Which copy along one axis {@link #fold} moves {@code at} back from. */
+    private static int copy(int at, int min, int max, int step) {
+        return step > 0 ? (at - min) / step : step < 0 ? (max - at) / -step : 0;
     }
 
     /** The wanted state at a world position (transformed), or null for "not part of the schematic". */
@@ -186,7 +235,7 @@ public final class PlacementView implements BuildSpec {
         return this.desiredAt(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    /** A palette entry, mirrored and rotated. */
+    /** What {@link #paletteIndexAt} points at, mirrored and rotated; not the file's own palette when copies are mirrored. */
     public BlockState state(int paletteIndex) {
         return this.palette[paletteIndex];
     }
@@ -217,16 +266,21 @@ public final class PlacementView implements BuildSpec {
     /** How many cells of each palette entry the visible layers of every copy hold (counted once; do not modify). */
     public long[] paletteCounts() {
         if (this.counts == null) {
-            this.counts = this.countPalette();
-            for (int i = 0; i < this.counts.length; i++) {
-                this.counts[i] *= this.repeat.copies();
+            long[] one = this.countPalette();
+            int flipped = this.repeat.mirroredCopies();
+            this.counts = new long[this.palette.length];
+            for (int i = 0; i < one.length; i++) {
+                this.counts[i] = one[i] * (this.repeat.copies() - flipped);
+                if (flipped > 0) {
+                    this.counts[one.length + i] = one[i] * flipped;
+                }
             }
         }
         return this.counts;
     }
 
     private long[] countPalette() {
-        long[] counts = new long[this.palette.length];
+        long[] counts = new long[this.schematic.palette().size()];
         if (this.layerMin == 0 && this.layerMax == this.schematic.sizeY() - 1) {
             for (int i = 0; i < counts.length; i++) {
                 counts[i] = this.schematic.paletteCount(i);

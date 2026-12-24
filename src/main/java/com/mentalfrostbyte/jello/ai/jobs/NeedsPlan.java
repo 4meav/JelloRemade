@@ -66,8 +66,24 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
         }
     }
 
-    /** One thing to do: take, mine, smelt or craft {@code count} of {@code item}. */
-    public record Step(How how, String item, int count, @Nullable String where) {
+    /** So many of an item. */
+    public record Stack(String item, int count) {
+    }
+
+    /**
+     * One thing to do: take, mine, smelt or craft {@code count} of {@code item}.
+     *
+     * @param from what a craft or smelt uses up, the fuel last; empty for the others
+     */
+    public record Step(How how, String item, int count, @Nullable String where, List<Stack> from) {
+        public Step {
+            from = List.copyOf(from);
+        }
+
+        public Step(How how, String item, int count, @Nullable String where) {
+            this(how, item, count, where, List.of());
+        }
+
         /** "Take 30 Oak Planks from “Storage”", "Craft 22 Oak Stairs". */
         public String text() {
             String name = name(this.item);
@@ -113,11 +129,24 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
 
     /**
      * One recipe to run {@code times} times: a craft with one item picked for each cell, or {@code times} of
-     * {@code input} through the furnace.
+     * {@code input} through the furnace, on {@code fuel}.
      */
-    record Make(Workbench.@Nullable Recipe recipe, @Nullable String input, String output, int times, int count) {
+    record Make(Workbench.@Nullable Recipe recipe, @Nullable String input, String output, int times, int count, @Nullable Stack fuel) {
         boolean smelted() {
             return this.input != null;
+        }
+
+        List<Stack> uses() {
+            List<Stack> out = new ArrayList<>();
+            if (this.recipe != null) {
+                this.recipe.uses().forEach((ing, n) -> out.add(new Stack(ing.key(), n * this.times)));
+            } else {
+                out.add(new Stack(java.util.Objects.requireNonNull(this.input), this.times));
+            }
+            if (this.fuel != null) {
+                out.add(this.fuel);
+            }
+            return out;
         }
     }
 
@@ -199,7 +228,7 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
             List<Step> steps = new ArrayList<>();
             this.now.take().forEach((item, n) -> steps.add(new Step(How.CHEST, item, n, this.known.chestNames().get(item))));
             this.now.mine().forEach((item, n) -> steps.add(new Step(How.MINE, item, n, null)));
-            make.forEach(m -> steps.add(new Step(m.smelted() ? How.SMELT : How.CRAFT, m.output(), m.count(), null)));
+            make.forEach(m -> steps.add(new Step(m.smelted() ? How.SMELT : How.CRAFT, m.output(), m.count(), null, m.uses())));
             return new Work(new NeedsPlan(rows, steps, looking), Collections.unmodifiableMap(this.now.take()),
                     Collections.unmodifiableMap(this.now.mine()), make);
         }
@@ -283,8 +312,9 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
                 int raw = source.smelted() ? Math.min(n, this.atHand(source.mined())) : 0;
                 if (raw > 0) {
                     State before = this.now.copy();
-                    if (this.get(source.mined(), raw) && this.furnace(raw)) {
-                        this.now.make().add(new Make(null, source.mined(), item, raw, raw));
+                    Stack fuel = this.get(source.mined(), raw) ? this.furnace(raw) : null;
+                    if (fuel != null) {
+                        this.now.make().add(new Make(null, source.mined(), item, raw, raw, fuel));
                     } else {
                         this.now = before;
                         raw = 0;
@@ -325,18 +355,19 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
                 picked.put(use.getKey(), item);
             }
             boolean big = entry.width() > 2 || entry.height() > 2;
-            if (entry.smelted() ? !this.furnace(times) : big && !this.station(TABLE)) {
+            Stack fuel = entry.smelted() ? this.furnace(times) : null;
+            if (entry.smelted() ? fuel == null : big && !this.station(TABLE)) {
                 this.now = before;
                 return null;
             }
             int count = times * entry.makes();
             if (entry.smelted()) {
-                this.now.make().add(new Make(null, picked.values().iterator().next(), entry.output(), times, count));
+                this.now.make().add(new Make(null, picked.values().iterator().next(), entry.output(), times, count, fuel));
             } else {
                 List<@Nullable String> cells = new ArrayList<>();
                 entry.cells().forEach(c -> cells.add(c.isEmpty() ? null : picked.get(c)));
                 this.now.make().add(new Make(Workbench.recipe(entry.output(), entry.makes(), entry.width(), entry.height(), cells), null,
-                        entry.output(), times, count));
+                        entry.output(), times, count, null));
             }
             this.now.bag().merge(entry.output(), count - n, Integer::sum);
             return entry.smelted() ? How.SMELT : How.CRAFT;
@@ -354,22 +385,24 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
             return true;
         }
 
-        /** A furnace and what burns for {@code n} items: coal at hand, planks for a few, else coal to mine. */
-        private boolean furnace(int n) {
+        /** A furnace and what burns for {@code n} items: coal at hand, planks for a few, else coal to mine; null without. */
+        private @Nullable Stack furnace(int n) {
             if (!this.station(FURNACE)) {
-                return false;
+                return null;
             }
             int coal = GoalPlan.ceilDiv(n, 8);
             for (String item : COALS) {
                 if (this.atHand(item) >= coal) {
-                    return this.get(item, coal);
+                    return this.get(item, coal) ? new Stack(item, coal) : null;
                 }
             }
             RecipeBook.Entry table = n <= PLANK_FUEL ? this.known.recipes().apply(TABLE) : null;
-            if (table != null && this.getOne(table.cells().getFirst(), GoalPlan.ceilDiv(coal * 8 * 2, 3)) != null) {
-                return true;
+            int planks = GoalPlan.ceilDiv(coal * 8 * 2, 3);
+            String plank = table == null ? null : this.getOne(table.cells().getFirst(), planks);
+            if (plank != null) {
+                return new Stack(plank, planks);
             }
-            return this.get(COALS.getFirst(), coal);
+            return this.get(COALS.getFirst(), coal) ? new Stack(COALS.getFirst(), coal) : null;
         }
 
         /** The same recipe twice becomes one, unless its ingredients are made in between. */
@@ -388,10 +421,15 @@ public record NeedsPlan(List<Row> rows, List<Step> steps, boolean looking, List<
                     out.add(m);
                 } else {
                     Make a = out.get(same);
-                    out.set(same, new Make(a.recipe(), a.input(), a.output(), a.times() + m.times(), a.count() + m.count()));
+                    out.set(same, new Make(a.recipe(), a.input(), a.output(), a.times() + m.times(), a.count() + m.count(), sum(a.fuel(), m.fuel())));
                 }
             }
             return List.copyOf(out);
+        }
+
+        /** Null where it burns two things: nobody asks for both. */
+        private static @Nullable Stack sum(@Nullable Stack a, @Nullable Stack b) {
+            return a == null || b == null || !a.item().equals(b.item()) ? null : new Stack(a.item(), a.count() + b.count());
         }
 
         private static boolean sameRecipe(Make a, Make b) {

@@ -200,6 +200,7 @@ final class AiChat {
             case JobSpec.Goal g -> g.label();
             case JobSpec.Fill f -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(f);
             case JobSpec.Build b when b.change() != null -> b.label();
+            case JobSpec.Build b when b.only() -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(b);
             case JobSpec.Build b -> JelloText.t("ai.cmd.what.build", "Build {0}", b.label());
             case JobSpec.Trade t -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(t);
             case JobSpec.Design d -> AiWords.jobName(d);

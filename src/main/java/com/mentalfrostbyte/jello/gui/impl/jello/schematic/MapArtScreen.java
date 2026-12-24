@@ -4,6 +4,9 @@ import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.FileDrop;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.ActionButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.FilterChips;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloCardScreen;
@@ -33,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Map art from a picture: choose or drop one, pick the blocks, and get a flat schematic that paints it on a map. The
@@ -57,6 +61,7 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
     private static boolean dither = true;
 
     private final int previewX = LEFT + LEFT_W + 30;
+    private net.minecraft.client.gui.screens.@Nullable Screen back;
     private final int previewSize;
     private final int placeX;
     private final int placeW;
@@ -78,6 +83,24 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
     private boolean failed;
     private int mouseX;
     private int mouseY;
+
+    /** Opens it over {@code back}, which is there again when it closes. */
+    public static void open(net.minecraft.client.gui.screens.Screen back) {
+        Supplier<MapArtScreen> screen = () -> {
+            MapArtScreen made = new MapArtScreen();
+            made.back = back;
+            return made;
+        };
+        mc.gui.setScreen(new SigmaScreenHost(screen.get(), screen, null));
+    }
+
+    @Override
+    public void close() {
+        super.close();
+        if (this.back != null) {
+            mc.gui.setScreen(this.back);
+        }
+    }
 
     public MapArtScreen() {
         super("Map art", JelloText.t("screens.mapart.title", "Map art"), 1320, 800, 0);
@@ -283,7 +306,12 @@ public class MapArtScreen extends JelloCardScreen implements FileDrop {
         int x = Math.floorDiv(mc.player.getBlockX() + 64, 128) * 128 - 64;
         int z = Math.floorDiv(mc.player.getBlockZ() + 64, 128) * 128 - 64;
         manager.select(relative, new BlockPos(x, mc.player.getBlockY(), z));
-        this.navigate(new SchematicsScreen());
+        this.onClose();
+        if (this.back instanceof AiSchematicsScreen) {
+            mc.gui.setScreen(this.back);
+        } else {
+            AiScreens.schematics(null);
+        }
     }
 
     @Override

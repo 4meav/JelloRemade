@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.settings.AiSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiQueueScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiSchematicsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import net.minecraft.client.Minecraft;
@@ -26,10 +27,11 @@ public final class AiScreens {
 
     /**
      * GuiManager's swap for screens vanilla is about to show: the Baritone Hub holder (its key, Spotlight) becomes the
-     * Jello AI Hub. Anything else comes back as it is.
+     * Jello AI Hub, the Schematics holder (its key, chat) the Schematics screen. Anything else comes back as it is.
      */
     public static net.minecraft.client.gui.screens.@Nullable Screen swap(net.minecraft.client.gui.screens.@Nullable Screen screen) {
-        return screen instanceof com.mentalfrostbyte.jello.gui.impl.jello.baritone.BaritoneHubHolder ? hub(null) : screen;
+        return screen instanceof com.mentalfrostbyte.jello.gui.impl.jello.baritone.BaritoneHubHolder ? hub(null)
+                : screen instanceof SchematicsHolder ? new AiSchematicsScreen(null) : screen;
     }
 
     public static void openHub() {
@@ -115,7 +117,17 @@ public final class AiScreens {
         ChainScreen.open(true);
     }
 
+    /** Schematics, over the screen that is open. */
     public static void build() {
-        Minecraft.getInstance().gui.setScreen(new SchematicsHolder(net.minecraft.network.chat.Component.literal("Schematics")));
+        schematics(Minecraft.getInstance().gui.screen());
+    }
+
+    /** Schematics (boards R4 to R6). */
+    public static void schematics(@Nullable Screen parent) {
+        Minecraft.getInstance().gui.setScreen(new AiSchematicsScreen(parent));
+    }
+
+    /** "Design a new one". Its screen isn't here yet: this opens nothing until it is. */
+    public static void design(@Nullable Screen parent) {
     }
 }

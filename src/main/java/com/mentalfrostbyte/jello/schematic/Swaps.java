@@ -49,6 +49,14 @@ public final class Swaps {
         return out.isEmpty() ? NONE : new Swaps(out);
     }
 
+    /** These with the file's own blocks {@code own} as they are to be now, whatever they were: a block to itself is no swap. */
+    Swaps set(Map<Block, Block> own) {
+        Map<Block, Block> out = new LinkedHashMap<>(this.blocks);
+        out.putAll(own);
+        out.entrySet().removeIf(e -> e.getKey() == e.getValue());
+        return out.isEmpty() ? NONE : new Swaps(out);
+    }
+
     /** Without the swap of the file's block {@code from}. */
     public Swaps without(Block from) {
         if (!this.blocks.containsKey(from)) {

@@ -49,7 +49,10 @@ class SchematicsTest {
 		assertEquals(SchematicChange.repeat(Repeat.row(Direction.EAST, 5, 2)), Schematics.repeat("5 east 2"));
 		assertEquals(SchematicChange.repeat(new Repeat(Direction.EAST, 3, 1, Direction.SOUTH, 2, 0)), Schematics.repeat("3 east 1 2 south"));
 		assertEquals(SchematicChange.of(SchematicChange.Kind.REPEAT_OFF), Schematics.repeat("off"));
-		for (String wrong : List.of("", "5", "5 left", "500 east", "0 east", "50 east 3 south", "2 east 999", "2 east 2 west")) {
+		assertEquals(SchematicChange.repeat(Repeat.row(Direction.EAST, 5, 2).mirrored(true)), Schematics.repeat("5 east 2 mirror"));
+		assertEquals(SchematicChange.repeat(Repeat.row(Direction.NORTH, 5, 0).mirrored(true)), Schematics.repeat("5 north MIRROR"));
+		assertEquals(SchematicChange.repeat(new Repeat(Direction.UP, 3, 1, Direction.SOUTH, 2, 0, true)), Schematics.repeat("3 up 1 2 south mirror"));
+		for (String wrong : List.of("", "5", "5 left", "500 east", "0 east", "50 east 3 south", "2 east 999", "2 east 2 west", "3 up mirror", "mirror", "3 mirror east")) {
 			assertThrows(CommandException.class, () -> Schematics.repeat(wrong), wrong);
 		}
 	}

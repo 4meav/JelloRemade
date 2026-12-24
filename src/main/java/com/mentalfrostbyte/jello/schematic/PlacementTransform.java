@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
@@ -79,7 +81,26 @@ public record PlacementTransform(BlockPos origin, Rotation rotation, Mirror mirr
     }
 
     public BlockState apply(BlockState state) {
-        return state.mirror(this.mirror).rotate(this.rotation);
+        return mirror(state, this.mirror).rotate(this.rotation);
+    }
+
+    /** The game's own mirroring, with the corners of stairs and the halves of a double chest on the right side too. */
+    static BlockState mirror(BlockState state, Mirror mirror) {
+        BlockState out = state.mirror(mirror);
+        if (mirror == Mirror.NONE) {
+            return out;
+        }
+        if (state.hasProperty(BlockStateProperties.STAIRS_SHAPE)) {
+            out = out.setValue(BlockStateProperties.STAIRS_SHAPE, switch (state.getValue(BlockStateProperties.STAIRS_SHAPE)) {
+                case STRAIGHT -> StairsShape.STRAIGHT;
+                case INNER_LEFT -> StairsShape.INNER_RIGHT;
+                case INNER_RIGHT -> StairsShape.INNER_LEFT;
+                case OUTER_LEFT -> StairsShape.OUTER_RIGHT;
+                case OUTER_RIGHT -> StairsShape.OUTER_LEFT;
+            });
+        }
+        return !state.hasProperty(BlockStateProperties.CHEST_TYPE) ? out
+                : out.setValue(BlockStateProperties.CHEST_TYPE, state.getValue(BlockStateProperties.CHEST_TYPE).getOpposite());
     }
 
     public static Rotation inverse(Rotation rotation) {

@@ -35,6 +35,11 @@ public record SchematicChange(Kind kind, String from, String to, boolean all, @N
      * @throws IllegalArgumentException with what is wrong with them, for the player
      */
     public static SchematicChange repeat(long times, Direction way, long gap, long times2, @Nullable Direction way2, long gap2) {
+        return repeat(times, way, gap, times2, way2, gap2, false);
+    }
+
+    /** The same with every other copy mirrored. */
+    public static SchematicChange repeat(long times, Direction way, long gap, long times2, @Nullable Direction way2, long gap2, boolean mirrored) {
         if (times < 1 || times2 < 1 || times * times2 > Repeat.MAX_COPIES || times > Repeat.MAX_COPIES || times2 > Repeat.MAX_COPIES) {
             throw new IllegalArgumentException(JelloText.t("schematic.repeat.times", "Build it 1 to {0} times", Repeat.MAX_COPIES));
         }
@@ -44,7 +49,10 @@ public record SchematicChange(Kind kind, String from, String to, boolean all, @N
         if (way2 != null && way2.getAxis() == way.getAxis()) {
             throw new IllegalArgumentException(JelloText.t("schematic.repeat.cross", "A grid goes two ways that cross, like east and south"));
         }
-        return repeat(new Repeat(way, (int) times, (int) gap, way2, (int) times2, (int) gap2));
+        if (mirrored && Repeat.sideways(way, way2) == null) {
+            throw new IllegalArgumentException(JelloText.t("schematic.repeat.mirrorUp", "Only a row that goes sideways can be mirrored"));
+        }
+        return repeat(new Repeat(way, (int) times, (int) gap, way2, (int) times2, (int) gap2, mirrored));
     }
 
     /** "Use spruce instead of oak", for a card or a list. */
