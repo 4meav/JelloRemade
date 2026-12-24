@@ -1,0 +1,76 @@
+# Jello AI keeps going by itself: a floor that gives way, a drop taken with NoFall, low health, and ore placed after the last look.
+# Read "jello:" (phase, safety) and "jello last:" after each step. No step may end in SAFETY_STOP.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-keeps-going.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261224 creative
+cmd /difficulty easy
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 165 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]
+cmd /item replace entity @s hotbar.1 with bread 32
+cmd /item replace entity @s hotbar.2 with cobblestone 32
+log step 1 the floor gives way under it, five blocks
+cmd /fill 2 156 10 38 156 14 glass
+cmd /setblock 36 157 12 iron_ore
+cmd /tp @s 4 157 12 -90 20
+sleep-real 1500
+ai engine exec mine iron_ore 1 nearest
+sleep-real 2500
+cmd /execute at @s run fill ~-1 156 10 ~6 156 14 air
+sleep-real 1200
+ai engine status
+sleep-job 30000
+ai engine status
+capture going_01_fall
+ai engine exec stop
+log step 2 low health and hungry before it starts
+cmd /fill 0 150 0 40 165 40 air
+cmd /setblock 20 150 20 iron_ore
+cmd /tp @s 6 150 20 -90 20
+cmd /effect give @s hunger 6 120
+sleep-real 6500
+cmd /damage @s 11 generic
+sleep-real 1500
+ai engine exec mine iron_ore 1 nearest
+sleep-real 1500
+ai engine status
+capture going_02_health
+# A safety stop ends sleep-job, so give it time to eat and heal first.
+sleep-real 32000
+ai engine status
+sleep-job 20000
+ai engine status
+ai engine exec stop
+log step 3 ore that came after its last look
+cmd /effect give @s instant_health 1 5
+cmd /tp @s 6 150 30 -90 20
+sleep-real 800
+ai engine exec mine emerald_block 1 nearest
+sleep-job 15000
+ai engine status
+cmd /kill @e[type=item]
+cmd /setblock 12 150 30 emerald_block
+cmd /setblock 16 150 34 emerald_block
+cmd /setblock 20 150 30 emerald_block
+cmd /setblock 24 150 34 emerald_block
+cmd /setblock 28 150 30 emerald_block
+sleep-real 500
+ai engine exec mine emerald_block 5 nearest
+sleep-job 25000
+cmd /execute as @e[type=item,distance=..60] run say left behind
+sleep-real 300
+ai engine status
+log step end
+quit

@@ -297,6 +297,8 @@ public final class JelloAiEngine implements JelloAi {
         Job running = this.job;
         if (this.ticks < this.knownUntil || running != null && running.usesKnown()) {
             this.known.tick(level, player.blockPosition());
+        } else {
+            this.known.rest();
         }
         this.tickPreview();
         if (this.executor.falling()) {
@@ -313,6 +315,7 @@ public final class JelloAiEngine implements JelloAi {
                 case STUCK -> this.autoAnswer();
                 case SAFETY_STOP -> {
                     this.keepAway(player);
+                    this.heal(player);
                     this.autoSafety(player);
                     if (this.phase == AiStatus.Phase.SAFETY_STOP && this.safetyStop != null && this.ticks % 10 == 0
                             && this.safetyStop.reason() == AiStatus.SafetyStop.Reason.NO_MATERIALS && this.job != null
@@ -413,12 +416,18 @@ public final class JelloAiEngine implements JelloAi {
 
     /** Pauses what runs: the job, or the errand it waits for. */
     private void hold(Job job) {
+        this.landing = false;
         if (this.errand != null) {
             this.errand.pause();
         } else {
             job.pause();
         }
     }
+
+    /** Falling, and not by plan: the job waits for the ground and goes on from there. */
+    private boolean landing;
+    private long landUntil;
+    static final int LAND_TICKS = 200;
 
     /** Goes on with it. */
     private void carryOn(Job job) {
@@ -514,7 +523,7 @@ public final class JelloAiEngine implements JelloAi {
         if (stop == null || !(this.job instanceof GoalJob goal) || this.ticks < this.autoSafetyAt) {
             return;
         }
-        if (stop.reason() == AiStatus.SafetyStop.Reason.LOW_HEALTH && player.getHealth() < player.getMaxHealth() * 0.7f
+        if (stop.reason() == AiStatus.SafetyStop.Reason.LOW_HEALTH && player.getHealth() < healedAt(player.getMaxHealth(), this.settings.lowHealthHearts())
                 && this.ticks - this.autoSafetyAt < HEAL_TICKS) {
             return;
         }
@@ -605,6 +614,13 @@ public final class JelloAiEngine implements JelloAi {
             this.stopAfter &= this.flee != null;
             return;
         }
+        if (this.landing) {
+            if (!this.steady() && this.ticks < this.landUntil) {
+                return;
+            }
+            this.landing = false;
+            this.carryOn(job);
+        }
         // In a boat the mobs fall behind by themselves.
         if (!onlyCancel && job.canPause() && !player.isPassenger() && this.tickMobs(player, job)) {
             return;
@@ -694,6 +710,14 @@ public final class JelloAiEngine implements JelloAi {
             }
             case STOP -> {
                 AiStatus.SafetyStop.Reason reason = Objects.requireNonNull(verdict.reason());
+                if (reason == AiStatus.SafetyStop.Reason.FALL) {
+                    // Nothing to stop for in the air. What the landing costs is the low health rule's business.
+                    this.hold(job);
+                    this.landing = true;
+                    this.landUntil = this.ticks + LAND_TICKS;
+                    this.message(JelloText.t("ai.safety.fell", "Fell: going on from where it lands"));
+                    return true;
+                }
                 if (reason == AiStatus.SafetyStop.Reason.LOW_HEALTH && this.leaveFirst(player, job)) {
                     return true;
                 }
@@ -1042,8 +1066,61 @@ public final class JelloAiEngine implements JelloAi {
         }
     }
 
+    /** Food the body needs to heal by itself. */
+    static final int HEALING_FOOD = 18;
+    /** Eating while stopped for low health. */
+    private boolean mending;
+
+    /** Health to go on with after a low-health stop: well over the line, or the next scratch stops it again. */
+    static float healedAt(float max, int lowHearts) {
+        return Math.min(max, Math.max(lowHearts * 2 + 4, max * 0.7f));
+    }
+
+    /**
+     * Stopped for low health: eats while the body is too hungry to heal, and goes on once it has healed. Not once the
+     * player took over ({@link KeepAway}), and not in Jello Legit. A goal goes on by {@link #autoSafety}.
+     */
+    private void heal(LocalPlayer player) {
+        AiStatus.SafetyStop stop = this.safetyStop;
+        if (this.phase != AiStatus.Phase.SAFETY_STOP || stop == null || stop.reason() != AiStatus.SafetyStop.Reason.LOW_HEALTH
+                || this.retreat != null) {
+            this.endMeal();
+            return;
+        }
+        boolean on = this.keepAway.on() && !this.legit();
+        String note = on ? JelloText.t("ai.safety.healing", "Goes on by itself once you have healed") : null;
+        if (!Objects.equals(note, stop.detail())) {
+            this.sayWhyStopped(note);
+        }
+        if (!on) {
+            this.endMeal();
+            return;
+        }
+        if (this.mending) {
+            this.mending = this.eater.tick(player, this.executor.inventory(), this.executor.input());
+            return;
+        }
+        if (player.getHealth() >= healedAt(player.getMaxHealth(), this.settings.lowHealthHearts())) {
+            if (!(this.job instanceof GoalJob)) {
+                this.choose(AiChoice.RESUME);
+            }
+        } else if (this.settings.eat() && player.getFoodData().getFoodLevel() < HEALING_FOOD && !player.isUsingItem()
+                && player.containerMenu == player.inventoryMenu) {
+            this.mending = this.eater.start(player, false, this.executor.inventory(), false);
+        }
+    }
+
+    private void endMeal() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (this.mending && player != null) {
+            this.eater.stop(player, this.executor.input());
+        }
+        this.mending = false;
+    }
+
     /** The player has the controls from here on. */
     private void takeOver() {
+        this.endMeal();
         this.keepAway.end();
         this.endRetreat();
     }

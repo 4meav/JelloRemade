@@ -186,6 +186,32 @@ class RunnerTest {
         assertEquals(1, (int) Math.floor(sim.x));
     }
 
+    /** Stairs taken at a run are one drop; a drop far ahead isn't planned yet, and one just left still counts. */
+    @Test
+    void stairsAreOnePlannedDrop() {
+        List<PathStep> steps = new ArrayList<>();
+        steps.add(step(0, 10, 1, 10, MoveKind.WALK));
+        steps.add(step(1, 10, 2, 9, MoveKind.DESCEND));
+        steps.add(step(2, 9, 3, 8, MoveKind.DESCEND));
+        steps.add(step(3, 8, 4, 5, MoveKind.FALL));
+        steps.add(step(4, 5, 5, 5, MoveKind.WALK));
+        steps.add(step(5, 5, 6, 5, MoveKind.WALK));
+        PathRunner runner = new PathRunner(steps, new MoveSteer(true, Aim.REACH), true);
+        assertEquals(0, runner.plannedDrop());
+        for (int i = 1; i <= 3; i++) {
+            runner.skipTo(i);
+            assertEquals(5, runner.plannedDrop(), "on step " + i);
+        }
+        runner.skipTo(4);
+        assertEquals(5, runner.plannedDrop(), "just past it");
+        runner.skipTo(5);
+        assertEquals(0, runner.plannedDrop());
+    }
+
+    private static PathStep step(int fromX, int fromY, int toX, int toY, MoveKind kind) {
+        return new PathStep(Pos.pack(fromX, fromY, 0), Pos.pack(toX, toY, 0), kind, new long[0], new long[0], 1);
+    }
+
     @Test
     void walksFlat() {
         TestWorld w = new TestWorld().floor(0);

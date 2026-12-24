@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.exec;
 
+import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.world.Nav;
@@ -266,6 +267,36 @@ public final class PathRunner {
             return Nav.passable(e, false) && !Nav.dangerous(e) ? y - y0 : -1;
         }
         return -1;
+    }
+
+    /** Steps before and after the current one that count to one drop: stairs taken at a run aren't touched one by one. */
+    static final int DROP_STEPS = 4;
+
+    /** How far the path goes down here on purpose: the current step's drop, with the drops right before and after it. */
+    int plannedDrop() {
+        PathStep step = this.current();
+        if (step == null || !drops(step)) {
+            // Just past the last drop, and still in the air.
+            return this.index > 0 && this.index <= this.steps.size() && drops(this.steps.get(this.index - 1)) ? this.dropAround(this.index - 1) : 0;
+        }
+        return this.dropAround(this.index);
+    }
+
+    private int dropAround(int at) {
+        int first = at;
+        while (first > 0 && at - first < DROP_STEPS && drops(this.steps.get(first - 1))) {
+            first--;
+        }
+        int last = at;
+        while (last < this.steps.size() - 1 && last - at < DROP_STEPS && drops(this.steps.get(last + 1))) {
+            last++;
+        }
+        return Math.max(0, Pos.y(this.steps.get(first).from()) - Pos.y(this.steps.get(last).to()));
+    }
+
+    private static boolean drops(PathStep step) {
+        MoveKind kind = step.kind();
+        return kind == MoveKind.FALL || kind == MoveKind.BUCKET_FALL || kind == MoveKind.DESCEND || kind == MoveKind.DIG_DOWN;
     }
 
     static boolean standsToAct(PathStep step) {

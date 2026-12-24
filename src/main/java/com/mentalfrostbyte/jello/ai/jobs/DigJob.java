@@ -91,8 +91,10 @@ final class DigJob extends Job {
     private JobSpec.@Nullable Place stashPlace;
     private final Set<BlockPos> noRoom = new HashSet<>();
     private int waited;
-    private int sinceScan = RESCAN_TICKS;
+    private long nextScan;
     private int sinceBagCheck;
+    /** The look around that has to come back empty before "no more known"; 0 while there is something to go for. */
+    private long lastLook;
     /** Known blocks given up on in a row (no way there) since the last block broken. */
     private int unreachable;
     static final int UNREACHABLE = 5;
@@ -118,6 +120,14 @@ final class DigJob extends Job {
     private int idleDigs;
     /** It goes right next to {@link #ore}: from a few blocks away something hid it. */
     private boolean close;
+    /** Until when the drop of the ore it broke last may still turn up; 0 with none to wait for. */
+    private long dropsUntil;
+    /** Ticks a drop takes to turn up at most (the server's answer), and how much longer one may be falling. */
+    static final int DROP_TICKS = 12;
+    static final int DROP_FALL_TICKS = 40;
+    /** Drops this far from the player are the ore's; and an ore this near is dug first, the drops of both picked up after. */
+    static final int DROP_RANGE = 8;
+    static final int VEIN_RANGE = 3;
     /** The last block was out of its way, so the next one is the nearest left and not the highest. */
     private boolean anyLayer;
     private int areaBlocks;
@@ -334,12 +344,17 @@ final class DigJob extends Job {
             return this.nextInArea(box, feet);
         }
         boolean known = this.targetMode() && this.ai.known().ready(this.blocks.get(0));
-        if (known && (++this.sinceScan >= RESCAN_TICKS || this.targets.isEmpty())) {
-            this.sinceScan = 0;
+        if (known && (this.ai.ticks() >= this.nextScan || this.targets.isEmpty())) {
+            this.nextScan = this.ai.ticks() + RESCAN_TICKS;
             this.targets.scanned(this.ai.known().positions(this.blocks, this.ai.seenOrNull()));
         }
         long[] next = this.targets.next(feet, 1);
+        if (this.dropsUntil != 0 && (next.length == 0 || Pos.dist(feet, next[0]) > VEIN_RANGE) && this.oreDrops()) {
+            return Tick.RUNNING;
+        }
         if (next.length > 0) {
+            this.lastLook = 0;
+            this.waited = 0;
             this.goToOre(next[0], false);
             return Tick.RUNNING;
         }
@@ -351,8 +366,11 @@ final class DigJob extends Job {
             this.startLeg(leg);
             return Tick.RUNNING;
         }
-        // Target mode with nothing known: wait for the first scan of the loaded chunks, then end.
-        if (!known && ++this.waited <= FIRST_SCAN_TICKS) {
+        // Target mode with nothing known: ends only after a look at the loaded chunks from here and now.
+        if (this.lastLook == 0) {
+            this.lastLook = this.ai.known().again();
+        }
+        if ((!known || !this.ai.known().published(this.lastLook)) && ++this.waited <= FIRST_SCAN_TICKS) {
             return Tick.RUNNING;
         }
         return this.noMore();
@@ -599,13 +617,53 @@ final class DigJob extends Job {
         if (best == null) {
             return false;
         }
-        this.drop = best;
-        BlockPos at = best.blockPosition();
-        this.trip = new Trip(this.ai, (radius, column) -> Goals.near(at.getX(), at.getY(), at.getZ(), radius), true, true, true,
+        this.goToDrop(best, true);
+        return true;
+    }
+
+    private void goToDrop(net.minecraft.world.entity.item.ItemEntity item, boolean walkOnly) {
+        this.drop = item;
+        BlockPos at = item.blockPosition();
+        this.trip = new Trip(this.ai, (radius, column) -> Goals.near(at.getX(), at.getY(), at.getZ(), radius), walkOnly, true, true,
                 false).quiet();
         this.waited = 0;
         this.step = Step.PICKUP;
-        return true;
+    }
+
+    /**
+     * After an ore broke: goes to what it dropped, which often lies a step from where the breaking ended. True while there
+     * is one to get or to wait for.
+     */
+    private boolean oreDrops() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return false;
+        }
+        Inventory bag = mc.player.getInventory();
+        net.minecraft.world.entity.item.ItemEntity best = null;
+        boolean falling = false;
+        for (var item : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                mc.player.getBoundingBox().inflate(DROP_RANGE))) {
+            net.minecraft.world.item.ItemStack stack = item.getItem();
+            if (this.skippedDrops.contains(item.getId()) || !this.counted.contains(Bag.id(stack))
+                    || bag.getFreeSlot() < 0 && bag.getSlotWithRemainingSpace(stack) < 0) {
+                continue;
+            }
+            if (!item.onGround() && !item.isInWater()) {
+                falling = true;
+            } else if (best == null || item.distanceToSqr(mc.player) < best.distanceToSqr(mc.player)) {
+                best = item;
+            }
+        }
+        if (best != null) {
+            this.goToDrop(best, false);
+            return true;
+        }
+        if (this.ai.ticks() < this.dropsUntil + (falling ? DROP_FALL_TICKS : 0)) {
+            return true;
+        }
+        this.dropsUntil = 0;
+        return false;
     }
 
     private Tick pickup() {
@@ -846,6 +904,9 @@ final class DigJob extends Job {
             this.anyLayer = false;
         }
         for (long p : gone) {
+            if (this.targetMode() && (p == this.ore || this.targets.contains(p))) {
+                this.dropsUntil = this.ai.ticks() + DROP_TICKS;
+            }
             this.targets.drop(p);
         }
         if (this.area != null) {

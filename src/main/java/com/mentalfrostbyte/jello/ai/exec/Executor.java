@@ -647,13 +647,7 @@ public final class Executor {
     /** Blocks the current step drops on purpose (safety tells planned falls from unplanned ones). */
     public int plannedDrop() {
         PathRunner run = this.runner;
-        PathStep step = run == null ? null : run.current();
-        if (step == null) {
-            return 0;
-        }
-        MoveKind kind = step.kind();
-        boolean drops = kind == MoveKind.FALL || kind == MoveKind.BUCKET_FALL || kind == MoveKind.DESCEND || kind == MoveKind.DIG_DOWN;
-        return drops ? Math.max(0, Pos.y(step.from()) - Pos.y(step.to())) : 0;
+        return run == null ? 0 : run.plannedDrop();
     }
 
     /** The inventory mover, shared with eating and the mining job's stash and junk moves. */

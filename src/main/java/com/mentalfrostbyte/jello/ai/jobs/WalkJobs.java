@@ -320,7 +320,11 @@ final class WalkJobs {
                 return Tick.DONE;
             }
             if (this.trip == null) {
-                long chunk = CoarsePlanner.frontier(this.ai.columns(), Pos.x(feet) >> 4, Pos.z(feet) >> 4, 16, this.dirX, this.dirZ);
+                long chunk = Long.MIN_VALUE;
+                // Further out when all of it is known near by: a long render distance loads more than 16 chunks around.
+                for (int radius = 16; radius <= 64 && chunk == Long.MIN_VALUE; radius *= 2) {
+                    chunk = CoarsePlanner.frontier(this.ai.columns(), Pos.x(feet) >> 4, Pos.z(feet) >> 4, radius, this.dirX, this.dirZ);
+                }
                 if (chunk == Long.MIN_VALUE) {
                     return Tick.done(JelloText.t("ai.explore.nothing", "Nothing new nearby"));
                 }

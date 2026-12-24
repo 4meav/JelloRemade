@@ -36,6 +36,10 @@ final class KnownBlocks {
     static final long FIRST_PASS_NANOS = 1_000_000L;
     /** A new pass starts at most this often. */
     static final int PASS_TICKS = 40;
+    /** What was found around a place this many chunks away says nothing about here. */
+    static final int FAR_CHUNKS = 4;
+    /** What was found is forgotten once nothing has asked for this long: the next job looks for itself. */
+    static final int KEEP_TICKS = 60;
     /** Positions kept per block type. */
     static final int MAX_PER_TYPE = 4096;
 
@@ -47,6 +51,12 @@ final class KnownBlocks {
     private int centerZ;
     private int centerY;
     private int sinceStart;
+    /** Which pass is under way or was the last, and which one {@link #published} comes from. */
+    private long passes;
+    private long publishedPass;
+    private int unused;
+    /** A job waits for the pass under way. */
+    private boolean awaited;
     private @Nullable ClientLevel level;
 
     /** Chunk offsets of a pass, nearest first, so the closest blocks are found early. */
@@ -61,6 +71,27 @@ final class KnownBlocks {
                 this.sinceStart = PASS_TICKS;
             }
         }
+    }
+
+    /**
+     * Looks again from here at once, for a job that has nothing left to go for: what was published may be from before it
+     * began or from before the chunks were there. The number of the pass to wait for ({@link #published(long)}).
+     */
+    long again() {
+        this.pass = -1;
+        this.sinceStart = PASS_TICKS;
+        this.awaited = true;
+        return this.passes + 1;
+    }
+
+    /** True once what is known comes from pass {@code number} or a later one. */
+    boolean published(long number) {
+        return this.publishedPass >= number;
+    }
+
+    /** True when a pass centred on one chunk says little about what is around another. */
+    static boolean far(int cx, int cz, int fromX, int fromZ) {
+        return Math.max(Math.abs(cx - fromX), Math.abs(cz - fromZ)) > FAR_CHUNKS;
     }
 
     private static int[] order() {
@@ -109,7 +140,16 @@ final class KnownBlocks {
         this.level = null;
     }
 
+    /** A tick in which nothing needs what is known. */
+    void rest() {
+        if (++this.unused == KEEP_TICKS) {
+            this.published = Map.of();
+            this.pass = -1;
+        }
+    }
+
     void tick(ClientLevel level, BlockPos center) {
+        this.unused = 0;
         if (this.wanted.isEmpty()) {
             return;
         }
@@ -118,12 +158,18 @@ final class KnownBlocks {
             this.level = level;
         }
         this.sinceStart++;
+        if ((this.pass >= 0 || !this.published.isEmpty())
+                && far(center.getX() >> 4, center.getZ() >> 4, this.centerX, this.centerZ)) {
+            this.published = Map.of();
+            this.pass = -1;
+        }
         int side = RADIUS * 2 + 1;
         if (this.pass < 0) {
             if (this.sinceStart < PASS_TICKS && !this.published.isEmpty()) {
                 return;
             }
             this.pass = 0;
+            this.passes++;
             this.sinceStart = 0;
             this.centerX = center.getX() >> 4;
             this.centerZ = center.getZ() >> 4;
@@ -131,7 +177,7 @@ final class KnownBlocks {
             this.building.clear();
         }
         boolean first = !this.published.keySet().containsAll(this.wanted.values());
-        long deadline = System.nanoTime() + (first ? FIRST_PASS_NANOS : BUDGET_NANOS);
+        long deadline = System.nanoTime() + (first || this.awaited ? FIRST_PASS_NANOS : BUDGET_NANOS);
         Set<Block> blocks = this.wanted.keySet();
         while (this.pass < side * side && System.nanoTime() < deadline) {
             int i = ORDER[this.pass++];
@@ -171,6 +217,8 @@ final class KnownBlocks {
                 out.put(id, list == null ? new long[0] : list.toLongArray());
             }
             this.published = Map.copyOf(out);
+            this.publishedPass = this.passes;
+            this.awaited = false;
             this.building.clear();
             this.pass = -1;
         }
