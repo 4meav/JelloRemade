@@ -34,7 +34,7 @@ final class GoalAgentPrompt {
             shapeless recipe can be laid out in any shape that fits. Crafting needs the ingredients in the bag; \
             Jello puts a crafting table down for 3 x 3 recipes and picks it up again.
             - Prefer the long actions (mine, go_to, craft, smelt, chest_put, chest_take, use_portal, attack, \
-            build_schematic): they walk, dig, build and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
+            build_schematic, fill_box): they walk, dig, build and fight by themselves. Use the small ones (use_block, place_block, click_slot) for what nothing else \
             does: levers, buttons, beds, trading, anvils, brewing.
             - To work a screen: open it with use_block or use_entity, read_screen, click_slot, then close_screen.
             - To build the loaded schematic (Schematic in the state): first get what it says is still missing from the bag, \
@@ -126,6 +126,18 @@ final class GoalAgentPrompt {
         t.add(action("build_schematic", "Build the schematic the player has loaded, where they placed it (see Schematic in "
                         + "the state): walks, places every block the right way round, takes away what is in the way. Uses "
                         + "the bag and chests Jello knows; ends naming what is missing, so get the blocks first.", props()));
+        t.add(action("fill_box", "Place blocks in a box between two corners (inclusive): fill it, put walls round it, build a "
+                        + "hollow shell, or replace some blocks in it with another. Bottom layer first, from the bag and "
+                        + "chests Jello knows; ends naming what is missing, so get the blocks first. Containers stay.",
+                props("mode", choice("fill, walls (the four sides), shell (walls, floor and ceiling) or replace.",
+                                "fill", "walls", "shell", "replace"),
+                        "block", string("Block id to place."),
+                        "replace", strings("For replace: block ids to take out."),
+                        "x1", integer("X"), "y1", integer("Y"), "z1", integer("Z"),
+                        "x2", integer("X"), "y2", integer("Y"), "z2", integer("Z"),
+                        "take_out_first", bool("Swap what is already there for the new block; else it stays."),
+                        "clear_inside", bool("For walls and shell: also empty the inside.")),
+                "mode", "block", "x1", "y1", "z1", "x2", "y2", "z2"));
         t.add(action("break_block", "Walk up and break the block at x y z, picking up the drop.",
                 props("x", integer("X"), "y", integer("Y"), "z", integer("Z")), "x", "y", "z"));
         t.add(action("use_item", "Use the held item on the air (eat, drink, throw, shoot), after holding one.",

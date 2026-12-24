@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -195,6 +196,12 @@ public final class AiWords {
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> jobName(f);
             case JobSpec.Goal g -> t("ai.job.goal", "{0} overnight", g.label());
+            case JobSpec.Fill f -> switch (f.shape()) {
+                case FILL -> t("ai.job.fill", "Filling a box");
+                case WALLS -> t("ai.job.walls", "Building walls");
+                case SHELL -> t("ai.job.shell", "Building a shell");
+                case REPLACE -> t("ai.job.replace", "Replacing {0}", blockNames(f.replace()));
+            };
             case JobSpec.Build b -> t("ai.job.build", "Building {0}", b.label());
         };
     }
@@ -236,6 +243,12 @@ public final class AiWords {
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> t("ai.name.goal", "Get {0}", g.label());
+            case JobSpec.Fill f -> switch (f.shape()) {
+                case FILL -> t("ai.name.fill", "Fill {0}", f.label());
+                case WALLS -> t("ai.name.walls", "Walls round {0}", f.label());
+                case SHELL -> t("ai.name.shell", "Shell round {0}", f.label());
+                case REPLACE -> t("ai.name.replace", "Replace {0}", blockNames(f.replace()));
+            };
             case JobSpec.Build b -> t("ai.name.build", "Build {0}", b.label());
         };
     }
@@ -257,6 +270,8 @@ public final class AiWords {
                     ? " · " + t("ai.detail.fly_high", "from a high spot") : "");
             case JobSpec.Farm f -> AiFarmWords.where(f) + " · " + AiFarmWords.how(f);
             case JobSpec.Goal g -> AiGoalWords.how(g);
+            case JobSpec.Fill f -> t("ai.detail.fill", "With {0}", blockName(f.block())) + " · "
+                    + t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ());
             case JobSpec.Build b -> t("ai.detail.build", "The loaded schematic");
         };
     }
@@ -308,6 +323,30 @@ public final class AiWords {
         };
     }
 
+    /** "Mossy Stone Bricks", or "Stone and 2 more". */
+    static String blockNames(List<String> ids) {
+        return ids.isEmpty() ? "" : ids.size() == 1 ? blockName(ids.getFirst())
+                : t("ai.blocks.more", "{0} and {1} more", blockName(ids.getFirst()), ids.size() - 1);
+    }
+
+    private static String blockName(String id) {
+        try {
+            return AiKit.itemName(id);
+        } catch (RuntimeException e) {
+            return id.substring(id.indexOf(':') + 1).replace('_', ' '); // no item components yet (unit tests)
+        }
+    }
+
+    /** What a job that builds is building, in a sentence: "28 more for the walls". */
+    public static String built(JobSpec job) {
+        return !(job instanceof JobSpec.Fill f) ? job.label() : switch (f.shape()) {
+            case FILL -> t("ai.built.fill", "the box");
+            case WALLS -> t("ai.built.walls", "the walls");
+            case SHELL -> t("ai.built.shell", "the shell");
+            case REPLACE -> t("ai.built.replace", "the swap");
+        };
+    }
+
     /** The item a job's icon shows. */
     public static String jobIcon(JobSpec job) {
         return switch (job) {
@@ -321,8 +360,14 @@ public final class AiWords {
             case JobSpec.Fly f -> "minecraft:elytra";
             case JobSpec.Farm f -> "minecraft:wheat";
             case JobSpec.Goal g -> g.item();
+            case JobSpec.Fill f -> f.block();
             case JobSpec.Build b -> "minecraft:bricks";
         };
+    }
+
+    /** It places blocks from the bag and chests: a schematic, or a box. */
+    public static boolean builds(@Nullable JobSpec job) {
+        return job instanceof JobSpec.Build || job instanceof JobSpec.Fill;
     }
 
     public static boolean isMining(@Nullable JobSpec job) {
@@ -454,7 +499,7 @@ public final class AiWords {
         AiStatus.Supplies supplies = status.supplies();
         AiStatus.Mining mining = status.mining();
         return switch (choice) {
-            case RESUME -> status.job() instanceof JobSpec.Build ? t("ai.choice.resume_build_sub", "Looks in your bag and the chests again")
+            case RESUME -> builds(status.job()) ? t("ai.choice.resume_build_sub", "Looks in your bag and the chests again")
                     : t("ai.choice.resume_sub", "Goes on as planned");
             case SEAL_AND_GO -> supplies != null && supplies.throwaway() != null
                     ? t("ai.choice.seal_sub", "Places {0} over it (you have {1})", lowerName(AiKit.itemName(supplies.throwaway())), supplies.throwawayCount())
@@ -470,7 +515,7 @@ public final class AiWords {
             case RETRY -> t("ai.choice.retry_sub", "Runs the whole retry ladder again");
             case TAKE_FROM_CHEST -> t("ai.choice.take_chest_sub", "Walks to the farm's chest for more, then plants them");
             case LEAVE_BARE -> t("ai.choice.leave_bare_sub", "Farms on; those spots stay empty");
-            case SKIP_THEM -> status.job() instanceof JobSpec.Build ? t("ai.choice.skip_build_sub", "Builds the rest without them")
+            case SKIP_THEM -> builds(status.job()) ? t("ai.choice.skip_build_sub", "Builds the rest without them")
                     : t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
             case NEXT_JOB -> t("ai.key.next_sub", "Skips to the next job in the queue");
         };
@@ -549,6 +594,12 @@ public final class AiWords {
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
                 case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));
                 case JobSpec.Goal g -> t("ai.done.goal", "Got {0}", g.label());
+                case JobSpec.Fill f -> switch (f.shape()) {
+                    case FILL -> t("ai.done.fill", "{0} filled", f.label());
+                    case WALLS -> t("ai.done.walls", "Walls built");
+                    case SHELL -> t("ai.done.shell", "Shell built");
+                    case REPLACE -> t("ai.done.replace", "{0} replaced", blockNames(f.replace()));
+                };
                 case JobSpec.Build b -> t("ai.done.build", "{0} built", b.label());
             };
         }

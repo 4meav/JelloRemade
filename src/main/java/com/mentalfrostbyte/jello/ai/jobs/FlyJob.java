@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,14 +26,20 @@ import org.jspecify.annotations.Nullable;
 final class FlyJob extends WalkJobs.TripJob {
     /** Ticks to wait for the autopilot to say it flies, or how it ended, before judging by where the player is. */
     private static final int SETTLE_TICKS = 40;
-    /** With no word from the autopilot: down within this many blocks (across) of the place counts as landed. */
     /** Down within this many blocks (across) of the place counts as there: nothing left to walk. */
     static final int ARRIVE = 3;
     /** Ticks to wait, once the flight lets go, for the player to be down before the walk plans from where they are. */
     private static final int DOWN_TICKS = 100;
 
+    /** Ticks between looks for room to take off while it walks. */
+    private static final int LOOK_TICKS = 10;
+
     private enum Stage {
-        WALK, TAKE_OFF, FLY, WALK_REST
+        /** To a spot to take off from. */
+        WALK,
+        /** Toward the place, until there is room to take off. */
+        WALK_ON,
+        TAKE_OFF, FLY, WALK_REST
     }
 
     /** What a flight's ending leaves for the job. */
@@ -67,7 +74,8 @@ final class FlyJob extends WalkJobs.TripJob {
         super(ai, fly);
         this.fly = fly;
         this.target = Pos.pack(fly.pos().getX(), fly.pos().getY(), fly.pos().getZ());
-        BlockPos spot = fly.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST
+        // Under the Nether roof there may be no room right here, wherever the take-off was asked for.
+        BlockPos spot = fly.takeOff() == ElytraFlight.TakeOff.HIGH_SPOT_FIRST || Level.NETHER.equals(fly.dimension())
                 ? ElytraFlight.get().takeOffSpot(fly.pos(), fly.dimension()) : null;
         if (spot != null) {
             int x = spot.getX();
@@ -99,7 +107,27 @@ final class FlyJob extends WalkJobs.TripJob {
                 this.stage = Stage.TAKE_OFF;
                 return Tick.RUNNING;
             }
+            case WALK_ON -> {
+                if (++this.waited % LOOK_TICKS == 0 && down() && flight.roomToTakeOff(this.fly.pos(), this.fly.dimension())) {
+                    this.endWalk();
+                    this.stage = Stage.TAKE_OFF;
+                    return Tick.RUNNING;
+                }
+                Tick walk = this.walk();
+                return walk != null ? walk : Tick.DONE;
+            }
             case TAKE_OFF -> {
+                if (!down()) {
+                    if (++this.waited <= DOWN_TICKS) {
+                        return Tick.RUNNING;
+                    }
+                } else if (!flight.roomToTakeOff(this.fly.pos(), this.fly.dimension())) {
+                    this.ai.message(JelloText.t("ai.fly.walkOn", "No room to take off here: walking until there is"));
+                    this.trip = this.restTrip();
+                    this.stage = Stage.WALK_ON;
+                    this.waited = 0;
+                    return Tick.RUNNING;
+                }
                 StartResult started = flight.flyTo(this.fly.pos(), this.fly.yKnown(), this.fly.dimension(), this.fly.label(), true);
                 if (started.outcome() != StartResult.Outcome.STARTED) {
                     return Tick.failed(started.reason() != null ? started.reason()
@@ -217,7 +245,7 @@ final class FlyJob extends WalkJobs.TripJob {
 
     /** On foot: to the high spot before take-off, or the rest of the way after a short landing. */
     boolean walking() {
-        return this.stage == Stage.WALK || this.stage == Stage.WALK_REST;
+        return this.stage == Stage.WALK || this.stage == Stage.WALK_ON || this.stage == Stage.WALK_REST;
     }
 
     @Override

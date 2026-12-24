@@ -287,6 +287,49 @@ public sealed interface JobSpec {
     }
 
     /**
+     * Fill a box, or put walls or a shell round it, or swap blocks in it for others (CR-B5-AI-FILL). Corners are
+     * inclusive. Containers and what can't be broken are left as they are.
+     *
+     * @param block       block id to place
+     * @param replace     {@link Shape#REPLACE}: the block ids to take out
+     * @param swap        blocks already where new ones go are taken out first; else only the gaps are filled
+     * @param clearInside {@link Shape#WALLS} and {@link Shape#SHELL}: also take away what stands inside
+     * @param chests      blocks the bag runs out of come from chests Jello knows
+     */
+    record Fill(BlockPos corner1, BlockPos corner2, Shape shape, String block, List<String> replace, boolean swap,
+                boolean clearInside, boolean chests, String label) implements JobSpec {
+        public enum Shape {
+            FILL,
+            /** The four sides. */
+            WALLS,
+            /** The four sides, floor and ceiling. */
+            SHELL,
+            /** Only where one of {@link Fill#replace} is, one block at a time. */
+            REPLACE
+        }
+
+        public Fill {
+            replace = List.copyOf(replace);
+        }
+
+        public int sizeX() {
+            return Math.abs(this.corner1.getX() - this.corner2.getX()) + 1;
+        }
+
+        public int sizeY() {
+            return Math.abs(this.corner1.getY() - this.corner2.getY()) + 1;
+        }
+
+        public int sizeZ() {
+            return Math.abs(this.corner1.getZ() - this.corner2.getZ()) + 1;
+        }
+
+        public long volume() {
+            return (long) this.sizeX() * this.sizeY() * this.sizeZ();
+        }
+    }
+
+    /**
      * A named spot (an Atlas place or waypoint) as it was when the spec was made.
      */
     record Place(String name, BlockPos pos, ResourceKey<Level> dimension) {

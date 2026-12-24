@@ -32,6 +32,8 @@ public final class Costs {
     public static final double BOAT_IN = 55.0;
     /** Getting out, breaking the boat and picking it up. */
     public static final double BOAT_OUT = 60.0;
+    /** Taking a water bucket in hand before a long drop, and scooping the water up again after it. */
+    public static final double BUCKET = 30.0;
     /** Extra for a jump up one block. */
     public static final double JUMP = 2.5;
     /** Extra for opening a door or gate. */

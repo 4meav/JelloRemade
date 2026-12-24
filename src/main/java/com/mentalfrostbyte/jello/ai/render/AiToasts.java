@@ -576,7 +576,7 @@ public final class AiToasts implements SigmaHudElement {
 
         AiIcon icon = spec instanceof JobSpec.GoTo g && g.label().toLowerCase(java.util.Locale.ROOT).contains("home") ? AiIcon.HOME
                 : spec instanceof JobSpec.Stash ? AiIcon.BOX : AiIcon.PIN;
-        boolean built = spec instanceof JobSpec.Build;
+        boolean built = AiWords.builds(spec);
         show(new Toast(id, AiHudWords.doneTitle(r), AiHudWords.doneBody(r), List.of(), 0, built ? Art.ITEM : Art.ICON,
                 built ? AiWords.jobIcon(spec) : null, built ? null : icon, false, r.id(), null, false));
     }

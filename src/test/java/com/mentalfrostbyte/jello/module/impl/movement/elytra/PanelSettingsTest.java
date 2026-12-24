@@ -25,7 +25,7 @@ class PanelSettingsTest {
     private final BooleanSetting swap = new BooleanSetting("Swap spare elytra", "", ElytraSettings.SWAP_SPARE_ELYTRA);
     private final NumberSetting<Float> land = new NumberSetting<>("Land below", "", ElytraSettings.LAND_BELOW.byDefault(),
             ElytraSettings.LAND_BELOW.min(), ElytraSettings.LAND_BELOW.max(), ElytraSettings.LAND_BELOW.step());
-    private final ModeSetting nether = new ModeSetting("Nether", "", ElytraSettings.NETHER.ordinal(), "Refuse", "Above roof only");
+    private final ModeSetting nether = new ModeSetting("Nether", "", ElytraSettings.NETHER.ordinal(), "Refuse", "Above roof only", "Inside too");
     private final PanelSettings settings = new PanelSettings(this.cruise, this.fireworks, this.spare, this.swap, this.land, this.nether);
 
     @Test
@@ -93,6 +93,9 @@ class PanelSettingsTest {
         this.fireworks.setCurrentValue(true);
         assertEquals(90, this.settings.cruiseHeight());
         assertEquals(ElytraSettings.Nether.ABOVE_ROOF_ONLY, this.settings.nether());
+        this.settings.setNether(ElytraSettings.Nether.INSIDE_TOO);
+        assertEquals("Inside too", this.nether.getCurrentValue());
+        assertEquals(ElytraSettings.Nether.INSIDE_TOO, this.settings.nether());
         assertTrue(this.settings.allowFireworks());
     }
 }

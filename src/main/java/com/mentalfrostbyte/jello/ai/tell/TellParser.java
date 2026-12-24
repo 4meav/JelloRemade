@@ -35,6 +35,7 @@ public final class TellParser {
     static final int MAX_EXPLORE = 10_000;
     static final int MAX_SIDE = 64;
     static final long MAX_VOLUME = 400_000;
+    static final long MAX_FILL = 100_000;
     static final int FOLLOW_DISTANCE = 3;
     static final int NEAR_RADIUS = 2;
     static final int BRANCH_EVERY = 3;
@@ -187,6 +188,7 @@ public final class TellParser {
                 case TellPrompt.EXPLORE -> this.explore(input);
                 case TellPrompt.MINE -> this.mine(input);
                 case TellPrompt.CLEAR_AREA -> this.clearArea(input);
+                case TellPrompt.FILL_BOX -> this.fillBox(input);
                 case TellPrompt.STASH -> this.stash(input);
                 case TellPrompt.GOAL -> this.goal(input);
                 default -> refused(call.name(), JelloText.t("ai.tell.title.unknown", "Unknown job"),
@@ -482,6 +484,80 @@ public final class TellParser {
         }
         return ready(TellPrompt.CLEAR_AREA, title, new JobSpec.Area(area.corner1(), area.corner2(), area.order(),
                 area.keep(), area.staircase(), area.seal(), area.rules(), size), List.of());
+    }
+
+    private Draft fillBox(JsonObject in) throws BadInput {
+        JobSpec.Fill.Shape shape = switch (text(in, "mode").toLowerCase(Locale.ROOT)) {
+            case "walls" -> JobSpec.Fill.Shape.WALLS;
+            case "shell" -> JobSpec.Fill.Shape.SHELL;
+            case "replace" -> JobSpec.Fill.Shape.REPLACE;
+            default -> JobSpec.Fill.Shape.FILL;
+        };
+        Blocks block = this.blocks(text(in, "block"));
+        List<String> replace = new ArrayList<>();
+        String problem = block.problem() != null || block.ids().isEmpty() ? cantPlace(block) : null;
+        JsonElement list = in.get("replace");
+        if (list != null && list.isJsonArray() && shape == JobSpec.Fill.Shape.REPLACE) {
+            for (JsonElement element : list.getAsJsonArray()) {
+                if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+                    throw new BadInput();
+                }
+                Blocks out = this.blocks(element.getAsString());
+                if (out.ids().isEmpty() || out.problem() == TellWorld.BlockKind.MISSING) {
+                    problem = problem != null ? problem : out.walkProblem();
+                }
+                replace.addAll(out.ids());
+            }
+        }
+        if (shape == JobSpec.Fill.Shape.REPLACE && replace.isEmpty() && problem == null) {
+            problem = JelloText.t("ai.fill.whatOut", "Say which blocks to take out");
+        }
+
+        BlockPos from = optPoint(in, "from");
+        BlockPos to = optPoint(in, "to");
+        Long width = optLong(in, "width");
+        Long length = optLong(in, "length");
+        Long height = optLong(in, "height");
+        String title = JelloText.t("ai.tell.title.fill", "Place {0}", block.name());
+        if (from == null && to == null) {
+            if (width == null || length == null || height == null) {
+                return refused(TellPrompt.FILL_BOX, title, JelloText.t("ai.tell.refuse.boxSize",
+                        "Give two corners, or the width, length and height"));
+            }
+            for (long side : new long[]{width, length, height}) {
+                if (side < 1 || side > MAX_SIDE) {
+                    return refused(TellPrompt.FILL_BOX, title, JelloText.t("ai.tell.refuse.side", "Each side can be 1 to {0} blocks", MAX_SIDE));
+                }
+            }
+            Direction forward = this.world.facing();
+            Direction right = forward.getClockWise();
+            int w = width.intValue();
+            from = this.world.feet().relative(forward).relative(right, -((w - 1) / 2));
+            to = from.relative(forward, length.intValue() - 1).relative(right, w - 1).above(height.intValue() - 1);
+        } else if (from == null || to == null) {
+            return refused(TellPrompt.FILL_BOX, title, JelloText.t("ai.tell.refuse.corners", "Give both corners"));
+        }
+        for (BlockPos corner : List.of(from, to)) {
+            String bad = this.checkXz(corner.getX(), corner.getZ());
+            bad = bad != null ? bad : this.checkY(corner.getY());
+            problem = problem != null ? problem : bad;
+        }
+        if (problem != null) {
+            return refused(TellPrompt.FILL_BOX, title, problem);
+        }
+        JobSpec.Fill fill = com.mentalfrostbyte.jello.ai.jobs.AiGrammar.fillSpec(from, to, shape, block.ids().getFirst(), replace,
+                optBool(in, "take_out_first"), optBool(in, "clear_inside"), true);
+        title = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(fill);
+        if (fill.volume() > MAX_FILL) {
+            return refused(TellPrompt.FILL_BOX, title, JelloText.t("ai.tell.refuse.volume",
+                    "That's {0} blocks; an area can be at most {1}", number(fill.volume()), number(MAX_FILL)));
+        }
+        return ready(TellPrompt.FILL_BOX, title, fill, List.of());
+    }
+
+    private static String cantPlace(Blocks block) {
+        return block.problem() == null || block.problem() == TellWorld.BlockKind.MISSING ? block.walkProblem()
+                : JelloText.t("ai.fill.cantPlace", "Jello can't place that: {0}", block.name());
     }
 
     private Draft stash(JsonObject in) throws BadInput {

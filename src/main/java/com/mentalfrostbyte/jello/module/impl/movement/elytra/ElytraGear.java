@@ -47,6 +47,20 @@ final class ElytraGear {
         return count;
     }
 
+    /** The most gunpowder in a rocket {@link #fireRocket} may pick. */
+    static int rocketPower(LocalPlayer player) {
+        int most = power(player, player.getOffhandItem());
+        for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+            most = Math.max(most, power(player, player.getInventory().getItem(i)));
+        }
+        return most;
+    }
+
+    private static int power(LocalPlayer player, ItemStack stack) {
+        Fireworks fireworks = safeRocket(stack) ? stack.get(DataComponents.FIREWORKS) : null;
+        return fireworks == null ? 1 : fireworks.flightDuration();
+    }
+
     /** Safe rockets anywhere on you, for the card and the trip check. */
     static int allRockets(LocalPlayer player) {
         int count = safeRocket(player.getOffhandItem()) ? player.getOffhandItem().getCount() : 0;

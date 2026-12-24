@@ -22,7 +22,7 @@ import java.util.Map;
  * game; {@link #complete} gives whole-line suggestions. The world comes in through {@link World}, so this is testable.
  */
 public final class AiGrammar {
-    public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "farm", "follow", "explore", "pause",
+    public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore", "pause",
             "resume", "stop", "queue", "engine");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
@@ -166,6 +166,10 @@ public final class AiGrammar {
             case "mine" -> this.mine(args);
             case "tunnel" -> this.tunnel(args);
             case "area" -> this.area(args);
+            case "fill" -> this.fill(JobSpec.Fill.Shape.FILL, args);
+            case "walls" -> this.fill(JobSpec.Fill.Shape.WALLS, args);
+            case "shell" -> this.fill(JobSpec.Fill.Shape.SHELL, args);
+            case "replace" -> this.fill(JobSpec.Fill.Shape.REPLACE, args);
             case "farm" -> this.farm(args);
             case "follow" -> this.follow(args);
             case "explore" -> this.explore(args);
@@ -399,6 +403,83 @@ public final class AiGrammar {
         String label = draft.sizeX() + "×" + draft.sizeY() + "×" + draft.sizeZ();
         return new Job(new JobSpec.Area(a, b, JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, false, true,
                 this.world.settings().mineRules(), label));
+    }
+
+    // ---- fill, walls, shell, replace ----
+
+    /**
+     * The block ({@code oak_planks} or {@code oak planks}; after {@code replace}: the blocks to take out, commas between,
+     * then {@code with} the new one), then in any order two corners as x y z x y z or {@code sel} for the marked box (which
+     * it takes when none is given), {@code swap} to take out what is there first, {@code empty} to clear the inside and
+     * {@code nochest} to use the bag only.
+     */
+    private Piece fill(JobSpec.Fill.Shape shape, List<String> args) {
+        boolean replaces = shape == JobSpec.Fill.Shape.REPLACE;
+        BlockPos feet = this.world.feet();
+        BlockPos a = null;
+        BlockPos b = null;
+        boolean swap = false;
+        boolean empty = false;
+        boolean chests = true;
+        boolean with = !replaces;
+        List<String> out = new ArrayList<>();
+        StringBuilder name = new StringBuilder();
+        for (int i = 0; i < args.size(); i++) {
+            String w = args.get(i).toLowerCase(Locale.ROOT);
+            if (coords(args, i, 6)) {
+                a = new BlockPos(coord(args.get(i), feet.getX()), coord(args.get(i + 1), feet.getY()), coord(args.get(i + 2), feet.getZ()));
+                b = new BlockPos(coord(args.get(i + 3), feet.getX()), coord(args.get(i + 4), feet.getY()), coord(args.get(i + 5), feet.getZ()));
+                i += 5;
+            } else if (w.equals("swap")) {
+                swap = true;
+            } else if (w.equals("empty")) {
+                empty = true;
+            } else if (w.equals("nochest")) {
+                chests = false;
+            } else if (!with && (w.equals("with") || w.equals("and") || w.endsWith(","))) {
+                name.append(name.isEmpty() || w.equals("with") || w.equals("and") ? "" : "_")
+                        .append(w.endsWith(",") ? w.substring(0, w.length() - 1) : "");
+                with = w.equals("with");
+                if (!name.isEmpty()) {
+                    out.add(name.toString());
+                }
+                name.setLength(0);
+            } else if (isCoord(w)) {
+                return new Error(JelloText.t("ai.cmd.area.form", "Give two corners (x y z x y z), or “sel” for the Atlas box"));
+            } else if (!w.equals("sel")) {
+                name.append(name.isEmpty() ? "" : "_").append(w);
+            }
+        }
+        if (name.isEmpty() || !with || replaces && out.isEmpty()) {
+            return new Error(replaces ? JelloText.t("ai.cmd.replace.form", "Say which blocks and what with: replace stone with glass")
+                    : JelloText.t("ai.cmd.fill.what", "With which block? For example oak_planks"));
+        }
+        List<String> ids = new ArrayList<>();
+        out.add(name.toString());
+        for (String n : out) {
+            String id = n.contains(":") ? n : "minecraft:" + n;
+            if (!this.world.isBlock(id)) {
+                return new Error(JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", n));
+            }
+            ids.add(id);
+        }
+        if (a == null) {
+            JobSpec.Area box = this.world.selection();
+            if (box == null) {
+                return new Error(JelloText.t("ai.cmd.area.noSel", "Mark a box in the Atlas or the Area screen first"));
+            }
+            a = box.corner1();
+            b = box.corner2();
+        }
+        return new Job(fillSpec(a, b, shape, ids.getLast(), ids.subList(0, ids.size() - 1), swap, empty, chests));
+    }
+
+    /** The spec with its size for a label. */
+    public static JobSpec.Fill fillSpec(BlockPos a, BlockPos b, JobSpec.Fill.Shape shape, String block, List<String> replace,
+                                        boolean swap, boolean clearInside, boolean chests) {
+        JobSpec.Fill draft = new JobSpec.Fill(a, b, shape, block, replace, swap, clearInside, chests, "");
+        return new JobSpec.Fill(a, b, shape, block, replace, swap, clearInside, chests,
+                draft.sizeX() + "×" + draft.sizeY() + "×" + draft.sizeZ());
     }
 
     // ---- farm ----
@@ -685,6 +766,23 @@ public final class AiGrammar {
                     }
                 } else if (n >= 7 || n == 2 && done.get(1).equalsIgnoreCase("sel")) {
                     out.add("then");
+                }
+            }
+            case "fill", "walls", "shell", "replace" -> {
+                if (n == 1) {
+                    out.addAll(List.of("oak_planks", "stone_bricks", "cobblestone", "glass"));
+                } else {
+                    if (verb.equals("replace") && !done.contains("with")) {
+                        out.add("with");
+                    } else {
+                        List<String> words = new ArrayList<>(List.of("sel", "swap", "nochest"));
+                        if (!verb.equals("fill") && !verb.equals("replace")) {
+                            words.add("empty");
+                        }
+                        words.removeIf(done::contains);
+                        out.addAll(words);
+                        out.add("then");
+                    }
                 }
             }
             case "farm" -> {

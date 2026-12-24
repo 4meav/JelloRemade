@@ -299,6 +299,23 @@ class TellParserTest {
     }
 
     @Test
+    void fillABox() {
+        JobSpec.Fill walls = assertInstanceOf(JobSpec.Fill.class, this.one("fill_box",
+                "{\"mode\":\"walls\",\"block\":\"minecraft:oak_log\",\"width\":7,\"length\":5,\"height\":4}").spec());
+        assertEquals(JobSpec.Fill.Shape.WALLS, walls.shape());
+        assertEquals("minecraft:oak_log", walls.block());
+        assertEquals(140, walls.volume());
+        assertEquals(4, walls.sizeY());
+        assertFalse(walls.swap() || walls.clearInside());
+        JobSpec.Fill swap = assertInstanceOf(JobSpec.Fill.class, this.one("fill_box",
+                "{\"mode\":\"replace\",\"block\":\"oak_log\",\"replace\":[\"iron\"],\"from\":{\"x\":0,\"y\":60,\"z\":0},\"to\":{\"x\":4,\"y\":62,\"z\":4}}").spec());
+        assertEquals(List.of("minecraft:iron_ore", "minecraft:deepslate_iron_ore"), swap.replace());
+        assertTrue(this.one("fill_box", "{\"mode\":\"replace\",\"block\":\"oak_log\",\"width\":3,\"length\":3,\"height\":3}").refused());
+        assertTrue(this.one("fill_box", "{\"mode\":\"fill\",\"block\":\"marble\",\"width\":3,\"length\":3,\"height\":3}").refused());
+        assertTrue(this.one("fill_box", "{\"mode\":\"fill\",\"block\":\"oak_log\"}").refused());
+    }
+
+    @Test
     void stashAtAPlace() {
         TellParser.Draft draft = this.one("stash", "{\"place\":\"home\"}");
         JobSpec.Stash stash = assertInstanceOf(JobSpec.Stash.class, draft.spec());

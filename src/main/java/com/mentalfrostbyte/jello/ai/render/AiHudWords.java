@@ -368,7 +368,10 @@ public final class AiHudWords {
         }
 
         if (s.building() != null) {
-            return buildSub(s.building());
+            String size = job instanceof JobSpec.Fill f && s.building().stage() == AiStatus.Building.Stage.PLACING
+                    ? t("ai.card.area_size", "{0} × {1} × {2}", f.sizeX(), f.sizeY(), f.sizeZ()) : "";
+            return size.isEmpty() ? buildSub(s.building())
+                    : join(size, AiWords.lowerFirst(AiWords.step(AiStatus.StepKind.LAYER, s.building().layer(), s.building().layers())));
         }
 
         String step = AiWords.step(s.stepKind(), s.step(), s.steps());
@@ -556,7 +559,7 @@ public final class AiHudWords {
                 others.add("…");
             }
 
-            String first = t("ai.toast.more_for", "{0} more for {1}.", AiWords.num(lacks.getFirst().count()), s.job().label());
+            String first = t("ai.toast.more_for", "{0} more for {1}.", AiWords.num(lacks.getFirst().count()), AiWords.built(s.job()));
             return first + (others.isEmpty() ? "" : " " + t("ai.toast.also_missing", "Also missing: {0}.", String.join(", ", others)))
                     + " " + t("ai.toast.no_chest", "Nothing in the chests Jello AI knows. Put some in your bag and it goes on.");
         }

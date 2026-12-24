@@ -107,10 +107,15 @@ public interface ElytraFlight {
         HIGH_SPOT_FIRST
     }
 
+    /** False when the player stands under the Nether's roof with no room to take off for {@code pos} from there. */
+    default boolean roomToTakeOff(BlockPos pos, ResourceKey<Level> dim) {
+        return true;
+    }
+
     /**
      * Where {@link TakeOff#HIGH_SPOT_FIRST} walks to before taking off for {@code pos}: the feet position on top of a
-     * column within about 32 blocks. Null when where the player stands is as good, nothing nearby is better, in the
-     * Nether, mid-air, or without the autopilot. Kept per place for about a second, so cheap to ask every frame.
+     * column within about 32 blocks. Null when where the player stands is as good, nothing nearby is better,
+     * mid-air, or without the autopilot. Kept per place for about a second, so cheap to ask every frame.
      */
     default @Nullable BlockPos takeOffSpot(BlockPos pos, ResourceKey<Level> dim) {
         return null;

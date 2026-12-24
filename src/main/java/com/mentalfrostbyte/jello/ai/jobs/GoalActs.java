@@ -157,6 +157,29 @@ final class GoalActs {
                     yield view == null ? new Now("No schematic is loaded and placed")
                             : new Run(ai.goalChild(new JobSpec.Build(false, view.schematic().name())), what);
                 }
+                case "fill_box" -> {
+                    JobSpec.Fill.Shape shape = switch (String.valueOf(GoalAgent.text(in, "mode"))) {
+                        case "walls" -> JobSpec.Fill.Shape.WALLS;
+                        case "shell" -> JobSpec.Fill.Shape.SHELL;
+                        case "replace" -> JobSpec.Fill.Shape.REPLACE;
+                        default -> JobSpec.Fill.Shape.FILL;
+                    };
+                    String block = id(GoalAgent.text(in, "block"));
+                    if (block == null || !FillPlan.placeable(block)) {
+                        yield new Now("Not a block that can be placed: " + block);
+                    }
+                    for (String key : List.of("x1", "y1", "z1", "x2", "y2", "z2")) {
+                        if (!in.has(key)) {
+                            yield new Now("Give both corners: x1 y1 z1 x2 y2 z2");
+                        }
+                    }
+                    JobSpec.Fill fill = AiGrammar.fillSpec(new BlockPos(num(in, "x1", 0), num(in, "y1", 0), num(in, "z1", 0)),
+                            new BlockPos(num(in, "x2", 0), num(in, "y2", 0), num(in, "z2", 0)), shape, block, ids(in, "replace"),
+                            in.has("take_out_first") && in.get("take_out_first").getAsBoolean(),
+                            in.has("clear_inside") && in.get("clear_inside").getAsBoolean(), true);
+                    String no = ai.refuses(fill);
+                    yield no != null ? new Now(no) : new Run(ai.goalChild(fill), what);
+                }
                 case "break_block" -> {
                     BlockPos p = pos(in);
                     if (player.level().getBlockState(p).isAir()) {

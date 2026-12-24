@@ -59,6 +59,8 @@ public class ElytraAutopilot extends Module {
     private static final int ALREADY_THERE = 16;
     /** The Nether roof's top, where flying "above the roof" starts. */
     private static final int NETHER_ROOF = 128;
+    /** The Nether mode that flies under the roof too ({@link ElytraSettings.Nether#INSIDE_TOO}). */
+    private static final String INSIDE_TOO = "Inside too";
     /** How long the view takes to level out after touchdown. */
     private static final long LEVEL_MS = 500L;
     /** Out of the water this long (not just bobbing clear of it at the surface) ends keeping you afloat. */
@@ -85,14 +87,22 @@ public class ElytraAutopilot extends Module {
     /** The sky ribbon's course for {@link #view}, made once a tick; null when nothing flies. */
     private SkyRibbon.@Nullable Plan ribbon;
 
-    /** Where to fly: the column {@code (x, z)}, named {@code label} for messages. */
-    public record Destination(double x, double z, String label) {
+    /**
+     * Where to fly: the column {@code (x, z)}, named {@code label} for messages. {@code y}, when known, picks the floor
+     * under the Nether roof; under open sky the landing finds the ground.
+     */
+    public record Destination(double x, double y, double z, String label) {
+        public Destination(double x, double z, String label) {
+            this(x, Double.NaN, z, label);
+        }
     }
 
     /** One trip. */
     private static final class Flight {
         final FlightPilot pilot;
-        final WorldTerrain terrain;
+        final TerrainView terrain;
+        /** Under the Nether roof: the blocks {@link CavePilot} flies between; else null. */
+        final @Nullable CaveWorld cave;
         final Destination to;
         /** The world the trip started in: another one (a dimension change, a new server) ends it. */
         final ClientLevel level;
@@ -112,9 +122,10 @@ public class ElytraAutopilot extends Module {
         /** Stopped mid-air: landing at the nearest safe spot, then the module turns off. */
         boolean stopping;
 
-        Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
+        Flight(FlightPilot pilot, @Nullable CaveWorld cave, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
             this.pilot = pilot;
-            this.terrain = new WorldTerrain(level);
+            this.cave = cave;
+            this.terrain = cave != null ? cave : new WorldTerrain(level);
             this.level = level;
             this.to = to;
             this.pausedElytraFly = pausedElytraFly;
@@ -176,7 +187,7 @@ public class ElytraAutopilot extends Module {
                 ElytraSettings.LAND_BELOW.min(), ElytraSettings.LAND_BELOW.max(), ElytraSettings.LAND_BELOW.step()));
         this.registerSetting(this.nether = new ModeSetting("Nether",
                 JelloText.t("elytra.setting.nether", "Under the Nether roof there is no open sky to fly in"), ElytraSettings.NETHER.ordinal(),
-                "Refuse", "Above roof only"));
+                "Refuse", "Above roof only", INSIDE_TOO));
         // the same six for the Elytra section of Jello AI Settings (the modes above are ElytraSettings.Nether's, in order)
         this.settings = new PanelSettings(this.cruiseHeight, this.fireworks, this.keepSpare, this.swapSpare, this.landBelow,
                 this.nether);
@@ -361,6 +372,11 @@ public class ElytraAutopilot extends Module {
         return this.preflight(player, to, true);
     }
 
+    /** Flights from {@code y} go under the Nether roof, between the rocks. */
+    boolean inside(LocalPlayer player, double y) {
+        return player.level().dimension() == Level.NETHER && y < NETHER_ROOF && INSIDE_TOO.equals(this.nether.getCurrentValue());
+    }
+
     /** {@code fromHere}: the take-off is where you stand, so you need open sky above you. */
     private @Nullable String preflight(LocalPlayer player, Destination to, boolean fromHere) {
         if (player.isPassenger()) {
@@ -376,7 +392,7 @@ public class ElytraAutopilot extends Module {
             if ("Refuse".equals(this.nether.getCurrentValue())) {
                 return JelloText.t("elytra.refuse.nether", "Nether flights are off (setting Nether)");
             }
-            if (player.getY() < NETHER_ROOF) {
+            if (player.getY() < NETHER_ROOF && !this.inside(player, player.getY())) {
                 return JelloText.t("elytra.refuse.netherRoof", "No safe cruise height under the Nether roof");
             }
         }
@@ -387,7 +403,12 @@ public class ElytraAutopilot extends Module {
         if (!player.isFallFlying()) {
             WorldTerrain terrain = new WorldTerrain(mc.level);
             int above = terrain.ground((int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
-            if (fromHere && TerrainView.known(above) && above > player.getY() + 0.5) {
+            if (this.inside(player, player.getY())) {
+                if (fromHere && player.onGround() && !CavePilot.canTakeOff(new CaveWorld(player.getY()), player.getX(), player.getY(),
+                        player.getZ(), to.x(), to.z())) {
+                    return JelloText.t("elytra.refuse.tight", "Too tight to take off here: find a more open spot");
+                }
+            } else if (fromHere && TerrainView.known(above) && above > player.getY() + 0.5) {
                 return JelloText.t("elytra.refuse.roof", "Need open sky to take off");
             }
             int spare = this.keepSpare.getCurrentValue().intValue();
@@ -413,11 +434,13 @@ public class ElytraAutopilot extends Module {
             // a new course mid-flight is the same flight
             this.flights++;
         }
-        this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), mc.level, to, paused, player.getYRot(), player.getXRot());
+        CaveWorld cave = this.inside(player, player.getY()) ? new CaveWorld(player.getY()) : null;
+        FlightPilot pilot = cave != null ? new CavePilot(config, to.x(), to.y(), to.z(), cave) : new FlightPilot(config, to.x(), to.z());
+        this.flight = new Flight(pilot, cave, mc.level, to, paused, player.getYRot(), player.getXRot());
         this.flight.quietEnding = this.quietNext;
         this.lastEnding = null;
         FlightPreview.clear();
-        WorldTerrain terrain = this.flight.terrain;
+        TerrainView terrain = this.flight.terrain;
 
         int distance = (int) Math.round(Math.hypot(to.x() - player.getX(), to.z() - player.getZ()));
         this.tell(JelloText.t("elytra.start", "Flying to {0}, {1} blocks", to.label(), distance));
@@ -498,6 +521,10 @@ public class ElytraAutopilot extends Module {
         }
 
         FlightPilot.Input in = this.input(player, flight);
+        if (flight.cave != null) {
+            flight.cave.refresh(player.getY());
+            ((CavePilot) flight.pilot).rocketPower(ElytraGear.rocketPower(player));
+        }
         FlightPilot.Output out = flight.pilot.tick(in, flight.terrain);
         flight.lastYaw = flight.yaw;
         flight.lastPitch = flight.pitch;
@@ -514,7 +541,9 @@ public class ElytraAutopilot extends Module {
         }
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
                 ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player), flight.rough);
-        this.ribbon = SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ());
+        this.ribbon = flight.cave != null
+                ? SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ(), ((CavePilot) flight.pilot).ahead())
+                : SkyRibbon.plan(this.view, player.getX(), player.getY(), player.getZ());
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
             this.finish(player, flight);
@@ -753,9 +782,11 @@ public class ElytraAutopilot extends Module {
         if (player == null || level == null) {
             return FlightEstimate.UNAVAILABLE;
         }
-        String refusal = this.preflight(player, new Destination(x, z, label), fromHere);
-        return FlightViews.estimate(new WorldTerrain(level), sx, sy, sz, x, z, knownY,
-                this.cruiseHeight.getCurrentValue().intValue(), ElytraGear.allRockets(player), this.rocketsKept(),
+        // under the roof Jello AI walks to a spot with room first, so none here is no refusal
+        String refusal = this.preflight(player, new Destination(x, z, label), fromHere && !this.inside(player, player.getY()));
+        boolean inside = this.inside(player, sy);
+        return FlightViews.estimate(inside ? new CaveWorld(sy) : new WorldTerrain(level), sx, sy, sz, x, z, knownY,
+                inside ? CavePilot.OVER_GROUND : this.cruiseHeight.getCurrentValue().intValue(), ElytraGear.allRockets(player), this.rocketsKept(),
                 this.elytraSeconds(player), refusal);
     }
 
@@ -806,13 +837,14 @@ public class ElytraAutopilot extends Module {
             double x = Double.parseDouble(parts[0]);
             double z = Double.parseDouble(parts[parts.length - 1]);
             String label = (long) Math.floor(x) + " " + (long) Math.floor(z);
-            return new Destination(Math.floor(x) + 0.5, Math.floor(z) + 0.5, label);
+            double y = parts.length == 3 ? Double.parseDouble(parts[1]) : Double.NaN;
+            return new Destination(Math.floor(x) + 0.5, y, Math.floor(z) + 0.5, label);
         }
         Waypoint other = null;
         for (Waypoint waypoint : WaypointStore.current().all()) {
             if (waypoint.name().equalsIgnoreCase(text)) {
                 if (waypoint.dim().equals(dimension)) {
-                    return new Destination(waypoint.pos().getX() + 0.5, waypoint.pos().getZ() + 0.5, waypoint.name());
+                    return new Destination(waypoint.pos().getX() + 0.5, waypoint.pos().getY(), waypoint.pos().getZ() + 0.5, waypoint.name());
                 }
                 other = waypoint;
             }

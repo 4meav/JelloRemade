@@ -12,6 +12,7 @@ package com.mentalfrostbyte.jello.ai.world;
  * bits 21-23  tool class (TOOL_*)
  * bit  24     needs the right tool to drop and to break at full speed
  * bits 25-26  tool tier needed (0 any, 1 stone, 2 iron, 3 diamond)
+ * bit  27     water poured on it runs into it (leaves, grates, chests), not on top
  * </pre>
  */
 public final class Nav {
@@ -85,6 +86,18 @@ public final class Nav {
     public static int entry(int shape, int flags, float hardness, int tool, boolean needsTool, int tier) {
         return shape & 0xF | flags & 0xFFF0 | bucket(hardness) << 16 | (tool & 7) << 21 | (needsTool ? 1 << 24 : 0)
                 | (tier & 3) << 25;
+    }
+
+    private static final int SOAKS = 1 << 27;
+
+    /** {@code e} for a block that takes poured water into itself. */
+    public static int soaking(int e) {
+        return e | SOAKS;
+    }
+
+    /** Water poured onto this floor stays on top of it, a block deep: something to land a long fall in. */
+    public static boolean holdsWater(int e) {
+        return shape(e) == SHAPE_FULL && (e & SOAKS) == 0 && !has(e, F_LOW_STEP) && !has(e, F_AVOID) && !has(e, F_LAVA);
     }
 
     /** The bucket for a hardness; negative means unbreakable. */

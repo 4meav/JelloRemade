@@ -191,6 +191,7 @@ final class AiChat {
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
             case JobSpec.Goal g -> g.label();
+            case JobSpec.Fill f -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(f);
             case JobSpec.Build b -> JelloText.t("ai.cmd.what.build", "Build {0}", b.label());
         };
     }

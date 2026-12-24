@@ -70,7 +70,7 @@ class GrammarTest {
         @Override
         public boolean isBlock(String id) {
             return Set.of("minecraft:diamond_ore", "minecraft:deepslate_diamond_ore", "minecraft:oak_log",
-                    "minecraft:tin_ore").contains(id);
+                    "minecraft:tin_ore", "minecraft:oak_planks", "minecraft:stone", "minecraft:dirt", "minecraft:glass").contains(id);
         }
 
         @Override
@@ -105,6 +105,36 @@ class GrammarTest {
 
     private String error(String line) {
         return assertInstanceOf(AiGrammar.Error.class, this.grammar.parse(line).getFirst(), line).why();
+    }
+
+    @Test
+    void boxesToFill() {
+        JobSpec.Fill fill = assertInstanceOf(JobSpec.Fill.class, this.job("fill oak planks ~1 ~ ~1 ~7 ~3 ~5"));
+        assertEquals(JobSpec.Fill.Shape.FILL, fill.shape());
+        assertEquals("minecraft:oak_planks", fill.block());
+        assertEquals(new BlockPos(101, 70, 101), fill.corner1());
+        assertEquals(new BlockPos(107, 73, 105), fill.corner2());
+        assertEquals("7×4×5", fill.label());
+        assertTrue(fill.chests() && !fill.swap() && !fill.clearInside());
+
+        JobSpec.Fill walls = assertInstanceOf(JobSpec.Fill.class, this.job("walls 0 60 0 6 63 4 glass swap empty nochest"));
+        assertEquals(JobSpec.Fill.Shape.WALLS, walls.shape());
+        assertEquals("minecraft:glass", walls.block());
+        assertTrue(walls.swap() && walls.clearInside() && !walls.chests());
+
+        assertTrue(this.error("shell glass").contains("Mark a box"));
+        this.world.selection = (JobSpec.Area) this.job("area 0 60 0 6 63 4");
+        assertEquals(new BlockPos(6, 63, 4), assertInstanceOf(JobSpec.Fill.class, this.job("shell glass sel")).corner2());
+
+        for (String line : List.of("replace stone, dirt with oak planks", "replace stone and dirt with oak_planks sel")) {
+            JobSpec.Fill replace = assertInstanceOf(JobSpec.Fill.class, this.job(line), line);
+            assertEquals(List.of("minecraft:stone", "minecraft:dirt"), replace.replace(), line);
+            assertEquals("minecraft:oak_planks", replace.block(), line);
+        }
+        assertTrue(this.error("replace stone").contains("with glass"));
+        assertTrue(this.error("fill").contains("oak_planks"));
+        assertTrue(this.error("fill marble sel").contains("marble"));
+        assertTrue(this.error("fill stone 1 2 3").contains("two corners"));
     }
 
     @Test

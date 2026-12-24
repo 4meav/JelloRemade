@@ -45,7 +45,7 @@ final class RouteBuild {
         }
         return switch (step.kind()) {
             case ASCEND, PARKOUR -> RouteDetail.Move.JUMP;
-            case FALL -> RouteDetail.Move.FALL;
+            case FALL, BUCKET_FALL -> RouteDetail.Move.FALL;
             case CLIMB_UP, CLIMB_DOWN -> RouteDetail.Move.CLIMB;
             case SWIM_UP, SWIM_DOWN -> RouteDetail.Move.SWIM;
             case BOAT -> RouteDetail.Move.BOAT;

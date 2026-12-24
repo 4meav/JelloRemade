@@ -63,7 +63,9 @@ public interface ElytraSettings {
         /** No flights in the Nether. */
         REFUSE,
         /** Fly only above the Nether roof. */
-        ABOVE_ROOF_ONLY
+        ABOVE_ROOF_ONLY,
+        /** Above the roof, and under it between the rocks (CR-B5-ELYTRA-NETHER). */
+        INSIDE_TOO
     }
 
     /**

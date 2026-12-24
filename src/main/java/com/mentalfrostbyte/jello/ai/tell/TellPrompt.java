@@ -15,6 +15,7 @@ public final class TellPrompt {
     public static final String EXPLORE = "explore";
     public static final String MINE = "mine";
     public static final String CLEAR_AREA = "clear_area";
+    public static final String FILL_BOX = "fill_box";
     public static final String STASH = "stash";
     public static final String GOAL = "goal";
     public static final String QUEUE_OPTIONS = "queue_options";
@@ -139,6 +140,29 @@ public final class TellPrompt {
                         "length", integer("Size forward from the player, in blocks."),
                         "depth", integer("Blocks down from the player's feet."),
                         "keep", choice("What to keep: ores, everything or nothing.", "ores", "everything", "nothing"))));
+
+        JsonObject takeOut = described("array", "For replace: Minecraft ids of the blocks to take out.");
+        takeOut.add("items", typed("string"));
+        JsonObject fill = tool(FILL_BOX, "Place blocks in a box: fill it, put walls round it, build a hollow shell, or replace "
+                        + "some blocks in it with others. Two corners the player typed, or a size that starts in front of "
+                        + "the player.",
+                props(
+                        "mode", choice("fill: the whole box; walls: its four sides; shell: walls, floor and ceiling; "
+                                + "replace: only where the blocks in replace are.", "fill", "walls", "shell", "replace"),
+                        "block", string("The block to place, as a Minecraft id such as minecraft:oak_planks."),
+                        "replace", takeOut,
+                        "from", point("One corner the player typed."),
+                        "to", point("The opposite corner the player typed."),
+                        "width", integer("Size across, in blocks."),
+                        "length", integer("Size forward from the player, in blocks."),
+                        "height", integer("Blocks up from the player's feet."),
+                        "take_out_first", bool("True when the player wants blocks already there swapped for the new ones. "
+                                + "Otherwise they stay."),
+                        "clear_inside", bool("For walls and shell: true when the player wants the inside emptied.")),
+                "mode", "block");
+        // Claude takes at most 24 optional parameters over all strict tools, and refuses the whole request past that.
+        fill.addProperty("strict", false);
+        tools.add(fill);
 
         tools.add(tool(STASH, "Walk to a place and put the inventory into its chest.",
                 props("place", string("Name of the saved place with the chest, exactly as the game block lists it.")),

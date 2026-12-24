@@ -20,16 +20,17 @@ class TellPromptTest {
             "multipleOf", "minLength", "maxLength", "pattern", "format", "maxItems", "anyOf", "oneOf", "allOf", "$ref");
 
     @Test
-    void tenStrictToolsInPlanOrder() {
+    void toolsInPlanOrderAndStrictButOne() {
         JsonArray tools = TellPrompt.tools();
         List<String> names = new ArrayList<>();
         for (JsonElement tool : tools) {
             JsonObject object = tool.getAsJsonObject();
             names.add(object.get("name").getAsString());
-            assertTrue(object.get("strict").getAsBoolean(), object.get("name").getAsString());
+            assertEquals(!object.get("name").getAsString().equals("fill_box"), object.get("strict").getAsBoolean(),
+                    object.get("name").getAsString());
             assertFalse(object.get("description").getAsString().isBlank());
         }
-        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "stash", "goal",
+        assertEquals(List.of("go_to", "go_to_block", "follow", "explore", "mine", "clear_area", "fill_box", "stash", "goal",
                 "queue_options", "cannot_do"), names);
         assertTrue(tools.size() <= 20, "at most 20 strict tools");
     }
@@ -39,7 +40,7 @@ class TellPromptTest {
         int optional = 0;
         for (JsonElement tool : TellPrompt.tools()) {
             JsonObject schema = tool.getAsJsonObject().getAsJsonObject("input_schema");
-            optional += optionalCount(schema);
+            optional += tool.getAsJsonObject().get("strict").getAsBoolean() ? optionalCount(schema) : 0; // only strict ones count
         }
         assertEquals(22, optional);
         assertTrue(optional <= 24, "at most 24 optional parameters");
@@ -67,7 +68,7 @@ class TellPromptTest {
     void toolsAreACopy() {
         JsonArray first = TellPrompt.tools();
         first.remove(0);
-        assertEquals(10, TellPrompt.tools().size());
+        assertEquals(11, TellPrompt.tools().size());
     }
 
     private static int optionalCount(JsonObject schema) {

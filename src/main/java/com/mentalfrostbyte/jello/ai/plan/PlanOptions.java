@@ -25,19 +25,20 @@ import java.util.function.LongPredicate;
  *                   onto out of water; null for none
  * @param mobs       dangerous mobs to walk around ({@link MobField}); null for none
  * @param boat       a boat to cross water with
+ * @param bucketDrop highest drop landed in water poured from a carried bucket; 0 for none
  */
 public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, boolean parkour, int maxDrop,
                           boolean doors, boolean swim, boolean avoidWater, boolean sprint, boolean digDown,
                           BreakTime breakTime, int maxNodes, long budgetMs, double minPartial,
                           LongPredicate blocked, LongPredicate noBreak, LongPredicate soft, MobField mobs,
-                          Boats.Use boat) {
+                          Boats.Use boat, int bucketDrop) {
 
     /** Without {@code soft}, {@code mobs} and a boat. */
     public PlanOptions(boolean canBreak, boolean canPlace, int throwaways, boolean parkour, int maxDrop, boolean doors,
                        boolean swim, boolean avoidWater, boolean sprint, boolean digDown, BreakTime breakTime, int maxNodes,
                        long budgetMs, double minPartial, LongPredicate blocked, LongPredicate noBreak) {
         this(canBreak, canPlace, throwaways, parkour, maxDrop, doors, swim, avoidWater, sprint, digDown, breakTime,
-                maxNodes, budgetMs, minPartial, blocked, noBreak, null, null, Boats.Use.NO);
+                maxNodes, budgetMs, minPartial, blocked, noBreak, null, null, Boats.Use.NO, 0);
     }
 
     /** Board 13's defaults with bare hands and no blocks: walk, open doors, swim, drop 3. */
@@ -53,44 +54,44 @@ public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, bo
     public PlanOptions withBreak(boolean on) {
         return new PlanOptions(on, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft, this.mobs, this.boat);
+                this.blocked, this.noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     public PlanOptions withPlace(boolean on, int throwaways) {
         return new PlanOptions(this.canBreak, on, throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft, this.mobs, this.boat);
+                this.blocked, this.noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     public PlanOptions withTools(BreakTime breakTime) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, breakTime, this.maxNodes, this.budgetMs,
-                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs, this.boat);
+                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     public PlanOptions withBudget(int maxNodes, long budgetMs) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, this.breakTime, maxNodes, budgetMs,
-                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs, this.boat);
+                this.minPartial, this.blocked, this.noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     public PlanOptions withMovement(boolean parkour, int maxDrop, boolean swim, boolean avoidWater, boolean digDown) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, parkour, maxDrop, this.doors, swim,
                 avoidWater, this.sprint, digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft, this.mobs, this.boat);
+                this.blocked, this.noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     public PlanOptions withBlocked(LongPredicate blocked, LongPredicate noBreak) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors,
                 this.swim, this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs,
-                this.minPartial, blocked, noBreak, this.soft, this.mobs, this.boat);
+                this.minPartial, blocked, noBreak, this.soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     /** With floors never to drop onto ({@link #soft}); parkour off, since a jump lands like a fall. */
     public PlanOptions withSoft(LongPredicate soft) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, false, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, soft, this.mobs, this.boat);
+                this.blocked, this.noBreak, soft, this.mobs, this.boat, this.bucketDrop);
     }
 
     /** Not through deep water at all: wading and bridges only. */
@@ -102,13 +103,21 @@ public record PlanOptions(boolean canBreak, boolean canPlace, int throwaways, bo
     public PlanOptions withMobs(MobField mobs) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft, mobs == null || mobs.isEmpty() ? null : mobs, this.boat);
+                this.blocked, this.noBreak, this.soft, mobs == null || mobs.isEmpty() ? null : mobs, this.boat,
+                this.bucketDrop);
     }
 
     /** With a boat to cross water with. */
     public PlanOptions withBoat(Boats.Use boat) {
         return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
                 this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
-                this.blocked, this.noBreak, this.soft, this.mobs, boat);
+                this.blocked, this.noBreak, this.soft, this.mobs, boat, this.bucketDrop);
+    }
+
+    /** With a water bucket to land drops of up to {@code drop} blocks with; 0 for none. */
+    public PlanOptions withBucket(int drop) {
+        return new PlanOptions(this.canBreak, this.canPlace, this.throwaways, this.parkour, this.maxDrop, this.doors, this.swim,
+                this.avoidWater, this.sprint, this.digDown, this.breakTime, this.maxNodes, this.budgetMs, this.minPartial,
+                this.blocked, this.noBreak, this.soft, this.mobs, this.boat, drop);
     }
 }

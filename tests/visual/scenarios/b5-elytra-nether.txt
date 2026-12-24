@@ -1,0 +1,56 @@
+# Elytra Autopilot under the Nether roof (CR-B5-ELYTRA-NETHER): with Nether set to "Inside too", three flights of about
+# 400 blocks through a real Nether in survival, each a Jello AI Fly job (walks to a spot with room, flies between the
+# rocks and over the lava, lands, walks what is left). Health and rockets show in the captures.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-elytra-nether.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /gamerule spawn_mobs false
+cmd /execute in minecraft:the_nether run tp @s 0 100 0
+sleep-real 8000
+cmd /execute in minecraft:the_nether run spreadplayers 0 0 0 1 under 100 false @s
+sleep-real 6000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+cmd /item replace entity @s hotbar.1 with minecraft:firework_rocket 64
+cmd /item replace entity @s hotbar.2 with minecraft:diamond_pickaxe
+setting Elytra Autopilot|Nether|Inside too
+sleep-real 3000
+log step 1 east
+ai engine fly ~400 ~ ~0
+sleep-real 6000
+frames 2
+capture nether_01_flying
+sleep-real 5000
+frames 2
+capture nether_02_flying
+sleep-job 90000
+ai engine status
+frames 2
+capture nether_03_after
+log step 2 south
+ai engine exec stop
+sleep-real 1000
+ai engine fly ~0 ~ ~400
+sleep-real 9000
+frames 2
+capture nether_04_flying
+sleep-job 90000
+ai engine status
+frames 2
+capture nether_05_after
+log step 3 north west
+ai engine exec stop
+sleep-real 1000
+ai engine fly ~-300 ~ ~-300
+sleep-real 9000
+frames 2
+capture nether_06_flying
+sleep-job 90000
+ai engine status
+frames 2
+capture nether_07_after
+quit

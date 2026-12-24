@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Pure Java: the module feeds it the game, the tests feed it made-up terrain and {@link GlideModel}.
  */
-public final class FlightPilot {
+public class FlightPilot {
     public static final float YAW_RATE = 8.0F;
     public static final float PITCH_RATE = 6.0F;
     public static final float CLIMB_PITCH = -40.0F;

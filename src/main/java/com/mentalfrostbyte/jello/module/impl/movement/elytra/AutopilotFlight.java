@@ -74,7 +74,8 @@ final class AutopilotFlight implements ElytraFlight {
         if (player != null && !player.level().dimension().equals(dim)) {
             return StartResult.refused(JelloText.t("elytra.refuse.otherDim", "{0} is in another dimension", label));
         }
-        why = module().start(new ElytraAutopilot.Destination(pos.getX() + 0.5, pos.getZ() + 0.5, label), quietEnding);
+        why = module().start(new ElytraAutopilot.Destination(pos.getX() + 0.5, yKnown ? pos.getY() : Double.NaN, pos.getZ() + 0.5,
+                label), quietEnding);
         return why == null ? new StartResult(StartResult.Outcome.STARTED, 0, null, null) : StartResult.refused(why);
     }
 
@@ -161,8 +162,37 @@ final class AutopilotFlight implements ElytraFlight {
         return s.spot();
     }
 
+    /** The last look for room under the Nether's roof: a screen asks every frame, and it takes a while. */
+    private @Nullable BlockPos caveFor;
+    private @Nullable BlockPos caveFrom;
+    private int caveAt;
+    private LandingFinder.@Nullable Spot caveSpot;
+
+    @Override
+    public boolean roomToTakeOff(BlockPos pos, ResourceKey<Level> dim) {
+        ElytraAutopilot autopilot = module();
+        LocalPlayer player = Minecraft.getInstance().player;
+        return autopilot == null || player == null || !player.onGround() || !player.level().dimension().equals(dim)
+                || !autopilot.inside(player, player.getY())
+                || CavePilot.canTakeOff(new CaveWorld(player.getY()), player.getX(), player.getY(), player.getZ(), pos.getX() + 0.5, pos.getZ() + 0.5);
+    }
+
     @Override
     public @Nullable BlockPos takeOffSpot(BlockPos pos, ResourceKey<Level> dim) {
+        ElytraAutopilot autopilot = module();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (autopilot != null && player != null && player.level().dimension().equals(dim) && autopilot.inside(player, player.getY())) {
+            if (!pos.equals(this.caveFor) || !player.blockPosition().equals(this.caveFrom) || player.tickCount - this.caveAt > 200
+                    || player.tickCount < this.caveAt) {
+                this.caveFor = pos.immutable();
+                this.caveFrom = player.blockPosition();
+                this.caveAt = player.tickCount;
+                this.caveSpot = !player.onGround() ? null : CavePilot.takeOffSpot(new CaveWorld(player.getY()), player.getX(), player.getY(),
+                        player.getZ(), pos.getX() + 0.5, pos.getZ() + 0.5, 40);
+            }
+            LandingFinder.Spot open = this.caveSpot;
+            return open == null ? null : new BlockPos(open.x(), open.y(), open.z());
+        }
         TakeOffFinder.Spot spot = this.spot(pos, dim);
         return spot == null ? null : new BlockPos(spot.x(), spot.y(), spot.z());
     }

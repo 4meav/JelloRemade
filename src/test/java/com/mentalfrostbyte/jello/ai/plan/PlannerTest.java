@@ -472,4 +472,57 @@ class PlannerTest {
         PathResult through = plan(w, 0, 1, -8, Goals.block(6, 1, -8), o);
         assertEquals(PathResult.Status.FOUND, through.status());
     }
+
+    /** A ledge 20 above a stone floor, nothing else to climb down by. */
+    private static TestWorld ledge() {
+        TestWorld w = flat();
+        w.fill(-3, 1, -3, 0, 20, 3, 'B');
+        return w;
+    }
+
+    @Test
+    void longDropLandsInPouredWaterWithABucket() {
+        TestWorld w = ledge();
+        assertEquals(PathResult.Status.NO_PATH, plan(w, -1, 21, 0, Goals.block(8, 1, 0), WALK_ONLY).status());
+        PathResult r = plan(w, -1, 21, 0, Goals.block(8, 1, 0), WALK_ONLY.withBucket(64));
+        assertEquals(PathResult.Status.FOUND, r.status(), r.steps().toString());
+        assertEquals(1, count(r, MoveKind.BUCKET_FALL), r.steps().toString());
+        PathStep fall = r.steps().stream().filter(s -> s.kind() == MoveKind.BUCKET_FALL).findFirst().orElseThrow();
+        assertEquals(20, Pos.y(fall.from()) - Pos.y(fall.to()));
+        assertEquals(PathResult.Status.NO_PATH, plan(w, -1, 21, 0, Goals.block(8, 1, 0), WALK_ONLY.withBucket(19)).status());
+    }
+
+    @Test
+    void shortDropsNeedNoBucketAndStairsBeatIt() {
+        TestWorld w = flat();
+        w.fill(-3, 1, -3, 0, 3, 3, 'B');
+        PathResult r = plan(w, -1, 4, 0, Goals.block(4, 1, 0), WALK_ONLY.withBucket(64));
+        assertEquals(0, count(r, MoveKind.BUCKET_FALL), r.steps().toString());
+        assertEquals(1, count(r, MoveKind.FALL), r.steps().toString());
+        // 5 down, with steps right beside: quicker than getting the bucket out.
+        w = flat();
+        w.fill(-3, 1, -3, 0, 5, 3, 'B');
+        for (int i = 1; i <= 4; i++) {
+            w.fill(i, 1, 0, i, 5 - i, 0, 'B');
+        }
+        r = plan(w, 0, 6, 0, Goals.block(6, 1, 0), WALK_ONLY.withBucket(64));
+        assertEquals(0, count(r, MoveKind.BUCKET_FALL), r.steps().toString());
+    }
+
+    @Test
+    void waterIsOnlyPouredWhereItStaysAndDoesNoHarm() {
+        for (char floor : new char[]{'s', 'm', 'c'}) {
+            TestWorld w = ledge();
+            w.fill(-32, 0, -32, 32, 0, 32, floor);
+            assertEquals(PathResult.Status.NO_PATH, plan(w, -1, 21, 0, Goals.block(8, 1, 0), WALK_ONLY.withBucket(64)).status(),
+                    "poured on '" + floor + "'");
+        }
+        PlanOptions farm = WALK_ONLY.withBucket(64).withSoft(p -> Pos.y(p) == 0);
+        assertEquals(PathResult.Status.NO_PATH, plan(ledge(), -1, 21, 0, Goals.block(8, 1, 0), farm).status());
+        int stone = Nav.entry(Nav.SHAPE_FULL, 0, 1.5f, Nav.TOOL_PICKAXE, true, 0);
+        assertTrue(Nav.holdsWater(stone));
+        assertFalse(Nav.holdsWater(Nav.soaking(stone)), "leaves and chests take the water in");
+        assertTrue(Nav.floor(Nav.soaking(stone)));
+        assertEquals(Nav.tier(stone), Nav.tier(Nav.soaking(stone)));
+    }
 }

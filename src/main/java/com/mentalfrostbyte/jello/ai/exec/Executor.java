@@ -97,6 +97,9 @@ public final class Executor {
     /** The boat this executor put on the water: the only one it breaks and takes along. */
     private @Nullable AbstractBoat ownBoat;
     private boolean pickUp;
+    /** A long drop into poured water; null when there is none. */
+    private @Nullable BucketFall fall;
+    private boolean bucketFailed;
 
     /** Starts walking {@code steps}; whatever ran before stops. */
     public void start(List<PathStep> steps, ExecOptions options) {
@@ -129,6 +132,9 @@ public final class Executor {
         this.inv.cancel();
         this.input.release();
         this.hasTarget = false;
+        if (!this.falling()) {
+            this.fall = null;
+        }
     }
 
     public boolean running() {
@@ -163,6 +169,10 @@ public final class Executor {
         State boat = this.boat(mc, player, level, run);
         if (boat != null) {
             return boat;
+        }
+        PathStep now = run.current();
+        if (now != null && now.kind() == MoveKind.BUCKET_FALL && MoveSteer.broken(now, this.live)) {
+            return this.bucket(mc, player, run, now);
         }
         NavReader planned = new NavReader(McNavWorld.get().world(this.options.legit()));
         Body body = body(player);
@@ -227,6 +237,61 @@ public final class Executor {
             return this.fail(State.STUCK, Problem.BOAT, run.steps().get(Math.min(at, run.size() - 1)).to());
         }
         return run.current() == null ? State.DONE : State.RUNNING;
+    }
+
+    /** Gets ready for a long drop into poured water; {@link #tickFall()} carries on once over the edge. */
+    private State bucket(Minecraft mc, LocalPlayer player, PathRunner run, PathStep step) {
+        if (this.fall == null) {
+            this.pause();
+            this.fall = new BucketFall(this, step, player);
+        }
+        if (this.fall.tick(mc) == BucketFall.State.FAILED) {
+            this.fall = null;
+            this.bucketFailed = true;
+            this.pause();
+            this.blockedAt = step.to();
+            return this.fail(State.OFF_PATH, Problem.OFF_PATH);
+        }
+        return State.RUNNING;
+    }
+
+    /** Falling toward water it pours, or scooping it up: {@link #tickFall()} drives the player, whatever the job does. */
+    public boolean falling() {
+        return this.fall != null && this.fall.committed();
+    }
+
+    /** One tick of such a drop. */
+    public void tickFall() {
+        BucketFall fall = this.fall;
+        Minecraft mc = Minecraft.getInstance();
+        if (fall == null) {
+            return;
+        }
+        if (mc.player != fall.player || mc.gameMode == null || fall.player.isDeadOrDying()) {
+            this.fall = null;
+            this.input.release();
+            return;
+        }
+        if (fall.tick(mc) == BucketFall.State.RUNNING) {
+            return;
+        }
+        this.fall = null;
+        this.bucketFailed |= fall.hurt();
+        this.input.release();
+        PathRunner run = this.runner;
+        if (run != null && run.current() == fall.step && body(fall.player).flatDistance(fall.step.to()) < 1
+                && Math.abs(fall.player.getY() - Pos.y(fall.step.to())) < 1) {
+            run.skipTo(run.index() + 1);
+        }
+    }
+
+    /** A drop into poured water hurt or never started, since {@link #forgetBucket()}. */
+    public boolean bucketFailed() {
+        return this.bucketFailed;
+    }
+
+    public void forgetBucket() {
+        this.bucketFailed = false;
     }
 
     /** On the way over water by boat, getting in and out included. */
@@ -567,7 +632,7 @@ public final class Executor {
             return 0;
         }
         MoveKind kind = step.kind();
-        boolean drops = kind == MoveKind.FALL || kind == MoveKind.DESCEND || kind == MoveKind.DIG_DOWN;
+        boolean drops = kind == MoveKind.FALL || kind == MoveKind.BUCKET_FALL || kind == MoveKind.DESCEND || kind == MoveKind.DIG_DOWN;
         return drops ? Math.max(0, Pos.y(step.from()) - Pos.y(step.to())) : 0;
     }
 

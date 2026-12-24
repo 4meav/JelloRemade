@@ -60,6 +60,7 @@ public final class AiSettings {
     private HostileAction hostiles = HostileAction.KEEP_GOING;
     private boolean goAroundMobs = true;
     private boolean useBoats = true;
+    private boolean landWithBucket = true;
     private boolean fightMobs = true;
     private int hostileRange = 5;
     private boolean pauseOnInput = true;
@@ -255,6 +256,16 @@ public final class AiSettings {
     /** Plans leave dangerous mobs room, and change when one comes into the way (CR-B5-AI-MOBS). */
     public boolean goAroundMobs() {
         return this.goAroundMobs;
+    }
+
+    /** Drops further than {@link #maxDrop()} with a water bucket carried, poured before landing and scooped up again. */
+    public boolean landWithBucket() {
+        return this.landWithBucket;
+    }
+
+    public void setLandWithBucket(boolean on) {
+        this.landWithBucket = on;
+        this.changed();
     }
 
     /** Crosses water in a boat the player carries when that is quicker than swimming (CR-B5-AI-BOATS). */

@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.ai.exec.MoveSteer;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
+import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.MoveKind;
 import com.mentalfrostbyte.jello.ai.plan.PathStep;
@@ -20,7 +21,6 @@ import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.schematic.BlockMatch;
-import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
@@ -62,7 +62,7 @@ import java.util.Set;
 import java.util.function.LongPredicate;
 
 /**
- * Builds the loaded schematic (the user: "allow Jello AI to build schematics or litematics"): blocks in the way go first,
+ * Builds the loaded schematic, or a box ({@link FillPlan}: fill, walls, shell, replace) (the user: "allow Jello AI to build schematics or litematics"): blocks in the way go first,
  * then layer by layer from the bottom, standing within reach and placing what can be clicked, facing the right way
  * ({@link PlacementSolver}). Items come from the bag, then from chests it knows; what is in neither, it asks for. Blocks
  * it put down to climb on are taken away at the end, and then it looks everything over once more.
@@ -92,10 +92,9 @@ final class BuildJob extends Job {
     /** Ticks one block takes, before it knows its own pace. */
     static final int TICKS_EACH = 8;
 
-    private final JobSpec.Build build;
     /** A goal runs it: what is missing is told, not asked. */
     private final boolean child;
-    private @Nullable PlacementView view;
+    private @Nullable BuildPlan view;
     private AreaPattern box = new AreaPattern(0, 0, 0, false, false);
     private Step step = Step.NEXT;
     private Phase phase = Phase.CLEAR;
@@ -131,9 +130,9 @@ final class BuildJob extends Job {
     private final Turner turner;
     private final Intent still = new Intent();
 
-    BuildJob(JelloAiEngine ai, JobSpec.Build build, boolean child) {
-        super(ai, build);
-        this.build = build;
+    /** @param spec a {@link JobSpec.Build} or {@link JobSpec.Fill} */
+    BuildJob(JelloAiEngine ai, JobSpec spec, boolean child) {
+        super(ai, spec);
         this.child = child;
         this.turner = new Turner(ai.turning(), new Random());
     }
@@ -149,9 +148,15 @@ final class BuildJob extends Job {
             return Tick.RUNNING;
         }
         if (this.view == null) {
-            PlacementView now = SchematicManager.get().activeView();
+            BuildPlan now = this.plan(level);
             if (now == null) {
-                return Tick.failed(JelloText.t("ai.build.none", "Load a schematic first"));
+                return Tick.failed(this.spec instanceof JobSpec.Fill
+                        ? JelloText.t("ai.fill.farAway", "Part of that box isn't loaded: go closer first")
+                        : JelloText.t("ai.build.none", "Load a schematic first"));
+            }
+            if (this.spec instanceof JobSpec.Fill fill && now.total() == 0 && !fill.clearInside()) {
+                return Tick.failed(fill.shape() == JobSpec.Fill.Shape.REPLACE ? JelloText.t("ai.fill.noneThere", "None of those blocks are in the box")
+                        : JelloText.t("ai.fill.full", "There is nothing to fill there"));
             }
             this.view = now;
             this.layer = now.min().getY();
@@ -169,11 +174,19 @@ final class BuildJob extends Job {
         };
     }
 
-    private Tick next(LocalPlayer player, ClientLevel level, PlacementView view) {
+    private @Nullable BuildPlan plan(ClientLevel level) {
+        if (this.spec instanceof JobSpec.Fill fill) {
+            return FillPlan.of(fill, level, this.ai::liveEntry);
+        }
+        PlacementView view = SchematicManager.get().activeView();
+        return view == null ? null : new BuildPlan.OfSchematic(view, this.spec instanceof JobSpec.Build b && b.clearAir());
+    }
+
+    private Tick next(LocalPlayer player, ClientLevel level, BuildPlan view) {
         this.ai.executor().input().release();
         if (this.phase == Phase.CLEAR || this.phase == Phase.TIDY) {
             AreaPattern where = this.phase == Phase.CLEAR ? this.box : this.around(this.scaffold);
-            LongPredicate todo = this.phase == Phase.CLEAR ? this::inTheWay : this::scaffolding;
+            LongPredicate todo = this.phase == Phase.CLEAR ? this::toClear : this::scaffolding;
             long pos = where.pick(this.ai.feet(), todo);
             if (pos != Long.MIN_VALUE) {
                 this.target = pos;
@@ -210,7 +223,7 @@ final class BuildJob extends Job {
     }
 
     /** Everything was gone over once: again while there is something to put right, else done. */
-    private Tick roundOver(ClientLevel level, PlacementView view) {
+    private Tick roundOver(ClientLevel level, BuildPlan view) {
         int open = this.open(level, view);
         // A climbing block it gave up on this round is tried again in the next, never forgotten.
         this.scaffold.removeIf((long p) -> !this.standing(p));
@@ -233,7 +246,7 @@ final class BuildJob extends Job {
     }
 
     /** What still differs from the schematic, but for what the player said to build without. */
-    private int open(ClientLevel level, PlacementView view) {
+    private int open(ClientLevel level, BuildPlan view) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(view.min(), view.max())) {
             BlockState want = view.desiredAt(p);
@@ -248,7 +261,7 @@ final class BuildJob extends Job {
     }
 
     /** Places the next block of this layer or goes to where it can; null when the layer has nothing (more) to do now. */
-    private @Nullable Tick workOnLayer(LocalPlayer player, ClientLevel level, PlacementView view) {
+    private @Nullable Tick workOnLayer(LocalPlayer player, ClientLevel level, BuildPlan view) {
         List<BlockPos> ready = new ArrayList<>();
         this.missing.clear();
         Map<Item, Integer> bag = new HashMap<>();
@@ -262,7 +275,8 @@ final class BuildJob extends Job {
                 continue;
             }
             boolean grows = BlockMatch.grows(world, want);
-            if (!grows && !world.isAir() && !world.canBeReplaced()) {
+            boolean swap = !grows && solid(world);
+            if (swap && !(view.oneByOne() && this.inTheWay(pack(p)))) {
                 if (this.inTheWay(pack(p))) {
                     this.phase = Phase.CLEAR; // something was put there since
                     return Tick.RUNNING;
@@ -285,21 +299,31 @@ final class BuildJob extends Job {
         }
         if (!ready.isEmpty()) {
             Vec3 eye = player.getEyePosition();
-            ready.sort(Comparator.comparingDouble(p -> Vec3.atCenterOf(p).distanceToSqr(eye)));
+            // A gap first: one by one, what came out has its new block before the next comes out.
+            ready.sort(Comparator.comparing((BlockPos p) -> this.toSwap(level, p)).thenComparingDouble(p -> Vec3.atCenterOf(p).distanceToSqr(eye)));
             if (player.onGround() || player.isInWater() || player.getAbilities().flying) {
                 int solves = 0;
+                BlockPos feet = player.blockPosition();
+                boolean in = view.inside(feet.getX(), feet.getY(), feet.getZ());
                 for (BlockPos p : ready) {
+                    if (in && this.fromOutside(p)) {
+                        continue;
+                    }
                     if (Vec3.atCenterOf(p).distanceToSqr(eye) > 5 * 5 || ++solves > SOLVES) {
                         break;
                     }
-                    if (this.solve(player, level, view, p)) {
+                    if (this.toSwap(level, p)) {
+                        if (this.startSwap(player, pack(p))) {
+                            return Tick.RUNNING;
+                        }
+                    } else if (this.solve(player, level, view, p)) {
                         this.step = Step.PLACE;
                         return Tick.RUNNING;
                     }
                 }
             }
             this.target = pack(ready.getFirst());
-            this.goTo(Step.TO_PLACE);
+            this.goTo(this.toSwap(level, ready.getFirst()) ? Step.TO_BREAK : Step.TO_PLACE);
             return Tick.RUNNING;
         }
         return this.missing.isEmpty() ? null : this.fetch(player, level, view);
@@ -311,12 +335,30 @@ final class BuildJob extends Job {
         return Pos.pack(p.getX(), p.getY(), p.getZ());
     }
 
+    private static boolean solid(BlockState world) {
+        return !world.isAir() && !world.canBeReplaced();
+    }
+
+    /** One by one, there is still another block to take out before {@code pos} gets its own. */
+    private boolean toSwap(ClientLevel level, BlockPos pos) {
+        BuildPlan view = this.view;
+        BlockState want = view == null || !view.oneByOne() ? null : view.desiredAt(pos);
+        BlockState world = level.getBlockState(pos);
+        return want != null && !want.isAir() && solid(world) && !BlockMatch.grows(world, want);
+    }
+
+    /** In the way, and not one that comes out just before its new block goes in. */
+    private boolean toClear(long pos) {
+        BlockState want = this.view == null || !this.view.oneByOne() ? null : this.view.desiredAt(Pos.x(pos), Pos.y(pos), Pos.z(pos));
+        return (want == null || want.isAir()) && this.inTheWay(pos);
+    }
+
     /** A block the schematic wants gone or something else in place of; what can't be broken stays. */
     private boolean inTheWay(long pos) {
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
         ClientLevel level = Minecraft.getInstance().level;
         BlockState want = view == null ? null : view.desiredAt(Pos.x(pos), Pos.y(pos), Pos.z(pos));
-        if (want == null || level == null || this.left.contains(pos) || want.isAir() && !this.build.clearAir()) {
+        if (want == null || level == null || this.left.contains(pos) || want.isAir() && !view.clearsAir()) {
             return false;
         }
         int entry = this.ai.liveEntry(pos);
@@ -383,12 +425,109 @@ final class BuildJob extends Job {
         int again = this.tries.get(this.target);
         // Each try stands somewhere else: nearer, and the last may break its way out of what it built (built again after).
         double reach = again == 0 ? 4.0 : again == 1 ? 2.8 : 3.4;
+        LongOpenHashSet seen = step == Step.TO_BREAK && this.phase == Phase.PLACE ? this.standsToSee(this.target) : null;
+        if (seen != null && !seen.isEmpty()) {
+            Goal near = Goals.reach(x, y, z, reach);
+            this.goTo(step, (radius, column) -> new Goal() {
+                @Override
+                public boolean isAt(int px, int py, int pz) {
+                    return seen.contains(Pos.pack(px, py, pz));
+                }
+
+                @Override
+                public double heuristic(int px, int py, int pz) {
+                    return near.heuristic(px, py, pz);
+                }
+
+                @Override
+                public long anchor() {
+                    return near.anchor();
+                }
+            });
+            return;
+        }
         this.goTo(step, (radius, column) -> Goals.reach(x, y, z, reach));
+    }
+
+    /** Feet a swap of a block didn't work from: its next try stands somewhere else. */
+    private final Map<Long, LongOpenHashSet> badStands = new HashMap<>();
+
+    private boolean badStand(long pos, long feet) {
+        LongOpenHashSet bad = this.badStands.get(pos);
+        return bad != null && bad.contains(feet);
+    }
+
+    private void standFailed() {
+        if (this.phase == Phase.PLACE) {
+            this.badStands.computeIfAbsent(this.target, p -> new LongOpenHashSet()).add(this.ai.feet());
+        }
+    }
+
+    /** Where to stand to hit the block at {@code pos}: others may be in front of it. */
+    private LongOpenHashSet standsToSee(long pos) {
+        LongOpenHashSet stands = new LongOpenHashSet();
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return stands;
+        }
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int dy = -5; dy <= 2; dy++) {
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    int x = Pos.x(pos) + dx;
+                    int y = Pos.y(pos) + dy;
+                    int z = Pos.z(pos) + dz;
+                    double up = dy + 1.62 - 0.5;
+                    if (dx * dx + dz * dz + up * up > 4.2 * 4.2 || this.badStand(pos, Pos.pack(x, y, z)) || !open(level, at.set(x, y, z)) || !open(level, at.set(x, y + 1, z))
+                            || open(level, at.set(x, y - 1, z))) {
+                        continue;
+                    }
+                    if (this.box.batch(x + 0.5, y, y + 1.62, z + 0.5, pos, p -> p == pos && this.inTheWay(p),
+                            (px, py, pz) -> this.ai.liveEntry(Pos.pack(px, py, pz))).length > 0) {
+                        stands.add(Pos.pack(x, y, z));
+                    }
+                }
+            }
+        }
+        return stands;
+    }
+
+    private static boolean open(ClientLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** This block of a wall is placed from the other side, so that it doesn't shut itself in; unless there is no getting there. */
+    private boolean fromOutside(BlockPos pos) {
+        return this.view != null && this.outsideFailed < 2 && this.view.encloses(pos);
+    }
+
+    private static Goal notInside(Goal goal, BuildPlan view) {
+        return new Goal() {
+            @Override
+            public boolean isAt(int x, int y, int z) {
+                return goal.isAt(x, y, z) && !view.inside(x, y, z);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return goal.heuristic(x, y, z);
+            }
+
+            @Override
+            public long anchor() {
+                return goal.anchor();
+            }
+        };
     }
 
     private void goTo(Step step, Trip.Goals goals) {
         int again = this.tries.get(this.target);
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
+        this.outside = step == Step.TO_PLACE && this.fromOutside(new BlockPos(Pos.x(this.target), Pos.y(this.target), Pos.z(this.target)));
+        if (this.outside && view != null) {
+            Trip.Goals all = goals;
+            goals = (radius, column) -> notInside(all.goal(radius, column), view);
+        }
         Trip next = new Trip(this.ai, goals, false, false, false, false);
         if (again < TRIES - 1 && view != null) {
             // Asked on the planner's thread: the schematic only, never the world.
@@ -419,17 +558,22 @@ final class BuildJob extends Job {
             }
             case ARRIVED -> {
                 LocalPlayer player = Minecraft.getInstance().player;
-                PlacementView view = this.view;
+                BuildPlan view = this.view;
                 ClientLevel level = Minecraft.getInstance().level;
                 if (player == null || level == null || view == null || !player.onGround() && !player.isInWater() && ++this.waited < 20) {
                     return Tick.RUNNING; // it lands first
                 }
                 this.waited = 0;
+                this.outsideFailed = this.outside ? 0 : this.outsideFailed;
+                this.outside = false;
                 boolean breaks = this.step == Step.TO_BREAK;
                 this.stopTrip();
                 if (breaks ? this.startBreaking(player) : this.solve(player, level, view, RouteBuild.pos(this.target))) {
                     this.step = breaks ? Step.BREAK : Step.PLACE;
                 } else {
+                    if (breaks) {
+                        this.standFailed();
+                    }
                     this.failed(this.target);
                 }
             }
@@ -457,7 +601,17 @@ final class BuildJob extends Job {
     }
 
     /** Didn't work: again from elsewhere, or left out for this round. */
+    /** The trip on its way must end outside of walls; how many such trips found no way. */
+    private boolean outside;
+    private int outsideFailed;
+
     private void failed(long pos) {
+        if (this.outside) {
+            this.outside = false;
+            this.outsideFailed++;
+            this.step = Step.NEXT;
+            return;
+        }
         if (this.tries.addTo(pos, 1) + 1 >= TRIES) {
             this.left.add(pos);
         }
@@ -474,6 +628,9 @@ final class BuildJob extends Job {
     // ---- breaking ----
 
     private boolean startBreaking(LocalPlayer player) {
+        if (this.phase == Phase.PLACE) {
+            return this.startSwap(player, this.target);
+        }
         if (!player.onGround()) {
             return false;
         }
@@ -486,12 +643,28 @@ final class BuildJob extends Job {
             return true;
         }
         AreaPattern where = this.phase == Phase.TIDY ? this.around(this.scaffold) : this.box;
-        LongPredicate todo = this.phase == Phase.TIDY ? this::scaffolding : this::inTheWay;
+        LongPredicate todo = this.phase == Phase.TIDY ? this::scaffolding : this::toClear;
         long[] found = where.batch(player.getX(), player.getY(), player.getEyeY(), player.getZ(), this.target, todo,
                 (x, y, z) -> this.ai.liveEntry(Pos.pack(x, y, z)));
         if (found.length == 0) {
             return false;
         }
+        this.dig(new PathStep(stand, stand, MoveKind.WALK, found, new long[0], 8));
+        return true;
+    }
+
+    /** Takes out the one block at {@code pos} from here; the gap is the next thing it places. */
+    private boolean startSwap(LocalPlayer player, long pos) {
+        if (this.badStand(pos, this.ai.feet())) {
+            return false;
+        }
+        long[] found = !player.onGround() ? new long[0] : this.box.batch(player.getX(), player.getY(), player.getEyeY(), player.getZ(), pos,
+                p -> p == pos && this.inTheWay(p), (x, y, z) -> this.ai.liveEntry(Pos.pack(x, y, z)));
+        if (found.length == 0) {
+            return false;
+        }
+        this.target = pos;
+        long stand = this.ai.feet();
         this.dig(new PathStep(stand, stand, MoveKind.WALK, found, new long[0], 8));
         return true;
     }
@@ -526,8 +699,10 @@ final class BuildJob extends Job {
                 this.step = Step.NEXT;
                 if (state == Executor.State.STUCK) {
                     executor.forgetProblem();
+                    this.standFailed();
                     this.failed(at != Long.MIN_VALUE ? at : this.target);
                 } else if (this.broken == 0) {
+                    this.standFailed();
                     this.failed(this.target);
                 }
             }
@@ -540,7 +715,7 @@ final class BuildJob extends Job {
     // ---- placing ----
 
     /** Works out the click for {@code pos} from here; false when there is none. */
-    private boolean solve(LocalPlayer player, ClientLevel level, PlacementView view, BlockPos pos) {
+    private boolean solve(LocalPlayer player, ClientLevel level, BuildPlan view, BlockPos pos) {
         BlockState want = view.desiredAt(pos);
         Item item = want == null ? null : Materials.itemFor(want);
         if (!(item instanceof BlockItem)) {
@@ -566,7 +741,7 @@ final class BuildJob extends Job {
 
     private Tick place(Minecraft mc, LocalPlayer player, ClientLevel level) {
         PlacementSolver.Plan plan = this.plan;
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
         BlockState want = plan == null || view == null ? null : view.desiredAt(plan.pos());
         if (plan == null || want == null) {
             this.step = Step.NEXT;
@@ -662,10 +837,10 @@ final class BuildJob extends Job {
     // ---- materials ----
 
     /** This layer needs items the bag has none of: from a chest it knows, else it asks. */
-    private Tick fetch(LocalPlayer player, ClientLevel level, PlacementView view) {
+    private Tick fetch(LocalPlayer player, ClientLevel level, BuildPlan view) {
         this.missing.clear();
         this.missing.putAll(this.stillNeeded(player, level, view));
-        BlockPos from = this.chestWith(player, this.missing.keySet());
+        BlockPos from = view.chests() ? this.chestWith(player, this.missing.keySet()) : null;
         if (from != null) {
             Map<Item, Integer> need = Map.copyOf(this.missing);
             Map<Item, Integer> had = new HashMap<>();
@@ -706,7 +881,7 @@ final class BuildJob extends Job {
     }
 
     /** All the building still takes past what the bag holds, most wanted by the lowest layers first. */
-    private Map<Item, Integer> stillNeeded(LocalPlayer player, ClientLevel level, PlacementView view) {
+    private Map<Item, Integer> stillNeeded(LocalPlayer player, ClientLevel level, BuildPlan view) {
         Map<Item, Integer> need = new LinkedHashMap<>();
         for (int y = this.layer; y <= view.max().getY(); y++) {
             for (BlockPos p : BlockPos.betweenClosed(view.min().getX(), y, view.min().getZ(), view.max().getX(), y, view.max().getZ())) {
@@ -874,13 +1049,13 @@ final class BuildJob extends Job {
 
     @Override
     int step() {
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
         return this.step == Step.CHEST ? 1 : view == null ? 0 : Math.min(this.layer, view.max().getY()) - view.min().getY() + 1;
     }
 
     @Override
     int steps() {
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
         return this.step == Step.CHEST || view == null ? 0 : view.max().getY() - view.min().getY() + 1;
     }
 
@@ -891,9 +1066,10 @@ final class BuildJob extends Job {
 
     @Override
     AiStatus.@Nullable Building building() {
-        PlacementView view = this.view;
+        BuildPlan view = this.view;
         LocalPlayer player = Minecraft.getInstance().player;
-        if (view == null || player == null) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (view == null || player == null || level == null) {
             return null;
         }
         boolean atBlock = this.step == Step.TO_PLACE || this.step == Step.PLACE;
@@ -905,29 +1081,28 @@ final class BuildJob extends Job {
         List<AiStatus.Building.Missing> lacks = new ArrayList<>();
         this.missing.forEach((item, n) -> lacks.add(new AiStatus.Building.Missing(id(item), n)));
         Item item = !this.missing.isEmpty() ? this.missing.keySet().iterator().next() : this.placing;
-        int need = 0;
-        for (Materials.Entry e : SchematicManager.get().materials()) {
-            need = e.item() == item ? (int) Math.min(Integer.MAX_VALUE, e.need()) : need;
-        }
+        int need = item == null ? 0 : (int) Math.min(Integer.MAX_VALUE, view.need(level, item));
         AiStatus.Building.Stage stage = this.step == Step.CHEST ? AiStatus.Building.Stage.FETCHING : switch (this.phase) {
             case CLEAR -> AiStatus.Building.Stage.CLEARING;
             case PLACE -> AiStatus.Building.Stage.PLACING;
             case TIDY -> AiStatus.Building.Stage.TIDYING;
         };
-        BuildProgress progress = SchematicManager.get().progress();
         int layers = view.max().getY() - view.min().getY() + 1;
         return new AiStatus.Building(stage, item == null ? null : id(item),
                 item == null || player.hasInfiniteMaterials() ? -1 : Materials.countInInventory(player, item), need,
-                Math.min(this.layer - view.min().getY() + 1, layers), layers, progress.correct(), progress.total(),
+                Math.min(this.layer - view.min().getY() + 1, layers), layers, view.correct(level), view.total(),
                 atBlock ? RouteBuild.pos(this.target) : null, lacks);
     }
 
     /** Blocks to go at the pace so far. */
     @Override
     int etaTicks() {
-        BuildProgress progress = SchematicManager.get().progress();
+        ClientLevel level = Minecraft.getInstance().level;
+        if (this.view == null || level == null) {
+            return -1;
+        }
         double each = this.placed >= 10 ? (double) this.worked / this.placed : TICKS_EACH;
-        return (int) Math.min(Integer.MAX_VALUE, (progress.total() - progress.correct()) * each);
+        return (int) Math.min(Integer.MAX_VALUE, (this.view.total() - this.view.correct(level)) * each);
     }
 
     @Override

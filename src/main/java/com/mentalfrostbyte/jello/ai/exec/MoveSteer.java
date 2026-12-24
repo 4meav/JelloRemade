@@ -76,6 +76,16 @@ public final class MoveSteer {
         return this.placeAt(b, cell, live, out);
     }
 
+    /** Everything {@code step} breaks is gone. */
+    static boolean broken(PathStep step, Probe live) {
+        for (long p : step.breaks()) {
+            if (!gone(live.entry(p))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** A block to break is gone: open (air, a plant, flowing liquid) or something the body passes. */
     public static boolean gone(int e) {
         return Nav.shape(e) == Nav.SHAPE_OPEN || Nav.passable(e, false);
@@ -183,10 +193,12 @@ public final class MoveSteer {
         }
         out.lookPitch = switch (kind) {
             case ASCEND, CLIMB_UP, SWIM_UP, TOWER -> -5f;
-            case DESCEND, FALL, CLIMB_DOWN, SWIM_DOWN, DIG_DOWN -> 30f;
+            case DESCEND, FALL, BUCKET_FALL, CLIMB_DOWN, SWIM_DOWN, DIG_DOWN -> 30f;
             default -> 12f;
         };
         switch (kind) {
+            // BucketFall takes it from here: never over the edge without it.
+            case BUCKET_FALL -> out.sneak = true;
             case WALK -> {
                 if (water(live, to)) {
                     this.swim(b, step, live, hd, centre, waterAhead, out);

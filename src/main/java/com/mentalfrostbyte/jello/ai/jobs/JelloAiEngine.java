@@ -292,6 +292,13 @@ public final class JelloAiEngine implements JelloAi {
             this.known.tick(level, player.blockPosition());
         }
         this.tickPreview();
+        if (this.executor.falling()) {
+            // On the way down with a water bucket: nothing else drives the player until it stands again.
+            this.executor.tickFall();
+            this.track();
+            this.refresh(false);
+            return;
+        }
         // Before the job's tick, so a resumed job's keys aren't let go after it pressed them.
         this.tread(player);
         if (this.job != null) {
@@ -1056,6 +1063,11 @@ public final class JelloAiEngine implements JelloAi {
         return JelloText.t("ai.rules.offHere", "Off on this server: its rules ban bots");
     }
 
+    /** Why a goal can't run {@code spec} as a step, or null. */
+    @Nullable String refuses(JobSpec spec) {
+        return this.invalid(spec);
+    }
+
     private @Nullable String invalid(JobSpec spec) {
         ResourceKey<Level> here = this.dimension();
         switch (spec) {
@@ -1084,6 +1096,22 @@ public final class JelloAiEngine implements JelloAi {
                 if (f.sizeX() > FarmJob.MAX_ACROSS || f.sizeZ() > FarmJob.MAX_ACROSS || f.sizeY() > FarmJob.MAX_HEIGHT) {
                     return JelloText.t("ai.farm.tooBig", "That farm is too big ({0} × {1} × {2} at most)",
                             FarmJob.MAX_ACROSS, FarmJob.MAX_HEIGHT, FarmJob.MAX_ACROSS);
+                }
+            }
+            case JobSpec.Fill f -> {
+                if (f.volume() > FillPlan.MOST) {
+                    return JelloText.t("ai.fill.tooBig", "That box is too big (100,000 blocks at most)");
+                }
+                if (!FillPlan.placeable(f.block())) {
+                    return JelloText.t("ai.fill.cantPlace", "Jello can't place that: {0}", f.block());
+                }
+                if (f.shape() == JobSpec.Fill.Shape.REPLACE && f.replace().isEmpty()) {
+                    return JelloText.t("ai.fill.whatOut", "Say which blocks to take out");
+                }
+                for (String id : f.replace()) {
+                    if (KnownBlocks.block(id) == null) {
+                        return JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", id);
+                    }
                 }
             }
             case JobSpec.Build b -> {
@@ -1163,6 +1191,7 @@ public final class JelloAiEngine implements JelloAi {
         }
         this.job = this.create(spec);
         this.noFallFailed = false;
+        this.executor.forgetBucket();
         this.phase = AiStatus.Phase.PLANNING;
         this.listeners.forEach(l -> l.jobStarted(id, spec));
         this.refresh(true);
@@ -1182,6 +1211,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
             case JobSpec.Build b -> new BuildJob(this, b, false);
+            case JobSpec.Fill f -> new BuildJob(this, f, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
         };
     }
@@ -1190,7 +1220,7 @@ public final class JelloAiEngine implements JelloAi {
 
     /** A job a goal runs as one of its steps. */
     Job goalChild(JobSpec spec) {
-        return spec instanceof JobSpec.Build b ? new BuildJob(this, b, true) : this.create(spec);
+        return spec instanceof JobSpec.Build || spec instanceof JobSpec.Fill ? new BuildJob(this, spec, true) : this.create(spec);
     }
 
     @Nullable BlockPos homeHere() {
@@ -1807,6 +1837,16 @@ public final class JelloAiEngine implements JelloAi {
         if (spec instanceof JobSpec.Area a) {
             return areaEstimate(a);
         }
+        if (spec instanceof JobSpec.Fill f && this.invalid(f) == null) {
+            ClientLevel level = Minecraft.getInstance().level;
+            FillPlan plan = level == null ? null : FillPlan.of(f, level, this::liveEntry);
+            if (plan == null) {
+                return Estimate.UNKNOWN;
+            }
+            long toBreak = plan.toBreak(level);
+            long toPlace = plan.toPlace(level);
+            return new Estimate(toBreak, toBreak * Costs.BREAK + toPlace * BuildJob.TICKS_EACH, (int) toBreak, 0, (int) toPlace, false);
+        }
         if (spec instanceof JobSpec.Mine m && m.quantity() > 0) {
             return new Estimate(m.quantity(), -1, m.quantity(), 0, 0, false);
         }
@@ -2280,7 +2320,21 @@ public final class JelloAiEngine implements JelloAi {
                 this.settings.doors(), this.settings.swim() || jesus, avoidWater && !jesus,
                 this.settings.sprint() && canSprint(player), breaks,
                 player == null ? defaults.breakTime() : ToolPicker.breakTime(player.getInventory(), legit, floor),
-                400_000, 1500, defaults.minPartial(), null, null);
+                400_000, 1500, defaults.minPartial(), null, null).withBucket(this.bucketDrop(player));
+    }
+
+    /** Highest drop landed in poured water: from here up the water is in reach for a tick at least. */
+    static final int BUCKET_DROP = 64;
+
+    /** How far a route may drop into water it pours itself; 0 without a water bucket or where that doesn't work. */
+    int bucketDrop(@Nullable LocalPlayer player) {
+        if (player == null || !this.settings.landWithBucket() || this.legit() || this.executor.bucketFailed()
+                || player.getAbilities().instabuild || moduleOn(com.mentalfrostbyte.jello.module.impl.movement.Jesus.class)
+                || player.level().environmentAttributes().getValue(
+                        net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, player.blockPosition())) {
+            return 0;
+        }
+        return ToolPicker.waterBucket(player.getInventory(), false) >= 0 ? BUCKET_DROP : 0;
     }
 
     /** The boat plans may count on: the one the player steers, or one they carry (Jello Legit: in the hotbar). */

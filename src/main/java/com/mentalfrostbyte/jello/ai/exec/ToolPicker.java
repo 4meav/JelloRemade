@@ -8,6 +8,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,16 @@ public final class ToolPicker {
 
     public static int slots(boolean hotbarOnly) {
         return hotbarOnly ? Inventory.getSelectionSize() : Inventory.INVENTORY_SIZE;
+    }
+
+    /** A water bucket, the hotbar first; or -1. */
+    public static int waterBucket(Inventory inventory, boolean hotbarOnly) {
+        for (int slot = 0; slot < slots(hotbarOnly); slot++) {
+            if (inventory.getItem(slot).is(Items.WATER_BUCKET)) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /** A boat or raft, the hotbar first; or -1. One with a chest stays: it would spill. */

@@ -1306,3 +1306,20 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Known chests:** `schematic/build/KnownStock` counts what the containers in `ContainerCache` within 256 blocks hold. The build fetches from them, the Schematics screen names them, and the goal agent's state says what they hold.
 - **Clear area:** corners are picked in the world (`ai/render/AiAreaPick`), and `ai/jobs/AreaLook` counts what is really in the box.
 - **Tell Jello:** the plan's step for the loaded schematic is always written by Jello ("Build “name”", where and how many blocks). A `stop_by` without a digit in it counts as no time.
+
+## CR-B5-AI-BUCKET: long drops with a water bucket (lane b5-ai-engine, 2026-12-23; the user: "Build those three")
+- **Contract, `ai/api/AiSettings.java`, additive:** `landWithBucket()` / `setLandWithBucket(boolean)`, on by default. Saved as before in Jello AI's settings file. Its row on Settings waits for board Q7.
+- **When:** routes may drop up to 64 blocks onto ground with a water bucket in the bag, never in the Nether, never in Jello Legit. `ai/exec/BucketFall` pours just before landing and scoops the water up again.
+
+## CR-B5-ELYTRA-NETHER: flying under the Nether's roof (lane b5-ai-engine, 2026-12-23; the user: "Build those three")
+- **Contract, `ai/api/ElytraSettings.java`, additive:** `Nether.INSIDE_TOO`. The default stays `ABOVE_ROOF_ONLY`. The Elytra Autopilot module's Nether choice has "Inside too"; its row on Jello AI's own Settings screen waits for board Q7.
+- **How:** `CavePilot` flies a way that `CaveRoute` finds through the loaded blocks (a part of the search each tick), checks every move ahead against rock and lava, and lands on level ground away from lava. It walks to an open place first when there is no room to take off.
+- **Contract, `ai/api/ElytraFlight.java`, additive default method:** `roomToTakeOff(BlockPos, ResourceKey<Level>)`. While it is false, the fly job walks toward the place and takes off as soon as there is room.
+- **Without progress for 45 seconds** it lands, and Jello AI goes the rest of the way on foot.
+
+## CR-B5-AI-FILL: fill, walls, shell and replace for a box (lane b5-ai-engine, 2026-12-23; the user: "Build those three")
+- **Contract, `ai/api/JobSpec.java`, additive:** `record Fill(BlockPos corner1, BlockPos corner2, Shape shape, String block, List<String> replace, boolean swap, boolean clearInside, boolean chests, String label)`, `enum Shape { FILL, WALLS, SHELL, REPLACE }`. At most 100,000 blocks.
+- **How:** `BuildJob` builds a `BuildPlan`: the placed schematic, or a `FillPlan`, settled once from the blocks there when the job begins. Containers and what can't be broken stay. Replace takes out one block at a time, and the new one keeps its facing where it has one.
+- **Chat:** `.ai fill|walls|shell <block> [x y z x y z | sel] [swap] [empty] [nochest]` and `.ai replace <blocks> with <block> ...`. Tell Jello and the goal agent have a `fill_box` tool. Tell Jello's is not `strict`: Claude refuses a request whose strict tools have more than 24 optional parameters in all.
+- **Walls and shells** go up from outside, so that the player isn't shut in, unless there is no getting there.
+- **Screens:** the Area screen's modes, the block picker and the wheel in the world wait for boards Q1 to Q6.

@@ -177,6 +177,9 @@ final class Trip {
             if (this.soft != null) {
                 options = options.withSoft(this.soft);
             }
+            if (this.quiet) {
+                options = options.withBucket(0); // no time to get it out with a mob behind
+            }
             if (this.round() && shore == feet) {
                 options = options.withoutSwimming();
             }

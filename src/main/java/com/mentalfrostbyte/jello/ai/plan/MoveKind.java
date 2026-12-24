@@ -27,7 +27,9 @@ public enum MoveKind {
     /** Break the block underneath and drop into it (Jello mode with "Dig straight down"). */
     DIG_DOWN,
     /** By boat over open water; a run of these starts with getting in and ends with getting out ({@link Boats}). */
-    BOAT;
+    BOAT,
+    /** Down further than the drop limit, landing in water poured from a bucket just before (scooped up again after). */
+    BUCKET_FALL;
 
     private static final MoveKind[] VALUES = values();
 

@@ -1,0 +1,66 @@
+# Jello AI lands long drops in water poured from a bucket (CR-B5-AI-BUCKET): "walk only", NoFall off, survival.
+# 19 down with the bucket in the bag, 50 down with it in the hotbar, 19 down paused in mid-air, and without a bucket.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-bucket-drop.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 1000
+cmd /gamerule doDaylightCycle false
+cmd /difficulty peaceful
+cmd /tp @s 20.5 190 20.5
+sleep-real 6000
+cmd /fill 10 131 10 30 175 30 air
+cmd /fill 10 176 10 30 190 30 air
+cmd /fill 10 130 10 30 130 30 stone
+cmd /fill 20 131 20 20 149 20 stone
+cmd /clear @s
+cmd /item replace entity @s inventory.13 with water_bucket
+cmd /tp @s 20.5 150 20.5 0 30
+sleep-real 2000
+cmd /gamemode survival
+disable NoFall
+sleep-real 1000
+ai engine walk 26 131 26 height only
+frames 30
+capture bucket_00_edge
+sleep-real 9000
+ai engine status
+cmd /data get entity @s Health
+cmd /data get entity @s Pos
+cmd /clear @s water_bucket 0
+cmd /execute if blocks 10 131 10 30 132 30 10 140 10 all run say floor is dry
+capture bucket_01_landed
+cmd /fill 20 131 20 20 180 20 stone
+cmd /clear @s
+cmd /item replace entity @s hotbar.4 with water_bucket
+cmd /tp @s 20.5 181 20.5 0 30
+sleep-real 1000
+ai engine walk 26 131 26 height only
+sleep-real 11000
+ai engine status
+cmd /data get entity @s Health
+cmd /clear @s water_bucket 0
+cmd /execute if blocks 10 131 10 30 132 30 10 140 10 all run say floor is dry
+cmd /fill 20 150 20 20 180 20 air
+cmd /tp @s 20.5 150 20.5 0 30
+sleep-real 1000
+ai engine walk 26 131 26 height only
+sleep-real 2600
+ai engine exec pause
+ai engine status
+sleep-real 4000
+ai engine status
+cmd /data get entity @s Health
+cmd /data get entity @s Pos
+cmd /clear @s water_bucket 0
+capture bucket_02_paused
+ai engine exec stop
+cmd /clear @s
+cmd /tp @s 20.5 150 20.5 0 30
+sleep-real 1000
+ai engine walk 26 131 26 height only
+sleep-real 12000
+ai engine status
+quit

@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HoneyBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.MagmaBlock;
 import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.PowderSnowBlock;
@@ -105,6 +106,13 @@ public final class NavBlocks {
 
     /** Classifies one state. */
     public static int entry(BlockState state) {
+        int entry = classify(state);
+        // Only for whole floors, where a fall could be landed in poured water: few distinct entries more.
+        return Nav.shape(entry) == Nav.SHAPE_FULL && !Nav.has(entry, Nav.F_LOW_STEP)
+                && state.getBlock() instanceof LiquidBlockContainer ? Nav.soaking(entry) : entry;
+    }
+
+    private static int classify(BlockState state) {
         if (state.isAir()) {
             return Nav.AIR;
         }

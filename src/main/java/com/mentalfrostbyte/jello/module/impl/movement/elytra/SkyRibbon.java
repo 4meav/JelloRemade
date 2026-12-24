@@ -106,8 +106,26 @@ final class SkyRibbon {
         if (!v.flying()) {
             return null;
         }
-        List<Point> fine = subdivide(course(v, px, py, pz));
-        double loaded = Math.max(0, v.loadedAhead());
+        return plan(v, px, py, pz, course(v, px, py, pz), Math.max(0, v.loadedAhead()));
+    }
+
+    /** The plan along {@code way} (x, y, z of its corners), the way Elytra Autopilot takes under the Nether roof. */
+    static @Nullable Plan plan(FlightView v, double px, double py, double pz, List<double[]> way) {
+        if (!v.flying()) {
+            return null;
+        }
+        List<Point> course = new ArrayList<>();
+        course.add(new Point(px, py, pz, 0.0));
+        for (int i = 1; i < way.size(); i++) {
+            double[] p = way.get(i);
+            Point last = course.getLast();
+            course.add(new Point(p[0], p[1], p[2], last.s() + Math.hypot(Math.hypot(p[0] - last.x(), p[2] - last.z()), p[1] - last.y())));
+        }
+        return plan(v, px, py, pz, course, FULL);
+    }
+
+    private static Plan plan(FlightView v, double px, double py, double pz, List<Point> course, double loaded) {
+        List<Point> fine = subdivide(course);
         double full = Math.min(FULL, loaded);
 
         // the strip to the full reach, then beads to the loaded edge (reach: straight-line distance from you)

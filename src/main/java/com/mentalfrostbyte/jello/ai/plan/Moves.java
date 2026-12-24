@@ -52,6 +52,8 @@ final class Moves {
     private final LongList places = new LongList();
     /** Destination Y of the last {@link #descend} (it may fall several blocks). */
     private int destY;
+    /** The last {@link #descend} lands in water poured from a bucket. */
+    private boolean destPoured;
     /**
      * The block under the current feet is air in the snapshot, yet we stand: the path placed it (bridge, tower).
      * Every reached node is supported by construction, so this is known without carrying state per path.
@@ -106,7 +108,8 @@ final class Moves {
             c = this.descend(x, y, z, dx, dz);
             if (c < INF) {
                 int dy = this.destY;
-                sink.edge(x + dx, dy, z + dz, c, (y - dy > 1 ? MoveKind.FALL : MoveKind.DESCEND).ordinal());
+                sink.edge(x + dx, dy, z + dz, c, (this.destPoured ? MoveKind.BUCKET_FALL : y - dy > 1 ? MoveKind.FALL
+                        : MoveKind.DESCEND).ordinal());
             }
             if (this.o.parkour() && !water && !climb) {
                 for (int gap = 1; gap <= 3; gap++) {
@@ -169,7 +172,7 @@ final class Moves {
         double cost = switch (kind) {
             case WALK -> dx != 0 && dz != 0 ? this.diagonal(x, y, z, dx, dz) : this.walk(x, y, z, dx, dz);
             case ASCEND -> this.ascend(x, y, z, dx, dz);
-            case DESCEND, FALL -> this.descend(x, y, z, dx, dz);
+            case DESCEND, FALL, BUCKET_FALL -> this.descend(x, y, z, dx, dz);
             case CLIMB_UP -> this.climbUp(x, y, z);
             case CLIMB_DOWN -> this.climbDown(x, y, z);
             case SWIM_UP -> this.swimUp(x, y, z);
@@ -298,6 +301,7 @@ final class Moves {
 
     /** Down one (step down or staircase dig), or a fall of several without breaking. Sets {@link #destY}. */
     private double descend(int x, int y, int z, int dx, int dz) {
+        this.destPoured = false;
         int nx = x + dx;
         int nz = z + dz;
         int atFeet = this.r.entry(nx, y, nz);
@@ -347,6 +351,10 @@ final class Moves {
                 return this.land(nx, yy, nz, c + Costs.fall(drop) + (this.soft(x, y - 1, z) ? Costs.OVER_SOFT : 0));
             }
             if (Nav.floor(under) || Nav.has(e, Nav.F_CLIMB)) {
+                if (drop > limit && drop <= this.o.bucketDrop() && this.standing(x, y, z) && this.pours(nx, yy, nz)) {
+                    this.destPoured = true;
+                    return this.land(nx, yy, nz, c + Costs.fall(drop) + Costs.BUCKET);
+                }
                 if (drop > limit || this.soft(nx, yy - 1, nz)) {
                     return INF;
                 }
@@ -354,6 +362,29 @@ final class Moves {
             }
         }
         return INF;
+    }
+
+    /** On firm ground, dry and off ladders: where one can sneak to the edge. */
+    private boolean standing(int x, int y, int z) {
+        int feet = this.r.entry(x, y, z);
+        return this.srcFloor(x, y, z) && !Nav.liquid(feet) && !Nav.has(feet, Nav.F_CLIMB);
+    }
+
+    /** Water poured at (x, y, z) stays there to land in, and floods no farmland beside it. */
+    private boolean pours(int x, int y, int z) {
+        int cell = this.r.entry(x, y, z);
+        // A plant there would take the click, and what stands beside (a torch, a rail, a carpet) would wash away.
+        if (cell != Nav.AIR || !Nav.holdsWater(this.r.entry(x, y - 1, z)) || this.soft(x, y - 1, z)) {
+            return false;
+        }
+        for (int d = 0; d < 4; d++) {
+            int beside = this.r.entry(x + CARD_X[d], y, z + CARD_Z[d]);
+            if (this.soft(x + CARD_X[d], y - 1, z + CARD_Z[d]) || Nav.has(beside, Nav.F_LAVA)
+                    || Nav.shape(beside) == Nav.SHAPE_OPEN && !Nav.has(beside, Nav.F_REPLACEABLE)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A floor this plan must never drop onto ({@link PlanOptions#soft}: farmland). */
