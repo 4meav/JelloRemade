@@ -35,6 +35,14 @@ public record StorageRoom(String name, BlockPos min, BlockPos max, Set<BlockPos>
                 && p.getZ() >= this.min.getZ() && p.getZ() <= this.max.getZ();
     }
 
+    /** Blocks from a spot to the nearest part of the room; 0 inside it. */
+    public double distance(double x, double y, double z) {
+        double dx = Math.max(0.0, Math.max(this.min.getX() - x, x - this.max.getX() - 1));
+        double dy = Math.max(0.0, Math.max(this.min.getY() - y, y - this.max.getY() - 1));
+        double dz = Math.max(0.0, Math.max(this.min.getZ() - z, z - this.max.getZ() - 1));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     public boolean tooBig() {
         return this.max.getX() - this.min.getX() >= MAX_ACROSS || this.max.getZ() - this.min.getZ() >= MAX_ACROSS;
     }

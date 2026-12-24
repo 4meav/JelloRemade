@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Choosing the block to build with (board Q4): what the player carries, what the known chests hold, then every block. */
+/** Choosing the block to build with (board Q4), or any item: what the player carries, what the known chests hold, then every one. */
 final class AiBlockPicker {
     static final float W = 432.0F;
     static final float H = 452.0F;
@@ -49,12 +49,23 @@ final class AiBlockPicker {
     }
 
     private static @Nullable List<Entry> every;
+    private static @Nullable List<Entry> everyItem;
 
+    /** Every item and not only blocks to build with. */
+    private final boolean items;
     private final Ui6TextModel search = new Ui6TextModel().maxLength(40);
     private boolean open;
     private boolean focus;
     private List<Entry> bag = List.of();
     private List<Entry> chests = List.of();
+
+    AiBlockPicker() {
+        this(false);
+    }
+
+    AiBlockPicker(boolean items) {
+        this.items = items;
+    }
 
     boolean isOpen() {
         return this.open;
@@ -77,8 +88,8 @@ final class AiBlockPicker {
             KnownStock.near(player).forEach((item, held) -> stored.put(item, held.count()));
         }
 
-        this.bag = most(carried);
-        this.chests = most(stored);
+        this.bag = this.most(carried);
+        this.chests = this.most(stored);
     }
 
     void close() {
@@ -95,10 +106,14 @@ final class AiBlockPicker {
         return id.equals(BuiltInRegistries.BLOCK.getKey(places.getBlock())) && FillLook.placeable(id.toString()) ? id.toString() : null;
     }
 
-    private static List<Entry> most(Map<Item, Integer> counts) {
+    private @Nullable String id(Item item) {
+        return this.items ? BuiltInRegistries.ITEM.getKey(item).toString() : block(item);
+    }
+
+    private List<Entry> most(Map<Item, Integer> counts) {
         List<Entry> out = new ArrayList<>();
         counts.forEach((item, n) -> {
-            String id = block(item);
+            String id = this.id(item);
             if (id != null) {
                 out.add(new Entry(id, n));
             }
@@ -123,11 +138,25 @@ final class AiBlockPicker {
         return every;
     }
 
+    private static List<Entry> everyItem() {
+        if (everyItem == null) {
+            everyItem = BuiltInRegistries.ITEM.stream().filter(i -> i != net.minecraft.world.item.Items.AIR)
+                    .map(i -> new Entry(BuiltInRegistries.ITEM.getKey(i).toString(), 0)).toList();
+        }
+
+        return everyItem;
+    }
+
     private List<Section> sections() {
         List<Section> out = new ArrayList<>();
         this.section(out, AiWords.t("ai.blocks.bag", "In your bag"), this.bag);
         this.section(out, AiWords.t("ai.blocks.chests", "In your chests"), this.chests);
-        this.section(out, AiWords.t("ai.blocks.all", "All blocks"), every());
+        if (this.items) {
+            this.section(out, AiWords.t("ai.items.all", "All items"), everyItem());
+        } else {
+            this.section(out, AiWords.t("ai.blocks.all", "All blocks"), every());
+        }
+
         return out;
     }
 
@@ -169,7 +198,7 @@ final class AiBlockPicker {
         c.roundRect(x, y, W, H, AiLook.rMenu(), AiLook.card());
         ui.input.block("blocks-box", x, y, W, H);
         AiKit.field(ui, "blocks-search", this.search, x + 16.0F, y + 16.0F, W - 32.0F, 38.0F,
-                AiWords.t("ai.blocks.search", "Search blocks"), AiIcon.SEARCH);
+                this.items ? AiWords.t("ai.items.search", "Search items") : AiWords.t("ai.blocks.search", "Search blocks"), AiIcon.SEARCH);
         if (this.focus) {
             this.focus = false;
             ui.input.focus("blocks-search");
@@ -184,7 +213,8 @@ final class AiBlockPicker {
         float top = y + 66.0F;
         float h = H - 66.0F - 8.0F;
         if (sections.isEmpty()) {
-            ui.textMiddle(AiLook.ui(), AiWords.t("ai.blocks.none", "No block with that name"), x + W / 2.0F, top + 40.0F, 15.0F,
+            ui.textMiddle(AiLook.ui(), this.items ? AiWords.t("ai.items.none", "No item with that name")
+                    : AiWords.t("ai.blocks.none", "No block with that name"), x + W / 2.0F, top + 40.0F, 15.0F,
                     AiLook.muted(), Ui6Canvas.Align.CENTER);
         }
 

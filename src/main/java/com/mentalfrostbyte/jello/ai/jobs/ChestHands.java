@@ -30,6 +30,8 @@ final class ChestHands {
     private static final int FILL_TICKS = 60;
     private static final int MOST_SETTLE = 40;
     private static final int HELD_TICKS = 100;
+    /** One click or swap for every slot of a double chest, twice over: more is a server that puts things back. */
+    private static final int MOST_TIDY = 108;
 
     /** Asked once the contents are there, with a copy of each slot. */
     private final Function<List<ItemStack>, List<Move>> plan;
@@ -40,6 +42,9 @@ final class ChestHands {
     private int waited;
     private int settle = -1;
     private int held;
+    /** The order to leave the container in, or null: as it comes. */
+    private java.util.@Nullable Comparator<ItemStack> order;
+    private int tidied;
     private List<ItemStack> before = List.of();
     private List<ItemStack> after = List.of();
     private List<ItemStack> bagBefore = List.of();
@@ -47,6 +52,12 @@ final class ChestHands {
 
     ChestHands(Function<List<ItemStack>, List<Move>> plan) {
         this.plan = plan;
+    }
+
+    /** Once all is moved: full stacks in the container, in this order. */
+    ChestHands tidy(java.util.Comparator<ItemStack> order) {
+        this.order = order;
+        return this;
     }
 
     /** True when all is done and the container can close; {@link #opened} is false when its contents never came. */
@@ -81,8 +92,15 @@ final class ChestHands {
             this.at++;
             this.goal = -1;
         }
+        if (this.order != null && this.tidied < MOST_TIDY && menu.getCarried().isEmpty() && this.settle < 0) {
+            if (tidy(player, menu, false, null) || this.swap(player, menu, this.order)) {
+                this.tidied++;
+                return false;
+            }
+            this.order = null;
+        }
         if (this.settle < 0) {
-            this.settle = this.moves.isEmpty() ? 0 : settleTicks(player);
+            this.settle = this.moves.isEmpty() && this.tidied == 0 ? 0 : settleTicks(player);
         }
         return this.settle-- <= 0;
     }
@@ -218,6 +236,26 @@ final class ChestHands {
             ItemModuleUtil.click(menu.containerId, click[0], click[1], ContainerInput.PICKUP);
         }
         return menu.getCarried().isEmpty();
+    }
+
+    /** Swaps two of the container's slots, the cursor empty again after it; false when all are in order. */
+    private boolean swap(LocalPlayer player, AbstractContainerMenu menu, java.util.Comparator<ItemStack> by) {
+        List<Slot> slots = menu.slots.stream().filter(s -> !inBag(player, s)).toList();
+        List<@Nullable ItemStack> stacks = new ArrayList<>();
+        slots.forEach(s -> stacks.add(s.hasItem() ? s.getItem() : null));
+        int[] next = com.mentalfrostbyte.jello.ai.storage.ChestOrder.swap(stacks, by);
+        if (next == null) {
+            return false;
+        }
+        int to = slots.get(next[0]).index;
+        int from = slots.get(next[1]).index;
+        boolean empty = !slots.get(next[0]).hasItem();
+        ItemModuleUtil.click(menu.containerId, from, 0, ContainerInput.PICKUP);
+        ItemModuleUtil.click(menu.containerId, to, 0, ContainerInput.PICKUP);
+        if (!empty) {
+            ItemModuleUtil.click(menu.containerId, from, 0, ContainerInput.PICKUP);
+        }
+        return true;
     }
 
     /** Pours two half stacks of the same together on one side, which may free a slot; false when there are none. */

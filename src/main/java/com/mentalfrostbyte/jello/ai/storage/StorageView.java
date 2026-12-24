@@ -19,9 +19,10 @@ import java.util.Set;
  * @param neverOpened  containers in use nobody has opened: what is in them isn't known
  * @param keep         what the player wants on them
  * @param restockFirst jobs fetch what is missing before they start
+ * @param switches     every switch that is on
  */
 public record StorageView(@Nullable StorageRoom room, boolean loaded, List<Container> containers, List<Total> totals, int freeSlots, int slots,
-                          int neverOpened, List<Keep> keep, boolean restockFirst) {
+                          int neverOpened, List<Keep> keep, boolean restockFirst, Set<StorageSwitch> switches) {
     /**
      * @param pos      a double chest's lower half
      * @param name     "Chest", "Barrel"
@@ -41,7 +42,11 @@ public record StorageView(@Nullable StorageRoom room, boolean loaded, List<Conta
     public record Total(String item, int count, int containers) {
     }
 
-    /** @param have on the player now; @param stored in chests Jello knows, in reach of a restock */
-    public record Keep(String item, int count, int have, int stored) {
+    /**
+     * @param have   on the player now
+     * @param stored in chests Jello knows, in reach of a restock
+     * @param inRoom those of them in the storage room
+     */
+    public record Keep(String item, int count, int have, int stored, int inRoom) {
     }
 }

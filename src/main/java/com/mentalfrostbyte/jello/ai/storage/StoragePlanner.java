@@ -303,7 +303,7 @@ public final class StoragePlanner {
         return need;
     }
 
-    private int[] held(List<Box> boxes, String group) {
+    int[] held(List<Box> boxes, String group) {
         int[] out = new int[boxes.size()];
         for (int b = 0; b < out.length; b++) {
             for (Map.Entry<String, Integer> e : boxes.get(b).holds().entrySet()) {

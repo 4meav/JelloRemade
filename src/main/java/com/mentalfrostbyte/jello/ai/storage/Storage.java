@@ -41,7 +41,7 @@ public final class Storage {
         StorageStore store = StorageStore.current();
         LocalPlayer player = Minecraft.getInstance().player;
         if (store == null || player == null) {
-            return new StorageView(null, false, List.of(), List.of(), 0, 0, 0, List.of(), false);
+            return new StorageView(null, false, List.of(), List.of(), 0, 0, 0, List.of(), false, Set.of());
         }
         StorageRoom room = store.room(dimension(player.level()));
         List<StorageView.Container> containers = new ArrayList<>();
@@ -86,9 +86,9 @@ public final class Storage {
         totals.forEach((id, t) -> list.add(new StorageView.Total(id, t[0], t[1])));
         list.sort(Comparator.comparingInt(t -> -t.count()));
         List<StorageView.Keep> keep = new ArrayList<>();
-        store.keep().forEach((id, n) -> keep.add(new StorageView.Keep(id, n, onPlayer(player, id), stored(player, id))));
+        store.keep().forEach((id, n) -> keep.add(new StorageView.Keep(id, n, onPlayer(player, id), stored(player, id, null), room == null ? 0 : stored(player, id, room))));
         return new StorageView(room, room != null && StorageScan.loaded(player.level(), room), List.copyOf(containers), List.copyOf(list), free, slots,
-                never, List.copyOf(keep), store.restockFirst());
+                never, List.copyOf(keep), store.restockFirst(), store.switches());
     }
 
     /** What a sort would move, from what is known now. Nothing moves. */
@@ -100,6 +100,7 @@ public final class Storage {
         }
         KindBook book = new KindBook();
         List<StorageScan.Found> boxes = new ArrayList<>();
+        List<double[]> look = new ArrayList<>();
         Map<BlockPos, Map<String, Integer>> holds = new HashMap<>();
         Map<BlockPos, Integer> sizes = new HashMap<>();
         int never = 0;
@@ -108,6 +109,7 @@ public final class Storage {
             if (!f.usable()) {
                 continue;
             }
+            look.add(spot(f));
             if (e == null) {
                 never++;
                 continue;
@@ -126,7 +128,8 @@ public final class Storage {
             return StoragePreview.none(bagFull());
         }
         List<StoragePlanner.Box> planned = RoomPlan.boxes(boxes, holds, sizes);
-        StoragePlanner.Plan plan = planner.plan(planned, carry, RoomPlan.rules(room, boxes), bag,
+        Map<String, Integer> rules = RoomPlan.rules(room, boxes);
+        StoragePlanner.Plan plan = planner.plan(planned, carry, rules, bag,
                 player.getX(), player.getY(), player.getZ());
         List<StoragePreview.Move> moves = new ArrayList<>();
         int items = 0;
@@ -136,7 +139,18 @@ public final class Storage {
         }
         Map<String, List<BlockPos>> homes = new TreeMap<>();
         plan.homes().forEach((what, to) -> homes.put(what, to.stream().map(b -> boxes.get(b).pos()).toList()));
-        return new StoragePreview(List.copyOf(moves), homes, items, plan.trips(), plan.visits().size(), never, null);
+        List<StoragePreview.Row> rows = new ArrayList<>();
+        for (SortRows.Row r : SortRows.of(planner, planned, boxes.stream().map(StorageScan.Found::framed).toList(), rules, plan)) {
+            StorageScan.Found f = boxes.get(r.box());
+            rows.add(new StoragePreview.Row(f.pos(), f.block(), r.words(), r.reason(), r.of(), r.items(), r.in(), r.out()));
+        }
+        int stacks = plan.visits().stream().flatMap(v -> v.ops().stream()).mapToInt(op -> planner.slots(Map.of(op.key(), op.count()))).sum();
+        int ticks = SortTime.ticks(player.getX(), player.getY(), player.getZ(), look, plan.visits().stream().map(v -> spot(boxes.get(v.box()))).toList(), stacks);
+        return new StoragePreview(List.copyOf(moves), homes, items, plan.trips(), plan.visits().size(), never, null, List.copyOf(rows), ticks);
+    }
+
+    private static double[] spot(StorageScan.Found f) {
+        return new double[]{f.pos().getX() + 0.5, f.pos().getY(), f.pos().getZ() + 0.5};
     }
 
     /** This dimension's room, or null. */
@@ -222,19 +236,77 @@ public final class Storage {
         return null;
     }
 
+    /** Puts everything in the bag and the offhand on the list, as many as there are now. How many kinds that was. */
+    public static int keepCarried() {
+        StorageStore store = StorageStore.current();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (store == null || player == null) {
+            return 0;
+        }
+        Map<String, Integer> now = new java.util.LinkedHashMap<>();
+        for (int i = 0; i <= Inventory.INVENTORY_SIZE; i++) {
+            ItemStack s = i < Inventory.INVENTORY_SIZE ? player.getInventory().getItem(i) : player.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (!s.isEmpty()) {
+                now.merge(KindBook.id(s), s.getCount(), Integer::sum);
+            }
+        }
+        store.addKeep(now);
+        return now.size();
+    }
+
+    /** How many containers a room of {@code radius} blocks around the player would have. Looks at the loaded blocks. */
+    public static int containersAround(int radius) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return 0;
+        }
+        BlockPos at = player.blockPosition();
+        return StorageScan.find(player.level(), StorageRoom.of("", at.offset(-radius, -radius, -radius), at.offset(radius, radius, radius))).size();
+    }
+
     /** Mining, farming, building and goals fetch what is missing before they start (never in Jello Legit). Off by default. */
     public static @Nullable String setRestockFirst(boolean on) {
+        return set(StorageSwitch.RESTOCK_FIRST, on);
+    }
+
+    /** Any of the switches. */
+    public static @Nullable String set(StorageSwitch what, boolean on) {
         StorageStore store = StorageStore.current();
         if (store == null) {
             return notInWorld();
         }
-        store.setRestockFirst(on);
+        store.set(what, on);
         return null;
+    }
+
+    public static boolean is(StorageSwitch what) {
+        StorageStore store = StorageStore.current();
+        return store != null && store.is(what);
+    }
+
+    /** What the container at {@code pos} is for, in place of any rule it had: an item id or a group, null for no rule. */
+    public static @Nullable String setPurpose(BlockPos pos, @Nullable String what) {
+        BlockPos main = container(pos);
+        if (main == null) {
+            return notAContainer();
+        }
+        return change(r -> {
+            StorageRoom next = r;
+            for (Map.Entry<String, BlockPos> e : r.rules().entrySet()) {
+                next = main.equals(e.getValue()) || main.equals(container(e.getValue())) ? next.rule(e.getKey(), null) : next;
+            }
+            return what == null ? next : next.rule(what, main);
+        });
     }
 
     /** Starts the sort. */
     public static StartResult sort() {
         return JelloAi.get().start(new JobSpec.Sort(label()), Origin.PLAYER);
+    }
+
+    /** Opens the containers nobody has opened, only to see what is in them. Nothing moves. */
+    public static StartResult look() {
+        return JelloAi.get().start(new JobSpec.Sort(label(), true), Origin.PLAYER);
     }
 
     /** Fetches what is missing; {@code putAway} first puts the rest of the bag in the room (not tools, food, torches or blocks). */
@@ -281,10 +353,11 @@ public final class Storage {
                 && (room == null || room.leftOut().stream().noneMatch(e::covers));
     }
 
-    private static int stored(LocalPlayer player, String item) {
+    /** How many of {@code item} the known chests in reach hold; only those in {@code room}, when there is one. */
+    public static int stored(LocalPlayer player, String item, @Nullable StorageRoom room) {
         int n = 0;
         for (ContainerCache.Entry e : ContainerCache.all()) {
-            if (fetchable(player, e)) {
+            if ((room == null || room.contains(e.pos())) && fetchable(player, e)) {
                 for (ItemStack s : e.items()) {
                     n += KindBook.id(s).equals(item) ? s.getCount() : 0;
                 }

@@ -30,11 +30,12 @@ public final class StorageScan {
     /**
      * A container as a block: a double chest is one, named by its lower half.
      *
-     * @param labels item ids and groups its frames and signs name
+     * @param labels item ids and groups its frames and signs name, of those the player lets it follow
+     * @param framed the ones of them an item frame names
      * @param shut   a block on top keeps the chest from opening
      */
-    public record Found(BlockPos pos, @Nullable BlockPos otherHalf, String block, boolean shulker, int size, Set<String> labels, boolean leftOut,
-                        boolean shut) {
+    public record Found(BlockPos pos, @Nullable BlockPos otherHalf, String block, boolean shulker, int size, Set<String> labels, Set<String> framed,
+                        boolean leftOut, boolean shut) {
         public boolean covers(BlockPos p) {
             return this.pos.equals(p) || p.equals(this.otherHalf);
         }
@@ -102,23 +103,36 @@ public final class StorageScan {
         BlockState state = level.getBlockState(pos);
         BlockPos other = otherHalf(level, pos);
         boolean chest = state.getBlock() instanceof ChestBlock;
-        Set<String> labels = new LinkedHashSet<>(labels(level, pos));
-        if (other != null) {
-            labels.addAll(labels(level, other));
+        StorageStore store = StorageStore.current();
+        Set<String> framed = new LinkedHashSet<>();
+        Set<String> labels = new LinkedHashSet<>();
+        for (BlockPos half : other == null ? List.of(pos) : List.of(pos, other)) {
+            if (store == null || store.is(StorageSwitch.FRAMES)) {
+                framed.addAll(frames(level, half));
+            }
+            if (store == null || store.is(StorageSwitch.SIGNS)) {
+                labels.addAll(signs(level, half));
+            }
         }
+        labels.addAll(framed);
         boolean out = room.leftOut().stream().anyMatch(p -> p.equals(pos) || p.equals(other));
         boolean shut = chest && (ChestBlock.isChestBlockedAt(level, pos) || other != null && ChestBlock.isChestBlockedAt(level, other));
         return new Found(pos, other, state.getBlock().getName().getString(), state.getBlock() instanceof ShulkerBoxBlock,
-                other != null ? 54 : 27, labels, out, shut);
+                other != null ? 54 : 27, labels, framed, out, shut);
     }
 
-    private static Set<String> labels(Level level, BlockPos pos) {
+    private static Set<String> frames(Level level, BlockPos pos) {
         Set<String> out = new LinkedHashSet<>();
         for (ItemFrame frame : level.getEntitiesOfClass(ItemFrame.class, new AABB(pos).inflate(1))) {
             if (!frame.getItem().isEmpty() && frame.getPos().relative(frame.getDirection().getOpposite()).equals(pos)) {
                 out.add(KindBook.id(frame.getItem()));
             }
         }
+        return out;
+    }
+
+    private static Set<String> signs(Level level, BlockPos pos) {
+        Set<String> out = new LinkedHashSet<>();
         for (Direction side : Direction.values()) {
             BlockPos at = pos.relative(side);
             BlockState state = level.getBlockState(at);

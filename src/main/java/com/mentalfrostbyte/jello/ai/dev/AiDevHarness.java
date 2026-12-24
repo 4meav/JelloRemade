@@ -196,6 +196,12 @@ public final class AiDevHarness {
             }
             case "queue" -> AiScreens.queue(AiScreens.hub(null));
             case "design" -> AiScreens.design(AiScreens.hub(null));
+            case "storage" -> { // {@code ai open storage [room|sort|keep]}
+                AiScreens.storage(AiScreens.hub(null));
+                if (pick != null && Minecraft.getInstance().gui.screen() instanceof com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiStorageScreen screen) {
+                    screen.on(com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiStorageScreen.Tab.valueOf(pick.trim().toUpperCase(java.util.Locale.ROOT)));
+                }
+            }
             case "settings" -> AiScreens.settings(AiScreens.hub(null), pick == null ? 0 : Integer.parseInt(pick.trim()));
             case "area" -> {
                 AiScreens.area(AiScreens.hub(null), false);

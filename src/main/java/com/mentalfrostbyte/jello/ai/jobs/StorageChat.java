@@ -29,6 +29,13 @@ final class StorageChat {
         switch (action.verb()) {
             case "sort" -> preview(say);
             case "restock" -> {
+                if (arg != null && arg.startsWith("during ")) {
+                    boolean during = arg.endsWith(" on");
+                    String not = Storage.set(com.mentalfrostbyte.jello.ai.storage.StorageSwitch.RESTOCK_DURING, during);
+                    say.accept(not != null ? not : during ? JelloText.t("ai.restock.duringOn", "Long jobs fetch what runs out from your storage room.")
+                            : JelloText.t("ai.restock.duringOff", "Long jobs go on with what they have."));
+                    return;
+                }
                 boolean on = "on".equals(arg);
                 String no = Storage.setRestockFirst(on);
                 say.accept(no != null ? no : on ? JelloText.t("ai.restock.autoOn", "Jobs fetch what is missing before they start.")

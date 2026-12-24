@@ -46,27 +46,39 @@ final class RestockJob extends Job {
     private @Nullable ChestTrip chest;
     private @Nullable ChestHands hands;
     private @Nullable BlockPos at;
+    /** The only chests it takes from; null for every known one. */
+    private final @Nullable StorageRoom only;
 
     RestockJob(JelloAiEngine ai, JobSpec.Restock restock) {
         super(ai, restock);
         this.restock = restock;
         this.away = restock.putAway();
+        this.only = null;
+    }
+
+    /** A part of another job: only {@code keep}, and only from the storage room. The player's list stays as it is. */
+    RestockJob(JelloAiEngine ai, Map<String, Integer> keep, StorageRoom only) {
+        super(ai, new JobSpec.Restock(List.of(), false));
+        this.restock = (JobSpec.Restock) this.spec;
+        this.keep.putAll(keep);
+        this.only = only;
+        this.started = true;
     }
 
     /** Something is missing, and a chest that is known has some of it. */
     static boolean worthIt(LocalPlayer player, Map<String, Integer> keep) {
         for (Map.Entry<String, Integer> e : keep.entrySet()) {
-            if (Storage.onPlayer(player, e.getKey()) < e.getValue() && source(player, Set.of(e.getKey()), Set.of()) != null) {
+            if (Storage.onPlayer(player, e.getKey()) < e.getValue() && source(player, Set.of(e.getKey()), Set.of(), null) != null) {
                 return true;
             }
         }
         return false;
     }
 
-    private static ContainerCache.@Nullable Entry source(LocalPlayer player, Set<String> ids, Set<BlockPos> skip) {
+    private static ContainerCache.@Nullable Entry source(LocalPlayer player, Set<String> ids, Set<BlockPos> skip, @Nullable StorageRoom only) {
         ContainerCache.Entry best = null;
         for (ContainerCache.Entry e : ContainerCache.all()) {
-            if (!skip.contains(e.pos()) && Storage.fetchable(player, e) && e.items().stream().anyMatch(s -> ids.contains(Bag.id(s)))
+            if (!skip.contains(e.pos()) && (only == null || only.contains(e.pos())) && Storage.fetchable(player, e) && e.items().stream().anyMatch(s -> ids.contains(Bag.id(s)))
                     && (best == null || e.pos().distSqr(player.blockPosition()) < best.pos().distSqr(player.blockPosition()))) {
                 best = e;
             }
@@ -116,7 +128,7 @@ final class RestockJob extends Job {
             this.away = false;
         }
         Map<String, Integer> missing = this.missing(player);
-        ContainerCache.Entry from = missing.isEmpty() || this.full ? null : source(player, missing.keySet(), this.skip);
+        ContainerCache.Entry from = missing.isEmpty() || this.full ? null : source(player, missing.keySet(), this.skip, this.only);
         if (from == null) {
             return this.finish(missing);
         }

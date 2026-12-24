@@ -1,0 +1,257 @@
+# The Storage screen (boards R7 to R9): no room yet, looking into the containers, the room, an item and its chests, changing
+# a chest, the plan of a sort and its switches, a sort with its real time, Keep on me with the picker, once in Jello 5 style.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-storage-screens.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261225 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 149 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /item replace entity @s hotbar.1 with torch 41
+cmd /item replace entity @s hotbar.2 with cooked_beef 32
+cmd /item replace entity @s hotbar.3 with ender_pearl 3
+cmd /tp @s 20.5 150 30.5 180 20
+sleep-real 1500
+log step first
+ai open storage room
+sleep-real 700
+capture st_00_no_room
+ai open storage keep
+sleep-real 700
+capture st_01_keep_empty
+open none
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64},{Slot:1b,id:"minecraft:cobblestone",count:64},{Slot:2b,id:"minecraft:cobblestone",count:64},{Slot:3b,id:"minecraft:cobblestone",count:64},{Slot:4b,id:"minecraft:andesite",count:50},{Slot:5b,id:"minecraft:stone",count:64},{Slot:9b,id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":3}}},{Slot:10b,id:"minecraft:granite",count:64},{Slot:12b,id:"minecraft:cobbled_deepslate",count:60}]}
+cmd /setblock 9 150 8 chest{Items:[{Slot:0b,id:"minecraft:cooked_beef",count:60},{Slot:1b,id:"minecraft:cobblestone",count:33},{Slot:2b,id:"minecraft:birch_planks",count:64},{Slot:3b,id:"minecraft:torch",count:64},{Slot:4b,id:"minecraft:torch",count:50},{Slot:5b,id:"minecraft:redstone",count:40},{Slot:6b,id:"minecraft:raw_iron",count:64},{Slot:7b,id:"minecraft:gunpowder",count:12},{Slot:8b,id:"minecraft:ender_pearl",count:9}]}
+cmd /setblock 12 150 8 barrel{Items:[{Slot:0b,id:"minecraft:oak_log",count:64},{Slot:1b,id:"minecraft:oak_log",count:64},{Slot:2b,id:"minecraft:iron_ingot",count:12},{Slot:3b,id:"minecraft:bread",count:20},{Slot:4b,id:"minecraft:oak_log",count:9},{Slot:5b,id:"minecraft:spruce_planks",count:64},{Slot:6b,id:"minecraft:birch_log",count:64}]}
+cmd /setblock 15 150 8 chest[facing=south,type=right]{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:64},{Slot:1b,id:"minecraft:iron_ingot",count:30},{Slot:2b,id:"minecraft:coal",count:64},{Slot:3b,id:"minecraft:copper_ingot",count:64},{Slot:4b,id:"minecraft:diamond",count:23}]}
+cmd /setblock 16 150 8 chest[facing=south,type=left]
+cmd /setblock 15 150 9 oak_wall_sign[facing=south]{front_text:{messages:["Ores","","",""]}}
+cmd /setblock 20 150 8 chest[facing=south]{Items:[{Slot:0b,id:"minecraft:bread",count:30},{Slot:4b,id:"minecraft:carrot",count:33}]}
+cmd /summon item_frame 20 150 9 {Facing:3b,Item:{id:"minecraft:bread",count:1}}
+cmd /setblock 23 150 8 chest
+cmd /fill 26 150 8 26 150 8 chest{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64},{Slot:1b,id:"minecraft:cobblestone",count:64},{Slot:2b,id:"minecraft:cobblestone",count:64},{Slot:3b,id:"minecraft:cobblestone",count:64},{Slot:4b,id:"minecraft:cobblestone",count:64},{Slot:5b,id:"minecraft:cobblestone",count:64},{Slot:6b,id:"minecraft:cobblestone",count:64},{Slot:7b,id:"minecraft:cobblestone",count:64},{Slot:8b,id:"minecraft:cobblestone",count:64},{Slot:9b,id:"minecraft:cobblestone",count:64},{Slot:10b,id:"minecraft:cobblestone",count:64},{Slot:11b,id:"minecraft:cobblestone",count:64},{Slot:12b,id:"minecraft:cobblestone",count:64},{Slot:13b,id:"minecraft:cobblestone",count:64},{Slot:14b,id:"minecraft:cobblestone",count:64},{Slot:15b,id:"minecraft:cobblestone",count:64},{Slot:16b,id:"minecraft:cobblestone",count:64},{Slot:17b,id:"minecraft:cobblestone",count:64},{Slot:18b,id:"minecraft:cobblestone",count:64},{Slot:19b,id:"minecraft:cobblestone",count:64},{Slot:20b,id:"minecraft:cobblestone",count:64},{Slot:21b,id:"minecraft:cobblestone",count:64},{Slot:22b,id:"minecraft:cobblestone",count:64},{Slot:23b,id:"minecraft:cobblestone",count:64},{Slot:24b,id:"minecraft:granite",count:64}]}
+cmd /fill 29 150 8 29 150 8 barrel
+cmd /tp @s 16.5 150 14.5 180 20
+sleep-real 1500
+log step set the room by the stepper's distance
+ai open storage room
+sleep-real 700
+capture st_02_first_near
+log step mark a box: two floor corners
+mouse 1010 635
+frames 3
+ui6 click
+frames 10
+cmd /tp @s 3.5 150 5.5 180 60
+sleep-real 700
+capture st_03_box_pick
+gamekey 0
+sleep-real 500
+cmd /tp @s 32.5 150 13.5 0 60
+sleep-real 700
+gamekey 0
+sleep-real 700
+run 400
+capture st_03_box_room
+cmd /tp @s 16.5 150 14.5 180 20
+sleep-real 700
+ai engine exec storage forget
+ai open storage room
+sleep-real 500
+log step this distance
+mouse 789 635
+frames 3
+ui6 click
+run 400
+capture st_03_distance_room
+ai engine exec storage set 14
+sleep-real 300
+ai open storage room
+sleep-real 700
+capture st_04_not_looked
+mouse 480 869
+frames 3
+ui6 click
+sleep-real 300
+log step look
+sleep-job 60000
+sleep-real 1000
+ai engine status
+cmd /setblock 18 150 12 barrel
+cmd /setblock 20 150 12 barrel
+sleep-real 1500
+ai open storage room
+sleep-real 900
+mouse 0 0
+frames 10
+log step r7
+capture st_10_room
+mouse 242 365
+frames 3
+ui6 click
+sleep-real 500
+capture st_11_item
+log step fetch
+mouse 650 611
+frames 3
+ui6 click
+sleep-job 40000
+sleep-real 800
+ai engine status
+cmd /clear @s cobblestone
+sleep-real 500
+ai open storage room
+sleep-real 700
+mouse 1250 615
+frames 3
+ui6 click
+sleep-real 500
+run 400
+capture st_12_chest
+mouse 859 859
+frames 3
+ui6 click
+run 400
+capture st_12_mob_drops
+mouse 60 60
+frames 3
+ui6 click
+frames 5
+mouse 1400 500
+frames 3
+ui6 wheel -5
+run 500
+capture st_12_scrolled
+mouse 270 869
+frames 3
+ui6 click
+sleep-real 500
+capture st_13_change_room
+mouse 60 60
+frames 3
+ui6 click
+mouse 1500 240
+frames 3
+ui6 click
+frames 5
+ui6 type iron
+run 400
+capture st_14_search
+ai open storage sort
+sleep-real 900
+mouse 0 0
+frames 10
+log step r8
+capture st_20_sort
+mouse 1706 432
+frames 3
+ui6 click
+run 500
+capture st_21_no_frames
+ui6 click
+run 500
+mouse 1145 345
+frames 3
+ui6 click
+run 400
+capture st_22_change
+mouse 60 60
+frames 3
+ui6 click
+sleep-real 200
+log step sort timing
+ai engine exec sort plan
+ai engine blocks 6 150 8 29 150 12
+mouse 1690 869
+frames 3
+ui6 click
+sleep-real 4000
+frames 3
+capture st_23_sorting
+sleep-job 120000
+log step sort done
+sleep-real 1000
+sleep-job 60000
+sleep-real 500
+ai engine status
+ai engine blocks 6 150 8 29 150 12
+ai open storage sort
+sleep-real 900
+capture st_24_sorted
+ai engine exec keep 64 torches and 32 steak and 16 ender_pearl and 1 iron_pickaxe and 64 oak_log and 1 shield
+ai open storage keep
+sleep-real 900
+mouse 0 0
+frames 10
+log step r9
+capture st_30_keep
+mouse 1022 340
+frames 3
+ui6 click
+sleep-real 200
+ui6 click
+sleep-real 200
+mouse 1064 408
+frames 3
+ui6 click
+sleep-real 200
+mouse 1707 379
+frames 3
+ui6 click
+run 500
+capture st_31_keep_changed
+mouse 250 869
+frames 3
+ui6 click
+sleep-real 700
+ui6 type golden ap
+run 400
+capture st_32_add
+mouse 232 502
+frames 3
+ui6 click
+run 400
+capture st_32_added
+mouse 440 869
+frames 3
+ui6 click
+run 500
+capture st_33_copied
+mouse 1660 869
+frames 3
+ui6 click
+sleep-job 60000
+sleep-real 800
+ai engine status
+ai open storage keep
+sleep-real 900
+capture st_34_restocked
+log step esc goes back
+ui6 key 41
+sleep-real 700
+run 400
+capture st_35_hub
+ui6 style 5
+ai open storage room
+sleep-real 900
+capture st_40_room_5
+ai open storage sort
+sleep-real 900
+capture st_41_sort_5
+ai open storage keep
+sleep-real 900
+capture st_42_keep_5
+ui6 style 6
+log step end
+quit

@@ -195,6 +195,7 @@ public final class AiWords {
             case JobSpec.Stash s when s.take() -> t("ai.job.take", "Taking {0} from {1}", chestItems(s), s.label());
             case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.job.put", "Putting {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
+            case JobSpec.Sort s when s.look() -> t("ai.job.sort_look", "Looking into new chests");
             case JobSpec.Sort s -> t("ai.job.sort", "Sorting {0}", s.label());
             case JobSpec.Restock r -> t("ai.job.restock", "Restocking");
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
@@ -249,6 +250,7 @@ public final class AiWords {
             case JobSpec.Stash s when s.take() -> t("ai.name.take", "Take {0} from {1}", chestItems(s), s.label());
             case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.name.put", "Put {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
+            case JobSpec.Sort s when s.look() -> t("ai.name.sort_look", "Look into new chests");
             case JobSpec.Sort s -> t("ai.name.sort", "Sort {0}", s.label());
             case JobSpec.Restock r -> t("ai.name.restock", "Restock");
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
@@ -283,6 +285,7 @@ public final class AiWords {
             case JobSpec.Mine m -> mineHow(m);
             case JobSpec.Area a -> t("ai.detail.area", "{0} × {1} × {2} · {3} blocks", a.sizeX(), a.sizeY(), a.sizeZ(), num(a.volume()));
             case JobSpec.Stash s -> dimension(s.place().dimension()) + " · " + coords(s.place().pos());
+            case JobSpec.Sort s when s.look() -> t("ai.detail.sort_look", "Opens those nobody has opened. Nothing moves");
             case JobSpec.Sort s -> t("ai.detail.sort", "Every chest in the storage room");
             case JobSpec.Restock r -> restock(r);
             case JobSpec.Fly f -> dimension(f.dimension()) + " · " + coords(f.pos(), f.yKnown())
@@ -650,6 +653,7 @@ public final class AiWords {
                 case JobSpec.Stash s when s.take() -> t("ai.done.take", "Took {0} from {1}", chestItems(s), s.label());
                 case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.done.put", "Put {0} in {1}", chestItems(s), s.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
+                case JobSpec.Sort s when s.look() -> t("ai.done.sort_look", "Looked into the new chests");
                 case JobSpec.Sort s -> t("ai.done.sort", "Sorted {0}", s.label());
                 case JobSpec.Restock r -> t("ai.done.restock", "Restocked");
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());

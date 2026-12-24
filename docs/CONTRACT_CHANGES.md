@@ -1401,3 +1401,15 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   made off the render thread; past 220,000 faces the top layers are left out and `layersLeftOut()` says how many.
 - `AiScreen.alwaysSix()`: a screen that is new in Jello 6 returns true and keeps that look in both UI styles.
 - `Ui6WorldShot.flip` turns a rendered target the right way up for the canvas.
+
+## CR-B6-STORAGE-SCREENS: the Storage screen and restocking during a job (2026-12-24; boards R7 to R9)
+
+- `AiScreens.storage(parent)` opens the Storage screen.
+- `JobSpec.Sort(label, look)`: `look` only opens containers that were never opened and moves nothing. The one-argument form stays.
+- New `StorageSwitch` (RESTOCK_FIRST, RESTOCK_DURING and PUT_AWAY off by default; FRAMES, SIGNS and TIDY on), with `Storage.set/is`.
+- New `Storage.setPurpose`, `look`, `stored`, `keepCarried`, `containersAround`.
+- `StorageView` gains `switches`, and its `Keep` has `have/stored/inRoom`. `StoragePreview` gains `rows` (with `Reason`) and `ticks`.
+- `AiAreaPick.Host.cornersOnly()` (default false) goes back to the screen once both corners are picked.
+- `RESTOCK_DURING`: a job that runs out of something on the keep list fetches it from the room (same dimension, at most 200 blocks away)
+  and goes on; once per item, never in Jello Legit, never for what the job itself collects.
+- Chat: `.ai restock during on|off`, `.ai storage look`. Sorting also tidies inside chests unless switched off.
