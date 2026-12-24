@@ -128,6 +128,12 @@ class GrammarTest {
         assertEquals(new JobSpec.Restock(List.of(), false), this.job("restock"));
         assertEquals(new JobSpec.Restock(List.of(), true), this.job("restock away"));
         assertEquals("restock on", this.action("restock auto on"));
+        assertEquals("restock during on", this.action("restock during on"));
+        assertEquals("restock during off", this.action("restock during off"));
+        assertTrue(this.error("restock during").contains("during"));
+        assertEquals(List.of("restock during"), this.grammar.complete("restock d"));
+        assertEquals(List.of("restock during on", "restock during off"), this.grammar.complete("restock during "));
+        assertEquals(new JobSpec.Sort("Storage", true), this.job("storage look"));
         assertEquals("keep", this.action("keep"));
         assertEquals("keep minecraft:torch=64,minecraft:cooked_beef=32", this.action("keep 64 torches and 32 steak"));
         assertEquals("keep minecraft:torch=0", this.action("keep 0 torches"));

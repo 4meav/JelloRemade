@@ -189,6 +189,8 @@ public final class JelloAiEngine implements JelloAi {
     /** Fetching a tool or food from a chest, the job waiting; and chests that didn't have it. */
     private @Nullable Errand errand;
     private final Set<BlockPos> errandsFailed = new java.util.HashSet<>();
+    /** Restock during long jobs. */
+    private final MidRestock midway = new MidRestock();
     /** Getting away from a mob after the job stopped for low health ({@link #keepAway(LocalPlayer)}). */
     private @Nullable Trip retreat;
     private long retreatUntil;
@@ -452,7 +454,10 @@ public final class JelloAiEngine implements JelloAi {
 
     private void endErrand() {
         if (this.errand != null) {
-            this.errand.pause();
+            this.errand.end();
+            if (this.errand instanceof RestockErrand) {
+                this.midway.done(Minecraft.getInstance().player, this.ticks);
+            }
             this.errand = null;
         }
     }
@@ -502,7 +507,7 @@ public final class JelloAiEngine implements JelloAi {
         }
         this.endErrand();
         this.message = null;
-        if (state == Errand.State.DONE) {
+        if (state == Errand.State.DONE || errand instanceof RestockErrand) {
             job.resume();
             return;
         }
@@ -510,6 +515,23 @@ public final class JelloAiEngine implements JelloAi {
         if (!this.startErrand(errand.reason, player, errand.want)) {
             this.safetyStop(errand.reason, player.blockPosition(), null);
         }
+    }
+
+    /** Something on the keep list ran out and the storage room has more: the job waits while it is fetched. */
+    private boolean restockMidway(LocalPlayer player, Job job) {
+        if (this.ticks % MidRestock.EVERY != 0 || this.guide || this.legit() || job.ownSafety() || !job.canPause() || job.planning()
+                || !this.steady()) {
+            return false;
+        }
+        RestockErrand next = this.midway.look(this, job.spec, player, this.ticks);
+        if (next == null) {
+            return false;
+        }
+        job.pause();
+        this.endFight(player);
+        this.errand = next;
+        this.say(JelloText.t("ai.errand.restock", "Out of {0}: getting more from {1}", next.what, next.place.name()));
+        return true;
     }
 
     /** Lets go of everything the engine drives for a job, the job itself staying. */
@@ -639,6 +661,9 @@ public final class JelloAiEngine implements JelloAi {
         }
         if (this.errand != null) {
             this.tickErrand(player, job, this.errand);
+            return;
+        }
+        if (this.restockMidway(player, job)) {
             return;
         }
         Job.Tick tick = job.tick();
@@ -1407,7 +1432,8 @@ public final class JelloAiEngine implements JelloAi {
 
     private void begin(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
         if (this.restockFirst(spec, guide)) {
-            this.run(this.nextId++, new JobSpec.Restock(List.of(), false), origin, false, fromQueue);
+            this.run(this.nextId++, new JobSpec.Restock(List.of(), com.mentalfrostbyte.jello.ai.storage.Storage.is(
+                    com.mentalfrostbyte.jello.ai.storage.StorageSwitch.PUT_AWAY)), origin, false, fromQueue);
             this.waiting = new Waiting(id, spec, origin, fromQueue);
             return;
         }
@@ -1448,6 +1474,7 @@ public final class JelloAiEngine implements JelloAi {
             this.senses.start(player, spec instanceof JobSpec.Farm);
         }
         this.job = this.create(spec);
+        this.midway.clear();
         this.noFallFailed = false;
         this.executor.forgetBucket();
         this.phase = AiStatus.Phase.PLANNING;

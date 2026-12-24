@@ -175,8 +175,12 @@ public sealed interface JobSpec {
      * {@link com.mentalfrostbyte.jello.ai.storage.Storage}. Not in Jello Legit.
      *
      * @param label the room's name
+     * @param look  only opens the containers nobody has opened, to see what is in them; nothing moves
      */
-    record Sort(String label) implements JobSpec {
+    record Sort(String label, boolean look) implements JobSpec {
+        public Sort(String label) {
+            this(label, false);
+        }
     }
 
     /**

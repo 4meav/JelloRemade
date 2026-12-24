@@ -53,6 +53,27 @@ class StorageStoreTest {
     }
 
     @Test
+    void switchesStartAsTheyShouldAndComeBack(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve("w.json");
+        StorageStore store = StorageStore.load(file);
+        assertEquals(Set.of(StorageSwitch.FRAMES, StorageSwitch.SIGNS, StorageSwitch.TIDY), store.switches(), "all restocking is off at first");
+        store.set(StorageSwitch.RESTOCK_DURING, true);
+        store.set(StorageSwitch.SIGNS, false);
+        assertEquals(Set.of(StorageSwitch.FRAMES, StorageSwitch.TIDY, StorageSwitch.RESTOCK_DURING), StorageStore.load(file).switches());
+        Files.writeString(file, "{\"rooms\": {}, \"keep\": {}, \"restock_first\": true}");
+        assertEquals(Set.of(StorageSwitch.FRAMES, StorageSwitch.SIGNS, StorageSwitch.TIDY, StorageSwitch.RESTOCK_FIRST),
+                StorageStore.load(file).switches(), "a file from before the others");
+    }
+
+    @Test
+    void howFarARoomIs() {
+        StorageRoom room = StorageRoom.of("A", new BlockPos(0, 60, 0), new BlockPos(9, 69, 9));
+        assertEquals(0, room.distance(5.5, 65, 9.9));
+        assertEquals(5, room.distance(13, 65, 14), 0.001, "3 and 4 past the last block");
+        assertEquals(20, room.distance(5, 40, 5), 0.001);
+    }
+
+    @Test
     void whatAStoppedSortLeftIsOnlyWhatIsOnTopOfThePlayersOwn() {
         assertEquals(64, Leftover.still(64, 10, 74));
         assertEquals(20, Leftover.still(64, 10, 30), "some were used");

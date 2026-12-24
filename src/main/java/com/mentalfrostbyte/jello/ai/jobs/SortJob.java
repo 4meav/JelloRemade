@@ -39,6 +39,9 @@ final class SortJob extends Job {
     private static final int MOST_IDLE = 6;
 
     private final KindBook book = new KindBook();
+    /** Only opens what nobody has opened. */
+    private final boolean look;
+    private final boolean tidy = Storage.is(com.mentalfrostbyte.jello.ai.storage.StorageSwitch.TIDY);
     private @Nullable StorageRoom room;
     private List<StorageScan.Found> boxes = List.of();
     /** By container: what was in it when it was last seen. */
@@ -68,6 +71,7 @@ final class SortJob extends Job {
 
     SortJob(JelloAiEngine ai, JobSpec.Sort spec) {
         super(ai, spec);
+        this.look = spec.look();
     }
 
     @Override
@@ -110,6 +114,10 @@ final class SortJob extends Job {
         if (this.boxes.isEmpty()) {
             return Storage.noContainers();
         }
+        if (this.look) {
+            this.boxes.removeIf(f -> Storage.known(f) != null);
+            return this.boxes.isEmpty() ? JelloText.t("ai.storage.lookNone", "Every chest in your storage room was opened already") : null;
+        }
         // A sort that was stopped left some in the bag: that goes on where it was.
         this.carry.putAll(Leftover.now(player, this.book));
         this.total.putAll(this.carry);
@@ -129,6 +137,9 @@ final class SortJob extends Job {
         }
         if (this.boxes.isEmpty()) {
             return this.finish(JelloText.t("ai.storage.noneReached", "Can't reach any of the chests in your storage room"));
+        }
+        if (this.look) {
+            return this.looked();
         }
         if (this.idle > MOST_IDLE) {
             return this.finish(JelloText.t("ai.storage.gaveUp", "The chests kept changing, so it stopped before it was done"));
@@ -150,6 +161,9 @@ final class SortJob extends Job {
         this.ops = what;
         this.working = !what.isEmpty();
         ChestHands h = new ChestHands(this::opened);
+        if (this.tidy && !this.look) {
+            h.tidy(com.mentalfrostbyte.jello.ai.storage.ChestOrder.of(this.book));
+        }
         this.hands = h;
         this.chest = ChestTrip.with(this.ai, new JobSpec.Place(to.block(), to.pos(), java.util.Objects.requireNonNull(this.ai.dimension())), h);
     }
@@ -285,6 +299,14 @@ final class SortJob extends Job {
         this.chest = null;
         this.hands = null;
         this.at = null;
+    }
+
+    private Tick looked() {
+        this.said = true;
+        int all = this.total.values().stream().mapToInt(Integer::intValue).sum();
+        this.ai.say(JelloText.t("ai.storage.looked", "Looked into {0}: {1} items in them.", this.seen.size(), AiWords.num(all)));
+        this.notes.forEach(this.ai::say);
+        return this.notes.isEmpty() ? Tick.DONE : Tick.done(this.notes.getFirst());
     }
 
     private Tick finish(@Nullable String problem) {

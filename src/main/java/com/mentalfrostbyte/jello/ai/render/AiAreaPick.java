@@ -71,6 +71,11 @@ public final class AiAreaPick implements SigmaHudElement {
         void picked(@Nullable BlockPos corner1, @Nullable BlockPos corner2);
 
         Screen screen();
+
+        /** Only the box is wanted, for no job: both corners picked goes straight back to {@link #screen()}. */
+        default boolean cornersOnly() {
+            return false;
+        }
     }
 
     private enum Stage {
@@ -222,6 +227,11 @@ public final class AiAreaPick implements SigmaHudElement {
         } else if (corner2 == null) {
             stage = Stage.CORNER2;
         } else {
+            if (host != null && host.cornersOnly()) {
+                back();
+                return;
+            }
+
             if (host != null) {
                 host.picked(corner1, corner2);
             }

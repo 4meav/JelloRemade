@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -37,10 +38,13 @@ public final class StorageStore {
     private final Path file;
     private final Map<String, StorageRoom> rooms = new TreeMap<>();
     private final Map<String, Integer> keep = new LinkedHashMap<>();
-    private boolean restockFirst;
+    private final Set<StorageSwitch> on = EnumSet.noneOf(StorageSwitch.class);
 
     private StorageStore(Path file) {
         this.file = file;
+        for (StorageSwitch s : StorageSwitch.values()) {
+            this.flip(s, s.first);
+        }
     }
 
     private static @Nullable String loadedKey;
@@ -77,7 +81,9 @@ public final class StorageStore {
                     out.keep.put(e.getKey(), Math.clamp(e.getValue().getAsInt(), 1, MOST));
                 }
             }
-            out.restockFirst = o.has("restock_first") && o.get("restock_first").getAsBoolean();
+            for (StorageSwitch s : StorageSwitch.values()) {
+                out.flip(s, o.has(s.key) ? o.get(s.key).getAsBoolean() : s.first);
+            }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[jello-ai] can't read {}", file.getFileName(), e);
         }
@@ -125,7 +131,9 @@ public final class StorageStore {
         JsonObject o = new JsonObject();
         o.add("rooms", rooms);
         o.add("keep", keep);
-        o.addProperty("restock_first", this.restockFirst);
+        for (StorageSwitch s : StorageSwitch.values()) {
+            o.addProperty(s.key, this.on.contains(s));
+        }
         try {
             FileUtil.writeAtomically(this.file, GSON.toJson(o));
         } catch (IOException e) {
@@ -163,13 +171,44 @@ public final class StorageStore {
         this.save();
     }
 
+    /** Each of these too, the others staying as they are. */
+    public void addKeep(Map<String, Integer> more) {
+        more.forEach((item, n) -> {
+            if (n > 0) {
+                this.keep.put(item, Math.min(n, MOST));
+            }
+        });
+        this.save();
+    }
+
     /** Jobs fetch what is missing before they start. Off until the player switches it on. */
     public boolean restockFirst() {
-        return this.restockFirst;
+        return this.is(StorageSwitch.RESTOCK_FIRST);
     }
 
     public void setRestockFirst(boolean on) {
-        this.restockFirst = on;
+        this.set(StorageSwitch.RESTOCK_FIRST, on);
+    }
+
+    public boolean is(StorageSwitch what) {
+        return this.on.contains(what);
+    }
+
+    /** All that are on. */
+    public Set<StorageSwitch> switches() {
+        return Set.copyOf(this.on);
+    }
+
+    public void set(StorageSwitch what, boolean on) {
+        this.flip(what, on);
         this.save();
+    }
+
+    private void flip(StorageSwitch what, boolean on) {
+        if (on) {
+            this.on.add(what);
+        } else {
+            this.on.remove(what);
+        }
     }
 }

@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiFarmScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.settings.AiSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiGoToScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiMineScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiStorageScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiQueueScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
@@ -100,6 +101,11 @@ public final class AiScreens {
         if (result.outcome() == StartResult.Outcome.NEEDS_ANSWER) {
             AiRulesDialog.ask(result.ask(), null, retry, parent);
         }
+    }
+
+    /** Storage (boards R7 to R9): the room, the sort and what to keep on the player. */
+    public static void storage(@Nullable Screen parent) {
+        Minecraft.getInstance().gui.setScreen(new AiStorageScreen(parent));
     }
 
     public static void queue(Screen parent) {

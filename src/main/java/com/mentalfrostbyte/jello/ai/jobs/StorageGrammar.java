@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The storage part of {@code .ai}: {@code sort [plan]}, {@code storage [set <radius>|sel, name, skip, use, rule, forget]},
- * {@code keep [<count> <item>]}, {@code restock [away|auto on|auto off]}. Jobs come out as jobs; the rest as actions with
+ * The storage part of {@code .ai}: {@code sort [plan]}, {@code storage [set <radius>|sel, look, name, skip, use, rule, forget]},
+ * {@code keep [<count> <item>]}, {@code restock [away|auto on|auto off|during on|during off]}. Jobs come out as jobs; the rest as actions with
  * everything looked up, for {@link StorageChat}.
  */
 final class StorageGrammar {
@@ -43,7 +43,10 @@ final class StorageGrammar {
         if (a.size() == 2 && a.getFirst().equals("auto") && List.of("on", "off").contains(a.get(1))) {
             return new AiGrammar.Action("restock", a.get(1));
         }
-        return new AiGrammar.Error(JelloText.t("ai.cmd.restock.form", "Say restock, restock away, restock auto on or restock auto off"));
+        if (a.size() == 2 && a.getFirst().equals("during") && List.of("on", "off").contains(a.get(1))) {
+            return new AiGrammar.Action("restock", "during " + a.get(1));
+        }
+        return new AiGrammar.Error(JelloText.t("ai.cmd.restock.form2", "Say restock, restock away, restock auto on or off, or restock during on or off"));
     }
 
     private static AiGrammar.Piece keep(List<String> a) {
@@ -77,8 +80,8 @@ final class StorageGrammar {
         if (a.isEmpty()) {
             return new AiGrammar.Action("storage", null);
         }
-        AiGrammar.Error form = new AiGrammar.Error(JelloText.t("ai.cmd.storage.form",
-                "Say storage set 12, storage set sel, storage name, storage skip, storage use, storage rule or storage forget"));
+        AiGrammar.Error form = new AiGrammar.Error(JelloText.t("ai.cmd.storage.form2",
+                "Say storage set 12, storage set sel, storage look, storage name, storage skip, storage use, storage rule or storage forget"));
         BlockPos look = world.look();
         AiGrammar.Error lookFirst = new AiGrammar.Error(JelloText.t("ai.storage.lookAt", "Look at a chest, a barrel or a shulker box"));
         switch (a.getFirst()) {
@@ -99,6 +102,9 @@ final class StorageGrammar {
             }
             case "name" -> {
                 return a.size() < 2 ? form : new AiGrammar.Action("storage", "name " + String.join(" ", typed.subList(1, typed.size())));
+            }
+            case "look" -> {
+                return a.size() == 1 ? new AiGrammar.Job(new JobSpec.Sort(world.storage(), true)) : form;
             }
             case "forget" -> {
                 return a.size() == 1 ? new AiGrammar.Action("storage", "forget") : form;
@@ -131,9 +137,10 @@ final class StorageGrammar {
         int n = done.size();
         return switch (verb) {
             case "sort" -> n == 1 ? List.of("plan", "then") : List.of();
-            case "restock" -> n == 1 ? List.of("away", "auto", "then") : n == 2 && done.get(1).equalsIgnoreCase("auto") ? List.of("on", "off") : List.of();
+            case "restock" -> n == 1 ? List.of("away", "auto", "during", "then")
+                    : n == 2 && List.of("auto", "during").contains(done.get(1).toLowerCase(Locale.ROOT)) ? List.of("on", "off") : List.of();
             case "keep" -> n == 1 ? List.of("64", "32", "16", "1") : n == 2 ? List.of("torches", "steak", "bread", "cobblestone") : List.of();
-            default -> n == 1 ? List.of("set", "name", "skip", "use", "rule", "forget")
+            default -> n == 1 ? List.of("set", "look", "name", "skip", "use", "rule", "forget")
                     : n > 2 ? done.get(1).equalsIgnoreCase("rule") ? List.of("off") : List.of()
                     : switch (done.get(1).toLowerCase(Locale.ROOT)) {
                         case "set" -> List.of("8", "12", "16", "sel");
