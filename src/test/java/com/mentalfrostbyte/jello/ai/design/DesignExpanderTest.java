@@ -176,6 +176,22 @@ class DesignExpanderTest {
     }
 
     @Test
+    void whatFacesTheWrongWayIsTurnedToItsWall() {
+        // The wall is north of the ladder; the model had it face the wall.
+        DesignExpander.Result r = expand("{\"op\":\"box\",\"from\":[0,0,0],\"to\":[2,5,0],\"block\":\"stone\"},"
+                + "{\"op\":\"pillar\",\"at\":[1,0,1],\"height\":6,\"block\":\"ladder[facing=north]\"},"
+                + "{\"op\":\"block\",\"at\":[0,3,1],\"block\":\"wall_torch[facing=east]\"},"
+                + "{\"op\":\"box\",\"from\":[2,5,1],\"to\":[2,5,2],\"block\":\"stone\"},"
+                + "{\"op\":\"block\",\"at\":[2,4,2],\"block\":\"lantern\"}");
+        for (int y = 0; y < 6; y++) {
+            assertEquals(Direction.SOUTH, at(r, 1, y, 1).getValue(net.minecraft.world.level.block.LadderBlock.FACING), "rung " + y);
+        }
+        assertEquals(Direction.SOUTH, at(r, 0, 3, 1).getValue(net.minecraft.world.level.block.WallTorchBlock.FACING));
+        assertTrue(at(r, 2, 4, 2).getValue(net.minecraft.world.level.block.LanternBlock.HANGING));
+        assertTrue(r.leftOut().isEmpty());
+    }
+
+    @Test
     void tooBigTooManyAndEmpty() {
         assertEquals(Problem.Kind.TOO_BIG, expand("{\"op\":\"block\",\"at\":[0,0,0],\"block\":\"stone\"},{\"op\":\"block\",\"at\":[48,0,0],\"block\":\"stone\"}")
                 .problems().getFirst().kind());

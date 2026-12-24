@@ -291,6 +291,7 @@ public final class DesignExpander {
             return new Result(null, BlockPos.ZERO, problems, List.of());
         }
 
+        this.turnToWalls();
         List<Problem> leftOut = this.loose(leaveOut);
         if (!leaveOut && !leftOut.isEmpty()) {
             return new Result(null, BlockPos.ZERO, leftOut, List.of());
@@ -348,6 +349,49 @@ public final class DesignExpander {
 
     private static String coords(BlockPos pos) {
         return "[" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "]";
+    }
+
+    /**
+     * Ladders, wall torches and lanterns that are next to a block that would hold them, but face another way, are turned to
+     * it: a wrong facing must not cost the only way up. The rungs of a ladder turn together.
+     */
+    private void turnToWalls() {
+        for (Map.Entry<BlockPos, BlockState> e : List.copyOf(this.cells.entrySet())) {
+            BlockPos pos = e.getKey();
+            BlockState state = this.at(pos);
+            if (this.held(pos, state)) {
+                continue;
+            }
+            if (state.getBlock() instanceof LanternBlock) {
+                BlockState turned = state.cycle(LanternBlock.HANGING);
+                if (this.held(pos, turned)) {
+                    this.cells.put(pos, turned);
+                }
+            } else if (state.getBlock() instanceof LadderBlock
+                    || state.getBlock() instanceof BaseTorchBlock && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+                List<BlockPos> together = new ArrayList<>(List.of(pos));
+                if (state.getBlock() instanceof LadderBlock) {
+                    for (Direction way : new Direction[]{Direction.UP, Direction.DOWN}) {
+                        for (BlockPos p = pos.relative(way); this.at(p) == state; p = p.relative(way)) {
+                            together.add(p);
+                        }
+                    }
+                }
+                long most = together.stream().filter(p -> this.held(p, state)).count();
+                BlockState best = state;
+                for (Direction way : Direction.Plane.HORIZONTAL) {
+                    BlockState turned = state.setValue(BlockStateProperties.HORIZONTAL_FACING, way);
+                    long held = together.stream().filter(p -> this.held(p, turned)).count();
+                    if (held > most) {
+                        most = held;
+                        best = turned;
+                    }
+                }
+                for (BlockPos p : together) {
+                    this.cells.put(p, best);
+                }
+            }
+        }
     }
 
     /** Doors, torches, lanterns and ladders with nothing to hold them; taken out when {@code remove}. */
