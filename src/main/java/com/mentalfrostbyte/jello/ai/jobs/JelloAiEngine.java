@@ -1199,6 +1199,11 @@ public final class JelloAiEngine implements JelloAi {
         if (spec instanceof JobSpec.Design design) {
             return DesignChat.start(design, false, this.chat);
         }
+        if (spec instanceof JobSpec.Build b && b.change() != null) {
+            // Only the placement changes: no job, and what runs goes on.
+            com.mentalfrostbyte.jello.schematic.SchematicHelper.Result did = b.change().apply();
+            return did.ok() ? new StartResult(StartResult.Outcome.STARTED, 0, null, null) : StartResult.refused(did.text());
+        }
         StartResult check = this.admit(spec);
         if (check.outcome() != StartResult.Outcome.STARTED && check.outcome() != StartResult.Outcome.GUIDING) {
             return check;
@@ -1320,6 +1325,9 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Build b -> {
                 if (com.mentalfrostbyte.jello.schematic.SchematicManager.get().activeView() == null) {
                     return JelloText.t("ai.build.none", "Load a schematic first");
+                }
+                if (b.gather() && this.legit()) {
+                    return JelloText.t("ai.gather.notLegit", "Jello gets a build's materials in Jello, not in Jello Legit");
                 }
             }
             case JobSpec.GoToBlock g -> {
@@ -1456,7 +1464,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Restock r -> new RestockJob(this, r);
             case JobSpec.Fly f -> new FlyJob(this, f);
             case JobSpec.Farm f -> this.guide ? new FarmGuideJob(this, f) : new FarmJob(this, f);
-            case JobSpec.Build b -> new BuildJob(this, b, false);
+            case JobSpec.Build b -> b.change() != null ? new SchematicChangeJob(this, b) : b.gather() ? new GatherJob(this, b) : new BuildJob(this, b, false);
             case JobSpec.Design d -> throw new IllegalStateException("A design is no job"); // start and enqueue take it first
             case JobSpec.Fill f -> new BuildJob(this, f, false);
             case JobSpec.Goal g -> new GoalJob(this, g);
@@ -1467,7 +1475,7 @@ public final class JelloAiEngine implements JelloAi {
 
     /** A job a goal runs as one of its steps. */
     Job goalChild(JobSpec spec) {
-        return spec instanceof JobSpec.Build || spec instanceof JobSpec.Fill ? new BuildJob(this, spec, true) : this.create(spec);
+        return spec instanceof JobSpec.Build b && !b.gather() && b.change() == null || spec instanceof JobSpec.Fill ? new BuildJob(this, spec, true) : this.create(spec);
     }
 
     @Nullable BlockPos homeHere() {
@@ -1895,7 +1903,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             int eta = job.etaTicks();
             next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
-                    eta >= 0 ? eta : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
+                    eta >= 0 ? eta : eta == Job.NO_ETA ? -1 : this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
                     this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
                     this.stuck, null, this.againstRules, this.choices, job.farming(), job.goalRun(), job.building());
         }
@@ -2709,6 +2717,11 @@ public final class JelloAiEngine implements JelloAi {
         if (place != null) {
             this.listeners.forEach(l -> l.stashed(items, place));
         }
+    }
+
+    /** {@code pos} is part of what the running job builds: no dig of it takes that. */
+    boolean protects(long pos) {
+        return this.job != null && this.job.protects(pos);
     }
 
     /** The live world's nav entry at a block (doors and water in the route look). */

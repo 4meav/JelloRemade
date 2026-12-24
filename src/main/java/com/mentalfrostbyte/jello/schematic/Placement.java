@@ -13,7 +13,7 @@ import java.util.UUID;
 /**
  * Where a schematic goes in one world: origin (local 0,0,0), rotation, mirror and the visible layer range. Layers
  * count up from the schematic's lowest cell (0) and are inclusive; rotation and mirror are about the vertical axis,
- * so a layer is the same for every orientation. Saved in {@code jello/schematics/placements.json}.
+ * so a layer is the same for every orientation. {@link Swaps} and a {@link Repeat} go on top. Saved in {@code jello/schematics/placements.json}.
  * <p>Client thread only. Every change bumps {@link #revision()} so views and progress recompute.
  */
 public final class Placement {
@@ -27,6 +27,8 @@ public final class Placement {
     private Mirror mirror = Mirror.NONE;
     private int layerMin;
     private int layerMax = ALL;
+    private Swaps swaps = Swaps.NONE;
+    private Repeat repeat = Repeat.NONE;
     private int revision;
 
     /**
@@ -113,6 +115,31 @@ public final class Placement {
         }
     }
 
+    /** Blocks of the file this placement shows as others. */
+    public Swaps swaps() {
+        return this.swaps;
+    }
+
+    public void setSwaps(Swaps swaps) {
+        if (!swaps.equals(this.swaps)) {
+            this.swaps = swaps;
+            this.revision++;
+        }
+    }
+
+    /** How often it stands in a row or grid; {@link Repeat#NONE} for once. */
+    public Repeat repeat() {
+        return this.repeat;
+    }
+
+    public void setRepeat(Repeat repeat) {
+        Repeat next = repeat.isNone() ? Repeat.NONE : repeat;
+        if (!next.equals(this.repeat)) {
+            this.repeat = next;
+            this.revision++;
+        }
+    }
+
     public boolean allLayers() {
         return this.layerMin == 0 && this.layerMax == ALL;
     }
@@ -133,6 +160,12 @@ public final class Placement {
         if (this.layerMax != ALL) {
             json.addProperty("layerMax", this.layerMax);
         }
+        if (!this.swaps.isEmpty()) {
+            json.add("swaps", this.swaps.toJson());
+        }
+        if (!this.repeat.isNone()) {
+            json.add("repeat", this.repeat.toJson());
+        }
         return json;
     }
 
@@ -148,6 +181,12 @@ public final class Placement {
         placement.mirror = mirrorByName(json.has("mirror") ? json.get("mirror").getAsString() : "none");
         placement.setLayers(json.has("layerMin") ? json.get("layerMin").getAsInt() : 0,
                 json.has("layerMax") ? json.get("layerMax").getAsInt() : ALL);
+        if (json.get("swaps") instanceof JsonObject swaps) {
+            placement.setSwaps(Swaps.fromJson(swaps));
+        }
+        if (json.get("repeat") instanceof JsonObject repeat) {
+            placement.setRepeat(Repeat.fromJson(repeat));
+        }
         placement.revision = 0;
         return placement;
     }

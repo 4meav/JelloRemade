@@ -60,7 +60,7 @@ public final class PlainReader {
             "surround", "put", "store", "stash", "deposit", "drop", "dump", "unload", "take", "grab", "fetch", "withdraw", "bring",
             "craft", "make", "smelt", "log", "logout", "logoff", "disconnect", "quit", "leave", "kill", "attack", "fight", "farm", "harvest",
             "sleep", "eat", "stop", "pause", "resume", "wait", "trade", "fly", "swim", "tp", "teleport", "breed", "plant", "enchant",
-            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock");
+            "equip", "open", "queue", "design", "sort", "organize", "organise", "tidy", "keep", "restock", "use", "repeat");
     private static final Set<String> FILLERS = Set.of("please", "now", "just", "also", "first", "ok", "okay", "hey", "hi", "jello", "ai",
             "can", "could", "would", "will", "you", "i", "id", "want", "need", "like", "lets", "let", "us", "to", "and", ",", "so", "kindly",
             "quickly", "have", "gonna", "should", "must", "help", "me", "bot", "im", "&", "plus", "love");
@@ -99,6 +99,7 @@ public final class PlainReader {
     private static final Pattern QUEUE_START = Pattern.compile("^(?:queue(?: up)?|add to (?:the )?queue)\\s*,?\\s+(?=\\S)");
     private static final Pattern STOP_BY = Pattern.compile("(?:,\\s*)?(?:\\band\\s+)?\\b(?:(?:stop|finish|quit|be done) (?:by|at|before)|by|until|till) "
             + "(\\d{1,2})(?::(\\d\\d))?\\s*(am|pm)?(?=\\s|$)");
+    private static final Pattern SWAPS = Pattern.compile("^use [^;]*\\b(?:instead|in place|rather|own|original|normal)\\b");
     private static final Pattern DIMS = Pattern.compile("(?<![\\w-])(\\d+) x (\\d+)(?: x (\\d+))?(?![\\w])");
     private static final Pattern SIDE = Pattern.compile("(?<![\\w-])(\\d+) (?:blocks? )?(wide|long|high|tall|deep|down|up)(?![\\w])");
     private static final Pattern CORNERS = Pattern.compile("(?:from |between )?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+) (?:to|and|through) (-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)(?![\\w])");
@@ -237,7 +238,7 @@ public final class PlainReader {
                 .replaceAll("\\bas (?:much|many) as (?:you can|possible)\\b", "").replaceAll("\\s+", " ").strip();
 
         List<Act> acts = new ArrayList<>();
-        for (List<String> clause : clauses(text)) {
+        for (List<String> clause : clauses(text, this.world.design() != null)) {
             this.clause(clause, acts);
         }
         if (acts.isEmpty()) {
@@ -268,8 +269,11 @@ public final class PlainReader {
         return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
     }
 
-    /** Parts between ";", and between "and" or "," when a new verb follows. */
-    private static List<List<String>> clauses(String text) {
+    /**
+     * Parts between ";", and between "and" or "," when a new verb follows. "and use" starts a new part only for a swap in
+     * the schematic: with a {@code design} up, "make it taller and use spruce" is one wish.
+     */
+    private static List<List<String>> clauses(String text, boolean design) {
         List<List<String>> out = new ArrayList<>();
         List<String> w = List.of(text.split(" "));
         List<String> current = new ArrayList<>();
@@ -283,7 +287,8 @@ public final class PlainReader {
                 }
                 cut = next < w.size() && VERBS.contains(w.get(next))
                         && (!w.get(next).equals("log") || next + 1 < w.size() && w.get(next + 1).matches("off|out"))
-                        && (!w.get(next).equals("keep") || next + 1 < w.size() && w.get(next + 1).matches("\\d+")); // "and keep other ores"
+                        && (!w.get(next).equals("keep") || next + 1 < w.size() && w.get(next + 1).matches("\\d+")) // "and keep other ores"
+                        && (!w.get(next).equals("use") || !design && SWAPS.matcher(String.join(" ", w.subList(next, w.size()))).find());
             }
             if (cut) {
                 out.add(current);
@@ -408,6 +413,26 @@ public final class PlainReader {
         }
         if (w.isEmpty()) {
             return;
+        }
+        boolean about = !acts.isEmpty() && acts.getLast().tool().equals(TellPrompt.SCHEMATIC);
+        try {
+            JsonObject schematic = PlainSchematic.read(String.join(" ", w), this::direction, about);
+            if (schematic != null && schematic.get("action").getAsString().equals("swap")
+                    && DesignWords.action(w.getFirst(), String.join(" ", w.subList(1, w.size())), this.world.design()) == JobSpec.Design.Action.CHANGE) {
+                schematic = null; // "change the roof to a flat one": with a design up, the designer's
+            }
+            if (schematic != null) {
+                boolean builds = about && acts.getLast().in().get("action").getAsString().equals("gather_and_build")
+                        && schematic.get("action").getAsString().equals("build"); // "get what it needs, then build it" is one job
+                if (!builds) {
+                    acts.add(new Act(TellPrompt.SCHEMATIC, schematic));
+                }
+                return;
+            }
+        } catch (NumberFormatException e) {
+            throw unclear(said);
+        } catch (IllegalArgumentException e) {
+            throw new Unclear(e.getMessage());
         }
         if (wanted && !VERBS.contains(w.getFirst())) { // "I need 64 iron"
             w.addFirst("get");

@@ -12,6 +12,8 @@ import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.Placement;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.Repeat;
+import com.mentalfrostbyte.jello.schematic.Swaps;
 import com.mentalfrostbyte.jello.schematic.Schematic;
 import com.mentalfrostbyte.jello.schematic.SchematicException;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
@@ -357,6 +359,8 @@ public final class Designer {
         placement.setRotation(rotation);
         placement.setMirror(mirror);
         placement.setLayers(0, Placement.ALL);
+        placement.setSwaps(old != null ? old.swaps() : Swaps.NONE);
+        placement.setRepeat(old != null ? old.repeat() : Repeat.NONE);
         schematics.changed();
         if (before != null && !before.saved().relative().equals(saved.relative()) && !before.started()) {
             this.drop(before, false);

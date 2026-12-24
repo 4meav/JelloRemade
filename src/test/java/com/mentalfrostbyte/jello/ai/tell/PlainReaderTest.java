@@ -65,6 +65,8 @@ class PlainReaderTest {
                 "build a wall of oak planks 10 long and 4 high", "Fill 10×4×1");
         this.world.design = "Oak cabin";
         this.all("make it taller and use spruce", "Change the design: make it taller and use spruce",
+                "make it wider and use spruce instead of oak", "Change the design: make it wider and use spruce instead of oak",
+                "change the walls to spruce", "Change the design: change the walls to spruce",
                 "build it", "Build Oak cabin",
                 "design a tower and build it", "Design: a tower | refused: Build Oak cabin");
     }
@@ -110,6 +112,32 @@ class PlainReaderTest {
                 "take everything from Village and go home", "Take everything from Village | Go to Home");
         this.world.chest = null;
         assertEquals("refused: Stash at a chest", this.cards("put everything in the chest"));
+    }
+
+    @Test
+    void schematics() {
+        this.all("use spruce instead of oak", "Use spruce instead of oak",
+                "please use stone bricks instead of the cobblestone, then build it", "Use stone bricks instead of cobblestone | Build House",
+                "change the oak stairs to birch stairs", "Use birch stairs instead of oak stairs",
+                "replace oak with spruce in the schematic", "Use spruce instead of oak",
+                "use the original blocks again", "Use the schematic’s own blocks",
+                "repeat it 5 times to the east", "5 in a row, east",
+                "repeat the build three times north with 2 blocks between them", "3 in a row, north, 2 blocks apart",
+                "repeat it 3 by 2 to the east and south", "3 × 2, east and south",
+                "repeat it 4 times to the right", "4 in a row, east",
+                "build the schematic once", "Build it once",
+                "get what the build needs", "Build House",
+                "use spruce instead of oak and repeat it 2 times up and get the materials for the build and then build it",
+                "Use spruce instead of oak | 2 in a row, up | Build House",
+                "repeat it 5 times", "? Say how often and which way, like “repeat it 5 times to the east”.",
+                "repeat it 500 times east", "refused: Repeat the schematic",
+                "repeat it 5 times east but not yet", "? “repeat it 5 times east but not yet” isn't clear.");
+        assertEquals("{\"action\":\"gather_and_build\"}", this.input("gather everything the schematic needs"));
+        assertEquals("{\"action\":\"swap\",\"from\":\"oak planks\",\"to\":\"spruce planks\",\"all\":true}",
+                this.input("use spruce planks instead of everything made of oak planks"));
+        assertEquals("fill_box", this.reply("replace the dirt with stone from 0 60 0 to 4 60 4").calls().getFirst().name());
+        this.world.schematic = null;
+        assertEquals("refused: Use spruce instead of oak", this.cards("use spruce instead of oak"));
     }
 
     @Test

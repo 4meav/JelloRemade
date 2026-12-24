@@ -32,7 +32,7 @@ class TellRequestTest {
         assertEquals("ephemeral", body.getAsJsonArray("system").get(0).getAsJsonObject()
                 .getAsJsonObject("cache_control").get("type").getAsString());
         assertEquals(TellPrompt.SYSTEM, body.getAsJsonArray("system").get(0).getAsJsonObject().get("text").getAsString());
-        assertEquals(14, body.getAsJsonArray("tools").size());
+        assertEquals(15, body.getAsJsonArray("tools").size());
         assertEquals("default", body.get("fallbacks").getAsString());
         assertFalse(body.has("temperature"));
         assertFalse(body.has("thinking"));

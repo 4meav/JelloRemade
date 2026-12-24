@@ -158,6 +158,11 @@ final class EngineRouter {
         return this.pickJello(Work.DIG, legit);
     }
 
+    /** Jello AI, whatever is picked for building: only it gets a build's materials. */
+    Pick pickGather(boolean legit) {
+        return this.pickJello(Work.DIG, legit);
+    }
+
     private boolean buildsWithBaritone(boolean legit) {
         return switch (this.config.buildEngine()) {
             case AUTO -> this.baritoneChosen(legit);

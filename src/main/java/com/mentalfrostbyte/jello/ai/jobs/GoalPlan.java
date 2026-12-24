@@ -132,6 +132,41 @@ public final class GoalPlan {
         };
     }
 
+    /** Ground a build uses as it is, by the item it drops: the blocks to dig and the pickaxe they need (-1 for none). */
+    private static final Map<String, Target> GROUND = ground();
+
+    private static Map<String, Target> ground() {
+        Map<String, Target> out = new java.util.HashMap<>();
+        for (String id : List.of("sand", "red_sand", "gravel", "soul_sand", "soul_soil", "crimson_stem", "warped_stem")) {
+            out.put("minecraft:" + id, dug(id, -1, id));
+        }
+        for (String id : List.of("andesite", "diorite", "granite", "tuff", "calcite", "netherrack", "basalt", "blackstone", "end_stone")) {
+            out.put("minecraft:" + id, dug(id, 0, id));
+        }
+        out.put("minecraft:dirt", dug("dirt", -1, "dirt", "grass_block"));
+        out.put("minecraft:clay_ball", dug("clay_ball", -1, "clay"));
+        out.put("minecraft:cobbled_deepslate", dug("cobbled_deepslate", 0, "deepslate"));
+        out.put("minecraft:quartz", dug("quartz", 0, "nether_quartz_ore"));
+        return Map.copyOf(out);
+    }
+
+    private static Target dug(String item, int tier, String... blocks) {
+        return new Target("minecraft:" + item, java.util.Arrays.stream(blocks).map(b -> "minecraft:" + b).toList(), "minecraft:" + item, tier,
+                Integer.MIN_VALUE, false);
+    }
+
+    /**
+     * What digging {@code item} for a build takes, or null when it isn't dug: like {@link #target}, but a log is that
+     * kind of log, and with the ground a schematic uses.
+     */
+    static @Nullable Target source(String item) {
+        if (item.endsWith("_log")) {
+            String log = item.substring(item.indexOf(':') + 1);
+            return log.startsWith("stripped_") ? null : dug(log, -1, log);
+        }
+        return GROUND.getOrDefault(item, target(item));
+    }
+
     private static Target ore(String item, String ore, String mined, int tier, int y, boolean branch) {
         return new Target(item, List.of("minecraft:" + ore + "_ore", "minecraft:deepslate_" + ore + "_ore"), mined, tier, y, branch);
     }

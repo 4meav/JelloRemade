@@ -35,6 +35,16 @@ public final class KnownChests {
         return nearest(player, skip, e -> e.items().stream().anyMatch(want));
     }
 
+    /** Stash waypoints near here whose chest nobody has opened yet, nearest first: what is in them isn't known. */
+    static List<JobSpec.Place> unopened(Player player, Predicate<BlockPos> skip) {
+        BlockPos at = player.blockPosition();
+        return WaypointStore.current().all().stream()
+                .filter(w -> w.type() == Waypoint.Type.STASH && w.yKnown() && w.dim().equals(player.level().dimension()) && !skip.test(w.pos())
+                        && w.pos().closerThan(at, KnownStock.RANGE) && ContainerCache.at(w.pos()) == null)
+                .sorted(java.util.Comparator.comparingDouble((Waypoint w) -> w.pos().distSqr(at)))
+                .map(w -> new JobSpec.Place(w.name(), w.pos(), w.dim())).toList();
+    }
+
     /** Where to put things: a stash waypoint's chest first, else the nearest chest, barrel or shulker box with a free slot. */
     static JobSpec.@Nullable Place withRoom(Player player, Predicate<BlockPos> skip) {
         Waypoint best = null;

@@ -212,6 +212,10 @@ public final class Executor {
         if (hands != null) {
             return hands;
         }
+        PathStep step = run.current();
+        if (step != null && step.kind() == MoveKind.TOWER && step.places().length > 0 && opens(level, below(step.places()[0]))) {
+            this.intent.sneak = true; // before the jump: at the top of it there is no time left to start
+        }
         float lookYaw = this.intent.lookYaw;
         float lookPitch = this.intent.lookPitch;
         if (Float.isNaN(lookYaw)) {
@@ -357,6 +361,15 @@ public final class Executor {
         return this.turner;
     }
 
+    private static BlockPos below(long pos) {
+        return new BlockPos(Pos.x(pos), Pos.y(pos) - 1, Pos.z(pos));
+    }
+
+    /** A click on it without sneaking opens a screen: a chest, a crafting table. */
+    private static boolean opens(ClientLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getMenuProvider(level, pos) != null;
+    }
+
     /** Carries out the intent's hand action. Null to go on moving, or a state to stop or wait with. */
     private @Nullable State hands(Minecraft mc, LocalPlayer player, ClientLevel level, Body body) {
         if (this.intent.act == Intent.Act.BREAK) {
@@ -433,6 +446,9 @@ public final class Executor {
                 }
                 if (this.placeWait > 0) {
                     this.placeWait--;
+                } else if (onTarget && !player.isShiftKeyDown() && opens(level, hit.getBlockPos())) {
+                    // A chest underfoot opens instead, unless the server knows of the sneaking already: the next tick.
+                    this.obstructed = 0;
                 } else if (onTarget && hit.getDirection().get3DDataValue() == this.intent.actFace) {
                     if (mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
                         swing(player, false);

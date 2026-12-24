@@ -91,7 +91,7 @@ final class GoalSight {
     static @Nullable Loaded loaded() {
         PlacementView view = SchematicManager.get().activeView();
         return view == null ? null : new Loaded(view.schematic().name(), new GoalAgent.PlanStep(JelloText.t("ai.goal.build", "Build “{0}”", view.schematic().name()),
-                JelloText.t("ai.goal.build_detail", "The loaded schematic at {0} · {1} blocks", xyz(view.min()), view.schematic().blockCount()),
+                JelloText.t("ai.goal.build_detail", "The loaded schematic at {0} · {1} blocks", xyz(view.min()), view.visibleBlockCount()),
                 "minecraft:writable_book"));
     }
 

@@ -1369,3 +1369,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Jello Legit:** sorting and restocking are refused.
 - **Chat:** `.ai sort [plan]`, `.ai storage [set|name|skip|use|rule|forget]`, `.ai keep`, `.ai restock [away|auto on|off]`. Tell Jello and the goal agent have `sort_storage` and `restock`; Tell Jello's `restock` is not `strict`.
 - **Chests with a sign or item frame on the front:** `ChestTrip` looks past it to open them, for every job.
+
+## CR-B6-SCHEM-HELPER: swaps, repeat and gathering for schematics (2026-12-24; the user: "schematic helper")
+- **Placement:** keeps `swaps` and `repeat` (optional JSON fields, version stays 1). `PlacementView` applies both, so its min/max and counts cover all copies. The schematic file never changes.
+- **`SchematicHelper`** is the API for screens and commands: `view`, `blocks`, `needs`, `swap`, `unswap`, `clearSwaps`, `repeat`, `repeatOff`, `gather`.
+- **`JobSpec.Build(clearAir, label, gather, change)`:** `gather` gets the materials first (Jello only, refused in Jello Legit); `change` changes the placement instead of building, and `JelloAi.start` does that at once without a job. The old constructor stays.
+- **Pathing:** new `PathingService.gatherAndBuild(name)` and `PathingBackend.gatherAndBuild(name)`, both false by default.
+- **Tell Jello:** new tool `schematic` (not `strict`); `TellWorld.schematic()` defaults to null.
+- **Jobs:** `Job.protects(pos)`: digs never take blocks of the build itself. `Executor` sneaks while it climbs from a block that opens a screen. `Workbench` waits for the whole batch of a craft.
+- **Chat:** `.schematic swap <from> <to> [all]|clear`, `.schematic repeat <n> <direction> [gap] ...|off`, `.schematic needs`, `.schematic gather`.

@@ -67,6 +67,11 @@ public interface TellWorld {
         return com.mentalfrostbyte.jello.i18n.JelloText.t("ai.storage.name", "Storage");
     }
 
+    /** The name of the schematic placed in this world, or null. */
+    default @Nullable String schematic() {
+        return null;
+    }
+
     /** Lowest block Y in this dimension. */
     int minY();
 

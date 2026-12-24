@@ -106,9 +106,25 @@ final class GoalJob extends Job {
     static final int ACTION_FAILS = 8;
 
     GoalJob(JelloAiEngine ai, JobSpec.Goal goal) {
+        this(ai, goal, goal.item().isEmpty() ? null : GoalPlan.target(goal.item()));
+    }
+
+    /** One dig of a build ({@link GatherJob}), with the tools it takes: {@code target} says where, and there is no night's log. */
+    static GoalJob part(JelloAiEngine ai, JobSpec.Goal goal, GoalPlan.Target target) {
+        GoalJob job = new GoalJob(ai, goal, target);
+        job.saved = true;
+        return job;
+    }
+
+    /** What it gets comes out of a furnace. */
+    boolean smelts() {
+        return this.target != null && this.target.smelted();
+    }
+
+    private GoalJob(JelloAiEngine ai, JobSpec.Goal goal, GoalPlan.@Nullable Target target) {
         super(ai, goal);
         this.goal = goal;
-        this.target = goal.item().isEmpty() ? null : GoalPlan.target(goal.item());
+        this.target = target;
         this.stopByMs = stopBy(goal.away().stopBy(), System.currentTimeMillis());
         this.agent = goal.task() != null && GoalAgent.ready() ? new GoalAgent() : null;
         this.note(AiStatus.GoalLog.Kind.STEP, JelloText.t("ai.goal.log.start", "Started: {0}", goal.label()));

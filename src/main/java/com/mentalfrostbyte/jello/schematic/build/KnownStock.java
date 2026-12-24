@@ -28,10 +28,15 @@ public final class KnownStock {
     }
 
     public static Map<Item, Held> near(Player player) {
+        return near(player, pos -> false);
+    }
+
+    /** The same, but for the chests {@code skip} names. */
+    public static Map<Item, Held> near(Player player, java.util.function.Predicate<BlockPos> skip) {
         Map<Item, Held> out = new HashMap<>();
         BlockPos at = player.blockPosition();
         for (ContainerCache.Entry e : ContainerCache.all()) {
-            if (!e.dimension().equals(player.level().dimension()) || !e.pos().closerThan(at, RANGE)) {
+            if (!e.dimension().equals(player.level().dimension()) || !e.pos().closerThan(at, RANGE) || skip.test(e.pos())) {
                 continue;
             }
             double distance = Math.sqrt(e.pos().distSqr(at));

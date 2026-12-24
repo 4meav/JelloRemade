@@ -21,6 +21,7 @@ public final class TellPrompt {
     public static final String RESTOCK = "restock";
     public static final String GOAL = "goal";
     public static final String DESIGN = "design";
+    public static final String SCHEMATIC = "schematic";
     public static final String QUEUE_OPTIONS = "queue_options";
     public static final String CANNOT_DO = "cannot_do";
 
@@ -227,6 +228,24 @@ public final class TellPrompt {
                         "description", string("What to design or change, in the player's own words with every detail. For build, the "
                                 + "design's name.")),
                 "action", "description"));
+        JsonObject schematic = tool(SCHEMATIC, "The schematic the player has placed in the world: build it, get its materials first, build it "
+                        + "of other blocks, or repeat it in a row or a grid. One call for each thing.",
+                props(
+                        "action", choice("build: with what the player has; gather_and_build: get what it needs first, then build; "
+                                + "swap: another block or wood in place of one of its own; own_blocks: undo every swap; repeat: a row or a "
+                                + "grid of it; repeat_off: once again.", "build", "gather_and_build", "swap", "own_blocks", "repeat", "repeat_off"),
+                        "from", string("For swap: the block, wood or colour to replace, such as oak_stairs, oak or white."),
+                        "to", string("For swap: what goes in its place, of the same kind."),
+                        "all", bool("For swap of one block: true when its stairs, slabs, walls and so on change too."),
+                        "times", integer("For repeat: how many stand in the row, the first one included."),
+                        "direction", choice("For repeat: the way the row goes.", "north", "east", "south", "west", "up", "down"),
+                        "gap", integer("For repeat: empty blocks between two of them. Leave out for none."),
+                        "times2", integer("For a grid: how many the other way."),
+                        "direction2", choice("For a grid: the other way.", "north", "east", "south", "west", "up", "down"),
+                        "gap2", integer("For a grid: empty blocks between two of them that way.")),
+                "action");
+        schematic.addProperty("strict", false); // see fill_box
+        tools.add(schematic);
 
         tools.add(tool(QUEUE_OPTIONS, "When the jobs start. Call it first, and only when the player says to wait for the "
                         + "job running now.",

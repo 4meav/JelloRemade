@@ -163,7 +163,7 @@ public final class AiHudWords {
                 t("ai.trip.aroundMob", "Going around a mob"), t("ai.safety.lowHealthAway", "Low health: getting away first"),
                 t("ai.safety.flee", "Creeper: walking away"), t("ai.trip.boat", "Crossing by boat"),
                 t("ai.trip.retry", "{0}: trying again", "\n"), t("ai.safety.eating", "Eating"),
-                t("ai.mine.droppingJunk", "Dropping junk"), t("ai.fly.noPause", "Can't pause a flight: Stop ends it")};
+                t("ai.mine.droppingJunk", "Dropping junk"), t("ai.gather.now", "Getting materials: {0}", "\n"), t("ai.fly.noPause", "Can't pause a flight: Stop ends it")};
     }
 
     /** Why it goes on another way: the next plan's message takes its place a moment later, so the card holds on to it. */

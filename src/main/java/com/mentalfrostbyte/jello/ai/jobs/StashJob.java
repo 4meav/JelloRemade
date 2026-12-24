@@ -20,13 +20,25 @@ final class StashJob extends Job {
     private final ChestTrip chest;
     /** A goal looks here first: finding nothing is no failure, and a worn tool is not worth taking. */
     private final boolean goal;
+    /** Also has to fit this: how many of each a build still takes. */
+    private final java.util.function.@Nullable Predicate<ItemStack> only;
 
     StashJob(JelloAiEngine ai, JobSpec.Stash stash) {
         this(ai, stash, false);
     }
 
     StashJob(JelloAiEngine ai, JobSpec.Stash stash, boolean goal) {
+        this(ai, stash, goal, null);
+    }
+
+    /** Takes what {@code only} matches, asked again before every stack; finding none is no failure. */
+    StashJob(JelloAiEngine ai, JobSpec.Stash stash, java.util.function.Predicate<ItemStack> only) {
+        this(ai, stash, true, only);
+    }
+
+    private StashJob(JelloAiEngine ai, JobSpec.Stash stash, boolean goal, java.util.function.@Nullable Predicate<ItemStack> only) {
         super(ai, stash);
+        this.only = only;
         this.stash = stash;
         this.goal = goal;
         int most = stash.count() > 0 ? stash.count() : Integer.MAX_VALUE;
@@ -37,7 +49,7 @@ final class StashJob extends Job {
 
     private boolean wanted(ItemStack stack) {
         return (this.stash.items().isEmpty() || this.stash.items().contains(Bag.id(stack)))
-                && (!this.goal || ToolPicker.usable(stack, this.ai.settings().toolFloor()));
+                && (!this.goal || ToolPicker.usable(stack, this.ai.settings().toolFloor())) && (this.only == null || this.only.test(stack));
     }
 
     private Tick done() {

@@ -1,0 +1,51 @@
+# The schematic helper can't get something: sponge in place of the hut's glass. It says so before it places a block, and builds without it when told to.
+# Needs "Test hut.nbt" (5x5x5): copy it from tests/visual/schematics to run/schematics first.
+# Read "[schem]": 0 correct at the question, then all but the 2 sponges.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+sleep-real 8000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe
+cmd /item replace entity @s hotbar.1 with diamond_axe
+cmd /item replace entity @s hotbar.2 with dirt 32
+cmd /give @s cobblestone 25
+cmd /give @s oak_log 13
+cmd /give @s oak_planks 40
+cmd /give @s oak_door
+cmd /give @s oak_stairs 10
+cmd /give @s oak_slab 15
+cmd /give @s torch 1
+cmd /give @s chest 1
+cmd /tp @s 18 150 20 -90 20
+sleep-real 1500
+ai schem load 24 150 24 Test hut.nbt
+sleep-real 2500
+ai schem swap glass sponge
+sleep-real 1500
+ai schem needs
+sleep-real 3000
+ai schem gather
+sleep-job 45000
+ai engine status
+ai schem log
+capture missing_01_asks
+ai engine choose skip_them
+sleep-job 150000
+ai engine status
+sleep-real 1500
+ai schem log
+capture missing_02_built
+cmd /tp @s 18 152 34 -145 15
+sleep-real 800
+capture missing_03_outside
+quit

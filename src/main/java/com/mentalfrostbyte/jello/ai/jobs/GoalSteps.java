@@ -439,6 +439,14 @@ final class GoalSteps {
             return book;
         }
 
+        /** Exactly these, in this order: worked out already ({@link NeedsPlan}). */
+        private @Nullable List<Workbench.Craft> exact;
+
+        CraftStep(JelloAiEngine ai, JobSpec spec, List<Workbench.Craft> exact) {
+            this(ai, spec, Map.of(), null, Workbench.RECIPES);
+            this.exact = exact;
+        }
+
         private CraftStep(JelloAiEngine ai, JobSpec spec, Map<String, Integer> wanted, @Nullable String station,
                           Map<String, Workbench.Recipe> book) {
             super(ai, spec, station);
@@ -465,8 +473,8 @@ final class GoalSteps {
             if (this.run == null) {
                 Inventory inventory = player.getInventory();
                 List<Workbench.Ing> missing = new ArrayList<>();
-                List<Workbench.Craft> crafts = Workbench.crafts(this.wanted, Workbench.counts(inventory, this.book.values()),
-                        Bag.counts(inventory), missing, this.book);
+                List<Workbench.Craft> crafts = this.exact != null ? this.exact : Workbench.crafts(this.wanted,
+                        Workbench.counts(inventory, this.book.values()), Bag.counts(inventory), missing, this.book);
                 if (!missing.isEmpty()) {
                     return Tick.failed(JelloText.t("ai.goal.missing", "Not enough {0}", missing.get(0).name()));
                 }
@@ -474,7 +482,11 @@ final class GoalSteps {
                     return Tick.DONE;
                 }
                 if (this.station == null) {
-                    List<Workbench.Craft> smalls = crafts.stream().filter(c -> c.recipe().small()).toList();
+                    List<Workbench.Craft> smalls = this.exact != null ? crafts.stream().takeWhile(c -> c.recipe().small()).toList()
+                            : crafts.stream().filter(c -> c.recipe().small()).toList();
+                    if (this.exact != null) {
+                        this.exact = crafts.subList(smalls.size(), crafts.size());
+                    }
                     boolean big = smalls.size() < crafts.size();
                     this.small = true;
                     this.run = new Workbench.CraftRun(smalls, 2);
@@ -498,6 +510,7 @@ final class GoalSteps {
                         Map<String, Integer> rest = new java.util.LinkedHashMap<>(this.wanted);
                         rest.remove("minecraft:crafting_table");
                         this.then = new CraftStep(this.ai, this.spec, rest, "minecraft:crafting_table", this.book);
+                        this.then.exact = this.exact;
                         yield Tick.RUNNING;
                     }
                     yield Tick.DONE;
