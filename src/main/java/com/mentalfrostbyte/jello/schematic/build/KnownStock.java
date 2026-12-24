@@ -50,7 +50,8 @@ public final class KnownStock {
         return out;
     }
 
-    private static String name(ContainerCache.Entry chest) {
+    /** Its waypoint's name when it has one, else its title. */
+    public static String name(ContainerCache.Entry chest) {
         for (Waypoint w : WaypointStore.current().all()) {
             if (w.yKnown() && w.dim().equals(chest.dimension()) && chest.covers(w.pos()) && !w.name().isBlank()) {
                 return w.name();

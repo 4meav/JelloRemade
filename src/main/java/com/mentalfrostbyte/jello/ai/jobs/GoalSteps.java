@@ -134,8 +134,17 @@ final class GoalSteps {
 
         private Tick place(Minecraft mc, LocalPlayer player, ClientLevel level) {
             String item = java.util.Objects.requireNonNull(this.station);
+            // Down already? Asked first: the only one it had is out of the bag then.
+            if (this.at != null && level.getBlockState(this.at).getBlock() == blockOf(item)) {
+                this.had = Workbench.count(player.getInventory(), item);
+                this.next(Stage.OPEN);
+                return Tick.RUNNING;
+            }
             int index = find(player.getInventory(), item);
             if (index < 0) {
+                if (this.clicked && ++this.ticks <= AIM_TICKS + 20) {
+                    return Tick.RUNNING; // put down a moment ago; the block comes or the item does
+                }
                 return Tick.failed(JelloText.t("ai.goal.noStation", "No {0} to put down", GoalPlan.itemName(item)));
             }
             if (this.at == null) {
@@ -147,11 +156,6 @@ final class GoalSteps {
                 this.clicked = false;
             }
             BlockPos at = this.at;
-            if (level.getBlockState(at).getBlock() == blockOf(item)) {
-                this.had = Workbench.count(player.getInventory(), item);
-                this.next(Stage.OPEN);
-                return Tick.RUNNING;
-            }
             if (!hold(player, index)) {
                 return Tick.RUNNING;
             }
@@ -490,7 +494,10 @@ final class GoalSteps {
                 case FAILED -> Tick.failed(JelloText.t("ai.goal.couldntMake", "Couldn't make {0}", run.failed()));
                 case DONE -> {
                     if (this.small && this.pendingBig) {
-                        this.then = new CraftStep(this.ai, this.spec, this.wanted, "minecraft:crafting_table", this.book);
+                        // The table it stands at is out of the bag: not one more of those.
+                        Map<String, Integer> rest = new java.util.LinkedHashMap<>(this.wanted);
+                        rest.remove("minecraft:crafting_table");
+                        this.then = new CraftStep(this.ai, this.spec, rest, "minecraft:crafting_table", this.book);
                         yield Tick.RUNNING;
                     }
                     yield Tick.DONE;

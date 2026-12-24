@@ -112,6 +112,12 @@ public final class TellFailure extends Exception {
                 JelloText.t("ai.tell.error.inSettings", "In Settings › Tell Jello."));
     }
 
+    /** Jello's own reader is picked, and this takes a model (Build a module, goals it can't plan). */
+    static TellFailure needsModel() {
+        return new TellFailure(Kind.NOT_SET_UP, JelloText.t("ai.tell.error.needsModel", "This needs an AI model"),
+                JelloText.t("ai.tell.error.needsModel.detail", "Tell Jello uses its built-in reader. Pick a provider in Settings › Tell Jello."));
+    }
+
     static TellFailure noAddress() {
         return new TellFailure(Kind.NOT_SET_UP, JelloText.t("ai.tell.error.noAddress", "Enter the service's address"),
                 JelloText.t("ai.tell.error.noAddress.detail", "In Settings › Tell Jello: https://, or http:// only for this computer."));

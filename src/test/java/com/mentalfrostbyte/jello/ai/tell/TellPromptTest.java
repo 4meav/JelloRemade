@@ -20,13 +20,13 @@ class TellPromptTest {
             "multipleOf", "minLength", "maxLength", "pattern", "format", "maxItems", "anyOf", "oneOf", "allOf", "$ref");
 
     @Test
-    void toolsInPlanOrderAndStrictButOne() {
+    void toolsInPlanOrderAndStrictButTwo() {
         JsonArray tools = TellPrompt.tools();
         List<String> names = new ArrayList<>();
         for (JsonElement tool : tools) {
             JsonObject object = tool.getAsJsonObject();
             names.add(object.get("name").getAsString());
-            assertEquals(!object.get("name").getAsString().equals("fill_box"), object.get("strict").getAsBoolean(),
+            assertEquals(!List.of("fill_box", "stash").contains(object.get("name").getAsString()), object.get("strict").getAsBoolean(),
                     object.get("name").getAsString());
             assertFalse(object.get("description").getAsString().isBlank());
         }

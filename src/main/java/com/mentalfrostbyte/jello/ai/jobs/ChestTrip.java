@@ -5,21 +5,27 @@ import com.mentalfrostbyte.jello.ai.exec.Aim;
 import com.mentalfrostbyte.jello.ai.exec.AiMenu;
 import com.mentalfrostbyte.jello.ai.exec.Intent;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
+import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.function.Predicate;
 
@@ -44,13 +50,20 @@ final class ChestTrip {
     private final Random random = new Random();
     private final Turner turner;
     private final Intent still = new Intent();
-    private final Trip trip;
+    private Trip trip;
+    /** Within reach but behind something: it went on to stand right beside the chest. */
+    private boolean beside;
     private State state = State.GOING;
     private int wait;
     private int opening;
     private boolean clicked;
     private int closed;
     private int moved;
+    /** Items to move in all; {@link Integer#MAX_VALUE} for every one that fits. */
+    private final int most;
+    /** Clicks left that move part of a stack: slot and mouse button; {@link #part} items once they are through. */
+    private final java.util.ArrayDeque<int[]> clicks = new java.util.ArrayDeque<>();
+    private int part;
     /** A stack would not go in: the chest is full. */
     private boolean full;
     private int lastSlot = -1;
@@ -58,15 +71,26 @@ final class ChestTrip {
     private @Nullable String failure;
 
     ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep) {
-        this(ai, place, keep, null);
+        this(ai, place, keep, null, Integer.MAX_VALUE);
     }
 
     /** A trip the other way: shift-clicks what {@code want} matches out of the chest into the bag. */
     static ChestTrip take(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> want) {
-        return new ChestTrip(ai, place, stack -> true, want);
+        return take(ai, place, want, Integer.MAX_VALUE);
     }
 
-    private ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep, @Nullable Predicate<ItemStack> take) {
+    /** The same, {@code most} items at most (counted exactly while there is a free slot to split a stack into). */
+    static ChestTrip take(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> want, int most) {
+        return new ChestTrip(ai, place, stack -> true, want, most);
+    }
+
+    /** Puts away what {@code put} matches, {@code most} items at most. */
+    static ChestTrip put(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> put, int most) {
+        return new ChestTrip(ai, place, put.negate(), null, most);
+    }
+
+    private ChestTrip(JelloAiEngine ai, JobSpec.Place place, Predicate<ItemStack> keep, @Nullable Predicate<ItemStack> take, int most) {
+        this.most = most;
         this.ai = ai;
         this.chest = place.pos();
         this.keep = keep;
@@ -82,7 +106,13 @@ final class ChestTrip {
         switch (this.state) {
             case GOING -> {
                 switch (this.trip.tick()) {
-                    case ARRIVED -> this.state = State.OPENING;
+                    case ARRIVED -> {
+                        if (this.beside || this.sees()) {
+                            this.state = State.OPENING;
+                        } else {
+                            this.goBeside();
+                        }
+                    }
                     case FAILED, SAFETY -> this.fail(JelloText.t("ai.stash.cantReach", "Can't reach the stash"));
                     default -> {
                     }
@@ -94,6 +124,33 @@ final class ChestTrip {
             }
         }
         return this.state;
+    }
+
+    /** Nothing between the eyes and the chest, which is where it will look to open it. */
+    private boolean sees() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return false;
+        }
+        BlockHitResult hit = player.level().clip(new ClipContext(player.getEyePosition(), Vec3.atCenterOf(this.chest),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(this.chest);
+    }
+
+    /** From the tunnel under a chest there is reach but no view of it: on to one of its sides, digging if it has to. */
+    private void goBeside() {
+        this.beside = true;
+        this.opening = 0;
+        this.ai.executor().input().release();
+        List<Goal> sides = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos p = this.chest.relative(side);
+            for (int y = -1; y <= 1; y++) {
+                sides.add(Goals.block(p.getX(), p.getY() + y, p.getZ()));
+            }
+        }
+        this.trip = new Trip(this.ai, (radius, column) -> Goals.anyOf(sides), false, false, false, false);
+        this.state = State.GOING;
     }
 
     private void opening() {
@@ -115,6 +172,10 @@ final class ChestTrip {
             return;
         }
         if (++this.opening > OPEN_TICKS) {
+            if (!this.clicked && !this.beside) {
+                this.goBeside();
+                return;
+            }
             this.fail(JelloText.t("ai.stash.didntOpen", "The stash didn't open"));
             return;
         }
@@ -150,6 +211,7 @@ final class ChestTrip {
                 this.opening = 0;
                 this.clicked = false;
                 this.lastSlot = -1;
+                this.clicks.clear();
                 return;
             }
             this.state = this.moved > 0 ? State.DONE : State.FAILED;
@@ -162,6 +224,15 @@ final class ChestTrip {
             this.wait--;
             return;
         }
+        if (!this.clicks.isEmpty()) {
+            int[] click = this.clicks.poll();
+            ItemModuleUtil.click(menu.containerId, click[0], click[1], ContainerInput.PICKUP);
+            this.wait = this.pace();
+            if (this.clicks.isEmpty()) {
+                this.moved += this.part;
+            }
+            return;
+        }
         if (this.lastSlot >= 0) {
             Slot last = menu.slots.get(this.lastSlot);
             int now = last.hasItem() ? last.getItem().getCount() : 0;
@@ -169,7 +240,7 @@ final class ChestTrip {
             if (now == this.lastCount) {
                 // Nothing went in: the chest is full (taking: the bag is).
                 this.full = true;
-                this.close(player);
+                this.close(player, menu);
                 return;
             }
             this.lastSlot = -1;
@@ -179,6 +250,12 @@ final class ChestTrip {
                     ? slot.container != player.getInventory() && slot.hasItem() && this.take.test(slot.getItem())
                     : slot.container == player.getInventory() && slot.getContainerSlot() < Bag.SLOTS && slot.hasItem()
                     && !this.keep.test(slot.getItem());
+            if (move && this.moved >= this.most) {
+                break;
+            }
+            if (move && this.split(player, menu, slot)) {
+                return;
+            }
             if (move) {
                 this.lastSlot = slot.index;
                 this.lastCount = slot.getItem().getCount();
@@ -187,10 +264,47 @@ final class ChestTrip {
                 return;
             }
         }
-        this.close(player);
+        this.close(player, menu);
     }
 
-    private void close(LocalPlayer player) {
+    /** More in {@code from} than is still wanted: moves only that many, when there is a free slot on the other side. */
+    private boolean split(LocalPlayer player, AbstractContainerMenu menu, Slot from) {
+        int has = from.getItem().getCount();
+        int want = this.most - this.moved;
+        if (has <= want) {
+            return false;
+        }
+        for (Slot to : menu.slots) {
+            boolean bag = to.container == player.getInventory();
+            if (to.hasItem() || bag != (this.take != null) || bag && to.getContainerSlot() >= Bag.SLOTS || !to.mayPlace(from.getItem())) {
+                continue;
+            }
+            this.clicks.addAll(partClicks(from.index, to.index, has, want));
+            this.part = want;
+            return true;
+        }
+        return false;
+    }
+
+    /** The clicks (slot, button) that move {@code want} of the {@code has} items in {@code from} to the empty {@code to}. */
+    static List<int[]> partClicks(int from, int to, int has, int want) {
+        List<int[]> out = new ArrayList<>();
+        if (want == (has + 1) / 2) {
+            out.add(new int[]{from, 1}); // a right click takes half
+            out.add(new int[]{to, 0});
+            return out;
+        }
+        boolean back = has - want < want;
+        out.add(new int[]{from, 0});
+        for (int i = back ? has - want : want; i > 0; i--) {
+            out.add(new int[]{back ? from : to, 1});
+        }
+        out.add(new int[]{back ? to : from, 0});
+        return out;
+    }
+
+    private void close(LocalPlayer player, AbstractContainerMenu menu) {
+        com.mentalfrostbyte.jello.containersearch.ContainerCache.saw(this.chest, menu);
         player.closeContainer();
         this.state = State.DONE;
     }

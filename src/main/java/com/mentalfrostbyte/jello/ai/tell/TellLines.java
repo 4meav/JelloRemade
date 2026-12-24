@@ -118,7 +118,9 @@ public final class TellLines {
     public static Line notUnderstood(TellPlan plan) {
         String reason = plan.notUnderstood();
         String example = JelloText.t("ai.tell.notUnderstood.try", "Try “mine 20 iron then go home”.");
-        String detail = reason == null || reason.isBlank() ? example : "“" + reason + "” " + example;
+        String detail = reason == null || reason.isBlank() ? example
+                : plan.provider() == TellProvider.BUILT_IN ? reason // its own words, with an example where one helps
+                : "“" + reason + "” " + example;
         return new Line(Icon.CHAT, Tone.NEUTRAL, JelloText.t("ai.tell.notUnderstood", "Jello didn't understand that"), detail,
                 Action.TRY_AGAIN);
     }
@@ -144,6 +146,9 @@ public final class TellLines {
 
     /** "Haiku 5.5 · 2,431 in · 212 out · about 0.02 ¢", "… · cost unknown", "… · free". */
     public static String costLine(TellPlan plan) {
+        if (plan.provider() == TellProvider.BUILT_IN) {
+            return String.join(" · ", plan.modelName(), JelloText.t("ai.tell.cost.free", "free"), JelloText.t("ai.tell.cost.nothingSent", "nothing was sent"));
+        }
         ModelReply.Usage usage = plan.usage();
         String cost;
         if (plan.provider() == TellProvider.OLLAMA) {

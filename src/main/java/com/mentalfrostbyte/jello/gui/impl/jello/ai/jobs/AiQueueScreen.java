@@ -290,7 +290,7 @@ public final class AiQueueScreen extends AiScreen {
             };
         }
 
-        if (job instanceof JobSpec.Stash) {
+        if (job instanceof JobSpec.Stash s && s.items().isEmpty() && !s.take()) {
             return AiWords.t("ai.queue.stash_keeps", "Keeps tools, food and torches");
         }
 

@@ -92,6 +92,13 @@ class GrammarTest {
         public AiSettings settings() {
             return this.settings;
         }
+
+        JobSpec.@Nullable Place chest = new JobSpec.Place("Chest", new BlockPos(102, 70, 100), Level.OVERWORLD);
+
+        @Override
+        public JobSpec.@Nullable Place chest(boolean take, List<String> items) {
+            return this.chest;
+        }
     }
 
     private final FakeWorld world = new FakeWorld();
@@ -105,6 +112,71 @@ class GrammarTest {
 
     private String error(String line) {
         return assertInstanceOf(AiGrammar.Error.class, this.grammar.parse(line).getFirst(), line).why();
+    }
+
+    @Test
+    void puttingAndTaking() {
+        JobSpec.Stash put = assertInstanceOf(JobSpec.Stash.class, this.job("put 32 cobble in Old Mine"));
+        assertFalse(put.take());
+        assertEquals(List.of("minecraft:cobblestone"), put.items());
+        assertEquals(32, put.count());
+        assertEquals("Old Mine", put.label());
+
+        JobSpec.Stash take = assertInstanceOf(JobSpec.Stash.class, this.job("take torches and iron ingots 5"));
+        assertTrue(take.take());
+        assertEquals(List.of("minecraft:torch", "minecraft:iron_ingot"), take.items());
+        assertEquals(5, take.count());
+        assertEquals("Chest", take.label());
+
+        JobSpec.Stash all = assertInstanceOf(JobSpec.Stash.class, this.job("store everything in the chest"));
+        assertTrue(all.items().isEmpty() && all.count() == 0 && !all.take());
+
+        assertTrue(this.error("take 5 gizmos").contains("gizmos"));
+        assertTrue(this.error("put").contains("put 32 cobblestone"));
+        assertTrue(this.error("put dirt in Fortress").contains("another dimension"));
+        assertTrue(this.error("put dirt in Nowhere").contains("Nowhere"));
+        this.world.chest = null;
+        assertTrue(this.error("take dirt").contains("No chest"));
+        assertEquals(List.of("put dirt in", "put dirt then"), this.grammar.complete("put dirt "));
+        assertTrue(this.grammar.complete("take dirt from O").contains("take dirt from Old Mine"));
+    }
+
+    @Test
+    void itemWords() {
+        assertEquals(List.of("minecraft:iron_ingot", "minecraft:raw_iron"), AiItems.ids("iron"));
+        assertEquals(List.of("minecraft:diamond_block"), AiItems.ids("blocks of diamond"));
+        assertEquals("logs", AiItems.groupName(AiItems.ids("wood")));
+        assertTrue(AiItems.ids("pickaxes").contains("minecraft:diamond_pickaxe"));
+        assertEquals(List.of(), AiItems.ids("air"));
+    }
+
+    /** Shift-click for whole stacks, halves and ones for the rest: exactly what was asked for moves. */
+    @Test
+    void anExactCountOutOfOneStack() {
+        for (int has = 1; has <= 64; has++) {
+            for (int want = 1; want <= has; want++) {
+                int cursor = 0;
+                int from = has;
+                int to = 0;
+                for (int[] click : ChestTrip.partClicks(0, 1, has, want)) {
+                    if (click[0] == 0 && cursor == 0) { // pick up: all, or the bigger half
+                        cursor = click[1] == 0 ? from : (from + 1) / 2;
+                        from -= cursor;
+                    } else if (click[0] == 0) {
+                        int put = click[1] == 0 ? cursor : 1;
+                        from += put;
+                        cursor -= put;
+                    } else {
+                        int put = click[1] == 0 ? cursor : 1;
+                        to += put;
+                        cursor -= put;
+                    }
+                }
+                assertEquals(want, to, want + " of " + has);
+                assertEquals(has - want, from, want + " of " + has);
+                assertEquals(0, cursor);
+            }
+        }
     }
 
     @Test

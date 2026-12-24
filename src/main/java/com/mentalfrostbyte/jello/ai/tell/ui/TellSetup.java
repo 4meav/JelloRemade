@@ -28,7 +28,8 @@ final class TellSetup {
     /** The provider choice's words, in {@link TellProvider} order. */
     static String[] providers() {
         return new String[]{"Anthropic", JelloText.t("ai.tell.provider.openai", "OpenAI-compatible"),
-                JelloText.t("ai.tell.provider.ollamaShort", "Ollama · this computer")};
+                JelloText.t("ai.tell.provider.ollamaShort", "Ollama · this computer"),
+                JelloText.t("ai.tell.provider.builtInShort", "Built in · no model")};
     }
 
     /** Anthropic's models, cheapest first, with about what one request costs. */
@@ -308,6 +309,26 @@ final class TellSetup {
         return y + 294.0F;
     }
 
+    // ---- Built in ----------------------------------------------------------------------------------------------
+
+    /** What Jello's own reader understands; returns where the next row goes. */
+    float builtIn(Ui6Context ui, float x, float y, float w) {
+        AiKit.text(ui, AiLook.ui(), JelloText.t("ai.tell.set.builtIn.title", "What it understands"), x, y, 16.0F, AiLook.ink());
+        float at = y + 28.0F;
+        for (String line : List.of(
+                JelloText.t("ai.tell.set.builtIn.1", "“mine 20 iron and 10 coal, put it in the chest, then go home”"),
+                JelloText.t("ai.tell.set.builtIn.2", "“get 64 iron, put it in Storage and log off when done”"),
+                JelloText.t("ai.tell.set.builtIn.3", "“take a stack of torches from the chest”"),
+                JelloText.t("ai.tell.set.builtIn.4", "“dig a 3 by 3 tunnel 50 long north”, “build stone brick walls 7 by 7 by 4”"))) {
+            AiKit.textFit(ui, AiLook.ui(), line, x + 14.0F, at, 14.0F, AiLook.ink(), w - 14.0F);
+            at += 24.0F;
+        }
+        at += 8.0F + AiKit.para(ui, JelloText.t("ai.tell.set.builtIn.note",
+                        "Clear English instructions only. When a part isn’t clear it says which, and makes no job. Build a module, and goals that take planning, need a model."),
+                x, at + 8.0F, w, 12.5F, 18.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
+        return at + 24.0F;
+    }
+
     private void refresh(TellJello tell) {
         if (tell.refreshOllamaModels(list -> {
             this.ollamaProblem = list.failure();
@@ -439,7 +460,8 @@ final class TellSetup {
     void capRow(Ui6Context ui, TellJello tell, float x, float y, float w, String sub) {
         if (!tell.provider().paid()) {
             TellUi.row(ui, x, y, w - 80.0F, JelloText.t("ai.tell.set.cap", "Spending cap"),
-                    JelloText.t("ai.tell.set.cap.free", "None needed: Ollama runs on this computer and costs nothing."));
+                    tell.provider() == TellProvider.BUILT_IN ? JelloText.t("ai.tell.set.cap.builtIn", "None needed: Jello reads your words itself.")
+                            : JelloText.t("ai.tell.set.cap.free", "None needed: Ollama runs on this computer and costs nothing."));
             ui.textMiddle(AiLook.ui(), JelloText.t("ai.tell.set.cap.freeWord", "Free"), x + w, y + 21.0F, 15.0F, AiLook.muted(),
                     Ui6Canvas.Align.RIGHT);
             return;
@@ -496,6 +518,7 @@ final class TellSetup {
                     : JelloText.t("ai.tell.sent.keyAnthropic", "Your API key, as a header, only to api.anthropic.com");
             case OPENAI -> JelloText.t("ai.tell.sent.keyTo", "Your key, as a header, only to {0}", tell.serviceName());
             case OLLAMA -> JelloText.t("ai.tell.sent.local", "Nothing leaves this computer: Ollama runs here");
+            case BUILT_IN -> "";
         };
     }
 }

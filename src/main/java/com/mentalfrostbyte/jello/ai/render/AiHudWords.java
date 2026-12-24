@@ -581,6 +581,7 @@ public final class AiHudWords {
             case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
             case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
             case NO_SEEDS -> t("ai.toast.seeds", "Jello AI paused the farm: no seeds left to plant back.");
+            case NO_TOOL -> t("ai.toast.no_tool", "Jello AI paused the job: it has no pickaxe for this, and no chest it knows has one.");
             case NO_MATERIALS -> t("ai.toast.materials", "Jello AI paused the build. Missing: {0}.", stop.detail());
         };
         // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out: its note

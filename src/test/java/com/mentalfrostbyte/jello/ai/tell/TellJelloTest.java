@@ -426,6 +426,27 @@ class TellJelloTest {
     }
 
     @Test
+    void theBuiltInReaderSendsNothingAndCostsNothing() {
+        TellJello tell = this.threeProviders();
+        this.settings.setEnabled(true);
+        this.settings.setProvider(TellProvider.BUILT_IN);
+        assertEquals(TellJello.State.READY, tell.state(), "no key and no model to pick");
+
+        TellPlan plan = this.send("mine 20 iron then go home");
+        assertEquals(2, plan.cards().size());
+        assertTrue(plan.cards().get(0).ready());
+        assertEquals(TellModels.Cost.FREE, plan.cost());
+        assertEquals("Built-in reader · free · nothing was sent", TellLines.costLine(plan));
+        assertFalse(this.send("make it nice").understood());
+        assertEquals(0, this.transport.sent.size());
+        assertEquals(0, tell.sessionCost());
+        assertFalse(tell.capReached());
+        assertEquals(TellFailure.Kind.NOT_SET_UP, tell.callBlocked().kind(), "goals and Build a module need a model");
+        assertNull(TellKey.target(TellProvider.BUILT_IN));
+        assertFalse(TellProvider.BUILT_IN.needsKey());
+    }
+
+    @Test
     void ollamaWithNoModelsSaysHowToGetOne() {
         TellJello tell = this.threeProviders();
         this.settings.setProvider(TellProvider.OLLAMA);

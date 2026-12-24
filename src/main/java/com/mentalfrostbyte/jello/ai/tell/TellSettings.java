@@ -142,6 +142,7 @@ public final class TellSettings {
             case ANTHROPIC -> this.anthropicModel;
             case OPENAI -> this.openaiModel;
             case OLLAMA -> this.ollamaModel;
+            case BUILT_IN -> TellProvider.BUILT_IN.id();
         };
     }
 

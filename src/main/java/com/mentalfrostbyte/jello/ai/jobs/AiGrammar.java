@@ -22,8 +22,8 @@ import java.util.Map;
  * game; {@link #complete} gives whole-line suggestions. The world comes in through {@link World}, so this is testable.
  */
 public final class AiGrammar {
-    public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore", "pause",
-            "resume", "stop", "queue", "engine");
+    public static final List<String> VERBS = List.of("goto", "mine", "tunnel", "area", "fill", "walls", "shell", "replace", "farm", "follow", "explore",
+            "put", "store", "take", "pause", "resume", "stop", "queue", "engine");
     /** Farm words after the box: crops, then how ({@link #farm}). */
     static final List<String> FARM_WORDS = List.of("wheat", "carrots", "potatoes", "beetroot", "wart", "cane", "melons",
             "pumpkins", "cocoa", "berries", "keep", "bonemeal", "nochest");
@@ -59,6 +59,9 @@ public final class AiGrammar {
         JobSpec.@Nullable Area selection();
 
         AiSettings settings();
+
+        /** The chest "put" and "take" mean when no place is named ({@link KnownChests#pick}); null when there is none. */
+        JobSpec.@Nullable Place chest(boolean take, List<String> items);
     }
 
     /** A saved place. {@code home} for the place marked as home. */
@@ -173,11 +176,13 @@ public final class AiGrammar {
             case "farm" -> this.farm(args);
             case "follow" -> this.follow(args);
             case "explore" -> this.explore(args);
+            case "put", "store" -> this.chest(false, args);
+            case "take" -> this.chest(true, args);
             case "pause", "resume", "stop" -> args.isEmpty() ? new Action(verb, null) : extra(verb);
             case "queue" -> this.queue(args);
             case "engine" -> this.engine(args);
-            default -> new Error(JelloText.t("ai.cmd.unknown",
-                    "Not a Jello AI command: {0}. Try goto, mine, tunnel, area, follow, explore, pause, resume, stop, queue or engine.",
+            default -> new Error(JelloText.t("ai.cmd.unknown2",
+                    "Not a Jello AI command: {0}. Try goto, mine, tunnel, area, follow, explore, put, take, pause, resume, stop, queue or engine.",
                     w.getFirst()));
         };
     }
@@ -593,6 +598,63 @@ public final class AiGrammar {
         };
     }
 
+    // ---- put and take ----
+
+    /** {@code put [count] items [in place]}, {@code take [count] items [from place]}; the count may come last too. */
+    private Piece chest(boolean take, List<String> args) {
+        int at = -1;
+        for (int i = 0; i < args.size(); i++) {
+            if (List.of("in", "into", "at", "from", "to").contains(args.get(i).toLowerCase(Locale.ROOT))) {
+                at = i;
+                break;
+            }
+        }
+        List<String> what = new ArrayList<>(at < 0 ? args : args.subList(0, at));
+        int count = 0;
+        for (int i : new int[]{0, what.size() - 1}) {
+            if (count == 0 && !what.isEmpty() && what.get(i).matches("\\d{1,5}")) {
+                count = Integer.parseInt(what.remove(i));
+            }
+        }
+        List<String> items = new ArrayList<>();
+        String typed = String.join(" ", what).toLowerCase(Locale.ROOT);
+        if (!List.of("", "everything", "all").contains(typed)) {
+            for (String name : typed.split("\\s*,\\s*|\\s+and\\s+")) {
+                List<String> ids = AiItems.ids(name);
+                if (ids.isEmpty()) {
+                    return new Error(JelloText.t("ai.cmd.chest.noItem", "Not an item: {0}", name));
+                }
+                ids.stream().filter(id -> !items.contains(id)).forEach(items::add);
+            }
+        } else if (typed.isEmpty() || count > 0) {
+            return new Error(take ? JelloText.t("ai.cmd.take.form", "Say it as: take 32 cobblestone from Storage")
+                    : JelloText.t("ai.cmd.put.form", "Say it as: put 32 cobblestone in Storage, or put everything"));
+        }
+        JobSpec.Place place;
+        String name = at < 0 ? "" : String.join(" ", args.subList(at + 1, args.size())).replaceFirst("(?i)^(the|my) ", "");
+        Place saved = name.isEmpty() ? null : this.place(name);
+        if (saved != null) {
+            if (!saved.dimension().equals(this.world.dimension())) {
+                return new Error(JelloText.t("ai.goto.otherDimension", "That place is in another dimension"));
+            }
+            place = new JobSpec.Place(saved.name(), saved.pos(), saved.dimension());
+        } else if (name.isEmpty() || name.equalsIgnoreCase("chest")) {
+            place = this.world.chest(take, items);
+            if (place == null) {
+                return new Error(noChest(take, items));
+            }
+        } else {
+            return new Error(JelloText.t("ai.cmd.goto.noPlace", "No place called {0}", name));
+        }
+        return new Job(new JobSpec.Stash(place, place.name(), take, items, count));
+    }
+
+    /** Why "the chest" is none. */
+    public static String noChest(boolean take, List<String> items) {
+        return take && !items.isEmpty() ? JelloText.t("ai.cmd.take.noChest", "No chest you have opened has that; look at one")
+                : JelloText.t("ai.cmd.put.noChest", "No chest near you; look at one, or name a saved place");
+    }
+
     // ---- follow and explore ----
 
     private Piece follow(List<String> args) {
@@ -804,6 +866,20 @@ public final class AiGrammar {
                 } else if (n == 2 && done.get(1).equalsIgnoreCase("mob")) {
                     out.addAll(this.world.mobs());
                 } else {
+                    out.add("then");
+                }
+            }
+            case "put", "store", "take" -> {
+                String link = verb.equals("take") ? "from" : "in";
+                if (n == 1) {
+                    out.addAll(List.of("everything", "cobblestone", "logs", "iron", "food"));
+                } else if (done.getLast().equalsIgnoreCase(link)) {
+                    out.add("chest");
+                    this.world.places().stream().filter(p -> p.dimension().equals(this.world.dimension())).map(Place::name).forEach(out::add);
+                } else {
+                    if (!done.contains(link)) {
+                        out.add(link);
+                    }
                     out.add("then");
                 }
             }

@@ -59,6 +59,9 @@ public interface TellWorld {
     /** The player's own name. */
     String selfName();
 
+    /** The chest "the chest" means for a put or a take of {@code items} (all when empty); null when there is none. */
+    @Nullable Place chest(boolean take, List<String> items);
+
     /** Lowest block Y in this dimension. */
     int minY();
 

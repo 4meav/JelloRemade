@@ -97,6 +97,12 @@ class AiWordsTest {
         assertEquals("Explore north", AiWords.jobName(new JobSpec.Explore(net.minecraft.core.Direction.NORTH, 2000, "north")));
         assertEquals("Stash everything at Storage", AiWords.jobName(new JobSpec.Stash(
                 new JobSpec.Place("Storage", BlockPos.ZERO, net.minecraft.world.level.Level.OVERWORLD), "Storage")));
+        JobSpec.Place storage = new JobSpec.Place("Storage", BlockPos.ZERO, net.minecraft.world.level.Level.OVERWORLD);
+        assertEquals("Take 32 × cobblestone from Storage", AiWords.jobName(
+                new JobSpec.Stash(storage, "Storage", true, List.of("minecraft:cobblestone"), 32)));
+        assertEquals("Put dirt and 2 more in Storage", AiWords.jobName(
+                new JobSpec.Stash(storage, "Storage", false, List.of("minecraft:dirt", "minecraft:sand", "minecraft:gravel"), 0)));
+        assertEquals("Take everything from Storage", AiWords.jobName(new JobSpec.Stash(storage, "Storage", true, List.of(), 0)));
         JobSpec.Area area = new JobSpec.Area(new BlockPos(100, 60, -200), new BlockPos(112, 49, -188), JobSpec.AreaOrder.LAYERS,
                 JobSpec.Keep.ORES, true, true, MineRules.DEFAULTS, "13 × 12 × 13");
         assertEquals("13 × 12 × 13 · 2,028 blocks", AiWords.jobDetail(area));

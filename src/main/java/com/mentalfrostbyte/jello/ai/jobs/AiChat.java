@@ -35,7 +35,7 @@ final class AiChat {
     static boolean run(JelloAi ai, AiGrammar grammar, String line, int feetY, Consumer<String> say) {
         List<AiGrammar.Piece> pieces = grammar.parse(line);
         if (pieces.isEmpty()) {
-            say.accept(JelloText.t("ai.cmd.say", "Say what to do: goto, mine, tunnel, area, farm, follow, explore, pause, resume, stop, queue or engine"));
+            say.accept(JelloText.t("ai.cmd.say2", "Say what to do: goto, mine, tunnel, area, farm, follow, explore, put, take, pause, resume, stop, queue or engine"));
             return false;
         }
         for (int i = 0; i < pieces.size(); i++) {
@@ -187,6 +187,7 @@ final class AiChat {
             case JobSpec.Mine m -> m.blocks().isEmpty() ? JelloText.t("ai.cmd.what.tunnel", "Dig {0}", m.label())
                     : JelloText.t("ai.cmd.what.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> JelloText.t("ai.cmd.what.area", "Clear an area of {0}", a.label());
+            case JobSpec.Stash s when s.take() || !s.items().isEmpty() -> com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(s);
             case JobSpec.Stash s -> JelloText.t("ai.cmd.what.stash", "Stash at {0}", s.label());
             case JobSpec.Fly f -> JelloText.t("ai.cmd.what.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> JelloText.t("ai.cmd.what.farm", "Farm {0}", AiFarmWords.crops(f.crops()));

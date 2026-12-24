@@ -28,7 +28,8 @@ final class FakeTellWorld implements TellWorld {
     @Nullable String inventory = "pickaxe: iron, free slots: 5-9, torches: yes, food: yes";
 
     private static final Set<String> BLOCKS = Set.of("minecraft:stone", "minecraft:oak_log", "minecraft:sand",
-            "minecraft:ancient_debris", "minecraft:nether_quartz_ore", "minecraft:nether_gold_ore");
+            "minecraft:ancient_debris", "minecraft:nether_quartz_ore", "minecraft:nether_gold_ore", "minecraft:oak_planks",
+            "minecraft:stone_bricks", "minecraft:dirt", "minecraft:glass", "minecraft:gold_block", "minecraft:chest");
 
     @Override
     public ResourceKey<Level> dimension() {
@@ -83,6 +84,13 @@ final class FakeTellWorld implements TellWorld {
     @Override
     public String selfName() {
         return SELF;
+    }
+
+    @Nullable Place chest = new Place("Chest", new BlockPos(12, 64, 22), true, Level.OVERWORLD, false);
+
+    @Override
+    public @Nullable Place chest(boolean take, List<String> items) {
+        return this.chest;
     }
 
     @Override

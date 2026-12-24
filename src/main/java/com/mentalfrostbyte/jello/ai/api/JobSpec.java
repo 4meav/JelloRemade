@@ -151,8 +151,22 @@ public sealed interface JobSpec {
         ORES, EVERYTHING, NOTHING
     }
 
-    /** Walk to a place and put items in its chest; keeps tools, food, torches and throwaway blocks. */
-    record Stash(Place place, String label) implements JobSpec {
+    /**
+     * Walk to a place and put items in its chest, or take some out.
+     *
+     * @param take  out of the chest instead of into it
+     * @param items item ids; empty: everything (putting away keeps tools, food, torches and throwaway blocks)
+     * @param count how many of them in all; 0 for every one
+     */
+    record Stash(Place place, String label, boolean take, List<String> items, int count) implements JobSpec {
+        public Stash {
+            items = List.copyOf(items);
+        }
+
+        /** Puts away everything but what a job needs. */
+        public Stash(Place place, String label) {
+            this(place, label, false, List.of(), 0);
+        }
     }
 
     /**

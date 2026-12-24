@@ -62,6 +62,17 @@ public final class ToolPicker {
         return !stack.isDamageableItem() || ItemModuleUtil.remainingDurability(stack) > floor;
     }
 
+    /** Stone, ore and the like: without a pickaxe it takes forever and drops nothing. */
+    public static boolean needsPickaxe(BlockState state) {
+        return state.requiresCorrectToolForDrops() && state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE);
+    }
+
+    /** Safe to eat: fills, and does nothing bad. */
+    public static boolean eatable(ItemStack stack) {
+        return !stack.isEmpty() && stack.get(DataComponents.FOOD) != null && !BAD_FOOD.contains(ItemModuleUtil.itemPath(stack))
+                && !ItemModuleUtil.hasNegativeEffects(stack);
+    }
+
     /** Break speeds per tool class for the planner, from what is carried and above the floor. */
     public static BreakTime breakTime(Inventory inventory, boolean hotbarOnly, int floor) {
         float[] speed = BreakTime.filled(1f);
@@ -193,8 +204,8 @@ public final class ToolPicker {
         int most = 0;
         for (int slot = 0; slot < slots(hotbarOnly); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            FoodProperties food = stack.isEmpty() ? null : stack.get(DataComponents.FOOD);
-            if (food == null || BAD_FOOD.contains(ItemModuleUtil.itemPath(stack)) || ItemModuleUtil.hasNegativeEffects(stack)) {
+            FoodProperties food = eatable(stack) ? stack.get(DataComponents.FOOD) : null;
+            if (food == null) {
                 continue;
             }
             if (food.nutrition() > most) {

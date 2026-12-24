@@ -20,11 +20,11 @@ import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
 import com.mentalfrostbyte.jello.ai.exec.Fighter;
 import com.mentalfrostbyte.jello.ai.exec.Intent;
-import com.mentalfrostbyte.jello.ai.exec.Eater;
 import com.mentalfrostbyte.jello.ai.exec.McProbe;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.exec.Turner;
@@ -33,8 +33,8 @@ import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
 import com.mentalfrostbyte.jello.ai.plan.Boats;
 import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
-import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.MobField;
+import com.mentalfrostbyte.jello.ai.plan.PathStep;
 import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
 import com.mentalfrostbyte.jello.ai.safety.KeepAway;
@@ -46,28 +46,31 @@ import com.mentalfrostbyte.jello.ai.safety.Verdict;
 import com.mentalfrostbyte.jello.ai.world.McNavWorld;
 import com.mentalfrostbyte.jello.ai.world.NavWorld;
 import com.mentalfrostbyte.jello.ai.world.SeenMap;
+import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.pathing.impl.BaritoneProbe;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
-import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -83,6 +86,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Jello AI: the engine behind {@link JelloAi} (plan 3, 4, 5). Runs one job at a time from the client tick
@@ -181,6 +185,9 @@ public final class JelloAiEngine implements JelloAi {
     /** The status note while a job waits for a stopped flight to land; null when none waits. */
     private @Nullable String landingNote;
     private @Nullable Trip flee;
+    /** Fetching a tool or food from a chest, the job waiting; and chests that didn't have it. */
+    private @Nullable Errand errand;
+    private final Set<BlockPos> errandsFailed = new java.util.HashSet<>();
     /** Getting away from a mob after the job stopped for low health ({@link #keepAway(LocalPlayer)}). */
     private @Nullable Trip retreat;
     private long retreatUntil;
@@ -404,8 +411,89 @@ public final class JelloAiEngine implements JelloAi {
         return false;
     }
 
+    /** Pauses what runs: the job, or the errand it waits for. */
+    private void hold(Job job) {
+        if (this.errand != null) {
+            this.errand.pause();
+        } else {
+            job.pause();
+        }
+    }
+
+    /** Goes on with it. */
+    private void carryOn(Job job) {
+        if (this.errand != null) {
+            this.errand.resume();
+        } else {
+            job.resume();
+        }
+    }
+
+    private void endErrand() {
+        if (this.errand != null) {
+            this.errand.pause();
+            this.errand = null;
+        }
+    }
+
+    /**
+     * What the job is about to stop for may lie in a chest Jello AI knows: goes and gets it. False when there is none, or
+     * nothing to fetch for {@code reason}.
+     */
+    private boolean startErrand(AiStatus.SafetyStop.Reason reason, LocalPlayer player, @Nullable Predicate<ItemStack> tool) {
+        Job job = this.job;
+        if (job == null || this.guide || job.ownSafety() || !job.canPause()) {
+            return false;
+        }
+        boolean food = reason == AiStatus.SafetyStop.Reason.NO_FOOD;
+        int floor = this.execOptions().toolFloor();
+        Predicate<ItemStack> want = food ? ToolPicker::eatable : tool == null ? null : s -> tool.test(s) && ToolPicker.usable(s, floor);
+        ContainerCache.Entry chest = want == null ? null : KnownChests.holding(player, want, this.errandsFailed::contains);
+        if (chest == null) {
+            return false;
+        }
+        if (!food) {
+            // The best kind in there, not the first.
+            ItemStack best = ItemStack.EMPTY;
+            for (ItemStack s : chest.items()) {
+                if (want.test(s) && (best.isEmpty() || ToolPicker.pickaxeTier(s) > ToolPicker.pickaxeTier(best))) {
+                    best = s;
+                }
+            }
+            net.minecraft.world.item.Item kind = best.getItem();
+            Predicate<ItemStack> any = want;
+            want = s -> s.is(kind) && any.test(s);
+        }
+        job.pause();
+        this.endFight(player);
+        this.errand = new Errand(this, reason, KnownChests.place(chest), want);
+        this.message(food ? JelloText.t("ai.errand.food", "Out of food: getting some from {0}", this.errand.place.name())
+                : JelloText.t("ai.errand.tool", "Getting a tool from {0}", this.errand.place.name()));
+        return true;
+    }
+
+    private void tickErrand(LocalPlayer player, Job job, Errand errand) {
+        this.messageUntil = this.ticks + MESSAGE_TICKS;
+        this.setPhase(AiStatus.Phase.RUNNING);
+        Errand.State state = errand.tick(player);
+        if (state == Errand.State.RUNNING) {
+            return;
+        }
+        this.endErrand();
+        this.message = null;
+        if (state == Errand.State.DONE) {
+            job.resume();
+            return;
+        }
+        this.errandsFailed.add(errand.chestAt());
+        if (!this.startErrand(errand.reason, player, errand.want)) {
+            this.safetyStop(errand.reason, player.blockPosition(), null);
+        }
+    }
+
     /** Lets go of everything the engine drives for a job, the job itself staying. */
     private void letGo(LocalPlayer player) {
+        this.endErrand();
         this.executor.stop();
         if (this.eating) {
             this.eater.stop(player, this.executor.input());
@@ -438,6 +526,7 @@ public final class JelloAiEngine implements JelloAi {
         this.choices = List.of();
         this.safetyStop = null;
         this.takeOver();
+        this.endErrand();
         goal.replan();
         this.setPhase(AiStatus.Phase.RUNNING);
         this.refresh(true);
@@ -483,7 +572,7 @@ public final class JelloAiEngine implements JelloAi {
         if (this.eating) {
             if (!this.eater.tick(player, this.executor.inventory(), this.executor.input())) {
                 this.eating = false;
-                job.resume();
+                this.carryOn(job);
             }
             return;
         }
@@ -505,7 +594,7 @@ public final class JelloAiEngine implements JelloAi {
             this.flee = null;
             this.stopAfter = false;
             if (!this.onVerdict(verdict, player)) {
-                job.resume();
+                this.carryOn(job);
             }
             return;
         }
@@ -518,6 +607,10 @@ public final class JelloAiEngine implements JelloAi {
         }
         // In a boat the mobs fall behind by themselves.
         if (!onlyCancel && job.canPause() && !player.isPassenger() && this.tickMobs(player, job)) {
+            return;
+        }
+        if (this.errand != null) {
+            this.tickErrand(player, job, this.errand);
             return;
         }
         Job.Tick tick = job.tick();
@@ -533,7 +626,7 @@ public final class JelloAiEngine implements JelloAi {
             case DONE -> this.finish(JobRecord.Outcome.DONE, tick.reason(), true);
             case FAILED -> {
                 if (this.queue.waitsFor(job.spec)) {
-                    job.pause();
+                    this.hold(job);
                     Trip trip = job.trip();
                     this.ask(job, new AiStatus.Stuck(tick.reason() != null ? tick.reason() : "", trip != null && trip.walkOnly(),
                             trip != null ? trip.stuck(job.remaining()).tried() : List.of(), null, job.remaining()));
@@ -543,7 +636,7 @@ public final class JelloAiEngine implements JelloAi {
             }
             case STOPPED -> this.finish(JobRecord.Outcome.STOPPED, tick.reason(), false);
             case STUCK -> {
-                job.pause();
+                this.hold(job);
                 Trip trip = job.trip();
                 this.ask(job, trip != null ? trip.stuck(job.remaining())
                         : new AiStatus.Stuck("", false, List.of(), null, job.remaining()));
@@ -560,7 +653,13 @@ public final class JelloAiEngine implements JelloAi {
                     this.safetyStop(AiStatus.SafetyStop.Reason.LAVA, RouteBuild.pos(at), null);
                 }
             }
-            case ASK -> this.safetyStop(Objects.requireNonNull(tick.ask()), player.blockPosition(), job.stopDetail());
+            case ASK -> {
+                AiStatus.SafetyStop.Reason reason = Objects.requireNonNull(tick.ask());
+                if (!this.startErrand(reason, player, reason == AiStatus.SafetyStop.Reason.TOOL_WORN
+                        || reason == AiStatus.SafetyStop.Reason.NO_TOOL ? job.wantedTool() : null)) {
+                    this.safetyStop(reason, player.blockPosition(), job.stopDetail());
+                }
+            }
         }
     }
 
@@ -598,13 +697,19 @@ public final class JelloAiEngine implements JelloAi {
                 if (reason == AiStatus.SafetyStop.Reason.LOW_HEALTH && this.leaveFirst(player, job)) {
                     return true;
                 }
+                if (this.errand == null && (reason == AiStatus.SafetyStop.Reason.NO_FOOD || reason == AiStatus.SafetyStop.Reason.TOOL_WORN)) {
+                    TagKey<net.minecraft.world.item.Item> kind = com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil.toolKind(player.getMainHandItem());
+                    if (this.startErrand(reason, player, kind == null ? null : s -> s.is(kind))) {
+                        return true;
+                    }
+                }
                 // WATER from the monitor is the air running out (the executor's water rule never stops).
                 this.safetyStop(reason, player.blockPosition(), reason == AiStatus.SafetyStop.Reason.WATER
                         ? JelloText.t("ai.safety.outOfAir", "Out of air: swimming up") : null);
                 return true;
             }
             case PAUSE -> {
-                job.pause();
+                this.hold(job);
                 this.pausedBy = PausedBy.INPUT;
                 this.pausedAt = this.ticks;
                 this.message(JelloText.t("ai.pause.moved", "You moved: paused"));
@@ -613,13 +718,13 @@ public final class JelloAiEngine implements JelloAi {
             }
             case EAT -> {
                 // Pause first: it drops the inventory clicks under way, and the eater may queue one.
-                job.pause();
+                this.hold(job);
                 if (this.eater.start(player, this.legit(), this.executor.inventory(), this.legit())) {
                     this.eating = true;
                     this.message(JelloText.t("ai.safety.eating", "Eating"));
                     return true;
                 }
-                job.resume();
+                this.carryOn(job);
                 return false;
             }
             case SWAP_TOOL -> {
@@ -668,7 +773,7 @@ public final class JelloAiEngine implements JelloAi {
             // Nowhere to go: the job's own way is the only one left, so don't try again at once.
             this.monitor.fled();
         }
-        job.resume();
+        this.carryOn(job);
     }
 
     private void leaveOrStop(LocalPlayer player, Job job) {
@@ -706,7 +811,7 @@ public final class JelloAiEngine implements JelloAi {
     }
 
     private void fleeFrom(Job job, Entity entity, int distance, String message) {
-        job.pause();
+        this.hold(job);
         int x = entity.getBlockX();
         int z = entity.getBlockZ();
         this.flee = new Trip(this, (radius, column) -> Goals.flee(x, z, distance + radius), false, false, true, false).quiet();
@@ -731,7 +836,7 @@ public final class JelloAiEngine implements JelloAi {
             } else if (this.stopAfter) {
                 this.leaveOrStop(player, job);
             } else {
-                job.resume();
+                this.carryOn(job);
             }
             return true;
         }
@@ -741,20 +846,20 @@ public final class JelloAiEngine implements JelloAi {
         }
         MobWatch watch = this.senses.mobs();
         Mob attacker = watch.attacker(player);
-        Trip trip = job.trip();
+        Trip trip = this.errand != null ? this.errand.trip() : job.trip();
         boolean walking = trip != null && trip.state() == Trip.State.WALKING;
         if (this.fights()) {
             Mob target = attacker != null && watch.mayFight(attacker) && MobWatch.distance(player, attacker) <= Fighter.REACH
                     ? attacker : walking ? watch.inTheWay(player, trip.steps(), trip.index(), trip.mobs(), Fighter.REACH) : null;
             if (target != null && !this.fighter.gaveUpOn(target)) {
-                job.pause();
+                this.hold(job);
                 this.fight(player, target, false);
                 return true;
             }
             if (attacker != null && !walking && watch.mayFight(attacker) && !this.fighter.gaveUpOn(attacker)
                     && MobWatch.distance(player, attacker) <= HUNT_RANGE) {
                 // It hit from out of reach, so it shoots, and the job stands still. A walk just walks on.
-                job.pause();
+                this.hold(job);
                 this.prey = attacker;
                 this.huntUntil = this.ticks + HUNT_TICKS;
                 this.nextHuntPlan = this.ticks + HUNT_PLAN_TICKS;
@@ -809,7 +914,7 @@ public final class JelloAiEngine implements JelloAi {
             this.fighter.spare(prey);
         }
         this.endHunt();
-        job.resume();
+        this.carryOn(job);
     }
 
     private void endHunt() {
@@ -958,7 +1063,7 @@ public final class JelloAiEngine implements JelloAi {
         if (job == null) {
             return;
         }
-        job.pause();
+        this.hold(job);
         this.keepAway.stopped(reason);
         this.safetyStops++;
         this.safetyStop = new AiStatus.SafetyStop(reason, at, detail);
@@ -972,7 +1077,7 @@ public final class JelloAiEngine implements JelloAi {
                     out.add(AiChoice.GO_HOME);
                 }
             }
-            case INVENTORY_FULL, TOOL_WORN, NO_FOOD, LOW_HEALTH -> {
+            case INVENTORY_FULL, TOOL_WORN, NO_TOOL, NO_FOOD, LOW_HEALTH -> {
                 if (home) {
                     out.add(AiChoice.GO_HOME);
                 }
@@ -1186,6 +1291,7 @@ public final class JelloAiEngine implements JelloAi {
         this.nextEvade = 0;
         // What the job before said is not this one's.
         this.message = null;
+        this.executor.takeBroken();
         if (player != null) {
             this.senses.start(player, spec instanceof JobSpec.Farm);
         }
@@ -1235,7 +1341,7 @@ public final class JelloAiEngine implements JelloAi {
             return false;
         }
         if (!this.fighter.busy()) {
-            job.pause();
+            this.hold(job);
             this.fight(player, prey, true);
         }
         return true;
@@ -1314,6 +1420,8 @@ public final class JelloAiEngine implements JelloAi {
         if (job == null) {
             return;
         }
+        this.endErrand();
+        this.errandsFailed.clear();
         job.end();
         this.executor.stop();
         if (this.eating) {
@@ -1421,7 +1529,7 @@ public final class JelloAiEngine implements JelloAi {
             this.refresh(true);
             return;
         }
-        job.pause();
+        this.hold(job);
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             this.endFight(player);
@@ -1439,7 +1547,7 @@ public final class JelloAiEngine implements JelloAi {
         }
         this.pausedBy = null;
         this.message = null;
-        job.resume();
+        this.carryOn(job);
         this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
     }
 
@@ -1547,7 +1655,7 @@ public final class JelloAiEngine implements JelloAi {
                 this.startHome(origin);
             }
             case RESUME -> {
-                job.resume();
+                this.carryOn(job);
                 this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
             }
             case DIG_AROUND -> {
@@ -1562,7 +1670,7 @@ public final class JelloAiEngine implements JelloAi {
             default -> {
                 // SEAL_AND_GO, RETRY, ALLOW_BREAKING
                 if (!job.choose(choice)) {
-                    job.resume();
+                    this.carryOn(job);
                 }
                 this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
             }
@@ -1619,7 +1727,7 @@ public final class JelloAiEngine implements JelloAi {
                 this.phase = AiStatus.Phase.IDLE;
             }
         } else {
-            this.route = job.route();
+            this.route = this.errand != null ? this.errand.route() : job.route();
             if (job.usesSupplies() && player != null && (this.supplies == null || this.ticks % 20 == 0 || now)) {
                 this.supplies = Bag.supplies(player.getInventory(), this.legit());
             }
@@ -2180,6 +2288,11 @@ public final class JelloAiEngine implements JelloAi {
         @Override
         public AiSettings settings() {
             return JelloAiEngine.this.settings;
+        }
+
+        @Override
+        public JobSpec.@Nullable Place chest(boolean take, List<String> items) {
+            return KnownChests.pick(take, items);
         }
     }
 

@@ -312,7 +312,9 @@ public record AiStatus(
             /** Farm: the round is over and a crop has no seeds left to plant back ({@link Farming#seedsOut()}). */
             NO_SEEDS,
             /** Build: blocks are neither in the bag nor in a chest it knows; the detail lists them. */
-            NO_MATERIALS
+            NO_MATERIALS,
+            /** Nothing carried can mine the next block (or not without breaking), nor does a chest Jello AI knows hold it. */
+            NO_TOOL
         }
     }
 

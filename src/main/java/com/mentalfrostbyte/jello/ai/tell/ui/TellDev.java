@@ -190,6 +190,7 @@ public final class TellDev {
                 settings.setProvider(TellProvider.OLLAMA);
                 settings.setOllamaModel("");
             }
+            case "builtin" -> settings.setProvider(TellProvider.BUILT_IN);
             default -> settings.setProvider(TellProvider.ANTHROPIC);
         }
     }
@@ -211,6 +212,11 @@ public final class TellDev {
 
     /** The game's world, with a few more players online (the capture world has nobody else in it). */
     private record DevWorld(TellWorld game, List<String> players) implements TellWorld {
+        @Override
+        public @Nullable Place chest(boolean take, List<String> items) {
+            return this.game.chest(take, items);
+        }
+
         @Override
         public ResourceKey<Level> dimension() {
             return this.game.dimension();

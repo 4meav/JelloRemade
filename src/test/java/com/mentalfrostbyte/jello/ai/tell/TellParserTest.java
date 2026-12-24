@@ -316,6 +316,24 @@ class TellParserTest {
     }
 
     @Test
+    void puttingAndTakingItems() {
+        TellParser.Draft take = this.one("stash", "{\"action\":\"take\",\"items\":[\"cobble\",\"minecraft:torch\"],\"count\":32}");
+        JobSpec.Stash stash = assertInstanceOf(JobSpec.Stash.class, take.spec());
+        assertTrue(stash.take());
+        assertEquals(List.of("minecraft:cobblestone", "minecraft:torch"), stash.items());
+        assertEquals(32, stash.count());
+        assertEquals(new BlockPos(12, 64, 22), stash.place().pos());
+        assertEquals("Take 32 × cobblestone and torch from Chest", take.title());
+
+        assertEquals("Village", assertInstanceOf(JobSpec.Stash.class,
+                this.one("stash", "{\"action\":\"put\",\"place\":\"Village\",\"items\":[\"dirt\"]}").spec()).label());
+        assertTrue(this.one("stash", "{\"action\":\"take\",\"items\":[\"gizmo\"]}").refusal().contains("gizmo"));
+        assertTrue(this.one("stash", "{\"action\":\"take\",\"items\":[\"dirt\"],\"count\":9999}").refused());
+        this.world.chest = null;
+        assertTrue(this.one("stash", "{\"action\":\"put\"}").refusal().contains("No chest"));
+    }
+
+    @Test
     void stashAtAPlace() {
         TellParser.Draft draft = this.one("stash", "{\"place\":\"home\"}");
         JobSpec.Stash stash = assertInstanceOf(JobSpec.Stash.class, draft.spec());

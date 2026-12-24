@@ -40,6 +40,12 @@ public class ContainerSearch extends Module {
         return module != null && module.getBooleanValueFromSettingName("Remember containers");
     }
 
+    /** "Remember containers" was switched off: nothing records what is in them, Jello AI included. */
+    public static boolean optedOut() {
+        ContainerSearch module = com.mentalfrostbyte.Client.getInstance().getModule(ContainerSearch.class);
+        return module != null && !module.getBooleanValueFromSettingName("Remember containers");
+    }
+
     @Override
     public void initialize() {
         ContainerCache.install();

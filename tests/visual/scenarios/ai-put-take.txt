@@ -1,0 +1,76 @@
+# Put and take by chat words and by Tell Jello's built-in reader (no model, nothing sent), with exact counts, and a goal that
+# fetches from a chest. Then the reader's settings and first-use pages. Read "container", "items:" and "jello last:".
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-put-take.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261223 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:cobblestone",count:64},{Slot:1b,id:"minecraft:cobblestone",count:50},{Slot:2b,id:"minecraft:torch",count:40},{Slot:3b,id:"minecraft:iron_ingot",count:9}]}
+cmd /tp @s 9.5 150 14.5 180 20
+sleep-real 1500
+log step 1 take 77 cobblestone from a chest never opened
+ai engine exec take 77 cobblestone
+sleep-job 20000
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 2 put 13 back
+ai engine exec put 13 cobble
+sleep-job 20000
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 3 the reader
+tell real
+tell on
+tell provider builtin
+ai open hub
+sleep-real 800
+tell send take 10 torches and 5 iron ingots from the chest, then mine 6 stone and put it in the chest
+sleep-real 1200
+capture reader_01_cards
+tell send mine 20 iron but not near lava
+sleep-real 900
+capture reader_02_unclear
+tell send get 64 iron, put it in the chest and log off when done
+sleep-real 900
+capture reader_03_goal
+tell send take 10 torches and 5 iron ingots from the chest, then mine 6 stone and put it in the chest
+sleep-real 1200
+mouse 1565 853
+frames 3
+ui6 click
+sleep-real 1500
+capture reader_04_run
+open none
+sleep-job 20000
+sleep-real 1500
+sleep-job 40000
+sleep-real 1500
+sleep-job 20000
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+log step 4 pages
+tell settings
+sleep-real 900
+capture reader_05_settings
+tell firstuse
+sleep-real 900
+capture reader_06_first_use
+ui6 style 5
+tell settings
+sleep-real 900
+capture reader_07_settings_j5
+log step end
+quit

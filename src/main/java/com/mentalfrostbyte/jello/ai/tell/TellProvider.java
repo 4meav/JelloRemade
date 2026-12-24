@@ -10,7 +10,9 @@ public enum TellProvider {
     /** Any Chat Completions service: OpenAI, OpenRouter, Groq, LM Studio. Key optional, prices entered by the player. */
     OPENAI("openai"),
     /** A model on this computer through Ollama: no key, no cost. */
-    OLLAMA("ollama");
+    OLLAMA("ollama"),
+    /** Jello's own reader ({@link PlainReader}): rules, no model. Nothing is sent anywhere, no key, no cost. */
+    BUILT_IN("jello");
 
     private final String id;
 
@@ -29,12 +31,13 @@ public enum TellProvider {
             case ANTHROPIC -> "Anthropic";
             case OPENAI -> JelloText.t("ai.tell.provider.openai", "OpenAI-compatible");
             case OLLAMA -> JelloText.t("ai.tell.provider.ollama", "Ollama (on this computer)");
+            case BUILT_IN -> JelloText.t("ai.tell.provider.builtIn", "Built in");
         };
     }
 
     /** True when requests cost money, so the spending cap applies. */
     public boolean paid() {
-        return this != OLLAMA;
+        return this == ANTHROPIC || this == OPENAI;
     }
 
     /** True when a key must be saved before anything is sent. */

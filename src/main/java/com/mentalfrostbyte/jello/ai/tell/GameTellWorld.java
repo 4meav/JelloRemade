@@ -134,6 +134,12 @@ public final class GameTellWorld implements TellWorld {
     }
 
     @Override
+    public @Nullable Place chest(boolean take, List<String> items) {
+        JobSpec.Place chest = com.mentalfrostbyte.jello.ai.jobs.KnownChests.pick(take, items);
+        return chest == null ? null : new Place(chest.name(), chest.pos(), true, chest.dimension(), false);
+    }
+
+    @Override
     public int minY() {
         return this.mc.level != null ? this.mc.level.getMinY() : -64;
     }

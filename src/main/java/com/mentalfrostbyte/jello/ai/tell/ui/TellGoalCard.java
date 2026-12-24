@@ -261,6 +261,7 @@ final class TellGoalCard {
             AiIcon.EYE.draw(ui.canvas(), rx, fy + 1.0F, 16.0F, AiLook.accent());
             TellJello tell = TellJello.get();
             String sent = switch (tell.provider()) {
+                case BUILT_IN -> ""; // plans nothing itself, so there is no such goal
                 case OLLAMA -> JelloText.t("ai.agent.card.sentLocal", "**Nothing leaves this computer:** Ollama runs here, "
                         + "even though each step reads your coordinates, bag and what's within 16 blocks.");
                 case ANTHROPIC -> JelloText.t("ai.agent.card.sent", "**Sent to {0} on every step:** your coordinates, your bag and "

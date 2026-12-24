@@ -4,13 +4,20 @@ import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.plan.Goal;
 import com.mentalfrostbyte.jello.ai.plan.Goals;
 import com.mentalfrostbyte.jello.ai.plan.Pos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** One running job (plan 4.1, 5): what it does each tick and what the status and route show of it. Client thread. */
 abstract class Job {
@@ -245,6 +252,45 @@ abstract class Job {
             trip.stop();
         }
         this.ai.executor().stop();
+    }
+
+    /** What {@link #askTool} was after; an errand looks for it in a chest. */
+    private @Nullable Predicate<ItemStack> wantedTool;
+    /** It asked for a tool and has not held one since: the player said to go on, so it does. */
+    private boolean askedTool;
+
+    @Nullable Predicate<ItemStack> wantedTool() {
+        return this.wantedTool;
+    }
+
+    /** {@code tick}, or a stop when it digs bare-handed where only a pickaxe gets the block. */
+    final Tick checkTool(Tick tick) {
+        Executor hands = this.ai.executor();
+        if (hands.tooled()) {
+            this.askedTool = false;
+        }
+        BlockState by = hands.bareHands();
+        if (by == null || tick.kind() != Kind.RUNNING) {
+            return tick;
+        }
+        Tick ask = this.askTool(stack -> stack.isCorrectToolForDrops(by));
+        return ask != null ? ask : tick;
+    }
+
+    /** Stops for a tool {@code fits} matches, once: null after that, until it held one again. */
+    final @Nullable Tick askTool(Predicate<ItemStack> fits) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (this.askedTool || player == null) {
+            return null;
+        }
+        this.askedTool = true;
+        this.wantedTool = fits;
+        for (int i = 0; i < ToolPicker.slots(this.ai.legit()); i++) {
+            if (fits.test(player.getInventory().getItem(i))) {
+                return Tick.ask(AiStatus.SafetyStop.Reason.TOOL_WORN); // it has one, but it would break
+            }
+        }
+        return Tick.ask(AiStatus.SafetyStop.Reason.NO_TOOL);
     }
 
     /** Straight-line blocks to the goal, -1 when there is none. */

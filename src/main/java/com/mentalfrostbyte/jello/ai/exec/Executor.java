@@ -81,7 +81,10 @@ public final class Executor {
     private boolean hasTarget;
     private long target;
     private boolean breaking;
-    private boolean toolChosen;
+    /** The block it last broke by hand though only a pickaxe gets its drop: nothing usable is carried. */
+    private @Nullable BlockState bare;
+    /** What it last broke with was a tool. */
+    private boolean tooled;
     private int obstructed;
     private int placeWait;
     private int useWait;
@@ -123,6 +126,18 @@ public final class Executor {
         this.pause();
         this.runner = null;
         this.ride = null;
+        this.bare = null;
+        this.tooled = false;
+    }
+
+    /** The block it digs by hand because no usable pickaxe is carried, or null. */
+    public @Nullable BlockState bareHands() {
+        return this.bare;
+    }
+
+    /** It breaks with a tool. */
+    public boolean tooled() {
+        return this.tooled;
     }
 
     /** Lets go of every key and the block being broken; {@link #tick()} carries on where it was. */
@@ -161,6 +176,12 @@ public final class Executor {
         }
         // Screens don't stop a job: the map, chat, the game menu. A person can't walk off with a chest open, so Legit waits.
         if (this.options.legit() && AiMenu.playersOwn(player)) {
+            this.stopBreaking();
+            this.input.release();
+            return State.WAITING;
+        }
+        if (this.intent.act == Intent.Act.BREAK && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+            // Eating or drinking (AutoEat, the player): with that in hand it would dig bare-handed.
             this.stopBreaking();
             this.input.release();
             return State.WAITING;
@@ -362,7 +383,6 @@ public final class Executor {
             this.stopBreaking();
             this.hasTarget = true;
             this.target = pos;
-            this.toolChosen = false;
             this.obstructed = 0;
         }
         BlockPos at = new BlockPos(Pos.x(pos), Pos.y(pos), Pos.z(pos));
@@ -373,11 +393,9 @@ public final class Executor {
         boolean hotbarOnly = this.options.legit();
         switch (this.intent.act) {
             case BREAK -> {
-                if (!this.toolChosen) {
-                    if (!this.pickTool(inventory, level.getBlockState(at), hotbarOnly)) {
-                        return State.WAITING;
-                    }
-                    this.toolChosen = true;
+                // Every tick, not once a block: eating, a fight or the player may have put something else in the hand.
+                if (!this.pickTool(player, level.getBlockState(at), hotbarOnly)) {
+                    return State.WAITING;
                 }
                 if (onTarget) {
                     // Opening a screen aborts the break (vanilla): then it starts again.
@@ -524,8 +542,11 @@ public final class Executor {
     }
 
     /** Picks the tool for {@code state}; false while it is being moved into the hotbar. */
-    private boolean pickTool(Inventory inventory, BlockState state, boolean hotbarOnly) {
+    private boolean pickTool(LocalPlayer player, BlockState state, boolean hotbarOnly) {
+        Inventory inventory = player.getInventory();
         int slot = ToolPicker.best(inventory, state, hotbarOnly, this.options.toolFloor(), this.options.fortune());
+        this.tooled = slot >= 0;
+        this.bare = slot < 0 && !player.hasInfiniteMaterials() && ToolPicker.needsPickaxe(state) ? state : null;
         if (slot >= 0) {
             return this.select(inventory, slot);
         }
@@ -548,7 +569,6 @@ public final class Executor {
         int hotbar = ItemModuleUtil.leastValuableHotbarSlot();
         this.inv.swapToHotbar(slot, hotbar, this.options.legit());
         inventory.setSelectedSlot(hotbar);
-        this.toolChosen = false;
         return false;
     }
 

@@ -32,6 +32,7 @@ public final class JelloAiStartup {
         created.setHome(JelloAiEngine::homeIn);
         created.setFolder(folder.resolve("ai"));
         engine = created;
+        com.mentalfrostbyte.jello.containersearch.ContainerCache.installForJelloAi();
         JelloAi.installBuiltIn(created);
         EventBus.register(new Ticker(created));
         BreakHold.add(created::breaking);

@@ -303,6 +303,17 @@ public final class GoalPlan {
         return new Bag(com.mentalfrostbyte.jello.ai.jobs.Bag.counts(inventory), pick, food);
     }
 
+    /** What a chest may hold that saves gathering for a step; empty where nothing does (food is any safe food). */
+    static List<String> fromChest(Kind kind) {
+        return switch (kind) {
+            case WOOD -> LOGS;
+            case STONE -> List.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:blackstone");
+            case COAL -> List.of("minecraft:coal", "minecraft:charcoal");
+            case IRON -> List.of("minecraft:raw_iron", "minecraft:iron_ingot");
+            default -> List.of();
+        };
+    }
+
     /** The item a step's row shows (boards G1 and G2). */
     public static String icon(Step s, Target t) {
         return switch (s.kind()) {

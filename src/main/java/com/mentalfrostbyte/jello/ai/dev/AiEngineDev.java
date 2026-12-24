@@ -277,6 +277,9 @@ public final class AiEngineDev {
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
         }
+        if (s.goal() != null) {
+            s.goal().log().forEach(l -> LOGGER.info("jello goal: {} {}{}", l.kind(), l.text(), l.why() == null ? "" : " (" + l.why() + ")"));
+        }
         if (s.farming() != null) {
             var f = s.farming();
             LOGGER.info("jello farming: {} harvested={} replanted={} ripeFound={} replantsLeft={} crop={} round={} wait={}s ({}) chest={} {}m byCrop={} marks={}/{}",

@@ -192,6 +192,8 @@ public final class AiWords {
             case JobSpec.Explore e -> t("ai.job.explore", "Exploring");
             case JobSpec.Mine m -> t("ai.job.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> t("ai.job.area", "Clear {0}", a.label());
+            case JobSpec.Stash s when s.take() -> t("ai.job.take", "Taking {0} from {1}", chestItems(s), s.label());
+            case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.job.put", "Putting {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.job.stash", "Stashing at {0}", s.label());
             case JobSpec.Fly f -> t("ai.job.fly", "Flying to {0}", f.label());
             case JobSpec.Farm f -> jobName(f);
@@ -239,6 +241,8 @@ public final class AiWords {
                     : t("ai.name.explore", "Explore");
             case JobSpec.Mine m -> t("ai.name.mine", "Mine {0}", m.label());
             case JobSpec.Area a -> t("ai.name.area", "Clear {0}", a.label());
+            case JobSpec.Stash s when s.take() -> t("ai.name.take", "Take {0} from {1}", chestItems(s), s.label());
+            case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.name.put", "Put {0} in {1}", chestItems(s), s.label());
             case JobSpec.Stash s -> t("ai.name.stash", "Stash everything at {0}", s.label());
             case JobSpec.Fly f -> t("ai.name.fly", "Fly to {0}", f.label());
             case JobSpec.Farm f -> t("ai.name.farm", "Farm {0}", AiFarmWords.crops(f.crops()));
@@ -429,6 +433,19 @@ public final class AiWords {
 
     // ------------------------------------------------------------------------------------------------ stops
 
+    /** "32 × oak planks", "oak planks and 2 more", "everything": what a chest job takes or puts away. */
+    public static String chestItems(JobSpec.Stash s) {
+        if (s.items().isEmpty()) {
+            return t("ai.chest.everything", "everything");
+        }
+        String name = lowerName(blockName(s.items().getFirst()));
+        String group = com.mentalfrostbyte.jello.ai.jobs.AiItems.groupName(s.items());
+        String what = group != null ? group : s.items().size() == 1 ? name
+                : s.items().size() == 2 ? t("ai.chest.two", "{0} and {1}", name, lowerName(blockName(s.items().get(1))))
+                : t("ai.chest.and_more", "{0} and {1} more", name, s.items().size() - 1);
+        return s.count() > 0 ? num(s.count()) + " × " + what : what;
+    }
+
     public static String safetyTitle(AiStatus.SafetyStop.Reason reason) {
         return switch (reason) {
             case LAVA -> t("ai.safety.lava", "Lava ahead");
@@ -443,6 +460,7 @@ public final class AiWords {
             case NO_FOOD -> t("ai.safety.food", "Out of food");
             case NO_SEEDS -> t("ai.safety.no_seeds", "No seeds to replant");
             case NO_MATERIALS -> t("ai.safety.no_materials", "Blocks are missing");
+            case NO_TOOL -> t("ai.safety.no_tool", "No pickaxe");
         };
     }
 
@@ -590,6 +608,8 @@ public final class AiWords {
                 case JobSpec.Explore e -> t("ai.done.explore", "Explored {0}", distance(record.walked()));
                 case JobSpec.Mine m -> t("ai.done.mine", "{0} mined", m.label());
                 case JobSpec.Area a -> t("ai.done.area", "{0} cleared", a.label());
+                case JobSpec.Stash s when s.take() -> t("ai.done.take", "Took {0} from {1}", chestItems(s), s.label());
+                case JobSpec.Stash s when !s.items().isEmpty() -> t("ai.done.put", "Put {0} in {1}", chestItems(s), s.label());
                 case JobSpec.Stash s -> t("ai.done.stash", "Stashed at {0}", s.label());
                 case JobSpec.Fly f -> t("ai.done.fly", "Landed at {0}", f.label());
                 case JobSpec.Farm f -> t("ai.done.farm", "Farmed {0}", AiFarmWords.crops(f.crops()));

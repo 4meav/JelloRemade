@@ -561,15 +561,52 @@ public final class TellParser {
     }
 
     private Draft stash(JsonObject in) throws BadInput {
-        String asked = text(in, "place");
-        Resolved resolved = this.resolvePlace(asked);
-        TellWorld.Place place = resolved.place();
-        if (place == null) {
-            return refused(TellPrompt.STASH, JelloText.t("ai.tell.title.stash", "Stash at {0}", resolved.shown()),
-                    resolved.refusal());
+        boolean take = "take".equalsIgnoreCase(optText(in, "action"));
+        Long count = optLong(in, "count");
+        List<String> items = new ArrayList<>();
+        String unknown = null;
+        JsonElement list = in.get("items");
+        if (list != null && list.isJsonArray()) {
+            for (JsonElement element : list.getAsJsonArray()) {
+                if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+                    throw new BadInput();
+                }
+                String name = TellText.oneLine(element.getAsString(), 48);
+                List<String> ids = com.mentalfrostbyte.jello.ai.jobs.AiItems.ids(name);
+                unknown = ids.isEmpty() && unknown == null ? name : unknown;
+                ids.stream().filter(id -> !items.contains(id)).forEach(items::add);
+            }
         }
-        return ready(TellPrompt.STASH, JelloText.t("ai.tell.title.stash", "Stash at {0}", place.name()),
-                new JobSpec.Stash(new JobSpec.Place(place.name(), place.pos(), place.dimension()), place.name()), List.of());
+        Resolved resolved = this.resolveChest(optText(in, "place"), take, items);
+        TellWorld.Place place = resolved.place();
+        if (place == null || unknown != null) {
+            return refused(TellPrompt.STASH, take ? JelloText.t("ai.tell.title.take", "Take from {0}", resolved.shown())
+                            : JelloText.t("ai.tell.title.stash", "Stash at {0}", resolved.shown()),
+                    unknown != null ? JelloText.t("ai.tell.refuse.noItem", "Jello doesn't know an item called “{0}”", unknown)
+                            : java.util.Objects.requireNonNull(resolved.refusal()));
+        }
+        if (count != null && (count < 0 || count > MAX_COUNT)) {
+            return refused(TellPrompt.STASH, JelloText.t("ai.tell.title.stash", "Stash at {0}", resolved.shown()),
+                    JelloText.t("ai.tell.refuse.goalCount", "Ask for 1 to {0}", number(MAX_COUNT)));
+        }
+        JobSpec.Stash stash = new JobSpec.Stash(new JobSpec.Place(place.name(), place.pos(), place.dimension()), place.name(),
+                take, items, count == null || items.isEmpty() ? 0 : count.intValue());
+        return ready(TellPrompt.STASH, take || !items.isEmpty() ? com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords.jobName(stash)
+                : JelloText.t("ai.tell.title.stash", "Stash at {0}", place.name()), stash, List.of());
+    }
+
+    /** A saved place, or for "the chest" and no name at all, the chest {@link TellWorld#chest} picks. */
+    private Resolved resolveChest(@Nullable String asked, boolean take, List<String> items) {
+        String name = TellText.oneLine(asked, 64).toLowerCase(Locale.ROOT).replaceFirst("^(the|my|a|this|that) ", "").replaceFirst("^(nearest|closest) ", "");
+        if (!name.isEmpty()) {
+            Resolved saved = this.resolvePlace(name);
+            if (saved.place() != null || !List.of("chest", "barrel", "shulker", "shulker box", "container", "storage", "stash").contains(name)) {
+                return saved;
+            }
+        }
+        TellWorld.Place chest = this.world.chest(take, items);
+        return chest != null ? new Resolved(chest, chest.name(), null)
+                : new Resolved(null, JelloText.t("ai.tell.label.chest", "a chest"), com.mentalfrostbyte.jello.ai.jobs.AiGrammar.noChest(take, items));
     }
 
     // ---- Goal (CR-B5-AI-GOAL) ----------------------------------------------------------------------------------
@@ -645,7 +682,7 @@ public final class TellParser {
         }
         JobSpec.Place chest = null;
         if (chestName != null) {
-            Resolved resolved = this.resolvePlace(chestName);
+            Resolved resolved = this.resolveChest(chestName, false, List.of());
             TellWorld.Place place = resolved.place();
             if (place == null) {
                 return refused(TellPrompt.GOAL, title, resolved.refusal());

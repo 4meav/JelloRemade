@@ -843,7 +843,7 @@ public final class AiGoToScreen extends AiScreen {
         return switch (job) {
             case JobSpec.Mine m -> AiWords.t("ai.goto.after_mine", "the mine");
             case JobSpec.Area a -> AiWords.t("ai.goto.after_area", "the area");
-            case JobSpec.Stash s -> AiWords.t("ai.goto.after_stash", "the stash trip");
+            case JobSpec.Stash s -> AiWords.t("ai.goto.after_chest", "the chest trip");
             case JobSpec.Follow f -> AiWords.t("ai.goto.after_follow", "following");
             case JobSpec.Explore e -> AiWords.t("ai.goto.after_explore", "exploring");
             case JobSpec.Fly f -> AiWords.t("ai.goto.after_fly", "the flight");

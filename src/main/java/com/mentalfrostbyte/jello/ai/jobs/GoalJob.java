@@ -6,17 +6,19 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
+import com.mentalfrostbyte.jello.containersearch.ContainerCache;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.component.DataComponents;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
@@ -25,8 +27,10 @@ import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -168,7 +172,9 @@ final class GoalJob extends Job {
             this.leave(away, AiStatus.GoalLog.Kind.PROBLEM);
             return Tick.RUNNING;
         }
-        this.track(player.getInventory());
+        if (this.ticks % 10 == 0) {
+            this.track(player.getInventory());
+        }
         if (this.agent != null && this.child == null && this.parts.isEmpty()) {
             if (this.finishing != null) {
                 return Tick.done(this.finishing);
@@ -196,6 +202,9 @@ final class GoalJob extends Job {
             }
         }
         Tick tick = child.tick();
+        if (tick.kind() == Job.Kind.DONE || tick.kind() == Job.Kind.FAILED || tick.kind() == Job.Kind.STOPPED) {
+            this.track(player.getInventory()); // while it is still known whose doing it was
+        }
         return switch (tick.kind()) {
             case RUNNING -> Tick.RUNNING;
             case DONE -> {
@@ -274,10 +283,13 @@ final class GoalJob extends Job {
         GoalPlan.Target t = java.util.Objects.requireNonNull(this.target);
         Inventory inventory = player.getInventory();
         int left = Math.max(0, this.goal.count() - this.have(inventory));
-        JobSpec.Place chest = this.goal.chest();
+        // All of it delivered: nothing left to put away.
+        JobSpec.Place chest = left > 0 || Workbench.count(inventory, this.goal.item()) > 0 ? this.goal.chest() : null;
         this.plan = GoalPlan.plan(t, left, bag(inventory, this.ai.settings().toolFloor()), chest != null ? chest.name() : null,
                 this.goal.away().whenDone());
-        if (this.plan.isEmpty()) {
+        // Home was the last step, and it has been there (a walk that failed clears lastKind).
+        boolean home = this.lastKind == GoalPlan.Kind.GO_HOME && !this.plan.isEmpty() && this.plan.get(0).kind() == GoalPlan.Kind.GO_HOME;
+        if (this.plan.isEmpty() || home) {
             this.step = null;
             this.leaveWhy = JelloText.t("ai.goal.done", "Done: {0} {1}", this.have(inventory), GoalPlan.itemName(t.item()));
             return false;
@@ -289,6 +301,9 @@ final class GoalJob extends Job {
         if (step.kind() != this.lastKind) {
             this.repeats = 0;
         }
+        if (this.fromChest(step, t, player)) {
+            return true;
+        }
         this.lastKind = step.kind();
         this.step = step;
         this.stepLabel = step.label();
@@ -296,6 +311,46 @@ final class GoalJob extends Job {
         this.stepIcon = GoalPlan.icon(step, t);
         this.note(AiStatus.GoalLog.Kind.STEP, step.label());
         this.queue(step, t, player);
+        return true;
+    }
+
+    /** How often a step was looked for in a chest, by "x y z KIND": {@link #LOOKS} at most, or a chest that won't open keeps it there. */
+    private final Map<String, Integer> looked = new HashMap<>();
+    private static final int LOOKS = 3;
+
+    /**
+     * What {@code step} would go and get may lie in a chest it knows: that first. A usable
+     * pickaxe better than the bag's comes before all of it. Never the goal's own item: that is to be mined.
+     */
+    private boolean fromChest(GoalPlan.Step step, GoalPlan.Target t, LocalPlayer player) {
+        int floor = this.ai.settings().toolFloor();
+        int tier = bag(player.getInventory(), floor).pickTier();
+        boolean makesPick = step.kind().ordinal() < GoalPlan.Kind.MAIN.ordinal() && tier < t.tier();
+        Predicate<ItemStack> pick = s -> ToolPicker.pickaxeTier(s) >= t.tier() && ToolPicker.usable(s, floor);
+        if (makesPick && this.fetch("PICKAXE", pick, 1, player)) {
+            return true;
+        }
+        List<String> ids = GoalPlan.fromChest(step.kind());
+        Predicate<ItemStack> want = step.kind() == GoalPlan.Kind.FOOD ? s -> ToolPicker.eatable(s) && !GoalPlan.RAW_MEAT.contains(Bag.id(s))
+                : s -> ids.contains(Bag.id(s)) && !Bag.id(s).equals(t.item()) && !Bag.id(s).equals(t.mined());
+        return step.count() > 0 && this.fetch(step.kind().name(), want, step.count(), player);
+    }
+
+    private boolean fetch(String what, Predicate<ItemStack> want, int count, LocalPlayer player) {
+        ContainerCache.Entry chest = KnownChests.holding(player, want, p -> this.looked.getOrDefault(GoalSight.xyz(p) + " " + what, 0) >= LOOKS);
+        if (chest == null) {
+            return false;
+        }
+        this.looked.merge(GoalSight.xyz(chest.pos()) + " " + what, 1, Integer::sum);
+        List<String> ids = chest.items().stream().filter(want).map(Bag::id).distinct().toList();
+        JobSpec.Place place = KnownChests.place(chest);
+        JobSpec.Stash take = new JobSpec.Stash(place, place.name(), true, ids, count);
+        this.stepLabel = AiWords.jobName(take);
+        this.stepDetail = JelloText.t("ai.goal.detail.chest", "A chest it knows, at {0}", GoalSight.xyz(chest.pos()));
+        this.stepIcon = "minecraft:chest";
+        this.step = null;
+        this.note(AiStatus.GoalLog.Kind.STEP, this.stepLabel);
+        this.parts.add(() -> new StashJob(this.ai, take, true));
         return true;
     }
 
@@ -327,6 +382,8 @@ final class GoalJob extends Job {
             case SMELT -> this.parts.add(() -> this.smelter(List.of(t.mined()), step.count()));
             case STASH -> {
                 if (chest != null) {
+                    // By name first: putting everything away keeps blocks, food and tools, which may be what was asked for.
+                    this.parts.add(() -> this.ai.goalChild(new JobSpec.Stash(chest, chest.name(), false, List.of(this.goal.item()), 0)));
                     this.parts.add(() -> this.ai.goalChild(new JobSpec.Stash(chest, chest.name())));
                 }
             }
@@ -672,9 +729,6 @@ final class GoalJob extends Job {
 
     /** Counts what left the bag for the chest: a stash trip in a dig, or the last step. */
     private void track(Inventory inventory) {
-        if (this.ticks % 10 != 0) {
-            return;
-        }
         int now = Workbench.count(inventory, this.goal.item());
         Job child = this.child;
         if (this.lastBag >= 0 && now < this.lastBag && (child instanceof DigJob || child instanceof StashJob)) {
@@ -724,19 +778,21 @@ final class GoalJob extends Job {
         if (this.agent != null) {
             this.agent.heard("Safety stop: " + reason.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
                     + (reason == AiStatus.SafetyStop.Reason.INVENTORY_FULL || reason == AiStatus.SafetyStop.Reason.TOOL_WORN
+                    || reason == AiStatus.SafetyStop.Reason.NO_TOOL
                     || reason == AiStatus.SafetyStop.Reason.NO_FOOD ? "; the action stopped, decide what to do" : "; Jello handled it"));
         }
         this.note(AiStatus.GoalLog.Kind.PROBLEM, switch (reason) {
             case LAVA -> JelloText.t("ai.goal.log.lava", "Lava ahead: sealed it and went on");
             case INVENTORY_FULL -> JelloText.t("ai.goal.log.full", "Bag full");
             case TOOL_WORN -> JelloText.t("ai.goal.log.worn", "Pickaxe worn out: making another");
+            case NO_TOOL -> JelloText.t("ai.goal.log.noTool", "No pickaxe left: making one");
             case NO_FOOD -> JelloText.t("ai.goal.log.noFood", "Out of food: getting some");
             case LOW_HEALTH -> JelloText.t("ai.goal.log.lowHealth", "Low health: waited to heal");
             default -> JelloText.t("ai.goal.log.safety", "Stopped for safety, then went on");
         });
         return switch (reason) {
             case LAVA -> AiChoice.SEAL_AND_GO;
-            case TOOL_WORN, NO_FOOD, INVENTORY_FULL -> null;
+            case TOOL_WORN, NO_TOOL, NO_FOOD, INVENTORY_FULL -> null;
             default -> AiChoice.RESUME;
         };
     }
@@ -983,6 +1039,11 @@ final class GoalJob extends Job {
         if (child != null) {
             child.resume();
         }
+    }
+
+    @Override
+    @Nullable Predicate<ItemStack> wantedTool() {
+        return this.child != null ? this.child.wantedTool() : null;
     }
 
     @Override

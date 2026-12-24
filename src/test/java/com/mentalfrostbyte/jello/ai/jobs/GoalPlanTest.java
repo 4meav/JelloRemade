@@ -62,6 +62,17 @@ class GoalPlanTest {
         assertTrue(kinds.indexOf(GoalPlan.Kind.STONE_TOOLS) < kinds.indexOf(GoalPlan.Kind.MAIN), kinds.toString());
     }
 
+    /** What a step gathers may come out of a chest instead; a crafting or walking step has nothing to fetch. */
+    @Test
+    void whatAChestSavesGathering() {
+        assertTrue(GoalPlan.fromChest(GoalPlan.Kind.WOOD).contains("minecraft:oak_log"));
+        assertTrue(GoalPlan.fromChest(GoalPlan.Kind.STONE).contains("minecraft:cobblestone"));
+        assertTrue(GoalPlan.fromChest(GoalPlan.Kind.IRON).contains("minecraft:iron_ingot"));
+        for (GoalPlan.Kind kind : List.of(GoalPlan.Kind.MAIN, GoalPlan.Kind.WOOD_TOOLS, GoalPlan.Kind.STASH, GoalPlan.Kind.LOG_OFF)) {
+            assertEquals(List.of(), GoalPlan.fromChest(kind), kind.name());
+        }
+    }
+
     @Test
     void nothingLeftIsNoSteps() {
         GoalPlan.Target t = GoalPlan.target("minecraft:coal");

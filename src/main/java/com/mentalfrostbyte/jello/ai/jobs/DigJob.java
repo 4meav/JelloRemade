@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.ai.api.MineRules;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.exec.Executor;
 import com.mentalfrostbyte.jello.ai.exec.MoveSteer;
+import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
 import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
 import com.mentalfrostbyte.jello.ai.mine.BranchPattern;
 import com.mentalfrostbyte.jello.ai.mine.DigLeg;
@@ -32,8 +33,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -86,6 +87,9 @@ final class DigJob extends Job {
     private boolean oreFromBeside;
     private long resumeAt = Long.MIN_VALUE;
     private @Nullable ChestTrip stash;
+    /** Where {@link #stash} goes; and chests that were full, gone or out of reach. */
+    private JobSpec.@Nullable Place stashPlace;
+    private final Set<BlockPos> noRoom = new HashSet<>();
     private int waited;
     private int sinceScan = RESCAN_TICKS;
     private int sinceBagCheck;
@@ -155,7 +159,10 @@ final class DigJob extends Job {
         if (this.mine == null || this.blocks.isEmpty()) {
             return null;
         }
-        boolean hotbarOnly = this.ai.legit() || this.rules.hotbarOnly();
+        int floor = this.ai.execOptions().toolFloor();
+        if (this.canMineSome(inventory, floor)) {
+            return null;
+        }
         String first = null;
         for (String id : this.blocks) {
             net.minecraft.world.level.block.Block block = KnownBlocks.block(id);
@@ -166,17 +173,32 @@ final class DigJob extends Job {
             if (!state.requiresCorrectToolForDrops()) {
                 return null;
             }
-            for (int i = 0; i < com.mentalfrostbyte.jello.ai.exec.ToolPicker.slots(hotbarOnly); i++) {
-                net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
-                if (!stack.isEmpty() && stack.isCorrectToolForDrops(state)) {
-                    return null;
-                }
-            }
             if (first == null) {
                 first = block.getName().getString();
             }
         }
         return first;
+    }
+
+    /** One of the tools carried gets a target block's drop and has more than {@code floor} uses left. */
+    private boolean canMineSome(Inventory inventory, int floor) {
+        for (int i = 0; i < ToolPicker.slots(this.ai.legit() || this.rules.hotbarOnly()); i++) {
+            net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
+            if (ToolPicker.usable(stack, floor) && this.minesTarget(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean minesTarget(net.minecraft.world.item.ItemStack stack) {
+        for (String id : this.blocks) {
+            Block block = KnownBlocks.block(id);
+            if (block != null && !stack.isEmpty() && stack.isCorrectToolForDrops(block.defaultBlockState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean targetMode() {
@@ -218,11 +240,18 @@ final class DigJob extends Job {
         Inventory inventory = player.getInventory();
         if (this.tally == null) {
             this.tally = new Bag.Tally(inventory, this.counted, this.rules.junk());
+            this.ai.executor().takeBroken(); // a goal's walk here broke those
         }
         this.noteBroken();
         if (this.step == Step.START || this.sinceBagCheck == 0 && ++this.sinceToolCheck % 10 == 0) {
             String cant = this.cantHarvest(inventory);
-            if (cant != null) {
+            if (cant != null && (this.canMineSome(inventory, 0) || KnownChests.holding(player, this::minesTarget, p -> false) != null)) {
+                // It has one that would break, or a chest does: that one, or the player says what to do.
+                Tick ask = this.askTool(this::minesTarget);
+                if (ask != null) {
+                    return ask;
+                }
+            } else if (cant != null) {
                 return Tick.failed(JelloText.t("ai.mine.needsPickaxe", "Its tools can't mine {0}: it needs a better pickaxe", cant));
             }
         }
@@ -248,15 +277,15 @@ final class DigJob extends Job {
             case START -> this.begin(player);
             case NEXT -> this.next();
             case TO_LEG -> this.toLeg();
-            case LEG -> this.leg();
+            case LEG -> this.checkTool(this.leg());
             case TO_ORE -> this.toOre();
-            case AT_ORE -> this.atOre();
+            case AT_ORE -> this.checkTool(this.atOre());
             case DROPPING -> this.dropping();
             case STASH -> this.stashing(inventory);
             case BACK -> this.back();
             case LOOK -> this.look();
             case TO_DIG -> this.toDig();
-            case DIG -> this.dig();
+            case DIG -> this.checkTool(this.dig());
             case PICKUP -> this.pickup();
         };
     }
@@ -836,15 +865,52 @@ final class DigJob extends Job {
         if (rule == MineRules.FullRule.STOP) {
             return Tick.done(JelloText.t("ai.end.inventoryFull", "Inventory full"));
         }
-        JobSpec.Place place = this.rules.stash();
-        if (rule == MineRules.FullRule.STASH && place != null && place.dimension().equals(this.ai.dimension())) {
-            this.startStash(place);
+        if (rule == MineRules.FullRule.STASH && this.stashSomewhere() || this.dropJunk(inventory) || this.stashSomewhere()) {
             return null;
         }
-        if (this.dropJunk(inventory)) {
-            return null;
-        }
+        this.noRoom.clear(); // the player may empty one before going on
         return Tick.ask(AiStatus.SafetyStop.Reason.INVENTORY_FULL);
+    }
+
+    /** Takes the bag to the rules' stash, else to a chest it knows with room; false when there is none (left). */
+    private boolean stashSomewhere() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        JobSpec.Place place = player == null || !this.anyToStash(player.getInventory()) ? null : this.stashAt();
+        if (place == null) {
+            return false;
+        }
+        this.startStash(place);
+        return true;
+    }
+
+    private JobSpec.@Nullable Place stashAt() {
+        JobSpec.Place place = this.rules.stash();
+        if (place != null && place.dimension().equals(this.ai.dimension()) && !this.noRoom.contains(place.pos())) {
+            return place;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        // An area that keeps nothing drops it all: no chest gets filled with that.
+        return player == null || this.area != null && this.area.keep() == JobSpec.Keep.NOTHING ? null
+                : KnownChests.withRoom(player, this.noRoom::contains);
+    }
+
+    private boolean anyToStash(Inventory inventory) {
+        for (int i = 0; i < Bag.SLOTS; i++) {
+            if (!inventory.getItem(i).isEmpty() && !this.keepsOnTrip(inventory.getItem(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Stays in the bag on a stash trip: what a job needs, and one stack to build with where everything is to be kept. */
+    private boolean keepsOnTrip(net.minecraft.world.item.ItemStack stack) {
+        if (!Bag.keeps(stack) || this.counted.contains(Bag.id(stack))) {
+            return false;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        return this.area == null || this.area.keep() != JobSpec.Keep.EVERYTHING || !ToolPicker.throwaway(stack) || player == null
+                || ToolPicker.throwaways(player.getInventory(), false) - stack.getCount() < 64;
     }
 
     /** Stacks of junk past the one kept for bridging before they are thrown out without waiting for a full bag. */
@@ -919,8 +985,11 @@ final class DigJob extends Job {
             this.trip.stop();
             this.trip = null;
         }
-        this.resumeAt = this.ai.feet();
-        this.stash = new ChestTrip(this.ai, place, stack -> Bag.keeps(stack) && !this.counted.contains(Bag.id(stack)));
+        if (this.step != Step.STASH) {
+            this.resumeAt = this.ai.feet();
+        }
+        this.stashPlace = place;
+        this.stash = new ChestTrip(this.ai, place, this::keepsOnTrip);
         this.trips++;
         this.step = Step.STASH;
         this.ai.message(JelloText.t("ai.mine.stashTrip", "Inventory full: taking it to {0}", place.name()));
@@ -942,11 +1011,21 @@ final class DigJob extends Job {
             if (this.tally != null) {
                 this.tally.stashed(inventory);
             }
+            JobSpec.Place place = this.stashPlace;
+            if (place != null && (stash.moved() == 0 || stash.full())) {
+                this.noRoom.add(place.pos());
+            }
             if (s == ChestTrip.State.DONE && stash.moved() > 0) {
-                this.ai.stashed(stash.moved(), this.rules.stash());
+                this.ai.stashed(stash.moved(), place);
             } else {
                 this.ai.message(stash.failure() != null ? stash.failure() : JelloText.t("ai.stash.failed", "Stash failed"));
-                if (Bag.SLOTS - Bag.used(inventory) <= this.rules.slotsLeft() && !this.dropJunk(inventory)) {
+            }
+            if (Bag.SLOTS - Bag.used(inventory) <= this.rules.slotsLeft()) {
+                if (this.stashSomewhere() || this.dropJunk(inventory)) {
+                    return Tick.RUNNING;
+                }
+                if (stash.moved() == 0) {
+                    this.noRoom.clear();
                     return Tick.ask(AiStatus.SafetyStop.Reason.INVENTORY_FULL);
                 }
             }
@@ -1014,8 +1093,8 @@ final class DigJob extends Job {
                 if (this.stash != null) {
                     this.stash.stop();
                 }
-                if (this.rules.stash() != null) {
-                    this.startStash(this.rules.stash());
+                if (this.stashPlace != null) {
+                    this.startStash(this.stashPlace);
                 } else {
                     this.step = Step.NEXT;
                 }
@@ -1067,12 +1146,8 @@ final class DigJob extends Job {
 
     @Override
     boolean stashNow() {
-        JobSpec.Place place = this.rules.stash();
-        if (place == null || this.step == Step.STASH || !place.dimension().equals(this.ai.dimension())) {
-            return false;
-        }
-        this.startStash(place);
-        return true;
+        this.noRoom.clear();
+        return this.step != Step.STASH && this.stashSomewhere();
     }
 
     @Override
@@ -1144,8 +1219,8 @@ final class DigJob extends Job {
 
     @Override
     @Nullable Long goal() {
-        if (this.step == Step.STASH && this.rules.stash() != null) {
-            BlockPos p = this.rules.stash().pos();
+        if (this.step == Step.STASH && this.stashPlace != null) {
+            BlockPos p = this.stashPlace.pos();
             return Pos.pack(p.getX(), p.getY(), p.getZ());
         }
         if ((this.step == Step.TO_ORE || this.step == Step.AT_ORE) && this.ore != Long.MIN_VALUE) {

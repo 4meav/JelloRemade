@@ -79,7 +79,7 @@ public final class TellKey {
         return switch (provider) {
             case ANTHROPIC -> TARGET;
             case OPENAI -> TARGET_OPENAI;
-            case OLLAMA -> null;
+            case OLLAMA, BUILT_IN -> null;
         };
     }
 

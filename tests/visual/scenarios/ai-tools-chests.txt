@@ -1,0 +1,135 @@
+# Jello AI digs with a pickaxe, never the hand: a hotbar scrolled away mid-dig, a pickaxe down to the durability floor with a
+# spare in a remembered chest, none anywhere (it stops and says so), and a full bag emptied into a remembered chest.
+# Read "held=", "jello last:" and "container" after each step.
+# tests/visual/new-client-run.sh tests/visual/scenarios/ai-tools-chests.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261223 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 6 150 13 -90 20
+cmd /item replace entity @s hotbar.0 with iron_pickaxe
+sleep-real 1500
+log step 1 the hotbar scrolled away
+ai engine exec area 10 148 10 13 149 13
+sleep-real 2500
+ai engine status
+gamekey 5
+sleep-real 700
+ai engine status
+gamekey 9
+sleep-real 700
+ai engine status
+sleep-job 40000
+ai engine status
+ai engine blocks 10 148 10 13 149 13
+log step 2 worn pickaxe, a spare in the chest
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with iron_pickaxe[damage=237]
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:iron_pickaxe",count:1},{Slot:1b,id:"minecraft:dirt",count:20}]}
+cmd /tp @s 6.5 150 10.5 180 35
+sleep-real 1500
+gamehold use on
+sleep-real 150
+gamehold use off
+sleep-real 900
+open none
+# far enough away that the server closes it
+cmd /tp @s 34.5 150 14.5
+sleep-real 600
+cmd /tp @s 6.5 150 10.5 180 35
+sleep-real 800
+ai engine exec area 10 148 20 13 149 23
+sleep-real 6000
+ai engine status
+capture tools_02_errand
+sleep-real 4000
+ai engine status
+sleep-job 60000
+ai engine status
+ai engine blocks 6 150 8 6 150 8
+ai engine blocks 10 148 20 13 149 23
+log step 3 no pickaxe anywhere
+cmd /clear @s
+cmd /setblock 6 150 8 air
+cmd /tp @s 6 150 28 -90 20
+sleep-real 1500
+ai engine exec area 10 148 27 13 149 30
+sleep-real 5000
+ai engine status
+capture tools_03_no_tool
+ai engine exec stop
+sleep-real 800
+ai engine blocks 10 148 27 13 149 30
+log step 4 the bag is full, the chest is known
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]
+cmd /item replace entity @s hotbar.1 with glass 64
+cmd /item replace entity @s hotbar.2 with glass 64
+cmd /item replace entity @s hotbar.3 with glass 64
+cmd /item replace entity @s hotbar.4 with glass 64
+cmd /item replace entity @s hotbar.5 with glass 64
+cmd /item replace entity @s hotbar.6 with glass 64
+cmd /item replace entity @s hotbar.7 with glass 64
+cmd /item replace entity @s hotbar.8 with glass 64
+cmd /item replace entity @s inventory.0 with glass 64
+cmd /item replace entity @s inventory.1 with glass 64
+cmd /item replace entity @s inventory.2 with glass 64
+cmd /item replace entity @s inventory.3 with glass 64
+cmd /item replace entity @s inventory.4 with glass 64
+cmd /item replace entity @s inventory.5 with glass 64
+cmd /item replace entity @s inventory.6 with glass 64
+cmd /item replace entity @s inventory.7 with glass 64
+cmd /item replace entity @s inventory.8 with glass 64
+cmd /item replace entity @s inventory.9 with glass 64
+cmd /item replace entity @s inventory.10 with glass 64
+cmd /item replace entity @s inventory.11 with glass 64
+cmd /item replace entity @s inventory.12 with glass 64
+cmd /item replace entity @s inventory.13 with glass 64
+cmd /item replace entity @s inventory.14 with glass 64
+cmd /item replace entity @s inventory.15 with glass 64
+cmd /item replace entity @s inventory.16 with glass 64
+cmd /item replace entity @s inventory.17 with glass 64
+cmd /item replace entity @s inventory.18 with glass 64
+cmd /item replace entity @s inventory.19 with glass 64
+cmd /item replace entity @s inventory.20 with glass 64
+cmd /item replace entity @s inventory.21 with glass 64
+cmd /item replace entity @s inventory.22 with glass 64
+cmd /item replace entity @s inventory.23 with glass 64
+cmd /item replace entity @s inventory.24 with glass 64
+cmd /item replace entity @s inventory.25 with glass 64
+cmd /setblock 20 150 30 chest
+cmd /setblock 21 150 30 chest
+cmd /tp @s 20.5 150 32.5 180 35
+sleep-real 1500
+gamehold use on
+sleep-real 150
+gamehold use off
+sleep-real 900
+open none
+# far enough away that the server closes it
+cmd /tp @s 34.5 150 14.5
+sleep-real 600
+cmd /tp @s 20.5 150 32.5 180 35
+sleep-real 800
+ai engine exec area 26 148 30 31 149 35
+sleep-real 9000
+ai engine status
+capture tools_04_full
+sleep-job 60000
+ai engine status
+ai engine blocks 20 150 30 21 150 30
+ai engine blocks 26 148 30 31 149 35
+log step end
+quit

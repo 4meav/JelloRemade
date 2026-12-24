@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -85,7 +86,7 @@ public final class TellModels {
                 }
                 yield new Cost((usage.allInput() * in + usage.outputTokens() * out) / 1_000_000.0, true);
             }
-            case OLLAMA -> Cost.FREE;
+            case OLLAMA, BUILT_IN -> Cost.FREE;
         };
     }
 
@@ -93,6 +94,9 @@ public final class TellModels {
     public static String displayName(TellProvider provider, String modelId) {
         if (provider == TellProvider.ANTHROPIC) {
             return orDefault(modelId).name();
+        }
+        if (provider == TellProvider.BUILT_IN) {
+            return JelloText.t("ai.tell.model.builtIn", "Built-in reader");
         }
         return TellText.oneLine(modelId, 40);
     }

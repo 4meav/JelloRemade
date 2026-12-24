@@ -82,8 +82,8 @@ final class TellFirstUse implements AiScreen.AiDialog {
         float lx = x + 40.0F;
         TellIcons.spark(c, lx + 15.0F, y + 52.0F, 14.0F, AiLook.accent());
         AiKit.h1(ui, JelloText.t("ai.tell.first.title", "Tell Jello what to do"), lx + 44.0F, y + 34.0F);
-        AiKit.para(ui, JelloText.t("ai.tell.first.body",
-                        "Type “mine 20 iron then go home” and an AI model you choose turns it into Jello AI jobs. You see what it understood and *nothing starts until you click*. Use your own Anthropic key, another service that speaks OpenAI’s API, or Ollama on this computer for free. Jello Remade gets nothing."),
+        AiKit.para(ui, JelloText.t("ai.tell.first.body2",
+                        "Type “mine 20 iron then go home” and an AI model you choose turns it into Jello AI jobs. You see what it understood and *nothing starts until you click*. Use your own Anthropic key, another service that speaks OpenAI’s API, Ollama on this computer for free, or Jello’s built-in reader with no model at all. Jello Remade gets nothing."),
                 lx, y + 84.0F, 1160.0F, 16.0F, 24.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 3);
 
         AiKit.sect(ui, JelloText.t("ai.tell.first.where", "Where requests go"), lx, y + 168.0F);
@@ -100,15 +100,18 @@ final class TellFirstUse implements AiScreen.AiDialog {
             case ANTHROPIC -> this.anthropic(ui, tell, lx, y);
             case OPENAI -> this.setup.openAi(ui, tell, lx, y + 288.0F, L, true);
             case OLLAMA -> this.setup.ollama(ui, tell, lx, y + 288.0F, L);
+            case BUILT_IN -> this.setup.builtIn(ui, lx, y + 288.0F, L) - 64.0F; // no inventory row: nothing is sent
         };
 
-        this.setup.inventoryRow(ui, tell, lx, at, L, settings.inventory()
-                ? JelloText.t("ai.tell.first.inventoryOn", "On. Best pickaxe, free slots, torches and food, so “mine until I’m full” works. Turn it off to send none.")
-                : JelloText.t("ai.tell.first.inventoryOff", "Off. Nothing from your inventory is sent."));
+        if (provider != TellProvider.BUILT_IN) {
+            this.setup.inventoryRow(ui, tell, lx, at, L, settings.inventory()
+                    ? JelloText.t("ai.tell.first.inventoryOn", "On. Best pickaxe, free slots, torches and food, so “mine until I’m full” works. Turn it off to send none.")
+                    : JelloText.t("ai.tell.first.inventoryOff", "Off. Nothing from your inventory is sent."));
+        }
         this.setup.capRow(ui, tell, lx, at + 64.0F, L, JelloText.t("ai.tell.first.cap",
                 "Jello stops sending once this game session has cost this much, and asks before going on. $1 is more than 1,000 requests on Haiku 5.5."));
 
-        TellSentBox.draw(ui, x + 770.0F, y + 168.0F, 450.0F, 560.0F, TellSetup.keyLine(tell, true), settings.inventory());
+        TellSentBox.draw(ui, x + 770.0F, y + 168.0F, 450.0F, 560.0F, provider == TellProvider.BUILT_IN ? null : TellSetup.keyLine(tell, true), settings.inventory());
 
         float ty = y + H - 70.0F;
         float tw = AiKit.text(ui, AiLook.ui(), terms(tell), lx, ty, 13.0F, AiLook.muted());
@@ -188,11 +191,12 @@ final class TellFirstUse implements AiScreen.AiDialog {
 
     private static String where(TellProvider provider) {
         return switch (provider) {
-            case ANTHROPIC -> JelloText.t("ai.tell.first.where.anthropic",
-                    "Anthropic, with your own API key: Anthropic bills you directly. The other two are set up the same way in Settings.");
+            case ANTHROPIC -> JelloText.t("ai.tell.first.where.anthropic2",
+                    "Anthropic, with your own API key: Anthropic bills you directly. The others are set up the same way in Settings.");
             case OPENAI -> JelloText.t("ai.tell.set.openai.sub",
                     "Any service with OpenAI’s chat API: OpenAI, OpenRouter, Groq, LM Studio. The model must support tool calls.");
             case OLLAMA -> JelloText.t("ai.tell.set.ollama.note.sub", "A model on this computer. Free, and nothing leaves it.");
+            case BUILT_IN -> JelloText.t("ai.tell.set.builtIn.sub", "Jello reads plain instructions itself: no AI model, no key, and nothing leaves this computer.");
         };
     }
 
@@ -201,6 +205,7 @@ final class TellFirstUse implements AiScreen.AiDialog {
             case ANTHROPIC -> JelloText.t("ai.tell.first.terms", "Anthropic’s terms and privacy policy apply to what is sent.");
             case OPENAI -> JelloText.t("ai.tell.first.termsOther", "{0}’s terms and privacy policy apply to what is sent.", tell.serviceName());
             case OLLAMA -> JelloText.t("ai.tell.first.termsLocal", "Ollama runs on this computer: nothing is sent anywhere.");
+            case BUILT_IN -> JelloText.t("ai.tell.first.termsBuiltIn", "Jello reads it here: nothing is sent anywhere.");
         };
     }
 }

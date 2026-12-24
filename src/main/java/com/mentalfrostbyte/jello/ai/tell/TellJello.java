@@ -215,7 +215,8 @@ public final class TellJello {
             return State.OFF;
         } else if (this.provider().needsKey() && !this.hasKey()) {
             return State.NO_KEY;
-        } else if (this.settings.modelId().isBlank() || !this.models.containsKey(this.provider())) {
+        } else if (this.provider() != TellProvider.BUILT_IN
+                && (this.settings.modelId().isBlank() || !this.models.containsKey(this.provider()))) {
             return State.NOT_SET_UP;
         } else if (this.sending) {
             return State.SENDING;
@@ -298,7 +299,8 @@ public final class TellJello {
             return TellFailure.noKey();
         }
         String modelId = this.settings.modelId();
-        if (model == null || modelId.isBlank()) {
+        boolean builtIn = provider == TellProvider.BUILT_IN;
+        if (!builtIn && (model == null || modelId.isBlank())) {
             return TellFailure.noModel();
         }
         if (this.capReached()) {
@@ -308,6 +310,10 @@ public final class TellJello {
         if (!ai.available()) {
             String reason = ai.unavailableReason();
             return TellFailure.notAvailable(reason != null ? reason : JelloText.t("ai.engine.notRunning", "Jello AI is not running"));
+        }
+        if (builtIn) { // no model, no network, no wait
+            this.client.execute(() -> this.finish(text, provider, modelId, new PlainReader(this.world, !ai.legit()).read(text), null, done));
+            return null;
         }
         String message = TellRequest.userMessage(text, GameFacts.of(this.world, this.settings.inventory()));
         this.sending = true;
@@ -350,7 +356,9 @@ public final class TellJello {
             TellModels.Model known = TellModels.byId(served);
             served = (known != null ? known : TellModels.orDefault(asked)).id();
         }
-        this.count(cost);
+        if (provider != TellProvider.BUILT_IN) {
+            this.count(cost);
+        }
 
         JelloAi ai = this.ai.get();
         TellParser.Result parsed = new TellParser(this.world, ai).parse(reply);
@@ -386,6 +394,9 @@ public final class TellJello {
         TellProvider provider = this.provider();
         if (provider.needsKey() && this.key(provider) == null) {
             return TellFailure.noKey();
+        }
+        if (provider == TellProvider.BUILT_IN) {
+            return TellFailure.needsModel();
         }
         if (!this.models.containsKey(provider) || this.settings.modelId().isBlank()) {
             return TellFailure.noModel();

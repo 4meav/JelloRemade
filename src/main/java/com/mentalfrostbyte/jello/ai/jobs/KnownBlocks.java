@@ -45,6 +45,7 @@ final class KnownBlocks {
     private int pass = -1;
     private int centerX;
     private int centerZ;
+    private int centerY;
     private int sinceStart;
     private @Nullable ClientLevel level;
 
@@ -71,6 +72,25 @@ final class KnownBlocks {
                     return dx * dx + dz * dz;
                 }))
                 .mapToInt(Integer::intValue).toArray();
+    }
+
+    /**
+     * The sections of a chunk by how far they are from section {@code from}, the one below first: of a block there is
+     * more of than {@link #MAX_PER_TYPE} (stone) the ones around the player are kept, not the deepest.
+     */
+    static int[] nearestFirst(int count, int from) {
+        int at = Math.clamp(from, 0, count - 1);
+        int[] out = new int[count];
+        int n = 0;
+        for (int d = 0; n < count; d++) {
+            if (at - d >= 0) {
+                out[n++] = at - d;
+            }
+            if (d > 0 && at + d < count) {
+                out[n++] = at + d;
+            }
+        }
+        return out;
     }
 
     static @Nullable Block block(String id) {
@@ -107,6 +127,7 @@ final class KnownBlocks {
             this.sinceStart = 0;
             this.centerX = center.getX() >> 4;
             this.centerZ = center.getZ() >> 4;
+            this.centerY = center.getY();
             this.building.clear();
         }
         boolean first = !this.published.keySet().containsAll(this.wanted.values());
@@ -121,7 +142,7 @@ final class KnownBlocks {
             }
             LevelChunk chunk = level.getChunk(cx, cz);
             LevelChunkSection[] sections = chunk.getSections();
-            for (int s = 0; s < sections.length; s++) {
+            for (int s : nearestFirst(sections.length, level.getSectionIndex(this.centerY))) {
                 LevelChunkSection section = sections[s];
                 if (section == null || section.hasOnlyAir() || !section.maybeHas(state -> blocks.contains(state.getBlock()))) {
                     continue;

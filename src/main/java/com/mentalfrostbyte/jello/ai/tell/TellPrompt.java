@@ -164,9 +164,18 @@ public final class TellPrompt {
         fill.addProperty("strict", false);
         tools.add(fill);
 
-        tools.add(tool(STASH, "Walk to a place and put the inventory into its chest.",
-                props("place", string("Name of the saved place with the chest, exactly as the game block lists it.")),
-                "place"));
+        JsonObject items = described("array", "The items, as Minecraft ids or names. Leave out for everything.");
+        items.add("items", typed("string"));
+        JsonObject stash = tool(STASH, "Walk to a chest and put items from the inventory into it, or take items out of it. "
+                        + "With numbers, one call for each kind of item: \"10 torches and 5 iron\" is two calls.",
+                props("action", choice("put into the chest, or take out of it.", "put", "take"),
+                        "place", string("Name of the saved place with the chest, exactly as the game block lists it. Leave out "
+                                + "when the player only says \"the chest\": Jello picks the one they mean."),
+                        "items", items,
+                        "count", integer("How many of the one kind of item in items. Leave out for every one.")),
+                "action");
+        stash.addProperty("strict", false); // see fill_box
+        tools.add(stash);
 
         tools.add(tool(GOAL, "Anything that takes steps the player didn't list: Jello's planner works out the steps "
                         + "(tools, food, travel, portals, crafting, chests, trading) and plays until it is done, without "

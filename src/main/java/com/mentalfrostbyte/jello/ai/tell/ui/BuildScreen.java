@@ -221,6 +221,9 @@ public final class BuildScreen extends AiScreen {
     /** No model to write with yet: no key, no model picked, or Tell Jello off with neither. */
     private static boolean noModel() {
         TellJello tell = TellJello.get();
+        if (tell.provider() == com.mentalfrostbyte.jello.ai.tell.TellProvider.BUILT_IN) {
+            return true;
+        }
         return switch (tell.state()) {
             case NO_KEY, NOT_SET_UP -> true;
             case OFF -> tell.provider().needsKey() && !tell.hasKey() || tell.settings().modelId().isBlank();

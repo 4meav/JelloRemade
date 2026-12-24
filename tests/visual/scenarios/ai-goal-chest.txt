@@ -1,0 +1,59 @@
+# A model asks for chest jobs (the stash tool's own check: CAPTURE_ONLINE=1 with a key), then the built-in reader's goal takes
+# its logs and iron out of chests instead of gathering them. Read "Tell Jello" cards, "container", "items:" and "goal".
+# CAPTURE_ONLINE=1 tests/visual/new-client-run.sh tests/visual/scenarios/ai-goal-chest.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261223 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule spawn_mobs false
+cmd /gamerule show_advancement_messages false
+sleep-real 7000
+cmd /fill 0 150 0 40 164 40 air
+cmd /fill 0 140 0 40 149 40 stone
+cmd /kill @e[type=!player]
+cmd /gamemode survival
+cmd /clear @s
+cmd /setblock 6 150 8 chest{Items:[{Slot:0b,id:"minecraft:oak_log",count:32},{Slot:1b,id:"minecraft:torch",count:40},{Slot:2b,id:"minecraft:iron_ingot",count:9}]}
+cmd /tp @s 9.5 150 14.5 180 20
+sleep-real 1500
+log step 1 the model
+tell on
+ai open hub
+frames 20
+tell send take 10 torches and 5 iron ingots out of the chest, then mine 6 stone and put the cobblestone in the chest
+sleep-real 9000
+capture chest_01_model
+tell clear
+log step 2 a goal from the chest, once the player has looked into it
+open none
+cmd /tp @s 6.5 150 10.5 180 35
+sleep-real 800
+gamehold use on
+sleep-real 150
+gamehold use off
+sleep-real 900
+open none
+cmd /tp @s 34.5 150 14.5
+sleep-real 600
+cmd /tp @s 9.5 150 14.5 180 20
+sleep-real 800
+ai open hub
+tell provider builtin
+tell send get 12 cobblestone and put it in the chest
+sleep-real 900
+capture chest_02_goal
+tell rungoal
+open none
+sleep-real 15000
+ai engine status
+capture chest_03_goal
+sleep-job 80000
+ai engine status
+capture chest_04_done
+ai engine blocks 6 150 8 6 150 8
+log step end
+quit

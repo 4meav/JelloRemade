@@ -27,6 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
@@ -89,10 +90,20 @@ public final class ContainerCache {
     }
 
     private static boolean installed;
+    private static boolean forJelloAi;
 
-    /** True while a module that uses this memory is on (ContainerSearch with "Remember containers", ChestContents). */
+    /**
+     * True while something uses this memory: ContainerSearch with "Remember containers", ChestContents, or Jello AI, which
+     * fetches from and stores in chests the player opened. Switching "Remember containers" off ends Jello AI's part too.
+     */
     public static boolean recording() {
-        return ContainerSearch.remembering() || ChestContents.active() != null;
+        return ContainerSearch.remembering() || ChestContents.active() != null || forJelloAi && !ContainerSearch.optedOut();
+    }
+
+    /** Jello AI runs in this game: chests are remembered for it. */
+    public static void installForJelloAi() {
+        forJelloAi = true;
+        install();
     }
 
     /** Registers the Fabric hooks once (from either module); each does nothing while {@link #recording()} is false. */
@@ -161,14 +172,34 @@ public final class ContainerCache {
             return; // ender chests (InventoryPreview keeps them), entity inventories, command-opened menus
         }
 
-        BlockState state = minecraft.level.getBlockState(pos);
-        BlockPos otherHalf = null;
-        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-            otherHalf = ChestBlock.getConnectedBlockPos(pos, state);
-        }
+        BlockPos otherHalf = otherHalf(minecraft.level, pos);
         finishWatched();
         watched = new Watched(screen, minecraft.level.dimension(), pos, otherHalf);
         lastSnapshot = null;
+    }
+
+    private static @Nullable BlockPos otherHalf(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+                ? ChestBlock.getConnectedBlockPos(pos, state) : null;
+    }
+
+    /** Jello AI has the container at {@code pos} open, maybe without its screen: what is in it now. */
+    public static void saw(BlockPos pos, AbstractContainerMenu menu) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || !recording() || watched != null || !(level.getBlockEntity(pos) instanceof Container)) {
+            return; // with its screen up, that is followed already
+        }
+        List<ItemStack> slots = ContainerWatcher.containerSlots(menu);
+        if (slots.isEmpty()) {
+            return;
+        }
+        Entry known = at(pos);
+        String title = known != null ? known.title() : level.getBlockState(pos).getBlock().getName().getString();
+        store(level.dimension(), pos.immutable(), otherHalf(level, pos), title, slots);
+        if (dirty) {
+            save();
+        }
     }
 
     /** Client tick: follows the open container and, now and then, forgets containers whose block is gone. */
@@ -211,7 +242,10 @@ public final class ContainerCache {
             return;
         }
         lastSnapshot = slots;
+        store(current.dimension(), current.pos(), current.otherHalf(), current.screen().getTitle().getString(), slots);
+    }
 
+    private static void store(ResourceKey<Level> dimension, BlockPos pos, @Nullable BlockPos otherHalf, String title, List<ItemStack> slots) {
         List<ItemStack> items = new ArrayList<>();
         for (ItemStack stack : slots) {
             if (!stack.isEmpty()) {
@@ -222,12 +256,11 @@ public final class ContainerCache {
         if (entries == null) {
             return;
         }
-        Entry entry = new Entry(current.dimension(), current.pos(), current.otherHalf(), current.screen().getTitle().getString(), items,
-                slots.size(), System.currentTimeMillis());
-        if (current.otherHalf() != null) {
-            entries.remove(id(current.dimension(), current.otherHalf())); // the other half was opened as the "main" one before
+        Entry entry = new Entry(dimension, pos, otherHalf, title, items, slots.size(), System.currentTimeMillis());
+        if (otherHalf != null) {
+            entries.remove(id(dimension, otherHalf)); // the other half was opened as the "main" one before
         }
-        entries.put(id(current.dimension(), current.pos()), entry);
+        entries.put(id(dimension, pos), entry);
         dirty = true;
     }
 

@@ -1323,3 +1323,12 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Chat:** `.ai fill|walls|shell <block> [x y z x y z | sel] [swap] [empty] [nochest]` and `.ai replace <blocks> with <block> ...`. Tell Jello and the goal agent have a `fill_box` tool. Tell Jello's is not `strict`: Claude refuses a request whose strict tools have more than 24 optional parameters in all.
 - **Walls and shells** go up from outside, so that the player isn't shut in, unless there is no getting there.
 - **Screens:** the Area screen's modes, the block picker and the wheel in the world wait for boards Q1 to Q6.
+
+## CR-B5-AI-CHESTS: right tools, chests for materials, Tell Jello without a model (lane b5-ai-engine, 2026-12-23; the user: "Sometimes it uses a hand instead of a pickaxe to mine so fix that. Also allow materials from chests or storing materials in chests", "implement an NLP variant to AI")
+- **Contract, `ai/api/AiStatus.java`, additive:** `SafetyStop.Reason.NO_TOOL`. A job that has no usable tool for what it breaks takes the tool back in hand, fetches one from a chest it knows, or stops with this. It no longer digs on by hand.
+- **Contract, `ai/api/JobSpec.java`:** `Stash` gets `boolean take, List<String> items, int count` (no items: everything a job doesn't need; count 0: every one). `Stash(place, label)` stays.
+- **Chest memory:** what the containers the player or Jello AI opens hold is recorded for Jello AI (`ContainerCache`, on this computer) even with ContainerSearch off, unless "Remember containers" is off. Goals, builds and digs only go to chests whose contents were seen. An explicit "take" also opens the nearest one that wasn't.
+- **Chat:** `.ai put` and `.ai take` with a count and an item. Tell Jello's `stash` tool has `action`, `items` and `count`, one kind of item a call when there is a count.
+- **Tell Jello:** `TellProvider.BUILT_IN`, "Built in · no model": `PlainReader` turns clear English instructions into the same jobs by rules. Nothing is sent and nothing is paid. What it can't read makes no job, and it says which part. Build a module and goals that take planning need a model. The default provider is as before.
+- **Built-in plan:** the goal's own item is put away by name (blocks, food and tools were kept in the bag), a delivery is counted when the chest closes, and the plan ends after the chest or home instead of repeating that step.
+- **Known blocks:** a pass looks at the chunk sections around the player's height first. Of a block with more than 4,096 near by (stone), only the deepest were known before.

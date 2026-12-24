@@ -168,7 +168,7 @@ final class BuildJob extends Job {
         return switch (this.step) {
             case NEXT -> this.next(player, level, this.view);
             case TO_BREAK, TO_PLACE -> this.walk();
-            case BREAK -> this.breaking(level);
+            case BREAK -> this.checkTool(this.breaking(level));
             case PLACE -> this.place(mc, player, level);
             case CHEST -> this.fetching();
         };
