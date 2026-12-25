@@ -162,15 +162,15 @@ sleep-real 1200
 capture hub_21_from_pause
 ui6 key 41
 sleep-real 700
-ui6 oskey 28
-sleep-real 900
-capture hub_k01_y_opens
-ui6 oskey 28
-sleep-real 900
-capture hub_k02_y_closes
 ui6 oskey 13
 sleep-real 900
-capture hub_k03_j_friends
+capture hub_k01_j_opens
+ui6 oskey 13
+sleep-real 900
+capture hub_k02_j_closes
+ui6 oskey 28
+sleep-real 900
+capture hub_k03_y_friends
 ui6 oskey 41
 sleep-real 900
 capture hub_k04_esc_closes
@@ -192,7 +192,7 @@ sleep-real 250
 ui6 click
 sleep-real 1500
 capture hub_k06_farm
-ui6 oskey 28
+ui6 oskey 13
 sleep-real 900
 ai page settings
 sleep-real 700

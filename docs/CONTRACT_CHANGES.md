@@ -1453,7 +1453,8 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - `gui/impl/jello/hub`: `HubPage` (every page and its menu row), `HubContent` (a screen that is a page), `JelloHub` (the window, menu,
   header, `go(page)`, `toggle()`, `available(page)`), `HubHomeScreen`, `HubNews`, `HubUse` (hub.json in Jello's folder).
   Only in a world: on the main menu the same screens open as before.
-- Y opens and closes it, J opens Friends. Esc goes back from a job's page and closes from any other. Old keys, commands and Spotlight
+- J opens and closes it, Y opens Friends (they were the other way round before; `AiKeys.moveOldKeys` swaps them once for who still has both
+  old defaults). In an AI card "Next job" is U. Esc goes back from a job's page and closes from any other. Old keys, commands and Spotlight
   entries open the matching page. Spotlight has "Open Jello" and an entry for each page without one of its own.
 - Pause menu: one "Jello" button (`JelloButton` with a key: accent fill in Jello 6) in place of Jello Options, Wardrobe, Screenshots and Jello Studio.
 - `StudioScreen`, `NetScreen` (`paintPage`, `pageScale`, `inHub`), `AiScreen` (`Board`) and `SigmaScreenHost` draw the hub first and keep its Jello 6 look in both styles.

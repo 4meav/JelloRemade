@@ -57,6 +57,8 @@ public final class JelloHub {
 
     /** The window's own widgets and springs, kept between pages so the selection slides from row to row. */
     private static final Ui6Context UI = new Ui6Context();
+    /** When it was drawn last: opened anew, nothing slides in from the page it was closed on. */
+    private static long drawnAt;
     /** The page to act on after the frame: a click must not swap the screen while it is being drawn. */
     private static @Nullable Runnable next;
 
@@ -130,6 +132,12 @@ public final class JelloHub {
     /** Draws the world behind, the window, its menu and its header. A page calls it before anything of its own. */
     public static void draw(GuiGraphicsExtractor graphics, HubContent content) {
         JelloUi.jello6(() -> {
+            long now = System.nanoTime();
+            if (now - drawnAt > 250_000_000L) {
+                UI.anim.clear();
+            }
+
+            drawnAt = now;
             float density = density();
             if (UI.begin(graphics, density, Ui6Scale.mouseX() / density, Ui6Scale.mouseY() / density)) {
                 paint(UI, content);

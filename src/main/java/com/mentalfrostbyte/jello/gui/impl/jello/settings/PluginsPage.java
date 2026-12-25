@@ -607,7 +607,7 @@ final class PluginsPage implements SettingsPage {
                 case STUDIO -> JelloText.t("plugins.builtIn.studio.adds",
                         "Instant replay, library, editor, export · buffer pill · a tab in Jello's Library · Spotlight entries");
                 case ORBIT -> JelloText.t("plugins.builtIn.orbit.adds",
-                        "Friends, party, messages · party list · menu button · J key · Spotlight entries");
+                        "Friends, party, messages · party list · menu button · Friends key · Spotlight entries");
                 case SPOTIFY -> JelloText.t("plugins.builtIn.spotify.adds", "Spotify in the music player · now playing, controls, your playlists");
             };
         }

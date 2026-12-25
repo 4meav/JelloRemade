@@ -23,17 +23,17 @@ import org.jspecify.annotations.Nullable;
 import com.mentalfrostbyte.Client;
 
 /**
- * The one way into Orbit (the client's name for Jello Network): the J key, the HUD, the toasts and the tags all ask
- * {@link #active()} first. J opens the Orbit hub, in a world and in the main menu.
+ * The one way into Orbit (the client's name for Jello Network): the Friends key (Y), the HUD, the toasts and the tags all ask
+ * {@link #active()} first. Y opens Friends in a world and the Orbit hub in the main menu.
  * <p>
  * The player can turn Orbit off in Jello Settings ({@link BuiltInFeature#ORBIT}): then {@link #active()} is false, so
- * this game signs out of Orbit, J does nothing (it stays bound), and the tags, toasts, party feed, Spotlight entries,
+ * this game signs out of Orbit, Y does nothing (it stays bound), and the tags, toasts, party feed, Spotlight entries,
  * welcome step and the main menu's Orbit button go; the party list leaves the HUD editor. Friends, party and
  * messages stay on the server, and {@code network.json} and the session file stay.
  */
 public final class NetworkEntry {
     private static final KeyMapping FRIENDS = new KeyMapping("key.sigma.jello_friends", InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_J, EmoteWheel.CATEGORY);
+            InputConstants.KEY_Y, EmoteWheel.CATEGORY);
 
     /** Set while Skins or the Wardrobe is open from the hub: the hub opens again on this page when they close. */
     private static OrbitHubScreen.@Nullable Page reopen;
@@ -46,6 +46,10 @@ public final class NetworkEntry {
     /** Opens the hub again on {@code page} once the screen about to open closes to the menu or the game. */
     public static void reopenHubAfter(OrbitHubScreen.Page page) {
         reopen = page;
+    }
+
+    public static KeyMapping friendsMapping() {
+        return FRIENDS;
     }
 
     /** The friends key, as the old menus report keys (GLFW key codes). */

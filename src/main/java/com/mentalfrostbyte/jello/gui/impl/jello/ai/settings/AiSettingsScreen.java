@@ -553,7 +553,7 @@ public final class AiSettingsScreen extends AiScreen {
         AiKit.h2(ui, AiWords.t("ai.set.keys", "Keys and commands"), x, y + 26.0F, Ui6Canvas.Align.LEFT);
         AiKit.sect(ui, AiWords.t("ai.set.keys_section", "Keys"), x, y + 76.0F);
         String[][] keys = {
-                {AiWords.t("ai.key.hub", "Open Jello AI"), AiWords.t("ai.key.hub_sub", "The Hub"), AiKeysText.hub()},
+                {AiWords.t("ai.key.hub", "Open Jello"), AiWords.t("ai.key.hub_sub", "The Hub"), AiKeysText.hub()},
                 {AiWords.t("ai.key.go", "Go to what I look at"), AiWords.t("ai.key.go_sub", "Shows the path; press again to go, Esc to cancel"), AiKeysText.go()},
                 {AiWords.t("ai.key.mine", "Mine this kind of block"), AiWords.t("ai.key.mine_sub", "Sets up mining for the block you look at"), AiKeysText.mine()},
                 {AiWords.t("ai.key.pause", "Pause or resume"), "", AiKeysText.pause()},

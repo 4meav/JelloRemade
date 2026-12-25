@@ -673,7 +673,7 @@ public final class AiHudWords {
             case TAKE_FROM_CHEST -> "C";
             case LEAVE_BARE -> "L";
             case SKIP_THEM -> "K"; // not S: that walks you back
-            case NEXT_JOB -> "J"; // not N: that pauses
+            case NEXT_JOB -> "U"; // not N or J: they pause and open the Hub
             case STOP -> "X";
             default -> "R";
         };

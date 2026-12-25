@@ -59,6 +59,16 @@ public final class HubUse {
         }
     }
 
+    /** True the first time it is asked about {@code id} on this computer. */
+    public static boolean first(String id) {
+        if (counts().containsKey(id)) {
+            return false;
+        }
+
+        used(id);
+        return true;
+    }
+
     /** {@code ids} with the most used first; as given where they are even. */
     static List<String> sorted(List<String> ids) {
         return sorted(ids, counts());

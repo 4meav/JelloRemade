@@ -13,7 +13,7 @@ public final class AiKeysText {
     }
 
     public static String hub() {
-        return read(() -> AiKeys.HUB.text(), "Y");
+        return read(() -> AiKeys.HUB.text(), "J");
     }
 
     public static String go() {

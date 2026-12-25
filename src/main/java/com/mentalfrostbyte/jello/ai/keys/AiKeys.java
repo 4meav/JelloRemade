@@ -6,7 +6,9 @@ import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubPage;
+import com.mentalfrostbyte.jello.gui.impl.jello.hub.HubUse;
 import com.mentalfrostbyte.jello.gui.impl.jello.hub.JelloHub;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
@@ -28,14 +30,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * Jello AI's keys (board 14), Minecraft key binds in the "Jello AI" category, all rebindable: Y opens the Hub, H shows
+ * Jello AI's keys (board 14), Minecraft key binds in the "Jello AI" category, all rebindable: J opens the Hub, H shows
  * the path to what the player looks at (H again goes), Alt H sets up mining for that block, N pauses or resumes, Alt N
  * stops; "Show the path in the world" and "Next job" start unbound. The Alt keys share a key with their plain partner,
  * so neither shows the other as a clash in Controls.
  */
 public final class AiKeys {
     public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sigma", "jello_ai"));
-    public static final Key HUB = new Key("hub", InputConstants.KEY_Y, false);
+    public static final Key HUB = new Key("hub", InputConstants.KEY_J, false);
     public static final Key GO = new Key("go", InputConstants.KEY_H, false);
     public static final Key MINE = new Key("mine", InputConstants.KEY_H, true);
     public static final Key PAUSE = new Key("pause", InputConstants.KEY_N, false);
@@ -47,6 +49,7 @@ public final class AiKeys {
     private static final double REACH = 384.0;
 
     private static boolean registered;
+    private static boolean moved;
 
     /** A Jello AI key; {@code alt}: it needs Alt held, and its plain partner on the same key does not. */
     public static final class Key extends KeyMapping {
@@ -66,7 +69,7 @@ public final class AiKeys {
             return this.isUnbound() ? "" : super.getTranslatedKeyMessage().getString();
         }
 
-        /** As the keycaps read it: "Alt H", "Y", or empty when unbound. */
+        /** As the keycaps read it: "Alt H", "J", or empty when unbound. */
         public String text() {
             String key = this.keyName();
             return key.isEmpty() || !this.alt ? key : "Alt " + key;
@@ -108,6 +111,11 @@ public final class AiKeys {
 
     /** Presses since the last tick; vanilla counts them only while no screen is open. */
     private static void tick(Minecraft mc) {
+        if (!moved) {
+            moved = true;
+            moveOldKeys(mc);
+        }
+
         boolean alt = mc.hasAltDown();
         while (HUB.consumeClick()) {
             JelloHub.go(HubPage.HOME);
@@ -159,6 +167,26 @@ public final class AiKeys {
                 ai.skipToNext();
             }
         }
+    }
+
+    /** Once: who still has the keys of before the Hub took J (Y for the Hub, J for Friends) gets them the new way round. */
+    private static void moveOldKeys(Minecraft mc) {
+        if (!HubUse.first("keys.j")) {
+            return;
+        }
+
+        KeyMapping friends = NetworkEntry.friendsMapping();
+        if (oldKeys(HUB.saveString(), friends.saveString())) {
+            HUB.setKey(HUB.getDefaultKey());
+            friends.setKey(friends.getDefaultKey());
+            KeyMapping.resetMapping();
+            mc.options.save();
+        }
+    }
+
+    /** Both keys as they came; with either one changed the player chose their own, and they stay. */
+    static boolean oldKeys(String hub, String friends) {
+        return "key.keyboard.y".equals(hub) && "key.keyboard.j".equals(friends);
     }
 
     private static boolean shareKey(Key a, Key b) {

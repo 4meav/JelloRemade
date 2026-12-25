@@ -373,7 +373,7 @@ class AiHudWordsTest {
         AiStatus s = status(AiStatus.Phase.STUCK, camp, -1, -1, 0, null, null,
                 new AiStatus.Stuck("No way down: stopped 86 blocks above", false, List.of(), null, 86),
                 List.of(AiChoice.RETRY, AiChoice.NEXT_JOB, AiChoice.STOP));
-        assertEquals(List.of("R", "J", "X"), AiHudWords.actions(s).stream().map(AiHudWords.Action::key).toList());
+        assertEquals(List.of("R", "U", "X"), AiHudWords.actions(s).stream().map(AiHudWords.Action::key).toList());
         assertEquals(List.of("Try again", "Next job", "Stop"), AiHudWords.actions(s).stream().map(AiHudWords.Action::label).toList());
         assertEquals("No way down: stopped 86 blocks above", AiHudWords.stuckBody(s));
     }
