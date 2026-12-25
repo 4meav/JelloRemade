@@ -366,7 +366,7 @@ public final class AiGoToScreen extends AiScreen {
         }
 
         AiKit.title(ui, AiWords.t("ai.goto.title", "Go to"), x, y - 80.0F);
-        if (flyReady()) {
+        if (flyReady() && !AiKit.paged()) {
             float center = y - 58.0F + 12.0F;
             float at = x + W - ui.textMiddle(AiLook.light(), AiWords.t("ai.goto.fly_on", "· elytra worn, so Fly there is on"), x + W,
                     center, 20.0F, AiLook.onWorld(0.78F), Ui6Canvas.Align.RIGHT) - 10.0F;

@@ -148,8 +148,12 @@ public final class PluginStoreScreen extends AiScreen {
 
     // ------------------------------------------------------------------------------------------------ frame
 
-    /** "1 installed · checked 2 min ago". */
+    /** "1 installed · checked 2 min ago"; not in the Jello Hub, whose search field is there. */
     private void header(Ui6Context ui, PluginStore store, StoreView view, List<StoreEntry> plugins, float right, float top) {
+        if (AiKit.paged()) {
+            return;
+        }
+
         String checked;
         if (store.refreshing() || view.source() == StoreView.Source.LOADING) {
             checked = AiWords.t("store.checking", "checking for new plugins");

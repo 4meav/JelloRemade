@@ -37,7 +37,7 @@ This is a beta. Expect rough edges, and keep a backup of worlds you care about. 
 
 ### Plugin store
 
-- Find, install, update and remove Jello plugins inside the game. The store's list comes from the internet and isn't online yet, so the store is empty for now. Seed Cracker is still available in the launcher, under Mods.
+- Find, install, update and remove Jello plugins inside the game. The store's list comes from the internet, and Seed Cracker is the first plugin in it. It's also in the launcher, under Mods.
 
 ### Fixed
 
@@ -55,7 +55,6 @@ This is a beta. Expect rough edges, and keep a backup of worlds you care about. 
 ## Known issues
 
 - All of this was tried in singleplayer, not on servers. The Friends pages of the hub were tried with a stand-in for the Orbit server, and no message has been sent to a real Discord channel yet.
-- Installing a plugin from the store hasn't been tried with a real download.
 - Materials only come from chests you have opened or marked as storage. A chest nearby that was never opened is ignored.
 - Sorting, restocking, trading and getting materials don't work in Jello Legit.
 - Built in reads English only, and the new text is in English in every language.
